@@ -10,10 +10,11 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,10 +45,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -289,9 +291,23 @@ private fun VintageCircleButton(
     }
 }
 
+/** How much room the bar has: labels with normal spacing, labels with tight spacing, or icons only. */
+private data class VintageBottomBarSpec(
+    val outerPadding: Dp,
+    val itemPadding: Dp,
+    val iconGap: Dp,
+    val minSpacing: Dp,
+    val showLabels: Boolean,
+)
+
+private val VintageBottomBarIconSize = 20.dp
+
 /**
- * The classic queue row shown under the player: Queue, Sleep timer (or the remaining time) and Lyrics, each
- * an icon followed by a label.
+ * The classic queue row shown under the player: Queue, Sleep timer (or the remaining time) and Lyrics.
+ *
+ * The labels are measured with the current font scale and language, then the bar picks the richest layout
+ * that fits without overlap: icon + label, the same with tighter spacing, or icons only. Items wrap their
+ * content (no weights), so they can never be squeezed into each other, and nothing scrolls (no marquee).
  */
 @Composable
 fun VintageClassicBottomBar(
@@ -307,80 +323,126 @@ fun VintageClassicBottomBar(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 30.dp,
 ) {
-    val colors =
-        ButtonDefaults.textButtonColors(
-            contentColor = contentColor,
-            disabledContentColor = contentColor.copy(alpha = 0.38f),
-        )
-    Row(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalPadding, vertical = 12.dp),
-    ) {
-        VintageBottomBarButton(
-            icon = MetrolistIcons.AutoMirrored.Filled.QueueMusic,
-            onClick = onQueueClick,
-            colors = colors,
-            modifier = Modifier.weight(1f),
-        ) {
-            VintageBottomBarLabel(queueText)
-        }
+    val textStyle = MaterialTheme.typography.labelLarge
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val sleepTimerActive = isSleepTimerEnabled && sleepTimerRemaining != null
+    val sleepLabel = if (sleepTimerActive) sleepTimerRemaining.orEmpty() else sleepTimerText
 
-        VintageBottomBarButton(
-            icon = MetrolistIcons.Default.Bedtime,
-            onClick = onSleepTimerClick,
-            colors = colors,
-            modifier = Modifier.weight(1.4f),
-        ) {
-            AnimatedContent(targetState = isSleepTimerEnabled, label = "sleepTimer") { enabled ->
-                VintageBottomBarLabel(if (enabled && sleepTimerRemaining != null) sleepTimerRemaining else sleepTimerText)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val labels = listOf(queueText, sleepLabel, lyricsText)
+        val textWidths =
+            remember(labels, textStyle, density, textMeasurer) {
+                labels.map { label ->
+                    with(density) {
+                        textMeasurer
+                            .measure(text = label, style = textStyle, softWrap = false, maxLines = 1)
+                            .size.width
+                            .toDp()
+                    }
+                }
             }
-        }
 
-        VintageBottomBarButton(
-            icon = MetrolistIcons.Default.Lyrics,
-            onClick = onLyricsClick,
-            colors = colors,
-            modifier = Modifier.weight(1f),
-        ) {
-            VintageBottomBarLabel(lyricsText)
-        }
-    }
-}
+        val specs =
+            listOf(
+                VintageBottomBarSpec(horizontalPadding, 12.dp, 6.dp, 8.dp, showLabels = true),
+                VintageBottomBarSpec(12.dp, 6.dp, 4.dp, 4.dp, showLabels = true),
+                VintageBottomBarSpec(16.dp, 0.dp, 0.dp, 0.dp, showLabels = false),
+            )
+        val spec =
+            specs.firstOrNull { candidate ->
+                !candidate.showLabels ||
+                    run {
+                        val items =
+                            textWidths.fold(0.dp) { sum, textWidth ->
+                                sum + candidate.itemPadding * 2 + VintageBottomBarIconSize + candidate.iconGap + textWidth
+                            }
+                        items + candidate.minSpacing * 2 <= maxWidth - candidate.outerPadding * 2
+                    }
+            } ?: specs.last()
 
-@Composable
-private fun VintageBottomBarButton(
-    icon: ImageVector,
-    onClick: () -> Unit,
-    colors: ButtonColors,
-    modifier: Modifier,
-    label: @Composable () -> Unit,
-) {
-    TextButton(onClick = onClick, colors = colors, modifier = modifier) {
         Row(
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spec.outerPadding, vertical = 12.dp),
         ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            label()
+            VintageBottomBarItem(
+                icon = MetrolistIcons.AutoMirrored.Filled.QueueMusic,
+                label = queueText,
+                showLabel = spec.showLabels,
+                spec = spec,
+                contentColor = contentColor,
+                onClick = onQueueClick,
+            )
+            VintageBottomBarItem(
+                icon = MetrolistIcons.Default.Bedtime,
+                label = sleepLabel,
+                // The remaining time is information, not decoration, so it stays visible even in icon-only mode.
+                showLabel = spec.showLabels || sleepTimerActive,
+                spec = spec,
+                contentColor = contentColor,
+                onClick = onSleepTimerClick,
+            )
+            VintageBottomBarItem(
+                icon = MetrolistIcons.Default.Lyrics,
+                label = lyricsText,
+                showLabel = spec.showLabels,
+                spec = spec,
+                contentColor = contentColor,
+                onClick = onLyricsClick,
+            )
         }
     }
 }
 
 @Composable
-private fun VintageBottomBarLabel(text: String) {
-    Text(
-        text = text,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.basicMarquee(),
-    )
+private fun VintageBottomBarItem(
+    icon: ImageVector,
+    label: String,
+    showLabel: Boolean,
+    spec: VintageBottomBarSpec,
+    contentColor: Color,
+    onClick: () -> Unit,
+) {
+    if (showLabel) {
+        TextButton(
+            onClick = onClick,
+            colors =
+                ButtonDefaults.textButtonColors(
+                    contentColor = contentColor,
+                    disabledContentColor = contentColor.copy(alpha = 0.38f),
+                ),
+            contentPadding =
+                PaddingValues(
+                    horizontal = if (spec.showLabels) spec.itemPadding else 6.dp,
+                    vertical = 8.dp,
+                ),
+        ) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(VintageBottomBarIconSize))
+            Spacer(modifier = Modifier.width(if (spec.showLabels) spec.iconGap else 4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+            )
+        }
+    } else {
+        IconButton(
+            onClick = onClick,
+            colors =
+                IconButtonDefaults.iconButtonColors(
+                    contentColor = contentColor,
+                    disabledContentColor = contentColor.copy(alpha = 0.38f),
+                ),
+        ) {
+            Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(24.dp))
+        }
+    }
 }
 
 /**
