@@ -1011,6 +1011,8 @@ object PlayerState {
         video.setPlaybackSpeed(playbackSpeed)
         player.setPlaybackPitch(Settings.shared.playbackPitch.coerceIn(0.5f, 2f))
 
+        // Initialize UiState here: creating its states inside the snapshotFlow read snapshot throws.
+        UiState.showVideoViewer
         scope.launch {
             snapshotFlow {
                 val song = currentTrack

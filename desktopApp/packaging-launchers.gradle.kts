@@ -11,7 +11,7 @@ tasks.register("createAppImageLocal") {
     group = "distribution"
     description = "Creates an AppImage using local appimagetool (downloads it if missing)."
     notCompatibleWithConfigurationCache("This task launches appimagetool directly and is intentionally untracked for local packaging runs.")
-    dependsOn("patchLinuxLauncher")
+    dependsOn("packageReleaseAppImage", "patchLinuxLauncher")
 
     val toolsDir = rootProject.file("tools")
     val appImageTool = rootProject.file("tools/appimagetool.AppImage")
@@ -109,7 +109,7 @@ tasks.register("patchLinuxLauncher") {
     group = "distribution"
     description = "Wraps the native launcher with a shell script that sets Wayland/cursor env vars."
     notCompatibleWithConfigurationCache("File operations are not cached.")
-    dependsOn("packageReleaseAppImage")
+    mustRunAfter("createReleaseDistributable", "packageReleaseAppImage")
 
     val packageAppDir = file("${layout.buildDirectory.get()}/compose/binaries/main-release/app/Metrolist")
 
@@ -243,8 +243,8 @@ exec "$DIR/Metrolist.bin" "$@"
     }
 }
 
-// Automatically patch the launcher after the native packaging task
-tasks.matching { it.name == "packageReleaseAppImage" }.configureEach {
+// Both tasks write the same release app directory, so either one leaves a wrapped launcher.
+tasks.matching { it.name == "packageReleaseAppImage" || it.name == "createReleaseDistributable" }.configureEach {
     finalizedBy("patchLinuxLauncher")
 }
 

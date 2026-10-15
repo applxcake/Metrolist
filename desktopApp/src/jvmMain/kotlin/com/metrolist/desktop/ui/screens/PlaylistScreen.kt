@@ -95,8 +95,10 @@ import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.utils.XdgUtils
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import java.io.File
 
 @Composable
 fun PlaylistScreen(colorScheme: ColorScheme) {
@@ -148,8 +150,8 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     var coverError by remember { mutableStateOf(false) }
     val editCoverLabel = stringResource(Res.string.edit_playlist_cover)
 
-    fun coverFiles(id: String): List<java.io.File> {
-        val dir = java.io.File(System.getProperty("user.home") + "/.local/share/metrolist/playlist_covers")
+    fun coverFiles(id: String): List<File> {
+        val dir = File(XdgUtils.getXdgDataHome(), "metrolist/playlist_covers")
         return dir
             .listFiles { _, name ->
                 name == "$id.jpg" || (name.startsWith("${id}_") && name.endsWith(".jpg"))
@@ -162,8 +164,8 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         id: String,
     ): String? =
         runCatching {
-            val coversDir = java.io.File(System.getProperty("user.home") + "/.local/share/metrolist/playlist_covers").apply { mkdirs() }
-            val dest = java.io.File(coversDir, "${id}_${System.currentTimeMillis()}.jpg")
+            val coversDir = File(XdgUtils.getXdgDataHome(), "metrolist/playlist_covers").apply { mkdirs() }
+            val dest = File(coversDir, "${id}_${System.currentTimeMillis()}.jpg")
             dest.outputStream().use { output -> output.write(bytes) }
             coverFiles(id).filter { it.absolutePath != dest.absolutePath }.forEach { runCatching { it.delete() } }
             dest.absolutePath
@@ -231,7 +233,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         val dialog = java.awt.FileDialog(null as java.awt.Frame?, editCoverLabel, java.awt.FileDialog.LOAD)
         dialog.isVisible = true
         val chosen =
-            dialog.directory?.let { dir -> dialog.file?.let { file -> java.io.File(dir, file) } }?.takeIf { it.exists() }
+            dialog.directory?.let { dir -> dialog.file?.let { file -> File(dir, file) } }?.takeIf { it.exists() }
         dialog.dispose()
         if (chosen == null) return
         val bytes =

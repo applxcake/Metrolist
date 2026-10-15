@@ -1,8 +1,10 @@
 package com.metrolist.android.playback
 
+import android.Manifest
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -57,11 +59,17 @@ class MediaArtworkProvider : ContentProvider() {
         if (mode != "r" || uri.path != "/artwork") throw FileNotFoundException()
         val caller = callingPackage
         // A null caller is an in-process call, not a binder request from another app.
-        if (caller != null && caller != context?.packageName && caller !in allowedPackages) throw SecurityException()
+        if (caller != null && caller != context?.packageName && caller !in allowedPackages && !isSystemMediaUi()) {
+            throw SecurityException()
+        }
         val key = uri.getQueryParameter("key") ?: throw FileNotFoundException()
         val cache = context?.imageLoader?.diskCache ?: throw FileNotFoundException()
         return openMediaArtwork(cache, key)
     }
+
+    // System UI reads session metadata artwork without connecting as a Media3 controller.
+    private fun isSystemMediaUi(): Boolean =
+        context?.checkCallingPermission(Manifest.permission.MEDIA_CONTENT_CONTROL) == PackageManager.PERMISSION_GRANTED
 
     override fun getType(uri: Uri): String = "image/*"
 
