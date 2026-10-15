@@ -224,7 +224,7 @@
     <string name="enable_animated_covers_desc">Affiche les pochettes animées de Spotify et Apple Music lorsqu\u0027elles sont disponibles. Consomme plus d\u0027espace de stockage et de données mobiles.</string>
     <string name="pause_listen_history">Suspendre l\u0027historique d\u0027écoute</string>
     <string name="queue_youtube_history_when_offline">Différer l\u0027historique YouTube hors connexion</string>
-    <string name="queue_youtube_history_when_offline_desc">La synchronisation des titres éligibles sera retentée une fois la connexion rétablie. L\u0027option de suspension de l\u0027historique de lecture et la durée de conservation de l\u0027historique sont respectées.</string>
+    <string name="queue_youtube_history_when_offline_desc">Sauvegarde les rapports d\'écoute sur l\'appareil et essaye de les synchroniser à nouveau après s\'être reconnecté si l\'application est ouverte. L\'historique mis en pause n\'est pas enregistré.</string>
     <string name="search_history">Rechercher dans l\u0027historique</string>
     <string name="pause_search_history">Suspendre l\u0027historique de recherche</string>
     <string name="clear_search_history">Effacer l\u0027historique de recherche</string>
@@ -397,7 +397,7 @@
     <string name="widget_music_player">Lecteur</string>
     <string name="ai_deepl_formality_default">Par défaut</string>
     <string name="offset_ms">%1$d ms</string>
-    <string name="downloading">Téléchargement en cours</string>
+    <string name="downloading">Téléchargement</string>
     <string name="remove_from_playlist">Retirer de la playlist</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Playlist importée</string>
@@ -1656,7 +1656,7 @@
     <string name="removed_dislike">Le titre n\u0027est plus ignoré</string>
     <string name="shuffle_playlist">Mélanger la playlist</string>
     <string name="song_updated">Titre mis à jour</string>
-    <string name="unable_to_update_podcast">Impossible de rafraîchir le podcast</string>
+    <string name="unable_to_update_podcast">Impossible d\'actualiser le podcast</string>
     <string name="unavailable">Indisponible</string>
     <string name="unknown_artist">Artiste inconnu·e</string>
     <string name="unlike">Retirer des favoris</string>
@@ -2162,14 +2162,14 @@
     <string name="basic_information">Informations de base</string>
     <string name="sleep_label">Veille</string>
     <string name="settings_layout_stage">Scène</string>
-    <string name="settings_floating_search">Recherche flottante</string>
-    <string name="settings_floating_search_description">Ouvre la barre de recherche dans un modal centré</string>
+    <string name="settings_floating_search">Barre de recherche flottante</string>
+    <string name="settings_floating_search_description">Ouvre la barre de recherche dans une fenêtre contextuelle</string>
     <string name="settings_player_interface">Interface du lecteur</string>
     <string name="settings_artist_banner_source">Source de la bannière d\'artiste</string>
     <string name="retry_cleanup">Échec de suppression</string>
     <string name="complete_sign_in">Terminez la connexion</string>
-    <string name="clear_collection_confirm">Effacer %1$s?</string>
-    <string name="confirm_clear_collection">Tous les fichiers audio téléchargés de la collection seront supprimés.</string>
+    <string name="clear_collection_confirm">Effacer %1$s ?</string>
+    <string name="confirm_clear_collection">Tous les fichiers audio téléchargés de cette collection seront supprimés.</string>
     <string name="onboarding_backup_picker_error">Impossible d\'ouvrir le sélecteur de sauvegarde : %1$s</string>
     <string name="clear_search">Effacer la recherche</string>
     <string name="follow_agent_positioning_hints">Suivre les indications de position des agents</string>
@@ -2178,4 +2178,5 @@
     <string name="video_stats_position_vol">Position / Vol</string>
     <string name="lyrics_share_auto_fit">Rétablir l\'ajustement automatique</string>
     <string name="cd_playback_position">Position du lecteur</string>
+    <string name="scrobble_now_playing">Now Playing</string>
 </resources>
