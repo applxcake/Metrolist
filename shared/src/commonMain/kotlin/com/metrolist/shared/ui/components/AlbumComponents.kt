@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.model.AlbumItem
@@ -221,39 +222,94 @@ private fun AlbumHeaderCompact(
     isSearchAvailable: Boolean = true,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CollectionHeaderHorizontalPadding)
+                .padding(top = 8.dp, bottom = 8.dp),
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(collectionCoverShape()),
             contentScale = ContentScale.Crop,
         )
 
         Spacer(Modifier.height(16.dp))
 
-        AlbumInfoCard(
-            album = album,
-            songs = songs,
-            onArtistClick = onArtistClick,
-            onPlayAll = onPlayAll,
-            onShuffle = onShuffle,
-            onDownload = onDownload,
-            onMoreOptions = onMoreOptions,
-            onFavorite = onFavorite,
-            isFavorite = isFavorite,
-            playLabel = playLabel,
-            shuffleLabel = shuffleLabel,
-            description = description,
-            showMoreLabel = showMoreLabel,
-            showLessLabel = showLessLabel,
-            modifier = Modifier.fillMaxWidth(),
-            isSearchOpen = isSearchOpen,
-            onToggleSearch = onToggleSearch,
-            searchQuery = searchQuery,
-            onSearchQueryChange = onSearchQueryChange,
-            isSearchAvailable = isSearchAvailable,
-        )
+        CollectionInfoCard {
+            Text(
+                text = album.title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = album.artists.joinToString(", ") { it.displayName },
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier.clickable {
+                        album.artists
+                            .firstOrNull()
+                            ?.id
+                            ?.let(onArtistClick)
+                    },
+            )
+            Text(
+                text = albumMetadataText(album, songs),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (!description.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                ExpandableText(
+                    text = description,
+                    collapsedMaxLines = 2,
+                    showMoreText = showMoreLabel,
+                    showLessText = showLessLabel,
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            MediaHeaderActions(
+                buttonHeight = 40.dp,
+                onPlayAll = onPlayAll,
+                onShuffle = onShuffle,
+                onDownload = onDownload,
+                onMoreOptions = onMoreOptions,
+                onFavorite = onFavorite,
+                isFavorite = isFavorite,
+                playLabel = playLabel,
+                shuffleLabel = shuffleLabel,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
+            )
+        }
+    }
+}
+
+@Composable
+private fun albumMetadataText(
+    album: AlbumItem,
+    songs: List<SongItem>,
+): String {
+    val songsCountText = pluralStringResource(Res.plurals.n_song, songs.size, songs.size)
+    val totalDuration = songs.sumOf { it.duration ?: 0L }
+    return buildString {
+        songs.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) }?.let { append("$it • ") }
+        album.year?.let { append("$it • ") }
+        append(songsCountText)
+        if (totalDuration > 0) append(" • ${totalDuration / 60}m")
     }
 }
 
@@ -337,7 +393,7 @@ private fun AlbumInfoCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = collectionInfoCardShape(),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -363,15 +419,7 @@ private fun AlbumInfoCard(
                     },
             )
 
-            val songsCountText = pluralStringResource(Res.plurals.n_song, songs.size, songs.size)
-            val totalDuration = songs.sumOf { it.duration ?: 0L }
-            val metadata =
-                buildString {
-                    songs.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) }?.let { append("$it • ") }
-                    album.year?.let { append("$it • ") }
-                    append(songsCountText)
-                    if (totalDuration > 0) append(" • ${totalDuration / 60}m")
-                }
+            val metadata = albumMetadataText(album, songs)
             Text(
                 text = metadata,
                 style = MaterialTheme.typography.bodyMedium,
@@ -417,16 +465,18 @@ fun OtherVersionItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val thumbnailSize = currentGridThumbnailHeight()
     Column(
         modifier =
             modifier
-                .width(140.dp)
+                .width(thumbnailSize)
+                .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.size(140.dp).clip(RoundedCornerShape(8.dp)),
+            modifier = Modifier.size(thumbnailSize).clip(RoundedCornerShape(8.dp)),
             contentScale = ContentScale.Crop,
         )
 

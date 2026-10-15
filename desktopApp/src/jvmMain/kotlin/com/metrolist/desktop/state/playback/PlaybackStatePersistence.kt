@@ -11,11 +11,14 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
 internal interface PlaybackStateStore {
     var persistentQueue: Boolean
+    var persistentPlaybackPosition: String
     var persistentPlaybackState: String
     var rememberShuffleAndRepeat: Boolean
 }
@@ -25,6 +28,11 @@ private object SettingsPlaybackStateStore : PlaybackStateStore {
         get() = Settings.shared.persistentQueue
         set(value) {
             Settings.shared.persistentQueue = value
+        }
+    override var persistentPlaybackPosition: String
+        get() = Settings.shared.persistentPlaybackPosition
+        set(value) {
+            Settings.shared.persistentPlaybackPosition = value
         }
     override var persistentPlaybackState: String
         get() = Settings.shared.persistentPlaybackState
@@ -103,7 +111,8 @@ internal class PlaybackStatePersistence(
             ignoreUnknownKeys = true
             encodeDefaults = true
         }
-    private var lastEncodedState: String? = null
+    private var lastState: PersistedPlaybackState? = null
+    private var lastPosition: PlaybackPositionCheckpoint? = null
 
     fun persist(
         snapshot: MusicQueueSnapshot,
@@ -119,14 +128,16 @@ internal class PlaybackStatePersistence(
             clear()
             return
         }
-        val encoded =
-            json.encodeToString(
-                PersistedPlaybackState.serializer(),
-                PersistedPlaybackState(snapshot, positionMs, repeatMode),
-            )
-        if (force || encoded != lastEncodedState) {
-            store.persistentPlaybackState = encoded
-            lastEncodedState = encoded
+        var state = lastState
+        if (state == null || state.queue != snapshot || state.repeatMode != repeatMode) {
+            state = PersistedPlaybackState(snapshot, positionMs, repeatMode, UUID.randomUUID().toString())
+            store.persistentPlaybackState = json.encodeToString(PersistedPlaybackState.serializer(), state)
+            lastState = state
+        }
+        val checkpoint = PlaybackPositionCheckpoint(checkNotNull(state.revision), positionMs)
+        if (force || checkpoint != lastPosition) {
+            store.persistentPlaybackPosition = json.encodeToString(PlaybackPositionCheckpoint.serializer(), checkpoint)
+            lastPosition = checkpoint
         }
     }
 
@@ -151,7 +162,12 @@ internal class PlaybackStatePersistence(
             clear()
             return null
         }
+        val checkpoint =
+            runCatching {
+                json.decodeFromString(PlaybackPositionCheckpoint.serializer(), store.persistentPlaybackPosition)
+            }.getOrNull()?.takeIf { it.revision == state.revision }
         return state.copy(
+            positionMs = checkpoint?.positionMs ?: state.positionMs,
             queue = state.queue.forRestore(store.rememberShuffleAndRepeat),
             repeatMode = if (store.rememberShuffleAndRepeat) state.repeatMode else RepeatMode.OFF,
         )
@@ -159,6 +175,14 @@ internal class PlaybackStatePersistence(
 
     private fun clear() {
         if (store.persistentPlaybackState.isNotEmpty()) store.persistentPlaybackState = ""
-        lastEncodedState = null
+        if (store.persistentPlaybackPosition.isNotEmpty()) store.persistentPlaybackPosition = ""
+        lastState = null
+        lastPosition = null
     }
 }
+
+@Serializable
+private data class PlaybackPositionCheckpoint(
+    val revision: String,
+    val positionMs: Long,
+)

@@ -25,6 +25,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterEpisodeSearchResults
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.SongBlockSnapshot
 import com.metrolist.shared.utils.Logger
 import io.ktor.client.request.get
 import io.ktor.http.isSuccess
@@ -52,7 +53,7 @@ internal class YouTubeSearchOperations(
     suspend fun search(
         query: String,
         recordSearchHistory: Boolean,
-    ): List<YTItem> =
+    ): List<YTItem>? =
         try {
             val response =
                 innerTube
@@ -62,13 +63,13 @@ internal class YouTubeSearchOperations(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptyList()
+            null
         }
 
     suspend fun getSearchSummary(
         query: String,
         recordSearchHistory: Boolean,
-    ): SearchSummaryPage =
+    ): SearchSummaryPage? =
         try {
             val response =
                 innerTube
@@ -78,6 +79,7 @@ internal class YouTubeSearchOperations(
             // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
             // because both rendered the same `header_<title>` key). Insertion order is
             // preserved so the section order matches the search results.
+            val blockSnapshot = lazy { BlockedContent.snapshot() }
             val summaries = LinkedHashMap<String, MutableList<YTItem>>()
 
             val sectionList =
@@ -145,7 +147,14 @@ internal class YouTubeSearchOperations(
                         if (ytItem is SongItem && ytItem.artists.isEmpty() && cardItem is ArtistItem) {
                             allItems.add(
                                 ytItem.copy(
-                                    artists = listOf(ArtistTiny(id = cardItem.id, name = cardItem.title, thumbnail = cardItem.thumbnail)),
+                                    artists =
+                                        listOf(
+                                            ArtistTiny(
+                                                id = cardItem.id,
+                                                name = cardItem.title,
+                                                thumbnail = cardItem.thumbnail,
+                                            ),
+                                        ),
                                 ) to "Top result related",
                             )
                         } else if (ytItem != null) {
@@ -237,15 +246,15 @@ internal class YouTubeSearchOperations(
             }
 
             if (topItems.isNotEmpty()) {
-                mergeSummary(summaries, "", topItems)
+                mergeSummary(blockSnapshot, summaries, "", topItems)
             }
 
             shelfSummaries.forEach { (title, items) ->
-                mergeSummary(summaries, title, items)
+                mergeSummary(blockSnapshot, summaries, title, items)
             }
 
             if (unlabeledItems.isNotEmpty()) {
-                groupItemsByType(unlabeledItems).forEach { mergeSummary(summaries, it.title, it.items) }
+                groupItemsByType(unlabeledItems).forEach { mergeSummary(blockSnapshot, summaries, it.title, it.items) }
             }
             val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast")
             val categoryTitles =
@@ -260,11 +269,11 @@ internal class YouTubeSearchOperations(
             for (type in categoryOrder) {
                 val items = categoryItems.remove(type)
                 if (items != null) {
-                    mergeSummary(summaries, categoryTitles[type] ?: type, items)
+                    mergeSummary(blockSnapshot, summaries, categoryTitles[type] ?: type, items)
                 }
             }
             categoryItems.forEach { (label, items) ->
-                mergeSummary(summaries, label, items)
+                mergeSummary(blockSnapshot, summaries, label, items)
             }
 
             SearchSummaryPage(summaries.map { (title, items) -> SearchSummary(title, items.toList()) })
@@ -272,7 +281,7 @@ internal class YouTubeSearchOperations(
             throw e
         } catch (e: Exception) {
             Logger.e("YouTubeSearch", "Search summary failed", e)
-            SearchSummaryPage(emptyList())
+            null
         }
 
     /**
@@ -281,11 +290,13 @@ internal class YouTubeSearchOperations(
      * doesn't appear twice when the API returns it via multiple shelves.
      */
     private fun mergeSummary(
+        blockSnapshot: Lazy<SongBlockSnapshot>,
         summaries: LinkedHashMap<String, MutableList<YTItem>>,
         title: String,
         items: List<YTItem>,
     ) {
-        val visibleItems = BlockedContent.filterItems(items)
+        if (items.isEmpty()) return
+        val visibleItems = BlockedContent.filterItems(items, blockSnapshot.value)
         if (visibleItems.isEmpty()) return
         val bucket = summaries.getOrPut(title) { mutableListOf() }
         val seen = HashSet<String>(bucket.size + visibleItems.size).apply { addAll(bucket.map { it.id }) }
@@ -482,7 +493,7 @@ internal class YouTubeSearchOperations(
         filter: SearchFilter,
         continuation: String?,
         recordSearchHistory: Boolean,
-    ): SearchResultPage =
+    ): SearchResultPage? =
         withContext(responseDecodeDispatcher) {
             searchFilteredOnCaller(query, filter, continuation, recordSearchHistory)
         }
@@ -492,7 +503,7 @@ internal class YouTubeSearchOperations(
         filter: SearchFilter,
         continuation: String?,
         recordSearchHistory: Boolean,
-    ): SearchResultPage =
+    ): SearchResultPage? =
         try {
             val response =
                 if (continuation != null) {
@@ -641,6 +652,6 @@ internal class YouTubeSearchOperations(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            SearchResultPage(emptyList(), null)
+            null
         }
 }

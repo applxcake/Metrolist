@@ -50,7 +50,6 @@ import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
-import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
@@ -58,7 +57,6 @@ import com.metrolist.shared.playback.YouTubePlaybackReporter
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
-import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.playback.playbackOutputGain
@@ -66,8 +64,10 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
+import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -293,6 +293,7 @@ class ExoPlaybackPlayer(
     private val normalizationProcessors = WeakHashMap<ExoPlayer, NormalizationAudioProcessor>()
     private var exo = createPlayer()
     private val _playbackState = MutableStateFlow(exo.playbackState)
+    private val tempoPitchLock = Any()
     private val eventLogger = EventLogger(MUSIC_VIDEO_TAG)
     private val forwardedPlayerListeners = linkedSetOf<Player.Listener>()
     private var preferredAudioDevice: AudioDeviceInfo? = null
@@ -305,6 +306,7 @@ class ExoPlaybackPlayer(
     ): ExoPlayer {
         val normalization = NormalizationAudioProcessor { it.normalizationGain() }
         val silence = SilenceSkippingSupport(context, normalization)
+        silence.renderersFactory.setEnableAudioOutputPlaybackParameters(Settings.shared.audioTrackPlaybackParams)
         return ExoPlayer
             .Builder(context)
             // Keep position reads fresh for lyrics until Media3 includes androidx/media#3286's fix.
@@ -679,19 +681,55 @@ class ExoPlaybackPlayer(
 
     override fun playbackSpeed() = _playbackSpeed.value
 
+    private fun currentTempoPitch(): PlaybackParameters {
+        synchronized(tempoPitchLock) {
+            return PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+        }
+    }
+
+    private fun applyTempoPitch(
+        speed: Float,
+        pitch: Float,
+    ) {
+        val normalizedSpeed = normalizePlaybackTempo(speed) ?: return
+        val normalizedPitch = normalizePlaybackTempo(pitch) ?: return
+        val parameters: PlaybackParameters
+        synchronized(tempoPitchLock) {
+            if (_playbackSpeed.value == normalizedSpeed && _playbackPitch.value == normalizedPitch) return
+            _playbackSpeed.value = normalizedSpeed
+            _playbackPitch.value = normalizedPitch
+            parameters = PlaybackParameters(normalizedSpeed, normalizedPitch)
+            exo.playbackParameters = parameters
+            nextPlayer?.playbackParameters = parameters
+        }
+    }
+
     override fun setPlaybackSpeed(speed: Float) {
-        _playbackSpeed.value = speed.coerceAtLeast(0.1f)
-        exo.setPlaybackSpeed(_playbackSpeed.value)
-        nextPlayer?.setPlaybackSpeed(_playbackSpeed.value)
+        val normalizedSpeed = normalizePlaybackTempo(speed) ?: return
+        synchronized(tempoPitchLock) {
+            if (_playbackSpeed.value == normalizedSpeed) return
+            _playbackSpeed.value = normalizedSpeed
+            val parameters = PlaybackParameters(normalizedSpeed, _playbackPitch.value)
+            exo.playbackParameters = parameters
+            nextPlayer?.playbackParameters = parameters
+        }
     }
 
     override fun setPlaybackPitch(pitch: Float) {
-        if (!pitch.isFinite()) return
-        // External MediaSession controllers can send arbitrary pitch values.
-        _playbackPitch.value = pitch.coerceIn(0.5f, 2f)
-        exo.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
-        nextPlayer?.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+        val normalizedPitch = normalizePlaybackTempo(pitch) ?: return
+        synchronized(tempoPitchLock) {
+            if (_playbackPitch.value == normalizedPitch) return
+            _playbackPitch.value = normalizedPitch
+            val parameters = PlaybackParameters(_playbackSpeed.value, normalizedPitch)
+            exo.playbackParameters = parameters
+            nextPlayer?.playbackParameters = parameters
+        }
     }
+
+    override fun setTempoPitch(
+        speed: Float,
+        pitch: Float,
+    ) = applyTempoPitch(speed, pitch)
 
     override fun setQueue(
         songs: List<SongItem>,
@@ -749,39 +787,13 @@ class ExoPlaybackPlayer(
     override fun addToQueue(
         song: SongItem,
         playNext: Boolean,
+    ) = addToQueue(listOf(song), playNext)
+
+    override fun addToQueue(
+        songs: List<SongItem>,
+        playNext: Boolean,
     ) {
-        if (playNext) {
-            val prepared =
-                if (song.queueSourceTitle.isRecommendationGeneratedQueueSource()) {
-                    song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
-                } else {
-                    song
-                }
-            queue.playNext(prepared, preventDuplicates = Settings.shared.preventDuplicateTracksInQueue)
-        } else {
-            val isRecommended = song.queueSourceTitle.isRecommendationGeneratedQueueSource()
-            val prepared =
-                if (isRecommended) {
-                    song
-                } else {
-                    song.copy(queueSourceTitle = song.queueSourceTitle ?: QUEUE_SOURCE_ADDED_MANUALLY)
-                }
-            val insertIndex =
-                if (isRecommended) {
-                    null
-                } else {
-                    val currentQueue = queue.items.value
-                    val curIdx = queue.currentIndex.value
-                    currentQueue.indices.firstOrNull { index ->
-                        index > curIdx && currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
-                    }
-                }
-            queue.addToQueue(
-                listOf(prepared),
-                preventDuplicates = Settings.shared.preventDuplicateTracksInQueue,
-                insertIndex = insertIndex,
-            )
-        }
+        enqueueSongs(queue, songs, playNext, Settings.shared.preventDuplicateTracksInQueue)
         cancelNextIfQueueTargetChanged()
         prepareEnqueuedCurrent(queue) { song, resume -> request(song, resumePlayback = resume) }
     }
@@ -1110,7 +1122,7 @@ class ExoPlaybackPlayer(
                     },
                 )
                 candidate.volume = 0f
-                candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+                candidate.playbackParameters = currentTempoPitch()
                 candidate.setPreferredAudioDevice(preferredAudioDevice)
                 setVideoTrackEnabled(
                     candidate,
@@ -1234,7 +1246,7 @@ class ExoPlaybackPlayer(
                         }
                     }
                 playbackReporters += reporter
-                candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+                candidate.playbackParameters = currentTempoPitch()
                 candidate.setPreferredAudioDevice(preferredAudioDevice)
                 nextPlayer = candidate
                 nextAudioSource = candidateAudioSource
@@ -1558,6 +1570,7 @@ class ExoPlaybackPlayer(
         replaceCurrentQueueItem: Boolean,
         positionMsProvider: (() -> Long)?,
         playWhenReadyProvider: (() -> Boolean)?,
+        replaceInForeground: Boolean,
     ): Boolean =
         withContext(Dispatchers.Main.immediate) {
             Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -1610,7 +1623,7 @@ class ExoPlaybackPlayer(
             val previousVideoSource = activeVideoSource
             val previousInstance = currentInstance
             val previousPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
-            val prepareInBackground = previousInstance > 0L
+            val prepareInBackground = previousInstance > 0L && !replaceInForeground
             val initialTargetPosition = positionMs.coerceAtLeast(0L)
             val videoSurfaceRevisionAtPrepare = videoSurfaceRevision
 
@@ -1714,7 +1727,7 @@ class ExoPlaybackPlayer(
             try {
                 if (prepareInBackground) {
                     candidate.volume = 0f
-                    candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+                    candidate.playbackParameters = currentTempoPitch()
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
                     candidate.playWhenReady = warmingPlayback()
@@ -1757,8 +1770,7 @@ class ExoPlaybackPlayer(
                                         ) {
                                             WarmReplacementAction.RETARGET -> {
                                                 candidate.playWhenReady = warmingPlayback()
-                                                candidate.playbackParameters =
-                                                    PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+                                                candidate.playbackParameters = currentTempoPitch()
                                                 retargets++
                                                 sourceSeekPending = false
                                                 Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -1781,30 +1793,28 @@ class ExoPlaybackPlayer(
 
                                             WarmReplacementAction.CATCH_UP -> {
                                                 candidate.playWhenReady = true
-                                                val catchUpSpeed = _playbackSpeed.value * 2f
+                                                val snapshot = currentTempoPitch()
+                                                val catchUpSpeed = (snapshot.speed * 2f).coerceIn(0.5f, 2f)
                                                 if (candidate.playbackParameters.speed !=
                                                     catchUpSpeed
                                                 ) {
-                                                    candidate.setPlaybackSpeed(catchUpSpeed)
+                                                    candidate.playbackParameters = PlaybackParameters(catchUpSpeed, snapshot.pitch)
                                                 }
                                             }
 
                                             WarmReplacementAction.WAIT_FOR_SOURCE -> {
                                                 candidate.playWhenReady = false
-                                                candidate.playbackParameters =
-                                                    PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+                                                candidate.playbackParameters = currentTempoPitch()
                                             }
 
                                             WarmReplacementAction.COMMIT -> {
-                                                candidate.playbackParameters =
-                                                    PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+                                                candidate.playbackParameters = currentTempoPitch()
                                                 break
                                             }
 
                                             WarmReplacementAction.WAIT -> {
                                                 candidate.playWhenReady = warmingPlayback()
-                                                candidate.playbackParameters =
-                                                    PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+                                                candidate.playbackParameters = currentTempoPitch()
                                             }
                                         }
                                         delay(50L.milliseconds)
@@ -1877,7 +1887,7 @@ class ExoPlaybackPlayer(
                     if (prepareInBackground) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
 
                 if (prepareInBackground) {
-                    candidate.playbackParameters = PlaybackParameters(_playbackSpeed.value, _playbackPitch.value)
+                    candidate.playbackParameters = currentTempoPitch()
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     candidate.playWhenReady = continuePlaying
                     nextAudioSource?.updatePlaybackPosition(committedPosition)
@@ -2351,12 +2361,14 @@ internal class ExoPlaybackBenchmarkPlayer(
 
     override suspend fun seekTo(positionMs: Long) =
         withContext(Dispatchers.Main.immediate) {
+            activeSources.forEach { it.updatePlaybackPosition(positionMs.coerceAtLeast(0L)) }
             exo.seekTo(positionMs.coerceAtLeast(0L))
         }
 
+    // SABR only streams ahead of the reported playback position; the runner polls this while playing.
     override suspend fun currentPosition(): Long =
         withContext(Dispatchers.Main.immediate) {
-            exo.currentPosition.coerceAtLeast(0L)
+            exo.currentPosition.coerceAtLeast(0L).also { position -> activeSources.forEach { it.updatePlaybackPosition(position) } }
         }
 
     override suspend fun duration(): Long =
@@ -2462,7 +2474,10 @@ private fun buildAudioMediaSource(
                             bootstrap = bootstrap,
                             playbackPositionMs = position,
                             initialPlayerTimeMs = initial,
-                            onResponse = { diagnostics -> diagnostics.httpStatus?.let(onResponseStatus) },
+                            onResponse = { diagnostics ->
+                                diagnostics.httpStatus?.let(onResponseStatus)
+                                PlaybackBandwidthMeter.recordSample(diagnostics.responseBytes, diagnostics.networkReadMs)
+                            },
                             logger = MetrolistInnerTubeLogger,
                         ).chunks()
                     },
@@ -2525,6 +2540,9 @@ internal fun buildVideoDataSourceFactory(
                         httpClient = httpClient,
                         bootstrap = bootstrap,
                         playbackPositionMs = position,
+                        onResponse = { diagnostics ->
+                            PlaybackBandwidthMeter.recordSample(diagnostics.responseBytes, diagnostics.networkReadMs)
+                        },
                         initialPlayerTimeMs = initial,
                         logger = MetrolistInnerTubeLogger,
                     ).chunks()
@@ -2807,5 +2825,5 @@ internal fun prepareEnqueuedCurrent(
     queue: MusicQueue,
     request: (SongItem, Boolean) -> Unit,
 ) {
-    if (queue.selectFirstIfUnselected()) queue.currentSong()?.let { request(it, false) }
+    if (queue.selectFirstIfUnselected()) queue.currentSong()?.let { request(it, true) }
 }

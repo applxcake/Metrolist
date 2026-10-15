@@ -9,21 +9,17 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,18 +40,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.edit_playlist
+import com.metrolist.shared.generated.resources.edit_playlist_cover
+import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -84,6 +79,7 @@ fun PlaylistHeader(
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
     when {
         isWide -> {
@@ -107,6 +103,7 @@ fun PlaylistHeader(
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
                 onMoreOptions = onMoreOptions,
+                onEditCover = onEditCover,
             )
         }
 
@@ -131,6 +128,7 @@ fun PlaylistHeader(
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
                 onMoreOptions = onMoreOptions,
+                onEditCover = onEditCover,
             )
         }
 
@@ -145,6 +143,7 @@ fun PlaylistHeader(
                 onDownload = onDownload,
                 playLabel = playLabel,
                 shuffleLabel = shuffleLabel,
+                songCountLabel = songCountLabel,
                 fallbackIcon = fallbackIcon,
                 isFavorite = isFavorite,
                 onFavorite = onFavorite,
@@ -154,6 +153,7 @@ fun PlaylistHeader(
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
                 onMoreOptions = onMoreOptions,
+                onEditCover = onEditCover,
             )
         }
     }
@@ -181,6 +181,7 @@ fun PlaylistHeaderMedium(
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
@@ -190,32 +191,53 @@ fun PlaylistHeaderMedium(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (cover != null) {
-                Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
-            } else if (playlist?.isLocal == true) {
-                LocalPlaylistArtwork(playlist.artworkThumbnails, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
-            } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
-                Surface(
-                    modifier = Modifier.size(160.dp),
-                    shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            fallbackIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            Box {
+                if (cover != null) {
+                    Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
+                } else if (!playlist?.customThumbnail.isNullOrBlank()) {
+                    AsyncImage(
+                        url = playlist?.customThumbnail,
+                        modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else if (playlist?.isLocal == true) {
+                    Image(
+                        painterResource(Res.drawable.logo),
+                        null,
+                        Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+                    Surface(
+                        modifier = Modifier.size(160.dp),
+                        shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                fallbackIcon,
+                                contentDescription = null,
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    AsyncImage(
+                        url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                        previewUrl = previewThumbnail,
+                        modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                if (onEditCover != null) {
+                    FilledTonalIconButton(
+                        onClick = onEditCover,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp),
+                    ) {
+                        Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                     }
                 }
-            } else {
-                AsyncImage(
-                    url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
-                    previewUrl = previewThumbnail,
-                    modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
-                    contentScale = ContentScale.Crop,
-                )
             }
 
             Column(
@@ -279,6 +301,7 @@ private fun PlaylistHeaderCompact(
     onDownload: (() -> Unit)? = null,
     playLabel: String,
     shuffleLabel: String,
+    songCountLabel: String,
     fallbackIcon: ImageVector?,
     isFavorite: Boolean,
     onFavorite: (() -> Unit)?,
@@ -288,64 +311,109 @@ private fun PlaylistHeaderCompact(
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
+    val coverShape = collectionCoverShape()
+    val coverModifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(coverShape)
+    val hasCover =
+        cover != null ||
+            !playlist?.customThumbnail.isNullOrBlank() ||
+            playlist?.isLocal == true ||
+            (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) ||
+            !playlist?.thumbnail.isNullOrBlank()
+
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CollectionHeaderHorizontalPadding)
+                .padding(top = 8.dp, bottom = 8.dp),
     ) {
-        if (cover != null) {
-            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))))
-            Spacer(Modifier.height(16.dp))
-        } else if (playlist?.isLocal == true) {
-            LocalPlaylistArtwork(
-                playlist.artworkThumbnails,
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
-            )
-            Spacer(Modifier.height(16.dp))
-        } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                shape = RoundedCornerShape(uiEnhanced(8.dp, 20.dp)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        Box {
+            if (cover != null) {
+                Image(painterResource(cover), null, coverModifier)
+            } else if (!playlist?.customThumbnail.isNullOrBlank()) {
+                AsyncImage(
+                    url = playlist?.customThumbnail,
+                    modifier = coverModifier,
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (playlist?.isLocal == true) {
+                LocalPlaylistArtwork(playlist.artworkThumbnails, coverModifier)
+            } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+                Surface(
+                    modifier = coverModifier,
+                    shape = coverShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            fallbackIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(96.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (!playlist?.thumbnail.isNullOrBlank()) {
+                AsyncImage(
+                    url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                    previewUrl = previewThumbnail,
+                    modifier = coverModifier,
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            if (onEditCover != null &&
+                (
+                    cover != null || !playlist?.customThumbnail.isNullOrBlank() || playlist?.isLocal == true ||
+                        !playlist?.thumbnail.isNullOrBlank()
+                )
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        fallbackIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(96.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                FilledTonalIconButton(
+                    onClick = onEditCover,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                ) {
+                    Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                 }
             }
-            Spacer(Modifier.height(16.dp))
-        } else if (!playlist?.thumbnail.isNullOrBlank()) {
-            AsyncImage(
-                url = playlist.thumbnail?.let(::highResolutionArtworkUrl),
-                previewUrl = previewThumbnail,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
-                contentScale = ContentScale.Crop,
-            )
-            Spacer(Modifier.height(16.dp))
         }
+        Spacer(Modifier.height(if (hasCover) 16.dp else 8.dp))
 
-        PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), onEdit)
+        CollectionInfoCard {
+            // The edit action lives in the action row, so the title block never shows its own edit button.
+            PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), null)
 
-        Spacer(Modifier.height(16.dp))
+            if (songCountLabel.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = songCountLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
-        MediaHeaderActions(
-            onPlayAll = onPlayAll,
-            onShuffle = onShuffle,
-            onDownload = onDownload,
-            playLabel = playLabel,
-            shuffleLabel = shuffleLabel,
-            isFavorite = isFavorite,
-            onFavorite = onFavorite,
-            isSearchOpen = isSearchOpen,
-            onToggleSearch = onToggleSearch,
-            searchQuery = searchQuery,
-            onSearchQueryChange = onSearchQueryChange,
-            isSearchAvailable = isSearchAvailable,
-            onMoreOptions = onMoreOptions,
-        )
+            Spacer(Modifier.height(16.dp))
+
+            MediaHeaderActions(
+                buttonHeight = 40.dp,
+                onPlayAll = onPlayAll,
+                onShuffle = onShuffle,
+                onDownload = onDownload,
+                playLabel = playLabel,
+                shuffleLabel = shuffleLabel,
+                isFavorite = isFavorite,
+                onFavorite = onFavorite,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
+                onMoreOptions = onMoreOptions,
+                onEdit = onEdit,
+            )
+        }
     }
 }
 
@@ -370,40 +438,63 @@ private fun PlaylistHeaderWide(
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start,
     ) {
-        if (cover != null) {
-            Image(painterResource(cover), null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
-        } else if (playlist?.isLocal == true) {
-            LocalPlaylistArtwork(
-                playlist.artworkThumbnails,
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-            )
-        } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        fallbackIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(100.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        Box {
+            if (cover != null) {
+                Image(
+                    painterResource(cover),
+                    null,
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                )
+            } else if (!playlist?.customThumbnail.isNullOrBlank()) {
+                AsyncImage(
+                    url = playlist?.customThumbnail,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (playlist?.isLocal == true) {
+                Image(
+                    painterResource(Res.drawable.logo),
+                    null,
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    shape = RoundedCornerShape(uiEnhanced(8.dp, 16.dp)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            fallbackIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(100.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                AsyncImage(
+                    url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                    previewUrl = previewThumbnail,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            if (onEditCover != null) {
+                FilledTonalIconButton(
+                    onClick = onEditCover,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                ) {
+                    Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                 }
             }
-        } else {
-            AsyncImage(
-                url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
-                previewUrl = previewThumbnail,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                contentScale = ContentScale.Crop,
-            )
         }
 
         Spacer(Modifier.height(20.dp))
@@ -486,7 +577,6 @@ private fun ExpandablePlaylistTitle(
     playlistId: String? = null,
     collapsedMaxLines: Int = 2,
 ) {
-    val reduceVisualEffects = rememberReduceVisualEffects()
     var isExpanded by remember(playlistId, title) { mutableStateOf(false) }
     var canExpand by remember(playlistId, title) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -503,7 +593,7 @@ private fun ExpandablePlaylistTitle(
         },
         modifier =
             modifier
-                .then(if (reduceVisualEffects) Modifier else Modifier.animateContentSize())
+                .animateContentSize()
                 .border(
                     width = if (isFocused) 3.dp else 0.dp,
                     color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,

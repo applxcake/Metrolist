@@ -9,18 +9,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,13 +39,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
+import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.theme.MdSpacing
 import org.jetbrains.compose.resources.stringResource
 
@@ -84,6 +84,7 @@ fun HistoryFilterBar(
     modifier: Modifier = Modifier,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
+    var sortMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
     val textFieldState = rememberTextFieldState(initialText = query)
     val latestQuery by rememberUpdatedState(query)
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
@@ -151,12 +152,13 @@ fun HistoryFilterBar(
                 content = {},
             )
         }
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Box {
+            Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
@@ -220,47 +222,28 @@ fun HistoryFilterBar(
                         }
                     },
                 )
-                DropdownMenu(
+                ExpressiveSelectionMenu(
                     expanded = sortExpanded,
                     onDismissRequest = { sortExpanded = false },
-                ) {
-                    HistorySortMode.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = text.sortLabels.getValue(option),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            onClick = {
-                                onSortChange(option)
-                                sortExpanded = false
-                            },
-                        )
-                    }
-                }
+                    anchorOffset = sortMenuOffset,
+                    options = HistorySortMode.entries,
+                    selectedOption = sort,
+                    optionLabel = { text.sortLabels.getValue(it) },
+                    onOptionSelected = { option -> onSortChange(option) },
+                )
             }
-            Spacer(Modifier.weight(1f))
             TextButton(
                 onClick = { onSelectModeChange(!isSelectMode) },
                 enabled = selectAllEnabled,
             ) {
                 Text(
                     text = if (isSelectMode) text.unselect else text.select,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (isSelectMode && selectAllEnabled) {
                 TextButton(onClick = onSelectAll) {
                     Text(
                         text = if (allDisplayedSelected) text.deselectAll else text.selectAll,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -269,9 +252,6 @@ fun HistoryFilterBar(
                     Text(
                         text = text.delete(selectedCount),
                         color = MaterialTheme.colorScheme.error,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

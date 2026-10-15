@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
@@ -72,6 +73,8 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
@@ -92,8 +95,10 @@ data class MediaMenuModel(
     val title: String,
     val subtitle: String?,
     val thumbnail: String?,
+    val thumbnailAspectRatio: Float = 1f,
     val fallbackIcon: ImageVector? = null,
     val isExplicit: Boolean = false,
+    val subtitleLinks: AnnotatedString? = null,
     val artistId: String? = null,
     val description: String? = null,
     val headerActions: List<PlayerMenuAction> = emptyList(),
@@ -184,6 +189,8 @@ fun songMediaMenuModel(
     onGoToArtist: ((String) -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
+    leadingPrimaryActions: List<PlayerMenuAction> = emptyList(),
+    trailingPrimaryActions: List<PlayerMenuAction> = emptyList(),
 ): MediaMenuModel {
     val unlikeLabel = stringResource(Res.string.unlike)
     val likeLabel = stringResource(Res.string.action_like)
@@ -226,21 +233,23 @@ fun songMediaMenuModel(
         )
 
     val primaryActions =
-        listOfNotNull(
-            onStartRadio?.takeUnless { isGuest }?.let {
-                action(MetrolistIcons.Outlined.Sensors, startRadioLabel, onDismiss, it)
-            },
-            onAddToPlaylist?.let {
-                PlayerMenuAction(
-                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                    addToPlaylistLabel,
-                    onClick = it,
-                )
-            },
-            onShare?.let {
-                action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it)
-            },
-        )
+        leadingPrimaryActions +
+            listOfNotNull(
+                onStartRadio?.takeUnless { isGuest }?.let {
+                    action(MetrolistIcons.Outlined.Sensors, startRadioLabel, onDismiss, it)
+                },
+                onAddToPlaylist?.let {
+                    PlayerMenuAction(
+                        MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                        addToPlaylistLabel,
+                        onClick = it,
+                    )
+                },
+                onShare?.let {
+                    action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it)
+                },
+            ) +
+            trailingPrimaryActions
 
     val actionGroups =
         listOf(
@@ -322,7 +331,18 @@ fun songMediaMenuModel(
     return MediaMenuModel(
         title = song.title,
         subtitle = song.artists.joinToString(", ") { it.displayName },
-        thumbnail = song.thumbnail,
+        subtitleLinks =
+            artistLinksText(
+                song.artists,
+                onGoToArtist?.let { go ->
+                    { id ->
+                        go(id)
+                        onDismiss()
+                    }
+                },
+            ),
+        thumbnail = song.previewThumbnailUrl,
+        thumbnailAspectRatio = song.previewAspectRatio,
         isExplicit = song.isExplicit,
         headerActions = headerActions,
         primaryActions = primaryActions,
@@ -358,6 +378,16 @@ fun albumMediaMenuModel(
     return collectionMediaMenuModel(
         title = album.title,
         subtitle = album.artists.joinToString(", ") { it.displayName },
+        subtitleLinks =
+            artistLinksText(
+                album.artists,
+                onGoToArtist?.let { go ->
+                    { id ->
+                        go(id)
+                        onDismiss()
+                    }
+                },
+            ),
         thumbnail = album.thumbnail,
         onDismiss = onDismiss,
         isPinned = isPinned,
@@ -622,6 +652,7 @@ private fun collectionMediaMenuModel(
     subtitle: String?,
     thumbnail: String?,
     fallbackIcon: ImageVector? = null,
+    subtitleLinks: AnnotatedString? = null,
     onDismiss: () -> Unit,
     isPinned: Boolean,
     downloadState: MediaDownloadState,
@@ -646,6 +677,7 @@ private fun collectionMediaMenuModel(
     return MediaMenuModel(
         title = title,
         subtitle = subtitle,
+        subtitleLinks = subtitleLinks,
         thumbnail = thumbnail,
         fallbackIcon = fallbackIcon,
         headerActions =

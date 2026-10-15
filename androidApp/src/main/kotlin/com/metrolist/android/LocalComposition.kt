@@ -5,6 +5,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.model.SongItem
 
 /**
  * Full bottom space occupied by the floating mini player and the area below it.
@@ -22,3 +23,10 @@ val LocalListenTogetherManager: ProvidableCompositionLocal<ListenTogetherManager
  * When false (default), icons are rendered without backgrounds (icon-only).
  */
 val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
+/**
+ * Opens the add-to-playlist sheet. Must be provided by the app root; reading it outside the
+ * provider is a programming error and fails loudly instead of silently dropping the action.
+ */
+val LocalPlaylistAdder: ProvidableCompositionLocal<(List<SongItem>) -> Unit> =
+    compositionLocalOf { error("LocalPlaylistAdder was not provided") }

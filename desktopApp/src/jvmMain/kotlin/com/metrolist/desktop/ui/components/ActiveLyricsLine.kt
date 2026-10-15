@@ -31,6 +31,7 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
@@ -58,7 +59,7 @@ fun ActiveLyricsLine(
             songId = PlayerState.currentTrack?.id,
             isCasting = castState.isConnected,
         )
-    val lyricsPosition = smoothPosition - timingOffsetMs
+    val lyricsPosition = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
 
     val currentLineIndex =
         remember(lyrics, lyricsPosition) {

@@ -1,5 +1,6 @@
 package com.metrolist.shared.api
 
+import com.metrolist.shared.model.EpisodeItem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
@@ -42,5 +43,27 @@ class NewPodcastEpisodeParserTest {
         assertEquals("Episode one", episode.title)
         assertEquals("Podcast creator", episode.artists.single().name)
         assertEquals("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", episode.musicVideoType)
+    }
+
+    @Test
+    fun parsesEpisodeDescriptionFromMultiRow() {
+        val item =
+            Json
+                .parseToJsonElement(
+                    """
+                    {"musicMultiRowListItemRenderer": {
+                      "onTap": {"watchEndpoint": {"videoId": "ep", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}}}},
+                      "title": {"runs": [{"text": "Episode"}]},
+                      "subtitle": {"runs": [{"text": "4.9K views"}, {"text": " • "}, {"text": "4d ago"}]},
+                      "playbackProgress": {"musicPlaybackProgressRenderer": {"durationText": {"runs": [{"text": " • "}, {"text": "1 hr 18 min"}]}}},
+                      "description": {"runs": [{"text": "Hello "}, {"text": "world"}]}
+                    }}
+                    """.trimIndent(),
+                ).jsonObject
+        val episode = YouTubeResponseParser.parseItem(item) as EpisodeItem
+        assertEquals("Hello world", episode.description)
+        assertEquals("4.9K views", episode.viewCountText)
+        assertEquals("4d ago", episode.publishDateText)
+        assertEquals(4680L, episode.duration)
     }
 }

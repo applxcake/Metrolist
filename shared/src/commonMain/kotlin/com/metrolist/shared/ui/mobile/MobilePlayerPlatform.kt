@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,9 +20,17 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.ModalBottomSheet
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
+import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
@@ -32,20 +39,27 @@ import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.viewmodels.LyricsUiState
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Player platform for the shared mobile app, which plays audio only and keeps its menus in common code. */
 @OptIn(ExperimentalMaterial3Api::class)
 internal class MobilePlayerPlatform(
     private val database: MusicDatabase,
     private val onDownloadSongs: (List<SongItem>) -> Unit,
+    private val onRemoveDownloads: (List<String>) -> Unit,
     private val onAddToPlaylist: (List<SongItem>) -> Unit,
+    private val listenTogether: ListenTogetherManager,
 ) : PlayerPlatform {
     override val supportsPictureInPicture = false
     override val supportsVideoPlayback = false
     override val supportsCasting = false
 
     @Composable
-    override fun isListenTogetherGuest() = false
+    override fun isListenTogetherGuest(): Boolean {
+        val inRoom by listenTogether.isInRoom.collectAsState()
+        val role by listenTogether.role.collectAsState()
+        return inRoom && role == ListenTogetherRoomRole.GUEST
+    }
 
     @Composable
     override fun isDeviceConnectActive() = false
@@ -54,7 +68,7 @@ internal class MobilePlayerPlatform(
     override fun isTouchExplorationEnabled() = false
 
     @Composable
-    override fun artworkCrossfade() = PlayerArtworkCrossfade()
+    override fun artworkCrossfade(currentSongId: String?) = PlayerArtworkCrossfade()
 
     @Composable
     override fun rememberCastDialogLauncher(onShowCastDialog: () -> Unit): () -> Unit = onShowCastDialog
@@ -109,19 +123,34 @@ internal class MobilePlayerPlatform(
     ) {
         val uiState by viewModel.uiState.collectAsState()
         val song = uiState.currentSong?.toSongItem() ?: return onDismiss()
+        val isDownloaded = song.id in downloadedSongIds()
         MenuSheet(onDismiss) {
             MediaMenuSheetContent(
                 songMediaMenuModel(
                     song = song,
                     isLiked = uiState.isLiked,
+                    isGuest = isListenTogetherGuest(),
+                    onSuggestToHost = { listenTogether.suggestTrack(song) },
                     onDismiss = onDismiss,
                     onLike = viewModel::toggleLike,
                     onStartRadio = { viewModel.startRadio(song) },
                     onAddToPlaylist = { onAddToPlaylist(listOf(song)) },
-                    onDownload = { onDownloadSongs(listOf(song)) },
+                    downloadState = downloadState(isDownloaded),
+                    onDownload = { if (isDownloaded) onRemoveDownloads(listOf(song.id)) else onDownloadSongs(listOf(song)) },
                     onGoToArtist = onNavigateToArtist,
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onShare = viewModel::shareSong,
+                    additionalActions =
+                        listOf(
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.Group,
+                                title = stringResource(Res.string.listen_together),
+                                onClick = {
+                                    onDismiss()
+                                    onNavigateToListenTogether()
+                                },
+                            ),
+                        ),
                 ),
             )
         }
@@ -193,7 +222,10 @@ internal class MobilePlayerPlatform(
     }
 
     @Composable
-    override fun DeviceConnectSheet(onDismiss: () -> Unit) {
+    override fun DeviceConnectSheet(
+        onDismiss: () -> Unit,
+        onNavigateToIntegrations: () -> Unit,
+    ) {
         LaunchedEffect(Unit) { onDismiss() }
     }
 
@@ -239,35 +271,44 @@ internal class MobilePlayerPlatform(
         onShare: () -> Unit,
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
-    ) = MenuSheet(onDismiss) {
-        MediaMenuSheetContent(
-            songMediaMenuModel(
-                song = song,
-                onDismiss = onDismiss,
-                isLiked = isLiked,
-                isDisliked = SongLikeState.isDisliked(song.id),
-                onLike = onLike,
-                onDislike = { SongLikeState.toggleDislike(song) },
-                onStartRadio = onStartRadio,
-                onShare = onShare,
-                onPlayNext = onPlayNext,
-                onAddToQueue = onAddToQueue,
-                onDownload = onDownload,
-                onRemove = onRemoveFromQueue,
-                onGoToArtist = onGoToArtist,
-                onGoToAlbum = onGoToAlbum,
-                onAddToPlaylist = {
-                    onDismiss()
-                    onAddToPlaylist(listOf(song))
-                },
-            ),
-        )
+    ) {
+        val isDownloaded = song.id in downloadedSongIds()
+        MenuSheet(onDismiss) {
+            MediaMenuSheetContent(
+                songMediaMenuModel(
+                    song = song,
+                    onDismiss = onDismiss,
+                    isLiked = isLiked,
+                    isGuest = isListenTogetherGuest(),
+                    onSuggestToHost = { listenTogether.suggestTrack(song) },
+                    isDisliked = SongLikeState.isDisliked(song.id),
+                    onLike = onLike,
+                    onDislike = { SongLikeState.toggleDislike(song) },
+                    onStartRadio = onStartRadio,
+                    onShare = onShare,
+                    onPlayNext = onPlayNext,
+                    onAddToQueue = onAddToQueue,
+                    downloadState = downloadState(isDownloaded),
+                    onDownload = { if (isDownloaded) onRemoveDownloads(listOf(song.id)) else onDownload() },
+                    onRemove = onRemoveFromQueue,
+                    onGoToArtist = onGoToArtist,
+                    onGoToAlbum = onGoToAlbum,
+                    onAddToPlaylist = {
+                        onDismiss()
+                        onAddToPlaylist(listOf(song))
+                    },
+                ),
+            )
+        }
     }
+
+    private fun downloadState(isDownloaded: Boolean) =
+        if (isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
 
     override fun prepareListenTogetherQueueImport(
         title: String,
         songs: List<SongItem>,
-    ) = Unit
+    ) = listenTogether.prepareQueueImport(title, songs)
 
     @Composable
     private fun MenuSheet(

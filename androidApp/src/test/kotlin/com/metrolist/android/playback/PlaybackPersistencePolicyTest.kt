@@ -8,12 +8,35 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackPersistencePolicyTest {
+    @Test
+    fun destructionWaitIsBoundedWithoutCancellingTheFinalWriter() =
+        runTest {
+            val release = CompletableDeferred<Unit>()
+            var persisted = false
+            val checkpoint =
+                backgroundScope.launch {
+                    release.await()
+                    persisted = true
+                }
+            awaitFinalPlaybackCheckpoint(checkpoint)
+            assertEquals(3_000L, testScheduler.currentTime)
+            assertTrue(checkpoint.isActive)
+            assertFalse(persisted)
+            release.complete(Unit)
+            checkpoint.join()
+            assertTrue(persisted)
+            awaitFinalPlaybackCheckpoint(checkpoint)
+            awaitFinalPlaybackCheckpoint(null)
+            assertEquals(3_000L, testScheduler.currentTime)
+        }
+
     @Test
     fun restorationProtectsSavedQueueBeforeStartupAndUntilItFinishes() =
         runBlocking {
@@ -24,7 +47,7 @@ class PlaybackPersistencePolicyTest {
             val writer = PlaybackPersistenceWriter { stored = it }
 
             fun checkpoint() {
-                if (lifecycle.canSave(persistentQueue = true)) writer.writeCurrent(null)
+                if (lifecycle.canSave(persistentQueue = true)) writer.write(writer.request(null))
             }
             val started = CompletableDeferred<Unit>()
             val resume = CompletableDeferred<Unit>()
@@ -44,7 +67,7 @@ class PlaybackPersistencePolicyTest {
             restoration.join()
             assertTrue(lifecycle.canSave(persistentQueue = true))
             val restored = state.copy(currentPosition = 15_000)
-            writer.writeCurrent(restored)
+            writer.write(writer.request(restored))
             assertEquals(restored, playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored))
         }
 
@@ -58,7 +81,7 @@ class PlaybackPersistencePolicyTest {
             val writer = PlaybackPersistenceWriter { stored = it }
 
             fun checkpoint() {
-                if (lifecycle.canSave(persistentQueue = true)) writer.writeCurrent(null)
+                if (lifecycle.canSave(persistentQueue = true)) writer.write(writer.request(null))
             }
             val started = CompletableDeferred<Unit>()
             val restoration =
@@ -73,7 +96,7 @@ class PlaybackPersistencePolicyTest {
             checkpoint()
             assertEquals(saved, stored)
             assertFalse(lifecycle.canSave(persistentQueue = true))
-            if (lifecycle.canSave(persistentQueue = false)) writer.writeCurrent(null)
+            if (lifecycle.canSave(persistentQueue = false)) writer.write(writer.request(null))
             assertEquals("", stored)
         }
 

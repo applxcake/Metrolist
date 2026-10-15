@@ -22,7 +22,6 @@ fun DesktopAboutScreen(
     onDevtoolsUnlocked: () -> Unit = {},
 ) {
     AboutScreen(
-        platformLabel = checkNotNull(System.getProperty("os.name")).uppercase(),
         logo = painterResource(Res.drawable.logo),
         appName = stringResource(Res.string.app_name),
         colorScheme = colorScheme,

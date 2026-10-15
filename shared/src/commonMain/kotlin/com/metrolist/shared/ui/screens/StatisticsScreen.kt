@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -61,6 +60,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.GridRowSpacing
+import com.metrolist.shared.constants.GridTileSpacing
+import com.metrolist.shared.constants.currentGridCells
+import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artists
@@ -94,6 +97,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SegmentedToggle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.statistics.ActivityHeatmap
 import com.metrolist.shared.ui.statistics.HourlyActivityChart
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -431,7 +435,7 @@ fun StatisticsDetailScreen(
         },
     ) { scaffoldPadding ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(140.dp),
+            columns = currentGridCells(),
             modifier = Modifier.fillMaxSize(),
             contentPadding =
                 PaddingValues(
@@ -440,8 +444,8 @@ fun StatisticsDetailScreen(
                     end = 16.dp,
                     bottom = scaffoldPadding.calculateBottomPadding() + contentPadding.calculateBottomPadding() + 16.dp,
                 ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
+            verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
         ) {
             items(items, key = { it.id }) { item ->
                 val artworkShape = if (item.circularArtwork) CircleShape else RoundedCornerShape(uiEnhanced(6.dp, 12.dp))
@@ -453,7 +457,7 @@ fun StatisticsDetailScreen(
                         .combinedClickable(
                             onClick = { onItemClick(item) },
                             onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null,
-                        ).padding(4.dp),
+                        ).onSecondaryClick(if (isTrack) onSongMenu?.let { { it(item) } } else null),
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(artworkShape),
@@ -564,9 +568,10 @@ private fun StatisticsCarousel(
                         .semantics { role = Role.Carousel }
                         .carouselScroll(carouselState),
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
             ) {
                 items(items, key = { it.id }) { item ->
+                    val thumbnailSize = currentGridThumbnailHeight()
                     val containerShape =
                         if (item.circularArtwork) {
                             RoundedCornerShape(
@@ -578,18 +583,18 @@ private fun StatisticsCarousel(
                     val isTrack = item.id.startsWith("track:")
                     Column(
                         Modifier
-                            .width(150.dp)
+                            .width(thumbnailSize)
                             .clip(containerShape)
                             .combinedClickable(role = Role.Button, onClick = {
                                 onItemClick(item)
                             }, onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null)
-                            .padding(6.dp),
+                            .onSecondaryClick(if (isTrack) onSongMenu?.let { { it(item) } } else null),
                     ) {
                         Box(
                             modifier =
                                 Modifier
                                     .size(
-                                        138.dp,
+                                        thumbnailSize,
                                     ).clip(if (item.circularArtwork) CircleShape else RoundedCornerShape(uiEnhanced(8.dp, 12.dp))),
                             contentAlignment = Alignment.Center,
                         ) {

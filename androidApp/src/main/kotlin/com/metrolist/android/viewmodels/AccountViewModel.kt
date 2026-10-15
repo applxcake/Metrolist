@@ -42,7 +42,7 @@ class AccountViewModel(
             songs.map { song ->
                 SongStat(
                     title = song.title.ifBlank { song.songId },
-                    artist = repository.getArtistNamesForSong(song.songId).ifBlank { song.artists },
+                    artist = song.artists,
                     playCount = song.playCount,
                 )
             }

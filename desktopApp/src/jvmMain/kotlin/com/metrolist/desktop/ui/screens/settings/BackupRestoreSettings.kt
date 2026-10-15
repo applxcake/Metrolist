@@ -55,6 +55,9 @@ import com.metrolist.desktop.spotifyimport.DesktopTidalImportFlow
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.state.playback.validatedLocalMediaUrl
+import com.metrolist.shared.backup.foreignImportMessage
+import com.metrolist.shared.backup.importForeignBackup
+import com.metrolist.shared.db.JdbcSQLiteDriver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
@@ -79,6 +82,8 @@ import com.metrolist.shared.generated.resources.create_backup
 import com.metrolist.shared.generated.resources.create_backup_countdown
 import com.metrolist.shared.generated.resources.create_backup_desc
 import com.metrolist.shared.generated.resources.create_backup_dialog_title
+import com.metrolist.shared.generated.resources.foreign_import_desc
+import com.metrolist.shared.generated.resources.foreign_import_title
 import com.metrolist.shared.generated.resources.import_action_choose_file
 import com.metrolist.shared.generated.resources.import_action_start
 import com.metrolist.shared.generated.resources.import_cancel
@@ -169,11 +174,13 @@ import com.metrolist.shared.playlistimport.readPlaylistText
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
+import com.metrolist.shared.utils.XdgUtils
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.dialogs.openFileSaver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -445,7 +452,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             errorDetails = failMsg to emptyList()
                         }
                 } catch (e: Exception) {
-                    if (e !is kotlinx.coroutines.CancellationException) {
+                    if (e !is CancellationException) {
                         val failMsg = resolveImportError(e)
                         PlaylistImportStatusManager.fail(statusId, ImportProgressState.Failed(failMsg, e))
                         errorDetails = failMsg to emptyList()
@@ -528,7 +535,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         }
                 }
             } catch (e: Exception) {
-                if (e !is kotlinx.coroutines.CancellationException) {
+                if (e !is CancellationException) {
                     val msg = resolveImportError(e)
                     PlaylistImportStatusManager.fail(statusId, ImportProgressState.Failed(msg, e))
                     errorDetails = msg to emptyList()
@@ -598,6 +605,38 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                         )
                                     }.onSuccess { selected -> restoreFile = selected?.file }
                                         .onFailure { status = getString(Res.string.could_not_open_file_picker, it.message ?: "") }
+                                }
+                            },
+                        ),
+                        Material3SettingsItem(
+                            title = { Text(stringResource(Res.string.foreign_import_title)) },
+                            description = {
+                                Text(stringResource(if (isBusy) Res.string.backup_restore_busy else Res.string.foreign_import_desc))
+                            },
+                            enabled = !isBusy,
+                            onClick = {
+                                scope.launch {
+                                    val file =
+                                        runCatching {
+                                            FileKit.openFilePicker(dialogSettings = FileKitDialogSettings(title = restorePickerTitle))
+                                        }.onFailure { status = getString(Res.string.could_not_open_file_picker, it.message ?: "") }
+                                            .getOrNull()
+                                            ?.file ?: return@launch
+                                    isBusy = true
+                                    val result =
+                                        withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                file.inputStream().use { input ->
+                                                    database.importForeignBackup(
+                                                        input,
+                                                        File(XdgUtils.getXdgCacheHome(), "metrolist/foreign-import"),
+                                                        JdbcSQLiteDriver(),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    isBusy = false
+                                    status = result.foreignImportMessage()
                                 }
                             },
                         ),

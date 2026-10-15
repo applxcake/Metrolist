@@ -12,7 +12,6 @@
     </plurals>
     <string name="history">విన్న చరి‍‌త్ర</string>
     <string name="mood_and_genres">మూడ్ మరియు కళా ప్రక్రియలు</string>
-    <string name="home_footer_greeting">మెట్రోలిస్ట బృందం నించి నమస్కారం :3</string>
     <string name="account">ఖాతా</string>
     <string name="quick_picks">త్వరిత ఎంపికలు</string>
     <string name="forgotten_favorites">మరచిపోయిన మదురాలు</string>
@@ -204,9 +203,6 @@
     <string name="youtube_playlists">Youtube ప్లేలిస్ట్‌లు</string>
     <string name="podcasts">పాడ్‌కాస్ట్‌లు</string>
     <string name="download_location">డౌన్‌లోడ్ స్థానం</string>
-    <string name="animated_cover_cache">యానిమేటెడ్ కవర్ క్యాష్</string>
-    <string name="max_animated_cover_cache_size">గరిష్ట కవర్ క్యాష్ పరిమాణం</string>
-    <string name="clear_animated_cover_cache">యానిమేటెడ్ కవర్ క్యాష్ తొలగించండి</string>
     <string name="animated_cover_resolution">యానిమేటెడ్ కవర్ నాణ్యత</string>
     <string name="animated_cover_resolution_low">తక్కువ (360p)</string>
     <string name="animated_cover_resolution_medium">మధ్య (720p)</string>
@@ -258,15 +254,11 @@
     <string name="open_website">వెబ్‌సైట్ ని తీయండి</string>
     <string name="open_github_profile">GitHub ప్రొఫైల్‌ను తీయండి</string>
     <string name="sponsor_developer">డెవలపర్‌కి మద్దతు ఇవ్వండి</string>
-    <string name="credits_view_repo">రిపోజిటరీ చూడండి</string>
     <string name="credits_license_name">అనుమతి</string>
     <string name="credits_license_desc">GPL-3.0 Metrolist ని అనుమతించింది.</string>
     <string name="yeah">అవును!</string>
     <string name="credits_collaborators_section">సహకారులు</string>
-    <string name="community_and_info">సమాజం మరియు సమాచారం</string>
     <string name="devmode_already_active" translatable="true">డెవలపర్ మోడ్ ఇప్పటికే పని చేస్తోంది</string>
-    <string name="about_tab_team">బృందం</string>
-    <string name="about_tab_info">సమాచారం</string>
     <string name="discord_enable_rich_presence">Discord మీద ఏమి వింటున్నారో చూపించండి</string>
     <string name="discord_listen_to_metrolist">Metrolist ని వినండీ</string>
     <string name="discord_login_description">మీ Discord Account ను చేర్చండి</string>
@@ -466,7 +458,6 @@
     <string name="connected_devices">కనెక్ట్ చేసిన పరికరాలు</string>
     <string name="available_devices">అందుబాటులో ఉన్న పరికరాలు</string>
     <string name="no_device_connected">ఏ పరికరం కనెక్ట్ కాలేదు</string>
-    <string name="no_device_available">ఏ పరికరం అందుబాటులో లేదు</string>
     <string name="no_device_found">ఏ పరికరం కనుగొనబడలేదు</string>
     <string name="no_compatible_devices">Google Cast, FCast, DLNA లేదా Metrolistకు అనుకూలమైన పరికరం కనుగొనబడలేదు.</string>
     <string name="show_player_cast_button">కాస్ట్ బటన్ చూపించు</string>
@@ -490,4 +481,39 @@
     <string name="collection_sort_most_played">ఎక్కువగా ప్లే చేసినవి</string>
     <string name="library_grid_columns">లైబ్రరీ గ్రిడ్ నిలువు వరుసలు</string>
     <string name="artist_play_all">అన్నీ ప్లే చేయి</string>
+    <string name="subscribed_to_artist">%1$sకు సభ్యత్వం పొందారు</string>
+    <string name="subscribe">సభ్యత్వం పొందండి</string>
+    <string name="unsubscribe">సభ్యత్వాన్ని రద్దు చేయండి</string>
+    <string name="menu_controls">నియంత్రణలు</string>
+    <string name="add_to_favorites">ఇష్టమైనవాటికి జోడించండి</string>
+    <string name="remove_from_favorites">ఇష్టమైనవాటి నుండి తొలగించండి</string>
+    <string name="error_occurred">లోపం సంభవించింది</string>
+    <string name="mini_player_subscribe_artist">కళాకారుడికి సభ్యత్వం పొందండి</string>
+    <string name="mini_player_unsubscribe_artist">కళాకారుడి సభ్యత్వాన్ని రద్దు చేయండి</string>
+    <string name="grid_cell_size">గ్రిడ్ సెల్ సైజు</string>
+    <string name="small">చిన్నది</string>
+    <string name="big">పెద్దది</string>
+    <string name="animated_artwork_cache">యానిమేటెడ్ చిత్రాల కాష్</string>
+    <string name="max_animated_artwork_cache_size">యానిమేటెడ్ చిత్రాల కాష్ గరిష్ఠ పరిమాణం</string>
+    <string name="clear_animated_artwork_cache">యానిమేటెడ్ చిత్రాల కాష్‌ను క్లియర్ చేయి</string>
+    <string name="clear_animated_artwork_cache_dialog">కాష్‌లో ఉన్న అన్ని యానిమేటెడ్ కవర్లు, Canvas వీడియోలను తొలగించాలా? ఇంటర్నెట్‌కు కనెక్ట్ అయినప్పుడు వాటిని మళ్లీ లోడ్ చేయాలి.</string>
+    <string name="now_playing">ఇప్పుడు వింటున్నది</string>
+    <string name="file_size_unit_byte">బై</string>
+    <string name="file_size_unit_kilobyte">కేబీ</string>
+    <string name="file_size_unit_megabyte">ఎమ్‌బి</string>
+    <string name="file_size_unit_gigabyte">జీబీ</string>
+    <string name="file_size_unit_terabyte">టీబీ</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d మిల్లీసెకన్లు</string>
+    <string name="lyrics_offset_increase">+%1$d మిల్లీసెకన్లు</string>
+    <string name="milliseconds_unit">మిల్లీసెకన్లు</string>
+    <string name="playlist_add_progress">%2$d పాటల్లో %1$d పాటలు ప్రాసెస్ చేయబడ్డాయి</string>
+    <string name="playlist_add_stopped">%1$d పాటలు జోడించబడ్డాయి లేదా ఇప్పటికే ఉన్నాయి; %2$d పాటలు జోడించబడినట్లు ఇంకా నిర్ధారణ కాలేదు. జోడించిన పాటలు అలాగే ఉంచబడ్డాయి.</string>
+    <string name="playlist_add_uncertain">చివరి అభ్యర్థన విజయవంతమై ఉండవచ్చు. మళ్లీ ప్రయత్నించే ముందు ప్లేలిస్ట్‌ను తనిఖీ చేయండి.</string>
+    <string name="upload_sign_in_required">పాటలను అప్‌లోడ్ చేసే ముందు YouTube Musicలో లాగిన్ అవ్వండి.</string>
+    <string name="upload_unsupported_type">ఈ ఫైల్ రకానికి మద్దతు లేదు. mp3, m4a, wma, flac లేదా ogg ఉపయోగించండి.</string>
+    <string name="upload_empty_file">ఎంచుకున్న ఫైల్ ఖాళీగా ఉంది లేదా దాని పరిమాణం అందుబాటులో లేదు.</string>
+    <string name="upload_too_large">YouTube Musicకు అప్‌లోడ్ చేసే ఫైళ్లు 300 ఎమ్‌బి కంటే చిన్నవిగా ఉండాలి.</string>
+    <string name="upload_http_error">అప్‌లోడ్ విఫలమైంది (%1$d).</string>
 </resources>

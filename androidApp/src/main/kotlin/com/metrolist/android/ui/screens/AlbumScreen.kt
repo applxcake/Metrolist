@@ -28,6 +28,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,6 +64,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_load_error
 import com.metrolist.shared.generated.resources.album_no_songs
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.more_actions
 import com.metrolist.shared.generated.resources.queued_songs
@@ -114,6 +117,16 @@ fun AlbumScreen(
     val isLoadingMore by viewModel.isLoadingMore
     val error by viewModel.errorMessage
     val isFavorite by viewModel.isFavorite.collectAsState()
+    val favoriteFailed by viewModel.favoriteFailed.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val saveError = stringResource(Res.string.error_occurred)
+    LaunchedEffect(favoriteFailed) {
+        if (favoriteFailed) {
+            snackbarHostState.showSnackbar(saveError)
+            viewModel.consumeFavoriteFailure()
+        }
+    }
+
     val downloadedSongIds by
         remember(database) {
             database.dao().cachedAudioByKind(KIND_DOWNLOAD).map { cached ->
@@ -189,6 +202,7 @@ fun AlbumScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         modifier = Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
@@ -278,6 +292,7 @@ fun AlbumScreen(
                             },
                             listState = listState,
                             searchAvailable = false,
+                            sortAvailable = true,
                             isFavorite = isFavorite,
                             onPlayAll = {
                                 if (songs.isNotEmpty()) {

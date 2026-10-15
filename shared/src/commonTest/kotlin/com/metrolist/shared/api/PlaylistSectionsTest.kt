@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.settings.Settings
@@ -25,6 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PlaylistSectionsTest {
@@ -39,6 +41,79 @@ class PlaylistSectionsTest {
     }
 
     @Test
+    fun responsiveHeadersKeepLocalizedTotalsAndMissingTotalsStayUnknown() =
+        runBlocking {
+            val header =
+                """
+                {"title":{"runs":[{"text":"Playlist"}]},
+                 "secondSubtitle":{"runs":[{"text":"1 234 utwory"},{"text":" • "},{"text":"4 dni"}]}}
+                """.trimIndent()
+            for (body in listOf(
+                """{"header":{"musicResponsiveHeaderRenderer":$header}}""",
+                """{"header":{"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":$header}}}}""",
+                """{"contents":{"twoColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"musicResponsiveHeaderRenderer":$header}]}}}}]}}}""",
+            )) {
+                val client =
+                    HttpClient(MockEngine { respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json")) }) {
+                        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                    }
+                client.use {
+                    val page = YouTubeRepository(InnerTube(it)).getPlaylistPageData("PLtest")
+                    assertEquals("1 234 utwory", (page.sections["header"]!!.single() as PlaylistItem).songCount)
+                }
+            }
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(INITIAL_EMPTY_PLAYLIST_RESPONSE, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            client.use {
+                val page = YouTubeRepository(InnerTube(it)).getPlaylistPageData("PLtest")
+                assertTrue(page.hasMore)
+                assertNull((page.sections["header"]!!.single() as PlaylistItem).songCount)
+            }
+        }
+
+    @Test
+    fun repeatedVideosKeepDistinctPlaylistOccurrences() {
+        val first = SongItem("same-video", "Song", null, emptyList(), null, playlistSetVideoId = "first")
+        val second = first.copy(playlistSetVideoId = "second")
+        assertEquals(listOf(first, second), mapOf("Tracks" to listOf(first), "Continuation" to listOf(first, second)).playlistSongs())
+        assertEquals(listOf(first, second), mapOf("songs" to listOf(first, second, first)).playlistSongs())
+    }
+
+    @Test
+    fun completesMoreThanFiftyPages() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        val index = requests++
+                        val continuation =
+                            if (index < 55) {
+                                """, "continuations":[{"nextContinuationData":{"continuation":"page-${index + 1}"}}]"""
+                            } else {
+                                ""
+                            }
+                        val row =
+                            """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song $index"}]}}}],"playlistItemData":{"videoId":"song-$index"}}}"""
+                        val body =
+                            """{"continuationContents":{"musicPlaylistShelfContinuation":{"contents":[$row]$continuation}}}"""
+                        respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            client.use {
+                val repository = YouTubeRepository(InnerTube(it))
+                val page = repository.completePlaylistPage(repository.getPlaylistPageData("PLlarge"))
+                assertEquals((0..55).map { "song-$it" }, page.songs.map(SongItem::id))
+                assertFalse(page.hasMore)
+                assertEquals(56, requests)
+            }
+        }
+
+    @Test
     fun loadsPlaylistBeyondOneHundredTracksThroughEveryContinuation() =
         runBlocking {
             fun rows(range: IntRange) =
@@ -48,7 +123,7 @@ class PlaylistSectionsTest {
             val responses =
                 ArrayDeque(
                     listOf(
-                        """{"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[${rows(
+                        """{"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Playlist"},"secondSubtitle":{"runs":[{"text":"225 songs"},{"text":" • "},{"text":"12 hours"}]}}},"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[${rows(
                             1..100,
                         )}],"continuations":[{"nextContinuationData":{"continuation":"page-2"}}]}}]}}}""",
                         """{"continuationContents":{"musicPlaylistShelfContinuation":{"contents":[${rows(
@@ -66,10 +141,12 @@ class PlaylistSectionsTest {
             client.use {
                 val repository = YouTubeRepository(InnerTube(it))
                 val first = repository.getPlaylistPageData("PLtest")
+                assertEquals("225 songs", (first.sections["header"]!!.single() as PlaylistItem).songCount)
                 assertEquals(100, first.songs.size)
                 assertTrue(first.hasMore)
                 val complete = repository.completePlaylistPage(first)
                 assertEquals((1..225).map { index -> "song-$index" }, complete.songs.map { song -> song.id })
+                assertEquals("225 songs", (complete.sections["header"]!!.single() as PlaylistItem).songCount)
                 assertFalse(complete.hasMore)
                 assertTrue(responses.isEmpty())
             }

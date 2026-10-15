@@ -30,13 +30,14 @@ import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_queue
 import com.metrolist.shared.generated.resources.lock_queue
+import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.generated.resources.removed_from_queue
 import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.generated.resources.unlock_queue
-import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -117,21 +118,18 @@ internal fun DesktopQueueContent(
         queueIndex = queueIndex,
         entryKey = entryKey,
         uniqueKey = if (isSuggested) "rec_$entryKey" else entryKey.toString(),
+        thumbnailAspectRatio = previewAspectRatio,
     )
 
-    // Like the previous desktop queue, played tracks stay out of the side sheet: it starts at the current track.
     val tracks =
-        queueState.entries
-            .withIndex()
-            .drop(queueState.currentIndex.coerceAtLeast(0))
-            .map { (index, entry) ->
-                entry.song.toQueueTrack(entry.key, index, isActive = index == queueState.currentIndex, isSuggested = false)
-            }
+        queueState.entries.mapIndexed { index, entry ->
+            entry.song.toQueueTrack(entry.key, index, isActive = index == queueState.currentIndex, isSuggested = false)
+        }
     val suggestedTracks =
         relatedSongs.mapIndexed { index, song ->
             song.toQueueTrack(relatedEntryKey(index), -1, isActive = false, isSuggested = true)
         }
-    val queueSongs = queueState.entries.drop((queueState.currentIndex + 1).coerceAtLeast(0)).map { it.song }
+    val queueSongs = queueState.entries.map { it.song }
     val totalDuration = queueSongs.sumOf { it.duration ?: 0L }.takeIf { queueSongs.all { song -> song.duration != null } }
 
     fun songFor(entryKey: Long): SongItem? =
@@ -157,7 +155,7 @@ internal fun DesktopQueueContent(
                     QueueScreenState(
                         playlist =
                             PlaylistInfo(
-                                name = stringResource(Res.string.up_next),
+                                name = stringResource(Res.string.queue),
                                 trackCount = queueSongs.size,
                                 totalDuration = formatQueueDuration(totalDuration?.times(1000L)),
                             ),

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.android.R
 import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.android.playlistimport.AmazonMusicLoginScreen
@@ -63,6 +64,8 @@ import com.metrolist.android.spotifyimport.SpotifyPlaylistPickerSheet
 import com.metrolist.android.spotifyimport.SpotifyPlaylistPreviewSheet
 import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.shared.amazonmusicimport.AmazonMusicImportManager
+import com.metrolist.shared.backup.foreignImportMessage
+import com.metrolist.shared.backup.importForeignBackup
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.deezerimport.DeezerImportManager
@@ -78,6 +81,8 @@ import com.metrolist.shared.generated.resources.backup_restore_title
 import com.metrolist.shared.generated.resources.backup_sensitive_message
 import com.metrolist.shared.generated.resources.backup_sensitive_title
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.foreign_import_desc
+import com.metrolist.shared.generated.resources.foreign_import_title
 import com.metrolist.shared.generated.resources.import_action_start
 import com.metrolist.shared.generated.resources.import_apple_music_account_playlists
 import com.metrolist.shared.generated.resources.import_connect_amazon_music_account
@@ -188,6 +193,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
+import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.res.stringResource as androidStringResource
 import com.metrolist.android.ui.component.DensityAwareDialog as Dialog
@@ -382,6 +388,30 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         ) { uri ->
             if (uri != null) {
                 restoreUri = uri
+            }
+        }
+
+    val foreignImportLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null) {
+                isBusy = true
+                applicationScope.launch {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                context.contentResolver.openInputStream(uri)?.use { input ->
+                                    database.importForeignBackup(input, File(context.cacheDir, "foreign-import"), AndroidSQLiteDriver())
+                                } ?: error("Could not open backup")
+                            }
+                        }
+                    val message = result.foreignImportMessage()
+                    withContext(Dispatchers.Main) {
+                        isBusy = false
+                        Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }
 
@@ -795,7 +825,12 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 } else {
                     Res.string.import_connect_spotify_account
                 },
-            descriptionRes = Res.string.import_provider_spotify_desc,
+            descriptionRes =
+                if (spotifyImportManager.isAuthenticated) {
+                    Res.string.import_spotify_account_playlists
+                } else {
+                    Res.string.import_provider_spotify_desc
+                },
             linkPromptRes = Res.string.import_paste_spotify_link,
             linkHintRes = Res.string.import_paste_spotify_hint,
             input = spotifyInputUrl,
@@ -857,10 +892,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         result
                             .onSuccess { mapped ->
                                 pendingImportData = mapped
-                                AndroidPlaylistImportTransfer.replacePreparationResult(
-                                    PlaylistImportPreparationType.IMPORT_DATA,
-                                    Result.success(mapped),
-                                )
+                                AndroidPlaylistImportTransfer.replacePreparationResult(mapped)
                             }.onFailure { error ->
                                 pendingImportData = null
                                 showDestinationPicker = false
@@ -1191,10 +1223,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             provider = ImportSourceType.SPOTIFY,
                         )
                     pendingImportData = data
-                    AndroidPlaylistImportTransfer.replacePreparationResult(
-                        PlaylistImportPreparationType.IMPORT_DATA,
-                        data,
-                    )
+                    AndroidPlaylistImportTransfer.replacePreparationResult(data)
                     showDestinationPicker = true
                 },
             )
@@ -1301,10 +1330,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             provider = ImportSourceType.APPLE_MUSIC,
                         )
                     pendingImportData = data
-                    AndroidPlaylistImportTransfer.replacePreparationResult(
-                        PlaylistImportPreparationType.IMPORT_DATA,
-                        data,
-                    )
+                    AndroidPlaylistImportTransfer.replacePreparationResult(data)
                     showDestinationPicker = true
                 },
             )
@@ -1515,6 +1541,23 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             },
                         enabled = controlsEnabled,
                         onClick = { runCatching { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) } },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(Res.string.foreign_import_title),
+                        description =
+                            if (isBusy) {
+                                stringResource(Res.string.backup_restore_busy)
+                            } else {
+                                stringResource(Res.string.foreign_import_desc)
+                            },
+                        enabled = controlsEnabled,
+                        onClick = {
+                            runCatching {
+                                foreignImportLauncher.launch(
+                                    arrayOf("application/zip", "application/octet-stream", "*/*"),
+                                )
+                            }
+                        },
                     ),
                 ),
         )

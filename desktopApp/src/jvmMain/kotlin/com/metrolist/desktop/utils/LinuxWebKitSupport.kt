@@ -1,9 +1,24 @@
 package com.metrolist.desktop.utils
 
+import com.metrolist.desktop.utils.WaylandScale.LibC
+import com.sun.jna.Native
 import java.io.File
 
 internal const val LINUX_WEBKIT_SONAME = "libwebkit2gtk-4.1.so.0"
 internal const val LINUX_JAVASCRIPTCORE_SONAME = "libjavascriptcoregtk-4.1.so.0"
+
+internal fun configureLinuxWebKitRenderer(
+    osName: String = System.getProperty("os.name"),
+    setEnvironment: (String, String, Int) -> Int = { name, value, overwrite ->
+        Native.load("c", LibC::class.java).setenv(name, value, overwrite)
+    },
+) {
+    if (!osName.lowercase().contains("linux")) return
+    // Keep compositing, but avoid GPU-buffer allocation failures in WebKitGTK's hardware transport.
+    check(setEnvironment("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1", 0) == 0) {
+        "Failed to configure WebKitGTK shared-memory buffer transport"
+    }
+}
 
 /**
  * Wry / composewebview links against WebKitGTK 4.1 at load time. Missing system libs produce an

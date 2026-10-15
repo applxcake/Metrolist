@@ -12,7 +12,6 @@
     </plurals>
     <string name="history">Ιστορικό</string>
     <string name="mood_and_genres">Διάθεση και Είδη</string>
-    <string name="home_footer_greeting">γεια από την ομάδα του metrolist :3</string>
     <string name="account">Λογαριασμός</string>
     <string name="quick_picks">Γρήγορες επιλογές</string>
     <string name="forgotten_favorites">Ξεχασμένα αγαπημένα</string>
@@ -230,7 +229,6 @@
     <string name="connected_devices">Συνδεδεμένες συσκευές</string>
     <string name="available_devices">Διαθέσιμες συσκευές</string>
     <string name="no_device_connected">Καμία συνδεδεμένη συσκευή</string>
-    <string name="no_device_available">Καμία διαθέσιμη συσκευή</string>
     <string name="no_device_found">Δεν βρέθηκε συσκευή</string>
     <string name="no_compatible_devices">Δεν βρέθηκε συσκευή συμβατή με Google Cast, FCast, DLNA ή Metrolist.</string>
     <string name="show_player_cast_button">Εμφάνιση κουμπιού μετάδοσης</string>
@@ -255,4 +253,39 @@
     <string name="collection_sort_most_played">Περισσότερες αναπαραγωγές</string>
     <string name="library_grid_columns">Στήλες πλέγματος βιβλιοθήκης</string>
     <string name="artist_play_all">Αναπαραγωγή όλων</string>
+    <string name="subscribed_to_artist">Εγγραφή στον καλλιτέχνη %1$s</string>
+    <string name="subscribe">Εγγραφή</string>
+    <string name="unsubscribe">Κατάργηση εγγραφής</string>
+    <string name="menu_controls">Χειριστήρια</string>
+    <string name="add_to_favorites">Προσθήκη στα αγαπημένα</string>
+    <string name="remove_from_favorites">Αφαίρεση από τα αγαπημένα</string>
+    <string name="error_occurred">Παρουσιάστηκε σφάλμα</string>
+    <string name="mini_player_subscribe_artist">Εγγραφή στον καλλιτέχνη</string>
+    <string name="mini_player_unsubscribe_artist">Κατάργηση εγγραφής στον καλλιτέχνη</string>
+    <string name="grid_cell_size">Μέγεθος κελιού πλέγματος</string>
+    <string name="small">Μικρό</string>
+    <string name="big">Μεγάλο</string>
+    <string name="animated_artwork_cache">Κρυφή μνήμη κινούμενων εικόνων</string>
+    <string name="max_animated_artwork_cache_size">Μέγιστο μέγεθος κρυφής μνήμης κινούμενων εικόνων</string>
+    <string name="clear_animated_artwork_cache">Εκκαθάριση κρυφής μνήμης κινούμενων εικόνων</string>
+    <string name="clear_animated_artwork_cache_dialog">Να διαγραφούν όλα τα αποθηκευμένα κινούμενα εξώφυλλα και βίντεο Canvas; Θα πρέπει να φορτωθούν ξανά όταν συνδεθείτε στο διαδίκτυο.</string>
+    <string name="now_playing">Παίζει Τώρα</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Έγινε επεξεργασία %1$d από %2$d τραγούδια</string>
+    <string name="playlist_add_stopped">%1$d τραγούδια προστέθηκαν ή υπήρχαν ήδη· η προσθήκη %2$d τραγουδιών παραμένει ανεπιβεβαίωτη. Τα τραγούδια που προστέθηκαν διατηρήθηκαν.</string>
+    <string name="playlist_add_uncertain">Το τελευταίο αίτημα μπορεί να πέτυχε. Ελέγξτε τη λίστα πριν δοκιμάσετε ξανά.</string>
+    <string name="upload_sign_in_required">Συνδεθείτε στο YouTube Music πριν ανεβάσετε τραγούδια.</string>
+    <string name="upload_unsupported_type">Μη υποστηριζόμενος τύπος αρχείου. Χρησιμοποιήστε mp3, m4a, wma, flac ή ogg.</string>
+    <string name="upload_empty_file">Το επιλεγμένο αρχείο είναι κενό ή το μέγεθός του δεν είναι διαθέσιμο.</string>
+    <string name="upload_too_large">Τα αρχεία που ανεβάζετε στο YouTube Music πρέπει να είναι μικρότερα από 300 MB.</string>
+    <string name="upload_http_error">Η μεταφόρτωση απέτυχε (%1$d).</string>
 </resources>

@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,15 +33,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
@@ -72,7 +78,6 @@ import com.metrolist.shared.generated.resources.history_remote_delete_unavailabl
 import com.metrolist.shared.generated.resources.history_remove_item_message
 import com.metrolist.shared.generated.resources.history_sort_listening_time
 import com.metrolist.shared.generated.resources.last_week
-import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.required
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
@@ -89,7 +94,7 @@ import com.metrolist.shared.model.HistoryDateBucket
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SortDirection
-import com.metrolist.shared.model.historyDateBucket
+import com.metrolist.shared.model.groupHistory
 import com.metrolist.shared.model.historyEntryTimeText
 import com.metrolist.shared.model.toggleDisplayedHistorySelection
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -101,11 +106,16 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.utils.isPullToRefreshSupported
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HistoryContent(
     entries: List<HistoryEntryUi>,
@@ -134,6 +144,7 @@ fun HistoryContent(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     canRefresh: Boolean = true,
     onSongMenu: ((HistoryEntryUi) -> Unit)? = null,
+    showInlineEntryMenu: Boolean = true,
 ) {
     var editingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
@@ -156,11 +167,15 @@ fun HistoryContent(
             HistoryDateBucket.THIS_WEEK to stringResource(Res.string.this_week),
             HistoryDateBucket.LAST_WEEK to stringResource(Res.string.last_week),
         )
+    val timeZone = TimeZone.currentSystemDefault()
+    val day = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(timeZone).date
     val grouped =
-        if (sortMode == HistorySortMode.NEWEST || sortMode == HistorySortMode.OLDEST) {
-            groupHistory(displayedEntries, nowMs, bucketLabels, formatMonth)
-        } else {
-            linkedMapOf("" to displayedEntries)
+        remember(displayedEntries, sortMode, day, timeZone, bucketLabels, formatMonth, Locale.current) {
+            if (sortMode == HistorySortMode.NEWEST || sortMode == HistorySortMode.OLDEST) {
+                groupHistory(displayedEntries, nowMs, bucketLabels, formatMonth, timeZone)
+            } else {
+                linkedMapOf("" to displayedEntries)
+            }
         }
 
     Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -204,11 +219,7 @@ fun HistoryContent(
 
                 isLoading && entries.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            stringResource(Res.string.loading),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        ContainedLoadingIndicator()
                     }
                 }
 
@@ -318,6 +329,7 @@ fun HistoryContent(
                                         onToggleSelection = { onToggleSelection(entry.id) },
                                         onEdit = { editingEntry = entry },
                                         onDelete = { deletingEntry = entry },
+                                        showInlineMenu = showInlineEntryMenu,
                                         editText = stringResource(Res.string.edit),
                                         deleteText = stringResource(Res.string.delete),
                                     )
@@ -330,9 +342,30 @@ fun HistoryContent(
         }
 
         if (isPullToRefreshSupported && canRefresh) {
+            var userRefreshing by remember { mutableStateOf(false) }
+            val isLoadingNow by rememberUpdatedState(isLoading)
+            // Show the indicator only for a refresh the user requested by pulling, not for automatic loads.
+            LaunchedEffect(userRefreshing) {
+                if (!userRefreshing) return@LaunchedEffect
+                withTimeoutOrNull(1_500L) { snapshotFlow { isLoadingNow }.first { it } }
+                snapshotFlow { isLoadingNow }.first { !it }
+                userRefreshing = false
+            }
+            val refreshState = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = isLoading,
-                onRefresh = onRefresh,
+                isRefreshing = userRefreshing,
+                onRefresh = {
+                    userRefreshing = true
+                    if (!isLoadingNow) onRefresh()
+                },
+                state = refreshState,
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = refreshState,
+                        isRefreshing = userRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                },
                 modifier = Modifier.weight(1f),
             ) {
                 historyBodyContent()
@@ -421,7 +454,7 @@ private fun EmptyHistory(onRefresh: (() -> Unit)?) {
 }
 
 @Composable
-private fun EditHistoryDialog(
+fun EditHistoryDialog(
     entry: HistoryEntryUi,
     onDismiss: () -> Unit,
     onSave: (String, String, String?) -> Unit,
@@ -471,7 +504,7 @@ private fun EditHistoryDialog(
 }
 
 @Composable
-private fun DeleteHistoryDialog(
+fun DeleteHistoryDialog(
     entry: HistoryEntryUi,
     canDeleteRemote: Boolean,
     onDismiss: () -> Unit,
@@ -543,21 +576,6 @@ private fun RemoteDeleteOption(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-}
-
-private fun groupHistory(
-    entries: List<HistoryEntryUi>,
-    nowMs: Long,
-    bucketLabels: Map<HistoryDateBucket, String>,
-    formatMonth: (Long) -> String,
-): Map<String, List<HistoryEntryUi>> {
-    val groups = LinkedHashMap<String, MutableList<HistoryEntryUi>>()
-    entries.forEach { entry ->
-        val bucket = historyDateBucket(entry.playedAt, nowMs)
-        val title = if (bucket == HistoryDateBucket.MONTH) formatMonth(entry.playedAt) else bucketLabels.getValue(bucket)
-        groups.getOrPut(title) { mutableListOf() }.add(entry)
-    }
-    return groups
 }
 
 @Composable

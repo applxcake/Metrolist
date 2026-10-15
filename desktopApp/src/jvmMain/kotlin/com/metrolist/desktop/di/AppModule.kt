@@ -6,18 +6,29 @@
 package com.metrolist.desktop.di
 
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.SongCacheManager
+import com.metrolist.desktop.storage.desktopSongOfflineAvailability
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.OfflineSongAvailability
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
+import com.metrolist.shared.youtube.playback.LocalAudioSource
 import org.koin.dsl.module
 
 val composeStateModule =
     module {
         single<MusicDatabase> { getDatabaseBuilder().build() }
+        single<LocalAudioSource> {
+            LocalAudioSource { id, _ ->
+                DownloadManager.getLocalPlaybackResource(id) ?: SongCacheManager.getCachedPlaybackResource(id)
+            }
+        }
         single<DatabaseDao> { get<MusicDatabase>().dao() }
+        single<OfflineSongAvailability> { desktopSongOfflineAvailability(get()) }
         single { DesktopPageBoundTokenRuntime() }
         single<TokenProvider> {
             DesktopTokenProvider(get<DesktopPageBoundTokenRuntime>()) {

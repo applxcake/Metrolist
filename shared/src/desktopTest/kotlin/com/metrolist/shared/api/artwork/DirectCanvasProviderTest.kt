@@ -135,7 +135,117 @@ class DirectCanvasProviderTest {
         }
 
     @Test
-    fun missingSpotifySessionAndExpiredAppleTokenStillTryAppleWithOneRefresh() =
+    fun anonymousSpotifyResolvesCoversAndReusesTokensWithoutSavingALogin() =
+        runBlocking {
+            var tokenRequests = 0
+            var clientTokenRequests = 0
+            var searches = 0
+            HttpClient(
+                MockEngine { request ->
+                    assertNull(request.headers[HttpHeaders.Cookie])
+                    when (request.url.host) {
+                        "open.spotify.com" -> {
+                            tokenRequests++
+                            respond(
+                                """{"accessToken":"anonymous-access","accessTokenExpirationTimestampMs":4000000000000,"isAnonymous":true}""",
+                            )
+                        }
+
+                        "clienttoken.spotify.com" -> {
+                            clientTokenRequests++
+                            respond("""{"granted_token":{"token":"anonymous-client"}}""")
+                        }
+
+                        "api-partner.spotify.com" -> {
+                            assertEquals("Bearer anonymous-access", request.headers[HttpHeaders.Authorization])
+                            assertEquals("anonymous-client", request.headers["client-token"])
+                            assertTrue((request.body as TextContent).text.contains("searchTopResultsList"))
+                            searches++
+                            respond(
+                                """{"data":{"searchV2":{"topResultsV2":{"itemsV2":[{"item":{"data":{"__typename":"Track","id":"0000000000000000000000","name":"Song","artists":{"items":[{"profile":{"name":"Artist"}}]},"duration":{"totalMilliseconds":200000}}}}]}}}}""",
+                            )
+                        }
+
+                        "spotify-canva.vercel.app" -> {
+                            assertNull(request.headers[HttpHeaders.Authorization])
+                            assertNull(request.headers["client-token"])
+                            assertEquals("0000000000000000000000", request.url.parameters["trackId"])
+                            respond(
+                                """{"canvasesList":[{"trackUri":"spotify:track:0000000000000000000000","canvasUrl":"https://canvaz.scdn.co/canvas.mp4"}]}""",
+                            )
+                        }
+
+                        else -> {
+                            error("Unexpected host ${request.url.host}")
+                        }
+                    }
+                },
+            ).use { client ->
+                val provider =
+                    DirectCanvasProvider(client, { "" }, saveSession = { error("Anonymous tokens must not become a saved login") })
+                assertEquals("https://canvaz.scdn.co/canvas.mp4", provider.getSpotifyCanvas("Song", "Artist", 200_000))
+                assertEquals("https://canvaz.scdn.co/canvas.mp4", provider.getSpotifyCanvas("Song", "Artist", 200_000))
+                assertEquals("https://canvaz.scdn.co/canvas.mp4", provider.getSpotifyCanvas("Song", "Artist", 200_001))
+                assertEquals(1, tokenRequests)
+                assertEquals(1, clientTokenRequests)
+                assertEquals(2, searches)
+            }
+        }
+
+    @Test
+    fun publicCanvasValidatesTrackAndUrlWithoutForwardingSpotifyCredentials() =
+        runBlocking {
+            val session = Json.encodeToString(SpotifySession(mapOf("sp_t" to "device-cookie"), "access", Long.MAX_VALUE, "client"))
+            val responses =
+                listOf(
+                    Pair(
+                        """{"canvasesList":[{"trackUri":"spotify:track:1111111111111111111111","canvasUrl":"https://canvaz.scdn.co/canvas.mp4"}]}""",
+                        HttpStatusCode.OK,
+                    ),
+                    Pair(
+                        """{"canvasesList":[{"trackUri":"spotify:track:0000000000000000000000","canvasUrl":"https://canvaz.scdn.co.evil.example/canvas.mp4"}]}""",
+                        HttpStatusCode.OK,
+                    ),
+                    "{" to HttpStatusCode.OK,
+                    "x".repeat(256 * 1024 + 1) to HttpStatusCode.OK,
+                    "" to HttpStatusCode.ServiceUnavailable,
+                    "" to HttpStatusCode.Found,
+                )
+            for ((body, status) in responses) {
+                var publicCalls = 0
+                HttpClient(
+                    MockEngine { request ->
+                        when (request.url.host) {
+                            "api-partner.spotify.com" -> {
+                                respond(
+                                    """{"data":{"searchV2":{"topResultsV2":{"itemsV2":[{"item":{"data":{"__typename":"Track","id":"0000000000000000000000","name":"Song","artists":{"items":[{"profile":{"name":"Artist"}}]}}}}]}}}}""",
+                                )
+                            }
+
+                            "spotify-canva.vercel.app" -> {
+                                publicCalls++
+                                assertNull(request.headers[HttpHeaders.Authorization])
+                                assertNull(request.headers[HttpHeaders.Cookie])
+                                assertNull(request.headers["client-token"])
+                                respond(body, status, headersOf(HttpHeaders.Location, "https://evil.example/"))
+                            }
+
+                            else -> {
+                                error("Unexpected host ${request.url.host}")
+                            }
+                        }
+                    },
+                ).use { client ->
+                    val provider = DirectCanvasProvider(client, { session }, saveSession = { error("Do not save anonymous sessions") })
+                    assertNull(provider.getSpotifyCanvas("Song", "Artist", null))
+                    assertNull(provider.getSpotifyCanvas("Song", "Artist", null))
+                    assertEquals(1, publicCalls)
+                }
+            }
+        }
+
+    @Test
+    fun anonymousSpotifyFailureAndExpiredAppleTokenStillTryAppleWithOneRefresh() =
         runBlocking {
             var searches = 0
             var bundles = 0
@@ -143,7 +253,8 @@ class DirectCanvasProviderTest {
                 HttpClient(
                     MockEngine { request ->
                         val url = request.url.toString()
-                        assertFalse(url.contains("spotify.com") || url.contains("lyprio"))
+                        assertFalse(url.contains("lyprio"))
+                        if (request.url.host == "open.spotify.com") return@MockEngine respond("", HttpStatusCode.Unauthorized)
                         val status = if (url.contains("/search") && searches++ == 0) HttpStatusCode.Unauthorized else HttpStatusCode.OK
                         val body =
                             when {
@@ -309,6 +420,7 @@ class DirectCanvasProviderTest {
             val client =
                 HttpClient(
                     MockEngine { request ->
+                        if (request.url.host == "open.spotify.com") return@MockEngine respond("", HttpStatusCode.Unauthorized)
                         calls++
                         assertEquals("https://music.apple.com/jp/browse", request.url.toString())
                         respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://evil.example/"))

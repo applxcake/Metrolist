@@ -13,7 +13,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
@@ -61,7 +61,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
-import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -75,6 +74,7 @@ import com.metrolist.android.ui.menu.LyricsMenu as AndroidLyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
 import com.metrolist.android.ui.menu.QueueMenu as AndroidQueueMenu
 import com.metrolist.android.ui.menu.SongDetailsSheet as AndroidSongDetailsSheet
+import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
 @OptIn(ExperimentalMaterial3Api::class)
 class AndroidPlayerPlatform(
@@ -108,9 +108,10 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
-    override fun artworkCrossfade(): PlayerArtworkCrossfade {
+    override fun artworkCrossfade(currentSongId: String?): PlayerArtworkCrossfade {
         val crossfade by playerConnection.crossfadeState.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
-        return PlayerArtworkCrossfade(nextArtworkUrl = crossfade?.nextSong?.thumbnail, progress = crossfade?.progress ?: 0f)
+        val transition = crossfade?.takeUnless { it.progress >= 1f && it.nextSong.id == currentSongId }
+        return PlayerArtworkCrossfade(nextArtworkUrl = transition?.nextSong?.thumbnail, progress = transition?.progress ?: 0f)
     }
 
     @Composable
@@ -381,7 +382,10 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
-    override fun DeviceConnectSheet(onDismiss: () -> Unit) = PlayerDeviceConnectSheet(onDismissRequest = onDismiss)
+    override fun DeviceConnectSheet(
+        onDismiss: () -> Unit,
+        onNavigateToIntegrations: () -> Unit,
+    ) = PlayerDeviceConnectSheet(onDismissRequest = onDismiss, onNavigateToIntegrations = onNavigateToIntegrations)
 
     @Composable
     override fun ModalSheet(
@@ -428,7 +432,7 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
-    override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = rememberSongsPlaylistAdder(koinInject())
+    override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = LocalPlaylistAdder.current
 
     @Composable
     override fun QueueMenu(

@@ -5,6 +5,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class PlaybackBandwidthMeterTest {
     @BeforeTest
@@ -30,6 +31,18 @@ class PlaybackBandwidthMeterTest {
         PlaybackBandwidthMeter.recordSample(500_000L, 1000L)
         val estimated = PlaybackBandwidthMeter.estimatedBandwidthBps
         assertTrue(estimated in 12_900_000L..13_100_000L)
+    }
+
+    @Test
+    fun recentBandwidthUsesOnlyFreshTransferTime() {
+        PlaybackBandwidthMeter.recordSample(50_000L, 400L)
+        assertEquals(null, PlaybackBandwidthMeter.recentBandwidthBps())
+
+        // 10 MB in 1 s, then 50 KB in 1 s: the window averages bytes over transfer time, not per sample.
+        PlaybackBandwidthMeter.recordSample(10_000_000L, 1_000L)
+        PlaybackBandwidthMeter.recordSample(50_000L, 1_000L)
+        assertEquals(10_100_000L * 8_000L / 2_400L, PlaybackBandwidthMeter.recentBandwidthBps())
+        assertEquals(null, PlaybackBandwidthMeter.recentBandwidthBps(window = Duration.ZERO))
     }
 
     @Test

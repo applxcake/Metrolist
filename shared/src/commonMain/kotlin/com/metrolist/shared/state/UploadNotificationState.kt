@@ -16,7 +16,8 @@ object UploadNotificationState {
                 .trim()
                 .lowercase()
         if (accountKey.isBlank() || Settings.shared.innerTubeCookie.isBlank()) return
-        val currentIds = repository.getLibraryUploadSongs(limit = 500).map { it.id }.distinct()
+        val currentSongs = repository.getLibraryUploadSongsResult(limit = 500).getOrNull() ?: return
+        val currentIds = currentSongs.map { it.id }.distinct()
         if (currentIds.isEmpty()) return
         val knownByAccount =
             runCatching { Json.decodeFromString<Map<String, List<String>>>(Settings.shared.knownUploadIdsJson) }

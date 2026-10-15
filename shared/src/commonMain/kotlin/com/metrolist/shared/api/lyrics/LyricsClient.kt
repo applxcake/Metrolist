@@ -1,8 +1,14 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsWithProvider
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CancellationException
 
 interface LyricsFetcher {
     suspend fun getLyrics(
@@ -32,6 +38,7 @@ class LyricsClient(
     private val betterLyricsProvider = BetterLyricsProvider(httpClient)
     private val unisonLyricsProvider = UnisonProvider(httpClient)
     private val lrcLibProvider = LrcLibLyricsProvider(httpClient)
+    private val lrcredLyricsProvider = LrcredLyricsProvider(httpClient)
     private val lyricsPlusProvider = LyricsPlusProvider(httpClient)
     private val simpMusicProvider = SimpMusicLyricsProvider(httpClient)
     private val kuGouLyricsProvider = KuGouLyricsProvider(httpClient)
@@ -60,6 +67,10 @@ class LyricsClient(
                 result("BetterLyrics") { betterLyricsProvider.getLyrics(title, artist, duration, album) }
             }
 
+            LyricsProvider.LRCRED -> {
+                result("lrc.red") { lrcredLyricsProvider.getLyrics(title, artist, duration, album, videoId) }
+            }
+
             LyricsProvider.UNISON -> {
                 result("Unison") { unisonLyricsProvider.getLyrics(title, artist, duration, album, videoId) }
             }
@@ -81,7 +92,7 @@ class LyricsClient(
             }
 
             LyricsProvider.YOUTUBESUBTITLE -> {
-                result("YouTube Subtitle") { videoId?.let { youtubeSubtitleLyricsProvider.getLyrics(it).getOrNull() } }
+                result("YouTube Subtitle") { videoId?.let { youtubeSubtitleLyricsProvider.getLyricsOrNull(it) } }
             }
 
             LyricsProvider.LYRICSPLUS -> {
@@ -97,16 +108,20 @@ class LyricsClient(
             }
 
             LyricsProvider.AUTO -> {
-                defaultProviderOrder.firstNotNullOfOrNull { candidate ->
-                    getLyrics(
-                        title = title,
-                        artist = artist,
-                        duration = duration,
-                        album = album,
-                        videoId = videoId,
-                        provider = candidate,
-                    )
-                }
+                var failure: Exception? = null
+                val lyrics =
+                    defaultProviderOrder.firstNotNullOfOrNull { candidate ->
+                        try {
+                            getLyrics(title, artist, duration, album, videoId, candidate)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            failure = error
+                            null
+                        }
+                    }
+                if (lyrics == null) failure?.let { throw it }
+                lyrics
             }
         }
     }
@@ -136,6 +151,7 @@ class LyricsClient(
             listOf(
                 LyricsProvider.LYPRIO,
                 LyricsProvider.BETTERLYRICS,
+                LyricsProvider.LRCRED,
                 LyricsProvider.UNISON,
                 LyricsProvider.LRCLIB,
                 LyricsProvider.KUGOU,

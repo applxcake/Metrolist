@@ -14,16 +14,9 @@ package com.metrolist.shared.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -41,92 +34,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.cancel
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-
-@Composable
-internal fun SettingsChoiceDialog(
-    item: SettingsItemRegistration,
-    width: Dp,
-    onDismiss: () -> Unit,
-    onSelected: (SettingsChoice) -> Unit,
-) {
-    SettingsDialogSurface(onDismiss, width = width) {
-        Column(modifier = Modifier.padding(vertical = 24.dp)) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            Spacer(Modifier.height(16.dp))
-            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-                itemsIndexed(item.choices, key = { _, choice -> choice.id }) { _, choice ->
-                    val selected = choice.id == item.selectedChoiceId
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = selected,
-                                    role = Role.RadioButton,
-                                    onClick = { onSelected(choice) },
-                                ).padding(horizontal = 24.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        choice.preview?.invoke()
-                        Text(
-                            text = choice.label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (selected) {
-                            Icon(
-                                imageVector = MetrolistIcons.Filled.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun SettingsDialogSurface(
     onDismiss: () -> Unit,
-    width: Dp? = null,
     content: @Composable () -> Unit,
 ) {
     BasicAlertDialog(onDismissRequest = onDismiss) {
         Surface(
-            modifier =
-                if (width == null) {
-                    Modifier.widthIn(min = 280.dp, max = 560.dp)
-                } else {
-                    Modifier.width(width)
-                },
+            modifier = Modifier.widthIn(min = 280.dp, max = 560.dp),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {

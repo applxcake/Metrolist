@@ -1,5 +1,8 @@
 package com.metrolist.shared.ui.settings
 
+// Groups titled "Misc" always sink to the bottom of their page.
+private val miscGroupIds = setOf("misc", "device")
+
 internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): List<SettingsGroupRegistration> {
     val groupOrder =
         when (page) {
@@ -12,8 +15,6 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                     "desktopLayouts",
                     "autoPlaylists",
                     "gestures",
-                    "misc",
-                    "navigationPlacement",
                     "displayDensity",
                 )
             }
@@ -46,7 +47,12 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                 emptyList()
             }
         }
-    return sortedBy { groupOrder.indexOf(it.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }.map { group ->
+    return sortedWith(
+        compareBy(
+            { it.id in miscGroupIds },
+            { groupOrder.indexOf(it.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE },
+        ),
+    ).map { group ->
         val itemOrder =
             when (page to group.id) {
                 SettingsPageId.APPEARANCE to "theme" -> {
@@ -68,6 +74,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "showSearchTab",
                         "showLibraryTab",
                         "slimNavigation",
+                        "forceBottomNavBar",
                         "voiceSearch",
                     )
                 }
@@ -83,6 +90,8 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "skipSilenceInstant",
                         "autoSkipOnError",
                         "playbackPitch",
+                        "varispeed",
+                        "audioTrackPlaybackParams",
                     )
                 }
 

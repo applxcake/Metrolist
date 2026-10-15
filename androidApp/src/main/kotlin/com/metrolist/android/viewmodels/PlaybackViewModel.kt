@@ -17,8 +17,8 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.theme.extractThemeColor
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.canonicalArtworkUrl
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,8 +64,9 @@ class PlaybackViewModel(
 
     val playbackState: StateFlow<PlayerConnection.PlaybackState> = playerConnection.playbackState
 
-    private val _seedColor = MutableStateFlow(DefaultThemeColor)
-    val seedColor: StateFlow<Color> = _seedColor.asStateFlow()
+    // null means "no artwork colour": the theme then falls back to the regular (non-artwork) palette.
+    private val _seedColor = MutableStateFlow<Color?>(null)
+    val seedColor: StateFlow<Color?> = _seedColor.asStateFlow()
     private var colorExtractionJob: Job? = null
 
     val hasMedia: StateFlow<Boolean> =
@@ -85,7 +86,7 @@ class PlaybackViewModel(
                         extractColor(url)
                     } else {
                         colorExtractionJob?.cancel()
-                        _seedColor.value = DefaultThemeColor
+                        _seedColor.value = null
                     }
                 }
         }
@@ -104,16 +105,18 @@ class PlaybackViewModel(
                             .allowHardware(false)
                             .build()
                     val result = imageLoader.execute(request)
-                    if (result is SuccessResult) {
-                        val bitmap = result.image.toBitmap()
-                        val color =
-                            withContext(Dispatchers.Default) {
-                                bitmap.extractThemeColor()
-                            }
-                        _seedColor.value = color
-                    }
+                    _seedColor.value =
+                        if (result is SuccessResult) {
+                            val bitmap = result.image.toBitmap()
+                            withContext(Dispatchers.Default) { bitmap.extractThemeColor() }
+                        } else {
+                            // Never keep the previous song's colour for artwork that failed to load.
+                            null
+                        }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    // Fallback handled by extractThemeColor
+                    _seedColor.value = null
                 }
             }
     }

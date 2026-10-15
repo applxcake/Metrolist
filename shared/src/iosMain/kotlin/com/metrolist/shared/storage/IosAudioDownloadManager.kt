@@ -8,6 +8,7 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
@@ -18,6 +19,7 @@ import com.metrolist.shared.playback.resolveIosAudioResource
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toCachedFormatEntity
@@ -25,12 +27,6 @@ import com.metrolist.shared.youtube.playback.withCachedFormat
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.utils.io.readAvailable
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -45,6 +41,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -54,7 +51,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSCachesDirectory
@@ -72,6 +68,7 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.closeFile
 import platform.Foundation.create
 import platform.Foundation.fileHandleForWritingAtPath
+import platform.Foundation.seekToFileOffset
 import kotlin.time.Clock
 
 /** Keep one manager for the app lifetime, using the app-owned coroutine scope. */
@@ -86,7 +83,7 @@ class IosAudioDownloadManager(
     private val queueMutex = Mutex()
 
     // ponytail: one lock serializes cache/download writes; use per-song locks if cache misses block downloads.
-    private val storageMutex = Mutex()
+    internal val storageMutex = Mutex()
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -105,6 +102,9 @@ class IosAudioDownloadManager(
     private val ready = CompletableDeferred<Unit>()
     private var processor: Job? = null
     private var started = false
+    private lateinit var downloadQueue: IosDownloadQueue
+    private var queuePersistenceJob: Job? = null
+    private var enqueueGeneration = 0L
 
     private val downloadsDirectory: String by lazy {
         val support =
@@ -131,15 +131,8 @@ class IosAudioDownloadManager(
             try {
                 reconcileStorage()
                 queueMutex.withLock {
-                    val recovered =
-                        readQueue().map { request ->
-                            if (request.state == IosDownloadQueueState.RUNNING) {
-                                request.copy(state = recoverInterruptedAudioDownload(request.state), updatedAt = now())
-                            } else {
-                                request
-                            }
-                        }
-                    writeQueue(recovered)
+                    downloadQueue = IosDownloadQueue(Settings.shared.downloadQueueJson)
+                    persistQueueLocked()
                     ready.complete(Unit)
                     startProcessorLocked()
                 }
@@ -209,6 +202,7 @@ class IosAudioDownloadManager(
         ready.await()
         val active =
             queueMutex.withLock {
+                enqueueGeneration++
                 val queue =
                     readQueue().map { request ->
                         if (request.state == IosDownloadQueueState.QUEUED || request.state == IosDownloadQueueState.RUNNING) {
@@ -269,9 +263,7 @@ class IosAudioDownloadManager(
                     }
 
                     KIND_CACHE -> {
-                        deleteManagedFile(entry.filePath)
-                        database.dao().deleteCachedAudio(songId)
-                        database.dao().updateCachedInfo(songId, false)
+                        removeStoredAudio(entry)
                     }
 
                     else -> {
@@ -284,19 +276,22 @@ class IosAudioDownloadManager(
 
     suspend fun removeDownload(songId: String): Boolean {
         ready.await()
+        val song = database.dao().getSongById(songId)?.toSongItem()
         val active =
             queueMutex.withLock {
-                updateRequestLocked(songId) { it.copy(state = IosDownloadQueueState.CANCELLED, updatedAt = now()) }
+                if (song != null) {
+                    downloadQueue.cancelRemovedDownload(song, now())
+                    persistQueueLocked()
+                } else {
+                    updateRequestLocked(songId) { it.copy(state = IosDownloadQueueState.CANCELLED, updatedAt = now()) }
+                }
                 activeTransfers[songId]?.also { it.cancel() }
             }
         active?.join()
         return withContext(Dispatchers.Default) {
             storageMutex.withLock {
                 val entry = database.dao().cachedAudio(songId)?.takeIf { it.kind == KIND_DOWNLOAD } ?: return@withLock false
-                deleteManagedFile(entry.filePath)
-                database.dao().deleteCachedAudio(songId)
-                database.dao().updateDownloadedInfo(songId, false, null)
-                true
+                removeStoredAudio(entry)
             }
         }
     }
@@ -305,6 +300,7 @@ class IosAudioDownloadManager(
         ready.await()
         val active =
             queueMutex.withLock {
+                enqueueGeneration++
                 val queue =
                     readQueue().map { request ->
                         val cancelledState = cancelAudioDownload(request.state)
@@ -316,12 +312,12 @@ class IosAudioDownloadManager(
         active.forEach { it.join() }
         withContext(Dispatchers.Default) {
             storageMutex.withLock {
-                database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).forEach { entry ->
-                    deleteManagedFile(entry.filePath)
-                    database.dao().updateDownloadedInfo(entry.songId, false, null)
-                }
-                database.dao().clearCachedAudio(KIND_DOWNLOAD)
-                removeDirectoryFiles(downloadsDirectory)
+                val entries = database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD)
+                var removed = true
+                entries.forEach { entry -> if (!removeStoredAudio(entry)) removed = false }
+                val retainedPaths = database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).mapTo(mutableSetOf()) { it.filePath }
+                if (!removeDirectoryFiles(downloadsDirectory, retainedPaths)) removed = false
+                check(removed) { "Could not remove all audio files" }
             }
         }
     }
@@ -330,12 +326,12 @@ class IosAudioDownloadManager(
         ready.await()
         withContext(Dispatchers.Default) {
             storageMutex.withLock {
-                database.dao().cachedAudioByLastAccessed(KIND_CACHE).forEach { entry ->
-                    deleteManagedFile(entry.filePath)
-                    database.dao().updateCachedInfo(entry.songId, false)
-                }
-                database.dao().clearCachedAudio(KIND_CACHE)
-                removeDirectoryFiles(cacheDirectory)
+                val entries = database.dao().cachedAudioByLastAccessed(KIND_CACHE)
+                var removed = true
+                entries.forEach { entry -> if (!removeStoredAudio(entry)) removed = false }
+                val retainedPaths = database.dao().cachedAudioByLastAccessed(KIND_CACHE).mapTo(mutableSetOf()) { it.filePath }
+                if (!removeDirectoryFiles(cacheDirectory, retainedPaths)) removed = false
+                check(removed) { "Could not remove all audio files" }
             }
         }
     }
@@ -351,35 +347,31 @@ class IosAudioDownloadManager(
     suspend fun getCachedPlaybackResource(song: SongItem): PlaybackResource? {
         ready.await()
         return withContext(Dispatchers.Default) {
-            val entry = database.dao().cachedAudio(song.id) ?: return@withContext null
-            if (isQuarantinedDownload(entry)) return@withContext null
-            if (!isValidAudio(entry.filePath, entry.kind)) {
-                deleteManagedFile(entry.filePath)
-                database.dao().deleteCachedAudio(song.id)
-                if (entry.kind == KIND_DOWNLOAD) {
-                    database.dao().updateDownloadedInfo(song.id, false, null)
-                } else {
-                    database.dao().updateCachedInfo(song.id, false)
+            storageMutex.withLock {
+                val entry = database.dao().cachedAudio(song.id) ?: return@withLock null
+                if (isQuarantinedDownload(entry)) return@withLock null
+                if (!isValidAudio(entry.filePath, entry.kind)) {
+                    removeStoredAudio(entry)
+                    return@withLock null
                 }
-                return@withContext null
+                val dao = database.dao()
+                val size = audioSize(entry.filePath)
+                val format = dao.format(song.id).first()
+                dao.updateCachedAudioLastAccessed(song.id, now())
+                PlaybackResource(
+                    videoId = song.id,
+                    url = requireNotNull(NSURL.fileURLWithPath(entry.filePath).absoluteString),
+                    headers = emptyMap(),
+                    loudnessDb = null,
+                    expiresAt = null,
+                    contentLengthBytes = size,
+                    mimeType = entry.mimeType,
+                    clientName = "local",
+                    profileId = "cached-audio",
+                    requireBoundedRange = false,
+                    allowPlaybackTrackingFallback = !song.isLocal && !song.isUploaded && !song.isPodcast && !song.id.startsWith("local_"),
+                ).withCachedFormat(format)
             }
-            val dao = database.dao()
-            val size = audioSize(entry.filePath)
-            val format = dao.format(song.id).first()
-            dao.updateCachedAudioLastAccessed(song.id, now())
-            PlaybackResource(
-                videoId = song.id,
-                url = requireNotNull(NSURL.fileURLWithPath(entry.filePath).absoluteString),
-                headers = emptyMap(),
-                loudnessDb = null,
-                expiresAt = null,
-                contentLengthBytes = size,
-                mimeType = entry.mimeType,
-                clientName = "local",
-                profileId = "cached-audio",
-                requireBoundedRange = false,
-                allowPlaybackTrackingFallback = !song.isLocal && !song.isUploaded && !song.isPodcast && !song.id.startsWith("local_"),
-            ).withCachedFormat(format)
         }
     }
 
@@ -427,19 +419,11 @@ class IosAudioDownloadManager(
                     val entries = database.dao().cachedAudioByLastAccessed(kind)
                     entries.forEach { entry ->
                         if (!shouldRetainAudioFile(entry, isValidAudio(entry.filePath, kind))) {
-                            deleteManagedFile(entry.filePath)
-                            database.dao().deleteCachedAudio(entry.songId)
-                            if (kind == KIND_DOWNLOAD) {
-                                database.dao().updateDownloadedInfo(entry.songId, false, null)
-                            } else {
-                                database.dao().updateCachedInfo(entry.songId, false)
-                            }
+                            removeStoredAudio(entry)
                         }
                     }
                     val knownPaths =
-                        entries
-                            .filter { shouldRetainAudioFile(it, isValidAudio(it.filePath, kind)) }
-                            .mapTo(mutableSetOf()) { it.filePath }
+                        database.dao().cachedAudioByLastAccessed(kind).mapTo(mutableSetOf()) { it.filePath }
                     fileManager
                         .contentsOfDirectoryAtPath(directory, error = null)
                         ?.filterIsInstance<String>()
@@ -457,25 +441,25 @@ class IosAudioDownloadManager(
     ): Int {
         ready.await()
         val candidates = songs.filter { !it.isLocal && it.id.isNotBlank() }.distinctBy(SongItem::id)
-        var enqueued = 0
-        queueMutex.withLock {
-            val queue = readQueue().toMutableList()
-            candidates.forEach { song ->
-                val existing = queue.firstOrNull { it.song.id == song.id }
-                if (existing?.state == IosDownloadQueueState.RUNNING || existing?.state == IosDownloadQueueState.QUEUED) return@forEach
-                if (preserveBlockedRequests && existing?.let { shouldKeepTrackedPlaylistRequest(it.state) } == true) return@forEach
-                if (existing?.state == IosDownloadQueueState.COMPLETED && isDownloaded(song.id)) return@forEach
-                if (isDownloaded(song.id)) return@forEach
-                queue.removeAll { it.song.id == song.id }
-                queue += IosDownloadQueueRequest(song = song, enqueuedAt = now())
-                enqueued++
+        val (generation, observed) = queueMutex.withLock { enqueueGeneration to downloadQueue.snapshot() }
+        val candidateIds = candidates.mapTo(mutableSetOf(), SongItem::id)
+        val downloaded =
+            withContext(Dispatchers.Default) {
+                database
+                    .dao()
+                    .cachedAudioByLastAccessed(KIND_DOWNLOAD)
+                    .filter { it.songId in candidateIds && canUseDownloadedAudio(it, isValidAudio(it.filePath, KIND_DOWNLOAD)) }
+                    .mapTo(mutableSetOf()) { it.songId }
             }
+        return queueMutex.withLock {
+            if (generation != enqueueGeneration) return@withLock 0
+            val enqueued = downloadQueue.enqueue(candidates, downloaded, observed, preserveBlockedRequests, now())
             if (enqueued > 0) {
-                writeQueue(queue)
+                persistQueueLocked()
                 startProcessorLocked()
             }
+            enqueued
         }
-        return enqueued
     }
 
     private fun startProcessorLocked() {
@@ -493,6 +477,7 @@ class IosAudioDownloadManager(
                                 ?: return
                         updateRequestLocked(
                             request.song.id,
+                            persistImmediately = false,
                         ) { it.copy(state = IosDownloadQueueState.RUNNING, updatedAt = now(), lastError = null) }
                         val transfer = managerScope.async(start = CoroutineStart.LAZY) { downloadWithRefresh(request.song) }
                         activeTransfers[request.song.id] = transfer
@@ -502,7 +487,7 @@ class IosAudioDownloadManager(
                     next.second.start()
                     next.second.await()
                     queueMutex.withLock {
-                        updateRequestLocked(next.first.song.id) {
+                        updateRequestLocked(next.first.song.id, persistImmediately = false) {
                             if (it.state ==
                                 IosDownloadQueueState.RUNNING
                             ) {
@@ -515,7 +500,7 @@ class IosAudioDownloadManager(
                 } catch (error: CancellationException) {
                     currentCoroutineContext().ensureActive()
                     queueMutex.withLock {
-                        updateRequestLocked(next.first.song.id) {
+                        updateRequestLocked(next.first.song.id, persistImmediately = false) {
                             if (it.state ==
                                 IosDownloadQueueState.RUNNING
                             ) {
@@ -527,7 +512,7 @@ class IosAudioDownloadManager(
                     }
                 } catch (error: Exception) {
                     queueMutex.withLock {
-                        updateRequestLocked(next.first.song.id) {
+                        updateRequestLocked(next.first.song.id, persistImmediately = false) {
                             if (it.state == IosDownloadQueueState.RUNNING) {
                                 it.copy(
                                     state = IosDownloadQueueState.FAILED,
@@ -589,7 +574,7 @@ class IosAudioDownloadManager(
             song
                 .toContentHints()
                 .copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
-                .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = false)
+                .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
         val quality = iosPlaybackAudioQuality(Settings.shared.audioQuality)
         return resolveIosAudioResource(quality, refresh) { requestedQuality, isRefresh ->
             if (isRefresh) {
@@ -722,7 +707,7 @@ class IosAudioDownloadManager(
                         }
                     }
                     publishedPath to Unit
-                }, ::deleteManagedFile)
+                }, { deleteManagedFile(it) })
             } catch (error: Exception) {
                 deleteManagedFile(temporaryPath)
                 finalPath?.let(::deleteManagedFile)
@@ -736,70 +721,19 @@ class IosAudioDownloadManager(
         path: String,
     ): Pair<String?, Long> {
         val availableBytes = availableSpace(path.substringBeforeLast('/'))
-        var url = resource.url
-        require(isTrustedAudioDownloadUrl(url)) { "Audio resource is not a trusted media endpoint" }
-        var redirectCount = 0
-        while (true) {
-            var redirectTarget: String? = null
-            val output =
-                clientPrepare(resource, url, includeResourceHeaders = redirectCount == 0).execute { response ->
-                    if (response.status.value in 300..399) {
-                        val location = response.headers[HttpHeaders.Location]
-                        response.bodyAsChannel().cancel(null)
-                        val target =
-                            location
-                                ?.let { NSURL.URLWithString(it, NSURL.URLWithString(url))?.absoluteURL?.absoluteString }
-                                ?: error("Audio redirect location is missing or invalid")
-                        redirectTarget = target
-                        return@execute null
-                    }
-                    check(response.status == HttpStatusCode.OK) { "Audio request failed with HTTP ${response.status.value}" }
-                    val contentLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-                    val expectedBytes = contentLength ?: resource.contentLengthBytes
-                    if (expectedBytes != null) {
-                        check(
-                            expectedBytes >= MINIMUM_AUDIO_BYTES &&
-                                canWriteAudioChunk(0, expectedBytes, availableBytes, STORAGE_RESERVE_BYTES),
-                        ) {
-                            "Audio file exceeds available storage"
-                        }
-                    }
-                    val mimeType =
-                        response.headers[HttpHeaders.ContentType]
-                            ?.substringBefore(';')
-                            ?.trim()
-                            ?.lowercase()
-                            ?.takeIf(String::isNotBlank)
-                    check(fileManager.createFileAtPath(path, contents = null, attributes = null)) { "Could not create audio file" }
-                    val file = NSFileHandle.fileHandleForWritingAtPath(path) ?: error("Could not open audio file")
-                    val channel = response.bodyAsChannel()
-                    val buffer = ByteArray(STREAM_BUFFER_BYTES)
-                    var writtenBytes = 0L
-                    try {
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val read = channel.readAvailable(buffer, 0, buffer.size)
-                            if (read < 0) break
-                            if (read == 0) continue
-                            check(canWriteAudioChunk(writtenBytes, read.toLong(), availableBytes, STORAGE_RESERVE_BYTES)) {
-                                "Audio file exceeds available storage"
-                            }
-                            writeChunk(file, buffer, read)
-                            writtenBytes += read
-                        }
-                        check(isCompleteAudioDownload(writtenBytes, expectedBytes)) { "Downloaded audio is incomplete or too small" }
-                    } finally {
-                        channel.cancel(null)
-                        file.closeFile()
-                    }
-                    mimeType to writtenBytes
-                }
-            val nextUrl = redirectTarget ?: return requireNotNull(output)
-            check(canFollowAudioDownloadRedirect(redirectCount, nextUrl)) {
-                "Audio redirect is untrusted or exceeded the redirect limit"
+        check(fileManager.createFileAtPath(path, contents = null, attributes = null)) { "Could not create audio file" }
+        val file = NSFileHandle.fileHandleForWritingAtPath(path) ?: error("Could not open audio file")
+        try {
+            return downloadAudioWithRanges(
+                client = httpClient,
+                resource = resource,
+                maxBytes = (availableBytes - STORAGE_RESERVE_BYTES).coerceAtLeast(0L),
+            ) { offset, bytes, length ->
+                file.seekToFileOffset(offset.toULong())
+                writeChunk(file, bytes, length)
             }
-            redirectCount++
-            url = nextUrl
+        } finally {
+            file.closeFile()
         }
     }
 
@@ -813,30 +747,41 @@ class IosAudioDownloadManager(
         for (entry in database.dao().cachedAudioByLastAccessed(KIND_CACHE)) {
             if (used <= maxBytes) break
             val size = audioSize(entry.filePath)
-            deleteManagedFile(entry.filePath)
-            database.dao().deleteCachedAudio(entry.songId)
-            database.dao().updateCachedInfo(entry.songId, false)
-            used = (used - size).coerceAtLeast(0L)
+            if (removeStoredAudio(entry)) used = (used - size).coerceAtLeast(0L)
         }
     }
 
-    private suspend fun updateRequestLocked(
+    private fun updateRequestLocked(
         songId: String,
+        persistImmediately: Boolean = true,
         transform: (IosDownloadQueueRequest) -> IosDownloadQueueRequest,
     ) {
-        val queue = readQueue()
-        val index = queue.indexOfFirst { it.song.id == songId }
-        if (index >= 0) writeQueue(queue.toMutableList().also { it[index] = transform(it[index]) })
+        if (!downloadQueue.update(songId, transform)) return
+        if (persistImmediately) {
+            persistQueueLocked()
+        } else if (queuePersistenceJob?.isActive != true) {
+            queuePersistenceJob =
+                managerScope.launch {
+                    delay(500)
+                    queueMutex.withLock {
+                        Settings.shared.downloadQueueJson = downloadQueue.encode()
+                        queuePersistenceJob = null
+                    }
+                }
+        }
     }
 
-    private fun readQueue(): List<IosDownloadQueueRequest> =
-        runCatching {
-            val encoded = Settings.shared.downloadQueueJson
-            if (encoded.isBlank()) emptyList() else json.decodeFromString<List<IosDownloadQueueRequest>>(encoded)
-        }.getOrDefault(emptyList())
+    private fun readQueue(): List<IosDownloadQueueRequest> = downloadQueue.values()
 
     private fun writeQueue(queue: List<IosDownloadQueueRequest>) {
-        Settings.shared.downloadQueueJson = if (queue.isEmpty()) "" else json.encodeToString(queue)
+        downloadQueue.replace(queue)
+        persistQueueLocked()
+    }
+
+    private fun persistQueueLocked() {
+        queuePersistenceJob?.cancel()
+        queuePersistenceJob = null
+        Settings.shared.downloadQueueJson = downloadQueue.encode()
     }
 
     private fun ensureDirectories() {
@@ -881,10 +826,25 @@ class IosAudioDownloadManager(
         return name.isNotBlank() && '/' !in name && name != "." && name != ".."
     }
 
-    private fun deleteManagedFile(path: String) {
-        if ((isManagedPath(path, downloadsDirectory) || isManagedPath(path, cacheDirectory)) && fileManager.fileExistsAtPath(path)) {
-            fileManager.removeItemAtPath(path, error = null)
+    private suspend fun removeStoredAudio(entry: CachedAudioEntity): Boolean =
+        removeAudioAfterFileDeletion(entry, ::deleteManagedFile) { removed ->
+            database.withDatabaseTransaction {
+                database.dao().deleteCachedAudio(removed.songId)
+                if (removed.kind == KIND_DOWNLOAD) {
+                    database.dao().updateDownloadedInfo(removed.songId, false, null)
+                } else {
+                    database.dao().updateCachedInfo(removed.songId, false)
+                }
+            }
         }
+
+    private fun deleteManagedFile(path: String): Boolean {
+        if (!fileManager.fileExistsAtPath(path)) return true
+        val removed =
+            (isManagedPath(path, downloadsDirectory) || isManagedPath(path, cacheDirectory)) &&
+                fileManager.removeItemAtPath(path, error = null)
+        if (!removed) Logger.w("IosAudioDownloadManager", "Could not remove managed audio file")
+        return removed
     }
 
     private fun removePartialFiles(directory: String) {
@@ -895,11 +855,17 @@ class IosAudioDownloadManager(
             ?.forEach { fileManager.removeItemAtPath("$directory/$it", error = null) }
     }
 
-    private fun removeDirectoryFiles(directory: String) {
-        fileManager
-            .contentsOfDirectoryAtPath(directory, error = null)
-            ?.filterIsInstance<String>()
-            ?.forEach { name -> deleteManagedFile("$directory/$name") }
+    private fun removeDirectoryFiles(
+        directory: String,
+        retainedPaths: Set<String>,
+    ): Boolean {
+        val names = fileManager.contentsOfDirectoryAtPath(directory, error = null)?.filterIsInstance<String>() ?: return false
+        var removed = true
+        names.forEach { name ->
+            val path = "$directory/$name"
+            if (path !in retainedPaths && !deleteManagedFile(path)) removed = false
+        }
+        return removed
     }
 
     private fun now(): Long = Clock.System.now().toEpochMilliseconds()
@@ -921,16 +887,7 @@ class IosAudioDownloadManager(
         check(file.writeData(data, error = null)) { "Could not write audio file" }
     }
 
-    private suspend fun clientPrepare(
-        resource: PlaybackResource,
-        url: String,
-        includeResourceHeaders: Boolean,
-    ) = httpClient.prepareGet(url) {
-        if (includeResourceHeaders) resource.headers.forEach { (name, value) -> header(name, value) }
-    }
-
     companion object {
-        private const val STREAM_BUFFER_BYTES = 64 * 1024
         private const val STORAGE_RESERVE_BYTES = 16L * 1024L * 1024L
         private const val BYTES_PER_MEGABYTE = 1_048_576L
         private const val IOS_DOWNLOAD_LOCATION = "IOS_APPLICATION_SUPPORT"
@@ -944,17 +901,5 @@ data class IosStorageUsage(
 ) {
     val totalBytes: Long get() = totalAudioSize(listOf(cacheBytes, downloadBytes))
 }
-
-@Serializable
-private data class IosDownloadQueueRequest(
-    val song: SongItem,
-    val state: IosDownloadQueueState = IosDownloadQueueState.QUEUED,
-    val enqueuedAt: Long,
-    val updatedAt: Long = enqueuedAt,
-    val downloadedBytes: Long = 0L,
-    val totalBytes: Long? = null,
-    val attemptCount: Int = 0,
-    val lastError: String? = null,
-)
 
 private typealias IosDownloadQueueState = AudioDownloadState

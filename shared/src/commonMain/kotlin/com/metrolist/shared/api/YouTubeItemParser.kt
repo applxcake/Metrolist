@@ -11,6 +11,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.parseDisplayCount
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -24,8 +25,44 @@ internal object YouTubeItemParser {
     private val yearRegex = Regex("\\d{4}")
     private val podcastDateRegex =
         Regex(
-            "(?i)^(?:today|yesterday|just now|\\d+\\s+(?:minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$",
+            "(?i)^(?:today|yesterday|just now|\\d+\\s*(?:minutes?|hours?|days?|weeks?|months?|years?|mo|[smhdwy])\\s+ago|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$",
         )
+
+    private val textDurationRegex = Regex("(?i)^(?:(\\d+)\\s*(?:hr|hrs|h|hours?))?\\s*(?:(\\d+)\\s*(?:min|mins|m|minutes?))?$")
+
+    private fun parseTextDuration(text: String): Long? {
+        val match = textDurationRegex.matchEntire(text.trim()) ?: return null
+        val hours = match.groupValues[1].toLongOrNull()
+        val minutes = match.groupValues[2].toLongOrNull()
+        return if (hours == null && minutes == null) null else (hours ?: 0) * 3600 + (minutes ?: 0) * 60
+    }
+
+    /** Episode rows list "views • date" in `subtitle` and the duration in `playbackProgress`; classify each piece by shape. */
+    private fun episodeStats(item: JsonObject): Triple<String?, String?, Long?> {
+        var views: String? = null
+        var date: String? = null
+        var duration: Long? = null
+        val sources =
+            listOf(
+                item["subtitle"],
+                item["playbackProgress"]
+                    ?.jsonObject
+                    ?.get("musicPlaybackProgressRenderer")
+                    ?.jsonObject
+                    ?.get("durationText"),
+            )
+        sources.forEach { source ->
+            source.runs()?.joinToString("") { it.jsonObject.string("text").orEmpty() }?.split(" • ")?.forEach { raw ->
+                val text = raw.trim()
+                when {
+                    text.contains("views", true) || text.contains("plays", true) -> views = views ?: text
+                    text.isPodcastDateText() && !text.matches(yearRegex) -> date = date ?: text
+                    else -> parseTextDuration(text)?.let { duration = duration ?: it }
+                }
+            }
+        }
+        return Triple(views, date, duration)
+    }
 
     private fun String.isPodcastDateText(): Boolean =
         trim().replace(Regex("\\s+"), " ").matches(podcastDateRegex) ||
@@ -125,12 +162,16 @@ internal object YouTubeItemParser {
         val thumbnail = item.musicThumbnail()
         val json = item.toString()
         return if (json.isPodcastEpisodeRenderer()) {
+            val (views, date, textDuration) = episodeStats(item)
             EpisodeItem(
                 videoId,
                 title,
                 thumbnail,
                 artists.firstOrNull(),
-                duration = duration ?: metadata.duration,
+                publishDateText = date,
+                duration = duration ?: textDuration ?: metadata.duration,
+                viewCountText = views,
+                description = item["description"]?.jsonObject.runText()?.trim(),
                 playlistSetVideoId = playlistSetVideoId,
             )
         } else {
@@ -376,7 +417,7 @@ internal object YouTubeItemParser {
                     artists,
                     year = year,
                     type = type,
-                    songCount = countText?.substringBefore(' ')?.toIntOrNull(),
+                    songCount = parseDisplayCount(countText),
                     isExplicit = isExplicit,
                     isNew = isNew,
                 )

@@ -1,7 +1,9 @@
 package com.metrolist.shared.utils
 
 import android.content.Intent
+import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
@@ -53,6 +55,8 @@ actual fun getDeviceDisplayMaxVideoHeight(): Int {
 
 private const val DEFAULT_MAX_VIDEO_HEIGHT = 1080
 private const val POWER_SAVE_MAX_VIDEO_HEIGHT = 720
+
+actual fun getAppArchitecture(): String = (if (Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS else Build.SUPPORTED_32_BIT_ABIS).first()
 
 actual val isPullToRefreshSupported: Boolean = true
 

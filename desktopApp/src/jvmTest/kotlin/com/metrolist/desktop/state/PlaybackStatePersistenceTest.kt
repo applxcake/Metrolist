@@ -40,6 +40,22 @@ import kotlin.test.assertTrue
 
 class PlaybackStatePersistenceTest {
     @Test
+    fun advancingPositionDoesNotRewriteQueueAndStaleCheckpointCannotChangeAnotherQueue() {
+        val store = InMemoryPlaybackStateStore()
+        val persistence = PlaybackStatePersistence(store)
+        val queue = snapshot()
+        persistence.persist(queue, 1000, RepeatMode.OFF)
+        persistence.persist(queue, 6000, RepeatMode.OFF)
+        assertEquals(1, store.writeCount)
+        assertEquals(6000L, PlaybackStatePersistence(store).restore()?.positionMs)
+        val oldCheckpoint = store.persistentPlaybackPosition
+        persistence.persist(queue.copy(displayedItems = listOf(song("other")), originalItems = listOf(song("other"))), 0, RepeatMode.OFF)
+        store.persistentPlaybackPosition = oldCheckpoint
+        assertEquals(0L, PlaybackStatePersistence(store).restore()?.positionMs)
+        assertEquals(2, store.writeCount)
+    }
+
+    @Test
     fun importedLocalPlaylistEntryResolvesThroughDatabaseMappingToLocalPlayback() =
         runBlocking {
             val directory = Files.createTempDirectory("metrolist-local-import-playback")
@@ -52,7 +68,7 @@ class PlaybackStatePersistenceTest {
                         validatedLocalMediaUrl(reference, directory)
                     }
                 val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
-                val songs = manager.resolveCsvTracks(tracks)
+                val songs = manager.resolveImportTracks(tracks, null, null).map { it.second }.distinctBy { it.id }
                 val playlist =
                     manager
                         .import("Local files", songs, PlaylistImportManager.Destination.NewLocal)
@@ -287,6 +303,7 @@ private class InMemoryPlaybackStateStore(
     private var storedState: String = "",
     override var rememberShuffleAndRepeat: Boolean = true,
 ) : PlaybackStateStore {
+    override var persistentPlaybackPosition: String = ""
     var writeCount = 0
 
     override var persistentPlaybackState: String

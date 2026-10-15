@@ -1,10 +1,12 @@
 package com.metrolist.shared.db
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.shared.api.LibraryItemsResult
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -14,6 +16,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -23,10 +28,92 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlaylistSyncTest {
+    @Test
+    fun formattedCountsPersistAndAbbreviatedCountsDoNotReplaceKnownTotals() =
+        runBlocking {
+            val path = Files.createTempFile("playlist-count", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val item = PlaylistItem("PLcount", "Playlist", null, songCount = "1,234 songs")
+                database.syncRemotePlaylists(listOf(item))
+                assertEquals(1234, database.dao().findPlaylistEntity(item.id)?.remoteSongCount)
+                database.syncRemotePlaylists(listOf(item.copy(songCount = "1.2K songs")))
+                assertEquals(1234, database.dao().findPlaylistEntity(item.id)?.remoteSongCount)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun playlistFetchPropagatesStatusAndPreservesCacheUntilSuccessfulRetry() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-playlist-fetch", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var status = HttpStatusCode.Forbidden
+            var body = "{}"
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val payload = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        assertEquals("VLPLtest", payload["browseId"]?.jsonPrimitive?.content)
+                        respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            try {
+                database.cacheRemotePlaylist(
+                    "PLtest",
+                    PlaylistItem("PLtest", "Cached", null),
+                    listOf(SongItem("cached", "Cached song", null, emptyList(), null)),
+                )
+                val failure = assertFailsWith<InnerTubeHttpException> { database.loadAndCachePlaylist(repository, "PLtest") }
+                assertEquals(403, failure.status.value)
+                assertEquals(
+                    listOf("cached"),
+                    database
+                        .dao()
+                        .playlistSongs("PLtest")
+                        .first()
+                        .map { it.song.id },
+                )
+                status = HttpStatusCode.OK
+                assertFailsWith<IllegalStateException> { database.loadAndCachePlaylist(repository, "PLtest") }
+                assertEquals(
+                    listOf("cached"),
+                    database
+                        .dao()
+                        .playlistSongs("PLtest")
+                        .first()
+                        .map { it.song.id },
+                )
+                body = """{"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Empty playlist"}}}}"""
+                val cached = requireNotNull(database.dao().findPlaylistEntity("PLtest"))
+                database.dao().delete(cached)
+                database.dao().upsert(cached.copy(id = "LPlocal"))
+                val result = database.loadAndCachePlaylist(repository, "LPlocal")
+                assertEquals("Empty playlist", (result["header"]!!.single() as PlaylistItem).title)
+                assertTrue(
+                    database
+                        .dao()
+                        .playlistSongs("LPlocal")
+                        .first()
+                        .isEmpty(),
+                )
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun syncMakesExistingAccountPlaylistsAvailableWithoutDuplicates() =
         runBlocking {
@@ -42,7 +129,16 @@ class PlaylistSyncTest {
                         songCount = "12",
                         isEditable = true,
                     )
-                database.syncRemotePlaylists(listOf(remote))
+                (1..12)
+                    .map { index ->
+                        async(Dispatchers.Default) {
+                            if (index % 2 == 0) {
+                                database.syncRemotePlaylists(listOf(remote))
+                            } else {
+                                database.cacheRemotePlaylist(remote.id, remote, emptyList())
+                            }
+                        }
+                    }.awaitAll()
                 database.syncRemotePlaylists(listOf(remote.copy(title = "Renamed")))
 
                 val playlists = database.dao().allPlaylists().first()

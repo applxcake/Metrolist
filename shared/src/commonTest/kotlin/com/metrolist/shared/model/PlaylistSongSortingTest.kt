@@ -18,6 +18,15 @@ class PlaylistSongSortingTest {
         val newestFirst = listOf(songs[2], songs[0], songs[1])
         assertEquals(newestFirst, newestFirst.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING))
         assertEquals(newestFirst.reversed(), newestFirst.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING))
+        for (sort in PlaylistSongSort.entries) {
+            assertEquals(sort == PlaylistSongSort.ORIGINAL, sort.allowsReordering())
+            if (sort.allowsReordering()) {
+                for (direction in SortDirection.entries) {
+                    assertEquals(newestFirst, newestFirst.sortedForLikedPlaylist(sort, direction))
+                    assertEquals(newestFirst, newestFirst.sortedForPlaylist(sort, direction))
+                }
+            }
+        }
         for (direction in SortDirection.entries) {
             assertEquals(newestFirst, newestFirst.sortedForLikedPlaylist(PlaylistSongSort.ORIGINAL, direction))
             assertEquals(

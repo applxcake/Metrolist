@@ -2,14 +2,58 @@ package com.metrolist.shared.deviceconnect
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DeviceConnectRemoteTimingTest {
+    @Test
+    fun pausedTargetOnlyUpdatesWhenObservedStateChanges() =
+        runTest {
+            val sent = mutableListOf<DcSyncMessage>()
+            val port = DelayedPlaybackPort {}
+            val remote =
+                DeviceConnectRemote(this, { "target" }, { _, message ->
+                    sent += message
+                    true
+                })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("controller")
+                val initial = snapshot()
+                remote.onMessage(
+                    "controller",
+                    DcSyncMessage(DcSyncMessageType.TRANSFER, snapshot = initial.copy(playback = initial.playback.copy(playing = false))),
+                )
+                runCurrent()
+                sent.clear()
+                advanceTimeBy(5_001L)
+                runCurrent()
+                assertTrue(sent.none { it.type == DcSyncMessageType.UPDATE })
+                port.state = port.state.copy(durationMs = 400_000L)
+                advanceTimeBy(1_000L)
+                runCurrent()
+                assertEquals(400_000L, sent.last { it.type == DcSyncMessageType.UPDATE }.durationMs)
+                sent.clear()
+                assertTrue(remote.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                runCurrent()
+                sent.clear()
+                advanceTimeBy(2_000L)
+                runCurrent()
+                assertTrue(sent.any { it.type == DcSyncMessageType.UPDATE && it.playing == true })
+            } finally {
+                remote.close()
+            }
+        }
+
     @Test
     fun targetDoesNotSeekPastTheIntroAfterSlowTransferOrNextTrackPreparation() =
         runBlocking {

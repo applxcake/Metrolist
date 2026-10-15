@@ -36,6 +36,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +48,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -183,7 +183,8 @@ class PlayerConnection(
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     override val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
-    private val listenTogetherPlaybackRequestsState = MutableSharedFlow<ListenTogetherPlaybackRequest>(extraBufferCapacity = 1)
+    private val listenTogetherPlaybackRequestsState =
+        MutableSharedFlow<ListenTogetherPlaybackRequest>(extraBufferCapacity = 1)
     val listenTogetherPlaybackRequests: SharedFlow<ListenTogetherPlaybackRequest> = listenTogetherPlaybackRequestsState
 
     private val _isPlaying = MutableStateFlow(false)
@@ -341,12 +342,11 @@ class PlayerConnection(
         wantsPlaybackMutableState.value = player.wantsPlayback
         _shuffleModeEnabled.value = player.isShuffleEnabled
         _repeatMode.value = service.repeatMode.value
-        player.setPlaybackPitch(Settings.shared.playbackPitch)
-        scope.launch {
-            player.currentSong.collect { song ->
-                _currentSong.value = song
-            }
-        }
+        val restoredSpeed = normalizePlaybackTempo(Settings.shared.playbackSpeed) ?: 1f
+        val restoredPitch = normalizePlaybackTempo(Settings.shared.playbackPitch) ?: 1f
+        Settings.shared.playbackSpeed = restoredSpeed
+        Settings.shared.playbackPitch = restoredPitch
+        player.setTempoPitch(restoredSpeed, restoredPitch)
         scope.launch {
             player.isPlaying.collect {
                 if (!_castState.value.isConnected) _isPlaying.value = it
@@ -367,16 +367,17 @@ class PlayerConnection(
             player.playbackPitch.collect { _playbackPitchFlow.value = it }
         }
         scope.launch {
-            combine(player.currentPosition, player.duration, player.bufferedPosition) { position, duration, buffered ->
-                Triple(position, duration, buffered)
-            }.flowOn(Dispatchers.Default).collect { (position, duration, buffered) ->
+            combine(player.currentSong, player.currentPosition, player.duration, player.bufferedPosition) { _, _, _, _ ->
                 if (!_castState.value.isConnected) {
-                    _currentPosition.value = position
-                    _duration.value = duration
-                    _bufferedPosition.value = buffered
+                    _currentSong.value = player.currentSong.value
+                    _currentPosition.value = player.currentPosition.value
+                    _duration.value = player.duration.value
+                    _bufferedPosition.value = player.bufferedPosition.value
                     updateProgress()
+                } else {
+                    _currentSong.value = player.currentSong.value
                 }
-            }
+            }.collect {}
         }
         scope.launch {
             service.castManager.devices.collect { _castDevices.value = it }
@@ -465,7 +466,9 @@ class PlayerConnection(
     private fun updateProgress() {
         val dur = _duration.value
         if (dur > 0) {
-            _progress.value = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+            var fraction = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+            if (isCrossfadeTransitionActive()) fraction = fraction.coerceAtMost(0.995f)
+            _progress.value = fraction
             val inVideoMode = _isVideoModeActive.value || _isVideoViewerVisible.value
             _bufferedProgress.value =
                 if (inVideoMode) {
@@ -556,14 +559,12 @@ class PlayerConnection(
         albumId: String,
         title: String,
         shuffle: Boolean = false,
-    ) = playPagedCollection(title, shuffle) {
-        requireNotNull(GlobalYouTubeRepository.instance.getAlbum(albumId, loadAllPages = false)?.playlistPage)
-    }
+    ) = playPagedCollection(title, shuffle) { GlobalYouTubeRepository.instance.getAlbumPlaybackPage(albumId) }
 
     private fun playPagedCollection(
         title: String,
         shuffle: Boolean,
-        load: suspend () -> PlaylistPage,
+        load: suspend () -> PlaylistPage?,
     ) {
         val generation = ++playlistRequestGeneration
         scope.launch {
@@ -573,7 +574,7 @@ class PlayerConnection(
                         load()
                     }
                 if (generation != playlistRequestGeneration) return@launch
-                val songs = BlockedContent.filterSongs(page.songs)
+                val songs = page?.songs?.let(BlockedContent::filterSongs).orEmpty()
                 if (songs.isEmpty()) {
                     Toast.makeText(context, getString(Res.string.playlist_unavailable), Toast.LENGTH_SHORT).show()
                 } else if (shuffle) {
@@ -630,11 +631,21 @@ class PlayerConnection(
                 try {
                     val complete =
                         withContext(Dispatchers.IO) {
-                            GlobalYouTubeRepository.instance.completePlaylistPage(playlistPage, applyContentFilters = false)
+                            GlobalYouTubeRepository.instance.completePlaylistPage(
+                                playlistPage,
+                                applyContentFilters = false,
+                            )
                         }
                     if (generation == playlistRequestGeneration) {
                         val additions = BlockedContent.filterSongs(complete.songs.drop(playlistPage.songs.size))
-                        playQueue(songs + additions, startIndex, queueTitle, finite, shuffleModeEnabled, songsOnly = songsOnly)
+                        playQueue(
+                            songs + additions,
+                            startIndex,
+                            queueTitle,
+                            finite,
+                            shuffleModeEnabled,
+                            songsOnly = songsOnly,
+                        )
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -693,7 +704,9 @@ class PlayerConnection(
     override fun togglePlayPause() {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val action =
-            if (_castState.value.takeIf { it.isConnected }?.isPlaying ?: (musicService?.player?.wantsPlayback == true)) {
+            if (_castState.value.takeIf { it.isConnected }?.isPlaying
+                ?: (musicService?.player?.wantsPlayback == true)
+            ) {
                 DcPlaybackAction.PAUSE
             } else {
                 DcPlaybackAction.PLAY
@@ -827,15 +840,16 @@ class PlayerConnection(
     }
 
     fun setPlaybackPitch(pitch: Float) {
-        if (!pitch.isFinite()) return
-        val normalizedPitch = pitch.coerceIn(0.5f, 2f)
+        val normalizedPitch = normalizePlaybackTempo(pitch) ?: return
         Settings.shared.playbackPitch = normalizedPitch
         musicService?.player?.setPlaybackPitch(normalizedPitch)
     }
 
     override fun setPlaybackSpeed(speed: Float) {
-        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SPEED, speed = speed))) return
-        musicService?.player?.setPlaybackSpeed(speed)
+        val normalizedSpeed = normalizePlaybackTempo(speed) ?: return
+        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SPEED, speed = normalizedSpeed))) return
+        Settings.shared.playbackSpeed = normalizedSpeed
+        musicService?.player?.setPlaybackSpeed(normalizedSpeed)
     }
 
     fun setRepeatMode(mode: Int) {
@@ -855,7 +869,15 @@ class PlayerConnection(
     }
 
     override fun toggleShuffle() {
-        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = !_shuffleModeEnabled.value))) return
+        if (AndroidDeviceConnect.intercept(
+                DcPlaybackCommand(
+                    DcPlaybackAction.SHUFFLE,
+                    enabled = !_shuffleModeEnabled.value,
+                ),
+            )
+        ) {
+            return
+        }
         val service = musicService
         _shuffleModeEnabled.value =
             if (service != null) {
@@ -930,7 +952,11 @@ class PlayerConnection(
                             .isRecommendedQueueSource()
                 } ?: state.entries.size
             val targetIndex = firstSuggestedIndex.coerceAtMost(state.entries.lastIndex)
-            moveQueueEntry(entryKey, state.entries[targetIndex].key, song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY))
+            moveQueueEntry(
+                entryKey,
+                state.entries[targetIndex].key,
+                song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY),
+            )
         } else {
             addToQueue(song)
         }
@@ -963,6 +989,16 @@ class PlayerConnection(
         } else if (service.player.currentSong.value == null) {
             service.addToQueue(preparedSongs, playNext)
         } else {
+            val state = service.player.queueState.value
+            val recommendationIds =
+                state.entries
+                    .drop(state.currentIndex + 1)
+                    .filter { it.song.queueSourceTitle.isRecommendedQueueSource() }
+                    .mapTo(mutableSetOf()) { it.song.id }
+            if (preparedSongs.none { it.id in recommendationIds }) {
+                service.addToQueue(preparedSongs, playNext)
+                return
+            }
             (if (playNext) preparedSongs.asReversed() else preparedSongs).forEach { song ->
                 val state = service.player.queueState.value
                 val existingEntry =
@@ -1018,15 +1054,22 @@ class PlayerConnection(
             )
         ) {
             queueUndo =
-                (queueUndo ?: QueueUndo(emptyList(), expectedQueue, expectedQueue, sync.state.value.sessionId, sync.queueRevision))
-                    .append(
-                        removal,
+                (
+                    queueUndo ?: QueueUndo(
+                        emptyList(),
                         expectedQueue,
-                        after,
+                        expectedQueue,
                         sync.state.value.sessionId,
                         sync.queueRevision,
-                        sync.queueRevision?.plus(1),
                     )
+                ).append(
+                    removal,
+                    expectedQueue,
+                    after,
+                    sync.state.value.sessionId,
+                    sync.queueRevision,
+                    sync.queueRevision?.plus(1),
+                )
             return removal
         }
         val localRemoval = player.removeQueueItems(validIndices) ?: return null
@@ -1160,6 +1203,11 @@ class PlayerConnection(
 
     fun currentQueueIndex(): Int? = _currentMediaItemIndex.value.takeIf { it >= 0 }
 
+    private fun isCrossfadeTransitionActive(): Boolean {
+        val transition = crossfadeStateValue.value ?: return false
+        return transition.progress < 1f && transition.nextSong.id != _currentSong.value?.id
+    }
+
     override fun queueSong(entryKey: Long): SongItem? {
         val state = _queueState.value
         return queueEntryIndex(state, entryKey)?.let { state.entries[it].song }
@@ -1214,7 +1262,8 @@ class PlayerConnection(
     }
 
     fun setPlaybackSpeedFromRemote(speed: Float) {
-        musicService?.player?.setPlaybackSpeed(speed)
+        val normalizedSpeed = normalizePlaybackTempo(speed) ?: return
+        musicService?.player?.setPlaybackSpeed(normalizedSpeed)
     }
 
     fun setVolumeFromRemote(volume: Float) {

@@ -16,7 +16,7 @@ class LegacySettingsMigrationTest {
         backing.putInt("settingsMigrationVersion", 11)
         migrateLegacySettings(backing)
         assertEquals(AiProviderPresets.DEFAULT_LYRICS_AI_MODEL, backing.getString("lyricsAiModel", ""))
-        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -35,14 +35,14 @@ class LegacySettingsMigrationTest {
             assertTrue(settings.forceBottomNavBar)
             migrateLegacySettings(backing)
             assertEquals(0.85f, backing.getFloat("density_scale_factor", 1f))
-            assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
+            assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
         }
     }
 
     @Test
     fun importsAppearanceKnobsFromLegacyBackup() {
         val settings = Settings(MapSettings())
-        settings.importPortableSettings(
+        settings.importBackupSettings(
             settings.portableSettingsFromLegacy(
                 mapOf(
                     "density_scale_factor" to 1.25f,
@@ -96,7 +96,7 @@ class LegacySettingsMigrationTest {
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
         assertFalse(settings.enableAnimatedCovers)
-        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -112,13 +112,13 @@ class LegacySettingsMigrationTest {
         assertTrue(settings.enableAnimatedCovers)
         assertTrue(settings.isPlayerCanvasEnabled)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
-        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
     fun restoredCanvasStyleDoesNotBypassDisabledAnimatedCovers() {
         val settings = Settings(MapSettings())
-        settings.importPortableSettings(
+        settings.importBackupSettings(
             settings.portableSettingsFromLegacy(mapOf("playerThumbnailStyle" to PlayerThumbnailStyle.CANVAS.name)),
         )
         assertFalse(settings.isPlayerCanvasEnabled)
@@ -156,7 +156,7 @@ class LegacySettingsMigrationTest {
             for (covers in listOf(true, false)) {
                 val settings = Settings(MapSettings())
                 val values = mapOf("playerCanvasEnabled" to canvas, "enableAnimatedCovers" to covers)
-                settings.importPortableSettings(settings.portableSettingsFromLegacy(values))
+                settings.importBackupSettings(settings.portableSettingsFromLegacy(values))
                 assertEquals(canvas && covers, settings.enableAnimatedCovers)
                 settings.enableAnimatedCovers = true
                 settings.importBackupSettings(
@@ -181,7 +181,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals(ThemeMode.DARK, settings.themeMode)
         assertEquals(42L, settings.selectedThemeColor)
-        assertEquals(75f, settings.topListLength)
+        assertFalse(backing.hasKey("topListLength"))
     }
 
     @Test
@@ -197,7 +197,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
         assertFalse(backing.hasKey("pureBlack"))
-        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -288,7 +288,7 @@ class LegacySettingsMigrationTest {
         assertEquals("more", settings.lyricsDeepLFormality)
         assertEquals("prompt", settings.lyricsAiSystemPrompt)
         assertEquals("Japanese:true,Russian:false", settings.lyricsRomanizeLanguages)
-        assertEquals(80f, settings.topListLength)
+        assertFalse(settings.exportBackupSettings().entries.any { it.key == "topListLength" })
         assertEquals(73f, settings.swipeSensitivity)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
         assertEquals("SOLID_BLACK", settings.miniPlayerBackgroundStyle)
@@ -302,11 +302,11 @@ class LegacySettingsMigrationTest {
 
     @Test
     fun preservesCurrentSensitivityAndDoesNotRetireFailedConversion() {
-        val backing = MapSettings("swipeSensitivity" to 73f, "topSize" to "not-a-number")
+        val backing = MapSettings("swipeSensitivity" to 73f, "crossfadeDurationFloat" to "not-a-number")
         val settings = Settings(backing)
 
         assertEquals(73f, settings.swipeSensitivity)
-        assertTrue(backing.hasKey("topSize"))
+        assertTrue(backing.hasKey("crossfadeDurationFloat"))
     }
 
     @Test
@@ -387,7 +387,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(listOf("desktopSidebarExpanded", "discordRpcAppId", "lastLibraryItemsJson").none(backing::hasKey))
         assertTrue(backing.getBoolean("enableDiscordIntegration", false))
     }
@@ -415,7 +415,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(12, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(13, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(
             listOf(
                 "enableMusicVideos",
@@ -460,7 +460,7 @@ class LegacySettingsMigrationTest {
         assertEquals("canonical", portable.entries.single { it.key == "lastFmUsername" }.value)
         assertEquals("7", portable.entries.single { it.key == "selectedThemeColor" }.value)
         assertEquals(ThemeMode.PURE_BLACK.ordinal.toString(), portable.entries.single { it.key == "themeMode" }.value)
-        assertEquals("80.0", portable.entries.single { it.key == "topListLength" }.value)
+        assertFalse(portable.entries.any { it.key == "topListLength" })
         assertEquals("false", portable.entries.single { it.key == "autoLoadMore" }.value)
         assertEquals("LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,UNISON", portable.entries.single { it.key == "lyricsEnabledProviders" }.value)
         assertEquals(SliderStyle.SQUIGGLY.ordinal.toString(), portable.entries.single { it.key == "sliderStyle" }.value)

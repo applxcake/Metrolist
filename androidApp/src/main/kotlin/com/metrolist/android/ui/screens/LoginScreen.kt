@@ -458,6 +458,7 @@ fun LoginScreen(
                                             "LoginScreen",
                                             "WebView error: ${error.description} (${error.errorCode}) for ${request?.url?.host}",
                                         )
+                                        if (request?.isForMainFrame != true) return
                                         scope.launch { errorMessage = getString(Res.string.page_load_failed_with_error, error.description) }
                                         isLoading = false
                                     }
@@ -610,7 +611,7 @@ fun LoginScreen(
                 val accounts = pendingAccounts
                 if (accounts != null) {
                     AlertDialog(
-                        onDismissRequest = { },
+                        onDismissRequest = onNavigateBack,
                         title = { Text(stringResource(Res.string.choose_youtube_channel)) },
                         text = {
                             Column(

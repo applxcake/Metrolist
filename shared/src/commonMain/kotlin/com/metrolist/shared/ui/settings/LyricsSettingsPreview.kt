@@ -45,8 +45,8 @@ import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -75,7 +75,7 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
     var seekPosition by remember(result) { mutableLongStateOf(lyrics.firstOrNull { it.text.isNotBlank() }?.time ?: 0L) }
     var position by remember(result) { mutableLongStateOf(seekPosition) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val frameInterval = if (rememberReduceVisualEffects()) 100.milliseconds else 50.milliseconds
+    val frameInterval = 50.milliseconds
     var previewPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(result, seekPosition, duration, lifecycleState, frameInterval) {
         if (result == null || lifecycleState != Lifecycle.State.RESUMED) return@LaunchedEffect

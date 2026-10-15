@@ -1,6 +1,5 @@
 package com.metrolist.shared
 
-import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
@@ -89,7 +88,4 @@ object MetrolistPlatform {
         ScrobbleSessions.restorePersistedAccounts()
         SongLikeState.refreshFromSettings()
     }
-
-    val youTubeRepository: YouTubeRepository
-        get() = GlobalYouTube.repository
 }

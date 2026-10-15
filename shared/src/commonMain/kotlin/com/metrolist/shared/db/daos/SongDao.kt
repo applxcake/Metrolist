@@ -10,7 +10,6 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import com.metrolist.shared.constants.AlbumSortType
-import com.metrolist.shared.constants.ArtistSongSortType
 import com.metrolist.shared.constants.ArtistSortType
 import com.metrolist.shared.constants.SongSortType
 import com.metrolist.shared.db.entities.Album
@@ -102,9 +101,36 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT song.* FROM song JOIN song_album_map ON song.id = song_album_map.songId WHERE song_album_map.albumId = :albumId",
+        "SELECT song.* FROM song JOIN song_album_map ON song.id = song_album_map.songId WHERE song_album_map.albumId = :albumId ORDER BY song_album_map.`index`",
     )
     fun albumSongs(albumId: String): Flow<List<Song>>
+
+    @Transaction
+    @Query(
+        "SELECT song.* FROM song LEFT JOIN song_album_map ON song.id = song_album_map.songId AND song_album_map.albumId = :albumId WHERE (song_album_map.albumId = :albumId OR (song.albumId = :albumId AND song_album_map.songId IS NULL)) ORDER BY song_album_map.`index` IS NULL, song_album_map.`index`, song.rowid",
+    )
+    fun storedAlbumSongs(albumId: String): Flow<List<Song>>
+
+    @Transaction
+    @Query(
+        "SELECT song.* FROM song JOIN song_artist_map ON song.id = song_artist_map.songId WHERE artistId = :artistId ORDER BY song.rowid",
+    )
+    fun storedArtistSongs(artistId: String): Flow<List<Song>>
+
+    @Transaction
+    @Query(
+        "SELECT song.* FROM song WHERE title LIKE '%' || :query || '%' OR customTitle LIKE '%' || :query || '%' OR albumName LIKE '%' || :query || '%' OR customArtist LIKE '%' || :query || '%' OR EXISTS (SELECT 1 FROM song_artist_map JOIN artist ON artist.id = song_artist_map.artistId WHERE song_artist_map.songId = song.id AND artist.name LIKE '%' || :query || '%') ORDER BY song.rowid",
+    )
+    fun storedSearchSongs(query: String): Flow<List<Song>>
+
+    @Query("SELECT * FROM song_album_map WHERE albumId = :albumId ORDER BY `index`")
+    suspend fun albumSongMaps(albumId: String): List<SongAlbumMap>
+
+    @Query("DELETE FROM song_album_map WHERE albumId = :albumId")
+    suspend fun clearAlbumSongs(albumId: String)
+
+    @Query("DELETE FROM album_artist_map WHERE albumId = :albumId")
+    suspend fun clearAlbumArtists(albumId: String)
 
     @Transaction
     @Query(
@@ -120,72 +146,11 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY totalPlayTime",
-    )
-    fun artistSongsByPlayTimeAsc(artistId: String): Flow<List<Song>>
-
-    fun artistSongs(
-        artistId: String,
-        sortType: ArtistSongSortType,
-        descending: Boolean,
-        fromTimeStamp: Long? = null,
-        toTimeStamp: Long? = null,
-        limit: Int = -1,
-    ): Flow<List<Song>> {
-        val songsFlow =
-            when (sortType) {
-                ArtistSongSortType.CREATE_DATE -> {
-                    artistSongsByCreateDateAsc(artistId)
-                }
-
-                ArtistSongSortType.NAME -> {
-                    artistSongsByNameAsc(artistId)
-                }
-
-                ArtistSongSortType.PLAY_TIME -> {
-                    if (fromTimeStamp != null && toTimeStamp != null) {
-                        mostPlayedSongsByArtist(artistId, fromTimeStamp, toTimeStamp)
-                    } else {
-                        artistSongsByPlayTimeAsc(artistId)
-                    }
-                }
-            }
-        return songsFlow.map { songs ->
-            val limitedSongs = if (limit > 0) songs.take(limit) else songs
-            limitedSongs.reversed(descending)
-        }
-    }
-
-    @Transaction
-    @Query(
-        """
-        SELECT s.*
-        FROM song s
-        JOIN (
-            SELECT e.songId, SUM(CASE WHEN e.playTimeKnown = 1 THEN e.playTime ELSE 0 END) as totalPlayTime
-            FROM event e
-            JOIN song_artist_map sam ON e.songId = sam.songId
-            WHERE sam.artistId = :artistId AND e.timestamp >= :fromTimeStamp AND e.timestamp <= :toTimeStamp
-            GROUP BY e.songId
-        ) AS play_times ON s.id = play_times.songId
-        ORDER BY play_times.totalPlayTime DESC
-        """,
-    )
-    fun mostPlayedSongsByArtist(
-        artistId: String,
-        fromTimeStamp: Long,
-        toTimeStamp: Long,
-    ): Flow<List<Song>>
-
-    @Transaction
-    @Query(
         """
         SELECT song.*
-        FROM (SELECT *, COUNT(1) AS referredCount
+        FROM (SELECT relatedSongId, COUNT(1) AS referredCount
               FROM related_song_map
-              GROUP BY relatedSongId) map
-                 JOIN song ON song.id = map.relatedSongId
-        WHERE songId IN (SELECT songId
+              WHERE songId IN (SELECT songId
                          FROM (SELECT songId
                                FROM event
                                ORDER BY ROWID DESC
@@ -204,6 +169,8 @@ interface SongDao {
                                FROM song
                                ORDER BY totalPlayTime DESC
                                LIMIT 10))
+              GROUP BY relatedSongId) map
+                 JOIN song ON song.id = map.relatedSongId
         ORDER BY referredCount DESC
         LIMIT 100
     """,
@@ -246,11 +213,11 @@ interface SongDao {
     @Query(
         """
         SELECT song.*
-        FROM (SELECT n.songId      AS eid,
+        FROM (SELECT event.songId AS eid,
                      SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) AS oldPlayTime,
-                     newPlayTime
+                     COALESCE(newPlayTime, 0) AS newPlayTime
               FROM event
-                       JOIN
+                       LEFT JOIN
                    (SELECT songId, SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) AS newPlayTime
                     FROM event
                     WHERE timestamp > (:now - 86400000 * 30 * 1)
@@ -258,7 +225,7 @@ interface SongDao {
                     ORDER BY newPlayTime) as n
                    ON event.songId = n.songId
               WHERE timestamp < (:now - 86400000 * 30 * 1)
-              GROUP BY n.songId
+              GROUP BY event.songId
               ORDER BY oldPlayTime) AS t
                  JOIN song on song.id = t.eid
         WHERE 0.2 * t.oldPlayTime > t.newPlayTime
@@ -374,14 +341,6 @@ interface SongDao {
 
     @Query("SELECT * FROM artist WHERE id = :id LIMIT 1")
     suspend fun getArtistById(id: String): ArtistEntity?
-
-    @Query(
-        "SELECT a.thumbnailUrl FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = :songId AND a.name = :name AND a.thumbnailUrl IS NOT NULL LIMIT 1",
-    )
-    suspend fun historyArtistThumbnail(
-        name: String,
-        songId: String,
-    ): String?
 
     // ==================== ALBUM QUERIES ====================
 

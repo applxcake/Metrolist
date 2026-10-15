@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.foundation.Image
@@ -83,7 +88,10 @@ import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -156,16 +164,36 @@ fun LyricsShareDialog(
             loadingArtwork = false
         }
     }
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val renderMutex = remember { Mutex() }
     val logo = painterResource(Res.drawable.logo)
     val appName = stringResource(Res.string.app_name)
     val direction = LocalLayoutDirection.current
     var bitmap by remember(text, style, artwork) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(text, style, artwork, loadingArtwork) {
+    LaunchedEffect(text, title, artist, appName, style, artwork, blurredArtwork, palette, loadingArtwork, direction) {
         if (!loadingArtwork) {
+            delay(80)
             failed = false
             try {
-                bitmap = renderLyricsImage(text, title, artist, appName, artwork, blurredArtwork, palette, style, measurer, logo, direction)
+                bitmap =
+                    withContext(Dispatchers.Default) {
+                        renderMutex.withLock {
+                            renderLyricsImage(
+                                text,
+                                title,
+                                artist,
+                                appName,
+                                artwork,
+                                blurredArtwork,
+                                palette,
+                                style,
+                                measurer,
+                                logo,
+                                direction,
+                                sizePx = 540,
+                            )
+                        }
+                    }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -304,11 +332,28 @@ fun LyricsShareDialog(
                         onDismiss()
                     }) { Text(stringResource(Res.string.share_as_text)) }
                     Button(enabled = bitmap != null && !busy, onClick = {
-                        val image = bitmap ?: return@Button
                         busy = true
                         failed = false
                         scope.launch {
                             try {
+                                val image =
+                                    withContext(Dispatchers.Default) {
+                                        renderMutex.withLock {
+                                            renderLyricsImage(
+                                                text,
+                                                title,
+                                                artist,
+                                                appName,
+                                                artwork,
+                                                blurredArtwork,
+                                                palette,
+                                                style,
+                                                measurer,
+                                                logo,
+                                                direction,
+                                            )
+                                        }
+                                    }
                                 if (onExport(image)) onDismiss()
                             } catch (e: CancellationException) {
                                 throw e

@@ -19,7 +19,6 @@ import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Scale
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 
 @Composable
 actual fun AsyncImage(
@@ -33,17 +32,17 @@ actual fun AsyncImage(
     previewUrl: String?,
 ) {
     val context = LocalPlatformContext.current
-    val reduceVisualEffects = rememberReduceVisualEffects()
+
     val sizeResolver = rememberConstraintsSizeResolver()
     val decodeScale = if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) Scale.FIT else Scale.FILL
     val request =
-        remember(url, context, sizeResolver, decodeScale, reduceVisualEffects) {
+        remember(url, context, sizeResolver, decodeScale) {
             ImageRequest
                 .Builder(context)
                 .data(url)
                 .size(sizeResolver)
                 .scale(decodeScale)
-                .crossfade(!reduceVisualEffects)
+                .crossfade(true)
                 .build()
         }
     val painter = rememberAsyncImagePainter(model = request, contentScale = contentScale)
@@ -58,7 +57,7 @@ actual fun AsyncImage(
             } else {
                 ImageLoadingPlaceholder(
                     modifier = Modifier.fillMaxSize(),
-                    animated = !reduceVisualEffects && state !is AsyncImagePainter.State.Error,
+                    animated = state !is AsyncImagePainter.State.Error,
                 )
             }
         }

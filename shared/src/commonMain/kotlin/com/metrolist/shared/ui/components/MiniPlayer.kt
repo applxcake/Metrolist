@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -74,10 +75,7 @@ import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.loading
-import com.metrolist.shared.generated.resources.mini_player_subscribe_artist
-import com.metrolist.shared.generated.resources.mini_player_unsubscribe_artist
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
@@ -100,7 +98,7 @@ fun MiniPlayer(
     song: SongItem,
     isPlaying: Boolean,
     isLoading: Boolean,
-    positionMs: Long,
+    positionMs: () -> Long,
     durationMs: Long,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
@@ -112,10 +110,12 @@ fun MiniPlayer(
     artistId: String? = null,
     isArtistSubscribed: Boolean = false,
     onSubscribeToggle: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
     canSkipNext: Boolean = true,
     canSkipPrevious: Boolean = true,
     error: String? = null,
     isVisible: Boolean = true,
+    playbackEnabled: Boolean = true,
 ) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
@@ -139,7 +139,7 @@ fun MiniPlayer(
 
     val coroutineScope = rememberCoroutineScope()
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val progress = { if (durationMs > 0L) (positionMs().toFloat() / durationMs).coerceIn(0f, 1f) else 0f }
 
     Card(
         modifier =
@@ -177,7 +177,9 @@ fun MiniPlayer(
                             change.consume()
                         },
                     )
-                }.clickable(onClick = onExpand),
+                },
+        // Card's own onClick keeps the ripple inside the rounded shape without clipping the elevation shadow.
+        onClick = onExpand,
         shape = RoundedCornerShape(cornerRadius),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         colors = CardDefaults.cardColors(containerColor = backgroundColor),
@@ -209,7 +211,6 @@ fun MiniPlayer(
             }
 
             if (isModern) {
-                // Modern MiniPlayer: Circular thumbnail with progress arc on left, Like button on right
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier =
@@ -244,13 +245,14 @@ fun MiniPlayer(
                                     drawArc(
                                         color = primaryColor,
                                         startAngle = -90f,
-                                        sweepAngle = 360f * progress,
+                                        sweepAngle = 360f * progress(),
                                         useCenter = false,
                                         topLeft = topLeft,
                                         size = arcSize,
                                         style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
                                     )
-                                }.clickable(enabled = !isLoading, onClick = onTogglePlay),
+                                }.clip(CircleShape)
+                                .clickable(enabled = playbackEnabled && !isLoading, onClick = onTogglePlay),
                     ) {
                         AsyncImage(
                             url = song.thumbnail,
@@ -271,7 +273,7 @@ fun MiniPlayer(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = MetrolistIcons.Rounded.PlayArrow,
+                                    imageVector = MetrolistIcons.Outlined.PlayArrow,
                                     contentDescription = stringResource(Res.string.play),
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp),
@@ -311,59 +313,15 @@ fun MiniPlayer(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    // Subscribe button (isolated circular button)
-                    if (artistId != null && onSubscribeToggle != null) {
-                        MiniPlayerSubscribeButton(
-                            isSubscribed = isArtistSubscribed,
-                            onClick = onSubscribeToggle,
-                            borderColor = buttonBorderColor,
-                            activeColor = MaterialTheme.colorScheme.primary,
-                            idleColor = secondaryContentColor,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-
-                    // Like Button
-                    if (onLike != null) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .border(1.dp, buttonBorderColor, CircleShape)
-                                    .clickable(onClick = onLike),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                                contentDescription = stringResource(Res.string.action_like),
-                                modifier = Modifier.size(20.dp),
-                                tint = if (isLiked) MaterialTheme.colorScheme.error else secondaryContentColor,
-                            )
-                        }
-                    } else {
-                        IconButton(onClick = onTogglePlay, enabled = !isLoading) {
-                            if (isLoading && active) {
-                                val loadingText = stringResource(Res.string.loading)
-                                LoadingIndicator(
-                                    modifier = Modifier.size(24.dp).semantics { contentDescription = loadingText },
-                                    color = contentColor,
-                                )
-                            } else {
-                                AnimatedContent(
-                                    targetState = isPlaying,
-                                    transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) },
-                                    label = "miniPlayerPlayPause",
-                                ) { playing ->
-                                    Icon(
-                                        imageVector = if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                        contentDescription = stringResource(if (playing) Res.string.pause else Res.string.play),
-                                        tint = contentColor,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    MiniPlayerActions(
+                        isLiked = isLiked,
+                        isArtistSubscribed = isArtistSubscribed,
+                        onAddToPlaylist = onAddToPlaylist,
+                        onLike = onLike,
+                        onSubscribeToggle = onSubscribeToggle.takeIf { artistId != null },
+                        borderColor = buttonBorderColor,
+                        contentColor = secondaryContentColor,
+                    )
                 }
             } else {
                 // Vintage MiniPlayer: Square thumbnail, Title, Play/Pause + SkipNext, linear progress at bottom
@@ -412,7 +370,7 @@ fun MiniPlayer(
                     ) {
                         IconButton(
                             onClick = onTogglePlay,
-                            enabled = !isLoading,
+                            enabled = playbackEnabled && !isLoading,
                         ) {
                             if (isLoading && active) {
                                 val loadingText = stringResource(Res.string.loading)
@@ -448,62 +406,22 @@ fun MiniPlayer(
                 }
 
                 // Bottom linear progress
+                val progressColor = MaterialTheme.colorScheme.primary
                 Box(
                     modifier =
                         Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
                             .height(3.dp)
-                            .background(contentColor.copy(alpha = 0.1f)),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(progress)
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
+                            .background(contentColor.copy(alpha = 0.1f))
+                            .drawWithContent {
+                                drawContent()
+                                val width = size.width * progress()
+                                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                                drawRect(progressColor, topLeft = Offset(left, 0f), size = Size(width, size.height))
+                            },
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun MiniPlayerSubscribeButton(
-    isSubscribed: Boolean,
-    onClick: () -> Unit,
-    borderColor: Color,
-    activeColor: Color,
-    idleColor: Color,
-) {
-    val label =
-        stringResource(
-            if (isSubscribed) Res.string.mini_player_unsubscribe_artist else Res.string.mini_player_subscribe_artist,
-        )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .border(
-                    width = 1.dp,
-                    color = if (isSubscribed) activeColor.copy(alpha = 0.5f) else borderColor,
-                    shape = CircleShape,
-                ).background(
-                    color = if (isSubscribed) activeColor.copy(alpha = 0.1f) else Color.Transparent,
-                    shape = CircleShape,
-                ).clickable(onClick = onClick)
-                .semantics {
-                    contentDescription = label
-                },
-    ) {
-        Icon(
-            imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Add,
-            contentDescription = null,
-            tint = if (isSubscribed) activeColor else idleColor,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }

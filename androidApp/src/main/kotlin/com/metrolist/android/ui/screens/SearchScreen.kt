@@ -28,7 +28,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -148,7 +147,6 @@ import com.metrolist.shared.ui.screens.SearchContent
 import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.searchContentText
 import com.metrolist.shared.ui.screens.searchScreenText
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.parseYouTubeUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -398,7 +396,6 @@ fun SearchScreen(
         }
     }
 
-    val reduceVisualEffects = rememberReduceVisualEffects()
     val showPredictivePreview by remember(isQuerySubmitted) {
         derivedStateOf { isQuerySubmitted && predictiveBackInProgress && predictiveBackProgress > 0f }
     }
@@ -438,7 +435,7 @@ fun SearchScreen(
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .graphicsLayer {
                                 alpha = predictiveBackProgress
-                                val scale = if (reduceVisualEffects) 1f else 0.96f + (0.04f * predictiveBackProgress)
+                                val scale = 0.96f + (0.04f * predictiveBackProgress)
                                 scaleX = scale
                                 scaleY = scale
                             },
@@ -522,7 +519,7 @@ fun SearchScreen(
                                 val backProgress = predictiveBackProgress
                                 translationX = size.width * 0.32f * backProgress
                                 alpha = 1f - (0.28f * backProgress)
-                                val scale = if (reduceVisualEffects) 1f else 1f - (0.04f * backProgress)
+                                val scale = 1f - (0.04f * backProgress)
                                 scaleX = scale
                                 scaleY = scale
                             }

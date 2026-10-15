@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.api.lyrics
 
 /**
@@ -92,18 +97,19 @@ private class SimpleXmlParser(
         return XmlElement("", emptyMap(), emptyMap())
     }
 
-    private fun parseElement(): XmlElement {
+    private fun parseElement(inheritedNamespaces: Map<String, String> = emptyMap()): XmlElement {
         pos++ // skip '<'
         val name = readName()
         val attrs = mutableMapOf<String, String>()
-        val nsAttrs = mutableMapOf<Pair<String, String>, String>()
+        var selfClosing = false
 
         while (pos < input.length) {
             skipSpaces()
             if (pos >= input.length) break
             if (input[pos] == '/' && pos + 1 < input.length && input[pos + 1] == '>') {
                 pos += 2
-                return XmlElement(name, attrs, nsAttrs)
+                selfClosing = true
+                break
             }
             if (input[pos] == '>') {
                 pos++
@@ -118,23 +124,24 @@ private class SimpleXmlParser(
             if (pos < input.length && input[pos] == '=') {
                 pos++
                 val value = readQuotedValue()
-                if (':' in attrName) {
-                    val (prefix, local) = attrName.split(':', limit = 2)
-                    val ns =
-                        when (prefix) {
-                            "xml" -> "http://www.w3.org/XML/1998/namespace"
-                            "ttm" -> "http://www.w3.org/ns/ttml#metadata"
-                            "ttp" -> "http://www.w3.org/ns/ttml#parameter"
-                            else -> ""
-                        }
-                    nsAttrs[ns to local] = value
-                }
                 attrs[attrName] = value
             }
         }
 
+        val namespaces = inheritedNamespaces.toMutableMap()
+        attrs.forEach { (key, value) ->
+            if (key.startsWith("xmlns:")) namespaces[key.substringAfter(':')] = value
+        }
+        namespaces["xml"] = "http://www.w3.org/XML/1998/namespace"
+        val nsAttrs =
+            attrs
+                .mapNotNull { (key, value) ->
+                    if (':' !in key || key.startsWith("xmlns:")) return@mapNotNull null
+                    val namespace = namespaces[key.substringBefore(':')] ?: return@mapNotNull null
+                    (namespace to key.substringAfter(':')) to value
+                }.toMap()
         val element = XmlElement(name, attrs, nsAttrs)
-        parseChildren(element)
+        if (!selfClosing) parseChildren(element, namespaces)
         return element
     }
 
@@ -150,7 +157,10 @@ private class SimpleXmlParser(
         parent.childNodes.add(child)
     }
 
-    private fun parseChildren(parent: XmlElement) {
+    private fun parseChildren(
+        parent: XmlElement,
+        namespaces: Map<String, String>,
+    ) {
         while (pos < input.length) {
             if (input[pos] != '<') {
                 val text = readUntil('<')
@@ -191,7 +201,7 @@ private class SimpleXmlParser(
                 pos = if (end != -1) end + 2 else input.length
                 continue
             }
-            addChild(parent, parseElement())
+            addChild(parent, parseElement(namespaces))
         }
     }
 
@@ -220,12 +230,50 @@ private class SimpleXmlParser(
     }
 
     private fun decodeXmlEntities(text: String): String =
-        text
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&apos;", "'")
+        Regex("&(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);").replace(text) { match ->
+            val entity = match.value.substring(1, match.value.lastIndex)
+            when (entity) {
+                "amp" -> {
+                    "&"
+                }
+
+                "lt" -> {
+                    "<"
+                }
+
+                "gt" -> {
+                    ">"
+                }
+
+                "quot" -> {
+                    "\""
+                }
+
+                "apos" -> {
+                    "'"
+                }
+
+                else -> {
+                    val code = if (entity.startsWith("#x")) entity.drop(2).toIntOrNull(16) else entity.drop(1).toIntOrNull()
+                    when {
+                        code == null || code !in 1..0x10FFFF || code in 0xD800..0xDFFF -> {
+                            match.value
+                        }
+
+                        code <= 0xFFFF -> {
+                            code.toChar().toString()
+                        }
+
+                        else -> {
+                            buildString {
+                                append((0xD800 + ((code - 0x10000) shr 10)).toChar())
+                                append((0xDC00 + ((code - 0x10000) and 0x3FF)).toChar())
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
     private fun readUntil(char: Char): String {
         val start = pos

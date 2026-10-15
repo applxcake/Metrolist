@@ -172,8 +172,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.utils.formatDuration
-import com.metrolist.shared.utils.formatFileSize
 import dev.nucleusframework.share.ShareException
 import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.delay
@@ -472,7 +472,8 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
             frameInterval = PlaybackAnimationFrameInterval,
             isCasting = castState.isConnected,
         )
-    val progress = if (playerDuration > 0L) playerPosition.toFloat() / playerDuration.toFloat() else 0f
+    val rawProgress = if (playerDuration > 0L) playerPosition.toFloat() / playerDuration.toFloat() else 0f
+    val progress = if (PlayerState.isCrossfading) rawProgress.coerceIn(0f, 0.995f) else rawProgress.coerceIn(0f, 1f)
     val bufferedProgress = if (playerDuration > 0L) (playerBufferedPosition.toFloat() / playerDuration.toFloat()).coerceIn(0f, 1f) else 0f
 
     var isDragging by remember { mutableStateOf(false) }
@@ -741,7 +742,6 @@ fun StandardBottomPlayer(
                                             AppLogger.warning("Main", "${e.error}: ${e.message}")
                                         }
                                     }
-                                    // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                 }
                             },
                             groupHeight = 36.dp,
@@ -984,7 +984,6 @@ fun StandardBottomPlayer(
                                                         AppLogger.warning("Main", "${e.error}: ${e.message}")
                                                     }
                                                 }
-                                                // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                             }
                                         },
                                         onMoreClick = { playerMenu.openAnchored() },
@@ -1210,6 +1209,7 @@ internal fun MediaDetailsDialog(
     song: SongItem?,
     onDismiss: () -> Unit,
 ) {
+    val formatFileSize = rememberFileSizeFormatter()
     val playbackResource by PlayerState.player.currentPlaybackResource.collectAsState()
     val stream = playbackResource?.takeIf { it.videoId == song?.id }
 

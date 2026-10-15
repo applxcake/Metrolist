@@ -1,0 +1,188 @@
+package com.metrolist.shared.ui.components
+
+import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DragScope
+import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.DraggableState
+import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
+
+@Suppress("DEPRECATION")
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+class ModalSheetState internal constructor(
+    initialValue: SheetValue,
+    private val enabledValues: Set<SheetValue>,
+    density: Float,
+    private val confirmValueChange: (SheetValue) -> Boolean = { true },
+) : DraggableState {
+    internal val anchorsState =
+        AnchoredDraggableState(
+            initialValue = initialValue,
+            positionalThreshold = { 56f * density },
+            velocityThreshold = { 125f * density },
+            snapAnimationSpec = spring(),
+            decayAnimationSpec = exponentialDecay(),
+            confirmValueChange = confirmValueChange,
+        )
+    private var dragging = false
+    private var pendingAnchors: DraggableAnchors<SheetValue>? = null
+    private var animation: Job? = null
+
+    val isVisible: Boolean get() = anchorsState.currentValue != SheetValue.Hidden
+    internal val isAnimationRunning: Boolean get() = anchorsState.isAnimationRunning
+    internal val offset: Float get() = anchorsState.offset
+
+    internal fun updateBounds(
+        fullHeight: Float,
+        sheetHeight: Float,
+    ) {
+        if (fullHeight <= 0f || sheetHeight <= 0f) return
+        val anchors =
+            DraggableAnchors {
+                SheetValue.Hidden at fullHeight
+                SheetValue.Expanded at (fullHeight - sheetHeight).coerceAtLeast(0f)
+                if (SheetValue.PartiallyExpanded in enabledValues && sheetHeight > fullHeight / 2f) {
+                    SheetValue.PartiallyExpanded at fullHeight / 2f
+                }
+            }
+        // Keep anchors stable under Foundation's drag lock, including animations that target a removed anchor.
+        if (dragging || animation != null) pendingAnchors = anchors else applyAnchors(anchors)
+    }
+
+    private fun applyAnchors(anchors: DraggableAnchors<SheetValue>) {
+        val target = anchorsState.targetValue.let { if (anchors.hasPositionFor(it)) it else SheetValue.Expanded }
+        anchorsState.updateAnchors(anchors, target)
+    }
+
+    private fun finishDrag() {
+        dragging = false
+        applyPendingAnchors(preserveOffset = true)
+    }
+
+    private fun applyPendingAnchors(preserveOffset: Boolean = false) {
+        if (dragging || animation != null) return
+        pendingAnchors?.let { anchors ->
+            pendingAnchors = null
+            val offset = anchorsState.offset
+            applyAnchors(anchors)
+            // Settling follows a drag; keep the finger's position until that animation starts.
+            if (preserveOffset) anchorsState.dispatchRawDelta(offset - anchorsState.offset)
+        }
+    }
+
+    override suspend fun drag(
+        dragPriority: MutatePriority,
+        block: suspend DragScope.() -> Unit,
+    ) {
+        var started = false
+        try {
+            anchorsState.anchoredDrag(dragPriority) {
+                started = true
+                dragging = true
+                val scope = this
+                block(
+                    object : DragScope {
+                        override fun dragBy(pixels: Float) {
+                            scope.dragTo(
+                                (anchorsState.offset + pixels).coerceIn(
+                                    anchorsState.anchors.minPosition(),
+                                    anchorsState.anchors.maxPosition(),
+                                ),
+                            )
+                        }
+                    },
+                )
+            }
+        } finally {
+            if (started) finishDrag()
+        }
+    }
+
+    override fun dispatchRawDelta(delta: Float) {
+        scrollBy(delta)
+    }
+
+    internal fun scrollBy(delta: Float): Float {
+        animation?.cancel()
+        return anchorsState.dispatchRawDelta(delta)
+    }
+
+    private suspend fun animateTo(value: SheetValue) {
+        snapshotFlow { anchorsState.anchors.size > 0 }.first { it }
+        if (!confirmValueChange(value)) return
+        val job = currentCoroutineContext()[Job]
+        animation = job
+        try {
+            anchorsState.animateTo(value, spring())
+        } finally {
+            if (animation === job) {
+                animation = null
+                applyPendingAnchors()
+            }
+        }
+    }
+
+    suspend fun show() {
+        snapshotFlow { anchorsState.anchors.size > 0 }.first { it }
+        animateTo(
+            if (anchorsState.anchors.hasPositionFor(SheetValue.PartiallyExpanded)) SheetValue.PartiallyExpanded else SheetValue.Expanded,
+        )
+    }
+
+    suspend fun hide(): Boolean {
+        if (!confirmValueChange(SheetValue.Hidden)) return false
+        animateTo(SheetValue.Hidden)
+        return anchorsState.settledValue == SheetValue.Hidden
+    }
+
+    suspend fun expand() = animateTo(SheetValue.Expanded)
+
+    internal suspend fun settle(velocity: Float) {
+        finishDrag()
+        val job = currentCoroutineContext()[Job]
+        animation = job
+        try {
+            anchorsState.settle(velocity)
+        } finally {
+            if (animation === job) {
+                animation = null
+                applyPendingAnchors()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberModalSheetState(
+    initialValue: SheetValue = SheetValue.Hidden,
+    enabledValues: Set<SheetValue> = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
+    confirmValueChange: (SheetValue) -> Boolean = { true },
+): ModalSheetState {
+    val density = LocalDensity.current.density
+    val confirm = rememberUpdatedState(confirmValueChange)
+    return rememberSaveable(
+        density,
+        enabledValues,
+        saver =
+            Saver(
+                save = { it.anchorsState.settledValue },
+                restore = { ModalSheetState(it, enabledValues, density) { value -> confirm.value(value) } },
+            ),
+    ) { ModalSheetState(initialValue, enabledValues, density) { confirm.value(it) } }
+}

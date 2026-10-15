@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -84,6 +86,7 @@ fun SettingsSubScreen(
     actions: @Composable RowScope.() -> Unit = {},
     persistentHeader: @Composable () -> Unit = {},
     contentScrollable: Boolean = true,
+    compactTopBar: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // Use exit-until-collapsed scroll behavior for a collapsing large top app bar
@@ -94,25 +97,41 @@ fun SettingsSubScreen(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            LargeTopAppBar(
-                title = {
-                    Text(
-                        text = title,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-                    }
-                },
-                actions = actions,
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                scrollBehavior = scrollBehavior,
-            )
+            if (compactTopBar) {
+                TopAppBar(
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                        }
+                    },
+                    actions = actions,
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                )
+            } else {
+                LargeTopAppBar(
+                    title = {
+                        Text(
+                            text = title,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                        }
+                    },
+                    actions = actions,
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ),
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         floatingActionButton = {
             Box(modifier = Modifier.padding(bottom = miniPlayerInset)) {
@@ -171,7 +190,6 @@ fun SettingsSubScreenGroup(
                 modifier =
                     Modifier.padding(
                         bottom = if (description == null) 12.dp else 4.dp,
-                        top = 24.dp,
                         start = 16.dp,
                         end = 32.dp,
                     ),
@@ -272,117 +290,120 @@ internal fun SettingsSubScreenItemRow(
         label = "backgroundColor",
     )
 
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .focusProperties { canFocus = item.enabled && item.onClick != null }
-                .padding(horizontal = 16.dp)
-                .clip(shape)
-                .background(
-                    color = backgroundColor,
-                    shape = shape,
-                ).tvFocusHighlight(shape)
-                .then(
-                    if (item.checked != null) {
-                        Modifier.toggleable(
-                            value = item.checked,
-                            enabled = item.enabled && item.onClick != null,
-                            role = Role.Switch,
-                            onValueChange = { item.onClick?.invoke() },
-                        )
-                    } else {
-                        Modifier.clickable(
-                            enabled = item.enabled && item.onClick != null,
-                            onClick = { item.onClick?.invoke() },
-                        )
-                    },
-                ).padding(
-                    horizontal = 16.dp,
-                    vertical = 16.dp,
-                ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        item.icon?.let { icon ->
-            if (showIconContainer) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(32.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = CircleShape,
-                            ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onPrimaryContainer },
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier.size(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-        }
-
-        Column(
-            modifier = Modifier.weight(1f),
-        ) {
-            Text(
-                text = if (item.isBeta) "${item.title} ${stringResource(Res.string.beta_tag)}" else item.title,
-                style =
-                    MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.W500,
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp,
-                        letterSpacing = 0.15.sp,
-                        color =
-                            if (!item.enabled) {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
+    Box(item.modifier) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .focusProperties { canFocus = item.enabled && item.onClick != null }
+                    .padding(horizontal = 16.dp)
+                    .clip(shape)
+                    .background(
+                        color = backgroundColor,
+                        shape = shape,
+                    ).tvFocusHighlight(shape)
+                    .then(
+                        if (item.checked != null) {
+                            Modifier.toggleable(
+                                value = item.checked,
+                                enabled = item.enabled && item.onClick != null,
+                                role = Role.Switch,
+                                onValueChange = { item.onClick?.invoke() },
+                            )
+                        } else {
+                            Modifier.clickable(
+                                enabled = item.enabled && item.onClick != null,
+                                onClick = { item.onClick?.invoke() },
+                            )
+                        },
+                    ).padding(
+                        horizontal = 16.dp,
+                        vertical = 16.dp,
                     ),
-            )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            item.icon?.let { icon ->
+                if (showIconContainer) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(32.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = CircleShape,
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onPrimaryContainer },
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.size(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+            }
 
-            item.description?.let { desc ->
-                Spacer(modifier = Modifier.height(2.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+            ) {
                 Text(
-                    text = desc,
+                    text = if (item.isBeta) "${item.title} ${stringResource(Res.string.beta_tag)}" else item.title,
                     style =
-                        MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.W400,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.4.sp,
+                        MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.W500,
+                            fontSize = 16.sp,
+                            lineHeight = 24.sp,
+                            letterSpacing = 0.15.sp,
                             color =
                                 if (!item.enabled) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    MaterialTheme.colorScheme.onSurface
                                 },
                         ),
                 )
+
+                item.description?.let { desc ->
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = desc,
+                        style =
+                            MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.W400,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                letterSpacing = 0.4.sp,
+                                color =
+                                    if (!item.enabled) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                            ),
+                    )
+                }
+            }
+
+            item.trailingContent?.let { trailing ->
+                Spacer(modifier = Modifier.width(8.dp))
+                CompositionLocalProvider(LocalSettingsRowIsTv provides isTv) { trailing() }
             }
         }
-
-        item.trailingContent?.let { trailing ->
-            Spacer(modifier = Modifier.width(8.dp))
-            CompositionLocalProvider(LocalSettingsRowIsTv provides isTv) { trailing() }
-        }
+        item.menuContent?.invoke(this)
     }
 }
 
@@ -401,4 +422,6 @@ data class SettingsSubScreenItem(
     val isBeta: Boolean = false,
     val checked: Boolean? = null,
     val onClick: (() -> Unit)? = null,
+    val modifier: Modifier = Modifier,
+    val menuContent: (@Composable BoxScope.() -> Unit)? = null,
 )

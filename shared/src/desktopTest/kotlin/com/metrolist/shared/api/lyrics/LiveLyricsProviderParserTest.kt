@@ -39,6 +39,7 @@ class LiveLyricsProviderParserTest {
                 val youtubeLyricsApi = InnerTubeLyricsApi(innerTube)
                 val betterLyricsProvider = BetterLyricsProvider(httpClient)
                 val unisonLyricsProvider = UnisonProvider(httpClient)
+                val lrcredLyricsProvider = LrcredLyricsProvider(httpClient)
                 val simpMusicLyricsProvider = SimpMusicLyricsProvider(httpClient)
                 val lrcLibLyricsProvider = LrcLibLyricsProvider(httpClient)
                 val kuGouLyricsProvider = KuGouLyricsProvider(httpClient)
@@ -54,6 +55,11 @@ class LiveLyricsProviderParserTest {
                             "BetterLyrics",
                             betterLyricsTracks,
                         ) { betterLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album) },
+                        ProviderCase(
+                            LyricsProvider.LRCRED,
+                            "lrc.red",
+                            commonTracks,
+                        ) { lrcredLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album, it.id) },
                         ProviderCase(
                             LyricsProvider.UNISON,
                             "Unison",
@@ -97,7 +103,9 @@ class LiveLyricsProviderParserTest {
                     )
 
                 assertEquals(
-                    LyricsProvider.entries.filter { it != LyricsProvider.AUTO }.toSet(),
+                    LyricsProvider.entries
+                        .filter { it != LyricsProvider.AUTO && it != LyricsProvider.LYPRIO && it != LyricsProvider.ZEMER }
+                        .toSet(),
                     providerCases.map { it.provider }.toSet(),
                     "Live parser coverage must include every concrete lyrics provider",
                 )

@@ -1,9 +1,12 @@
 package com.metrolist.shared.settings
 
 import com.metrolist.shared.api.lyrics.AiProviderPresets
+import com.metrolist.shared.constants.AnimatedArtworkCacheSizeKey
+import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
+import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
@@ -16,7 +19,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 12
+private const val LEGACY_MIGRATION_VERSION = 13
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -33,6 +36,20 @@ private val removedArtworkSettingsKeys =
 
 private val removedUnusedSettingsKeys =
     setOf(
+        "handleAudioFocus",
+        "discordRpcShowIdle",
+        "discordRpcUseDetails",
+        "discordRpcShowButtons",
+        "discordRpcButton1Visible",
+        "discordRpcButton2Visible",
+        "topListLength",
+        "topSize",
+        "shufflePlaylistFirst",
+        "librarySortMode",
+        "editPlaylistViewType",
+        "sideMenuWelcomeSeen",
+        "androidMiniPlayerVisible",
+        "enableGoogleCast",
         "desktopSidebarExpanded",
         "discordRpcActivityType",
         "discordRpcAppId",
@@ -55,7 +72,6 @@ internal val removedLegacyKeys =
         "hidePlayerThumbnail",
         "defaultLibraryChip",
         "newPlayerDesign",
-        "pauseOnMute",
         "showArtistDescription",
         "lyricsGlowEffect",
         "randomizeHomeOrder",
@@ -103,7 +119,6 @@ internal val legacyAliases =
         "deeplFormality" to "lyricsDeepLFormality",
         "aiSystemPrompt" to "lyricsAiSystemPrompt",
         "lyricsRomanizeList" to "lyricsRomanizeLanguages",
-        "topSize" to "topListLength",
         "playerVolume" to "volume",
         "lastfmUsername" to "lastFmUsername",
         "lastfmSession" to "lastFmSession",
@@ -133,12 +148,10 @@ private val enumTypes =
         "playerBackgroundStyle" to PlayerBackgroundStyle.entries.map { it.name },
         "themePaletteStyle" to ThemePaletteStyle.entries.map { it.name },
         "libraryViewType" to LibraryViewType.entries.map { it.name },
-        "librarySortMode" to LibrarySortMode.entries.map { it.name },
         "libraryFilter" to LibraryFilterType.entries.map { it.name },
         "libraryContentSort" to LibraryContentSort.entries.map { it.name },
         "playlistSongSort" to PlaylistSongSort.entries.map { it.name },
         "playlistSongSortDirection" to SortDirection.entries.map { it.name },
-        "editPlaylistViewType" to LibraryViewType.entries.map { it.name },
         "appFont" to FontOption.entries.map { it.name },
         "playerType" to PlayerType.entries.map { it.name },
         "miniPlayerType" to MiniPlayerType.entries.map { it.name },
@@ -163,9 +176,7 @@ private val booleanKeys =
         "dynamicTheme",
         "animatedGradient",
         "enableHapticFeedback",
-        "sideMenuWelcomeSeen",
         "showMiniplayer",
-        "androidMiniPlayerVisible",
         "miniplayerFocusMode",
         "cropAlbumArt",
         "swapPlayerControls",
@@ -188,6 +199,9 @@ private val booleanKeys =
         "skipSilenceInstant",
         "autoSkipNextOnError",
         "seekExtraSeconds",
+        "pauseOnMute",
+        "varispeed",
+        "audioTrackPlaybackParams",
         "stopMusicOnTaskClear",
         "githubNTransformEnabled",
         "lyricsClickToSeek",
@@ -222,12 +236,7 @@ private val booleanKeys =
         "blockScreenshots",
         "keepScreenOn",
         "enableDiscordIntegration",
-        "discordRpcShowIdle",
-        "discordRpcUseDetails",
-        "discordRpcShowButtons",
         "discordRpcShowArtistIcon",
-        "discordRpcButton1Visible",
-        "discordRpcButton2Visible",
         "discordAdvancedMode",
         "discordButton1Enabled",
         "discordButton2Enabled",
@@ -238,7 +247,6 @@ private val booleanKeys =
         "listenBrainzEnabled",
         "listenBrainzUseNowPlaying",
         "systemInDarkTheme",
-        "enableGoogleCast",
         "listenTogetherAutoApproveJoinRequests",
         "listenTogetherAutoApproveSongSuggestions",
         "listenTogetherSyncHostVolume",
@@ -248,7 +256,6 @@ private val booleanKeys =
         "swipeToRemoveSong",
         "autoLoadMore",
         "disableLoadMoreWhenRepeatAll",
-        "shufflePlaylistFirst",
         "preventDuplicateTracksInQueue",
         "isQueueLocked",
         "enableAnimatedCovers",
@@ -259,6 +266,7 @@ private val booleanKeys =
 
 private val intKeys =
     setOf(
+        AnimatedArtworkCacheSizeKey,
         "minimumSongDurationSeconds",
         "seekDurationSeconds",
         "maxSongCacheSize",
@@ -288,7 +296,6 @@ private val floatKeys =
         "previousVolume",
         "crossfadeDuration",
         "historyDuration",
-        "topListLength",
         "lastFmDelayPercent",
         "swipeSensitivity",
     )
@@ -296,6 +303,7 @@ private val floatKeys =
 /** Migrates values in-place before [Settings] delegates read them. */
 internal fun migrateLegacySettings(settings: KmpSettings) {
     val migrationVersion = settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0
+    if (migrationVersion < LEGACY_MIGRATION_VERSION) removedUnusedSettingsKeys.forEach(settings::remove)
     if (migrationVersion == 11) {
         migrateLyricsAiDefaultModel(settings)
         settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
@@ -349,9 +357,6 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
     }
     normalizeStringSetting(settings, "appLanguage") { if (it == "SYSTEM_DEFAULT") "SYSTEM" else it }
     normalizeStringSetting(settings, "miniPlayerBackgroundStyle", ::legacyMiniPlayerBackground)
-    settings.readStringOrNull("topListLength")?.let { value ->
-        convertLegacyValue("topListLength", value)?.let { writeValue(settings, "topListLength", it) }
-    }
     if (settings.readLongOrNull("selectedThemeColor") == null) {
         settings.readIntOrNull("selectedThemeColor")?.toLong()?.let { settings.putLong("selectedThemeColor", it) }
     }
@@ -404,6 +409,30 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
     settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
 }
 
+internal fun combinedAnimatedArtworkCacheLimit(
+    canvasMb: Int?,
+    coverMb: Int?,
+): Int =
+    ((canvasMb ?: 1024).coerceAtLeast(0).toLong() + (coverMb ?: 1024).coerceAtLeast(0))
+        .coerceAtMost(Int.MAX_VALUE.toLong())
+        .toInt()
+
+internal fun migrateAnimatedArtworkCacheSettings(settings: KmpSettings) {
+    if (!settings.hasKey(AnimatedArtworkCacheSizeKey) &&
+        (settings.hasKey(CanvasCacheSizeKey) || settings.hasKey(AnimatedCoverCacheSizeKey))
+    ) {
+        settings.putInt(
+            AnimatedArtworkCacheSizeKey,
+            combinedAnimatedArtworkCacheLimit(
+                settings.readIntOrNull(CanvasCacheSizeKey),
+                settings.readIntOrNull(AnimatedCoverCacheSizeKey),
+            ),
+        )
+    }
+    settings.remove(CanvasCacheSizeKey)
+    settings.remove(AnimatedCoverCacheSizeKey)
+}
+
 private fun rawLegacyValue(
     settings: KmpSettings,
     key: String,
@@ -450,11 +479,6 @@ internal fun convertLegacyValue(
 
         key == "selectedThemeColor" -> {
             (value as? Number)?.toLong() ?: (value as? String)?.toLongOrNull()
-        }
-
-        key == "topListLength" -> {
-            (value as? Number)?.toFloat()?.takeIf(Float::isFinite)
-                ?: (value as? String)?.toFloatOrNull()?.takeIf(Float::isFinite)
         }
 
         key == "swipeSensitivity" -> {

@@ -15,6 +15,8 @@ import platform.Foundation.preferredLanguages
 import platform.Foundation.systemLocale
 import platform.UIKit.UIApplication
 import platform.UIKit.UIScreen
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.Platform
 
 actual fun restartApp() {}
 
@@ -67,6 +69,9 @@ actual fun getDeviceDisplayMaxVideoHeight(): Int {
 
 private const val DEFAULT_MAX_VIDEO_HEIGHT = 1080
 private const val POWER_SAVE_MAX_VIDEO_HEIGHT = 720
+
+@OptIn(ExperimentalNativeApi::class)
+actual fun getAppArchitecture(): String = Platform.cpuArchitecture.name
 
 actual val isPullToRefreshSupported: Boolean = true
 

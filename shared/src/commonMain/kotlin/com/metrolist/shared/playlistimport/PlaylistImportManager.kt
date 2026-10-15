@@ -43,16 +43,6 @@ class PlaylistImportManager(
     private val database: MusicDatabase,
     private val repository: YouTubeRepository,
 ) {
-    suspend fun resolveCsvTracks(
-        tracks: List<CsvTrack>,
-        onProgress: (resolved: Int, total: Int) -> Unit = { _, _ -> },
-    ): List<SongItem> = resolveCsvTracksVerbose(tracks) { r, t, _ -> onProgress(r, t) }
-
-    suspend fun resolveCsvTracksVerbose(
-        tracks: List<CsvTrack>,
-        onProgress: (resolved: Int, total: Int, currentTrack: CsvTrack?) -> Unit = { _, _, _ -> },
-    ): List<SongItem> = resolveImportTracks(tracks, null, null, onProgress).map { it.second }.distinctBy(SongItem::id)
-
     suspend fun resolveImportTracks(
         tracks: List<CsvTrack>,
         destination: Destination?,
@@ -293,8 +283,12 @@ class PlaylistImportManager(
                             if (batchIndex == 0) {
                                 database.dao().upsert(playlist)
                             }
+                            var nextPosition = database.dao().nextPlaylistPosition(playlist.id)
                             chunk.forEach { song ->
-                                if (persistSong(playlist, song)) importedSongCount++
+                                if (persistSong(playlist, song, nextPosition)) {
+                                    importedSongCount++
+                                    nextPosition++
+                                }
                                 onProgress(importedSongCount, uniqueSongs.size, song)
                             }
                         }
@@ -318,7 +312,13 @@ class PlaylistImportManager(
                         }
                         val persisted =
                             database.useWriterConnection { connection ->
-                                connection.immediateTransaction { persistSong(playlist, song) }
+                                connection.immediateTransaction {
+                                    persistSong(
+                                        playlist,
+                                        song,
+                                        database.dao().nextPlaylistPosition(playlist.id),
+                                    )
+                                }
                             }
                         if (persisted) importedSongCount++
                     }
@@ -417,6 +417,7 @@ class PlaylistImportManager(
     private suspend fun persistSong(
         playlist: PlaylistEntity,
         song: SongItem,
+        nextPosition: Int,
     ): Boolean {
         val dao = database.dao()
         if (dao.checkInPlaylist(playlist.id, song.id) > 0) return false
@@ -432,7 +433,6 @@ class PlaylistImportManager(
                 dao.upsert(SongArtistMap(song.id, artistId, artistIndex))
             }
         }
-        val nextPosition = dao.playlistSongMaps(playlist.id, 0).maxOfOrNull { it.position }?.plus(1) ?: 0
         dao.insert(PlaylistSongMap(playlistId = playlist.id, songId = song.id, position = nextPosition))
         dao.updatePlaylistLastUpdated(playlist.id)
         return true

@@ -24,6 +24,7 @@ import com.metrolist.shared.utils.formatPlaybackPitch
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.utils.playbackPitchToSemitones
 import com.metrolist.shared.utils.semitonesToPlaybackPitch
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
@@ -146,6 +147,36 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 steps = 4,
                 valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
             ) { settings.seekDurationSeconds = it.roundToInt() }
+            if (host.platform != SettingsPlatform.DESKTOP) {
+                switch(
+                    id = "seekExtraSeconds",
+                    title = stringResource(Res.string.seek_seconds_addup),
+                    description = stringResource(Res.string.seek_seconds_addup_desc),
+                    checked = settings.seekExtraSeconds,
+                ) { settings.seekExtraSeconds = it }
+            }
+            if (host.platform != SettingsPlatform.IOS) {
+                switch(
+                    id = "varispeed",
+                    title = stringResource(Res.string.varispeed),
+                    description = stringResource(Res.string.varispeed_description),
+                    checked = settings.varispeed,
+                ) { enabled ->
+                    settings.varispeed = enabled
+                    if (enabled) {
+                        settings.playbackPitch = settings.playbackSpeed
+                        host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, settings.playbackPitch)
+                    }
+                }
+            }
+            if (host.platform == SettingsPlatform.ANDROID) {
+                switch(
+                    id = "audioTrackPlaybackParams",
+                    title = stringResource(Res.string.audio_track_playback_params),
+                    description = stringResource(Res.string.audio_track_playback_params_description),
+                    checked = settings.audioTrackPlaybackParams,
+                ) { settings.audioTrackPlaybackParams = it }
+            }
             if (host.platform == SettingsPlatform.DESKTOP) {
                 val playbackSpeed = host.playbackSpeedOverride ?: settings.playbackSpeed
                 slider(
@@ -162,20 +193,26 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     val rounded = (value * 20).roundToInt() / 20f
                     settings.playbackSpeed = rounded
                     host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_SPEED, rounded)
+                    if (settings.varispeed) {
+                        settings.playbackPitch = rounded
+                        host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, rounded)
+                    }
                 }
-                val playbackPitchSemitones = playbackPitchToSemitones(settings.playbackPitch)
-                slider(
-                    id = "playbackPitch",
-                    title = stringResource(Res.string.playback_pitch),
-                    valueLabel = formatPlaybackPitch(playbackPitchSemitones),
-                    value = playbackPitchSemitones.toFloat(),
-                    range = -12f..12f,
-                    steps = 23,
-                    valueFormatter = { formatPlaybackPitch(it.roundToInt()) },
-                ) { value ->
-                    val semitones = value.roundToInt().coerceIn(-12, 12)
-                    settings.playbackPitch = semitonesToPlaybackPitch(semitones)
-                    host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, settings.playbackPitch)
+                if (!settings.varispeed) {
+                    val playbackPitchSemitones = playbackPitchToSemitones(settings.playbackPitch)
+                    slider(
+                        id = "playbackPitch",
+                        title = stringResource(Res.string.playback_pitch),
+                        valueLabel = formatPlaybackPitch(playbackPitchSemitones),
+                        value = playbackPitchSemitones.toFloat(),
+                        range = -12f..12f,
+                        steps = 23,
+                        valueFormatter = { formatPlaybackPitch(it.roundToInt()) },
+                    ) { value ->
+                        val semitones = value.roundToInt().coerceIn(-12, 12)
+                        settings.playbackPitch = semitonesToPlaybackPitch(semitones)
+                        host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, settings.playbackPitch)
+                    }
                 }
             }
         }
@@ -301,6 +338,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                         settings.stopMusicOnTaskClear = it
                     }
                 }
+                switch(
+                    id = "pauseOnMute",
+                    title = stringResource(Res.string.pause_music_when_media_is_muted),
+                    description = stringResource(Res.string.pause_music_when_media_is_muted_desc),
+                    checked = settings.pauseOnMute,
+                ) { settings.pauseOnMute = it }
                 val choices =
                     listOf(
                         SettingsChoice(KeepScreenOnMode.NEVER.name, stringResource(Res.string.none)),

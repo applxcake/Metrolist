@@ -27,7 +27,7 @@ class PlaylistImportPreparationStoreTest {
         assertEquals("Song", tracks.single().title)
         assertEquals("Album", tracks.single().album)
         assertFalse(containsAndroidInaccessibleReference(tracks))
-        store.replace(PlaylistImportPreparationType.IMPORT_DATA, Result.success(retained.copy(tracks = tracks, csv = null)))
+        store.replaceImportData(retained.copy(tracks = tracks, csv = null))
         val mapped = store.current("csv")!!.result.getOrThrow() as ImportedPlaylistData
         assertNull(mapped.csv)
         assertEquals("abcdefghijk", mapped.tracks.single().videoId)
@@ -74,9 +74,10 @@ class PlaylistImportPreparationStoreTest {
         assertNull(store.current("stale-request"))
         assertEquals("prepared", store.current("request-1")?.result?.getOrThrow())
 
-        store.replace(PlaylistImportPreparationType.IMPORT_DATA, Result.success("destination"))
+        val destination = ImportedPlaylistData("destination", emptyList(), source = "Spotify")
+        store.replaceImportData(destination)
         assertEquals(PlaylistImportPreparationType.IMPORT_DATA, store.current("request-1")?.type)
-        assertEquals("destination", store.current("request-1")?.result?.getOrThrow())
+        assertEquals(destination, store.current("request-1")?.result?.getOrThrow())
 
         store.clear()
         assertNull(store.result.value)

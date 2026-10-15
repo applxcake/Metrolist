@@ -17,7 +17,6 @@ import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.animatedArtworkSource
 import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.viewmodels.PlayerViewModel.MusicVideoCanvas
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.delay
@@ -95,13 +94,12 @@ internal class CanvasLayers {
         onFrame: ((ImageBitmap?) -> Unit)? = null,
         onError: (CanvasLayer) -> Unit = {},
     ) {
-        val reduceVisualEffects = rememberReduceVisualEffects()
         if (active?.key != current?.key && (current == null || current.key in ready)) {
-            outgoing = active?.takeIf { !reduceVisualEffects && it.key in ready }
+            outgoing = active?.takeIf { it.key in ready }
             active = current
         }
         val fading = outgoing
-        val retained = active?.takeUnless { reduceVisualEffects || it.key == current?.key || it.key == fading?.key }
+        val retained = active?.takeUnless { it.key == current?.key || it.key == fading?.key }
         LaunchedEffect(fading?.key) {
             delay(CANVAS_CROSSFADE_DURATION_MS.toLong())
             outgoing = null

@@ -14,9 +14,14 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -52,8 +57,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -106,7 +116,6 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItems
-import com.metrolist.shared.settings.LibraryContentSort
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -119,15 +128,14 @@ import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryFilter
-import com.metrolist.shared.ui.screens.LibrarySortType
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.tv.tvFocusHighlight
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -223,22 +231,6 @@ fun LibraryScreen(
         Settings.shared.libraryFilter = LibraryFilterType.ALL
     }
     var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
-    var sortType by
-        remember {
-            mutableStateOf(
-                when (Settings.shared.libraryContentSort) {
-                    LibraryContentSort.RECENTLY_ADDED -> LibrarySortType.RECENTLY_ADDED
-                    LibraryContentSort.NAME -> LibrarySortType.NAME
-                    LibraryContentSort.LAST_UPDATED -> LibrarySortType.LAST_UPDATED
-                    LibraryContentSort.ARTIST -> LibrarySortType.ARTIST
-                    LibraryContentSort.YEAR -> LibrarySortType.YEAR
-                    LibraryContentSort.SONG_COUNT -> LibrarySortType.SONG_COUNT
-                    LibraryContentSort.LENGTH -> LibrarySortType.LENGTH
-                    LibraryContentSort.PLAYTIME -> LibrarySortType.PLAYTIME
-                    LibraryContentSort.MANUAL -> LibrarySortType.MANUAL
-                },
-            )
-        }
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchOpen by remember { mutableStateOf(false) }
@@ -353,7 +345,7 @@ fun LibraryScreen(
 
                 "uploaded" -> {
                     runCatching {
-                        GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500)
+                        GlobalYouTubeRepository.instance.getLibraryUploadSongsResult(limit = 500).getOrThrow()
                     }.getOrElse {
                         database
                             .dao()
@@ -437,6 +429,10 @@ fun LibraryScreen(
                     onNavigateToPodcast = onNavigateToPodcast,
                     onNavigateToArtist = onNavigateToArtist,
                     onNavigateToAutoPlaylist = onNavigateToAutoPlaylist ?: {},
+                    onExit = {
+                        selectedFilter = null
+                        Settings.shared.libraryFilter = LibraryFilterType.ALL
+                    },
                 )
             }
         } else {
@@ -450,7 +446,6 @@ fun LibraryScreen(
                     isLoading = uiState.isLoading,
                     isGridView = isGridView,
                     selectedFilter = selectedFilter,
-                    sortType = sortType,
                     manualOrder = manualOrder,
                     topPadding = topPadding,
                     compactGrid = !isLandscape,
@@ -469,21 +464,6 @@ fun LibraryScreen(
                     onGridViewChange = {
                         isGridView = it
                         Settings.shared.libraryGridView = it
-                    },
-                    onSortTypeChange = {
-                        sortType = it
-                        Settings.shared.libraryContentSort =
-                            when (it) {
-                                LibrarySortType.RECENTLY_ADDED -> LibraryContentSort.RECENTLY_ADDED
-                                LibrarySortType.NAME -> LibraryContentSort.NAME
-                                LibrarySortType.LAST_UPDATED -> LibraryContentSort.LAST_UPDATED
-                                LibrarySortType.ARTIST -> LibraryContentSort.ARTIST
-                                LibrarySortType.YEAR -> LibraryContentSort.YEAR
-                                LibrarySortType.SONG_COUNT -> LibraryContentSort.SONG_COUNT
-                                LibrarySortType.LENGTH -> LibraryContentSort.LENGTH
-                                LibrarySortType.PLAYTIME -> LibraryContentSort.PLAYTIME
-                                LibrarySortType.MANUAL -> LibraryContentSort.MANUAL
-                            }
                     },
                     onManualOrderChange = {
                         manualOrder = it
@@ -703,19 +683,52 @@ fun LibraryScreen(
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
+    var showFloatingActions by remember { mutableStateOf(true) }
+    val fabNestedScrollConnection =
+        remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (source == NestedScrollSource.UserInput) {
+                        when {
+                            available.y < -1f -> showFloatingActions = false
+                            available.y > 1f -> showFloatingActions = true
+                        }
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
+
+    Box(
+        modifier = Modifier.fillMaxSize().nestedScroll(fabNestedScrollConnection),
+    ) {
         if (isLandscape) {
             Box(Modifier.fillMaxSize()) { content() }
         } else {
+            var userRefreshing by remember { mutableStateOf(false) }
+            val isLoadingNow by rememberUpdatedState(uiState.isRefreshing)
+            // Show the indicator only for a refresh the user requested by pulling, not for automatic loads.
+            LaunchedEffect(userRefreshing) {
+                if (!userRefreshing) return@LaunchedEffect
+                withTimeoutOrNull(1_500L) { snapshotFlow { isLoadingNow }.first { it } }
+                snapshotFlow { isLoadingNow }.first { !it }
+                userRefreshing = false
+            }
             val refreshState = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = uiState.isRefreshing,
-                onRefresh = { if (networkAvailable) viewModel.refresh() },
+                isRefreshing = userRefreshing,
+                onRefresh = {
+                    userRefreshing = true
+                    if (networkAvailable && !isLoadingNow) viewModel.refresh()
+                },
                 state = refreshState,
                 indicator = {
                     PullToRefreshDefaults.LoadingIndicator(
                         state = refreshState,
-                        isRefreshing = uiState.isRefreshing,
+                        isRefreshing = userRefreshing,
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = topPadding),
                     )
                 },
@@ -723,36 +736,40 @@ fun LibraryScreen(
             ) { content() }
         }
 
-        Box(
+        AnimatedVisibility(
+            visible = showFloatingActions,
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
             modifier =
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = floatingActionsBottomInset.value + 16.dp),
         ) {
-            ExtendedFloatingActionButton(
-                expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
-                onClick = { showNewPlaylistMenu = true },
-                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(Res.string.new_playlist)) },
-            )
-            DropdownMenu(
-                expanded = rootActive && showNewPlaylistMenu,
-                onDismissRequest = { showNewPlaylistMenu = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.create_playlist)) },
-                    onClick = {
-                        showNewPlaylistMenu = false
-                        showCreateDialog = true
-                    },
+            Box {
+                ExtendedFloatingActionButton(
+                    onClick = { showNewPlaylistMenu = true },
+                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(Res.string.new_playlist)) },
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.import_playlist)) },
-                    onClick = {
-                        showNewPlaylistMenu = false
-                        onNavigateToPlaylistImport()
-                    },
-                )
+                DropdownMenu(
+                    expanded = rootActive && showNewPlaylistMenu,
+                    onDismissRequest = { showNewPlaylistMenu = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.create_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            showCreateDialog = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.import_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            onNavigateToPlaylistImport()
+                        },
+                    )
+                }
             }
         }
     }
@@ -841,9 +858,5 @@ private fun PlaylistNameDialog(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun LibraryTransitions(content: @Composable SharedTransitionScope?.() -> Unit) {
-    if (rememberReduceVisualEffects()) {
-        content(null)
-    } else {
-        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) { content(this) }
-    }
+    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) { content(this) }
 }

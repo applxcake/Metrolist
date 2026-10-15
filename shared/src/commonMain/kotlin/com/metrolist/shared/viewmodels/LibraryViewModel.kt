@@ -389,7 +389,7 @@ class LibraryViewModel(
                     id = entity.browseId ?: entity.id,
                     isDownloaded = "playlist:${entity.browseId ?: entity.id}" in downloadedKeys,
                     title = entity.name,
-                    thumbnail = entity.thumbnailUrl,
+                    thumbnail = entity.customThumbnailUrl ?: entity.thumbnailUrl,
                     author = "You",
                     songCount =
                         if (entity.isLocal || entity.browseId == null) {
@@ -411,6 +411,7 @@ class LibraryViewModel(
                     isLocal = entity.isLocal || entity.browseId == null,
                     artworkThumbnails =
                         previews[entity.id].orEmpty(),
+                    customThumbnail = entity.customThumbnailUrl,
                 )
             }
         val episodes =

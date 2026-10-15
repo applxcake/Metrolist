@@ -13,7 +13,6 @@
     </plurals>
     <string name="history">Povijest</string>
     <string name="mood_and_genres">Ugođaj i žanrovi</string>
-    <string name="home_footer_greeting">Pozdrav od Metrolist tima :3</string>
     <string name="account">Račun</string>
     <string name="quick_picks">Brzi odabiri</string>
     <string name="forgotten_favorites">Zaboravljeni favoriti</string>
@@ -211,9 +210,6 @@
     <string name="youtube_playlists">Youtube liste za reprodukciju</string>
     <string name="podcasts">Podkasti</string>
     <string name="download_location">Odaberi lokaciju preuzimanja</string>
-    <string name="animated_cover_cache">Predmemorija Animiranih Naslovnica</string>
-    <string name="max_animated_cover_cache_size">Maksimalna veličina predmemorije animiranih naslovnica</string>
-    <string name="clear_animated_cover_cache">Očisti predmemoriju animiranih naslovnica</string>
     <string name="animated_cover_resolution">Kvaliteta animirane naslovnice</string>
     <string name="animated_cover_resolution_low">Nisko (360p)</string>
     <string name="animated_cover_resolution_medium">Srednje (720p)</string>
@@ -392,7 +388,6 @@
     <string name="connected_devices">Povezani uređaji</string>
     <string name="available_devices">Dostupni uređaji</string>
     <string name="no_device_connected">Nema povezanih uređaja</string>
-    <string name="no_device_available">Nema dostupnih uređaja</string>
     <string name="no_device_found">Nije pronađen nijedan uređaj</string>
     <string name="no_compatible_devices">Nije pronađen uređaj kompatibilan s uslugama Google Cast, FCast, DLNA ili Metrolist.</string>
     <string name="show_player_cast_button">Prikaži gumb za emitiranje</string>
@@ -416,4 +411,39 @@
     <string name="collection_sort_most_played">Najviše reproducirano</string>
     <string name="library_grid_columns">Stupci mreže zbirke</string>
     <string name="artist_play_all">Reproduciraj sve</string>
+    <string name="subscribed_to_artist">Pretplatili ste se na %1$s</string>
+    <string name="subscribe">Pretplati se</string>
+    <string name="unsubscribe">Otkaži pretplatu</string>
+    <string name="menu_controls">Kontrole</string>
+    <string name="add_to_favorites">Dodaj u favorite</string>
+    <string name="remove_from_favorites">Ukloni iz favorita</string>
+    <string name="error_occurred">Došlo je do pogreške</string>
+    <string name="mini_player_subscribe_artist">Pretplati se na izvođača</string>
+    <string name="mini_player_unsubscribe_artist">Otkaži pretplatu na izvođača</string>
+    <string name="grid_cell_size">Veličina ćelija mreže</string>
+    <string name="small">Malo</string>
+    <string name="big">Veliko</string>
+    <string name="animated_artwork_cache">Predmemorija animiranih slika</string>
+    <string name="max_animated_artwork_cache_size">Najveća veličina predmemorije animiranih slika</string>
+    <string name="clear_animated_artwork_cache">Očisti predmemoriju animiranih slika</string>
+    <string name="clear_animated_artwork_cache_dialog">Izbrisati sve animirane naslovnice i videozapise Canvas iz predmemorije? Morat će se ponovno učitati kada se povežete s internetom.</string>
+    <string name="now_playing">Trenutna reprodukcija</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Obrađeno %1$d od %2$d pjesama</string>
+    <string name="playlist_add_stopped">Dodane ili već prisutne pjesme: %1$d; pjesme čije dodavanje još nije potvrđeno: %2$d. Uspješno dodane pjesme su zadržane.</string>
+    <string name="playlist_add_uncertain">Posljednji zahtjev možda je uspio. Provjerite playlistu prije ponovnog pokušaja.</string>
+    <string name="upload_sign_in_required">Prijavite se na YouTube Music prije prijenosa pjesama.</string>
+    <string name="upload_unsupported_type">Nepodržana vrsta datoteke. Upotrijebite mp3, m4a, wma, flac ili ogg.</string>
+    <string name="upload_empty_file">Odabrana datoteka je prazna ili njezina veličina nije dostupna.</string>
+    <string name="upload_too_large">Datoteke za prijenos na YouTube Music moraju biti manje od 300 MB.</string>
+    <string name="upload_http_error">Prijenos nije uspio (%1$d).</string>
 </resources>

@@ -5,6 +5,8 @@
 
 package com.metrolist.shared.settings
 
+import kotlinx.serialization.Serializable
+
 enum class ThemeMode {
     LIGHT,
     DARK,
@@ -77,13 +79,7 @@ enum class LibraryViewType {
     GRID,
 }
 
-enum class LibrarySortMode {
-    RECENTS,
-    RECENTLY_ADDED,
-    ALPHABETICAL,
-    CREATOR,
-}
-
+@Serializable
 enum class LibraryFilterType {
     DEFAULT,
     ALL,
@@ -177,4 +173,9 @@ enum class DensityScale(
     companion object {
         fun fromValue(value: Float): DensityScale = entries.find { it.value == value } ?: NATIVE
     }
+}
+
+enum class GridItemSize {
+    BIG,
+    SMALL,
 }

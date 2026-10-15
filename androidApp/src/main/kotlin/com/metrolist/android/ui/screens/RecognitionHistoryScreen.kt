@@ -1,6 +1,8 @@
 package com.metrolist.android.ui.screens
 
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,6 +23,7 @@ import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.clear_recognition_history_description
 import com.metrolist.shared.generated.resources.clear_recognition_history_question
 import com.metrolist.shared.generated.resources.recognition_history
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -44,6 +47,14 @@ fun RecognitionHistoryScreen(onNavigateBack: () -> Unit) {
     SettingsSubScreen(
         title = stringResource(Res.string.recognition_history),
         onNavigateBack = onNavigateBack,
+        actions = {
+            IconButton(onClick = { confirmClearHistory = true }, enabled = history.isNotEmpty()) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.Delete,
+                    contentDescription = stringResource(Res.string.clear),
+                )
+            }
+        },
         contentScrollable = false,
     ) {
         RecognitionHistoryContent(
@@ -58,7 +69,6 @@ fun RecognitionHistoryScreen(onNavigateBack: () -> Unit) {
                     database.dao().deleteRecognitionHistoryById(entry.id)
                 }
             },
-            onClear = { confirmClearHistory = true },
         )
     }
 

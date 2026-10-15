@@ -20,12 +20,17 @@ class VoiceSearchMatcherTest {
         album: String? = null,
     ) = SongItem(title + artist, title, null, listOf(ArtistTiny(null, artist)), album?.let { AlbumTiny("album", it) })
 
+    private fun matchRequest(
+        query: String,
+        candidates: List<SongItem>,
+    ) = VoiceSearchRequest(query).bestMatch(candidates)
+
     @Test
     fun exactTitlesRankAbovePartialMatchesAndKeepStableTies() {
         val live = song("Starlight Live")
         val exact = song("Starlight")
         val duplicate = exact.copy(id = "other")
-        assertSame(exact, VoiceSearchMatcher.findBest("starlight", listOf(live, exact, duplicate)))
+        assertSame(exact, matchRequest("starlight", listOf(live, exact, duplicate)))
         assertEquals(
             listOf(exact, duplicate, live),
             VoiceSearchMatcher.rankAll("starlight", listOf(live, exact, duplicate)).map { it.song },
@@ -35,25 +40,25 @@ class VoiceSearchMatcherTest {
     @Test
     fun matchingNormalizesUnicodePunctuationAndWhitespace() {
         val candidate = song("Żółta łódź — 東京")
-        assertSame(candidate, VoiceSearchMatcher.findBest("  ŻÓŁTA\tłódź\n東京 ", listOf(candidate)))
-        assertNull(VoiceSearchMatcher.findBest(" -- ", listOf(candidate)))
+        assertSame(candidate, matchRequest("  ŻÓŁTA\tłódź\n東京 ", listOf(candidate)))
+        assertNull(matchRequest(" -- ", listOf(candidate)))
     }
 
     @Test
     fun matchingStripsArtistAndAcceptsSpeechTypos() {
         val candidate = song("Starlight")
-        assertSame(candidate, VoiceSearchMatcher.findBest("Muse Starlight", listOf(candidate)))
-        assertSame(candidate, VoiceSearchMatcher.findBest("Starlite", listOf(candidate)))
-        assertNull(VoiceSearchMatcher.findBest("Muse", listOf(candidate)))
-        assertNull(VoiceSearchMatcher.findBest("Completely unrelated", listOf(candidate)))
+        assertSame(candidate, matchRequest("Muse Starlight", listOf(candidate)))
+        assertSame(candidate, matchRequest("Starlite", listOf(candidate)))
+        assertNull(matchRequest("Muse", listOf(candidate)))
+        assertNull(matchRequest("Completely unrelated", listOf(candidate)))
     }
 
     @Test
     fun shortQueriesNeedExactTitles() {
-        assertNull(VoiceSearchMatcher.findBest("One", listOf(song("One More Time"))))
+        assertNull(matchRequest("One", listOf(song("One More Time"))))
         val one = song("One")
-        assertSame(one, VoiceSearchMatcher.findBest("One", listOf(one)))
-        assertNull(VoiceSearchMatcher.findBest("", listOf(one)))
+        assertSame(one, matchRequest("One", listOf(one)))
+        assertNull(matchRequest("", listOf(one)))
     }
 
     @Test

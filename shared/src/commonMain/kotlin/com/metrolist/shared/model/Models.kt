@@ -1,6 +1,7 @@
 package com.metrolist.shared.model
 
 import com.metrolist.shared.api.PlaylistPage
+import com.metrolist.shared.settings.Settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -108,10 +109,11 @@ data class PlaylistItem(
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
     val isDownloaded: Boolean = false,
+    val customThumbnail: String? = null,
 ) : YTItem()
 
 fun PlaylistItem.withLocalArtwork(songs: List<SongItem>): PlaylistItem =
-    if (isLocal) {
+    if (isLocal && customThumbnail.isNullOrBlank()) {
         copy(
             artworkThumbnails =
                 songs
@@ -144,6 +146,7 @@ data class EpisodeItem(
     override val thumbnail: String?,
     val author: ArtistTiny? = null,
     val publishDateText: String? = null,
+    val viewCountText: String? = null,
     val duration: Long? = null,
     val description: String? = null,
     val podcastId: String? = null,
@@ -368,23 +371,34 @@ val SongItem.canSwitchToAudioTrack: Boolean
             !id.startsWith("local_") &&
             !isPodcast
 
-/** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
+/**
+ * Video preview thumbnail for video songs, else the standard square artwork. hqdefault is letterboxed 4:3 and only
+ * looks right cropped to 16:9; the square style (UI enhancements) crops the bar-free mqdefault frame instead.
+ */
 val SongItem.previewThumbnailUrl: String?
     get() =
         if (isVideoSong && id.isNotBlank() && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
-            "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+            "https://i.ytimg.com/vi/$id/${if (Settings.shared.uiEnhancements) "mqdefault" else "hqdefault"}.jpg"
         } else {
             thumbnail
         }
 
-/** Aspect ratio for preview cards/lists: 16:9 for video songs, 1:1 otherwise. */
+/** Aspect ratio for preview cards/lists: 16:9 for video songs unless UI enhancements is on (square like songs), 1:1 otherwise. */
 val SongItem.previewAspectRatio: Float
     get() =
-        if (isVideoSong && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
+        if (!Settings.shared.uiEnhancements && isVideoSong && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
             16f / 9f
         } else {
             1f
         }
+
+/** Aspect ratio of an item's artwork in cards and lists: 16:9 for videos, 1:1 for everything else. */
+val YTItem.thumbnailAspectRatio: Float
+    get() = (this as? SongItem)?.previewAspectRatio ?: 1f
+
+/** Artwork URL to render for an item: the 16:9 preview for videos, the regular thumbnail otherwise. */
+val YTItem.displayThumbnailUrl: String?
+    get() = (this as? SongItem)?.previewThumbnailUrl ?: thumbnail
 
 val YTItem.isPodcast: Boolean
     get() =
@@ -417,6 +431,7 @@ enum class LyricsProvider {
     AUTO,
     LYPRIO,
     BETTERLYRICS,
+    LRCRED,
     UNISON,
     SIMPMUSIC,
     LRCLIB,
@@ -434,10 +449,12 @@ enum class LyricsProvider {
 
         /** Shown in lyrics source settings (reorder / enable). */
         val userConfigurable: List<LyricsProvider> =
-            listOf(LYPRIO, BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
+            listOf(LYPRIO, BETTERLYRICS, LRCRED, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
 
         private val legacyDefaultUserOrder = listOf(LYRICSPLUS, BETTERLYRICS, LRCLIB, KUGOU)
         private val previousDefaultUserOrder = listOf(BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
+        private val preLrcredDefaultUserOrder =
+            listOf(LYPRIO, BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
 
         /**
          * After all user-enabled sources are tried: YouTube subtitles, then YouTube Music lyrics.
@@ -455,6 +472,7 @@ enum class LyricsProvider {
             return when (t) {
                 "Lyprio" -> LYPRIO
                 "BetterLyrics" -> BETTERLYRICS
+                "lrc.red" -> LRCRED
                 "Unison" -> UNISON
                 "LyricsPlus" -> LYRICSPLUS
                 "LrcLib" -> LRCLIB
@@ -475,7 +493,11 @@ enum class LyricsProvider {
         fun parseUserOrderFromStoredCsv(csv: String): List<LyricsProvider> {
             val parsed =
                 csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it != AUTO }
-            if (parsed.isEmpty() || parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder) return userConfigurable
+            if (parsed.isEmpty() || parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder ||
+                parsed == preLrcredDefaultUserOrder
+            ) {
+                return userConfigurable
+            }
             val withoutFallbacks = parsed.filter { it !in alwaysLastFallbacks }
             val seen = mutableSetOf<LyricsProvider>()
             for (p in withoutFallbacks) {
@@ -494,7 +516,9 @@ enum class LyricsProvider {
             if (trimmed.isBlank()) return userConfigurable.toSet()
             val parsed =
                 trimmed.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it in userConfigurable }
-            if (parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder) return userConfigurable.toSet()
+            if (parsed == legacyDefaultUserOrder || parsed == previousDefaultUserOrder || parsed == preLrcredDefaultUserOrder) {
+                return userConfigurable.toSet()
+            }
             return parsed.toSet()
         }
 

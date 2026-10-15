@@ -17,7 +17,7 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
-import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
+import com.metrolist.shared.constants.AnimatedArtworkCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverCacheJsonKey
 import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverResolutionKey
@@ -27,6 +27,7 @@ import com.metrolist.shared.constants.AppleMusicArtistImagesKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.ArtistNameAliasesJsonKey
+import com.metrolist.shared.constants.AudioTrackPlaybackParamsKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
@@ -45,6 +46,7 @@ import com.metrolist.shared.constants.ExplicitOnlyKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
+import com.metrolist.shared.constants.GridItemSizeKey
 import com.metrolist.shared.constants.HasNewUploadsKey
 import com.metrolist.shared.constants.HideNonMusicalVideosKey
 import com.metrolist.shared.constants.HideShortSongsKey
@@ -60,7 +62,9 @@ import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
 import com.metrolist.shared.constants.LibraryGridColumnsKey
 import com.metrolist.shared.constants.LibraryManualOrderKey
+import com.metrolist.shared.constants.LibraryPinchColumnsKey
 import com.metrolist.shared.constants.LibrarySortDirectionKey
+import com.metrolist.shared.constants.LibrarySortingByFilterKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
@@ -72,9 +76,11 @@ import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
 import com.metrolist.shared.constants.MusicVideoQualityKey
+import com.metrolist.shared.constants.PauseOnMuteKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
 import com.metrolist.shared.constants.PendingRemoteLibraryRemovalKeysJsonKey
-import com.metrolist.shared.constants.PinnedAppItemIdsKey
+import com.metrolist.shared.constants.PendingSongVotesJsonKey
+import com.metrolist.shared.constants.PersistentPlaybackPositionKey
 import com.metrolist.shared.constants.PlayVideosInMiniPlayerKey
 import com.metrolist.shared.constants.PlaybackClientHealthJsonKey
 import com.metrolist.shared.constants.PlaybackPitchKey
@@ -90,6 +96,9 @@ import com.metrolist.shared.constants.ShowBottomNavHomeKey
 import com.metrolist.shared.constants.ShowBottomNavLibraryKey
 import com.metrolist.shared.constants.ShowBottomNavSearchKey
 import com.metrolist.shared.constants.ShowLyricsOnPlayerKey
+import com.metrolist.shared.constants.ShowMiniPlayerLikeButtonKey
+import com.metrolist.shared.constants.ShowMiniPlayerPlaylistButtonKey
+import com.metrolist.shared.constants.ShowMiniPlayerSubscribeButtonKey
 import com.metrolist.shared.constants.ShowPlayerCastButtonKey
 import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
@@ -97,6 +106,7 @@ import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
+import com.metrolist.shared.constants.VarispeedKey
 import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
@@ -130,6 +140,7 @@ class Settings(
 
     init {
         migrateLegacySettings(settings)
+        migrateAnimatedArtworkCacheSettings(settings)
         settings.getFloatOrNull(SliderTrackThicknessDpKey)?.let { thickness ->
             if (thickness !in 2f..10f) settings.putFloat(SliderTrackThicknessDpKey, thickness.coerceIn(2f, 10f))
         }
@@ -202,15 +213,15 @@ class Settings(
     var animatedGradient by preference(true)
     var appIcon by preference(AppIconKey, "ORIGINAL")
     var enableHapticFeedback by preference(true)
-    var sideMenuWelcomeSeen by preference(false)
-    var pinnedAppItemIds by preference(PinnedAppItemIdsKey, "")
 
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)
     var showMiniplayer by preference(false)
-    var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey, true)
     var videoViewerVisible by preference(VideoViewerVisibleKey, false)
     var playVideosInMiniPlayer by preference(PlayVideosInMiniPlayerKey, false)
+    var showMiniPlayerPlaylistButton by preference(ShowMiniPlayerPlaylistButtonKey, true)
+    var showMiniPlayerLikeButton by preference(ShowMiniPlayerLikeButtonKey, true)
+    var showMiniPlayerSubscribeButton by preference(ShowMiniPlayerSubscribeButtonKey, false)
 
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
@@ -226,6 +237,8 @@ class Settings(
     var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey, 5f)
     var playbackSpeed by preference(PlaybackSpeedKey, 1f)
     var playbackPitch by preference(PlaybackPitchKey, 1f)
+    var varispeed by preference(VarispeedKey, false)
+    var audioTrackPlaybackParams by preference(AudioTrackPlaybackParamsKey, false)
     var equalizerProfilesJson by preference(EqualizerProfilesJsonKey, "")
     var equalizerActiveProfileId by preference(EqualizerActiveProfileIdKey, "")
     var playerType by preference(PlayerType.MODERN)
@@ -252,6 +265,7 @@ class Settings(
     var volume by preference(0.7f)
     var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)
+    var persistentPlaybackPosition by blobPreference(PersistentPlaybackPositionKey)
     var persistentPlaybackState by blobPreference("persistentPlaybackState")
     var promptContinuePlayback by preference(PromptContinuePlaybackKey, false)
     var pendingContinuePlayback by preference(PendingContinuePlaybackKey, false)
@@ -271,13 +285,13 @@ class Settings(
     var autoSkipNextOnError by preference(false)
     var seekExtraSeconds by preference(false)
     var seekDurationSeconds by preference(SeekDurationSecondsKey, 10)
+    var pauseOnMute by preference(PauseOnMuteKey, false)
     var stopMusicOnTaskClear by preference(true)
     var githubNTransformEnabled by preference(GitHubNTransformEnabledKey, false)
     var githubNTransformConfigUrl by preference(
         GitHubNTransformConfigUrlKey,
         DEFAULT_FARADAY_PLAYER_CONFIG_URL,
     )
-    var handleAudioFocus by preference(true)
 
     // --- Lyrics ---
     var lyricsAnimationStyle by preference("Apple")
@@ -380,7 +394,6 @@ class Settings(
     var showBottomNavHome by preference(ShowBottomNavHomeKey, true)
     var showBottomNavSearch by preference(ShowBottomNavSearchKey, true)
     var showBottomNavLibrary by preference(ShowBottomNavLibraryKey, true)
-    var topListLength by preference(50f)
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey, false)
 
     // --- Visibility Toggles ---
@@ -420,12 +433,7 @@ class Settings(
     var blockScreenshots by preference(false)
     var keepScreenOnMode by preference(KeepScreenOnMode.NEVER)
     var enableDiscordIntegration by preference(false)
-    var discordRpcShowIdle by preference(true)
-    var discordRpcUseDetails by preference(true)
-    var discordRpcShowButtons by preference(true)
     var discordRpcShowArtistIcon by preference(true)
-    var discordRpcButton1Visible by preference(true)
-    var discordRpcButton2Visible by preference(true)
     var discordAdvancedMode by preference(false)
     var discordActivityType by preference("2")
     var discordActivityName by preference("")
@@ -470,7 +478,6 @@ class Settings(
     var pendingScrobblesJson by preference("[]")
     var corruptPendingScrobblesJson by preference("")
     var systemInDarkTheme by preference(false)
-    var enableGoogleCast by preference(false)
     var listenTogetherDesktopSession by preference("")
     var listenTogetherUsername by preference("")
     var listenTogetherServerUrl by preference(DEFAULT_LISTEN_TOGETHER_SERVER_URL)
@@ -493,7 +500,6 @@ class Settings(
     var swipeToRemoveSong by preference(SwipeToRemoveSongKey, false)
     var autoLoadMore by preference(true)
     var disableLoadMoreWhenRepeatAll by preference(false)
-    var shufflePlaylistFirst by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
     var innerTubeCookie by preference("")
     var isQueueLocked by preference(true)
@@ -504,6 +510,19 @@ class Settings(
     var devtoolsUnlocked by preference(DevtoolsUnlockedKey, false)
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
+
+    /**
+     * Turns Devtools on or off. Turning them off also clears the playback client and benchmark selections, because
+     * the playback pipeline reads them regardless of whether Devtools are visible.
+     */
+    fun setDevtoolsEnabled(enabled: Boolean) {
+        devtoolsUnlocked = enabled
+        if (!enabled) {
+            devtoolsPlaybackClient = "AUTO"
+            devtoolsBenchmarkClients = ""
+        }
+    }
+
     var playbackClientHealthJson by blobPreference(PlaybackClientHealthJsonKey)
 
     // --- Animated Covers ---
@@ -514,8 +533,7 @@ class Settings(
     var appleMusicArtistVideoResolution by preference(AppleMusicArtistVideoResolutionKey, AnimatedCoverResolution.MEDIUM_720)
     var animatedCoverCacheJson by preference(AnimatedCoverCacheJsonKey, "{}")
     var appleMusicArtistCacheJson by preference(AppleMusicArtistCacheJsonKey, "{}")
-    var canvasCacheSize by preference(CanvasCacheSizeKey, 1024)
-    var animatedCoverCacheSize by preference(AnimatedCoverCacheSizeKey, 1024)
+    var animatedArtworkCacheSize by preference(AnimatedArtworkCacheSizeKey, 2048)
 
     // --- Music video lookup ---
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
@@ -526,24 +544,18 @@ class Settings(
 
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)
-    var librarySortMode by preference(LibrarySortMode.RECENTS)
     var libraryFilter by preference(LibraryFilterType.DEFAULT)
     var libraryContentSort by preference(LibraryContentSort.RECENTLY_ADDED)
     var libraryManualOrder by preference(LibraryManualOrderKey, "")
     var playlistSongSort by preference(PlaylistSongSort.DATE_ADDED)
     var playlistSongSortDirection by preference(SortDirection.ASCENDING)
-    var editPlaylistViewType by preference(LibraryViewType.LIST)
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)
     var likedSongsOrderAccount by preference(LikedSongsOrderAccountKey, "")
     var likedSongsCustomOrdersJson by preference(LikedSongsCustomOrdersJsonKey, "{}")
 
-    internal fun hasUnmigratedLikedSongsOrder(): Boolean =
-        settings.hasKey("likedSongsJson") &&
-            !settings.hasKey(LikedSongsOrderCustomizedKey) &&
-            !settings.hasKey(LikedSongsOrderAccountKey) &&
-            !settings.hasKey(LikedSongsCustomOrdersJsonKey)
+    var pendingSongVotesJson by preference(PendingSongVotesJsonKey, "{}")
 
     var likedSongIds by preference("")
     var dislikedSongIds by preference("")
@@ -557,11 +569,20 @@ class Settings(
     var pendingRemoteLibraryRemovalKeysJson by preference(PendingRemoteLibraryRemovalKeysJsonKey, "[]")
     var deletedPlaylistIdsJson by preference(DeletedPlaylistIdsJsonKey, "[]")
     var libraryGridView by preference(true)
+    var gridItemSize by preference(GridItemSizeKey, GridItemSize.BIG)
     private var storedLibraryGridColumns by preference(LibraryGridColumnsKey, 3)
     var libraryGridColumns: Int
         get() = storedLibraryGridColumns.coerceIn(LibraryGridColumnsRange)
         set(value) {
             storedLibraryGridColumns = value.coerceIn(LibraryGridColumnsRange)
+        }
+    private var storedLibraryPinchColumns by preference(LibraryPinchColumnsKey, 0)
+
+    /** Column count chosen by pinching the library grid; 0 means the grid follows [gridItemSize]. */
+    var libraryPinchColumns: Int
+        get() = storedLibraryPinchColumns.takeIf { it in LibraryGridColumnsRange } ?: 0
+        set(value) {
+            storedLibraryPinchColumns = value.takeIf { it in LibraryGridColumnsRange } ?: 0
         }
     var librarySortDirection by preference(
         LibrarySortDirectionKey,
@@ -571,6 +592,24 @@ class Settings(
             SortDirection.ASCENDING
         },
     )
+    private var librarySortingByFilterJson by preference(LibrarySortingByFilterKey, "{}")
+
+    fun librarySorting(filter: LibraryFilterType): LibrarySorting =
+        librarySortingByFilter()[filter.takeUnless { it == LibraryFilterType.DEFAULT } ?: LibraryFilterType.ALL]
+            ?: LibrarySorting(libraryContentSort, librarySortDirection)
+
+    fun setLibrarySorting(
+        filter: LibraryFilterType,
+        sorting: LibrarySorting,
+    ) {
+        val key = filter.takeUnless { it == LibraryFilterType.DEFAULT } ?: LibraryFilterType.ALL
+        librarySortingByFilterJson = Json.encodeToString(librarySortingByFilter() + (key to sorting))
+    }
+
+    private fun librarySortingByFilter(): Map<LibraryFilterType, LibrarySorting> =
+        runCatching { Json.decodeFromString<Map<LibraryFilterType, LibrarySorting>>(librarySortingByFilterJson) }
+            .getOrDefault(emptyMap())
+
     var hiddenLibraryPlaylistsJson by preference("[]")
 
     // --- Complex Logic & Helpers ---
@@ -710,8 +749,6 @@ class Settings(
         }
     }
 
-    fun exportPortableSettings(): PortableSettings = exportSettings(nonPortableKeys)
-
     fun exportBackupSettings(): PortableSettings = exportSettings(backupExcludedKeys)
 
     private fun exportSettings(excludedKeys: Set<String>): PortableSettings =
@@ -734,11 +771,6 @@ class Settings(
                     }.sortedBy(PortableSetting::key)
                     .toList(),
         )
-
-    fun importPortableSettings(backup: PortableSettings) {
-        validatePortableSettings(backup)
-        importSettings(backup, nonPortableKeys)
-    }
 
     fun importBackupSettings(backup: PortableSettings) {
         validatePortableSettings(backup)
@@ -768,6 +800,19 @@ class Settings(
                 SettingType.LONG -> settings.putLong(entry.key, entry.value.toLong())
                 SettingType.FLOAT -> settings.putFloat(entry.key, entry.value.toFloat())
             }
+        }
+        val legacyCanvasLimit =
+            backup.entries
+                .firstOrNull { it.key == CanvasCacheSizeKey }
+                ?.value
+                ?.toInt()
+        val legacyCoverLimit =
+            backup.entries
+                .firstOrNull { it.key == AnimatedCoverCacheSizeKey }
+                ?.value
+                ?.toInt()
+        if (backup.entries.none { it.key == AnimatedArtworkCacheSizeKey } && (legacyCanvasLimit != null || legacyCoverLimit != null)) {
+            settings.putInt(AnimatedArtworkCacheSizeKey, combinedAnimatedArtworkCacheLimit(legacyCanvasLimit, legacyCoverLimit))
         }
         if (backup.entries.any { it.key == "pureBlack" && it.value == "true" }) {
             settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
@@ -804,6 +849,11 @@ class Settings(
                 values
                     .toMutableMap()
                     .also { legacy ->
+                        val canvasLimit = legacy.remove(CanvasCacheSizeKey)?.toString()?.toIntOrNull()
+                        val coverLimit = legacy.remove(AnimatedCoverCacheSizeKey)?.toString()?.toIntOrNull()
+                        if (AnimatedArtworkCacheSizeKey !in legacy && (canvasLimit != null || coverLimit != null)) {
+                            legacy[AnimatedArtworkCacheSizeKey] = combinedAnimatedArtworkCacheLimit(canvasLimit, coverLimit)
+                        }
                         legacy.remove("playerCanvasEnabled")?.let { canvas ->
                             legacy["enableAnimatedCovers"] =
                                 (legacyBoolean(canvas) == true) && (legacy["enableAnimatedCovers"]?.let(::legacyBoolean) == true)
@@ -999,6 +1049,8 @@ enum class SettingType { STRING, BOOLEAN, INT, LONG, FLOAT }
 /** Types retained only so backups from before a setting was removed remain importable. */
 internal val retiredPortableSettingTypes =
     mapOf(
+        CanvasCacheSizeKey to SettingType.INT,
+        AnimatedCoverCacheSizeKey to SettingType.INT,
         "enableMusicVideos" to SettingType.BOOLEAN,
         "autoPlayMusicVideos" to SettingType.BOOLEAN,
         "resumeOnBluetoothConnect" to SettingType.BOOLEAN,
@@ -1014,6 +1066,23 @@ internal val retiredPortableSettingTypes =
         "highQualityJapaneseRomanization" to SettingType.BOOLEAN,
         "japaneseDictionaryStatus" to SettingType.STRING,
         "lastLibraryItemsJson" to SettingType.STRING,
+        "handleAudioFocus" to SettingType.BOOLEAN,
+        "discordRpcShowIdle" to SettingType.BOOLEAN,
+        "discordRpcUseDetails" to SettingType.BOOLEAN,
+        "discordRpcShowButtons" to SettingType.BOOLEAN,
+        "pinnedAppItemIds" to SettingType.STRING,
+        "historyActionPlacement" to SettingType.INT,
+        "listenTogetherActionPlacement" to SettingType.INT,
+        "statisticsActionPlacement" to SettingType.INT,
+        "discordRpcButton1Visible" to SettingType.BOOLEAN,
+        "discordRpcButton2Visible" to SettingType.BOOLEAN,
+        "topListLength" to SettingType.FLOAT,
+        "shufflePlaylistFirst" to SettingType.BOOLEAN,
+        "librarySortMode" to SettingType.INT,
+        "editPlaylistViewType" to SettingType.INT,
+        "sideMenuWelcomeSeen" to SettingType.BOOLEAN,
+        "androidMiniPlayerVisible" to SettingType.BOOLEAN,
+        "enableGoogleCast" to SettingType.BOOLEAN,
     )
 
 private fun PortableSetting.isValidValue(): Boolean =

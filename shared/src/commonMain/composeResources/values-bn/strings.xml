@@ -12,7 +12,6 @@
     </plurals>
     <string name="history">শোনার ইতিহাস</string>
     <string name="mood_and_genres">মুড ও জনরা</string>
-    <string name="home_footer_greeting">মেট্রোলিস্ট টিমের পক্ষ থেকে হাই :3</string>
     <string name="account">অ্যাকাউন্ট</string>
     <string name="quick_picks">কুইক পিকস্</string>
     <string name="forgotten_favorites">ভুলে যাওয়া প্রিয়গুলি</string>
@@ -280,7 +279,6 @@
     <string name="connected_devices">সংযুক্ত ডিভাইস</string>
     <string name="available_devices">উপলব্ধ ডিভাইস</string>
     <string name="no_device_connected">কোনো ডিভাইস সংযুক্ত নেই</string>
-    <string name="no_device_available">কোনো ডিভাইস উপলব্ধ নেই</string>
     <string name="no_device_found">কোনো ডিভাইস পাওয়া যায়নি</string>
     <string name="no_compatible_devices">Google Cast, FCast, DLNA বা Metrolist-এর সাথে সামঞ্জস্যপূর্ণ কোনো ডিভাইস পাওয়া যায়নি।</string>
     <string name="show_player_cast_button">কাস্ট বোতাম দেখান</string>
@@ -305,4 +303,39 @@
     <string name="collection_sort_most_played">সবচেয়ে বেশি চালানো</string>
     <string name="library_grid_columns">লাইব্রেরি গ্রিডের কলাম</string>
     <string name="artist_play_all">সব চালান</string>
+    <string name="subscribed_to_artist">%1$s-এর সদস্যতা নেওয়া হয়েছে</string>
+    <string name="subscribe">সদস্যতা নিন</string>
+    <string name="unsubscribe">সদস্যতা বাতিল করুন</string>
+    <string name="menu_controls">নিয়ন্ত্রণ</string>
+    <string name="add_to_favorites">প্রিয় তালিকায় যোগ করুন</string>
+    <string name="remove_from_favorites">প্রিয় তালিকা থেকে সরান</string>
+    <string name="error_occurred">একটি ত্রুটি ঘটেছে</string>
+    <string name="mini_player_subscribe_artist">শিল্পীর সদস্যতা নিন</string>
+    <string name="mini_player_unsubscribe_artist">শিল্পীর সদস্যতা বাতিল করুন</string>
+    <string name="grid_cell_size">গ্রিড সেল সাইজ</string>
+    <string name="small">ছোট</string>
+    <string name="big">বড়</string>
+    <string name="animated_artwork_cache">অ্যানিমেটেড ছবির ক্যাশ</string>
+    <string name="max_animated_artwork_cache_size">অ্যানিমেটেড ছবির ক্যাশের সর্বোচ্চ আকার</string>
+    <string name="clear_animated_artwork_cache">অ্যানিমেটেড ছবির ক্যাশ মুছুন</string>
+    <string name="clear_animated_artwork_cache_dialog">ক্যাশে রাখা সব অ্যানিমেটেড প্রচ্ছদ ও Canvas ভিডিও মুছে ফেলবেন? ইন্টারনেটে সংযুক্ত হলে এগুলো আবার লোড করতে হবে।</string>
+    <string name="now_playing">এখন চলছে</string>
+    <string name="file_size_unit_byte">বাইট</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d মিলিসেকেন্ড</string>
+    <string name="lyrics_offset_increase">+%1$d মিলিসেকেন্ড</string>
+    <string name="milliseconds_unit">মিলিসেকেন্ড</string>
+    <string name="playlist_add_progress">%2$dটি গানের মধ্যে %1$dটি প্রক্রিয়া করা হয়েছে</string>
+    <string name="playlist_add_stopped">%1$dটি গান যোগ করা হয়েছে বা আগে থেকেই আছে; %2$dটি গান যোগ হয়েছে কি না তা এখনও নিশ্চিত নয়। যোগ করা গানগুলো রাখা হয়েছে।</string>
+    <string name="playlist_add_uncertain">শেষ অনুরোধটি সফল হয়ে থাকতে পারে। আবার চেষ্টা করার আগে প্লেলিস্টটি দেখে নিন।</string>
+    <string name="upload_sign_in_required">গান আপলোড করার আগে YouTube Music-এ লগ ইন করুন।</string>
+    <string name="upload_unsupported_type">এই ধরনের ফাইল সমর্থিত নয়। mp3, m4a, wma, flac অথবা ogg ব্যবহার করুন।</string>
+    <string name="upload_empty_file">নির্বাচিত ফাইলটি খালি অথবা এর আকার জানা যাচ্ছে না।</string>
+    <string name="upload_too_large">YouTube Music-এ আপলোড করা ফাইলের আকার 300 MB-এর কম হতে হবে।</string>
+    <string name="upload_http_error">আপলোড ব্যর্থ হয়েছে (%1$d)।</string>
 </resources>

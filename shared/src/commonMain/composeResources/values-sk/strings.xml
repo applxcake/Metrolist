@@ -14,7 +14,6 @@
     </plurals>
     <string name="history">História</string>
     <string name="mood_and_genres">Nálady a žánre</string>
-    <string name="home_footer_greeting">Ahoj! od tímu metrolist :3</string>
     <string name="account">Účet</string>
     <string name="quick_picks">Rýchle výbery</string>
     <string name="forgotten_favorites">Zabudnuté obľúbené</string>
@@ -208,9 +207,6 @@
     <string name="youtube_playlists">YouTube playlisty</string>
     <string name="podcasts">Podcasty</string>
     <string name="download_location">Umiestnenie sťahovania</string>
-    <string name="animated_cover_cache">Medzipamäť animovaných obalov</string>
-    <string name="max_animated_cover_cache_size">Maximalna velkosť Medzipamäťe pre animované obaly</string>
-    <string name="clear_animated_cover_cache">Vyčisťi medzipamäť animovaních obalov</string>
     <string name="animated_cover_resolution">Kvalita animovaních obalov</string>
     <string name="animated_cover_resolution_low">Nízka (360p)</string>
     <string name="animated_cover_resolution_medium">Stredná (720p)</string>
@@ -261,15 +257,11 @@
     <string name="open_website">Otvoriť webovú stránku</string>
     <string name="open_github_profile">Otvoriť profil na GitHube</string>
     <string name="sponsor_developer">Sponzorujúci developer</string>
-    <string name="credits_view_repo">Zobraziť repozitár</string>
     <string name="credits_license_name">Licencia</string>
     <string name="credits_license_desc">Metrolist je licencovaný pod licenciou GPL-3.0.</string>
     <string name="yeah">Hej!</string>
     <string name="credits_collaborators_section">Prispievatelia</string>
-    <string name="community_and_info">Komunita a informácie</string>
     <string name="devmode_already_active" translatable="true">Režim vývojára je už aktívny</string>
-    <string name="about_tab_team">Tím</string>
-    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Zapnuť Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Vypočujte si Metrolist</string>
     <string name="discord_login_description">Prepojte svoj Discord účet</string>
@@ -397,7 +389,6 @@
     <string name="add">Pridaj</string>
     <string name="add_a_song">Pridaj skladbu</string>
     <string name="added_song">Pridana %1$s</string>
-    <string name="added_to_named_playlist">Pridané do %1$s</string>
     <string name="add_to_favorites">Pridaj do obľúbených</string>
     <string name="api_key">API kľuč</string>
     <string name="ai_translation_enable">Prekladať texty piesní</string>
@@ -550,7 +541,6 @@
     <string name="suggest">Navrhnúť</string>
     <string name="suggested_to_host">Navrhnuté na hostenie</string>
     <string name="suggestions">Návrhy</string>
-    <string name="sleep_timer_custom">Vlastné</string>
     <string name="library_empty">Vaša knižnica je prázdna</string>
     <string name="playlist_reorder">Zmeniť poradie</string>
     <string name="genres">Žánre</string>
@@ -741,7 +731,6 @@
     <string name="connected_devices">Pripojené zariadenia</string>
     <string name="available_devices">Dostupné zariadenia</string>
     <string name="no_device_connected">Žiadne pripojené zariadenie</string>
-    <string name="no_device_available">Žiadne dostupné zariadenie</string>
     <string name="no_device_found">Nenašlo sa žiadne zariadenie</string>
     <string name="no_compatible_devices">Nenašlo sa zariadenie kompatibilné s Google Cast, FCast, DLNA alebo Metrolist.</string>
     <string name="show_player_cast_button">Zobraziť tlačidlo prenášania</string>
@@ -770,4 +759,38 @@
     <string name="history_playlist_monthly">Najpočúvanejšie skladby mesiaca</string>
     <string name="lyrics_provider_unison_description">Crowdsourcingové priraďovanie zdrojov na základe ID na YouTube alebo metadát, ktoré umožňuje získať text piesne synchronizovaný po slovách, po riadkoch alebo vo čistom texte.</string>
     <string name="lyrics_provider_better_lyrics_description">TTML synchronizovaný na úrovni slov, obsahujúci úlohy spevákov, sprievodné vokály a transliterácie, ak sú k dispozícii.</string>
+    <string name="subscribed_to_artist">Odber interpreta %1$s potvrdený</string>
+    <string name="subscribe">Odoberať</string>
+    <string name="unsubscribe">Zrušiť odber</string>
+    <string name="menu_controls">Ovládacie prvky</string>
+    <string name="remove_from_favorites">Odstrániť z obľúbených</string>
+    <string name="error_occurred">Vyskytla sa chyba</string>
+    <string name="mini_player_subscribe_artist">Odoberať interpreta</string>
+    <string name="mini_player_unsubscribe_artist">Zrušiť odber interpreta</string>
+    <string name="grid_cell_size">Veľkosť bunky mriežky</string>
+    <string name="small">Malé</string>
+    <string name="big">Veľké</string>
+    <string name="animated_artwork_cache">Vyrovnávacia pamäť animovaných obrázkov</string>
+    <string name="max_animated_artwork_cache_size">Maximálna veľkosť vyrovnávacej pamäte animovaných obrázkov</string>
+    <string name="clear_animated_artwork_cache">Vymazať vyrovnávaciu pamäť animovaných obrázkov</string>
+    <string name="clear_animated_artwork_cache_dialog">Odstrániť všetky animované obaly a videá Canvas z vyrovnávacej pamäte? Po pripojení k internetu sa budú musieť znova načítať.</string>
+    <string name="now_playing">Práve sa prehráva</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Spracovaných %1$d z %2$d piesní</string>
+    <string name="playlist_add_stopped">Pridaných alebo už prítomných: %1$d piesní; pridanie %2$d piesní zostáva nepotvrdené. Úspešne pridané piesne boli zachované.</string>
+    <string name="playlist_add_uncertain">Posledná požiadavka mohla byť úspešná. Pred ďalším pokusom skontrolujte playlist.</string>
+    <string name="upload_sign_in_required">Pred nahrávaním piesní sa prihláste do YouTube Music.</string>
+    <string name="upload_unsupported_type">Nepodporovaný typ súboru. Použite mp3, m4a, wma, flac alebo ogg.</string>
+    <string name="upload_empty_file">Vybraný súbor je prázdny alebo jeho veľkosť nie je dostupná.</string>
+    <string name="upload_too_large">Súbory nahrávané do YouTube Music musia byť menšie ako 300 MB.</string>
+    <string name="upload_http_error">Nahrávanie zlyhalo (%1$d).</string>
 </resources>

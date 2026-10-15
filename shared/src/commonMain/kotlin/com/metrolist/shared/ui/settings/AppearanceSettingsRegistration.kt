@@ -19,6 +19,7 @@ import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.DensityScale
+import com.metrolist.shared.settings.GridItemSize
 import com.metrolist.shared.settings.LibraryGridColumnsRange
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -31,7 +32,9 @@ import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
+import com.metrolist.shared.settings.updateDefaultOpenTab
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
@@ -79,6 +82,27 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         icon = MetrolistIcons.Outlined.Palette,
         tone = SettingsTone.ORANGE,
     ) {
+        // Applies to every grid in the app (home, speed dial, library, browse), so it lives at the top of the page.
+        val gridSizeChoices =
+            GridItemSize.entries.map { size ->
+                SettingsChoice(
+                    size.name,
+                    stringResource(if (size == GridItemSize.BIG) Res.string.big else Res.string.small),
+                )
+            }
+        group("gridSize", stringResource(Res.string.grid_cell_size)) {
+            choice(
+                id = "gridItemSize",
+                title = stringResource(Res.string.grid_cell_size),
+                valueLabel = gridSizeChoices.first { it.id == settings.gridItemSize.name }.label,
+                choices = gridSizeChoices,
+                selectedChoiceId = settings.gridItemSize.name,
+            ) {
+                settings.gridItemSize = GridItemSize.valueOf(it)
+                // Picking Small/Big resets the library grid to that size after a pinch.
+                settings.libraryPinchColumns = 0
+            }
+        }
         group("theme", stringResource(Res.string.appearance_theme)) {
             choice(
                 id = "themeMode",
@@ -170,23 +194,16 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 )
             }
         }
-        group("libraryGrid", stringResource(Res.string.library)) {
-            choice(
-                id = "libraryGridColumns",
-                title =
-                    stringResource(
-                        if (host.platform ==
-                            SettingsPlatform.DESKTOP
-                        ) {
-                            Res.string.display_density
-                        } else {
-                            Res.string.library_grid_columns
-                        },
-                    ),
-                valueLabel = settings.libraryGridColumns.toString(),
-                choices = LibraryGridColumnsRange.map { SettingsChoice(it.toString(), it.toString()) },
-                selectedChoiceId = settings.libraryGridColumns.toString(),
-            ) { settings.libraryGridColumns = it.toInt() }
+        if (host.platform == SettingsPlatform.DESKTOP) {
+            group("libraryGrid", stringResource(Res.string.library)) {
+                choice(
+                    id = "libraryGridColumns",
+                    title = stringResource(Res.string.display_density),
+                    valueLabel = settings.libraryGridColumns.toString(),
+                    choices = LibraryGridColumnsRange.map { SettingsChoice(it.toString(), it.toString()) },
+                    selectedChoiceId = settings.libraryGridColumns.toString(),
+                ) { settings.libraryGridColumns = it.toInt() }
+            }
         }
         if (host.platform == SettingsPlatform.ANDROID) {
             val densityChoices =
@@ -223,8 +240,8 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { settings.enableLandscapeScaling = it }
             }
         }
-        if (host.platform == SettingsPlatform.ANDROID || host.platform == SettingsPlatform.DESKTOP) {
-            group("navigationPlacement", stringResource(Res.string.layout)) {
+        if (host.platform == SettingsPlatform.DESKTOP) {
+            group("tabs", stringResource(Res.string.appearance_navigation_tabs)) {
                 switch(
                     id = "forceBottomNavBar",
                     title = stringResource(Res.string.force_bottom_navbar),
@@ -378,7 +395,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     valueLabel = tabChoices.firstOrNull { it.id == normalized }?.label,
                     choices = tabChoices,
                     selectedChoiceId = normalized,
-                ) { settings.defaultOpenTab = it }
+                ) { settings.updateDefaultOpenTab(it) }
                 switch(
                     id = "slimNavigation",
                     title = stringResource(Res.string.appearance_slim_bottom_nav),
@@ -386,6 +403,11 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     checked = settings.slimNavBar,
                 ) { settings.slimNavBar = it }
                 if (host.platform == SettingsPlatform.ANDROID) {
+                    switch(
+                        id = "forceBottomNavBar",
+                        title = stringResource(Res.string.force_bottom_navbar),
+                        checked = settings.forceBottomNavBar,
+                    ) { settings.forceBottomNavBar = it }
                     switch(
                         id = "voiceSearch",
                         title = stringResource(Res.string.voice_search),
@@ -830,6 +852,25 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     choices = miniPlayerBackgroundChoices,
                     selectedChoiceId = selectedMiniPlayerBackground,
                 ) { settings.miniPlayerBackgroundStyle = it }
+            }
+            if (settings.miniPlayerType == MiniPlayerType.MODERN) {
+                group("controls", stringResource(Res.string.menu_controls)) {
+                    switch(
+                        id = "showMiniPlayerPlaylistButton",
+                        title = stringResource(Res.string.add_to_playlist),
+                        checked = settings.showMiniPlayerPlaylistButton,
+                    ) { settings.showMiniPlayerPlaylistButton = it }
+                    switch(
+                        id = "showMiniPlayerLikeButton",
+                        title = stringResource(Res.string.action_like),
+                        checked = settings.showMiniPlayerLikeButton,
+                    ) { settings.showMiniPlayerLikeButton = it }
+                    switch(
+                        id = "showMiniPlayerSubscribeButton",
+                        title = stringResource(Res.string.subscribe),
+                        checked = settings.showMiniPlayerSubscribeButton,
+                    ) { settings.showMiniPlayerSubscribeButton = it }
+                }
             }
         }
     }

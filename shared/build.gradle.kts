@@ -81,8 +81,8 @@ val desktopFfmpegNatives =
 val icu4jSource = configurations.create("icu4jSource") { isTransitive = false }
 dependencies.add(icu4jSource.name, "com.ibm.icu:icu4j:78.3")
 val icu4jSourceJar = icu4jSource.elements.map { it.single().asFile }
-// Only RelativeDateTimeFormatter is used (YouTube history headings in any content language). It needs
-// locale, plural, number and currency data; collation, break iteration, time zones, units, display
+// RelativeDateTimeFormatter (history headings) and ULocale (content regions) need
+// locale, likely-subtag, plural, number and currency data; collation, break iteration, time zones, units, display
 // names, transliteration and spell-out rules are dropped. Output was verified identical to the full
 // jar for every ICU locale, unit, and numeric/named style.
 val desktopIcu4j =
@@ -549,7 +549,8 @@ val generateBuildConfig =
         inputs.property("lyprioHmacKey", lyprioHmacKey)
         val sourceRevision =
             providers
-                .environmentVariable("GITHUB_SHA")
+                .gradleProperty("metrolist.sourceRevision")
+                .orElse(providers.environmentVariable("GITHUB_SHA"))
                 .map(String::trim)
                 .filter { it.matches(Regex("[0-9a-fA-F]{40}")) }
                 .orElse("")

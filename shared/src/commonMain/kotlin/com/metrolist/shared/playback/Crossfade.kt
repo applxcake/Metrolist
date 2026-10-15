@@ -1,11 +1,38 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.settings.LoudnessLevel
-import kotlin.math.PI
-import kotlin.math.cos
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.nextDown
 import kotlin.math.pow
-import kotlin.math.sin
+
+data class PlaybackCrossfadeState<T>(
+    val nextSong: T,
+    val progress: Float,
+)
+
+class PlaybackCrossfadeController<T> {
+    private val mutableState = MutableStateFlow<PlaybackCrossfadeState<T>?>(null)
+    val state = mutableState.asStateFlow()
+
+    fun start(nextSong: T) {
+        mutableState.value = PlaybackCrossfadeState(nextSong, 0f)
+    }
+
+    fun update(progress: Float) {
+        val current = mutableState.value ?: return
+        if (!progress.isFinite()) return
+        mutableState.value = current.copy(progress = maxOf(current.progress, progress.coerceIn(0f, 1f)))
+    }
+
+    fun complete() {
+        update(1f)
+    }
+
+    fun cancel() {
+        mutableState.value = null
+    }
+}
 
 internal fun playbackInstanceIdForCurrentPlayer(
     playbackInstanceId: Long,
@@ -16,8 +43,9 @@ fun playbackCrossfadeProgress(
     startPositionMs: Long,
     endPositionMs: Long,
     currentPositionMs: Long,
+    outgoingHasEnded: Boolean = false,
 ): Float {
-    if (endPositionMs <= startPositionMs) return 1f
+    if (outgoingHasEnded || endPositionMs <= startPositionMs) return 1f
     return ((currentPositionMs - startPositionMs).toFloat() / (endPositionMs - startPositionMs)).coerceIn(0f, 1f)
 }
 
@@ -43,8 +71,13 @@ fun playbackCrossfadeDurationMs(
 fun playbackCrossfadeGains(progress: Float): Pair<Float, Float> {
     if (progress <= 0f) return 1f to 0f
     if (progress >= 1f) return 0f to 1f
-    val angle = progress * (PI.toFloat() / 2f)
-    return cos(angle).coerceAtLeast(0f) to sin(angle).coerceAtMost(1f.nextDown())
+    val shaped = crossfadeSmoothedProgress(progress.coerceIn(0f, 1f))
+    return (1f - shaped).coerceAtLeast(0f) to shaped.coerceAtMost(1f.nextDown())
+}
+
+internal fun crossfadeSmoothedProgress(progress: Float): Float {
+    val t = progress.coerceIn(0f, 1f)
+    return t * t * t * (t * (t * 6f - 15f) + 10f)
 }
 
 fun playbackNormalizationGain(

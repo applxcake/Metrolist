@@ -1,0 +1,52 @@
+package com.metrolist.desktop.ui.screens
+
+import com.metrolist.innertubex.models.response.AccountsListResponse
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class WebViewAccountSelectionTest {
+    private val session = AuthData("SAPISID=session", "visitor", "current-channel", "2")
+
+    @Test
+    fun brandChannelWithoutSigninUrlStillGoesThroughValidation() =
+        runTest {
+            val validated = mutableListOf<AuthData>()
+            assertTrue(
+                selectWebViewAccount(session, account(pageId = "brand-channel"), { validated += it }, { error("Unexpected navigation") }),
+            )
+            assertEquals(listOf(session.copy(dataSyncId = "brand-channel")), validated)
+        }
+
+    @Test
+    fun selectedChannelUsesCapturedCredentialsWithoutWaitingForAnotherPageLoad() =
+        runTest {
+            val validated = mutableListOf<AuthData>()
+            assertTrue(selectWebViewAccount(session, account(selected = true), { validated += it }, { error("Unexpected navigation") }))
+            assertEquals(listOf(session), validated)
+        }
+
+    @Test
+    fun urlOnlyAccountNavigatesBeforeAnyCredentialValidation() =
+        runTest {
+            val urls = mutableListOf<String>()
+            assertTrue(
+                selectWebViewAccount(session, account(signinUrl = "/signin?authuser=3"), { error("Premature validation") }, urls::add),
+            )
+            assertEquals(listOf("https://music.youtube.com/signin?authuser=3"), urls)
+        }
+
+    @Test
+    fun unavailableAccountDoesNotCompleteWithPreviousChannel() =
+        runTest {
+            assertFalse(selectWebViewAccount(session, account(), { error("Wrong channel") }, { error("Unexpected navigation") }))
+        }
+
+    private fun account(
+        pageId: String? = null,
+        selected: Boolean = false,
+        signinUrl: String? = null,
+    ) = AccountsListResponse.Account("Channel", null, null, null, selected, signinUrl, pageId, null)
+}

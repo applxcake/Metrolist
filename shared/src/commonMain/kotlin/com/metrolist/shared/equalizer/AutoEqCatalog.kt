@@ -5,7 +5,7 @@
 
 package com.metrolist.shared.equalizer
 
-import io.ktor.client.HttpClient
+import com.metrolist.shared.network.createHttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
@@ -31,7 +31,7 @@ data class AutoEqModel(
 object AutoEqCatalog {
     private const val RESULTS_URL = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results"
 
-    private val client by lazy { HttpClient() }
+    private val client by lazy { createHttpClient() }
     private val mutex = Mutex()
     private var models: List<AutoEqModel>? = null
 

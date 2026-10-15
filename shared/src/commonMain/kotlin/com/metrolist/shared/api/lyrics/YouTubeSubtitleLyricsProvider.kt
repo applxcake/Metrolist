@@ -1,7 +1,13 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -20,10 +26,18 @@ class YouTubeSubtitleLyricsProvider(
      */
     suspend fun getLyrics(videoId: String): Result<String> =
         runCatchingNonCancellation {
-            getCaptionTrackLyrics(videoId)
-                ?: getInnertubeTranscriptLyrics(videoId)
-                ?: error("No transcript lyrics returned")
+            getLyricsOrNull(videoId) ?: error("No transcript lyrics returned")
         }
+
+    internal suspend fun getLyricsOrNull(videoId: String): String? {
+        val captions = runCatchingNonCancellation { getCaptionTrackLyrics(videoId) }
+        captions.getOrNull()?.let { return it }
+        val transcript = runCatchingNonCancellation { getInnertubeTranscriptLyrics(videoId) }
+        transcript.getOrNull()?.let { return it }
+        captions.exceptionOrNull()?.let { throw it }
+        transcript.exceptionOrNull()?.let { throw it }
+        return null
+    }
 
     /**
      * Fetches all available subtitle/transcript cue tracks for [videoId] across all languages
@@ -62,7 +76,7 @@ class YouTubeSubtitleLyricsProvider(
         for (trackElement in sortedTracks) {
             val trackObj = trackElement.jsonObject
             val baseUrl = trackObj["baseUrl"]?.jsonPrimitive?.contentOrNull ?: continue
-            val cues = parseCaptionTrackUrl(baseUrl)
+            val cues = runCatchingNonCancellation { parseCaptionTrackUrl(baseUrl) }.getOrNull()
             if (!cues.isNullOrEmpty()) {
                 val remaining = MAX_TOTAL_CUES - totalCues
                 if (remaining <= 0) break
@@ -99,7 +113,7 @@ class YouTubeSubtitleLyricsProvider(
                 }
             val captions = youtubeLyricsApi.getText(captionUrl)
             val response =
-                kotlinx.serialization.json.Json
+                Json
                     .parseToJsonElement(captions)
                     .jsonObject
             val events = response["events"]?.jsonArray.orEmpty()
@@ -177,7 +191,7 @@ class YouTubeSubtitleLyricsProvider(
                     words = words?.takeIf { it.isNotEmpty() },
                 )
             }
-        }.getOrNull()
+        }.getOrThrow()
 
     private val whitespaceRegex = Regex("""\s+""")
 
@@ -197,7 +211,7 @@ class YouTubeSubtitleLyricsProvider(
         runCatchingNonCancellation {
             val cues = youtubeLyricsApi.transcript(videoId)
             buildMlxFromCues(videoId, cues)
-        }.getOrNull()
+        }.getOrThrow()
 
     private suspend fun getCaptionTrackLyrics(videoId: String): String? =
         runCatchingNonCancellation {
@@ -237,7 +251,7 @@ class YouTubeSubtitleLyricsProvider(
 
             val cues = parseCaptionTrackUrl(baseUrl) ?: return@runCatchingNonCancellation null
             buildMlxFromCues(videoId, cues)
-        }.getOrNull()
+        }.getOrThrow()
 
     private fun buildMlxFromCues(
         videoId: String,

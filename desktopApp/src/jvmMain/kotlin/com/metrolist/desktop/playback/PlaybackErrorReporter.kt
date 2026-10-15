@@ -11,6 +11,9 @@ import com.metrolist.shared.youtube.playback.shouldReportPlaybackFailure
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
+import java.util.ArrayDeque
+import java.util.Collections
+import java.util.IdentityHashMap
 
 internal object PlaybackErrorReporter {
     private val resourceExtraKeys =
@@ -127,8 +130,8 @@ internal object PlaybackErrorReporter {
     }
 
     private fun Throwable.streamDiagnostics(): StreamDiagnostics? {
-        val pending = java.util.ArrayDeque<Throwable>().apply { add(this@streamDiagnostics) }
-        val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable, Boolean>())
+        val pending = ArrayDeque<Throwable>().apply { add(this@streamDiagnostics) }
+        val seen = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
         while (pending.isNotEmpty()) {
             val current = pending.removeFirst()
             if (!seen.add(current)) continue

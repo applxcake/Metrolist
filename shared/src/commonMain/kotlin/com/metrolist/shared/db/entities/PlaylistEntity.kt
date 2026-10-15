@@ -34,6 +34,7 @@ data class PlaylistEntity(
     @ColumnInfo(name = "isAutoSync", defaultValue = false.toString())
     val isAutoSync: Boolean = false,
     val description: String? = null,
+    val customThumbnailUrl: String? = null,
 ) {
     companion object {
         const val LIKED_PLAYLIST_ID = "LP_LIKED"

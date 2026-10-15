@@ -1,12 +1,16 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.AgentType
-import com.metrolist.shared.network.bodyAsTextLimited
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
@@ -29,28 +33,20 @@ class BetterLyricsProvider(
         artist: String,
         duration: Long?,
         album: String? = null,
-    ): String? =
-        try {
-            val response =
-                httpClient.get("https://lyrics-api.boidu.dev/getLyrics") {
-                    parameter("s", title)
-                    parameter("a", artist)
-                    if (duration != null && duration > 0) parameter("d", duration / 1000)
-                    if (!album.isNullOrBlank()) parameter("al", album)
-                    header("Accept", "application/json")
-                }
-            if (response.status == HttpStatusCode.OK) {
-                val body = response.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES) ?: return null
-                val ttml = json.decodeFromString<BetterLyricsResponse>(body).ttml
-                parseTtmlToMlx(ttml, title, artist, "BetterLyrics").takeIf { it.isNotBlank() }
-            } else {
-                null
+    ): String? {
+        val response =
+            httpClient.prepareGet("https://lyrics-api.boidu.dev/getLyrics") {
+                parameter("s", title)
+                parameter("a", artist)
+                if (duration != null && duration > 0) parameter("d", duration / 1000)
+                if (!album.isNullOrBlank()) parameter("al", album)
+                header("Accept", "application/json")
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
+        val body = response.readLyricsText(MAX_LYRICS_RESPONSE_BYTES) ?: return null
+        val ttml = json.decodeFromString<BetterLyricsResponse>(body).ttml
+        if (ttml.isBlank()) return null
+        return parseTtmlToMlx(ttml, title, artist, "BetterLyrics").also { check(it.isNotBlank()) { "Invalid TTML lyrics" } }
+    }
 }
 
 private const val TTML_PARAMETER_NS = "http://www.w3.org/ns/ttml#parameter"
@@ -107,7 +103,9 @@ internal fun parseTtmlToMlx(
                     if (name == "agent") {
                         val id = child.getAttribute("xml:id")
                         if (id.isNotEmpty()) agentTypes[id] = getAttr(child, "type").lowercase()
-                    } else if (name == "iTunesMetadata" || name == "itunesmetadata" || name == "songwriters") {
+                    } else if (name == "iTunesMetadata" || name == "itunesmetadata" || name == "songwriters" || name == "sourceMetadata" ||
+                        name == "sourcemetadata"
+                    ) {
                         extractSongwriters(child, songwriters)
                     }
                 }
@@ -121,6 +119,31 @@ internal fun parseTtmlToMlx(
         val romanTimeMap = romanLinesList.groupBy { (it.startTime * 4).toLong() }
 
         val sortedLines = lines.sortedBy { it.startTime }
+
+        if (sortedLines.isEmpty()) {
+            val plainLines = mutableListOf<String>()
+
+            fun collectPlain(element: XmlElement) {
+                if (element.localName == "p") {
+                    val text = element.textContent.trim()
+                    if (text.isNotEmpty()) plainLines.add(text)
+                    return
+                }
+                for (child in element.children) {
+                    collectPlain(child)
+                }
+            }
+            findChild(root, "body")?.let { collectPlain(it) }
+            if (plainLines.isNotEmpty()) {
+                val builder =
+                    MlxBuilder()
+                        .meta(source)
+                        .song(title = title, artist = artist, songwriters = songwriters.takeIf { it.isNotEmpty() })
+                plainLines.forEach { builder.unsyncedLine(it) }
+                return builder.build()
+            }
+            return ""
+        }
 
         val agentMap = mutableMapOf<String, AgentEntry>()
         var personCount = 0
@@ -306,6 +329,10 @@ private fun getAttr(
     if (itunes.isNotEmpty()) return itunes
     val itunesNs = el.getAttributeNS("http://music.apple.com/lyric-ttml-internal", localName)
     if (itunesNs.isNotEmpty()) return itunesNs
+    val lrc = el.getAttribute("lrc:$localName")
+    if (lrc.isNotEmpty()) return lrc
+    val lrcNs = el.getAttributeNS("http://lrc.red/lyric-ttml-internal", localName)
+    if (lrcNs.isNotEmpty()) return lrcNs
     val ttm = el.getAttribute("ttm:$localName")
     if (ttm.isNotEmpty()) return ttm
     val direct = el.getAttribute(localName)
@@ -498,7 +525,10 @@ private fun extractSongwriters(
 ) {
     for (child in element.children) {
         val name = child.localName
-        if (name == "songwriters" || name == "songWriters" || name == "iTunesMetadata" || name == "itunesmetadata") {
+        if (name == "songwriters" || name == "songWriters" || name == "iTunesMetadata" || name == "itunesmetadata" ||
+            name == "sourceMetadata" ||
+            name == "sourcemetadata"
+        ) {
             extractSongwriters(child, out)
         } else if (name == "songwriter" || name == "songWriter") {
             val writer = child.textContent.trim()
@@ -660,31 +690,24 @@ class UnisonProvider(
         title: String,
         artist: String,
         builder: HttpRequestBuilder.() -> Unit,
-    ): String? =
-        try {
-            val response =
-                httpClient.get("https://unison.boidu.dev/lyrics") {
-                    builder()
-                    header("Accept", "application/json")
-                }
-            if (response.status != HttpStatusCode.OK) return null
+    ): String? {
+        val response =
+            httpClient.prepareGet("https://unison.boidu.dev/lyrics") {
+                builder()
+                header("Accept", "application/json")
+            }
+        val responseBody = response.readLyricsText(MAX_LYRICS_RESPONSE_BYTES) ?: return null
+        val body = json.decodeFromString<UnisonResponse>(responseBody)
+        if (!body.success) return null
+        val data = body.data ?: return null
+        val lyrics = data.lyrics?.takeIf { it.isNotBlank() } ?: return null
 
-            val responseBody = response.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES) ?: return null
-            val body = json.decodeFromString<UnisonResponse>(responseBody)
-            if (!body.success) return null
-            val data = body.data ?: return null
-            val lyrics = data.lyrics?.takeIf { it.isNotBlank() } ?: return null
-
-            when (data.format?.lowercase()) {
-                "ttml" -> parseTtmlToMlx(lyrics, title, artist, "Unison")
-                "lrc" -> parseLrcToMlx(lyrics, title, artist)
-                else -> parsePlainToMlx(lyrics, title, artist)
-            }.takeIf { it.isNotBlank() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
+        return when (data.format?.lowercase()) {
+            "ttml" -> parseTtmlToMlx(lyrics, title, artist, "Unison")
+            "lrc" -> parseLrcToMlx(lyrics, title, artist)
+            else -> parsePlainToMlx(lyrics, title, artist)
+        }.also { check(it.isNotBlank()) { "Invalid lyrics payload" } }
+    }
 }
 
 private val lrcTimeTag = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")

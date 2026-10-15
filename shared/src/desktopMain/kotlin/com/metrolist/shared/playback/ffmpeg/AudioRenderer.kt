@@ -5,11 +5,7 @@ import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.playback.normalizationBoostPcm16
 import com.metrolist.shared.settings.Settings
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import javax.sound.sampled.AudioFormat
-import javax.sound.sampled.AudioSystem
-import javax.sound.sampled.DataLine
 import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
 import kotlin.math.log10
@@ -148,6 +144,14 @@ class AudioRenderer private constructor(
                     val writableBytes =
                         minOf(processedData.size - offset, line.available()) / audioFormat.frameSize * audioFormat.frameSize
                     if (writableBytes == 0) {
+                        val bufferedFrames = (line.bufferSize - line.available()).coerceAtLeast(0) / audioFormat.frameSize
+                        val waitMs = (bufferedFrames * 500L / sampleRate).coerceIn(1L, 20L)
+                        try {
+                            safeLock.wait(waitMs)
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            return false
+                        }
                         0
                     } else {
                         try {
@@ -168,33 +172,28 @@ class AudioRenderer private constructor(
                 }
             if (writtenBytes > 0) {
                 offset += writtenBytes
-            } else {
-                try {
-                    Thread.sleep(2)
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    return false
-                }
             }
         }
         return true
     }
 
+    private var equalizerSamples = ShortArray(0)
+    private var equalizerOutput = ByteArray(0)
+
     private fun equalize(data: ByteArray): ByteArray {
-        val samples = ShortArray(data.size / 2)
-        ByteBuffer
-            .wrap(data)
-            .order(ByteOrder.LITTLE_ENDIAN)
-            .asShortBuffer()
-            .get(samples)
-        equalizer.processPcm16(samples)
-        return ByteArray(data.size).also {
-            ByteBuffer
-                .wrap(it)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .asShortBuffer()
-                .put(samples)
+        val count = data.size / 2
+        if (equalizerSamples.size < count) equalizerSamples = ShortArray(count)
+        if (equalizerOutput.size != data.size) equalizerOutput = ByteArray(data.size)
+        for (i in 0 until count) {
+            equalizerSamples[i] = ((data[2 * i].toInt() and 0xff) or (data[2 * i + 1].toInt() shl 8)).toShort()
         }
+        equalizer.processPcm16(equalizerSamples, count)
+        data.copyInto(equalizerOutput)
+        for (i in 0 until count) {
+            equalizerOutput[2 * i] = equalizerSamples[i].toByte()
+            equalizerOutput[2 * i + 1] = (equalizerSamples[i].toInt() shr 8).toByte()
+        }
+        return equalizerOutput
     }
 
     private var volumeBuffer = ByteArray(0)
@@ -246,7 +245,7 @@ class AudioRenderer private constructor(
      */
     fun getPlayedPositionMs(): Long =
         if (line.isOpen) {
-            // PCM writes may block on a full device buffer; clock reads must not wait for them.
+            // Clock reads must remain independent of PCM processing and output coordination.
             positionClock.position(line.longFramePosition)
         } else {
             0L
@@ -255,6 +254,7 @@ class AudioRenderer private constructor(
     fun pause() {
         synchronized(safeLock) {
             isPlaying = false
+            safeLock.notifyAll()
             if (line.isOpen && line.isActive) {
                 try {
                     line.stop()
@@ -377,14 +377,6 @@ class AudioRenderer private constructor(
         }
     }
 }
-
-private fun openAudioLine(
-    format: AudioFormat,
-    bufferSize: Int,
-): SourceDataLine =
-    (AudioSystem.getLine(DataLine.Info(SourceDataLine::class.java, format)) as SourceDataLine).apply {
-        open(format, bufferSize)
-    }
 
 internal class AudioPositionClock(
     private val sampleRate: Float,

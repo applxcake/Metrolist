@@ -75,22 +75,17 @@ import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.CollectionExportDialog
-import com.metrolist.android.ui.menu.PlaylistChooser
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.SongDetailsSheet
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
-import com.metrolist.android.viewmodels.AddSongToPlaylistResult
 import com.metrolist.android.viewmodels.HomeViewModel
-import com.metrolist.android.viewmodels.addSongToPlaylist
-import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.added_songs_to_playlist
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.home_load_item_failed
@@ -140,7 +135,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
@@ -212,7 +206,6 @@ fun HomeScreen(
     var selectedMenuItem by remember { mutableStateOf<YTItem?>(null) }
     var detailsSong by remember { mutableStateOf<SongItem?>(null) }
     var exportItem by remember { mutableStateOf<YTItem?>(null) }
-    var albumToAdd by remember { mutableStateOf<AlbumItem?>(null) }
     var showSpeedDialSurpriseMenu by remember { mutableStateOf(false) }
     val authManager = remember { AuthManager() }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -390,7 +383,7 @@ fun HomeScreen(
         if (enablePullToRefresh) {
             val pullToRefreshState = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = showTopRefreshIndicator,
+                isRefreshing = isRefreshing,
                 onRefresh = {
                     isRefreshing = true
                     viewModel.shared.refresh { isRefreshing = false }
@@ -399,7 +392,7 @@ fun HomeScreen(
                 indicator = {
                     PullToRefreshDefaults.LoadingIndicator(
                         state = pullToRefreshState,
-                        isRefreshing = showTopRefreshIndicator,
+                        isRefreshing = isRefreshing,
                         modifier =
                             Modifier
                                 .align(Alignment.TopCenter)
@@ -596,7 +589,6 @@ fun HomeScreen(
                     },
                     onPlayNext = { queueCollection(item, playNext = true) },
                     onAddToQueue = { queueCollection(item, playNext = false) },
-                    onAddToPlaylist = { albumToAdd = item },
                     onGoToArtist = onNavigateToArtist,
                     onExport = { exportItem = item },
                 )
@@ -657,50 +649,6 @@ fun HomeScreen(
             onDismiss = { exportItem = null },
             loadSongs = { loadMediaItemSongs(item) },
         )
-    }
-
-    albumToAdd?.takeIf { rootActive }?.let { album ->
-        val editablePlaylists by remember(database) {
-            database.dao().editablePlaylistsByCreateDateAsc()
-        }.collectAsStateWithLifecycle(initialValue = emptyList())
-        AdaptiveModalBottomSheet(onDismissRequest = { albumToAdd = null }) {
-            PlaylistChooser(
-                playlists = editablePlaylists,
-                onBack = { albumToAdd = null },
-                onCreatePlaylist =
-                    if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
-                        { name -> createEditablePlaylist(database, name) }
-                    } else {
-                        null
-                    },
-                onChoosePlaylist = { playlist ->
-
-                    val songs = runCatching { loadMediaItemSongs(album) }.getOrDefault(emptyList())
-                    val added =
-                        withContext(Dispatchers.IO) {
-                            songs.count { song ->
-                                addSongToPlaylist(
-                                    database,
-                                    playlist,
-                                    song,
-                                ) == AddSongToPlaylistResult.Added
-                            }
-                        }
-                    Toast
-                        .makeText(
-                            context,
-                            getPluralString(
-                                Res.plurals.added_songs_to_playlist,
-                                added,
-                                added,
-                                playlist.title,
-                            ),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    albumToAdd = null
-                },
-            )
-        }
     }
 
     if (rootActive && showSpeedDialSurpriseMenu) {

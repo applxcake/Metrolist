@@ -7,6 +7,8 @@ on:
       - '.github/workflows/build-android.yml'
       - '.github/workflows/reusable-android-build.yml'
       - '.github/actions/**'
+      - 'scripts/collect_android_apks.py'
+      - 'scripts/test_collect_android_apks.py'
       - 'build.gradle.kts'
       - 'gradle.properties'
       - 'gradle/**'
@@ -19,12 +21,15 @@ on:
       - 'listenTogetherProto/**'
       - 'shared/**'
       - 'androidApp/**'
+      - 'opusDecoder/**'
   pull_request:
     branches: [ main ]
     paths:
       - '.github/workflows/build-android.yml'
       - '.github/workflows/reusable-android-build.yml'
       - '.github/actions/**'
+      - 'scripts/collect_android_apks.py'
+      - 'scripts/test_collect_android_apks.py'
       - 'build.gradle.kts'
       - 'gradle.properties'
       - 'gradle/**'
@@ -37,6 +42,7 @@ on:
       - 'listenTogetherProto/**'
       - 'shared/**'
       - 'androidApp/**'
+      - 'opusDecoder/**'
 
 concurrency:
   group: android-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

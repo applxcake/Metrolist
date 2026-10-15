@@ -50,19 +50,32 @@ class HistoryViewModel(
         loadJob =
             viewModelScope.launch {
                 try {
-                    val entries =
-                        withContext(Dispatchers.IO) {
-                            repository.syncFromYouTubeHistory()
-                            repository.getRecentHistory(Int.MAX_VALUE)
-                        }
+                    val local = withContext(Dispatchers.IO) { repository.getRecentHistory(Int.MAX_VALUE) }
                     _uiState.value =
                         _uiState.value.copy(
-                            entries = entries,
-                            selectedIds = _uiState.value.selectedIds.intersect(entries.mapTo(mutableSetOf()) { it.id }),
+                            entries = local,
+                            selectedIds = _uiState.value.selectedIds.intersect(local.mapTo(mutableSetOf()) { it.id }),
                             isLoading = false,
                             canDeleteRemote =
                                 GlobalYouTubeRepository.instance
                                     .isYouTubeHistoryAvailable(),
+                        )
+                    refreshPresentation()
+                    val synced =
+                        try {
+                            withContext(Dispatchers.IO) {
+                                repository.syncFromYouTubeHistory()
+                                repository.getRecentHistory(Int.MAX_VALUE)
+                            }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            return@launch
+                        }
+                    _uiState.value =
+                        _uiState.value.copy(
+                            entries = synced,
+                            selectedIds = _uiState.value.selectedIds.intersect(synced.mapTo(mutableSetOf()) { it.id }),
                         )
                     refreshPresentation()
                 } catch (error: CancellationException) {

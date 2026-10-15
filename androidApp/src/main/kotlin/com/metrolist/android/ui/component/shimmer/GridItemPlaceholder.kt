@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.currentGridThumbnailHeight
 
 @Composable
 fun GridItemPlaceholder(
@@ -25,7 +26,7 @@ fun GridItemPlaceholder(
     fillMaxWidth: Boolean = false,
 ) {
     Column(
-        modifier = if (fillMaxWidth) modifier.fillMaxWidth() else modifier.width(160.dp),
+        modifier = if (fillMaxWidth) modifier.fillMaxWidth() else modifier.width(currentGridThumbnailHeight()),
     ) {
         Spacer(
             modifier =

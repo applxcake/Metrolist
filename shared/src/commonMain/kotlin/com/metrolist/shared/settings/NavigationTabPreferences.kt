@@ -37,3 +37,10 @@ fun normalizeDefaultOpenTab(
     }
     return "MYSTERIOUS"
 }
+
+fun Settings.updateDefaultOpenTab(tab: String) {
+    if (defaultOpenTab != tab) {
+        defaultOpenTab = tab
+        libraryFilter = LibraryFilterType.DEFAULT
+    }
+}

@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,13 +19,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -32,12 +32,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
@@ -59,37 +57,40 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.about_tab_info
-import com.metrolist.shared.generated.resources.about_tab_team
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.build_type_debug
+import com.metrolist.shared.generated.resources.build_type_release
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
 import com.metrolist.shared.generated.resources.stands_with_palestine
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.settings.stringResource
+import com.metrolist.shared.utils.getAppArchitecture
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
-    platformLabel: String,
     logo: Painter,
     modifier: Modifier = Modifier,
     appName: String = "",
     version: String = BuildConfig.APP_VERSION,
+    architecture: String = remember { getAppArchitecture().uppercase() },
+    isDebug: Boolean = BuildConfig.DEBUG,
     colorScheme: ColorScheme = MaterialTheme.colorScheme,
-    contentPadding: PaddingValues = PaddingValues(24.dp),
+    contentPadding: PaddingValues = PaddingValues(16.dp),
     bottomInset: Dp = 0.dp,
     onNavigateBack: (() -> Unit)? = null,
     onOpenCommunityLink: ((AboutCommunityLink) -> Unit)? = null,
@@ -105,9 +106,11 @@ fun AboutScreen(
     val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
     val uriHandler = LocalUriHandler.current
     var selectedContributor by remember { mutableStateOf<AboutContributor?>(null) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    val teamTabTitle = stringResource(Res.string.about_tab_team)
-    val infoTabTitle = stringResource(Res.string.about_tab_info)
+    val openCommunityLink =
+        onOpenCommunityLink ?: { link: AboutCommunityLink ->
+            runCatching { uriHandler.openUri(link.url) }
+            Unit
+        }
 
     fun handleLogoClick() {
         if (devtoolsUnlocked) {
@@ -122,7 +125,12 @@ fun AboutScreen(
     }
 
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier =
+            if (onNavigateBack != null) {
+                modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+            } else {
+                modifier
+            },
         containerColor = if (onNavigateBack == null) Color.Transparent else colorScheme.surface,
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -159,69 +167,62 @@ fun AboutScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, bottom = bottomInset),
+                    .padding(contentPadding)
+                    .padding(bottom = bottomInset),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Spacer(Modifier.height(16.dp))
+            AppHeaderCard(
+                logo = logo,
+                appName = appName,
+                version = version,
+                architecture = architecture,
+                isDebug = isDebug,
+                colorScheme = colorScheme,
+                onLogoClick = ::handleLogoClick,
+            )
 
-            PrimaryTabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text(teamTabTitle) },
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text(infoTabTitle) },
-                )
-            }
+            CommunitySection(
+                text = text,
+                onOpenLink = openCommunityLink,
+            )
 
-            Spacer(Modifier.height(16.dp))
+            CollaboratorsList(
+                contributors = listOf(AboutContributors.lead),
+                text = text,
+                title = null,
+                avatarSize = 64.dp,
+                colorScheme = colorScheme,
+                onContributorClick = { selectedContributor = it },
+            )
 
-            if (selectedTab == 0) {
-                // Every contributor, lead included, as one compact row each.
-                // Details open in a bottom sheet instead of a full card.
-                CollaboratorsList(
-                    contributors = AboutContributors.all,
-                    text = text,
-                    colorScheme = colorScheme,
-                    onContributorClick = { selectedContributor = it },
-                )
-            } else {
-                AppHeaderCard(
-                    logo = logo,
-                    appName = appName,
-                    version = version,
-                    platformLabel = platformLabel,
-                    colorScheme = colorScheme,
-                    onLogoClick = ::handleLogoClick,
-                )
+            CollaboratorsList(
+                contributors = AboutContributors.collaborators,
+                text = text,
+                colorScheme = colorScheme,
+                onContributorClick = { selectedContributor = it },
+            )
 
-                Spacer(Modifier.height(24.dp))
+            Text(
+                text = text.licenseDescription,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = colorScheme.onSurfaceVariant,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(role = Role.Button, onClickLabel = text.license) { openCommunityLink(aboutLicenseLink) }
+                        .padding(16.dp),
+            )
 
-                CommunitySection(
-                    text = text,
-                    colorScheme = colorScheme,
-                    onOpenLink =
-                        onOpenCommunityLink ?: { link ->
-                            runCatching { uriHandler.openUri(link.url) }
-                            Unit
-                        },
-                )
-
-                Spacer(Modifier.height(48.dp))
-
-                Text(
-                    text = stringResource(Res.string.stands_with_palestine),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    color = colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Spacer(Modifier.height(48.dp))
+            Text(
+                text = stringResource(Res.string.stands_with_palestine),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                color = colorScheme.onSurfaceVariant,
+            )
         }
     }
 
@@ -237,7 +238,7 @@ fun AboutScreen(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun contributorShape(contributor: AboutContributor): Shape? =
+private fun contributorShape(contributor: AboutContributor): Shape =
     when (contributor.avatarShape) {
         AboutAvatarShape.COOKIE_4_SIDED -> MaterialShapes.Cookie4Sided.toShape()
         AboutAvatarShape.COOKIE_6_SIDED -> MaterialShapes.Cookie6Sided.toShape()
@@ -249,94 +250,62 @@ private fun contributorShape(contributor: AboutContributor): Shape? =
     }
 
 @Composable
-private fun ContributorAvatar(
-    contributor: AboutContributor,
-    sizeDp: Int,
-    modifier: Modifier = Modifier,
-    shape: Shape = contributorShape(contributor) ?: CircleShape,
-    contentDescription: String? = null,
-    colorScheme: ColorScheme,
-    onClick: (() -> Unit)? = null,
-) {
-    Surface(
-        onClick = onClick ?: {},
-        enabled = onClick != null,
-        modifier = modifier.size(sizeDp.dp),
-        shape = shape,
-        color = colorScheme.surfaceContainerHighest,
-        tonalElevation = 4.dp,
-    ) {
-        com.metrolist.shared.ui.components.images.AsyncImage(
-            url = contributor.avatarUrl,
-            contentDescription = contentDescription,
-            shape = shape,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
-}
-
-@Composable
 private fun AppHeaderCard(
     logo: Painter,
     appName: String,
     version: String,
-    platformLabel: String,
+    architecture: String,
+    isDebug: Boolean,
     colorScheme: ColorScheme,
     onLogoClick: () -> Unit,
 ) {
-    ElevatedCard(
-        shape = RoundedCornerShape(32.dp),
+    Card(
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
         ) {
-            Image(
-                painter = logo,
-                contentDescription = stringResource(Res.string.app_name),
-                colorFilter = ColorFilter.tint(colorScheme.primary, BlendMode.SrcIn),
-                modifier =
-                    Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onLogoClick),
-            )
+            Surface(
+                onClick = onLogoClick,
+                shape = RoundedCornerShape(28.dp),
+                color = colorScheme.primaryContainer,
+                modifier = Modifier.size(112.dp),
+            ) {
+                Image(
+                    painter = logo,
+                    contentDescription = stringResource(Res.string.app_name),
+                    colorFilter = ColorFilter.tint(colorScheme.onPrimaryContainer, BlendMode.SrcIn),
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
 
             Text(
                 text = appName.ifBlank { stringResource(Res.string.app_name) },
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 color = colorScheme.onSurface,
-                letterSpacing = (-0.5).sp,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
 
             Spacer(Modifier.height(12.dp))
 
-            Row(
-                horizontalArrangement = Arrangement.Center,
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                InfoBadge(version, colorScheme.primary.copy(alpha = 0.1f), colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
+                InfoBadge(version, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
+                InfoBadge(architecture, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
                 InfoBadge(
-                    platformLabel,
-                    colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                    stringResource(if (isDebug) Res.string.build_type_debug else Res.string.build_type_release),
+                    colorScheme.secondaryContainer,
                     colorScheme.onSecondaryContainer,
                 )
-                if (BuildConfig.DEBUG) {
-                    Spacer(Modifier.width(8.dp))
-                    InfoBadge(
-                        stringResource(Res.string.build_type_debug),
-                        colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                        colorScheme.onTertiaryContainer,
-                    )
-                }
             }
         }
     }
@@ -348,13 +317,33 @@ private fun InfoBadge(
     containerColor: Color,
     contentColor: Color,
 ) {
-    Surface(shape = RoundedCornerShape(8.dp), color = containerColor) {
+    Surface(shape = MaterialTheme.shapes.small, color = containerColor, contentColor = contentColor) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = contentColor,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun ContributorAvatar(
+    contributor: AboutContributor,
+    size: Dp,
+    colorScheme: ColorScheme,
+) {
+    val shape = contributorShape(contributor)
+    Surface(
+        modifier = Modifier.size(size),
+        shape = shape,
+        color = colorScheme.surfaceContainerHighest,
+        tonalElevation = 4.dp,
+    ) {
+        AsyncImage(
+            url = contributor.avatarUrl,
+            contentDescription = null,
+            shape = shape,
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }
@@ -365,14 +354,18 @@ private fun CollaboratorsList(
     text: AboutScreenText,
     colorScheme: ColorScheme,
     onContributorClick: (AboutContributor) -> Unit,
+    title: String? = text.contributors,
+    avatarSize: Dp = 48.dp,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            text = text.contributors,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-            color = colorScheme.primary,
-            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
-        )
+        title?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                color = colorScheme.primary,
+                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             contributors.forEachIndexed { index, contributor ->
                 val shape =
@@ -395,10 +388,8 @@ private fun CollaboratorsList(
                     ) {
                         ContributorAvatar(
                             contributor = contributor,
-                            sizeDp = 48,
+                            size = avatarSize,
                             colorScheme = colorScheme,
-                            contentDescription = contributor.name,
-                            onClick = null,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

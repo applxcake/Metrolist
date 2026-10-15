@@ -93,10 +93,12 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryContentState
+import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.playback.DesktopPlaybackController
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.components.DesktopMenuBar
@@ -127,7 +129,9 @@ import com.metrolist.desktop.utils.SystemMediaManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowsAppIdentity
+import com.metrolist.desktop.utils.configureLinuxWebKitRenderer
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
+import com.metrolist.desktop.window.ObserveHyprlandRenderVisibility
 import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
@@ -135,12 +139,14 @@ import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.db.DesktopDatabaseVersionException
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
 import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.database_newer_version
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playback_error
@@ -151,12 +157,15 @@ import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
+import com.metrolist.shared.settings.flushDesktopSettings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -212,9 +221,12 @@ fun WindowScope.App(
     isLinux: Boolean = false,
 ) {
     val playbackController = remember { DesktopPlaybackController(AppState.scope) }
+    val downloadStates = LibraryState.downloadStates
+    val downloadedSongIds = remember(downloadStates) { downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys }
     CompositionLocalProvider(
         LocalNavigator provides navigator,
         LocalPlaybackController provides playbackController,
+        LocalDownloadedSongIds provides downloadedSongIds,
     ) {
         AppContent(navigator, onMaximized, toggleWindowFullscreen, checkDarkMode, isLinux)
     }
@@ -590,6 +602,7 @@ private fun shutdownApp(onComplete: () -> Unit) {
             deviceConnectRelease.join()
             runCatching { applicationScope.coroutineContext[Job]?.cancelAndJoin() }
             runCatching { stopKoin() }
+            runCatching { flushDesktopSettings() }.onFailure { it.printStackTrace() }
             runCatching { AppLogger.shutdown() }
         } finally {
             DesktopSingleInstance.release()
@@ -653,6 +666,17 @@ fun main() {
         runDesktopApp()
     } catch (error: Throwable) {
         System.err.println(AppLogger.sanitize(error.stackTraceToString()))
+        val versionError = generateSequence(error) { it.cause }.filterIsInstance<DesktopDatabaseVersionException>().firstOrNull()
+        if (versionError != null) {
+            runCatching {
+                val message =
+                    runBlocking {
+                        getString(Res.string.database_newer_version, versionError.databaseVersion, versionError.supportedVersion)
+                    }
+                val title = runBlocking { getString(Res.string.startup_error_title) }
+                EventQueue.invokeAndWait { JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE) }
+            }
+        }
         runBoundedShutdown(
             beginShutdown = { terminate ->
                 DesktopSingleInstance.release()
@@ -674,8 +698,14 @@ private fun runDesktopApp() {
         System.setProperty("compose.scrolling.smooth.enabled", "false")
         WindowsAppIdentity.initialize(runBlocking { getString(Res.string.app_name) })
     }
+    if (OsUtil.isMac) {
+        if (System.getProperty("skiko.renderApi") == null && System.getenv("SKIKO_RENDER_API") == null) {
+            System.setProperty("skiko.renderApi", "METAL")
+        }
+    }
     configureLinuxWindowIdentity()
     if (isLinux) {
+        configureLinuxWebKitRenderer()
         WaylandScale.ensureDisplay()
     }
     System.setProperty("org.bytedeco.javacpp.maxPhysicalBytes", "0")
@@ -757,14 +787,11 @@ private fun runDesktopApp() {
         .restorePersistedAccounts()
 
     val systemJvmLocale = DesktopLocaleManager.systemLocale
-    val systemCountry = systemJvmLocale.country
-    val systemLanguage = systemJvmLocale.language
 
     GlobalYouTube.applyContentRegion(
         contentCountry = settings.contentCountry,
         contentLanguage = settings.contentLanguage,
-        systemCountry = systemCountry,
-        systemLanguage = systemLanguage,
+        systemLocale = systemJvmLocale,
     )
 
     applicationScope.launchVisitorDataFetch(
@@ -1025,6 +1052,8 @@ private fun runDesktopApp() {
                     windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
                 UiState.isNativeFullscreen = windowState.placement == WindowPlacement.Fullscreen
             }
+
+            ObserveHyprlandRenderVisibility(window)
 
             DisposableEffect(window) {
                 var preMinimizePlacement: WindowPlacement? = null

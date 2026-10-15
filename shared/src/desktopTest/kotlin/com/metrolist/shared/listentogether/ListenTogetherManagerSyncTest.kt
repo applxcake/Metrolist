@@ -12,6 +12,7 @@ import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
 import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
 import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
@@ -30,10 +31,130 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class ListenTogetherManagerSyncTest {
+    @Test
+    fun metadataOnlyQueueUpdatesPreserveLocalFieldsAndDuplicateOccurrences() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            val first = song("next", "First source").copy(artists = listOf(ArtistTiny("artist-id", "Artist")))
+            val second = first.copy(queueSourceTitle = "Second source")
+            playback.currentSong.value = current
+            playback.queue.value = listOf(current, first, second)
+            val testManager = newManager(playback)
+            try {
+                testManager.manager.handleReconnected(
+                    ReconnectedPayload("ROOM1234", "guest", roomState(current, listOf(track(first), track(second))), false),
+                )
+                val metadata =
+                    track(first).copy(
+                        title = "Updated",
+                        duration = 240_000L,
+                        thumbnail = "https://i.ytimg.com/vi/next/default.jpg",
+                    )
+                testManager.manager.handleBinary(canonicalQueueSnapshot(PlaybackActions.SYNC_QUEUE, listOf(metadata, metadata), 1L))
+                val upcoming = playback.queue.value.drop(1)
+                assertEquals(listOf("Updated", "Updated"), upcoming.map { it.title })
+                assertEquals(listOf("First source", "Second source"), upcoming.map { it.queueSourceTitle })
+                assertTrue(upcoming.all { it.artists == first.artists && it.duration == 240L && it.thumbnail == metadata.thumbnail })
+            } finally {
+                testManager.close()
+            }
+        }
+
+    @Test
+    fun `upcoming queue projection is reused until queue or current track changes`() {
+        val playback = FakePlayback()
+        val first = song("first")
+        val second = song("second")
+        playback.queue.value = listOf(first, second)
+        playback.currentSong.value = first
+        val testManager = newManager(playback)
+        try {
+            val method = ListenTogetherManager::class.java.getDeclaredMethod("currentUpcomingTrackInfo").apply { isAccessible = true }
+            val initial = method.invoke(testManager.manager)
+            playback.positionMs.value = 1_000L
+            assertSame(initial, method.invoke(testManager.manager))
+            val updated = second.copy(title = "Updated metadata")
+            playback.queue.value = listOf(first, updated)
+            val changed = method.invoke(testManager.manager) as List<*>
+            assertEquals("Updated metadata", (changed.single() as TrackInfo).title)
+            playback.currentSong.value = updated
+            assertEquals(emptyList<TrackInfo>(), method.invoke(testManager.manager))
+        } finally {
+            testManager.close()
+        }
+    }
+
+    @Test
+    fun `an empty guest room pauses local playback without discarding its queue`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("local")
+            playback.currentSong.value = current
+            playback.queue.value = listOf(current)
+            playback.playing.value = true
+            val testManager = newManager(playback)
+            val reconnected =
+                ReconnectedPayload(
+                    roomCode = "ROOM1234",
+                    userId = "guest",
+                    state = roomState(current, emptyList()).copy(currentTrack = null, isPlaying = false, position = 0L),
+                    isHost = false,
+                )
+            try {
+                testManager.manager.handleReconnected(reconnected)
+                assertTrue(testManager.manager.isGuestPlaybackLocked)
+                assertFalse(playback.playing.value)
+                assertEquals(current, playback.currentSong.value)
+                assertEquals(listOf(current), playback.queue.value)
+                assertEquals(0, playback.playQueueCalls)
+
+                testManager.manager.handleReconnected(reconnected.copy(state = roomState(current, emptyList())))
+                assertTrue(playback.playing.value)
+                assertEquals(10_000L, playback.lastRemotePosition)
+            } finally {
+                testManager.close()
+            }
+        }
+
+    @Test
+    fun `host queue import starts playback and leave clears pending imports`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            playback.currentSong.value = current
+            val testManager = newManager(playback)
+            try {
+                testManager.manager.handleReconnected(ReconnectedPayload("ROOM1234", "host", roomState(current, emptyList()), true))
+                playback.playing.value = false
+                val imported = listOf(song("first"), song("second"))
+                testManager.manager.prepareQueueImport("Imported", imported)
+                testManager.manager.replaceWithPendingQueueImport()
+                withTimeout(1_000.milliseconds) {
+                    while (testManager.manager.pendingQueueImport.value != null) yield()
+                }
+                assertEquals(imported, playback.queue.value)
+                assertTrue(playback.playing.value)
+                playback.queueLoadGate = CompletableDeferred()
+                playback.playing.value = false
+                testManager.manager.prepareQueueImport("Pending", listOf(song("cancelled")))
+                testManager.manager.replaceWithPendingQueueImport()
+                testManager.manager.leaveRoomAndWait()
+                playback.queueLoadGate?.complete(Unit)
+                yield()
+                assertNull(testManager.manager.pendingQueueImport.value)
+                assertEquals(imported, playback.queue.value)
+                assertFalse(playback.playing.value)
+            } finally {
+                testManager.close()
+            }
+        }
+
     @Test
     fun `same-track change does not restart an already loaded guest`() =
         runBlocking {
@@ -494,10 +615,23 @@ class ListenTogetherManagerSyncTest {
                     trackInfo = suggestion,
                 ),
             )
+            testManager.manager.handleBinary(
+                canonicalQueueSnapshot(
+                    action = PlaybackActions.SYNC_QUEUE,
+                    queue = listOf(track(playlistNext).copy(title = "Enriched while loading")),
+                    revision = 3L,
+                ),
+            )
             resolverReady.complete(Unit)
             yield()
 
             assertEquals(listOf("new", "playlist-next"), playback.queue.value.map { it.id })
+            assertEquals(
+                "Enriched while loading",
+                playback.queue.value
+                    .last()
+                    .title,
+            )
             testManager.close()
         }
 
@@ -701,6 +835,7 @@ class ListenTogetherManagerSyncTest {
         override val queue = MutableStateFlow<List<SongItem>>(emptyList())
         override val readiness = MutableStateFlow(PlaybackReadiness.READY)
         var playQueueCalls = 0
+        var queueLoadGate: CompletableDeferred<Unit>? = null
         var addToQueueCalls = 0
         var staleQueueIndex: Int? = null
         var lastRemotePosition: Long? = null
@@ -723,6 +858,7 @@ class ListenTogetherManagerSyncTest {
             title: String?,
         ) {
             playQueueCalls++
+            queueLoadGate?.await()
             queue.value = songs
             currentSong.value = songs.getOrNull(startIndex)
         }

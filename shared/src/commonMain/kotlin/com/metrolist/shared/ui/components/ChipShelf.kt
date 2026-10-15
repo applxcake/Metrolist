@@ -35,6 +35,8 @@ fun <T> ChipShelf(
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     allLabel: String? = null,
+    pinnedLabel: String? = null,
+    onPinnedClick: () -> Unit = {},
     selectionRequired: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp),
 ) {
@@ -53,6 +55,14 @@ fun <T> ChipShelf(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Marks the section the shelf lives in; stays selected and tapping it leaves that section.
+        pinnedLabel?.let { text ->
+            ShelfChip(
+                text = text,
+                selected = true,
+                onClick = onPinnedClick,
+            )
+        }
         allLabel?.let { text ->
             ShelfChip(
                 text = text,

@@ -16,7 +16,6 @@
     </plurals>
     <string name="history">سجل الاستماع</string>
     <string name="mood_and_genres">الأوضاع والتصنيف</string>
-    <string name="home_footer_greeting">فريق ميتروليست يرحب بكم :٤</string>
     <string name="account">حساب</string>
     <string name="quick_picks">إختيارات سريعة</string>
     <string name="forgotten_favorites">مفضلات مهملة</string>
@@ -236,9 +235,6 @@
     <string name="youtube_playlists">قوائم تشغيل يوتيوب</string>
     <string name="podcasts">بودكاست</string>
     <string name="download_location">مسار التنزيل</string>
-    <string name="animated_cover_cache">ذاكرة التخزين المؤقتة الأغلفة المتحركة</string>
-    <string name="max_animated_cover_cache_size">الحد الاقصى للذاكرة المؤقتة للاغلفة المتحركة</string>
-    <string name="clear_animated_cover_cache">حذف الذاكرة المؤقتة الاغلفة المتحركة</string>
     <string name="animated_cover_resolution">جودة الاغلفة المتحركة</string>
     <string name="animated_cover_resolution_low">منخفضة (360p)</string>
     <string name="animated_cover_resolution_medium">متوسطة (720p)</string>
@@ -354,7 +350,6 @@
     <string name="connected_devices">الأجهزة المتصلة</string>
     <string name="available_devices">الأجهزة المتاحة</string>
     <string name="no_device_connected">لا يوجد جهاز متصل</string>
-    <string name="no_device_available">لا يوجد جهاز متاح</string>
     <string name="no_device_found">لم يتم العثور على جهاز</string>
     <string name="no_compatible_devices">لم يتم العثور على جهاز متوافق مع Google Cast أو FCast أو DLNA أو Metrolist.</string>
     <string name="show_player_cast_button">إظهار زر البث</string>
@@ -379,4 +374,39 @@
     <string name="collection_sort_most_played">الأكثر تشغيلًا</string>
     <string name="library_grid_columns">أعمدة شبكة المكتبة</string>
     <string name="artist_play_all">تشغيل الكل</string>
+    <string name="subscribed_to_artist">تم الاشتراك في %1$s</string>
+    <string name="subscribe">اشتراك</string>
+    <string name="unsubscribe">إلغاء الاشتراك</string>
+    <string name="menu_controls">عناصر التحكم</string>
+    <string name="add_to_favorites">إضافة إلى المفضلة</string>
+    <string name="remove_from_favorites">إزالة من المفضلة</string>
+    <string name="error_occurred">حدث خطأ</string>
+    <string name="mini_player_subscribe_artist">الاشتراك في الفنان</string>
+    <string name="mini_player_unsubscribe_artist">إلغاء الاشتراك في الفنان</string>
+    <string name="grid_cell_size">حجم خلايا الشبكة</string>
+    <string name="small">صغير</string>
+    <string name="big">كبير</string>
+    <string name="animated_artwork_cache">ذاكرة التخزين المؤقت للصور المتحركة</string>
+    <string name="max_animated_artwork_cache_size">الحد الأقصى لحجم ذاكرة التخزين المؤقت للصور المتحركة</string>
+    <string name="clear_animated_artwork_cache">مسح ذاكرة التخزين المؤقت للصور المتحركة</string>
+    <string name="clear_animated_artwork_cache_dialog">هل تريد حذف جميع الأغلفة المتحركة وفيديوهات Canvas المخزنة مؤقتًا؟ ستحتاج إلى تحميلها مجددًا عند الاتصال بالإنترنت.</string>
+    <string name="now_playing">المُشغل الأن</string>
+    <string name="file_size_unit_byte">بايت</string>
+    <string name="file_size_unit_kilobyte">كيلوبايت</string>
+    <string name="file_size_unit_megabyte">م.ب</string>
+    <string name="file_size_unit_gigabyte">غ.ب</string>
+    <string name="file_size_unit_terabyte">تيرابايت</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d مللي ثانية</string>
+    <string name="lyrics_offset_increase">+%1$d مللي ثانية</string>
+    <string name="milliseconds_unit">مللي ثانية</string>
+    <string name="playlist_add_progress">تمت معالجة %1$d من أصل %2$d أغنية</string>
+    <string name="playlist_add_stopped">تمت إضافة %1$d أغنية أو كانت موجودة بالفعل؛ لا تزال إضافة %2$d أغنية غير مؤكدة. تم الاحتفاظ بالأغاني التي أُضيفت.</string>
+    <string name="playlist_add_uncertain">قد يكون الطلب الأخير قد نجح. تحقّق من قائمة الأغاني قبل إعادة المحاولة.</string>
+    <string name="upload_sign_in_required">سجّل الدخول إلى YouTube Music قبل رفع الأغاني.</string>
+    <string name="upload_unsupported_type">نوع الملف غير مدعوم. استخدم mp3 أو m4a أو wma أو flac أو ogg.</string>
+    <string name="upload_empty_file">الملف المحدد فارغ أو لا يمكن معرفة حجمه.</string>
+    <string name="upload_too_large">يجب أن يكون حجم الملفات المرفوعة إلى YouTube Music أقل من 300 م.ب.</string>
+    <string name="upload_http_error">فشل الرفع (%1$d).</string>
 </resources>

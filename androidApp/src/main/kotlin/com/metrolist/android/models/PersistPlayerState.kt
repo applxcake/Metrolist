@@ -70,14 +70,6 @@ internal class PlaybackPersistenceWriter(
         }
     }
 
-    fun writeCurrent(state: PersistPlayerState?) {
-        val storedValue = encode(state)
-        synchronized(lock) {
-            revision.incrementAndGet()
-            writeStoredValue(storedValue)
-        }
-    }
-
     private fun encode(state: PersistPlayerState?): String =
         state?.let { playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), it) }.orEmpty()
 }

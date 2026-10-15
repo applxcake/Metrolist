@@ -15,6 +15,65 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class CanvasFetchTest {
     @Test
+    fun playbackFailureIsReportedBeforeRefreshAndRepeatedFailureFallsBack() =
+        runTest {
+            val recovery = CanvasPlaybackRecovery()
+            val events = mutableListOf<String>()
+
+            suspend fun retry() =
+                recovery.recover(
+                    reportFailure = { events += "exclude failed profile" },
+                    refresh = {
+                        events += "resolve fresh stream"
+                        "canvas"
+                    },
+                )
+            assertEquals("canvas", retry())
+            assertEquals(listOf("exclude failed profile", "resolve fresh stream"), events)
+            assertEquals(null, retry())
+            assertEquals(listOf("exclude failed profile", "resolve fresh stream", "exclude failed profile"), events)
+            recovery.reset()
+            assertEquals("canvas", retry())
+            assertEquals(5, events.size)
+        }
+
+    @Test
+    fun expiredUrlRefreshesWithoutExcludingItsOtherwiseHealthyProfile() =
+        runTest {
+            val recovery = CanvasPlaybackRecovery()
+            assertEquals(
+                "fresh-url",
+                recovery.recover(
+                    expired = true,
+                    reportFailure = { error("Expiry is not a profile failure") },
+                    refresh = { "fresh-url" },
+                ),
+            )
+            assertEquals(null, recovery.recover<String>(expired = true, reportFailure = {}) { error("Already refreshed") })
+        }
+
+    @Test
+    fun cancellingRecoveryDoesNotRefreshOrAllowAnUnboundedRetry() =
+        runTest {
+            val recovery = CanvasPlaybackRecovery()
+            val waiting = CompletableDeferred<Unit>()
+            var refreshed = false
+            val job =
+                async {
+                    recovery.recover(reportFailure = { waiting.await() }) {
+                        refreshed = true
+                        "canvas"
+                    }
+                }
+            runCurrent()
+            job.cancel()
+            waiting.complete(Unit)
+            runCurrent()
+            assertFalse(refreshed)
+            assertEquals(null, recovery.recover<String>(reportFailure = {}) { error("Already attempted") })
+        }
+
+    @Test
     fun failedLookupRetriesAfterCooldownAndCancellationPreventsLateResults() =
         runTest {
             var attempts = 0

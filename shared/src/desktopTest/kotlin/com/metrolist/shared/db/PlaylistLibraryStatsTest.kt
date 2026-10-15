@@ -76,6 +76,33 @@ class PlaylistLibraryStatsTest {
         }
 
     @Test
+    fun cachingByLocalIdKeepsRemoteIdentityAndReplacesRemovedSongs() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-playlist-identity", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dao = database.dao()
+                dao.upsert(PlaylistEntity(id = "LPlocal", browseId = "PLremote", name = "Remote"))
+                dao.upsert(SongEntity(id = "removed", title = "Removed"))
+                dao.insert(PlaylistSongMap(playlistId = "LPlocal", songId = "removed", position = 0))
+                database.cacheRemotePlaylist(
+                    "LPlocal",
+                    PlaylistItem("VLPLremote", "Remote", null),
+                    listOf(SongItem("current", "Current", null, emptyList(), null, playlistSetVideoId = "set-current")),
+                )
+                assertEquals("PLremote", dao.findPlaylistEntity("LPlocal")?.browseId)
+                assertEquals(listOf("current"), dao.playlistSongs("LPlocal").first().map { it.song.id })
+                database.cacheRemotePlaylist("LPlocal", PlaylistItem("VLPLremote", "Remote", null), emptyList())
+                assertEquals(emptyList(), dao.playlistSongs("LPlocal").first())
+                assertEquals(0, dao.findPlaylistEntity("LPlocal")?.remoteSongCount)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun cachingCompleteRemoteMembershipPreservesLibraryAndSongState() =
         runBlocking {
             val path = Files.createTempFile("metrolist-playlist-cache", ".db")

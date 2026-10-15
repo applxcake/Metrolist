@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,6 +20,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+
+private val AccountPopupMaxWidth = 480.dp
 
 /**
  * A floating account dialog shown at the top of the screen when the profile button in the top
@@ -39,6 +42,7 @@ fun AccountPopupDialog(
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: (onSuccess: () -> Unit) -> Unit,
+    onNavigateToHistory: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
@@ -61,13 +65,15 @@ fun AccountPopupDialog(
                     .pointerInput(Unit) {
                         detectTapGestures(onTap = { onDismiss() })
                     },
-            contentAlignment = Alignment.TopCenter,
+            contentAlignment = Alignment.Center,
         ) {
             Surface(
                 modifier =
                     Modifier
+                        .padding(16.dp)
+                        // Cap the width so landscape screens don't get an edge-to-edge dialog.
+                        .widthIn(max = AccountPopupMaxWidth)
                         .fillMaxWidth()
-                        .padding(top = 72.dp, start = 16.dp, end = 16.dp)
                         .clip(RoundedCornerShape(28.dp)),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -82,6 +88,7 @@ fun AccountPopupDialog(
                     onSignIn = onSignIn,
                     onTokenLogin = onTokenLogin,
                     onSwitchChannel = onSwitchChannel,
+                    onNavigateToHistory = onNavigateToHistory,
                     onNavigateToStatistics = onNavigateToStatistics,
                     onNavigateToIntegrations = onNavigateToIntegrations,
                     onNavigateToSettings = onNavigateToSettings,

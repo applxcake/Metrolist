@@ -1,7 +1,9 @@
 package com.metrolist.shared.ui.menu
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,23 +13,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,10 +39,9 @@ import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.SongStatusIcons
-import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.utils.artistArtworkShape
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -50,7 +49,9 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
     ExpressiveMediaMenuHeader(
         title = model.title,
         subtitle = model.subtitle,
+        subtitleLinks = model.subtitleLinks,
         thumbnail = model.thumbnail,
+        thumbnailAspectRatio = model.thumbnailAspectRatio,
         fallbackIcon = model.fallbackIcon,
         isExplicit = model.isExplicit,
         artistId = model.artistId,
@@ -93,10 +94,12 @@ fun ExpressiveMediaMenuHeader(
     subtitle: String?,
     thumbnail: String?,
     modifier: Modifier = Modifier,
+    thumbnailAspectRatio: Float = 1f,
     fallbackIcon: ImageVector? = null,
     isExplicit: Boolean = false,
     artistId: String? = null,
     actions: List<MediaMenuHeaderAction> = emptyList(),
+    subtitleLinks: AnnotatedString? = null,
 ) {
     Row(
         modifier =
@@ -112,17 +115,26 @@ fun ExpressiveMediaMenuHeader(
                 contentDescription = null,
                 modifier =
                     Modifier
-                        .size(if (artistId != null) 80.dp else 64.dp)
+                        .squareArtworkSlot(if (artistId != null) 80.dp else 64.dp, thumbnailAspectRatio)
                         .clip(if (artistId != null) artistArtworkShape(artistId) else RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop,
             )
         } else if (fallbackIcon != null) {
-            Icon(
-                imageVector = fallbackIcon,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(
+                modifier =
+                    Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = fallbackIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
         }
 
         Column(modifier = Modifier.weight(1f)) {
@@ -157,15 +169,22 @@ fun ExpressiveMediaMenuHeader(
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
-                        text = it,
+                        text = subtitleLinks ?: AnnotatedString(it),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        // Marquee shifts the text layout and breaks link taps.
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                                .then(
+                                    if (subtitleLinks == null) {
+                                        Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                     )
                 }
             }
@@ -239,18 +258,3 @@ data class MediaMenuHeaderAction(
     val isToggle: Boolean = false,
     val isChecked: Boolean = false,
 )
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DismissMediaSheetOnBack(
-    sheetState: SheetState,
-    onDismiss: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    NavigationBackHandler {
-        scope.launch {
-            sheetState.hide()
-            if (!sheetState.isVisible) onDismiss()
-        }
-    }
-}

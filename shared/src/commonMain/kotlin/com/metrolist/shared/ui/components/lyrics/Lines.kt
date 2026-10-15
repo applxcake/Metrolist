@@ -1,18 +1,25 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ *
+ * Some UI stuff inside of this file are using YouLyPlus code under MIT code
+ */
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -27,8 +34,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -59,12 +73,95 @@ import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.components.lyrics.words.containsJoiningScript
 import com.metrolist.shared.ui.components.lyrics.words.isRtlText
+import kotlinx.coroutines.launch
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 private fun TextStyle.forDisplayedText(text: String): TextStyle =
     copy(
         letterSpacing = if (containsJoiningScript(text)) 0.sp else letterSpacing,
         textDirection = if (isRtlText(text)) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
     )
+
+@Composable
+private fun LyricsBgReveal(
+    visible: Boolean,
+    bgBeforeMain: Boolean,
+    alignment: TextAlign = TextAlign.Start,
+    onLayoutShift: (Float) -> Unit = {},
+    durationMs: () -> Long = { 400L },
+    content: @Composable () -> Unit,
+) {
+    val lastLayoutH = remember { intArrayOf(if (visible) -1 else 0) }
+    val alpha = remember { Animatable(if (visible) 1f else 0f) }
+    val progress = remember { Animatable(if (visible) 1f else 0f) }
+    LaunchedEffect(visible) {
+        val baseDuration = durationMs().coerceAtLeast(1L).toFloat()
+        val spring = LyPlusSpring(baseDuration)
+        val inScaleMs = spring.totalMs.roundToInt().coerceAtLeast(1)
+        val inAlphaMs = (baseDuration * 0.95f).roundToInt().coerceIn(300, 450)
+        val outMs = (baseDuration * 0.8f).roundToInt().coerceIn(260, 360)
+
+        if (visible) {
+            val scaleEasing = Easing { f -> spring.value(f * spring.totalMs) }
+            launch {
+                alpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = inAlphaMs, easing = LinearOutSlowInEasing),
+                )
+            }
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = inScaleMs, easing = scaleEasing),
+            )
+        } else {
+            launch {
+                alpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = outMs, easing = FastOutSlowInEasing),
+                )
+            }
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = outMs, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+    val currentVisible by rememberUpdatedState(visible)
+    val hidden by remember { derivedStateOf { !currentVisible && alpha.value <= 0f && progress.value <= 0f } }
+    if (hidden) return
+    val pivotX =
+        when (alignment) {
+            TextAlign.Center, TextAlign.Justify -> 0.5f
+            TextAlign.End -> 1f
+            else -> 0f
+        }
+    val pivotY = if (bgBeforeMain) 1f else 0f
+    Box(
+        modifier =
+            Modifier
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val reportedH = if (visible) placeable.height else 0
+                    if (lastLayoutH[0] >= 0 && lastLayoutH[0] != reportedH) {
+                        onLayoutShift((reportedH - lastLayoutH[0]).toFloat())
+                    }
+                    lastLayoutH[0] = reportedH
+                    layout(placeable.width, reportedH) {
+                        placeable.place(0, 0)
+                    }
+                }.graphicsLayer {
+                    this.alpha = alpha.value.coerceIn(0f, 1f)
+                    val scale = (0.8f + 0.2f * progress.value).coerceAtLeast(0f)
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(pivotX, pivotY)
+                    clip = false
+                },
+    ) {
+        content()
+    }
+}
 
 internal fun LyricsEntry.hasTimedRomanization(): Boolean =
     words?.any { !it.isBackground } == true && romanizedWords?.any { !it.isBackground } == true
@@ -84,36 +181,53 @@ fun ActiveLyricsLineContent(
     fillWidth: Boolean = true,
 ) {
     val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
-    val romanized = entry.romanizedText?.takeIf { romanizationEnabled && it.isNotBlank() && it != entry.text }
-    val romanizeAsMain = Settings.shared.lyricsRomanizeAsMain && romanized != null
-    val mainText = if (romanizeAsMain) romanized else entry.text
-    val originalWords = entry.words?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
-    val timedRomanizedWords = entry.romanizedWords?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
-    val mainWords = if (romanizeAsMain) timedRomanizedWords else originalWords
-    val secondaryWords = if (romanizeAsMain) originalWords else timedRomanizedWords
-    val animationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
-    val isWordAnimationEnabled = animationStyle != LyricsAnimationStyle.NONE && mainWords != null
-    val color = if (isActive) textColor else textColor.copy(alpha = 0.35f)
-    val secondaryText = if (romanizeAsMain) entry.text else romanized
+    val romanizeAsMainSetting = Settings.shared.lyricsRomanizeAsMain
+    val animationStyleSetting = Settings.shared.lyricsAnimationStyle
     val showTranslations = Settings.shared.lyricsShowTranslations
-    val translation = entry.translatedText?.takeIf { showTranslations && it.isNotBlank() && it != entry.text && it != romanized }
-    val displayText = mainText.orEmpty()
-    val mainStyle = lyricStyle.forDisplayedText(displayText)
-    val secondaryStyle = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.72f)
-    val showSyllableRomanization =
-        isWordAnimationEnabled &&
-            romanized != null &&
-            entry.hasTimedRomanization() &&
-            Settings.shared.lyricsSyllableRomanizationEnabled &&
-            !isRtlText(displayText)
-    val displayedSecondary = secondaryText?.takeUnless { showSyllableRomanization }
+    val syllableRomanizationSetting = Settings.shared.lyricsSyllableRomanizationEnabled
+    val prep =
+        remember(
+            entry,
+            lyricStyle,
+            romanizationEnabled,
+            romanizeAsMainSetting,
+            animationStyleSetting,
+            showTranslations,
+            syllableRomanizationSetting,
+        ) {
+            ActiveLinePrep.build(
+                entry = entry,
+                lyricStyle = lyricStyle,
+                romanizationEnabled = romanizationEnabled,
+                romanizeAsMainSetting = romanizeAsMainSetting,
+                animationStyleSetting = animationStyleSetting,
+                showTranslations = showTranslations,
+                syllableRomanizationSetting = syllableRomanizationSetting,
+            )
+        }
+    val romanized = prep.romanized
+    val romanizeAsMain = prep.romanizeAsMain
+    val mainText = prep.mainText
+    val mainWords = prep.mainWords
+    val secondaryWords = prep.secondaryWords
+    val animationStyle = prep.animationStyle
+    val isWordAnimationEnabled = prep.isWordAnimationEnabled
+    val color = if (isActive) textColor else textColor.copy(alpha = 0.35f)
+    val secondaryText = prep.secondaryText
+    val translation = prep.translation
+    val displayText = prep.displayText
+    val mainStyle = prep.mainStyle
+    val secondaryStyle = prep.secondaryStyle
+    val showSyllableRomanization = prep.showSyllableRomanization
+    val displayedSecondary = prep.displayedSecondary
     val density = LocalDensity.current
-    val secondaryLineCount = listOfNotNull(displayedSecondary, translation).size
     val reservedHeight =
-        with(density) {
-            mainStyle.fontSize.toDp() * 1.2f +
-                secondaryStyle.fontSize.toDp() * 1.2f * secondaryLineCount +
-                4.dp * secondaryLineCount
+        remember(prep, density) {
+            with(density) {
+                prep.mainStyle.fontSize.toDp() * 1.2f +
+                    prep.secondaryStyle.fontSize.toDp() * 1.2f * prep.secondaryLineCount +
+                    4.dp * prep.secondaryLineCount
+            }
         }
     val contentWidth =
         if (fillWidth) {
@@ -152,24 +266,24 @@ fun ActiveLyricsLineContent(
                 .heightIn(min = reservedHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (isWordAnimationEnabled) {
+        if (isWordAnimationEnabled && mainWords != null) {
             WordLevelLyrics(
                 mainText = displayText,
                 words = mainWords,
                 isActiveLine = isActive,
-                currentPosition = currentPosition,
+                positionProvider = { currentPosition },
                 adjustedEndTimeMs = lineEndTimeMs.takeIf { it != Long.MAX_VALUE },
                 lyricStyle = mainStyle,
-                lineColor = color,
+                lineColor = { color },
                 expressiveAccent = textColor,
                 isBackground = false,
-                focusedAlpha = 0.35f,
+                focusedAlpha = { 0.35f },
                 alignment = alignment,
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
                 animationStyle = animationStyle,
                 romanizedWords = secondaryWords,
-                romanizedText = if (romanizeAsMain) entry.text else romanized,
+                romanizedText = prep.romanizedForChild,
                 showSyllableRomanization = showSyllableRomanization,
             )
         } else {
@@ -183,7 +297,7 @@ fun ActiveLyricsLineContent(
         }
 
         if (displayedSecondary != null) {
-            val displayedSecondaryStyle = secondaryStyle.forDisplayedText(displayedSecondary)
+            val displayedSecondaryStyle = prep.displayedSecondaryStyle ?: secondaryStyle
             val secondaryColor = color.copy(alpha = color.alpha * 0.8f)
             Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 if (isWordAnimationEnabled && secondaryWords != null) {
@@ -191,13 +305,13 @@ fun ActiveLyricsLineContent(
                         mainText = displayedSecondary,
                         words = secondaryWords,
                         isActiveLine = isActive,
-                        currentPosition = currentPosition,
+                        positionProvider = { currentPosition },
                         adjustedEndTimeMs = lineEndTimeMs.takeIf { it != Long.MAX_VALUE },
                         lyricStyle = displayedSecondaryStyle,
-                        lineColor = secondaryColor,
+                        lineColor = { secondaryColor },
                         expressiveAccent = textColor,
                         isBackground = false,
-                        focusedAlpha = 0.35f,
+                        focusedAlpha = { 0.35f },
                         alignment = alignment,
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
@@ -220,14 +334,161 @@ fun ActiveLyricsLineContent(
             Text(
                 text = translation,
                 style =
-                    secondaryStyle
-                        .forDisplayedText(translation)
-                        .copy(color = textColor.copy(alpha = if (isActive) 0.7f else 0.3f)),
+                    (
+                        prep.translationStyle
+                            ?: secondaryStyle
+                    ).copy(color = textColor.copy(alpha = if (isActive) 0.7f else 0.3f)),
                 textAlign = alignment,
                 maxLines = maxLines,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             )
         }
+    }
+}
+
+/** Everything ActiveLyricsLineContent derives from the entry, computed once instead of on every recomposition. */
+private class ActiveLinePrep(
+    val romanized: String?,
+    val romanizeAsMain: Boolean,
+    val mainText: String?,
+    val mainWords: List<WordTimestamp>?,
+    val secondaryWords: List<WordTimestamp>?,
+    val animationStyle: LyricsAnimationStyle,
+    val isWordAnimationEnabled: Boolean,
+    val secondaryText: String?,
+    val translation: String?,
+    val displayText: String,
+    val mainStyle: TextStyle,
+    val secondaryStyle: TextStyle,
+    val showSyllableRomanization: Boolean,
+    val displayedSecondary: String?,
+    val displayedSecondaryStyle: TextStyle?,
+    val translationStyle: TextStyle?,
+    val romanizedForChild: String?,
+) {
+    val secondaryLineCount: Int = (if (displayedSecondary != null) 1 else 0) + (if (translation != null) 1 else 0)
+
+    companion object {
+        fun build(
+            entry: LyricsEntry,
+            lyricStyle: TextStyle,
+            romanizationEnabled: Boolean,
+            romanizeAsMainSetting: Boolean,
+            animationStyleSetting: String?,
+            showTranslations: Boolean,
+            syllableRomanizationSetting: Boolean,
+        ): ActiveLinePrep {
+            val romanized = entry.romanizedText?.takeIf { romanizationEnabled && it.isNotBlank() && it != entry.text }
+            val romanizeAsMain = romanizeAsMainSetting && romanized != null
+            val mainText = if (romanizeAsMain) romanized else entry.text
+            val originalWords = entry.words?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
+            val timedRomanizedWords =
+                entry.romanizedWords?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
+            val mainWords = if (romanizeAsMain) timedRomanizedWords else originalWords
+            val secondaryWords = if (romanizeAsMain) originalWords else timedRomanizedWords
+            val animationStyle = LyricsAnimationStyle.fromString(animationStyleSetting)
+            val isWordAnimationEnabled = animationStyle != LyricsAnimationStyle.NONE && mainWords != null
+            val secondaryText = if (romanizeAsMain) entry.text else romanized
+            val translation =
+                entry.translatedText?.takeIf { showTranslations && it.isNotBlank() && it != entry.text && it != romanized }
+            val displayText = mainText.orEmpty()
+            val mainStyle = lyricStyle.forDisplayedText(displayText)
+            val secondaryStyle = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.72f)
+            val showSyllableRomanization =
+                isWordAnimationEnabled &&
+                    romanized != null &&
+                    entry.hasTimedRomanization() &&
+                    syllableRomanizationSetting &&
+                    !isRtlText(displayText)
+            val displayedSecondary = secondaryText?.takeUnless { showSyllableRomanization }
+            return ActiveLinePrep(
+                romanized = romanized,
+                romanizeAsMain = romanizeAsMain,
+                mainText = mainText,
+                mainWords = mainWords,
+                secondaryWords = secondaryWords,
+                animationStyle = animationStyle,
+                isWordAnimationEnabled = isWordAnimationEnabled,
+                secondaryText = secondaryText,
+                translation = translation,
+                displayText = displayText,
+                mainStyle = mainStyle,
+                secondaryStyle = secondaryStyle,
+                showSyllableRomanization = showSyllableRomanization,
+                displayedSecondary = displayedSecondary,
+                displayedSecondaryStyle = displayedSecondary?.let { secondaryStyle.forDisplayedText(it) },
+                translationStyle = translation?.let { secondaryStyle.forDisplayedText(it) },
+                romanizedForChild = if (romanizeAsMain) entry.text else romanized,
+            )
+        }
+    }
+}
+
+private data class LineLook(
+    val alpha: Float,
+    val translationAlpha: Float,
+    val focusedAlpha: Float,
+    val visibility: Float,
+    val scale: Float,
+)
+
+private const val LINE_VISIBILITY_MS = 250
+
+@Stable
+private class LineLookState(
+    initial: LineLook,
+) {
+    private class Segment(
+        val from: LineLook,
+        val to: LineLook,
+        val alphaMs: Int,
+        val scaleMs: Int,
+        val clock: Animatable<Float, AnimationVector1D>,
+    )
+
+    private var segment by mutableStateOf(Segment(initial, initial, 1, 1, Animatable(0f)))
+
+    private fun fraction(
+        clockMs: Float,
+        durationMs: Int,
+    ): Float = FastOutSlowInEasing.transform((clockMs / durationMs.coerceAtLeast(1)).coerceIn(0f, 1f))
+
+    private fun mix(
+        a: Float,
+        b: Float,
+        t: Float,
+    ): Float = a + (b - a) * t
+
+    val alpha: Float
+        get() = segment.let { mix(it.from.alpha, it.to.alpha, fraction(it.clock.value, it.alphaMs)) }
+    val translationAlpha: Float
+        get() =
+            segment.let {
+                mix(
+                    it.from.translationAlpha,
+                    it.to.translationAlpha,
+                    fraction(it.clock.value, it.alphaMs),
+                )
+            }
+    val focusedAlpha: Float
+        get() = segment.let { mix(it.from.focusedAlpha, it.to.focusedAlpha, fraction(it.clock.value, it.alphaMs)) }
+    val visibility: Float
+        get() = segment.let { mix(it.from.visibility, it.to.visibility, fraction(it.clock.value, LINE_VISIBILITY_MS)) }
+    val scale: Float
+        get() = segment.let { mix(it.from.scale, it.to.scale, fraction(it.clock.value, it.scaleMs)) }
+
+    private fun current(): LineLook = LineLook(alpha, translationAlpha, focusedAlpha, visibility, scale)
+
+    suspend fun animateTo(
+        target: LineLook,
+        alphaMs: Int,
+        scaleMs: Int,
+    ) {
+        if (segment.to == target) return
+        val clock = Animatable(0f)
+        segment = Segment(current(), target, alphaMs, scaleMs, clock)
+        val total = max(max(alphaMs, scaleMs), LINE_VISIBILITY_MS)
+        clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
     }
 }
 
@@ -252,6 +513,8 @@ internal fun InlineLyricsLine(
     textMeasurer: TextMeasurer,
     isInteractive: Boolean = true,
     isPlaying: Boolean = true,
+    flipShifter: LyricsScrollShifter? = null,
+    flipIndex: Int = 0,
 ) {
     val animStyle =
         remember(Settings.shared.lyricsAnimationStyle) {
@@ -261,7 +524,9 @@ internal fun InlineLyricsLine(
     val isWordAnimEnabled = isLrcSynced && animStyle != LyricsAnimationStyle.NONE && hasRealWords
 
     val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
-    val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
+    val hasTimedRoman = remember(entry) { entry.hasTimedRomanization() }
+    val romanizeAsMain =
+        isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
     val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
     val allWords = if (romanizeAsMain) entry.romanizedWords else entry.words
     val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
@@ -278,7 +543,6 @@ internal fun InlineLyricsLine(
     val lyricsTextSize = Settings.shared.lyricsTextSize * textSizeMultiplier
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
-    val activeAlpha = 1f
     val targetFocusedAlpha =
         if (isSelectionMode) {
             0.35f
@@ -304,7 +568,7 @@ internal fun InlineLyricsLine(
         }
     val targetAlpha =
         if (isActive) {
-            activeAlpha
+            1f
         } else {
             targetInactiveAlpha
         }
@@ -330,27 +594,6 @@ internal fun InlineLyricsLine(
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
     val scaleStaggerDurationMs = (800 + staggerDelayMs * 2).toInt()
-    val animatedAlpha by animateFloatAsState(
-        targetAlpha,
-        tween(staggerDurationMs, easing = FastOutSlowInEasing),
-        label = "lyricsLineAlpha",
-    )
-    val animatedTranslationAlpha by animateFloatAsState(
-        targetTranslationAlpha,
-        tween(staggerDurationMs, easing = FastOutSlowInEasing),
-        label = "lyricsTranslationAlpha",
-    )
-    val animatedFocusedAlpha by animateFloatAsState(
-        targetFocusedAlpha,
-        tween(staggerDurationMs, easing = FastOutSlowInEasing),
-        label = "lyricsFocusedAlpha",
-    )
-    val visibilityFactor by animateFloatAsState(
-        if (isActive || isSelectionMode) 1f else 0f,
-        tween(250, easing = FastOutSlowInEasing),
-        label = "lyricsLineVisibility",
-    )
-
     val targetScale =
         if (isActive || !isAutoScrollEnabled || isSelectionMode) {
             1.0f
@@ -364,15 +607,24 @@ internal fun InlineLyricsLine(
         } else {
             0.92f
         }
-    val animatedScaleState =
-        animateFloatAsState(
-            targetScale,
-            tween(scaleStaggerDurationMs, easing = FastOutSlowInEasing),
-            label = "lyricsLineScale",
+    val lineLookTarget =
+        LineLook(
+            alpha = targetAlpha,
+            translationAlpha = targetTranslationAlpha,
+            focusedAlpha = targetFocusedAlpha,
+            visibility = if (isActive || isSelectionMode) 1f else 0f,
+            scale = targetScale,
         )
-    // Text reads these while drawing; only the nearby karaoke content needs color values in composition.
-    val lineColor = ColorProducer { textColor.copy(alpha = animatedAlpha) }
-    val translationColor = ColorProducer { textColor.copy(alpha = animatedTranslationAlpha) }
+    val lineLook = remember { LineLookState(lineLookTarget) }
+    LaunchedEffect(lineLookTarget) {
+        lineLook.animateTo(lineLookTarget, staggerDurationMs, scaleStaggerDurationMs)
+    }
+    val lineColor = remember(textColor, lineLook) { ColorProducer { textColor.copy(alpha = lineLook.alpha) } }
+    val lineColorProvider: () -> Color = remember(textColor, lineLook) { { textColor.copy(alpha = lineLook.alpha) } }
+    val textColorProvider: () -> Color = remember(textColor) { { textColor } }
+    val focusedAlphaProvider: () -> Float = remember(lineLook) { { lineLook.focusedAlpha } }
+    val translationColor =
+        remember(textColor, lineLook) { ColorProducer { textColor.copy(alpha = lineLook.translationAlpha) } }
 
     val displayedMainText = mainText.orEmpty()
     val isRtlContent = remember(displayedMainText) { isRtlText(displayedMainText) }
@@ -419,6 +671,8 @@ internal fun InlineLyricsLine(
             bgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
         }
 
+    val bgDisplayStyle = remember(bgStyle, bgText) { bgStyle.forDisplayedText(bgText) }
+
     val hAlign =
         when (alignment) {
             TextAlign.Center -> Alignment.CenterHorizontally
@@ -431,7 +685,7 @@ internal fun InlineLyricsLine(
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    val s = animatedScaleState.value
+                    val s = lineLook.scale
                     scaleX = s
                     scaleY = s
                     transformOrigin = TransformOrigin.Center
@@ -472,8 +726,6 @@ internal fun InlineLyricsLine(
                     val bgStart = bgWords?.firstOrNull()?.startTime
                     mainStart != null && bgStart != null && bgStart < mainStart
                 }
-            val expandFromPos = if (bgBeforeMain) Alignment.Bottom else Alignment.Top
-            val shrinkTowardsPos = if (bgBeforeMain) Alignment.Bottom else Alignment.Top
 
             val romanizeAsMainSetting = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain
             val roman =
@@ -513,27 +765,32 @@ internal fun InlineLyricsLine(
                 remember(romanBgWords) {
                     romanBgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
                 }
+            val origWords =
+                remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
+            val origDisplayStyle = remember(bgStyle, entry.text) { bgStyle.forDisplayedText(entry.text) }
+            val romanMainStyle = remember(bgStyle, romanMainText) { bgStyle.forDisplayedText(romanMainText) }
+            val romanBgDisplayStyle = remember(romanBgStyle, romanBgText) { romanBgStyle.forDisplayedText(romanBgText) }
+            val translatedStyle = remember(bgStyle, translated) { translated?.let { bgStyle.forDisplayedText(it) } }
 
             val isSyllableRomanizationActive =
                 isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2 && isRomanizationEnabled &&
-                    entry.hasTimedRomanization() &&
+                    hasTimedRoman &&
                     Settings.shared.lyricsSyllableRomanizationEnabled &&
                     !isRtlContent
 
             val mainContent: @Composable () -> Unit = {
-                // Main vocal
                 if (isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2) {
                     WordLevelLyrics(
                         mainText = mainText,
                         words = mainWords,
                         isActiveLine = isActive,
-                        currentPosition = currentPosition(),
+                        positionProvider = currentPosition,
                         adjustedEndTimeMs = adjustedEndTimeMs,
                         lyricStyle = mainStyle,
-                        lineColor = lineColor(),
+                        lineColor = lineColorProvider,
                         expressiveAccent = textColor,
                         isBackground = false,
-                        focusedAlpha = animatedFocusedAlpha,
+                        focusedAlpha = focusedAlphaProvider,
                         alignment = alignment,
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
@@ -541,6 +798,7 @@ internal fun InlineLyricsLine(
                         romanizedWords = if (romanizeAsMain) entry.words else entry.romanizedWords,
                         romanizedText = if (romanizeAsMain) entry.text else entry.romanizedText,
                         showSyllableRomanization = isSyllableRomanizationActive,
+                        prewarmMasks = isActive || signedDistance in -1..1,
                     )
                 } else {
                     Text(
@@ -553,30 +811,13 @@ internal fun InlineLyricsLine(
             }
 
             val bgContent: @Composable () -> Unit = {
-                //  Background/harmony vocal
                 if (hasBg && bgText.isNotBlank()) {
-                    val animDuration = 360
-                    val fadeDuration = animDuration / 2
-                    AnimatedVisibility(
+                    LyricsBgReveal(
                         visible = isActive || isSelectionMode,
-                        enter =
-                            fadeIn(tween(fadeDuration, easing = FastOutSlowInEasing)) +
-                                expandVertically(
-                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
-                                    expandFrom = expandFromPos,
-                                    clip = false,
-                                ) +
-                                slideInVertically(
-                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
-                                    initialOffsetY = { fullHeight -> if (bgBeforeMain) -fullHeight / 3 else fullHeight / 3 },
-                                ),
-                        exit =
-                            fadeOut(tween(fadeDuration, easing = FastOutSlowInEasing)) +
-                                shrinkVertically(
-                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
-                                    shrinkTowards = shrinkTowardsPos,
-                                    clip = false,
-                                ),
+                        bgBeforeMain = bgBeforeMain,
+                        alignment = alignment,
+                        onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
+                        durationMs = { flipShifter?.scrollDurationMs ?: 400L },
                     ) {
                         Box(
                             modifier =
@@ -585,7 +826,7 @@ internal fun InlineLyricsLine(
                                         top = if (bgBeforeMain) 0.dp else bgMargin,
                                         bottom = if (bgBeforeMain) bgMargin else 0.dp,
                                     ).graphicsLayer {
-                                        alpha = (0.8f * visibilityFactor).coerceAtLeast(0.65f)
+                                        alpha = (0.8f * lineLook.visibility).coerceAtLeast(0.65f)
                                         clip = false
                                     },
                         ) {
@@ -594,13 +835,13 @@ internal fun InlineLyricsLine(
                                     mainText = bgText,
                                     words = bgWords,
                                     isActiveLine = isActive,
-                                    currentPosition = currentPosition(),
+                                    positionProvider = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
-                                    lyricStyle = bgStyle.forDisplayedText(bgText),
-                                    lineColor = textColor,
+                                    lyricStyle = bgDisplayStyle,
+                                    lineColor = textColorProvider,
                                     expressiveAccent = textColor,
                                     isBackground = true,
-                                    focusedAlpha = animatedFocusedAlpha,
+                                    focusedAlpha = focusedAlphaProvider,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     isPlaying = isPlaying,
@@ -609,7 +850,7 @@ internal fun InlineLyricsLine(
                             } else if (bgText.isNotBlank()) {
                                 Text(
                                     text = bgText,
-                                    style = bgStyle.forDisplayedText(bgText).copy(color = textColor),
+                                    style = bgDisplayStyle.copy(color = textColor),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -620,7 +861,6 @@ internal fun InlineLyricsLine(
             val romanMainContent: @Composable () -> Unit = {
                 if (!isSyllableRomanizationActive) {
                     if (romanizeAsMainSetting && roman != null) {
-                        val origWords = remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
                         Box(
                             modifier =
                                 Modifier
@@ -632,13 +872,13 @@ internal fun InlineLyricsLine(
                                     mainText = entry.text,
                                     words = origWords,
                                     isActiveLine = isActive,
-                                    currentPosition = currentPosition(),
+                                    positionProvider = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
-                                    lyricStyle = bgStyle.forDisplayedText(entry.text),
-                                    lineColor = lineColor(),
+                                    lyricStyle = origDisplayStyle,
+                                    lineColor = lineColorProvider,
                                     expressiveAccent = textColor,
                                     isBackground = false,
-                                    focusedAlpha = animatedFocusedAlpha,
+                                    focusedAlpha = focusedAlphaProvider,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
@@ -647,7 +887,7 @@ internal fun InlineLyricsLine(
                             } else {
                                 Text(
                                     text = entry.text,
-                                    style = bgStyle.forDisplayedText(entry.text),
+                                    style = origDisplayStyle,
                                     color = lineColor,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -665,13 +905,13 @@ internal fun InlineLyricsLine(
                                     mainText = romanMainText,
                                     words = romanMainWords,
                                     isActiveLine = isActive,
-                                    currentPosition = currentPosition(),
+                                    positionProvider = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
-                                    lyricStyle = bgStyle.forDisplayedText(romanMainText),
-                                    lineColor = lineColor(),
+                                    lyricStyle = romanMainStyle,
+                                    lineColor = lineColorProvider,
                                     expressiveAccent = textColor,
                                     isBackground = false,
-                                    focusedAlpha = animatedFocusedAlpha,
+                                    focusedAlpha = focusedAlphaProvider,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
@@ -680,7 +920,7 @@ internal fun InlineLyricsLine(
                             } else {
                                 Text(
                                     text = romanMainText,
-                                    style = bgStyle.forDisplayedText(romanMainText),
+                                    style = romanMainStyle,
                                     color = lineColor,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -692,32 +932,12 @@ internal fun InlineLyricsLine(
 
             val romanBgContent: @Composable () -> Unit = {
                 if (!romanizeAsMainSetting && roman != null && romanBgText.isNotBlank()) {
-                    val animDuration = 360
-                    val fadeDuration = animDuration / 2
-                    AnimatedVisibility(
+                    LyricsBgReveal(
                         visible = isActive || isSelectionMode,
-                        enter =
-                            fadeIn(tween(fadeDuration, easing = FastOutSlowInEasing)) +
-                                expandVertically(
-                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
-                                    expandFrom = expandFromPos,
-                                    clip = false,
-                                ) +
-                                slideInVertically(
-                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
-                                    initialOffsetY = { fullHeight -> if (bgBeforeMain) -fullHeight / 3 else fullHeight / 3 },
-                                ),
-                        exit =
-                            fadeOut(tween(fadeDuration, easing = FastOutSlowInEasing)) +
-                                shrinkVertically(
-                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
-                                    shrinkTowards = shrinkTowardsPos,
-                                    clip = false,
-                                ) +
-                                slideOutVertically(
-                                    animationSpec = tween(animDuration, easing = FastOutSlowInEasing),
-                                    targetOffsetY = { fullHeight -> if (bgBeforeMain) -fullHeight / 3 else fullHeight / 3 },
-                                ),
+                        bgBeforeMain = bgBeforeMain,
+                        alignment = alignment,
+                        onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
+                        durationMs = { flipShifter?.scrollDurationMs ?: 400L },
                     ) {
                         Box(
                             modifier =
@@ -725,7 +945,7 @@ internal fun InlineLyricsLine(
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
                                     .graphicsLayer {
-                                        alpha = (0.8f * visibilityFactor).coerceAtLeast(0.65f)
+                                        alpha = (0.8f * lineLook.visibility).coerceAtLeast(0.65f)
                                         clip = false
                                     },
                         ) {
@@ -734,13 +954,13 @@ internal fun InlineLyricsLine(
                                     mainText = romanBgText,
                                     words = romanBgWords,
                                     isActiveLine = isActive,
-                                    currentPosition = currentPosition(),
+                                    positionProvider = currentPosition,
                                     adjustedEndTimeMs = adjustedEndTimeMs,
-                                    lyricStyle = romanBgStyle.forDisplayedText(romanBgText),
-                                    lineColor = lineColor(),
+                                    lyricStyle = romanBgDisplayStyle,
+                                    lineColor = lineColorProvider,
                                     expressiveAccent = textColor,
                                     isBackground = true,
-                                    focusedAlpha = animatedFocusedAlpha,
+                                    focusedAlpha = focusedAlphaProvider,
                                     alignment = alignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
@@ -749,7 +969,7 @@ internal fun InlineLyricsLine(
                             } else {
                                 Text(
                                     text = romanBgText,
-                                    style = romanBgStyle.forDisplayedText(romanBgText),
+                                    style = romanBgDisplayStyle,
                                     color = lineColor,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -759,14 +979,22 @@ internal fun InlineLyricsLine(
                 }
             }
 
+            val innerFlipEnabled = !isSelectionMode
+            val mainFlipModifier = Modifier.lyricsInnerFlip(flipShifter, flipIndex, innerFlipEnabled)
+            val translationFlipModifier = Modifier.lyricsInnerFlip(flipShifter, flipIndex, innerFlipEnabled)
+
             if (bgBeforeMain) {
                 bgContent()
                 romanBgContent()
-                mainContent()
-                romanMainContent()
+                Column(horizontalAlignment = hAlign, modifier = mainFlipModifier) {
+                    mainContent()
+                    romanMainContent()
+                }
             } else {
-                mainContent()
-                romanMainContent()
+                Column(horizontalAlignment = hAlign, modifier = mainFlipModifier) {
+                    mainContent()
+                    romanMainContent()
+                }
                 bgContent()
                 romanBgContent()
             }
@@ -774,11 +1002,11 @@ internal fun InlineLyricsLine(
             if (translated != null) {
                 Text(
                     text = translated,
-                    style = bgStyle.forDisplayedText(translated),
+                    style = translatedStyle ?: bgStyle,
                     color = translationColor,
                     textAlign = alignment,
                     modifier =
-                        Modifier
+                        translationFlipModifier
                             .fillMaxWidth()
                             .padding(top = 4.dp),
                 )

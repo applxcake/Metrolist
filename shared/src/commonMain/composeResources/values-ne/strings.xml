@@ -12,7 +12,6 @@
     </plurals>
     <string name="history">सुनाइ इतिहास</string>
     <string name="mood_and_genres">मुड र विधाहरू</string>
-    <string name="home_footer_greeting">metrolist टोलीबाट नमस्ते :3</string>
     <string name="account">खाता</string>
     <string name="quick_picks">चुस्त रोजाइहरू</string>
     <string name="forgotten_favorites">बिर्सिएका मनपर्ने गीतहरू</string>
@@ -205,9 +204,6 @@
     <string name="youtube_playlists">YouTube प्लेलिस्टहरू</string>
     <string name="podcasts">पोडकास्टहरू</string>
     <string name="download_location">डाउनलोड स्थान</string>
-    <string name="animated_cover_cache">एनिमेटेड कभर क्याश</string>
-    <string name="max_animated_cover_cache_size">अधिकतम एनिमेटेड कभर क्याश आकार</string>
-    <string name="clear_animated_cover_cache">एनिमेटेड कभर क्यास मेटाउनुहोस्</string>
     <string name="animated_cover_resolution">एनिमेटेड कभर गुणसतर</string>
     <string name="animated_cover_resolution_low">कम (360p)</string>
     <string name="animated_cover_resolution_medium">मध्यम (720p)</string>
@@ -259,15 +255,11 @@
     <string name="open_website">वेबसाइट खोल्नुहोस्</string>
     <string name="open_github_profile">GitHub प्रोफाइल खोल्नुहोस्</string>
     <string name="sponsor_developer">विकासकर्तालाई प्रायोजन गर्नुहोस्</string>
-    <string name="credits_view_repo">रिपोजिटरी हेर्नुहोस्</string>
     <string name="credits_license_name">लाइसेन्स</string>
     <string name="credits_license_desc">मेट्रोलिस्ट GPL-3.0 लाइसेन्स अन्तर्गत लाइसेन्स गरिएको छ।</string>
     <string name="yeah">हो!</string>
     <string name="credits_collaborators_section">योगदानकर्ताहरू</string>
-    <string name="community_and_info">समुदाय र सूचना</string>
     <string name="devmode_already_active" translatable="true">Devmode पहिले नै सक्रिय छ</string>
-    <string name="about_tab_team">टीम</string>
-    <string name="about_tab_info">जानकारी</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence अन गर्नुहोस्</string>
     <string name="discord_listen_to_metrolist">Metrolist सुन्नुहोस</string>
     <string name="discord_login_description">आफ्नो Discord खाता जोड्नुहोस्</string>
@@ -653,18 +645,15 @@
     <string name="add">थप्नुहोस्</string>
     <string name="add_a_song">गीत थप्नुहोस्</string>
     <string name="added_song">%1$s थपियो</string>
-    <string name="added_to_named_playlist">%1$sमा थपियो</string>
     <string name="add_to_favorites">मनपर्ने गीतमा थप्नुहोस्</string>
     <string name="api_key">API कुञ्जी</string>
     <string name="ai_default_json_array_prompt">पूर्वनिर्धारित सटीक JSON-एर्रे प्रम्प्ट</string>
-    <string name="ai_detector_model_automatic_only">स्वचालित मोडमा मात्र प्रयोग गरिन्छ</string>
     <string name="ai_prompt">प्रॉम्प्ट</string>
     <string name="ai_prompt_line_count_description">वैकल्पिक। तपाईंको प्रम्प्टमा सटीक इनपुट पङ्कति संख्या आवश्यक पर्दा {lineCount} प्रयोग गर्नुहोस्।</string>
     <string name="ai_provider_default">प्रोभाइडर डिफाल्ट</string>
     <string name="ai_provider_compatible">%1$s सुसंगत</string>
     <string name="ai_provider_keyless">%1$s (कुञजी बिना)</string>
     <string name="ai_runtime">रनटाइम</string>
-    <string name="ai_same_provider_default">उही प्रोभ्डर पूर्वनिर्धारित</string>
     <string name="ai_api_key_label">AI API कुञ्ज</string>
     <string name="ai_system_prompt_label">प्रणाली प्रम्प्ट</string>
     <string name="ai_translation_enable">गीतका शब्द अनुवाद गर्नुहोस्</string>
@@ -827,9 +816,6 @@
     <string name="playlist_direction_ascending">क्रम: बढ्दो</string>
     <string name="playlist_direction_descending">क्रम: घट्दो</string>
     <string name="statistics_no_data">कुनै डाटा छैन</string>
-    <string name="statistics_hour_midnight">मध्यरात</string>
-    <string name="statistics_hour_noon">मध्याह्न</string>
-    <string name="statistics_hour_eleven_pm">राति ११ बजे</string>
     <plurals name="listen_together_add_tracks_to_queue">
         <item quantity="one">रुमको क्युमा %1$dवटा गीत थप्नुहोस् वा हालको क्यु प्रतिस्थापन गर्नुहोस्।</item>
         <item quantity="other">रुमको क्युमा %1$dवटा गीतहरु थप्नुहोस् वा हालको क्यु प्रतिस्थापन गर्नुहोस्।</item>
@@ -904,7 +890,6 @@
     <string name="tray_next_track">अर्को गीत</string>
     <string name="tray_previous_track">अघिल्लो गीत</string>
     <string name="tray_hide_window">विन्डो लुकाउनुहोस्</string>
-    <string name="downloads_storage">डाउनलोड स्टोरेज</string>
     <string name="import_tidal_selected_count">%1$dवटा छानियो</string>
     <string name="import_amazon_selected_count">%1$dवटा छानियो</string>
     <string name="import_notifier_title">प्लेलिस्ट आयात गरिँदै</string>
@@ -964,7 +949,6 @@
     <string name="connected_devices">जडान भएका उपकरणहरू</string>
     <string name="available_devices">उपलब्ध उपकरणहरू</string>
     <string name="no_device_connected">कुनै उपकरण जडान भएको छैन</string>
-    <string name="no_device_available">कुनै उपकरण उपलब्ध छैन</string>
     <string name="no_device_found">कुनै उपकरण फेला परेन</string>
     <string name="no_compatible_devices">Google Cast, FCast, DLNA वा Metrolist सँग मिल्ने कुनै उपकरण फेला परेन।</string>
     <string name="show_player_cast_button">कास्ट बटन देखाउनुहोस्</string>
@@ -994,7 +978,6 @@
     <string name="settings_history_playlists_desc">तपाईंको सुनाई इतिहासबाट साप्ताहिक र मासिक प्लेलिस्टहरू सिर्जना गर्नुहोस्। तिनीहरू स्वचालित रूपमा ताजा हुन्छन् र तपाईंको पुस्तकालयमा देखा पर्दछन्।</string>
     <string name="history_playlist_weekly">साप्ताहिक शीर्ष गीतहरू</string>
     <string name="history_playlist_monthly">मासिक शीर्ष गीतहरू</string>
-    <string name="player_canvas_desc">उपलब्ध हुँदा विस्तारित प्लेयरमा एनिमेटेड क्यानभास सामग्री देखाउनुहोस्।</string>
     <plurals name="equalizer_profile_count">
         <item quantity="one">%1$d प्रोफाइल</item>
         <item quantity="other">%1$d प्रोफाइलहरू</item>
@@ -1039,4 +1022,33 @@
     <string name="listen_together_log_room_created">रूम बनाइयो</string>
     <string name="listen_together_log_server_error">सर्भर त्रुटि</string>
     <string name="listen_together_log_suggestion_received">गीतको सुझाव प्राप्त भयो</string>
+    <string name="subscribed_to_artist">%1$s को सदस्यता लिइयो</string>
+    <string name="subscribe">सदस्यता लिनुहोस्</string>
+    <string name="unsubscribe">सदस्यता रद्द गर्नुहोस्</string>
+    <string name="menu_controls">नियन्त्रणहरू</string>
+    <string name="remove_from_favorites">मनपर्नेबाट हटाउनुहोस्</string>
+    <string name="mini_player_subscribe_artist">कलाकारको सदस्यता लिनुहोस्</string>
+    <string name="mini_player_unsubscribe_artist">कलाकारको सदस्यता रद्द गर्नुहोस्</string>
+    <string name="animated_artwork_cache">एनिमेटेड चित्रहरूको क्यास</string>
+    <string name="max_animated_artwork_cache_size">एनिमेटेड चित्रहरूको क्यासको अधिकतम आकार</string>
+    <string name="clear_animated_artwork_cache">एनिमेटेड चित्रहरूको क्यास खाली गर्नुहोस्</string>
+    <string name="clear_animated_artwork_cache_dialog">क्यासमा राखिएका सबै एनिमेटेड आवरण र Canvas भिडियोहरू मेटाउने हो? इन्टरनेटमा जोडिएपछि तिनीहरू फेरि लोड गर्नुपर्नेछ।</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d मिलिसेकेन्ड</string>
+    <string name="lyrics_offset_increase">+%1$d मिलिसेकेन्ड</string>
+    <string name="milliseconds_unit">मिलिसेकेन्ड</string>
+    <string name="playlist_add_progress">%2$d मध्ये %1$d गीतहरू प्रशोधन गरियो</string>
+    <string name="playlist_add_stopped">%1$d गीतहरू थपिएका छन् वा पहिले नै छन्; %2$d गीतहरू थपिएको पुष्टि हुन बाँकी छ। थपिएका गीतहरू राखिएका छन्।</string>
+    <string name="playlist_add_uncertain">पछिल्लो अनुरोध सफल भएको हुन सक्छ। फेरि प्रयास गर्नुअघि प्लेलिस्ट जाँच्नुहोस्।</string>
+    <string name="upload_sign_in_required">गीतहरू अपलोड गर्नुअघि YouTube Music मा लगइन गर्नुहोस्।</string>
+    <string name="upload_unsupported_type">यो फाइल प्रकार समर्थित छैन। mp3, m4a, wma, flac वा ogg प्रयोग गर्नुहोस्।</string>
+    <string name="upload_empty_file">चयन गरिएको फाइल खाली छ वा यसको आकार उपलब्ध छैन।</string>
+    <string name="upload_too_large">YouTube Music मा अपलोड गरिने फाइलहरूको आकार 300 MB भन्दा सानो हुनुपर्छ।</string>
+    <string name="upload_http_error">अपलोड असफल भयो (%1$d)।</string>
 </resources>

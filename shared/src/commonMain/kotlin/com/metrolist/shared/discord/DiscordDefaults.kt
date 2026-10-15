@@ -18,14 +18,6 @@ object DiscordDefaults {
     const val STATE_TEMPLATE = "{artist.name}"
     const val DETAILS_TEMPLATE = "{song.name}"
 
-    const val ACTIVITY_TYPE = "2"
-    const val ACTIVITY_NAME = ""
-
-    const val ACTIVITY_TYPE_LISTENING = "2"
-    const val ACTIVITY_TYPE_PLAYING = "0"
-    const val ACTIVITY_TYPE_WATCHING = "3"
-    const val ACTIVITY_TYPE_COMPETING = "5"
-
     const val DISCORD_OAUTH_AUTHORIZE = "https://discord.com/oauth2/authorize"
     const val DISCORD_OAUTH_TOKEN = "https://discord.com/api/v10/oauth2/token"
     const val DISCORD_REDIRECT_URI = "metrolist-auth://discord/callback"

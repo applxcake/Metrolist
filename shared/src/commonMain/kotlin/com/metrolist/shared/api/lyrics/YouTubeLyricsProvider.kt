@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.innertubex.models.YouTubeClient
@@ -24,10 +29,11 @@ class YouTubeLyricsProvider(
             val nextResponse = youtubeLyricsApi.watchNext(videoId)
             val lyricsEndpointId = extractLyricsEndpointId(nextResponse) ?: return null
 
-            val androidResponse =
+            val androidResult =
                 runCatching {
                     youtubeLyricsApi.browse(ANDROID_MUSIC_LYRICS_CLIENT, lyricsEndpointId)
-                }.getOrNull()
+                }.onFailure { if (it is CancellationException) throw it }
+            val androidResponse = androidResult.getOrNull()
 
             val timedLines = androidResponse?.let(::extractTimedLyrics).orEmpty()
             val hasTimings = timedLines.any { it.startMs > 0L || it.endMs > 0L }
@@ -53,10 +59,11 @@ class YouTubeLyricsProvider(
             } else {
                 val plainText =
                     androidResponse?.let(::extractLyricsText)
-                        ?: runCatching {
-                            val webResponse = youtubeLyricsApi.browse(lyricsEndpointId)
-                            extractLyricsText(webResponse)
-                        }.getOrNull() ?: return null
+                        ?: extractLyricsText(youtubeLyricsApi.browse(lyricsEndpointId))
+                        ?: run {
+                            androidResult.exceptionOrNull()?.let { throw it }
+                            return null
+                        }
 
                 MlxBuilder()
                     .meta(source = "YouTube")
@@ -69,8 +76,8 @@ class YouTubeLyricsProvider(
             }
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
-            null
+        } catch (error: Exception) {
+            throw error
         }
     }
 

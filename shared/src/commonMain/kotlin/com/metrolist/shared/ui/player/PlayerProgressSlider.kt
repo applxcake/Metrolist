@@ -9,17 +9,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -33,59 +33,65 @@ internal fun PlayerProgressSlider(
     duration: Long,
     isPlaying: Boolean,
     textBackgroundColor: Color,
-    reduceVisualEffects: Boolean,
     canSeek: Boolean,
     isCasting: Boolean,
     songId: String? = null,
     showTimers: Boolean = true,
+    progressColor: Color? = null,
 ) {
     val active = LocalPlayerContentActive.current
-    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
-    val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive()
-    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
-    val isProgressAnimating = active && isPlaying && !isPlaybackLoading && !reduceVisualEffects
+    val positionActive = LocalPlayerPositionActive.current
+    val currentPosition by key(songId) { viewModel.currentPosition.collectWhilePlayerActive(positionActive) }
+    val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive(positionActive)
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive(positionActive)
+    val isProgressAnimating = active && isPlaying && !isPlaybackLoading
     val progress =
         if (duration > 0L) {
-            (
-                rememberSmoothLyricsPosition(
-                    currentPosition = currentPosition,
-                    isPlaying = isProgressAnimating,
-                    songId = songId,
-                    playbackSpeed = playbackSpeed,
-                    maxPosition = duration,
-                    isCasting = isCasting,
-                ).toFloat() / duration
-            ).coerceIn(0f, 1f)
+            (currentPosition.toFloat() / duration).coerceIn(0f, 1f)
         } else {
             0f
         }
-    val bufferedProgress by viewModel.bufferedProgress.collectWhilePlayerActive()
-    var sliderValue by remember { mutableFloatStateOf(0f) }
-    var isDraggingSlider by remember { mutableStateOf(false) }
+    val bufferedProgress by viewModel.bufferedProgress.collectWhilePlayerActive(positionActive)
+    var sliderValue by remember(songId) { mutableFloatStateOf(0f) }
+    var isDraggingSlider by remember(songId) { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
     val sliderDisplayValue = if (isDraggingSlider) sliderValue else progress
 
-    PlaybackProgressSlider(
-        value = sliderDisplayValue,
-        onValueChange = { newValue ->
-            if (canSeek) {
-                isDraggingSlider = true
-                sliderValue = newValue
-            }
-        },
-        onValueChangeFinished = {
-            if (canSeek) {
-                Logger.d("Haptics", "Trigger PlayerScreen slider release value=$sliderValue")
-                hapticManager.performHapticFeedback(HapticType.SELECTION)
-                viewModel.seekTo(sliderValue)
-                isDraggingSlider = false
-            }
-        },
-        enabled = canSeek,
-        isPlaying = isPlaying && !isPlaybackLoading,
-        bufferedFraction = bufferedProgress,
-        animate = active && !reduceVisualEffects,
-    )
+    key(songId) {
+        PlaybackProgressSlider(
+            value = sliderDisplayValue,
+            onValueChange = { newValue ->
+                if (canSeek) {
+                    isDraggingSlider = true
+                    sliderValue = newValue
+                }
+            },
+            onValueChangeFinished = {
+                if (canSeek) {
+                    Logger.d("Haptics", "Trigger PlayerScreen slider release value=$sliderValue")
+                    hapticManager.performHapticFeedback(HapticType.SELECTION)
+                    viewModel.seekTo(sliderValue)
+                    isDraggingSlider = false
+                }
+            },
+            enabled = canSeek,
+            isPlaying = isPlaying && !isPlaybackLoading,
+            bufferedFraction = bufferedProgress,
+            animate = active,
+            colors =
+                progressColor?.let { color ->
+                    val inactive = color.copy(alpha = color.alpha * (77f / 255f))
+                    SliderDefaults.colors(
+                        thumbColor = color,
+                        activeTrackColor = color,
+                        inactiveTrackColor = inactive,
+                        disabledThumbColor = color,
+                        disabledActiveTrackColor = color,
+                        disabledInactiveTrackColor = inactive,
+                    )
+                } ?: SliderDefaults.colors(),
+        )
+    }
 
     if (showTimers) {
         Row(

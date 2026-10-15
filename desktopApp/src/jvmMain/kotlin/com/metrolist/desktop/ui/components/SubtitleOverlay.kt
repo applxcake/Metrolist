@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import kotlin.math.roundToInt
@@ -44,11 +47,13 @@ fun SubtitleOverlay(
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 120.dp,
 ) {
+    val latestOffset by rememberUpdatedState(offset)
+    val latestOnOffsetChange by rememberUpdatedState(onOffsetChange)
     val lyrics = LyricsState.currentLyricsEntries
     if (lyrics.isEmpty()) return
 
     val lyricsOffsetMs = LyricsState.currentLyricsOffsetMs
-    val lyricsPosition = currentPosition - lyricsOffsetMs
+    val lyricsPosition = lyricsPositionForOffset(currentPosition, lyricsOffsetMs)
 
     val currentLineIndex = LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
     val currentLine = lyrics.getOrNull(currentLineIndex)
@@ -96,10 +101,10 @@ fun SubtitleOverlay(
                     .pointerInput(Unit) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
-                            onOffsetChange(
+                            latestOnOffsetChange(
                                 IntOffset(
-                                    (offset.x + dragAmount.x).roundToInt(),
-                                    (offset.y + dragAmount.y).roundToInt(),
+                                    (latestOffset.x + dragAmount.x).roundToInt(),
+                                    (latestOffset.y + dragAmount.y).roundToInt(),
                                 ),
                             )
                         }

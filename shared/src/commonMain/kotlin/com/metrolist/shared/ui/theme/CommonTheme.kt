@@ -7,7 +7,6 @@
 
 package com.metrolist.shared.ui.theme
 
-import androidx.compose.animation.core.spring
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -25,14 +24,25 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.quantize.QuantizerCelebi
+import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 val DefaultThemeColor = Color(0xFF6750A4)
+
+// Official material-color-utilities Score fallback (Google Blue), used when the artwork has no usable colour.
+val ArtworkFallbackSeedColor = Color(0xFF4285F4)
+
+// Official material-color-utilities quantizer sample size (QuantizerCelebi.quantize(pixels, 128)).
+private const val ARTWORK_QUANTIZER_MAX_COLORS = 128
 
 fun parseThemeSeedColor(value: Long): Color {
     if (value == 0L) return DefaultThemeColor
@@ -91,12 +101,30 @@ fun MetrolistTheme(
     }
 }
 
-// Platform-specific implementations
 @Composable
-expect fun rememberDynamicColorScheme(
+fun rememberDynamicColorScheme(
     seedColor: Color,
     isDark: Boolean,
-): ColorScheme
+): ColorScheme {
+    val paletteStyle =
+        when (Settings.shared.themePaletteStyle) {
+            ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
+            ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
+            ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
+            ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
+            ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
+            ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
+            ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
+        }
+
+    return rememberDynamicColorScheme(
+        seedColor = seedColor,
+        isDark = isDark,
+        style = paletteStyle,
+        // Match the Android seed scheme so shared surfaces and containers use the same tones.
+        specVersion = ColorSpec.SpecVersion.SPEC_2025,
+    )
+}
 
 fun ColorScheme.pureBlack() =
     copy(
@@ -156,10 +184,10 @@ fun selectArtworkSeedColor(
         IntArray(64 * 64) { index ->
             pixelAt((index % 64) * width / 64, (index / 64) * height / 64)
         }.filter { it ushr 24 >= 128 }
-    if (pixels.isEmpty()) return DefaultThemeColor
+    if (pixels.isEmpty()) return ArtworkFallbackSeedColor
     val opaque = pixels.map { it or 0xFF000000.toInt() }.toIntArray()
-    val colors = QuantizerCelebi.quantize(opaque, 8)
-    return Color(Score.score(colors, fallbackColorArgb = DefaultThemeColor.toArgb()).first())
+    val colors = QuantizerCelebi.quantize(opaque, ARTWORK_QUANTIZER_MAX_COLORS)
+    return Color(Score.score(colors, fallbackColorArgb = ArtworkFallbackSeedColor.toArgb()).first())
 }
 
 internal fun isArtworkBright(argbPixels: List<Int>): Boolean {

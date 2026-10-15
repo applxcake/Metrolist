@@ -4,9 +4,13 @@ import android.content.ContextWrapper
 import android.content.res.Resources
 import androidx.media3.common.MediaItem
 import androidx.room.Room
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.CachedAudioEntity
@@ -22,6 +26,7 @@ import com.metrolist.shared.settings.AutomotivePinnedPlaylist
 import com.metrolist.shared.settings.AutomotivePlaylistSource
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.setAutomotivePinnedPlaylists
+import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -34,6 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.json.Json
+import okio.Path.Companion.toOkioPath
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +52,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
@@ -121,6 +129,21 @@ class AutomotiveBrowseTest {
     private fun library() = AutomotiveMediaLibrary(context, database, repository)
 
     @Test
+    fun artistAndAlbumBrowseKeepIdOnlyBlockingAndRefreshBetweenOperations() =
+        runBlocking {
+            database.dao().upsert(AlbumArtistMap("album", "artist", 0))
+            val library = library()
+            Settings.shared.blockedArtistsJson = """[{"id":"other-id","name":"Artist"}]"""
+            assertEquals(1, library.children(AutomotiveMediaIds.ALBUMS, 0, 100).size)
+            assertEquals(1, library.children(AutomotiveMediaIds.ARTISTS, 0, 100).size)
+            Settings.shared.blockedArtistIds = "artist"
+            assertTrue(library.children(AutomotiveMediaIds.ALBUMS, 0, 100).isEmpty())
+            assertTrue(library.children(AutomotiveMediaIds.ARTISTS, 0, 100).isEmpty())
+            Settings.shared.blockedArtistIds = ""
+            assertEquals(1, library.children(AutomotiveMediaIds.ARTISTS, 0, 100).size)
+        }
+
+    @Test
     fun restoredCollectionsResolveBeforeTheirParentIsBrowsed() =
         runBlocking {
             for (id in listOf(
@@ -171,6 +194,128 @@ class AutomotiveBrowseTest {
                 listOf("song"),
                 library.children(AutomotiveMediaIds.localPlaylist("local"), 0, 100).map { AutomotiveMediaIds.songId(it.mediaId) },
             )
+        }
+
+    @Test
+    fun remoteBrowseIdsUseStoredMembershipOfflineWithPaging() =
+        runBlocking {
+            client.close()
+            client = HttpClient(MockEngine { throw IOException("offline") })
+            repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            database.dao().insert(PlaylistSongMap(playlistId = "stored", songId = "song", position = 0))
+            database.dao().insert(PlaylistSongMap(playlistId = "stored", songId = "episode", position = 1))
+            val library = library()
+            for (id in listOf("PLremote", "VLPLremote")) {
+                assertEquals(
+                    listOf("song"),
+                    library.children(AutomotiveMediaIds.youtubePlaylist(id), 0, 1).map { AutomotiveMediaIds.songId(it.mediaId) },
+                )
+                assertEquals(
+                    listOf("episode"),
+                    library.children(AutomotiveMediaIds.youtubePlaylist(id), 1, 1).map { AutomotiveMediaIds.songId(it.mediaId) },
+                )
+                assertTrue(library.children(AutomotiveMediaIds.youtubePlaylist(id), 2, 1).isEmpty())
+            }
+        }
+
+    @Test
+    fun failedContinuationKeepsAlreadyLoadedSongsInsteadOfReplacingThemWithRoom() =
+        runBlocking {
+            client.close()
+            var requests = 0
+            client =
+                HttpClient(
+                    MockEngine {
+                        if (requests++ > 0) throw IOException("offline")
+                        respond(
+                            """{"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Remote song"}]}}}],"playlistItemData":{"videoId":"remote-song"}}}],"continuations":[{"nextContinuationData":{"continuation":"next"}}]}}]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            database.dao().insert(PlaylistSongMap(playlistId = "stored", songId = "song", position = 0))
+            val library = library()
+            assertEquals(
+                listOf("remote-song"),
+                library.children(AutomotiveMediaIds.youtubePlaylist("VLPLremote"), 0, 100).map { AutomotiveMediaIds.songId(it.mediaId) },
+            )
+            assertTrue(requests > 1)
+        }
+
+    @Test
+    fun browsePagesKeepTheEntireLocalPlaylistAsPlaybackContext() =
+        runBlocking {
+            database.dao().insert(PlaylistSongMap(playlistId = "local", songId = "episode", position = 1))
+            val library = library()
+            val first = library.children(AutomotiveMediaIds.localPlaylist("local"), 0, 1).single()
+            val second = library.children(AutomotiveMediaIds.localPlaylist("local"), 1, 1).single()
+            assertEquals(listOf("song", "episode"), library.resolveSongQueue(first)!!.songs.map { it.id })
+            assertEquals(0, library.resolveSongQueue(first)!!.startIndex)
+            assertEquals(1, library.resolveSongQueue(second)!!.startIndex)
+        }
+
+    @Test
+    fun offlineRemotePinsAndPreviouslyBrowsedSongsUseCompleteStoredOrder() =
+        runBlocking {
+            database.dao().insert(PlaylistSongMap(playlistId = "stored", songId = "song", position = 0))
+            database.dao().insert(PlaylistSongMap(playlistId = "stored", songId = "episode", position = 1))
+            Settings.shared.setAutomotivePinnedPlaylists(
+                listOf(AutomotivePinnedPlaylist(AutomotivePlaylistSource.YOUTUBE, "PLremote", "Remote")),
+            )
+            var connected = true
+            val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { connected })
+            val onlineItem = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 0, 1).single()
+            connected = false
+            assertEquals(listOf("song", "episode"), library.resolveSongQueue(onlineItem)!!.songs.map { it.id })
+            val item = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 1, 1).single()
+            assertEquals(listOf("song", "episode"), library.resolveSongQueue(item)!!.songs.map { it.id })
+            assertEquals(1, library.resolveSongQueue(item)!!.startIndex)
+            val pin = MediaItem.Builder().setMediaId(AutomotiveMediaIds.pinnedYoutubePlaylist("PLremote")).build()
+            assertEquals(listOf("song", "episode"), library.resolvePinnedPlaylist(pin)!!.songs.map { it.id })
+        }
+
+    @Test
+    fun browseArtworkRefreshesWhenASizeVariantBecomesCached() =
+        runBlocking {
+            val directory = Files.createTempDirectory("automotive-artwork").toFile()
+            val cache =
+                DiskCache
+                    .Builder()
+                    .directory(directory.toOkioPath())
+                    .maxSizeBytes(1024 * 1024)
+                    .build()
+            val loader = ImageLoader.Builder(context).diskCache(cache).build()
+            SingletonImageLoader.setUnsafe(loader)
+            try {
+                val url = "https://lh3.googleusercontent.com/album=s1200"
+                database.dao().upsert(AlbumEntity("album", title = "Album", songCount = 1, duration = 100, thumbnailUrl = url))
+                val library = library()
+                assertEquals(
+                    "https",
+                    library
+                        .children(AutomotiveMediaIds.ALBUMS, 0, 10)
+                        .single()
+                        .mediaMetadata.artworkUri!!
+                        .scheme,
+                )
+                cache.openEditor(bucketedArtworkUrl(url, 256))!!.apply {
+                    data.toFile().writeBytes(byteArrayOf(1, 2, 3))
+                    commit()
+                }
+                assertEquals(
+                    "content",
+                    library
+                        .children(AutomotiveMediaIds.ALBUMS, 0, 10)
+                        .single()
+                        .mediaMetadata.artworkUri!!
+                        .scheme,
+                )
+            } finally {
+                SingletonImageLoader.reset()
+                loader.shutdown()
+                directory.deleteRecursively()
+            }
         }
 
     private val browseResponse =

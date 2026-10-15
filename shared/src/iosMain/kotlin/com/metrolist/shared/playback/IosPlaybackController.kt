@@ -1,7 +1,6 @@
 package com.metrolist.shared.playback
 
 import androidx.compose.runtime.snapshotFlow
-import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
@@ -9,6 +8,7 @@ import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.deviceconnect.DcScrobbleSession
+import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.RepeatMode
@@ -89,7 +89,33 @@ internal class IosPlaybackController(
     override val supportsVideoPlayback = false
     override val supportsCasting = false
     override val canSkipNext: Boolean
-        get() = state.value.canSkipNext(allowSuggestions = !isFiniteQueue || canAutoLoadMore)
+        get() = !guestLocked && state.value.canSkipNext(allowSuggestions = !isFiniteQueue || canAutoLoadMore)
+    override val canSkipPrevious: Boolean
+        get() = !guestLocked && state.value.canSkipPrevious
+
+    private var listenTogether: ListenTogetherManager? = null
+    private val guestLocked: Boolean get() = listenTogether?.isGuestPlaybackLocked == true
+    private val inListenTogether: Boolean get() = listenTogether?.isInRoom?.value == true
+
+    internal fun bindListenTogether(manager: ListenTogetherManager) {
+        listenTogether = manager
+        player.isListenTogetherGuest = { manager.isGuestPlaybackLocked }
+        player.isListenTogetherActive = { manager.isInRoom.value }
+        scope.launch {
+            combine(manager.role, manager.isInRoom) { _, active -> active }.collect { active ->
+                if (active) {
+                    preResolveJob?.cancel()
+                    preResolveKey = null
+                    player.cancelCrossfadeTransition()
+                    sleepTimerController.cancel()
+                } else if (pendingPlayback.value == null && player.loadError.value == null) {
+                    playbackError.value = null
+                }
+                player.updateRemotePlaybackLock()
+                player.updateRemoteSkipAvailability(!guestLocked && canSkipNext, !guestLocked && canSkipPrevious)
+            }
+        }
+    }
 
     private val scrobbleManager = ScrobbleManager(scope)
     private val persistenceJson =
@@ -105,6 +131,7 @@ internal class IosPlaybackController(
         val queueSnapshot: MusicQueueSnapshot,
         val startPositionMs: Long,
         val isLoading: Boolean = true,
+        val startPlaying: Boolean = true,
     ) {
         val queue: List<SongItem>
             get() = queueSnapshot.displayedItems
@@ -121,13 +148,32 @@ internal class IosPlaybackController(
             player.songQueue,
         ) { song, isPlaying, position, duration, queue ->
             PlaybackUiState(song, isPlaying, position, duration, queue)
+        }.combine(player.bufferedPosition) { state, buffered ->
+            state.copy(bufferedPositionMs = buffered)
         }
     private val pendingPlayback = MutableStateFlow<PendingPlayback?>(null)
+    private val activeSong: SongItem?
+        get() = pendingPlayback.value?.song ?: player.currentSong.value
     private val activeQueue: List<SongItem>
         get() = pendingPlayback.value?.queue ?: player.songQueue.value
     private val activeIndex: Int
         get() = pendingPlayback.value?.index ?: player.currentMediaItemIndex.value
     private val playbackError = MutableStateFlow<PlaybackError?>(null)
+    private val canApplyListenTogetherPlayback: Boolean
+        get() {
+            if (!guestLocked) return true
+            val roomTrackId =
+                listenTogether
+                    ?.roomState
+                    ?.value
+                    ?.currentTrack
+                    ?.id ?: return false
+            val pending = pendingPlayback.value
+            if (pending != null) return pending.isLoading && pending.song.id == roomTrackId
+            return player.currentSong.value?.id == roomTrackId &&
+                player.currentPlaybackResource.value?.videoId == roomTrackId &&
+                playbackError.value == null && player.loadError.value == null
+        }
     private val isShuffled = MutableStateFlow(player.isShuffleEnabled)
     private val repeatMode = MutableStateFlow(RepeatMode.OFF)
     private val queueTitle = MutableStateFlow<String?>(null)
@@ -141,6 +187,7 @@ internal class IosPlaybackController(
                 currentSong = pending?.song ?: base.currentSong,
                 isPlaying = base.isPlaying && pending == null,
                 positionMs = pending?.startPositionMs ?: base.positionMs,
+                bufferedPositionMs = if (pending != null) 0L else base.bufferedPositionMs,
                 durationMs = if (pending != null) (pending.song.duration?.times(1000L) ?: 0L) else base.durationMs,
                 queue = pending?.queue ?: base.queue,
                 currentQueueIndex = pending?.index ?: index,
@@ -382,7 +429,9 @@ internal class IosPlaybackController(
         }
         scope.launch {
             combine(player.currentPosition, player.duration) { pos, dur -> pos to dur }.collect { (pos, dur) ->
-                if (!sleepTimerController.isStopAfterCurrentSong && dur > 0L && (pos >= 15_000L || pos >= dur - 30_000L)) {
+                if (!inListenTogether && !sleepTimerController.isStopAfterCurrentSong && dur > 0L &&
+                    (pos >= 15_000L || pos >= dur - 30_000L)
+                ) {
                     val queue = state.value.queue
                     val nextIndex = state.value.currentQueueIndex + 1
                     val nextSong =
@@ -436,7 +485,7 @@ internal class IosPlaybackController(
         }
         scope.launch {
             combine(state, snapshotFlow { Settings.shared.autoLoadMore to Settings.shared.disableLoadMoreWhenRepeatAll }) { _, _ ->
-                canSkipNext to canSkipPrevious
+                (!guestLocked && canSkipNext) to (!guestLocked && canSkipPrevious)
             }.distinctUntilChanged().collect { (next, previous) ->
                 player.updateRemoteSkipAvailability(next, previous)
             }
@@ -461,6 +510,7 @@ internal class IosPlaybackController(
         }
         scope.launch {
             player.onEOF.collect {
+                if (guestLocked) return@collect
                 if (sleepTimerController.isStopAfterCurrentSong) {
                     sleepTimerController.onEndOfMediaItem()
                     return@collect
@@ -500,6 +550,7 @@ internal class IosPlaybackController(
     }
 
     suspend fun resolveAndPlayVideo(videoId: String): Boolean {
+        if (guestLocked) return false
         val generation = requestGeneration
         val song = repository().getSongMetadata(videoId)
         currentCoroutineContext().ensureActive()
@@ -514,6 +565,7 @@ internal class IosPlaybackController(
         queue: List<SongItem>,
         songsOnly: Boolean,
     ) {
+        if (guestLocked) return
         val songs = queue.ifEmpty { listOf(song) }
         val index = songs.indexOfFirst { it === song }.takeIf { it >= 0 } ?: songs.indexOf(song).coerceAtLeast(0)
         clearRadioState()
@@ -528,6 +580,7 @@ internal class IosPlaybackController(
         startIndex: Int,
         queueTitle: String?,
     ) {
+        if (guestLocked) return
         val adjustedIndex = startIndex.coerceIn(0, songs.lastIndex.coerceAtLeast(0))
         val seed = songs.getOrNull(adjustedIndex) ?: return
         play(seed, songs)
@@ -536,6 +589,7 @@ internal class IosPlaybackController(
     }
 
     override fun togglePlayPause() {
+        if (guestLocked) return
         if (pendingPlayback.value?.isLoading == true) return
         val snapshot = state.value
         if (snapshot.error == null && player.isPlaying.value) {
@@ -543,11 +597,12 @@ internal class IosPlaybackController(
         } else if (snapshot.error == null && player.currentPlaybackResource.value != null && player.loadError.value == null) {
             player.resume()
         } else {
-            snapshot.currentSong?.let {
+            val current = activeSong ?: snapshot.currentSong
+            current?.let {
                 requestPlayback(
                     it,
-                    snapshot.queue,
-                    snapshot.currentQueueIndex.coerceAtLeast(0),
+                    activeQueue,
+                    activeIndex.coerceAtLeast(0),
                     pendingPlayback.value?.startPositionMs ?: player.currentPosition.value,
                 )
             }
@@ -555,6 +610,13 @@ internal class IosPlaybackController(
     }
 
     override fun seekTo(positionMs: Long) {
+        if (guestLocked) return
+        seekFromListenTogether(positionMs)
+        listenTogether?.sendSeek(pendingPlayback.value?.startPositionMs ?: player.currentPosition.value)
+    }
+
+    internal fun seekFromListenTogether(positionMs: Long) {
+        if (!canApplyListenTogetherPlayback) return
         val pending = pendingPlayback.value
         val duration = if (pending != null) pending.song.duration?.times(1000L) else player.duration.value
         val target = positionMs.coerceIn(0L, duration?.takeIf { it > 0L } ?: Long.MAX_VALUE)
@@ -567,6 +629,12 @@ internal class IosPlaybackController(
     }
 
     override fun skipToNext() {
+        if (guestLocked) return
+        skipToNextFromListenTogether()
+    }
+
+    internal fun skipToNextFromListenTogether() {
+        if (!canApplyListenTogetherPlayback) return
         val queue = activeQueue
         val index = activeIndex + 1
         val nextSong =
@@ -581,8 +649,18 @@ internal class IosPlaybackController(
     }
 
     override fun skipToPrevious() {
+        if (guestLocked) return
         if ((pendingPlayback.value?.startPositionMs ?: player.currentPosition.value) > 3000L) {
             seekTo(0L)
+        } else {
+            skipToPreviousFromListenTogether()
+        }
+    }
+
+    internal fun skipToPreviousFromListenTogether() {
+        if (!canApplyListenTogetherPlayback) return
+        if ((pendingPlayback.value?.startPositionMs ?: player.currentPosition.value) > 3000L) {
+            seekFromListenTogether(0L)
             return
         }
         val queue = activeQueue
@@ -594,11 +672,14 @@ internal class IosPlaybackController(
         prevSong?.let { requestPlayback(it, queue, prevIndex) }
     }
 
-    override fun setPlaybackSpeed(speed: Float) = player.setPlaybackSpeed(speed)
+    override fun setPlaybackSpeed(speed: Float) {
+        if (!inListenTogether) player.setPlaybackSpeed(speed)
+    }
 
     override fun startRadio(song: SongItem) = play(song, emptyList())
 
     override fun selectQueueChip(chipId: String) {
+        if (guestLocked) return
         val chip = queueChips.value.firstOrNull { it.id == chipId } ?: return
         if (chip.isSelected) return
         val seedId = currentRadioSeedId ?: state.value.currentSong?.id ?: return
@@ -626,16 +707,85 @@ internal class IosPlaybackController(
         return result
     }
 
-    override fun playNext(songs: List<SongItem>) = editQueue { playNext(songs, Settings.shared.preventDuplicateTracksInQueue) }
+    override fun playNext(songs: List<SongItem>) {
+        if (guestLocked) return
+        editQueue { playNext(songs, Settings.shared.preventDuplicateTracksInQueue) }
+    }
 
-    override fun addToQueue(songs: List<SongItem>) = editQueue { addToQueue(songs, Settings.shared.preventDuplicateTracksInQueue) }
+    override fun addToQueue(songs: List<SongItem>) {
+        if (guestLocked) return
+        editQueue { addToQueue(songs, Settings.shared.preventDuplicateTracksInQueue) }
+    }
+
+    internal fun addToQueueFromListenTogether(song: SongItem) {
+        if (canApplyListenTogetherPlayback) editQueue { addToQueue(listOf(song), false) }
+    }
+
+    internal fun replaceUpcomingFromListenTogether(songs: List<SongItem>) {
+        if (canApplyListenTogetherPlayback) editQueue { replaceUpcomingQueue(songs) }
+    }
+
+    internal fun setPlayingFromListenTogether(playing: Boolean) {
+        val pending = pendingPlayback.value
+        if (pending != null) {
+            if (canApplyListenTogetherPlayback) pendingPlayback.value = pending.copy(startPlaying = playing)
+        } else if (playing && canApplyListenTogetherPlayback && playbackError.value == null && player.loadError.value == null) {
+            player.resume()
+        } else {
+            player.pause()
+        }
+    }
+
+    internal suspend fun playQueueFromListenTogether(
+        songs: List<SongItem>,
+        startIndex: Int,
+        title: String?,
+    ) {
+        val song = songs.getOrNull(startIndex) ?: return
+        requestPlayback(song, songs, startIndex, startPlaying = false, preserveShuffle = false)
+        val job = resolveJob
+        job?.invokeOnCompletion { error ->
+            if (error == null && resolveJob === job) {
+                if (pendingPlayback.value != null) {
+                    // Keep the failure visible to room recovery, but expose and persist the committed queue.
+                    discardPendingPlayback()
+                } else {
+                    clearRadioState()
+                    isFiniteQueue = true
+                    queueTitle.value = title
+                    savePlaybackState()
+                }
+            }
+        }
+        try {
+            job?.join()
+        } catch (error: CancellationException) {
+            if (resolveJob === job && pendingPlayback.value != null) {
+                ++requestGeneration
+                job?.cancel()
+                if (player.loadError.value == null) playbackError.value = null
+                discardPendingPlayback()
+            }
+            throw error
+        }
+    }
+
+    private fun discardPendingPlayback() {
+        pendingPlayback.value = null
+        isShuffled.value = player.isShuffleEnabled
+        player.cancelQueueTransition()
+        player.pause()
+        savePlaybackState()
+    }
 
     override fun playQueueIndex(index: Int) {
+        if (guestLocked) return
         val queue = activeQueue
         queue.getOrNull(index)?.let { requestPlayback(it, queue, index) }
     }
 
     override fun playSuggestedTrack(song: SongItem) {
+        if (guestLocked) return
         if (suggestedTracks.value.none { it.id == song.id }) return
         val queue = activeQueue
         suggestedTracks.value = suggestedTracks.value.filterNot { it.id == song.id }
@@ -646,18 +796,26 @@ internal class IosPlaybackController(
         removeQueueItems(setOf(index))
     }
 
-    override fun removeQueueItems(indices: Set<Int>): QueueRemoval? = editQueue { removeAt(indices - currentIndex.value) }
+    override fun removeQueueItems(indices: Set<Int>): QueueRemoval? =
+        if (guestLocked) null else editQueue { removeAt(indices - currentIndex.value) }
 
-    override fun restoreQueueItems(removals: List<QueueRemoval>) = editQueue { restore(removals) }
+    override fun restoreQueueItems(removals: List<QueueRemoval>) {
+        if (!guestLocked) editQueue { restore(removals) }
+    }
 
     override fun moveQueueItem(
         from: Int,
         to: Int,
-    ) = editQueue { move(from, to) }
+    ) {
+        if (!guestLocked) editQueue { move(from, to) }
+    }
 
-    override fun toggleShuffle() = editQueue { toggleShuffle() }
+    override fun toggleShuffle() {
+        if (!guestLocked) editQueue { toggleShuffle() }
+    }
 
     override fun toggleRepeat() {
+        if (guestLocked) return
         val newMode =
             when (repeatMode.value) {
                 RepeatMode.OFF -> RepeatMode.ALL
@@ -671,10 +829,12 @@ internal class IosPlaybackController(
         durationMs: Long,
         fadeOut: Boolean,
     ) {
+        if (guestLocked) return
         sleepTimerController.start(durationMs, fadeOut)
     }
 
     override fun stopSleepTimerAfterCurrentSong(fadeOut: Boolean) {
+        if (guestLocked) return
         preResolveJob?.cancel()
         preResolveKey = null
         player.cancelCrossfadeTransition()
@@ -949,6 +1109,8 @@ internal class IosPlaybackController(
         queue: List<SongItem>,
         index: Int,
         startPositionMs: Long = 0L,
+        startPlaying: Boolean = true,
+        preserveShuffle: Boolean = true,
     ) {
         resolveJob?.cancel()
         audioQualityReloadJob?.cancel()
@@ -961,9 +1123,13 @@ internal class IosPlaybackController(
         val pendingQueue =
             MusicQueue().apply {
                 restore(pendingPlayback.value?.queueSnapshot ?: player.queueSnapshot())
-                syncQueue(queue, index, Settings.shared.persistentShuffleAcrossQueues)
+                if (preserveShuffle) {
+                    syncQueue(queue, index, Settings.shared.persistentShuffleAcrossQueues)
+                } else {
+                    setQueue(queue, index)
+                }
             }
-        pendingPlayback.value = PendingPlayback(generation, song, pendingQueue.snapshot(), startPositionMs)
+        pendingPlayback.value = PendingPlayback(generation, song, pendingQueue.snapshot(), startPositionMs, startPlaying = startPlaying)
         isShuffled.value = pendingQueue.isShuffled
         playbackError.value = null
         resolveJob =
@@ -1008,7 +1174,7 @@ internal class IosPlaybackController(
                     currentCoroutineContext().ensureActive()
                     if (generation != requestGeneration) return@launch
                     val pending = pendingPlayback.value?.takeIf { it.generation == generation } ?: return@launch
-                    player.play(song, resource)
+                    player.play(song, resource, startPlaying = pending.startPlaying)
                     check(player.loadError.value == null) { "iOS player rejected playback resource" }
                     player.editQueue { restore(pending.queueSnapshot) }
                     if (pending.startPositionMs > 0L) player.seekTo(pending.startPositionMs)

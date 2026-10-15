@@ -1,10 +1,12 @@
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.db.MusicDatabase
@@ -15,6 +17,12 @@ import com.metrolist.shared.playlist.createStoredLocalPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+/** Emitted once a batch add finishes so callers can confirm the result to the user. */
+data class PlaylistAddCompletion(
+    val playlistName: String,
+    val count: Int,
+)
 
 internal class MobilePlaylistWorkflow(
     private val scope: CoroutineScope,
@@ -33,6 +41,12 @@ internal class MobilePlaylistWorkflow(
         private set
     var duplicate by mutableStateOf<PlaylistEntity?>(null)
         private set
+    var completion by mutableStateOf<PlaylistAddCompletion?>(null)
+        private set
+
+    fun consumeCompletion() {
+        completion = null
+    }
 
     fun select(song: SongItem) = select(listOf(song))
 
@@ -41,6 +55,7 @@ internal class MobilePlaylistWorkflow(
         this.songs = songs.toList()
         failed = false
         duplicate = null
+        completion = null
     }
 
     fun dismissSong() {
@@ -111,11 +126,13 @@ internal class MobilePlaylistWorkflow(
         playlist: PlaylistEntity,
         allowDuplicate: Boolean,
     ) {
+        var added = 0
         while (songs.isNotEmpty()) {
             val result = add(playlist, songs.first(), allowDuplicate)
             when {
                 result.isSuccess -> {
                     songs = songs.drop(1)
+                    added += 1
                 }
 
                 result.exceptionOrNull() is PlaylistSongAlreadyPresentException -> {
@@ -129,6 +146,7 @@ internal class MobilePlaylistWorkflow(
                 }
             }
         }
+        completion = PlaylistAddCompletion(playlist.name, added)
     }
 }
 
@@ -148,10 +166,21 @@ internal fun rememberMobilePlaylistWorkflow(
     }
 
 @Composable
-fun rememberSongsPlaylistAdder(database: MusicDatabase): (List<SongItem>) -> Unit {
+fun rememberSongsPlaylistAdder(
+    database: MusicDatabase,
+    onAdded: (suspend (PlaylistAddCompletion) -> Unit)? = null,
+): (List<SongItem>) -> Unit {
     val workflow = rememberMobilePlaylistWorkflow(database, rememberCoroutineScope())
     if (workflow.song != null || workflow.creating || workflow.duplicate != null) {
         MobilePlaylistActions(workflow, database)
     }
-    return workflow::select
+    val currentOnAdded by rememberUpdatedState(onAdded)
+    val completion = workflow.completion
+    LaunchedEffect(completion) {
+        if (completion != null) {
+            currentOnAdded?.invoke(completion)
+            workflow.consumeCompletion()
+        }
+    }
+    return remember(workflow) { workflow::select }
 }

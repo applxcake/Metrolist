@@ -1,5 +1,7 @@
 package com.metrolist.desktop.ui.screens.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -18,24 +20,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientManifest
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.devtools_playback_client
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic_description
 import com.metrolist.shared.generated.resources.devtools_playback_client_diagnostics_description
 import com.metrolist.shared.generated.resources.devtools_playback_client_legend_access
-import com.metrolist.shared.generated.resources.devtools_playback_client_legend_access_description
 import com.metrolist.shared.generated.resources.devtools_playback_client_legend_content
-import com.metrolist.shared.generated.resources.devtools_playback_client_legend_content_description
 import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first
 import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_first_description
+import com.metrolist.shared.generated.resources.devtools_switch_description
 import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.youtube.strategy.compactCapabilitySummary
+import com.metrolist.shared.ui.settings.CapabilityStatusKey
+import com.metrolist.shared.ui.settings.ClientAccessKey
+import com.metrolist.shared.ui.settings.ClientAccessLabel
+import com.metrolist.shared.ui.settings.ClientCapabilityChips
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
+    var devtoolsEnabled by remember { mutableStateOf(true) }
     val storedClientId = Settings.shared.devtoolsPlaybackClient
     val initialClientId =
         storedClientId.takeIf(PlaybackClientCatalog::isDevtoolsSelectionAllowed)
@@ -72,8 +78,8 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                         title = option.displayName,
                         description =
                             "${option.client.clientName} · ${option.client.clientVersion} · " +
-                                (if (option.client.useSabr) "SABR" else "Direct") +
-                                "\n${option.manifest.compactCapabilitySummary}",
+                                if (option.client.useSabr) "SABR" else "Direct",
+                        manifest = option.manifest,
                     )
                 }
         }
@@ -90,6 +96,25 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             )
         }
+        item {
+            Material3SettingsGroup(
+                colorScheme = colorScheme,
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text(stringResource(Res.string.devtools_title)) },
+                            description = { Text(stringResource(Res.string.devtools_switch_description)) },
+                            trailingContent = { SettingsSwitch(checked = devtoolsEnabled) },
+                            checked = devtoolsEnabled,
+                            onClick = {
+                                devtoolsEnabled = !devtoolsEnabled
+                                Settings.shared.setDevtoolsEnabled(devtoolsEnabled)
+                            },
+                        ),
+                    ),
+            )
+        }
+        if (!devtoolsEnabled) return@LazyColumn
         item {
             PlaybackEventLogSection()
         }
@@ -114,7 +139,7 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                         Material3SettingsItem(
                             title = { Text(stringResource(Res.string.devtools_playback_client_legend_content)) },
                             description = {
-                                Text(stringResource(Res.string.devtools_playback_client_legend_content_description))
+                                CapabilityStatusKey(Modifier.padding(top = 8.dp))
                             },
                             enabled = true,
                             onClick = null,
@@ -122,7 +147,7 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                         Material3SettingsItem(
                             title = { Text(stringResource(Res.string.devtools_playback_client_legend_access)) },
                             description = {
-                                Text(stringResource(Res.string.devtools_playback_client_legend_access_description))
+                                ClientAccessKey(Modifier.padding(top = 8.dp))
                             },
                             enabled = true,
                             onClick = null,
@@ -138,7 +163,15 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                                     )
                                 },
                                 title = { Text(option.title) },
-                                description = { Text(option.description) },
+                                description = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(option.description)
+                                        option.manifest?.let { manifest ->
+                                            ClientCapabilityChips(manifest)
+                                            ClientAccessLabel(manifest.authentication)
+                                        }
+                                    }
+                                },
                                 enabled = option.enabled,
                                 onClick = {
                                     selectedClientId = option.id
@@ -155,5 +188,6 @@ private data class ClientRow(
     val id: String,
     val title: String,
     val description: String,
+    val manifest: PlaybackClientManifest? = null,
     val enabled: Boolean = true,
 )

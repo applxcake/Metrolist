@@ -1,13 +1,17 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.AgentType
-import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.state.GlobalYouTube
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -28,51 +32,48 @@ class PaxsenixLyricsProvider(
         artist: String,
         duration: Long?,
         album: String? = null,
-    ): String? =
-        try {
-            val durationMs = duration ?: 0L
-            val queries =
-                buildList {
-                    val cleanTitle = cleanTitle(title)
-                    val cleanArtist = cleanArtist(artist)
-                    add("$cleanTitle $cleanArtist")
-                    add(cleanTitle)
-                    if (!album.isNullOrBlank()) add("$cleanTitle $cleanArtist $album")
-                }
-
-            val resultsById = LinkedHashMap<String, Pair<PaxsenixSearchResult, Double>>()
-            for (query in queries) {
-                val scored = scoreAndFilterResults(search(query), title, artist, durationMs, album)
-                for ((result, score) in scored) {
-                    val existing = resultsById[result.id]
-                    if (existing == null || score > existing.second) {
-                        resultsById[result.id] = result to score
-                    }
-                }
-            }
-            val scoredResults = resultsById.values.sortedByDescending { it.second }
-
-            var bestLyrics: String? = null
-            var bestQuality = 0
-            var bestScore = Double.NEGATIVE_INFINITY
-            val topScore = scoredResults.firstOrNull()?.second ?: 0.0
-
-            for ((result, score) in scoredResults.take(10)) {
-                if (topScore - score > 15.0 || (bestLyrics != null && score < bestScore)) break
-                val lyrics = fetchLyricsForTrack(result.id, title, artist) ?: continue
-                val quality = getQuality(lyrics)
-                if (bestLyrics == null || score > bestScore || (score == bestScore && quality > bestQuality)) {
-                    bestQuality = quality
-                    bestScore = score
-                    bestLyrics = lyrics
-                }
-                if (bestQuality == 3 && bestScore == topScore) break
+    ): String? {
+        val durationMs = duration ?: 0L
+        val queries =
+            buildList {
+                val cleanTitle = cleanTitle(title)
+                val cleanArtist = cleanArtist(artist)
+                add("$cleanTitle $cleanArtist")
+                add(cleanTitle)
+                if (!album.isNullOrBlank()) add("$cleanTitle $cleanArtist $album")
             }
 
-            bestLyrics
-        } catch (_: Exception) {
-            null
+        val resultsById = LinkedHashMap<String, Pair<PaxsenixSearchResult, Double>>()
+        for (query in queries) {
+            val scored = scoreAndFilterResults(search(query), title, artist, durationMs, album)
+            for ((result, score) in scored) {
+                val existing = resultsById[result.id]
+                if (existing == null || score > existing.second) {
+                    resultsById[result.id] = result to score
+                }
+            }
         }
+        val scoredResults = resultsById.values.sortedByDescending { it.second }
+
+        var bestLyrics: String? = null
+        var bestQuality = 0
+        var bestScore = Double.NEGATIVE_INFINITY
+        val topScore = scoredResults.firstOrNull()?.second ?: 0.0
+
+        for ((result, score) in scoredResults.take(10)) {
+            if (topScore - score > 15.0 || (bestLyrics != null && score < bestScore)) break
+            val lyrics = fetchLyricsForTrack(result.id, title, artist) ?: continue
+            val quality = getQuality(lyrics)
+            if (bestLyrics == null || score > bestScore || (score == bestScore && quality > bestQuality)) {
+                bestQuality = quality
+                bestScore = score
+                bestLyrics = lyrics
+            }
+            if (bestQuality == 3 && bestScore == topScore) break
+        }
+
+        return bestLyrics
+    }
 
     private suspend fun search(query: String): List<PaxsenixSearchResult> =
         try {
@@ -80,12 +81,12 @@ class PaxsenixLyricsProvider(
         } catch (e: ClientRequestException) {
             if (e.response.status.value == 401) {
                 tokenManager.clearToken()
-                runCatching { searchWithToken(tokenManager.getToken(), query) }.getOrDefault(emptyList())
+                searchWithToken(tokenManager.getToken(), query)
             } else {
-                emptyList()
+                throw e
             }
-        } catch (_: Exception) {
-            emptyList()
+        } catch (error: Exception) {
+            throw error
         }
 
     private suspend fun searchWithToken(
@@ -93,7 +94,7 @@ class PaxsenixLyricsProvider(
         query: String,
     ): List<PaxsenixSearchResult> {
         val response =
-            httpClient.get("$APPLE_MUSIC_API_BASE/${GlobalYouTube.innerTube.locale.gl.lowercase()}/search") {
+            httpClient.prepareGet("$APPLE_MUSIC_API_BASE/${GlobalYouTube.innerTube.locale.gl.lowercase()}/search") {
                 parameter("term", query)
                 parameter("types", "songs")
                 parameter("limit", 25)
@@ -109,7 +110,7 @@ class PaxsenixLyricsProvider(
                 header("Accept", "application/json")
                 header("x-apple-renewal", "true")
             }
-        val responseBody = response.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES) ?: return emptyList()
+        val responseBody = response.readLyricsText(MAX_LYRICS_RESPONSE_BYTES) ?: return emptyList()
         val body = appleJson.decodeFromString<AppleMusicSearchResponse>(responseBody)
         val songs = body.results.songs?.data ?: return emptyList()
         return songs.mapNotNull { songData ->
@@ -132,10 +133,10 @@ class PaxsenixLyricsProvider(
     ): String? {
         val responseJson =
             httpClient
-                .get("https://lyrics.paxsenix.org/apple-music/lyrics") {
+                .prepareGet("https://lyrics.paxsenix.org/apple-music/lyrics") {
                     parameter("id", id)
                     header("User-Agent", "Metrolist")
-                }.bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES)
+                }.readLyricsText(MAX_LYRICS_RESPONSE_BYTES)
                 ?: return null
 
         return paxsenixLyricsJsonToMlx(responseJson, title, artist)
@@ -331,13 +332,13 @@ class PaxsenixLyricsProvider(
             mutex.withLock {
                 cachedToken?.let { return it }
                 val mainPage =
-                    httpClient.get("https://beta.music.apple.com").bodyAsTextLimited(MAX_LYRICS_RESPONSE_BYTES)
+                    httpClient.prepareGet("https://beta.music.apple.com").readLyricsText(MAX_LYRICS_RESPONSE_BYTES)
                         ?: error("Apple Music page is too large")
                 val indexJs =
                     Regex("""/assets/index~[^/]+\.js""").find(mainPage)?.value
                         ?: error("Could not find Apple Music index JS")
                 val js =
-                    httpClient.get("https://beta.music.apple.com$indexJs").bodyAsTextLimited(MAX_APPLE_SCRIPT_BYTES)
+                    httpClient.prepareGet("https://beta.music.apple.com$indexJs").readLyricsText(MAX_APPLE_SCRIPT_BYTES)
                         ?: error("Apple Music script is too large")
                 val token =
                     Regex("""eyJ[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+""").find(js)?.value

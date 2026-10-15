@@ -1,5 +1,7 @@
 package com.metrolist.android.playback
 
+import com.metrolist.innertubex.sabr.SabrFormatId
+import com.metrolist.innertubex.sabr.SabrVideoVariant
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -16,6 +18,33 @@ class MusicVideoPlaybackPolicyTest {
 
         assertEquals(original, originalAudioForVideo("video", "video", original))
         assertEquals(null, originalAudioForVideo("other-video", "video", original))
+    }
+
+    @Test
+    fun autoSabrQualityDropsOnStallAndClimbsWithHeadroom() {
+        val variants =
+            listOf(360 to 400_000, 480 to 800_000, 720 to 1_500_000, 1080 to 3_000_000).map { (height, bitrate) ->
+                SabrVideoVariant(SabrFormatId(height), height * 16 / 9, height, bitrate, "video/mp4", null)
+            }
+
+        fun next(
+            bandwidthBps: Long?,
+            stalled: Boolean = false,
+            allowUpswitch: Boolean = true,
+            currentHeight: Int = 480,
+        ) = nextAutoSabrVideoVariant(variants, currentHeight, 720, bandwidthBps, 128_000, stalled, allowUpswitch)?.height
+
+        assertEquals(360, next(50_000_000L, stalled = true))
+        assertEquals(360, next(50_000_000L, stalled = true, currentHeight = 720))
+        assertEquals(null, next(100_000L))
+        assertEquals(null, next(2_000_000L))
+        assertEquals(720, next(3_000_000L))
+        assertEquals(null, next(3_000_000L, allowUpswitch = false))
+        assertEquals(null, next(50_000_000L, currentHeight = 720))
+        assertEquals(null, next(50_000_000L, stalled = true, currentHeight = 360))
+        assertEquals(null, next(50_000_000L, currentHeight = 1440))
+        assertEquals(null, next(null))
+        assertEquals(360, next(null, stalled = true))
     }
 
     @Test

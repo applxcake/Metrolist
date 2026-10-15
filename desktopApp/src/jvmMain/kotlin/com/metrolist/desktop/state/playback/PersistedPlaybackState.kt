@@ -9,4 +9,5 @@ data class PersistedPlaybackState(
     val queue: MusicQueueSnapshot,
     val positionMs: Long = 0L,
     val repeatMode: RepeatMode = RepeatMode.OFF,
+    val revision: String? = null,
 )

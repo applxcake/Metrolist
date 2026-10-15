@@ -688,7 +688,6 @@ private fun FullscreenVideoControls(
                                                     AppLogger.warning("Main", "${e.error}: ${e.message}")
                                                 }
                                             }
-                                            // AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                         },
                                         onMoreClick = {
                                             onUserInteract()

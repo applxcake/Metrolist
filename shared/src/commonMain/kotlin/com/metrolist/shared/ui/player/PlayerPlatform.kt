@@ -47,7 +47,7 @@ interface PlayerPlatform {
     fun isTouchExplorationEnabled(): Boolean
 
     @Composable
-    fun artworkCrossfade(): PlayerArtworkCrossfade
+    fun artworkCrossfade(currentSongId: String?): PlayerArtworkCrossfade
 
     /** Returns an action that opens the cast dialog through [onShowCastDialog] once any required permission is granted. */
     @Composable
@@ -117,7 +117,10 @@ interface PlayerPlatform {
     )
 
     @Composable
-    fun DeviceConnectSheet(onDismiss: () -> Unit)
+    fun DeviceConnectSheet(
+        onDismiss: () -> Unit,
+        onNavigateToIntegrations: () -> Unit,
+    )
 
     @Composable
     fun ModalSheet(

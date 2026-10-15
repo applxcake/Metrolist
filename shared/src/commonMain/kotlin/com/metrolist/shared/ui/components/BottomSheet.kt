@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.theme.uiEnhanced
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -76,7 +75,6 @@ private class BottomSheetClipShape(
     private val progress: Float,
     private val cornerRadius: Float,
     private val collapsedHeaderHeightPx: Float,
-    private val uniformCorners: Boolean,
 ) : Shape {
     override fun createOutline(
         size: Size,
@@ -91,11 +89,7 @@ private class BottomSheetClipShape(
                 collapsedHeaderHeightPx + (size.height - collapsedHeaderHeightPx) * p
             }
         val rect = Rect(0f, 0f, size.width, visibleHeight.coerceIn(0f, size.height))
-        return if (cornerRadius > 0f && uniformCorners) {
-            // A uniform radius stays a native round-rect outline; top-only corners become a path clip,
-            // which re-rasterizes the full-screen sheet every frame on weak GPUs.
-            Outline.Rounded(RoundRect(rect, CornerRadius(cornerRadius)))
-        } else if (cornerRadius > 0f) {
+        return if (cornerRadius > 0f) {
             Outline.Rounded(
                 RoundRect(
                     rect = rect,
@@ -131,9 +125,9 @@ fun BottomSheet(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    val reduceVisualEffects = rememberReduceVisualEffects()
+
     // Per-draw alpha avoids a full-screen offscreen buffer per faded layer during the sheet animation.
-    val fadeStrategy = if (reduceVisualEffects) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
+    val fadeStrategy = CompositingStrategy.Auto
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val mandatoryGestureBottom by rememberUpdatedState(WindowInsets.mandatorySystemGestures.getBottom(density))
@@ -231,7 +225,6 @@ fun BottomSheet(
                                         uiEnhanced(1f, 1f - state.progress.coerceIn(0f, 1f))
                                 },
                             collapsedHeaderHeightPx = collapsedHeaderHeight.toPx(),
-                            uniformCorners = reduceVisualEffects,
                         )
                     clip = true
                 }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier),
@@ -429,11 +422,6 @@ class BottomSheetState(
         collapse(spring(stiffness = Spring.StiffnessMediumLow))
     }
 
-    suspend fun collapseAndWait() {
-        onAnchorChanged(COLLAPSED_ANCHOR)
-        animatable.animateTo(collapsedBound, spring(stiffness = Spring.StiffnessMediumLow))
-    }
-
     fun expandSoft() {
         expand(spring(stiffness = Spring.StiffnessMediumLow))
     }
@@ -447,11 +435,6 @@ class BottomSheetState(
                 completeDismissal()
             }
         }
-    }
-
-    suspend fun dismissAndWait() {
-        onAnchorChanged(DISMISSED_ANCHOR)
-        animatable.lowerBound?.let { animatable.animateTo(it) }
     }
 
     fun snapTo(value: Dp) {

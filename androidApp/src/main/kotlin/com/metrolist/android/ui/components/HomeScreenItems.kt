@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.constants.ThumbnailCornerRadius
+import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.browse
@@ -70,6 +71,8 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.displayThumbnailUrl
+import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
@@ -270,8 +273,9 @@ fun YtGridItem(
     item: YTItem,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    imageSize: Dp = 140.dp,
+    imageSize: Dp = currentGridThumbnailHeight(),
     imageShape: Shape? = null,
+    contentPadding: Dp = 0.dp,
     subtitleOverride: String? = null,
     fillWidth: Boolean = false,
     useInternalClip: Boolean = true,
@@ -300,58 +304,71 @@ fun YtGridItem(
                     } else {
                         Modifier
                     },
-                ).padding(4.dp),
+                ).padding(contentPadding),
     ) {
-        Box {
-            if (item.thumbnail.isAutoPlaylistIcon()) {
-                val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
-                AutoPlaylistThumbnail(
-                    iconIdentifier = item.thumbnail,
-                    modifier = base.shadow(8.dp, shape),
-                    shape = shape,
-                )
-            } else if (item.thumbnail != null) {
-                val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
-                val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
-
-                AsyncImage(
-                    url = item.thumbnail,
-                    contentDescription = null,
-                    modifier = imageModifier.shadow(8.dp, shape, clip = false),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-
-            if (item is SongItem && !Settings.shared.uiEnhancements) {
-                SongThumbnailPlayOverlay(
-                    isActive = isCurrent,
-                    isPlaying = isPlaying,
-                    shape = shape,
-                )
-            }
-            if (item is AlbumItem && onAlbumPlay != null) {
-                AlbumPlayButton(
-                    visible = !isCurrent,
-                    onClick = onAlbumPlay,
-                )
-            }
-
-            // Three-dot menu button overlay for SongItems
-            if (item is SongItem && onShowMenu != null) {
-                IconButton(
-                    onClick = { onShowMenu(item) },
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp)
-                            .size(28.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.Default.MoreVert,
-                        contentDescription = stringResource(Res.string.more_options),
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
+        // The artwork always sits in a square slot: a 16:9 video thumbnail is centered inside it, so its title lines
+        // up with the titles of the square song covers next to it.
+        Box(
+            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box {
+                if (item.thumbnail.isAutoPlaylistIcon()) {
+                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
+                    AutoPlaylistThumbnail(
+                        iconIdentifier = item.thumbnail,
+                        modifier = base.shadow(8.dp, shape),
+                        shape = shape,
                     )
+                } else if (item.thumbnail != null) {
+                    val aspectRatio = item.thumbnailAspectRatio
+                    val base =
+                        if (fillWidth) {
+                            Modifier.fillMaxWidth().aspectRatio(aspectRatio)
+                        } else {
+                            Modifier.width(imageSize).aspectRatio(aspectRatio)
+                        }
+                    val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
+
+                    AsyncImage(
+                        url = item.displayThumbnailUrl,
+                        contentDescription = null,
+                        modifier = imageModifier.shadow(8.dp, shape, clip = false),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+
+                if (item is SongItem && !Settings.shared.uiEnhancements) {
+                    SongThumbnailPlayOverlay(
+                        isActive = isCurrent,
+                        isPlaying = isPlaying,
+                        shape = shape,
+                    )
+                }
+                if (item is AlbumItem && onAlbumPlay != null) {
+                    AlbumPlayButton(
+                        visible = !isCurrent,
+                        onClick = onAlbumPlay,
+                    )
+                }
+
+                // Three-dot menu button overlay for SongItems
+                if (item is SongItem && onShowMenu != null) {
+                    IconButton(
+                        onClick = { onShowMenu(item) },
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                                .size(28.dp),
+                    ) {
+                        Icon(
+                            MetrolistIcons.Default.MoreVert,
+                            contentDescription = stringResource(Res.string.more_options),
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }

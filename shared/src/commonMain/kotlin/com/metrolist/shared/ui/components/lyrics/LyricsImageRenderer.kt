@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.ui.geometry.CornerRadius
@@ -94,9 +99,10 @@ internal fun renderLyricsImage(
     textMeasurer: TextMeasurer,
     logo: Painter,
     layoutDirection: LayoutDirection,
+    sizePx: Int = 2160,
 ): ImageBitmap {
-    val bitmap = ImageBitmap(2160, 2160)
-    val scale = 2160f / 340f
+    val bitmap = ImageBitmap(sizePx, sizePx)
+    val scale = sizePx / 340f
     val density = Density(scale, fontScale = 1f)
     val layout = lyricsImageLayout(style.contentScale)
     val contentScale = layout.contentScale
@@ -129,7 +135,7 @@ internal fun renderLyricsImage(
         )
     val fit = fitLyricsImageText(lyricsHeight, style.textScale) { measureLyrics(it).size.height.toFloat() }
     val lyricsLayout = measureLyrics(fit.fontSize)
-    CanvasDrawScope().draw(density, layoutDirection, Canvas(bitmap), Size(2160f, 2160f)) {
+    CanvasDrawScope().draw(density, layoutDirection, Canvas(bitmap), Size(sizePx.toFloat(), sizePx.toFloat())) {
         val path = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(20 * scale))) }
         clipPath(path) {
             drawRect(style.backgroundColor)

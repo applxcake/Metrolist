@@ -223,7 +223,7 @@ object LibraryContentState {
                         UserPlaylist(
                             id = playlist.browseId?.let { if (it.startsWith("VL")) it else "VL$it" } ?: playlist.id,
                             name = playlist.name,
-                            thumbnailUrl = playlist.thumbnailUrl,
+                            thumbnailUrl = playlist.customThumbnailUrl ?: playlist.thumbnailUrl,
                             songCount = playlist.remoteSongCount,
                             isAutoPlaylist = playlist.remoteSongCount == null,
                         )

@@ -264,7 +264,6 @@ kotlin {
                 implementation(libs.sharesheet)
                 implementation(libs.windowstaskbar)
                 implementation(libs.mediacontrols)
-                implementation(libs.notifications)
             }
         }
 
@@ -368,6 +367,8 @@ tasks.withType<JavaExec>().configureEach {
     // Limit glibc malloc arenas to reduce memory fragmentation from multi-threaded Skia/GStreamer allocations
     environment("MALLOC_ARENA_MAX", "4")
     if (platform == "linux") {
+        // Match packaged Linux startup while tracking explicit user overrides.
+        environment("WEBKIT_DMABUF_RENDERER_FORCE_SHM", providers.environmentVariable("WEBKIT_DMABUF_RENDERER_FORCE_SHM").orElse("1").get())
         // Keep large freed native allocations from becoming retained malloc-arena pages.
         environment("MALLOC_MMAP_THRESHOLD_", providers.environmentVariable("MALLOC_MMAP_THRESHOLD_").orElse("131072").get())
         // Gradle daemons can outlive the terminal or graphical session that created them.
@@ -421,10 +422,6 @@ tasks.withType<JavaExec>().configureEach {
             "SKIKO_WAYLAND",
             providers.environmentVariable("SKIKO_WAYLAND").orNull ?: "1",
         )
-
-        // WebView fix for black screen / GBM buffer errors on Linux (WebKitGTK)
-        environment("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
-        environment("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
 
         fun detectXAuthority(): String? {
             val runtimeDirectory = System.getenv("XDG_RUNTIME_DIR")?.let(::File)
@@ -578,6 +575,12 @@ tasks.withType<JavaExec>().configureEach {
         jvmArgs("--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
 
+        // Use Metal rendering by default on macOS, but allow user override (e.g. OPENGL, SOFTWARE)
+        environment(
+            "SKIKO_RENDER_API",
+            providers.environmentVariable("SKIKO_RENDER_API").orNull ?: "METAL",
+        )
+
         val brewPath = if (System.getProperty("os.arch").lowercase().contains("aarch64")) "/opt/homebrew/lib" else "/usr/local/lib"
         val existing = System.getenv("DYLD_FALLBACK_LIBRARY_PATH") ?: ""
         environment("DYLD_FALLBACK_LIBRARY_PATH", if (existing.isEmpty()) brewPath else "$existing:$brewPath")
@@ -587,7 +590,8 @@ tasks.withType<JavaExec>().configureEach {
 val sentryDebugMetaProperties = layout.buildDirectory.file("generated/sentry/sentry-debug-meta.properties")
 val sentrySourceRevision =
     providers
-        .environmentVariable("GITHUB_SHA")
+        .gradleProperty("metrolist.sourceRevision")
+        .orElse(providers.environmentVariable("GITHUB_SHA"))
         .map(String::trim)
         .filter { it.matches(Regex("[0-9a-fA-F]{40}")) }
         .orElse("local")

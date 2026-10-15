@@ -5,11 +5,18 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.RoomRawQuery
 import androidx.room.Transaction
+import com.metrolist.shared.db.HistoryArtistCredit
+import com.metrolist.shared.db.HistoryBucket
+import com.metrolist.shared.db.HistoryStatGroup
+import com.metrolist.shared.db.HistoryTotals
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.EventWithSong
 import com.metrolist.shared.db.entities.HistoryProvenance
 import com.metrolist.shared.db.entities.HistorySnapshot
+import com.metrolist.shared.db.entities.HistoryStatExclusion
 import com.metrolist.shared.db.entities.RecognitionHistory
 import com.metrolist.shared.db.entities.SearchHistory
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +24,26 @@ import kotlinx.datetime.LocalDateTime
 
 @Dao
 interface HistoryDao {
+    @Query("DELETE FROM history_stat_exclusion")
+    suspend fun clearHistoryStatExclusions()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHistoryStatExclusions(entries: List<HistoryStatExclusion>)
+
+    @RawQuery
+    suspend fun historyStatGroups(query: RoomRawQuery): List<HistoryStatGroup>
+
+    @RawQuery
+    suspend fun historyStatsTotals(query: RoomRawQuery): HistoryTotals
+
+    @RawQuery
+    suspend fun historyStatBuckets(query: RoomRawQuery): List<HistoryBucket>
+
+    @Query(
+        "SELECT m.songId, a.name, a.thumbnailUrl FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId IN (:songIds) ORDER BY m.songId, m.position",
+    )
+    suspend fun historyArtistCredits(songIds: List<String>): List<HistoryArtistCredit>
+
     // ==================== EVENT & HISTORY QUERIES ====================
 
     @Transaction
@@ -121,6 +148,20 @@ interface HistoryDao {
         "SELECT e.*, s.title AS title, s.albumName AS album, s.duration AS duration, s.thumbnailUrl AS thumbnailUrl, (SELECT GROUP_CONCAT(a.name, ', ') FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position) AS artists, h.eventId AS snapshotEventId, h.title AS snapshotTitle, h.artists AS snapshotArtists, h.album AS snapshotAlbum, h.duration AS snapshotDuration, h.thumbnailUrl AS snapshotThumbnailUrl, h.remoteFeedbackToken AS snapshotToken, h.artistNamesJson AS snapshotArtistNamesJson, h.albumId AS snapshotAlbumId, s.albumId AS catalogAlbumId FROM event e JOIN song s ON s.id = e.songId LEFT JOIN history_snapshot h ON h.eventId = e.id ORDER BY e.timestamp DESC, e.id DESC",
     )
     suspend fun historyRows(): List<HistoryRow>
+
+    @Query(
+        "SELECT e.*, s.title AS title, s.albumName AS album, s.duration AS duration, s.thumbnailUrl AS thumbnailUrl, (SELECT GROUP_CONCAT(a.name, ', ') FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position) AS artists, h.eventId AS snapshotEventId, h.title AS snapshotTitle, h.artists AS snapshotArtists, h.album AS snapshotAlbum, h.duration AS snapshotDuration, h.thumbnailUrl AS snapshotThumbnailUrl, h.remoteFeedbackToken AS snapshotToken, h.artistNamesJson AS snapshotArtistNamesJson, h.albumId AS snapshotAlbumId, s.albumId AS catalogAlbumId FROM (SELECT * FROM event WHERE (:since IS NULL OR timestamp >= :since) AND (:until IS NULL OR timestamp <= :until) AND (:before IS NULL OR timestamp < :before OR (timestamp = :before AND id < :beforeId)) ORDER BY timestamp DESC, id DESC LIMIT :limit) e JOIN song s ON s.id = e.songId LEFT JOIN history_snapshot h ON h.eventId = e.id ORDER BY e.timestamp DESC, e.id DESC",
+    )
+    suspend fun historyRowsPage(
+        since: LocalDateTime?,
+        until: LocalDateTime?,
+        before: LocalDateTime?,
+        beforeId: Long,
+        limit: Int,
+    ): List<HistoryRow>
+
+    @Query("DELETE FROM event WHERE id IN (:ids)")
+    suspend fun deleteHistoryIds(ids: List<Long>)
 
     @Query("SELECT songId FROM event WHERE id = :id")
     suspend fun historySongId(id: Long): String?

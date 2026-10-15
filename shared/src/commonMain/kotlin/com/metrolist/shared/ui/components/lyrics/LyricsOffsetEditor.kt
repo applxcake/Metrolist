@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.lyrics_offset
+import com.metrolist.shared.generated.resources.lyrics_offset_decrease
+import com.metrolist.shared.generated.resources.lyrics_offset_increase
+import com.metrolist.shared.generated.resources.milliseconds_unit
 import com.metrolist.shared.generated.resources.reset
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,7 +89,7 @@ fun LyricsOffsetEditor(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = { adjustOffset(-50) }) {
-                Text("−50 ms")
+                Text(stringResource(Res.string.lyrics_offset_decrease, 50))
             }
             OutlinedTextField(
                 value = input,
@@ -94,7 +102,7 @@ fun LyricsOffsetEditor(
                 modifier = Modifier.weight(1f),
                 singleLine = true,
                 isError = input.toIntOrNull() == null,
-                suffix = { Text("ms") },
+                suffix = { Text(stringResource(Res.string.milliseconds_unit)) },
                 textStyle = MaterialTheme.typography.titleLarge.copy(color = contentColor, textAlign = TextAlign.End),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 colors =
@@ -108,7 +116,7 @@ fun LyricsOffsetEditor(
                     ),
             )
             TextButton(onClick = { adjustOffset(50) }) {
-                Text("+50 ms")
+                Text(stringResource(Res.string.lyrics_offset_increase, 50))
             }
         }
     }

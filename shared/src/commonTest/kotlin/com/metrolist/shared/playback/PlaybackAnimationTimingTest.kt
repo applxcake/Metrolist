@@ -1,9 +1,11 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.ui.components.lyrics.advanceSmoothPlaybackPosition
+import com.metrolist.shared.ui.components.lyrics.correctSmoothEstimate
 import com.metrolist.shared.ui.components.playbackAnimationDelayMillis
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PlaybackAnimationTimingTest {
     @Test
@@ -19,6 +21,16 @@ class PlaybackAnimationTimingTest {
     fun smoothPlaybackPositionUsesSpeedAndStaysBounded() {
         assertEquals(1250.0, advanceSmoothPlaybackPosition(1000.0, 100L, 2.5f, 5000L))
         assertEquals(5000.0, advanceSmoothPlaybackPosition(4990.0, 100L, 1f, 5000L))
-        assertEquals(1100.0, advanceSmoothPlaybackPosition(1000.0, 1000L, 1f, 5000L))
+        assertEquals(1500.0, advanceSmoothPlaybackPosition(1000.0, 1000L, 1f, 5000L))
+    }
+
+    @Test
+    fun smoothEstimateSnapsOnPersistentDrift() {
+        assertEquals(1200.0, correctSmoothEstimate(1000.0, 1200L, 5000L))
+        assertEquals(1000.0, correctSmoothEstimate(1200.0, 1000L, 5000L))
+        val partial = correctSmoothEstimate(1000.0, 1100L, 5000L)
+        assertTrue(partial > 1000.0 && partial < 1100.0)
+        assertEquals(0.0, correctSmoothEstimate(-50.0, -100L, 5000L))
+        assertEquals(5000.0, correctSmoothEstimate(4900.0, 6000L, 5000L))
     }
 }

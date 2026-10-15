@@ -9,10 +9,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 /** Whether the platform can apply a render-effect blur (Android needs API 31). */
 internal expect val renderEffectBlurSupported: Boolean
 
-fun supportsNativeBlur(
-    reduceVisualEffects: Boolean = false,
-    allowReducedQuality: Boolean = false,
-): Boolean = (!reduceVisualEffects || allowReducedQuality) && renderEffectBlurSupported
+fun supportsNativeBlur(): Boolean = renderEffectBlurSupported
 
 fun Modifier.nativeBlurCompat(
     radiusPx: Float,

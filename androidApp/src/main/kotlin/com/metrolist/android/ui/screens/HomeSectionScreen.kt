@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -53,6 +52,9 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.shared.constants.GridRowSpacing
+import com.metrolist.shared.constants.GridTileSpacing
+import com.metrolist.shared.constants.currentGridCells
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.auto_playlist
 import com.metrolist.shared.generated.resources.back
@@ -137,7 +139,7 @@ fun HomeSectionScreen(
         },
     ) { paddingValues ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 140.dp),
+            columns = currentGridCells(),
             modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
             contentPadding =
                 PaddingValues(
@@ -146,8 +148,8 @@ fun HomeSectionScreen(
                     end = 16.dp,
                     bottom = miniPlayerInset + 16.dp,
                 ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
+            verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
         ) {
             if (showSongActions) {
                 item(span = { GridItemSpan(maxLineSpan) }) {

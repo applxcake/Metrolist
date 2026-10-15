@@ -2,8 +2,6 @@ package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -33,6 +31,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
 import androidx.compose.material3.ShortNavigationBar
@@ -54,6 +53,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -70,7 +70,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.drag_to_reorder_x
 import com.metrolist.shared.generated.resources.expand_sidebar
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -279,6 +278,10 @@ fun <T> AdaptiveNavigationScaffold(
     content: @Composable () -> Unit,
 ) {
     val visibleItems = if (isEditing) items else items.filter { it.visible }
+    // Custom navigation layouts must provide the same content color as a Material surface.
+    val themedContent: @Composable () -> Unit = {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
+    }
 
     val navigationItems: @Composable () -> Unit = {
         visibleItems.forEach { item ->
@@ -339,7 +342,7 @@ fun <T> AdaptiveNavigationScaffold(
             onToggleVisibility = onToggleVisibility,
             navigationSuiteType = navigationSuiteType,
             modifier = modifier,
-            content = content,
+            content = themedContent,
         )
     } else if (navigationSuiteType.isShortNavigationBar) {
         SlimNavigationBar(
@@ -351,7 +354,7 @@ fun <T> AdaptiveNavigationScaffold(
             itemModifier = itemModifier,
             navigationSuiteType = navigationSuiteType,
             modifier = modifier,
-            content = content,
+            content = themedContent,
         )
     } else {
         NavigationSuiteScaffold(
@@ -363,7 +366,7 @@ fun <T> AdaptiveNavigationScaffold(
             containerColor = containerColor,
             navigationItemVerticalArrangement = navigationItemVerticalArrangement,
             primaryActionContent = { navigationHeader(navigationSuiteType) },
-            content = content,
+            content = themedContent,
         )
     }
 }
@@ -536,28 +539,19 @@ private fun <T> SlimNavigationBar(
         ) {
             content()
         }
-        // Resizing the bar relayouts the whole page every frame; low-end devices snap instead.
-        val reduceVisualEffects = rememberReduceVisualEffects()
+
         AnimatedVisibility(
             visible = navigationVisible,
             enter =
-                if (reduceVisualEffects) {
-                    EnterTransition.None
-                } else {
-                    expandVertically(
-                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
-                        expandFrom = Alignment.Bottom,
-                    )
-                },
+                expandVertically(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                    expandFrom = Alignment.Bottom,
+                ),
             exit =
-                if (reduceVisualEffects) {
-                    ExitTransition.None
-                } else {
-                    shrinkVertically(
-                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
-                        shrinkTowards = Alignment.Bottom,
-                    )
-                },
+                shrinkVertically(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                    shrinkTowards = Alignment.Bottom,
+                ),
         ) {
             SlimNavigationBarContent(
                 items = items,

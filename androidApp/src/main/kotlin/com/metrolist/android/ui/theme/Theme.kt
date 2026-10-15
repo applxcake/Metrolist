@@ -11,8 +11,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -20,6 +18,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
@@ -55,8 +54,9 @@ fun MetrolistTheme(
     // Select the appropriate color scheme generation method
     val baseColorScheme =
         if (useSystemDynamicColor) {
-            // Use standard Material 3 dynamic color functions for system wallpaper colors
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            // Exact system roles on Android 14+; re-read when the wallpaper palette changes the configuration.
+            val configuration = LocalConfiguration.current
+            remember(context, configuration, darkTheme) { systemDynamicColorScheme(context, darkTheme) }
         } else {
             val generateScheme = {
                 dynamicColorScheme(

@@ -40,10 +40,6 @@ sealed class DiscordAuthException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause) {
-    class UserCancelled(
-        message: String = "User cancelled authorization",
-    ) : DiscordAuthException(message)
-
     class NetworkFailure(
         cause: Throwable,
     ) : DiscordAuthException("Network failure: ${cause.message}", cause)
@@ -53,10 +49,6 @@ sealed class DiscordAuthException(
     ) : DiscordAuthException(message)
 
     class StateMismatch : DiscordAuthException("OAuth state mismatch")
-
-    class NoBrowser(
-        message: String = "No browser available",
-    ) : DiscordAuthException(message)
 }
 
 class DiscordAuth(

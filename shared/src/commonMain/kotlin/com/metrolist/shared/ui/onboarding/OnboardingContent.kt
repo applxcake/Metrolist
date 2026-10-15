@@ -89,7 +89,6 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import org.jetbrains.compose.resources.stringResource
 
 enum class OnboardingPage {
@@ -343,18 +342,15 @@ private fun WelcomeBackdrop(
     paused: Boolean,
     onFinished: () -> Unit,
 ) {
-    val reduceVisualEffects = rememberReduceVisualEffects()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val motionEnabled = !paused && !reduceVisualEffects && lifecycleState == Lifecycle.State.RESUMED
+    val motionEnabled = !paused && lifecycleState == Lifecycle.State.RESUMED
     val motion = remember { Animatable(0f) }
     val morph = remember { Morph(MaterialShapes.Cookie7Sided, MaterialShapes.Cookie9Sided) }
     val path = remember { Path() }
     val outline = MaterialTheme.colorScheme.outlineVariant
     val accent = MaterialTheme.colorScheme.primary
     LaunchedEffect(motionEnabled, paused) {
-        if (!paused && reduceVisualEffects) {
-            onFinished()
-        } else if (motionEnabled) {
+        if (motionEnabled) {
             // Resume from the retained position without shrinking the next loop's range.
             motion.animateTo(0f, tween((9000 * motion.value).toInt(), easing = FastOutSlowInEasing))
             motion.animateTo(1f, repeatable(2, tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse))

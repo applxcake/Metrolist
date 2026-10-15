@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
+import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.PodcastState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
@@ -29,6 +30,8 @@ fun PodcastScreen(colorScheme: ColorScheme) {
             isSaving = false,
             error = PodcastState.error,
             onBackClick = null,
+            detailsInDialog = true,
+            onChannelClick = { ArtistState.fetchArtistData(it) },
             onRetry = { PodcastState.selectedPodcastId?.let(PodcastState::fetch) },
             onPlay = { songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } },
             onToggleSaved = PodcastState::togglePodcastSaved,

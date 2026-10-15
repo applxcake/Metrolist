@@ -14,7 +14,6 @@
     </plurals>
     <string name="history">Zgodovina poslušanja</string>
     <string name="mood_and_genres">Razpoloženja in žanri</string>
-    <string name="home_footer_greeting">pozdrav od ekipe Metrolist :3</string>
     <string name="account">Račun</string>
     <string name="quick_picks">Hitri izbori</string>
     <string name="forgotten_favorites">Pozabljene priljubljene</string>
@@ -221,9 +220,6 @@
     <string name="youtube_playlists">Youtube seznami predvajanja</string>
     <string name="podcasts">Podkasti</string>
     <string name="download_location">Lokacija prenosov</string>
-    <string name="animated_cover_cache">Predpomnilnik animiranih naslovnic</string>
-    <string name="max_animated_cover_cache_size">Največja velikost predpomnilnika za animirane naslovnice</string>
-    <string name="clear_animated_cover_cache">Počisti predpomnilnik animiranih naslovnic</string>
     <string name="animated_cover_resolution">Kvaliteta animiranih naslovnic</string>
     <string name="animated_cover_resolution_low">Nizka (360p)</string>
     <string name="animated_cover_resolution_medium">Srednja (720p)</string>
@@ -274,15 +270,11 @@
     <string name="open_website">Odpri spletno stran</string>
     <string name="open_github_profile">Odpri GitHub profil</string>
     <string name="sponsor_developer">Sponzoriraj razvijalca</string>
-    <string name="credits_view_repo">Ogled Repozitorija</string>
     <string name="credits_license_name">Licenca</string>
     <string name="credits_license_desc">Metrolist je licenciran pod licenco GPL-3.0.</string>
     <string name="yeah">Veš da!</string>
     <string name="credits_collaborators_section">Prispevali k projektu</string>
-    <string name="community_and_info">Skupnost in informacije</string>
     <string name="devmode_already_active" translatable="true">Način za razvijalce (devmode) je že aktiviran</string>
-    <string name="about_tab_team">Ekipa (Team)</string>
-    <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Omogoči Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslušajte Metrolist</string>
     <string name="discord_login_description">Povežite svoj Discord račun</string>
@@ -354,7 +346,6 @@
     <string name="connected_devices">Povezane naprave</string>
     <string name="available_devices">Razpoložljive naprave</string>
     <string name="no_device_connected">Nobena naprava ni povezana</string>
-    <string name="no_device_available">Ni razpoložljivih naprav</string>
     <string name="no_device_found">Ni najdenih naprav</string>
     <string name="no_compatible_devices">Ni najdene naprave, združljive z Google Cast, FCast, DLNA ali Metrolist.</string>
     <string name="show_player_cast_button">Prikaži gumb za predvajanje na napravi</string>
@@ -378,4 +369,36 @@
     <string name="collection_sort_most_played">Največkrat predvajano</string>
     <string name="library_grid_columns">Stolpci mreže knjižnice</string>
     <string name="artist_play_all">Predvajaj vse</string>
+    <string name="subscribed_to_artist">Naročili ste se na %1$s</string>
+    <string name="subscribe">Naroči se</string>
+    <string name="unsubscribe">Prekliči naročnino</string>
+    <string name="menu_controls">Kontrolniki</string>
+    <string name="add_to_favorites">Dodaj med priljubljene</string>
+    <string name="remove_from_favorites">Odstrani iz priljubljenih</string>
+    <string name="error_occurred">Prišlo je do napake</string>
+    <string name="mini_player_subscribe_artist">Naroči se na izvajalca</string>
+    <string name="mini_player_unsubscribe_artist">Prekliči naročnino na izvajalca</string>
+    <string name="animated_artwork_cache">Predpomnilnik animiranih slik</string>
+    <string name="max_animated_artwork_cache_size">Največja velikost predpomnilnika animiranih slik</string>
+    <string name="clear_animated_artwork_cache">Počisti predpomnilnik animiranih slik</string>
+    <string name="clear_animated_artwork_cache_dialog">Izbrisati vse animirane naslovnice in videoposnetke Canvas iz predpomnilnika? Ob povezavi z internetom jih bo treba znova naložiti.</string>
+    <string name="now_playing">Igra zdaj</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Obdelanih %1$d od %2$d skladb</string>
+    <string name="playlist_add_stopped">Dodanih ali že prisotnih: %1$d skladb; dodajanje %2$d skladb še ni potrjeno. Uspešno dodane skladbe so bile ohranjene.</string>
+    <string name="playlist_add_uncertain">Zadnja zahteva je morda uspela. Pred ponovnim poskusom preverite seznam predvajanja.</string>
+    <string name="upload_sign_in_required">Pred nalaganjem skladb se prijavite v YouTube Music.</string>
+    <string name="upload_unsupported_type">Nepodprta vrsta datoteke. Uporabite mp3, m4a, wma, flac ali ogg.</string>
+    <string name="upload_empty_file">Izbrana datoteka je prazna ali njena velikost ni na voljo.</string>
+    <string name="upload_too_large">Datoteke za nalaganje v YouTube Music morajo biti manjše od 300 MB.</string>
+    <string name="upload_http_error">Nalaganje ni uspelo (%1$d).</string>
 </resources>

@@ -1,0 +1,476 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.shared.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
+
+/** Icon colour that stays readable on top of the filled classic player buttons. */
+fun vintageOnButtonColor(buttonColor: Color): Color = if (buttonColor.luminance() > 0.5f) Color.Black else Color.White
+
+data class VintageClassicControlsText(
+    val repeat: String,
+    val previous: String,
+    val play: String,
+    val pause: String,
+    val next: String,
+    val like: String,
+    val unlike: String,
+)
+
+/**
+ * Classic Metrolist player controls: repeat, previous, a 72dp play/pause button that morphs between a
+ * circle (paused) and a rounded square (playing), next and like.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun VintageClassicControls(
+    text: VintageClassicControlsText,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    repeatMode: Int,
+    isLiked: Boolean,
+    onToggleRepeat: () -> Unit,
+    onSkipPrevious: (() -> Unit)?,
+    onTogglePlay: () -> Unit,
+    onSkipNext: (() -> Unit)?,
+    onToggleLike: () -> Unit,
+    contentColor: Color,
+    buttonColor: Color,
+    onButtonColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val playPauseRoundness by animateDpAsState(
+        targetValue = if (isPlaying) 24.dp else 36.dp,
+        animationSpec = tween(durationMillis = 90, easing = LinearEasing),
+        label = "playPauseRoundness",
+    )
+    val iconColors =
+        IconButtonDefaults.iconButtonColors(
+            contentColor = contentColor,
+            disabledContentColor = contentColor.copy(alpha = 0.38f),
+        )
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            IconButton(
+                onClick = onToggleRepeat,
+                colors = iconColors,
+                modifier = Modifier.size(48.dp).alpha(if (repeatMode == 0) 0.5f else 1f),
+            ) {
+                Icon(
+                    imageVector = if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                    contentDescription = text.repeat,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            IconButton(
+                onClick = { onSkipPrevious?.invoke() },
+                enabled = onSkipPrevious != null,
+                colors = iconColors,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Rounded.SkipPrevious,
+                    contentDescription = text.previous,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        val playPauseDescription = if (isPlaying) text.pause else text.play
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(playPauseRoundness))
+                    .background(buttonColor)
+                    .semantics { contentDescription = playPauseDescription }
+                    .clickable(enabled = !isLoading, role = Role.Button, onClick = onTogglePlay),
+        ) {
+            if (isLoading) {
+                val loadingText = stringResource(Res.string.loading)
+                LoadingIndicator(
+                    modifier = Modifier.size(36.dp).semantics { contentDescription = loadingText },
+                    color = onButtonColor,
+                )
+            } else {
+                Icon(
+                    imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = onButtonColor,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            IconButton(
+                onClick = { onSkipNext?.invoke() },
+                enabled = onSkipNext != null,
+                colors = iconColors,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Rounded.SkipNext,
+                    contentDescription = text.next,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            IconButton(
+                onClick = onToggleLike,
+                colors =
+                    IconButtonDefaults.iconButtonColors(
+                        contentColor = if (isLiked) MaterialTheme.colorScheme.error else contentColor,
+                    ),
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = if (isLiked) MetrolistIcons.Rounded.Favorite else MetrolistIcons.Rounded.FavoriteBorder,
+                    contentDescription = if (isLiked) text.unlike else text.like,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The two 40dp round buttons next to the title in the classic player. They show share and more while the
+ * artwork is visible, and fullscreen and lyrics options while lyrics are open.
+ */
+@Composable
+fun VintageClassicActionButtons(
+    isLyricsVisible: Boolean,
+    isLyricsExpanded: Boolean,
+    shareDescription: String,
+    expandDescription: String,
+    collapseDescription: String,
+    moreDescription: String,
+    moreLyricsDescription: String,
+    onToggleLyricsExpanded: () -> Unit,
+    onShowLyricsMenu: () -> Unit,
+    onShareClick: () -> Unit,
+    onShowPlayerMenu: () -> Unit,
+    buttonColor: Color,
+    onButtonColor: Color,
+    modifier: Modifier = Modifier,
+    showExpandButton: Boolean = true,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier,
+    ) {
+        AnimatedContent(targetState = isLyricsVisible, label = "VintageFirstAction") { showLyrics ->
+            if (showLyrics) {
+                // Landscape has no expanded-lyrics mode, so it hides the fullscreen toggle.
+                if (showExpandButton) {
+                    VintageCircleButton(
+                        icon = if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
+                        description = if (isLyricsExpanded) collapseDescription else expandDescription,
+                        onClick = onToggleLyricsExpanded,
+                        buttonColor = buttonColor,
+                        onButtonColor = onButtonColor,
+                    )
+                }
+            } else {
+                VintageCircleButton(
+                    icon = MetrolistIcons.Default.Share,
+                    description = shareDescription,
+                    onClick = onShareClick,
+                    buttonColor = buttonColor,
+                    onButtonColor = onButtonColor,
+                )
+            }
+        }
+
+        AnimatedContent(targetState = isLyricsVisible, label = "VintageSecondAction") { showLyrics ->
+            VintageCircleButton(
+                icon = MetrolistIcons.Default.MoreHoriz,
+                description = if (showLyrics) moreLyricsDescription else moreDescription,
+                onClick = if (showLyrics) onShowLyricsMenu else onShowPlayerMenu,
+                buttonColor = buttonColor,
+                onButtonColor = onButtonColor,
+            )
+        }
+    }
+}
+
+@Composable
+private fun VintageCircleButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    buttonColor: Color,
+    onButtonColor: Color,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(buttonColor)
+                .semantics { contentDescription = description }
+                .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = onButtonColor,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/**
+ * The classic queue row shown under the player: Queue, Sleep timer (or the remaining time) and Lyrics, each
+ * an icon followed by a label.
+ */
+@Composable
+fun VintageClassicBottomBar(
+    queueText: String,
+    sleepTimerText: String,
+    lyricsText: String,
+    sleepTimerRemaining: String?,
+    isSleepTimerEnabled: Boolean,
+    onQueueClick: () -> Unit,
+    onSleepTimerClick: () -> Unit,
+    onLyricsClick: () -> Unit,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 30.dp,
+) {
+    val colors =
+        ButtonDefaults.textButtonColors(
+            contentColor = contentColor,
+            disabledContentColor = contentColor.copy(alpha = 0.38f),
+        )
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding, vertical = 12.dp),
+    ) {
+        VintageBottomBarButton(
+            icon = MetrolistIcons.AutoMirrored.Filled.QueueMusic,
+            onClick = onQueueClick,
+            colors = colors,
+            modifier = Modifier.weight(1f),
+        ) {
+            VintageBottomBarLabel(queueText)
+        }
+
+        VintageBottomBarButton(
+            icon = MetrolistIcons.Default.Bedtime,
+            onClick = onSleepTimerClick,
+            colors = colors,
+            modifier = Modifier.weight(1.4f),
+        ) {
+            AnimatedContent(targetState = isSleepTimerEnabled, label = "sleepTimer") { enabled ->
+                VintageBottomBarLabel(if (enabled && sleepTimerRemaining != null) sleepTimerRemaining else sleepTimerText)
+            }
+        }
+
+        VintageBottomBarButton(
+            icon = MetrolistIcons.Default.Lyrics,
+            onClick = onLyricsClick,
+            colors = colors,
+            modifier = Modifier.weight(1f),
+        ) {
+            VintageBottomBarLabel(lyricsText)
+        }
+    }
+}
+
+@Composable
+private fun VintageBottomBarButton(
+    icon: ImageVector,
+    onClick: () -> Unit,
+    colors: ButtonColors,
+    modifier: Modifier,
+    label: @Composable () -> Unit,
+) {
+    TextButton(onClick = onClick, colors = colors, modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            label()
+        }
+    }
+}
+
+@Composable
+private fun VintageBottomBarLabel(text: String) {
+    Text(
+        text = text,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.basicMarquee(),
+    )
+}
+
+/**
+ * Compact pill-style audio/video switch used only by the Vintage player.
+ *
+ * Colours follow the Vintage playback controls: [contentColor] (the same `textBackgroundColor` passed to the
+ * previous/next buttons) tints the icons and the track, and the selected segment is filled with it exactly like
+ * the classic play/pause button, with the icon drawn in [vintageOnButtonColor].
+ */
+@Suppress("UNUSED_PARAMETER")
+@Composable
+fun VintageAudioVideoModeSwitcher(
+    songDescription: String,
+    videoDescription: String,
+    isVideoActive: Boolean,
+    isResolving: Boolean,
+    contentColor: Color,
+    onSongClick: () -> Unit,
+    onVideoClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val capsuleShape = RoundedCornerShape(50)
+    val trackColor = contentColor.copy(alpha = 0.14f)
+    val selectedColor = contentColor
+    val selectedIconColor = vintageOnButtonColor(contentColor)
+    // Same proportions as the YouTube Music audio/video toggle (~96x36dp pill, 44x32dp segments).
+    Row(
+        modifier =
+            modifier
+                .width(96.dp)
+                .height(36.dp)
+                .clip(capsuleShape)
+                .background(trackColor)
+                .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        VintageAudioVideoModeItem(
+            selected = !isVideoActive,
+            enabled = !isResolving,
+            description = songDescription,
+            icon = if (isVideoActive) MetrolistIcons.Outlined.Headphones else MetrolistIcons.Filled.Headphones,
+            showProgress = isResolving && isVideoActive,
+            contentColor = contentColor,
+            selectedContentColor = selectedIconColor,
+            selectedColor = selectedColor,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            onClick = onSongClick,
+        )
+        VintageAudioVideoModeItem(
+            selected = isVideoActive,
+            enabled = !isResolving,
+            description = videoDescription,
+            icon = if (isVideoActive) MetrolistIcons.Filled.SmartDisplay else MetrolistIcons.Outlined.SmartDisplay,
+            showProgress = isResolving && !isVideoActive,
+            contentColor = contentColor,
+            selectedContentColor = selectedIconColor,
+            selectedColor = selectedColor,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            onClick = onVideoClick,
+        )
+    }
+}
+
+@Composable
+private fun VintageAudioVideoModeItem(
+    selected: Boolean,
+    enabled: Boolean,
+    description: String,
+    icon: ImageVector,
+    showProgress: Boolean,
+    contentColor: Color,
+    selectedContentColor: Color,
+    selectedColor: Color,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(50)
+    val iconTint = if (selected) selectedContentColor else contentColor
+    Box(
+        modifier =
+            modifier
+                .clip(shape)
+                .background(if (selected) selectedColor else Color.Transparent)
+                .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (showProgress) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = iconTint)
+        } else {
+            Icon(imageVector = icon, contentDescription = description, tint = iconTint, modifier = Modifier.size(20.dp))
+        }
+    }
+}

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.desktop.utils.readLogTail
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_logs
 import com.metrolist.shared.generated.resources.close
@@ -46,7 +47,10 @@ import com.metrolist.shared.generated.resources.failed_to_load_logs
 import com.metrolist.shared.generated.resources.logs_exported_to
 import com.metrolist.shared.generated.resources.no_logs_available
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -60,16 +64,20 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
     LaunchedEffect(Unit) {
         logContent =
             try {
-                val logFiles = AppLogger.getLogFiles()
-                if (logFiles.isEmpty()) {
-                    ""
-                } else {
-                    logFiles
-                        .take(3)
-                        .joinToString("\n\n---\n\n") { file ->
-                            "--- ${file.name} ---\n${file.readText().takeLast(10000)}"
-                        }
+                withContext(Dispatchers.IO) {
+                    val logFiles = AppLogger.getLogFiles()
+                    if (logFiles.isEmpty()) {
+                        ""
+                    } else {
+                        logFiles
+                            .take(3)
+                            .joinToString("\n\n---\n\n") { file ->
+                                "--- ${file.name} ---\n${readLogTail(file)}"
+                            }
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 getString(Res.string.failed_to_load_logs, e.message ?: "")
             }
@@ -147,7 +155,7 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
                                     )
                             val zipFile = java.io.File(logDir, "metrolist-logs-$timestamp.zip")
 
-                            val success = AppLogger.exportLogs(zipFile)
+                            val success = withContext(Dispatchers.IO) { AppLogger.exportLogs(zipFile) }
                             exportMessage =
                                 if (success) {
                                     getString(Res.string.logs_exported_to, zipFile.absolutePath)

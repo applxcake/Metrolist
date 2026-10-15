@@ -11,7 +11,6 @@
     </plurals>
     <string name="history">歷史記錄</string>
     <string name="mood_and_genres">情境與類型</string>
-    <string name="home_footer_greeting">Metrolist 團體歡迎您 :3</string>
     <string name="account">帳號</string>
     <string name="quick_picks">歌曲快選</string>
     <string name="forgotten_favorites">重溫舊愛</string>
@@ -195,9 +194,6 @@
     <string name="youtube_playlists">YouTube播放清單</string>
     <string name="podcasts">播客</string>
     <string name="download_location">下載位置</string>
-    <string name="animated_cover_cache">動畫封面快取</string>
-    <string name="max_animated_cover_cache_size">最大動畫封面快取大小</string>
-    <string name="clear_animated_cover_cache">清除動畫封面快取</string>
     <string name="animated_cover_resolution">動畫封面品質</string>
     <string name="animated_cover_resolution_low">低等（360p）</string>
     <string name="animated_cover_resolution_medium">中等（720p）</string>
@@ -246,15 +242,11 @@
     <string name="open_website">開啟網站</string>
     <string name="open_github_profile">開啟GitHub個人資料</string>
     <string name="sponsor_developer">贊助開發者</string>
-    <string name="credits_view_repo">查看儲存庫</string>
     <string name="credits_license_name">授權</string>
     <string name="credits_license_desc">Metrolist 依據 GPL-3.0 授權。</string>
     <string name="yeah">好！</string>
     <string name="credits_collaborators_section">貢獻者</string>
-    <string name="community_and_info">社群與資訊</string>
     <string name="devmode_already_active" translatable="true">開發模式已啟用</string>
-    <string name="about_tab_team">團隊</string>
-    <string name="about_tab_info">資訊</string>
     <string name="discord_enable_rich_presence">啟用 Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">啟用 Metrolist</string>
     <string name="discord_login_description">連結您的 Discord 帳戶</string>
@@ -407,7 +399,6 @@
     <string name="connected_devices">已連線的裝置</string>
     <string name="available_devices">可用裝置</string>
     <string name="no_device_connected">尚未連線任何裝置</string>
-    <string name="no_device_available">沒有可用裝置</string>
     <string name="no_device_found">找不到裝置</string>
     <string name="no_compatible_devices">找不到相容 Google Cast、FCast、DLNA 或 Metrolist 的裝置。</string>
     <string name="show_player_cast_button">顯示投放按鈕</string>
@@ -431,4 +422,39 @@
     <string name="collection_sort_most_played">播放次數最多</string>
     <string name="library_grid_columns">音樂庫網格欄數</string>
     <string name="artist_play_all">全部播放</string>
+    <string name="subscribed_to_artist">已訂閱 %1$s</string>
+    <string name="subscribe">訂閱</string>
+    <string name="unsubscribe">取消訂閱</string>
+    <string name="menu_controls">控制項</string>
+    <string name="add_to_favorites">加入收藏</string>
+    <string name="remove_from_favorites">從收藏中移除</string>
+    <string name="error_occurred">發生錯誤</string>
+    <string name="mini_player_subscribe_artist">訂閱藝人</string>
+    <string name="mini_player_unsubscribe_artist">取消訂閱藝人</string>
+    <string name="grid_cell_size">網格大小</string>
+    <string name="small">小</string>
+    <string name="big">大</string>
+    <string name="animated_artwork_cache">動態圖片快取</string>
+    <string name="max_animated_artwork_cache_size">動態圖片快取上限</string>
+    <string name="clear_animated_artwork_cache">清除動態圖片快取</string>
+    <string name="clear_animated_artwork_cache_dialog">清除所有快取的動態封面和 Canvas 影片？連線後需要重新載入。</string>
+    <string name="now_playing">現在播放</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d 毫秒</string>
+    <string name="lyrics_offset_increase">+%1$d 毫秒</string>
+    <string name="milliseconds_unit">毫秒</string>
+    <string name="playlist_add_progress">已處理 %1$d 首歌曲，共 %2$d 首</string>
+    <string name="playlist_add_stopped">%1$d 首歌曲已加入或已存在；%2$d 首歌曲是否已加入仍未確認。已加入的歌曲皆已保留。</string>
+    <string name="playlist_add_uncertain">上次要求可能已成功。重試前請檢查播放清單。</string>
+    <string name="upload_sign_in_required">上傳歌曲前請先登入 YouTube Music。</string>
+    <string name="upload_unsupported_type">不支援此檔案類型。請使用 mp3、m4a、wma、flac 或 ogg。</string>
+    <string name="upload_empty_file">所選檔案為空或無法取得其大小。</string>
+    <string name="upload_too_large">上傳至 YouTube Music 的檔案必須小於 300 MB。</string>
+    <string name="upload_http_error">上傳失敗（%1$d）。</string>
 </resources>

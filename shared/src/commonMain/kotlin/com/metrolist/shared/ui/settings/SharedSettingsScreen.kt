@@ -42,7 +42,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -50,26 +50,21 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,44 +77,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
+import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationEnterTransition
 import com.metrolist.shared.ui.navigation.navigationExitTransition
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -151,6 +141,9 @@ internal fun SharedSettingsRegistryScreen(
     val navigationEnter = navigationEnterTransition()
     val navigationExit = navigationExitTransition()
     val compactStateHolder = rememberSaveableStateHolder()
+    // Predictive back and AnimatedContent must share the same saved scroll positions.
+    val homeListState = rememberLazyListState()
+    val pageListStates = registry.pages.associate { page -> key(page.id) { page.id to rememberLazyListState() } }
     val backSettleAnimation = remember { Animatable(0f) }
     val backSettleScope = rememberCoroutineScope()
     var latestBackProgress by remember { mutableFloatStateOf(0f) }
@@ -287,6 +280,7 @@ internal fun SharedSettingsRegistryScreen(
                             pageId?.let(registry::get)?.let { page ->
                                 SettingsDetailPane(
                                     page = page,
+                                    listState = pageListStates.getValue(page.id),
                                     host = host,
                                     highlightedItemId = highlightedItemId,
                                     onNavigate = ::openPage,
@@ -302,6 +296,7 @@ internal fun SharedSettingsRegistryScreen(
                 if (pageId == null) {
                     CompactSettingsHome(
                         registry = registry,
+                        listState = homeListState,
                         host = host,
                         onPageSelected = ::openPage,
                         onSearchResultSelected = { resultPageId, resultItemId ->
@@ -317,6 +312,7 @@ internal fun SharedSettingsRegistryScreen(
                     registry[pageId]?.let { page ->
                         CompactSettingsDetail(
                             page = page,
+                            listState = pageListStates.getValue(page.id),
                             host = host,
                             highlightedItemId = itemId,
                             onBack = ::closePage,
@@ -397,6 +393,7 @@ internal fun SharedSettingsRegistryScreen(
 @Composable
 private fun CompactSettingsHome(
     registry: SettingsUiRegistry,
+    listState: LazyListState,
     host: SharedSettingsHost,
     onPageSelected: (SettingsPageId) -> Unit,
     onSearchResultSelected: (SettingsPageId, String?) -> Unit,
@@ -439,6 +436,7 @@ private fun CompactSettingsHome(
     ) { padding ->
         SettingsHomeList(
             registry = registry,
+            listState = listState,
             customPageIcons = host.customPageIcons,
             showIconContainers = host.showIconContainers,
             onPageSelected = onPageSelected,
@@ -455,6 +453,7 @@ private fun CompactSettingsHome(
 @Composable
 private fun CompactSettingsDetail(
     page: SettingsPageRegistration,
+    listState: LazyListState,
     host: SharedSettingsHost,
     highlightedItemId: String?,
     onBack: () -> Unit,
@@ -494,6 +493,7 @@ private fun CompactSettingsDetail(
         } else {
             SettingsPageList(
                 page = page,
+                listState = listState,
                 highlightedItemId = highlightedItemId,
                 onNavigate = onNavigate,
                 onSettingValueChanged = onSettingValueChanged,
@@ -561,6 +561,7 @@ private fun SettingsNavigationPane(
 @Composable
 private fun SettingsHomeList(
     registry: SettingsUiRegistry,
+    listState: LazyListState,
     customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit>,
     showIconContainers: Boolean,
     onPageSelected: (SettingsPageId) -> Unit,
@@ -569,6 +570,7 @@ private fun SettingsHomeList(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -602,6 +604,7 @@ private fun SettingsHomeList(
 @Composable
 private fun SettingsDetailPane(
     page: SettingsPageRegistration,
+    listState: LazyListState,
     host: SharedSettingsHost,
     highlightedItemId: String?,
     onNavigate: (SettingsPageId) -> Unit,
@@ -612,6 +615,7 @@ private fun SettingsDetailPane(
     } else {
         SettingsPageList(
             page = page,
+            listState = listState,
             highlightedItemId = highlightedItemId,
             onNavigate = onNavigate,
             onSettingValueChanged = onSettingValueChanged,
@@ -623,6 +627,7 @@ private fun SettingsDetailPane(
 @Composable
 private fun SettingsPageList(
     page: SettingsPageRegistration,
+    listState: LazyListState,
     highlightedItemId: String?,
     onNavigate: (SettingsPageId) -> Unit,
     onSettingValueChanged: () -> Unit,
@@ -630,7 +635,6 @@ private fun SettingsPageList(
 ) {
     var dialogItem by remember { mutableStateOf<SettingsItemRegistration?>(null) }
     val groups = page.groups.filter { it.items.isNotEmpty() }
-    val listState = rememberLazyListState()
     val highlightedGroupIndex = groups.indexOfFirst { group -> group.items.any { it.id == highlightedItemId } }
     LaunchedEffect(page.id, highlightedItemId, highlightedGroupIndex) {
         if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex)
@@ -654,7 +658,7 @@ private fun SettingsPageList(
                     } else {
                         contentPadding
                     },
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 groups.forEach { group ->
                     item(group.id) {
@@ -753,8 +757,10 @@ private fun SettingsRootGroup(
         ) {
             group.pages.forEachIndexed { index, pageId ->
                 registry[pageId]?.let { page ->
-                    SettingsRootRow(
-                        page = page,
+                    SettingsNavigationRow(
+                        title = page.title,
+                        subtitle = page.subtitle,
+                        icon = page.icon,
                         customIcon = customPageIcons[pageId],
                         showIconContainer = showIconContainers,
                         first = index == 0,
@@ -768,13 +774,23 @@ private fun SettingsRootGroup(
 }
 
 @Composable
-private fun SettingsRootRow(
-    page: SettingsPageRegistration,
-    customIcon: (@Composable (Color) -> Unit)?,
-    showIconContainer: Boolean,
+internal fun SettingsNavigationRow(
+    title: String,
+    icon: ImageVector,
     first: Boolean,
     last: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    customIcon: (@Composable (Color) -> Unit)? = null,
+    showIconContainer: Boolean = false,
+    iconSize: Dp = 24.dp,
+    iconTint: Color? = null,
+    titleFontSize: TextUnit = TextUnit.Unspecified,
+    trailingContent: (@Composable () -> Unit)? = {
+        Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = iconTint ?: MaterialTheme.colorScheme.onSurfaceVariant)
+    },
+    focusModifier: @Composable (Shape) -> Modifier = { Modifier },
 ) {
     val shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp)
     val interactionSource = remember { MutableInteractionSource() }
@@ -786,9 +802,10 @@ private fun SettingsRootRow(
     )
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .heightIn(min = 72.dp)
+                .then(focusModifier(shape))
                 .clip(shape)
                 .background(containerColor)
                 .border(
@@ -801,30 +818,34 @@ private fun SettingsRootRow(
     ) {
         val tone = colors()
         val iconContainerColor = if (showIconContainer) tone.first else Color.Transparent
-        val iconTint = if (showIconContainer) tone.second else MaterialTheme.colorScheme.onSurfaceVariant
+        val resolvedIconTint = iconTint ?: if (showIconContainer) tone.second else MaterialTheme.colorScheme.onSurfaceVariant
         Box(
-            modifier = Modifier.size(32.dp).clip(CircleShape).background(iconContainerColor),
+            modifier = Modifier.size(iconSize + 8.dp).clip(CircleShape).background(iconContainerColor),
             contentAlignment = Alignment.Center,
         ) {
             if (customIcon != null) {
-                customIcon(iconTint)
+                customIcon(resolvedIconTint)
             } else {
-                Icon(page.icon, null, tint = iconTint, modifier = Modifier.size(24.dp))
+                Icon(icon, null, tint = resolvedIconTint, modifier = Modifier.size(iconSize))
             }
         }
         Spacer(Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(page.title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                page.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontSize = titleFontSize)
+            subtitle?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Spacer(Modifier.width(12.dp))
-        Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        trailingContent?.let {
+            Spacer(Modifier.width(12.dp))
+            it()
+        }
     }
 }
 
@@ -840,7 +861,7 @@ internal fun SettingsItemGroup(
     Column(modifier = Modifier.fillMaxWidth().alpha(if (group.enabled) 1f else 0.6f)) {
         if (showHeading) {
             Column(
-                modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding * 2, top = 8.dp, bottom = 12.dp),
+                modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding * 2, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
@@ -916,25 +937,8 @@ private fun SettingsItemRow(
     }
     val interactive = item.enabled && item.control != SettingsControl.CUSTOM
     var choiceMenuExpanded by remember(item.id) { mutableStateOf(false) }
-    val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val choiceTextStyle = MaterialTheme.typography.labelLarge
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val choiceMenuWidth =
-            remember(item.choices, maxWidth, density, choiceTextStyle) {
-                if (item.control != SettingsControl.CHOICE || item.choices.isEmpty()) {
-                    minOf(maxWidth, 240.dp)
-                } else {
-                    val maxTextWidthPx =
-                        item.choices.maxOfOrNull { choice ->
-                            textMeasurer.measure(choice.label, style = choiceTextStyle).size.width
-                        } ?: 0
-                    val maxTextWidthDp = with(density) { maxTextWidthPx.toDp() }
-                    val maxBound = minOf(maxWidth, 280.dp)
-                    val minBound = minOf(132.dp, maxBound)
-                    (maxTextWidthDp + 80.dp).coerceIn(minBound, maxBound)
-                }
-            }
+    var choiceMenuOffset by remember(item.id) { mutableStateOf(IntOffset.Zero) }
+    Box(modifier = Modifier.fillMaxWidth().trackPressPosition { choiceMenuOffset = it.round() }) {
         Row(
             modifier =
                 Modifier
@@ -1015,6 +1019,7 @@ private fun SettingsItemRow(
                                 } else {
                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                 },
+                            textAlign = TextAlign.End,
                             modifier = Modifier.widthIn(max = 128.dp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -1039,7 +1044,15 @@ private fun SettingsItemRow(
 
                 SettingsControl.NAVIGATION -> {
                     item.valueLabel?.let {
-                        Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.widthIn(max = 128.dp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Spacer(Modifier.width(8.dp))
                     }
                     Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1051,6 +1064,8 @@ private fun SettingsItemRow(
                             it,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.widthIn(max = 128.dp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1060,15 +1075,18 @@ private fun SettingsItemRow(
                 SettingsControl.CUSTOM -> {}
             }
         }
-        if (item.control == SettingsControl.CHOICE && choiceMenuExpanded) {
-            SettingsChoiceDialog(
-                item = item,
-                width = choiceMenuWidth,
-                onDismiss = { choiceMenuExpanded = false },
-                onSelected = { choice ->
+        if (item.control == SettingsControl.CHOICE) {
+            ExpressiveSelectionMenu(
+                expanded = choiceMenuExpanded,
+                onDismissRequest = { choiceMenuExpanded = false },
+                anchorOffset = choiceMenuOffset,
+                options = item.choices,
+                selectedOption = item.choices.find { it.id == item.selectedChoiceId },
+                optionLabel = { it.label },
+                optionIcon = { it.preview?.invoke() },
+                onOptionSelected = { choice ->
                     item.onChoiceSelected?.invoke(choice.id)
                     onSettingValueChanged()
-                    choiceMenuExpanded = false
                 },
             )
         }

@@ -119,31 +119,37 @@ object BlockedContent {
         return songs.filterNot(snapshot::isBlocked)
     }
 
-    fun filterItems(items: List<YTItem>): List<YTItem> {
-        val snapshot = snapshot()
-        return items.filterNot { isBlocked(it, snapshot) }
-    }
+    fun filterItems(
+        items: List<YTItem>,
+        snapshot: SongBlockSnapshot = snapshot(),
+    ): List<YTItem> = items.filterNot { isBlocked(it, snapshot) }
 
     suspend fun refreshAiSlopBlocklist(force: Boolean = false) {
         AiSlopBlocklist.refresh(force)
     }
 
-    fun filterItemSections(sections: Map<String, List<YTItem>>): Map<String, List<YTItem>> =
+    fun filterItemSections(
+        sections: Map<String, List<YTItem>>,
+        snapshot: SongBlockSnapshot = snapshot(),
+    ): Map<String, List<YTItem>> =
         sections
             .mapNotNull { (title, items) ->
                 if (title == "header") {
                     title to items
                 } else {
-                    val filteredItems = filterItems(items)
+                    val filteredItems = filterItems(items, snapshot)
                     if (filteredItems.isEmpty()) null else title to filteredItems
                 }
             }.toMap()
 
-    fun filterSections(sections: List<HomeSection>): List<HomeSection> =
+    fun filterSections(
+        sections: List<HomeSection>,
+        snapshot: SongBlockSnapshot = snapshot(),
+    ): List<HomeSection> =
         sections
             .mapNotNull { section ->
                 if (Settings.shared.hidePodcasts && section.browseId.isPodcastBrowseId()) return@mapNotNull null
-                val items = filterItems(section.items)
+                val items = filterItems(section.items, snapshot)
                 if (items.isEmpty()) null else section.copy(items = items)
             }
 

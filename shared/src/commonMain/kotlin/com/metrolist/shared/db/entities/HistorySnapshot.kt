@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "history_snapshot",
     foreignKeys = [ForeignKey(entity = Event::class, parentColumns = ["id"], childColumns = ["eventId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("eventId", unique = true)],
+    indices = [Index("eventId", unique = true), Index("remoteFeedbackToken")],
 )
 data class HistorySnapshot(
     @PrimaryKey val eventId: Long,

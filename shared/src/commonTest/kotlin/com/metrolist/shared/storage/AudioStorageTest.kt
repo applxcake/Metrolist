@@ -2,6 +2,7 @@ package com.metrolist.shared.storage
 
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -91,6 +92,21 @@ class AudioStorageTest {
         assertTrue(shouldKeepTrackedPlaylistRequest(AudioDownloadState.CANCELLED))
         assertFalse(shouldKeepTrackedPlaylistRequest(AudioDownloadState.FAILED))
     }
+
+    @Test
+    fun failedFileDeletionRetainsMetadataAndAccounting() =
+        runTest {
+            val entry = downloadEntry("/downloads/song.m4a")
+            var metadata: CachedAudioEntity? = entry
+            var used = entry.fileSize
+            val removed = removeAudioAfterFileDeletion(entry, { false }) { metadata = null }
+            if (removed) used -= entry.fileSize
+            assertFalse(removed)
+            assertEquals(entry, metadata)
+            assertEquals(entry.fileSize, used)
+            assertTrue(removeAudioAfterFileDeletion(entry, { true }) { metadata = null })
+            assertEquals(null, metadata)
+        }
 
     private fun downloadEntry(path: String) =
         CachedAudioEntity(

@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.api.lyrics
 
 import androidx.compose.ui.text.style.TextAlign
@@ -37,6 +42,17 @@ object LyricsUtils {
 
     // Playback
 
+    // Positive offsets advance lyrics, matching legacy backups.
+    fun lyricsPositionForOffset(
+        playbackPositionMs: Long,
+        offsetMs: Int,
+    ): Long = playbackPositionMs + offsetMs
+
+    fun lyricsSeekPositionForOffset(
+        lyricPositionMs: Long,
+        offsetMs: Int,
+    ): Long = (lyricPositionMs - offsetMs).coerceAtLeast(0L)
+
     fun findCurrentLineIndex(
         lines: List<LyricsEntry>,
         position: Long,
@@ -58,7 +74,7 @@ object LyricsUtils {
             !words.isNullOrEmpty() -> (words.last().endTime * 1000).toLong()
             nextLine != null -> nextLine.time
             else -> Long.MAX_VALUE
-        }
+        }.coerceAtMost(Long.MAX_VALUE - 2_000L) // Leave room for compact lyrics' trailing grace period.
     }
 
     // Alignment

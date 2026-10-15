@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -62,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -137,6 +139,20 @@ fun Modifier.cursorContextMenu(
                     }
                 }
             }
+    }
+
+fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier =
+    if (onClick == null) {
+        this
+    } else {
+        pointerInput(onClick) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) onClick()
+                }
+            }
+        }
     }
 
 @Composable
@@ -241,16 +257,27 @@ fun MediaContextMenu(
     thumbnail: String?,
     fallbackIcon: ImageVector? = null,
     thumbnailModifier: Modifier = Modifier.size(52.dp),
+    thumbnailAspectRatio: Float = 1f,
     isExplicit: Boolean = false,
     primaryActions: List<PlayerMenuAction> = emptyList(),
     actionGroups: List<List<PlayerMenuAction>>,
+    subtitleLinks: AnnotatedString? = null,
 ) {
     CursorDropdownMenu(expanded, offset, onDismiss, anchorOffset, animated) {
         Column(
             modifier = Modifier.width(360.dp).padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            MediaContextMenuHeader(title, subtitle, thumbnail, fallbackIcon, thumbnailModifier, isExplicit)
+            MediaContextMenuHeader(
+                title,
+                subtitle,
+                thumbnail,
+                fallbackIcon,
+                thumbnailModifier,
+                isExplicit,
+                subtitleLinks,
+                thumbnailAspectRatio,
+            )
             ExpressiveMenuPrimaryActions(primaryActions)
 
             val groups = actionGroups.filter { it.isNotEmpty() }
@@ -279,9 +306,11 @@ fun MediaContextMenu(
         thumbnail = model.thumbnail,
         fallbackIcon = model.fallbackIcon,
         thumbnailModifier = thumbnailModifier,
+        thumbnailAspectRatio = model.thumbnailAspectRatio,
         isExplicit = model.isExplicit,
         primaryActions = if (topActions.size <= 3) topActions else model.primaryActions,
         actionGroups = if (topActions.size <= 3) model.actionGroups else listOf(model.headerActions) + model.actionGroups,
+        subtitleLinks = model.subtitleLinks,
     )
 }
 
@@ -293,28 +322,35 @@ private fun MediaContextMenuHeader(
     fallbackIcon: ImageVector?,
     thumbnailModifier: Modifier,
     isExplicit: Boolean,
+    subtitleLinks: AnnotatedString?,
+    thumbnailAspectRatio: Float = 1f,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier =
-                thumbnailModifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (thumbnail != null) {
-                AsyncImage(
-                    url = thumbnail,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            } else if (fallbackIcon != null) {
-                Icon(fallbackIcon, contentDescription = null, modifier = Modifier.size(28.dp))
+        // Same square footprint as a song cover; a 16:9 video thumbnail is centered inside it.
+        Box(modifier = thumbnailModifier, contentAlignment = Alignment.Center) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(thumbnailAspectRatio)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (thumbnail != null) {
+                    AsyncImage(
+                        url = thumbnail,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else if (fallbackIcon != null) {
+                    Icon(fallbackIcon, contentDescription = null, modifier = Modifier.size(28.dp))
+                }
             }
         }
         Column(Modifier.weight(1f)) {
@@ -343,12 +379,12 @@ private fun MediaContextMenuHeader(
             }
             subtitle?.takeIf(String::isNotBlank)?.let {
                 Text(
-                    it,
+                    subtitleLinks ?: AnnotatedString(it),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(),
+                    modifier = if (subtitleLinks == null) Modifier.basicMarquee() else Modifier,
                 )
             }
         }

@@ -1,0 +1,44 @@
+package com.metrolist.shared.api.lyrics
+
+import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
+import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsSeekPositionForOffset
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class LyricsTimingTest {
+    private val lines = LyricsUtils.parseLyrics("[00:01.00]First\n[00:02.00]Second")
+
+    @Test
+    fun finalLineEndLeavesRoomForTheTrailingGracePeriod() {
+        val finalLine = lines.last().copy(endTime = null, words = null)
+        assertEquals(Long.MAX_VALUE, LyricsUtils.getLineEndTime(finalLine, null) + 2_000L)
+        assertEquals(Long.MAX_VALUE, LyricsUtils.getLineEndTime(finalLine.copy(endTime = Long.MAX_VALUE), null) + 2_000L)
+        assertEquals(5_000L, LyricsUtils.getLineEndTime(finalLine.copy(endTime = 3_000L), null) + 2_000L)
+        assertEquals(lines[1].time, LyricsUtils.getLineEndTime(lines[0], lines[1]))
+    }
+
+    @Test
+    fun positiveOffsetAdvancesLineSelectionAndNegativeOffsetDelaysIt() {
+        assertEquals(0, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(1_500, 0)))
+        assertEquals(1, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(1_500, 500)))
+        assertEquals(0, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(2_000, -500)))
+        assertEquals(-1, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(0, -500)))
+    }
+
+    @Test
+    fun seekingToALineInvertsThePlaybackOffset() {
+        for (offset in listOf(-500, 0, 500)) {
+            val seekPosition = lyricsSeekPositionForOffset(lines[1].time, offset)
+            assertEquals(2_000L - offset, seekPosition)
+            val lyricsPosition = lyricsPositionForOffset(seekPosition, offset)
+            assertEquals(lines[1].time, lyricsPosition)
+            assertEquals(1, LyricsUtils.findCurrentLineIndex(lines, lyricsPosition))
+        }
+    }
+
+    @Test
+    fun seekingAnAdvancedLineBeforeTrackStartClampsToZero() {
+        assertEquals(0L, lyricsSeekPositionForOffset(lines[0].time, 1_500))
+        assertEquals(0, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(0, 1_500)))
+    }
+}

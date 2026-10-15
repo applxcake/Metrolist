@@ -15,6 +15,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.util.LruCache
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.graphics.createBitmap
@@ -26,21 +27,18 @@ import coil3.toBitmap
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.Playlist
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -57,7 +55,7 @@ class PlaylistWidgetManager(
     @Volatile private var cachedRoundedAlbumArt: Bitmap? = null
 
     @Volatile private var cachedRoundedSource: Bitmap? = null
-    private val fallbackArtworkCache = ConcurrentHashMap<FallbackArtworkKey, Bitmap>()
+    private val fallbackArtworkCache = LruCache<FallbackArtworkKey, Bitmap>(8)
 
     @Volatile private var roundedAppIcon: Bitmap? = null
 
@@ -73,8 +71,29 @@ class PlaylistWidgetManager(
             currentPosition = 0,
         )
 
-    init {
-        observeQuickPickChanges()
+    private var observation: Job? = null
+
+    @Volatile private var quickPickSnapshot: QuickPickSnapshot? = null
+
+    @Synchronized
+    fun updateObservation() {
+        val installed =
+            AppWidgetManager
+                .getInstance(context)
+                .getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
+                .isNotEmpty()
+        if (!installed) {
+            stopObservation()
+        } else if (observation?.isActive != true) {
+            observation = observeQuickPickChanges()
+        }
+    }
+
+    @Synchronized
+    fun stopObservation() {
+        observation?.cancel()
+        observation = null
+        quickPickSnapshot = null
     }
 
     suspend fun updateIdleWidgets() {
@@ -101,6 +120,7 @@ class PlaylistWidgetManager(
         lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
         val appWidgetManager = AppWidgetManager.getInstance(context)
         val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
+        updateObservation()
         if (widgetIds.isEmpty()) return
 
         val albumArt = getCachedAlbumArt(artworkUri)
@@ -124,9 +144,9 @@ class PlaylistWidgetManager(
     }
 
     @OptIn(FlowPreview::class)
-    private fun observeQuickPickChanges() {
+    private fun observeQuickPickChanges(): Job {
         val dao = database.dao()
-        combine(
+        return combine(
             database.speedDialDao().getAll().map { items -> items.map { SpeedDialSnapshot(it.type, it.id, it.title, it.thumbnailUrl) } },
             dao.playlistsByCreateDateAsc().map { playlists ->
                 playlists.map {
@@ -154,8 +174,10 @@ class PlaylistWidgetManager(
             QuickPickSnapshot(speedDial, playlists, likedSongs, downloadedSongs, topSongs)
         }.distinctUntilChanged()
             .debounce(500L.milliseconds)
-            .onEach { refreshWidgetsFromLastState() }
-            .launchIn(applicationScope)
+            .onEach { snapshot ->
+                quickPickSnapshot = snapshot
+                refreshWidgetsFromLastState()
+            }.launchIn(applicationScope)
     }
 
     private suspend fun refreshWidgetsFromLastState() {
@@ -325,23 +347,8 @@ class PlaylistWidgetManager(
 
     private suspend fun buildQuickPicks(): List<QuickPick> =
         withContext(Dispatchers.IO) {
-            val dao = database.dao()
-            val speedDialItemsDeferred = async { database.speedDialDao().getAll().first() }
-            val savedPlaylistsDeferred = async { dao.playlistsByCreateDateAsc().first() }
-            val likedSongsDeferred = async { dao.likedSongsByCreateDateAsc().first() }
-            val downloadedSongsDeferred = async { dao.downloadedSongsByCreateDateAsc().first() }
-            val topSongsDeferred =
-                async {
-                    dao
-                        .mostPlayedSongs(
-                            fromTimeStamp = 0L,
-                            limit = 100,
-                            offset = 0,
-                            toTimeStamp = Clock.System.now().toEpochMilliseconds(),
-                        ).first()
-                }
-
-            val savedPlaylists = savedPlaylistsDeferred.await()
+            val snapshot = quickPickSnapshot ?: return@withContext emptyList()
+            val savedPlaylists = snapshot.playlists
             val result = mutableListOf<QuickPick>()
             val seen = mutableSetOf<String>()
 
@@ -349,8 +356,7 @@ class PlaylistWidgetManager(
                 if (seen.add(item.key)) result += item
             }
 
-            speedDialItemsDeferred
-                .await()
+            snapshot.speedDial
                 .filter { it.type == "PLAYLIST" || it.type == "LOCAL_PLAYLIST" }
                 .forEach { item ->
                     if (item.type == "LOCAL_PLAYLIST") {
@@ -365,7 +371,7 @@ class PlaylistWidgetManager(
                             ),
                         )
                     } else {
-                        val saved = savedPlaylists.firstOrNull { it.playlist.browseId == item.id || it.playlist.id == item.id }
+                        val saved = savedPlaylists.firstOrNull { it.browseId == item.id || it.id == item.id }
                         add(
                             saved?.toQuickPick()
                                 ?: QuickPick(
@@ -380,10 +386,10 @@ class PlaylistWidgetManager(
                     }
                 }
 
-            savedPlaylists.filter { it.playlist.browseId == null || it.playlist.isLocal }.forEach { add(it.toQuickPick()) }
-            savedPlaylists.filter { it.playlist.browseId != null && !it.playlist.isLocal }.forEach { add(it.toQuickPick()) }
+            savedPlaylists.filter { it.browseId == null || it.isLocal }.forEach { add(it.toQuickPick()) }
+            savedPlaylists.filter { it.browseId != null && !it.isLocal }.forEach { add(it.toQuickPick()) }
 
-            likedSongsDeferred.await().takeIf { it.isNotEmpty() }?.let { songs ->
+            snapshot.likedSongs.takeIf { it.isNotEmpty() }?.let { songs ->
                 add(
                     QuickPick(
                         "auto:liked",
@@ -395,7 +401,7 @@ class PlaylistWidgetManager(
                     ),
                 )
             }
-            downloadedSongsDeferred.await().takeIf { it.isNotEmpty() }?.let { songs ->
+            snapshot.downloadedSongs.takeIf { it.isNotEmpty() }?.let { songs ->
                 add(
                     QuickPick(
                         "auto:downloaded",
@@ -407,7 +413,7 @@ class PlaylistWidgetManager(
                     ),
                 )
             }
-            topSongsDeferred.await().takeIf { it.isNotEmpty() }?.let { songs ->
+            snapshot.topSongs.takeIf { it.isNotEmpty() }?.let { songs ->
                 add(
                     QuickPick(
                         "auto:top100",
@@ -423,15 +429,14 @@ class PlaylistWidgetManager(
             result
         }
 
-    private fun Playlist.toQuickPick(): QuickPick {
-        val browseId = playlist.browseId
-        val isOnline = browseId != null && !playlist.isLocal
+    private fun PlaylistSnapshot.toQuickPick(): QuickPick {
+        val isOnline = browseId != null && !isLocal
         return QuickPick(
-            key = if (isOnline) "online:$browseId" else "local:${playlist.id}",
+            key = if (isOnline) "online:$browseId" else "local:$id",
             targetType = if (isOnline) PlaylistWidgetReceiver.TARGET_TYPE_ONLINE else PlaylistWidgetReceiver.TARGET_TYPE_LOCAL,
-            targetId = browseId ?: playlist.id,
-            title = playlist.name,
-            thumbnailUrl = playlist.thumbnailUrl,
+            targetId = browseId ?: id,
+            title = name,
+            thumbnailUrl = thumbnailUrl,
             fallbackIconRes = R.drawable.ic_widget_play,
         )
     }
@@ -514,7 +519,7 @@ class PlaylistWidgetManager(
             icon.setBounds(iconOffset, iconOffset, iconOffset + iconSize, iconOffset + iconSize)
             icon.draw(canvas)
         }
-        fallbackArtworkCache[cacheKey] = bitmap
+        fallbackArtworkCache.put(cacheKey, bitmap)
         return bitmap
     }
 

@@ -21,6 +21,8 @@ data class PlaylistPage internal constructor(
 
 internal fun PlaylistPage.withAlbumMetadata(): PlaylistPage {
     val album = album ?: return this
+    val albumTiny = AlbumTiny(album.id, album.title)
+    val year = album.year?.toIntOrNull()
     var trackNumber = 0
     val total = songs.size.takeUnless { hasMore }
     return copy(
@@ -28,12 +30,19 @@ internal fun PlaylistPage.withAlbumMetadata(): PlaylistPage {
             sections.mapValues { (_, items) ->
                 items.map { item ->
                     if (item is SongItem) {
+                        val track = ++trackNumber
+                        if (item.album == albumTiny && item.trackNumber == track && item.totalTrackCount == total &&
+                            (item.artists.isNotEmpty() || album.artists.isEmpty()) && (item.thumbnail != null || album.thumbnail == null) &&
+                            item.year == year
+                        ) {
+                            return@map item
+                        }
                         item.copy(
-                            album = AlbumTiny(album.id, album.title),
+                            album = albumTiny,
                             artists = item.artists.ifEmpty { album.artists },
                             thumbnail = item.thumbnail ?: album.thumbnail,
-                            year = album.year?.toIntOrNull(),
-                            trackNumber = ++trackNumber,
+                            year = year,
+                            trackNumber = track,
                             totalTrackCount = total,
                         )
                     } else {

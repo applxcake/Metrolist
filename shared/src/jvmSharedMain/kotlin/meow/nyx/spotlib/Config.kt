@@ -53,5 +53,6 @@ data class SpotifyConfig(
     val logLevel: LogLevel = LogLevel.SUMMARY,
     val logger: SpotifyLogger? = null,
     val engine: HttpClientEngine,
+    val allowAnonymous: Boolean = false,
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 )

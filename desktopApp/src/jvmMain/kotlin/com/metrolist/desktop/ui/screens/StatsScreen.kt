@@ -55,6 +55,8 @@ fun StatsScreen() {
     var topArtists by remember { mutableStateOf<List<ArtistStat>>(emptyList()) }
     var topAlbums by remember { mutableStateOf<List<AlbumStat>>(emptyList()) }
     var totalScrobbles by remember { mutableStateOf(0) }
+    var artistCount by remember { mutableStateOf(0) }
+    var albumCount by remember { mutableStateOf(0) }
     var totalTimeMs by remember { mutableStateOf(0L) }
     var dailyStats by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var hourlyStats by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
@@ -66,12 +68,14 @@ fun StatsScreen() {
         isLoading = true
         val (sinceMs, untilMs) = period.range()
         val songs = withContext(Dispatchers.IO) { HistoryRepository.getMostPlayed(500, sinceMs, untilMs) }
-        val artists = withContext(Dispatchers.IO) { HistoryRepository.getArtistStats(500, sinceMs, untilMs) }
-        val albums = withContext(Dispatchers.IO) { HistoryRepository.getAlbumStats(500, sinceMs, untilMs) }
+        val artists = withContext(Dispatchers.IO) { HistoryRepository.getArtistStats(Int.MAX_VALUE, sinceMs, untilMs) }
+        val albums = withContext(Dispatchers.IO) { HistoryRepository.getAlbumStats(Int.MAX_VALUE, sinceMs, untilMs) }
         val totals = withContext(Dispatchers.IO) { HistoryRepository.getHistoryTotals(sinceMs, untilMs) }
         topSongs = songs
-        topArtists = artists
-        topAlbums = albums
+        topArtists = artists.take(500)
+        topAlbums = albums.take(500)
+        artistCount = artists.size
+        albumCount = albums.size
         totalScrobbles = totals.playCount
         totalTimeMs = totals.playTimeMs
         dailyStats = withContext(Dispatchers.IO) { HistoryRepository.getScrobblesPerDay(sinceMs, untilMs) }
@@ -138,8 +142,8 @@ fun StatsScreen() {
                 period = period,
                 totalTracks = totalScrobbles,
                 totalTimeMs = totalTimeMs,
-                artistCount = topArtists.size,
-                albumCount = topAlbums.size,
+                artistCount = artistCount,
+                albumCount = albumCount,
                 dailyStats = dailyStats,
                 hourlyStats = hourlyStats,
                 tracks =

@@ -7,7 +7,6 @@ package com.metrolist.android.utils
 
 import android.content.Context
 import coil3.ImageLoader
-import coil3.disk.DiskCache
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -18,7 +17,7 @@ import coil3.size.Dimension
 import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.utils.isLowEndDevice
+import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.utils.artworkCacheCandidates
 import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.metrolist.shared.utils.canonicalArtworkUrl
@@ -38,7 +37,7 @@ private const val MAX_REMOTE_ARTWORK_BYTES = 12L * 1024 * 1024
 fun createAppImageLoader(context: Context): ImageLoader {
     val appContext = context.applicationContext
     val maxImageCacheSize = Settings.shared.maxImageCacheSize
-    val memoryCacheRatio = if (isLowEndDevice(appContext)) 0.12 else 0.25
+    val memoryCacheRatio = 0.25
     val okHttpClient =
         sharedOkHttpClient
             .newBuilder()
@@ -65,24 +64,16 @@ fun createAppImageLoader(context: Context): ImageLoader {
                     .Builder()
                     .maxSizeBytes((Runtime.getRuntime().maxMemory() * memoryCacheRatio).toLong())
                     .build()
-            }.apply {
-                if (maxImageCacheSize == 0) {
-                    diskCachePolicy(CachePolicy.DISABLED)
-                } else {
-                    diskCache {
-                        DiskCache
-                            .Builder()
-                            .directory(
-                                appContext.cacheDir
-                                    .resolve("coil")
-                                    .absolutePath
-                                    .toPath(),
-                            ).maxSizeBytes(maxImageCacheSize * 1024 * 1024L)
-                            .build()
-                    }
-                    diskCachePolicy(CachePolicy.ENABLED)
-                }
-            }.memoryCachePolicy(CachePolicy.ENABLED)
+            }.diskCache {
+                ResizableImageDiskCache(
+                    appContext.cacheDir
+                        .resolve("coil")
+                        .absolutePath
+                        .toPath(),
+                    maxImageCacheSize * 1024 * 1024L,
+                )
+            }.diskCachePolicy(CachePolicy.ENABLED)
+            .memoryCachePolicy(CachePolicy.ENABLED)
             .build()
     return imageLoader
 }

@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
 import java.io.RandomAccessFile
+import java.util.zip.ZipFile
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,6 +17,22 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AppLoggerTest {
+    @Test
+    fun logTailBoundsLargeUtf8FilesAndReadsShortFiles() {
+        val directory = createTempDirectory("metrolist-log-tail").toFile()
+        try {
+            val file = File(directory, "app.log")
+            file.writeText("old log".repeat(100_000) + "終わり".repeat(4000))
+            assertEquals(file.readText().takeLast(10_000), readLogTail(file))
+            file.writeText("short log")
+            assertEquals("short log", readLogTail(file))
+            file.writeText("")
+            assertEquals("", readLogTail(file))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun fatalErrorsFlushSanitizedStackAndCauseBeforeTerminationWithDetailedLoggingDisabled() {
         val originalOut = System.out
@@ -97,6 +114,16 @@ class AppLoggerTest {
                     assertEquals(1, content.lineSequence().count { "worker=$worker entry=$entry;" in it })
                 }
             }
+            val archive = File(directory, "logs.zip")
+            assertTrue(AppLogger.exportLogs(archive))
+            ZipFile(archive).use { assertEquals(6, it.size()) }
+            val brokenLog = File(directory, "app.log.5")
+            assertTrue(brokenLog.delete())
+            assertTrue(brokenLog.mkdir())
+            assertFalse(AppLogger.exportLogs(archive))
+            assertFalse(archive.exists())
+            assertTrue(brokenLog.delete())
+            brokenLog.writeText("replaced archive")
             assertEquals(6, AppLogger.getLogFiles().size)
             assertTrue(AppLogger.getLogFiles().all { it.length() <= 10L * 1024 * 1024 })
         } finally {

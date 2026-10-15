@@ -13,6 +13,7 @@ import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.isHlsArtworkUrl
@@ -147,6 +148,65 @@ class CanvasCache(
         }
     }
 
+    @Synchronized
+    fun streamingFactory(upstream: DataSource.Factory): DataSource.Factory =
+        if (!enabled) {
+            upstream
+        } else {
+            CacheDataSource
+                .Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(upstream)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        }
+
+    internal fun migrateAnimatedCovers(
+        directory: File,
+        databaseProvider: DatabaseProvider,
+    ) {
+        if (!directory.exists()) return
+        val legacy = SimpleCache(directory, NoOpCacheEvictor(), databaseProvider)
+        try {
+            for (key in legacy.keys) {
+                // Prefer the current cache if the same URL already has newer bytes or metadata.
+                if (key in cache.keys) continue
+                try {
+                    val length = ContentMetadata.getContentLength(legacy.getContentMetadata(key))
+                    if (length >= 0) {
+                        cache.applyContentMetadataMutations(
+                            key,
+                            ContentMetadataMutations().also {
+                                ContentMetadataMutations.setContentLength(it, length)
+                            },
+                        )
+                    }
+                    for (span in legacy.getCachedSpans(key)) {
+                        val hole = cache.startReadWriteNonBlocking(key, span.position, span.length) ?: continue
+                        if (hole.isCached) continue
+                        try {
+                            val destination = cache.startFile(key, span.position, span.length)
+                            try {
+                                requireNotNull(span.file).copyTo(destination, overwrite = true)
+                                cache.commitFile(destination, span.length)
+                            } catch (e: Exception) {
+                                destination.delete()
+                                throw e
+                            }
+                        } finally {
+                            cache.releaseHoleSpan(hole)
+                        }
+                    }
+                } catch (e: Exception) {
+                    cache.removeResource(key)
+                    throw e
+                }
+            }
+        } finally {
+            legacy.release()
+        }
+        SimpleCache.delete(directory, databaseProvider)
+    }
+
     fun sizeBytes(): Long = cache.cacheSpace
 
     fun clear() {
@@ -209,12 +269,19 @@ class CanvasCache(
         @Synchronized
         fun get(context: Context): CanvasCache =
             (
-                instance ?: CanvasCache(
-                    File(context.filesDir, "canvas_cache"),
-                    StandaloneDatabaseProvider(context.applicationContext),
-                    Settings.shared.canvasCacheSize,
-                ).also { instance = it }
-            ).also { it.setLimit(Settings.shared.canvasCacheSize) }
+                instance ?: run {
+                    val database = StandaloneDatabaseProvider(context.applicationContext)
+                    val created = CanvasCache(File(context.filesDir, "canvas_cache"), database, Settings.shared.animatedArtworkCacheSize)
+                    try {
+                        created.migrateAnimatedCovers(File(context.filesDir, "animated_cover_video_cache"), database)
+                        created.also { instance = it }
+                    } catch (e: Exception) {
+                        created.release()
+                        database.close()
+                        throw e
+                    }
+                }
+            ).also { it.setLimit(Settings.shared.animatedArtworkCacheSize) }
 
         fun key(
             songId: String,

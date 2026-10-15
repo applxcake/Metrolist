@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.runtime.Composable
@@ -38,13 +43,13 @@ fun WordLevelLyrics(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,
-    currentPosition: Long,
+    positionProvider: () -> Long,
     adjustedEndTimeMs: Long?,
     lyricStyle: TextStyle,
-    lineColor: Color,
+    lineColor: () -> Color,
     expressiveAccent: Color,
     isBackground: Boolean,
-    focusedAlpha: Float,
+    focusedAlpha: () -> Float,
     alignment: TextAlign,
     textMeasurer: TextMeasurer,
     isPlaying: Boolean = true,
@@ -54,6 +59,7 @@ fun WordLevelLyrics(
     showSyllableRomanization: Boolean =
         Settings.shared.lyricsRomanizationEnabled &&
             Settings.shared.lyricsSyllableRomanizationEnabled,
+    prewarmMasks: Boolean = isActiveLine,
 ) {
     val ranges = remember(words) { shapingWordRanges(words) }
     val shapedWords = remember(words, ranges) { mergeShapingWords(words, ranges) }
@@ -67,7 +73,7 @@ fun WordLevelLyrics(
                 mainText = mainText,
                 words = shapedWords,
                 isActiveLine = isActiveLine,
-                currentPosition = currentPosition,
+                positionProvider = positionProvider,
                 adjustedEndTimeMs = adjustedEndTimeMs,
                 lyricStyle = lyricStyle,
                 lineColor = lineColor,
@@ -80,6 +86,7 @@ fun WordLevelLyrics(
                 romanizedWords = shapedRomanizedWords,
                 romanizedText = romanizedText,
                 showSyllableRomanization = showSyllableRomanization,
+                prewarmMasks = prewarmMasks,
             )
         }
 
@@ -88,7 +95,7 @@ fun WordLevelLyrics(
                 mainText = mainText,
                 words = shapedWords,
                 isActiveLine = isActiveLine,
-                currentPosition = currentPosition,
+                positionProvider = positionProvider,
                 adjustedEndTimeMs = adjustedEndTimeMs,
                 lyricStyle = lyricStyle,
                 lineColor = lineColor,
@@ -101,6 +108,7 @@ fun WordLevelLyrics(
                 romanizedWords = shapedRomanizedWords,
                 romanizedText = romanizedText,
                 showSyllableRomanization = showSyllableRomanization,
+                prewarmMasks = prewarmMasks,
             )
         }
 
@@ -109,7 +117,7 @@ fun WordLevelLyrics(
                 mainText = mainText,
                 words = shapedWords,
                 isActiveLine = isActiveLine,
-                currentPosition = currentPosition,
+                positionProvider = positionProvider,
                 adjustedEndTimeMs = adjustedEndTimeMs,
                 lyricStyle = lyricStyle,
                 lineColor = lineColor,

@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.metrolist.android.utils.startActivitySafely
@@ -24,15 +26,22 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import com.metrolist.shared.ui.settings.PlaybackEventLogSection as SharedPlaybackEventLogSection
 
 @Composable
 fun PlaybackEventLogSection() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val timeZone = TimeZone.getDefault()
+    val formatter =
+        remember(locale, timeZone) {
+            SimpleDateFormat("HH:mm:ss.SSS", locale).apply { this.timeZone = timeZone }
+        }
     val logClearedMessage = stringResource(Res.string.devtools_playback_log_cleared)
     SharedPlaybackEventLogSection(
-        formatTimestamp = ::formatPlaybackTimestamp,
+        formatTimestamp = { formatter.format(Date(it)) },
         onExport = { scope.launch { exportPlaybackLog(context) } },
         onCopy = { scope.launch { copyPlaybackLog(context) } },
         onClear = {
@@ -41,9 +50,6 @@ fun PlaybackEventLogSection() {
         },
     )
 }
-
-private fun formatPlaybackTimestamp(timestampMs: Long): String =
-    SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date(timestampMs))
 
 private suspend fun copyPlaybackLog(context: Context) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

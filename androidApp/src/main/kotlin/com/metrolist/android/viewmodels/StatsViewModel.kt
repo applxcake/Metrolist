@@ -6,6 +6,9 @@ import com.metrolist.android.data.HistoryAlbumStat
 import com.metrolist.android.data.HistoryArtistStat
 import com.metrolist.android.data.HistorySongStat
 import com.metrolist.android.data.PlayHistoryRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +59,8 @@ class StatsViewModel(
     private val _uiState = MutableStateFlow(StatsUiState())
     val uiState: StateFlow<StatsUiState> = _uiState.asStateFlow()
 
+    private var statsJob: Job? = null
+
     init {
         loadStats(StatsPeriod.WEEK)
     }
@@ -70,39 +75,36 @@ class StatsViewModel(
     }
 
     private fun loadStats(period: StatsPeriod) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            val (sinceMs, untilMs) = period.getRange()
+        statsJob?.cancel()
+        statsJob =
+            viewModelScope.launch {
+                _uiState.value = _uiState.value.copy(isLoading = true)
+                val (sinceMs, untilMs) = period.getRange()
 
-            val songs = repository.getMostPlayed(500, sinceMs, untilMs)
-            val artists = repository.getArtistStats(500, sinceMs, untilMs)
-            val albums = repository.getAlbumStats(500, sinceMs, untilMs)
-            val allRecent = repository.getRecentHistorySince(sinceMs, untilMs, 10000)
-            val daily = repository.getScrobblesPerDay(sinceMs, untilMs)
-            val hourly = repository.getScrobblesPerHour(sinceMs, untilMs)
-            val recent = repository.getRecentHistory(20)
+                val songs = repository.getMostPlayed(500, sinceMs, untilMs)
+                val artists = repository.getArtistStats(Int.MAX_VALUE, sinceMs, untilMs)
+                val albums = repository.getAlbumStats(Int.MAX_VALUE, sinceMs, untilMs)
+                val totals = repository.getHistoryTotals(sinceMs, untilMs)
+                val daily = repository.getScrobblesPerDay(sinceMs, untilMs)
+                val hourly = repository.getScrobblesPerHour(sinceMs, untilMs)
+                val recent = repository.getRecentHistory(20)
 
-            val songsWithArtists =
-                songs.map { stat ->
-                    val artistNames = repository.getArtistNamesForSong(stat.songId)
-                    stat.copy(artists = artistNames)
-                }
-
-            _uiState.value =
-                StatsUiState(
-                    period = period,
-                    topSongs = songsWithArtists,
-                    topArtists = artists,
-                    topAlbums = albums,
-                    totalScrobbles = allRecent.size,
-                    totalTimeMs = allRecent.sumOf { it.playTimeMs ?: 0L },
-                    dailyStats = daily,
-                    hourlyStats = hourly,
-                    recentScrobbles = recent,
-                    isLoading = false,
-                    artistCount = artists.size,
-                    albumCount = albums.size,
-                )
-        }
+                currentCoroutineContext().ensureActive()
+                _uiState.value =
+                    StatsUiState(
+                        period = period,
+                        topSongs = songs,
+                        topArtists = artists.take(500),
+                        topAlbums = albums.take(500),
+                        totalScrobbles = totals.playCount,
+                        totalTimeMs = totals.playTimeMs,
+                        dailyStats = daily,
+                        hourlyStats = hourly,
+                        recentScrobbles = recent,
+                        isLoading = false,
+                        artistCount = artists.size,
+                        albumCount = albums.size,
+                    )
+            }
     }
 }

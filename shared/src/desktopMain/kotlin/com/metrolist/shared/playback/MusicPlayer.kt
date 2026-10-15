@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -190,6 +191,7 @@ class MusicPlayer constructor() {
             var healthyPlaybackInstanceId = 0L
             val progressWatchdog = PlaybackProgressWatchdog()
             while (isActive) {
+                currentSong.first { it != null }
                 var healthyPlayback: Pair<PlaybackResource, SongItem>? = null
                 var stalledPlayer: AudioPlayer? = null
                 var stalledPlaybackInstanceId = 0L
@@ -433,6 +435,11 @@ class MusicPlayer constructor() {
         if (!accepted) playbackPlayer.close()
         return accepted
     }
+
+    fun hasSabrPreload(videoId: String): Boolean =
+        synchronized(playerLock) {
+            nextPlaybackResource?.let { it.isSabr && (it.videoId == videoId || it.musicVideoId == videoId) } == true
+        }
 
     /** Loads a track without starting decoder or renderer worker threads. */
     fun playPaused(
@@ -1546,16 +1553,6 @@ class MusicPlayer constructor() {
         recoveryReportingFloor = null
         return positionMs
     }
-
-    private fun AudioPlayer.loadResource(
-        resource: PlaybackResource,
-        onStreamExpired: ((Int?) -> Unit)? = null,
-    ): Boolean =
-        resource.sabrInputStream()?.let { input ->
-            loadStream(input, resource.maximumSabrInputSize())
-        } ?: resource.httpRangeInputStream(onStreamExpired)?.let { input ->
-            loadStream(input, resource.maximumDirectInputSize())
-        } ?: loadFile(resource.url, resource.headers)
 
     private fun AudioPlayer.prepareResource(
         resource: PlaybackResource,

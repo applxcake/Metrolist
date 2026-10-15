@@ -2,7 +2,6 @@ package com.metrolist.android.recognition
 
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.recognition_failed
-import com.metrolist.shared.generated.resources.recognition_failed_with_code
 import com.metrolist.shared.generated.resources.recognition_notification_no_match
 import com.metrolist.shared.generated.resources.recognition_service_temporarily_unavailable
 import com.metrolist.shared.generated.resources.recognition_too_many_requests
@@ -26,13 +25,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.jetbrains.compose.resources.getString
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 object ShazamRecognitionClient {
-    private const val CACHE_TTL_MS = 5 * 60 * 1000L
     private const val MIN_REQUEST_INTERVAL_MS = 1200L
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaType = "application/json; charset=utf-8".toMediaType()
@@ -44,7 +41,7 @@ object ShazamRecognitionClient {
             .writeTimeout(15, TimeUnit.SECONDS)
             .build()
     private val mutex = Mutex()
-    private val cache = ConcurrentHashMap<Int, Pair<Long, RecognitionResult>>()
+    private val cache = RecognitionResultCache()
     private var lastRequestAt = 0L
 
     private val userAgents =
@@ -60,11 +57,7 @@ object ShazamRecognitionClient {
         sampleDurationMs: Long,
     ): Result<RecognitionResult> =
         withContext(Dispatchers.IO) {
-            val key = signature.hashCode()
-            cache[key]?.let { (time, result) ->
-                if (System.currentTimeMillis() - time < CACHE_TTL_MS) return@withContext Result.success(result)
-                cache.remove(key)
-            }
+            cache.get(signature, System.currentTimeMillis())?.let { return@withContext Result.success(it) }
 
             mutex.withLock {
                 val elapsed = System.currentTimeMillis() - lastRequestAt
@@ -75,7 +68,7 @@ object ShazamRecognitionClient {
             repeat(3) { attempt ->
                 try {
                     val result = performRecognition(signature, sampleDurationMs)
-                    cache[key] = System.currentTimeMillis() to result
+                    cache.put(signature, result, System.currentTimeMillis())
                     return@withContext Result.success(result)
                 } catch (e: Exception) {
                     if (attempt == 2 || e is NoRecognitionMatchException) {
@@ -130,13 +123,14 @@ object ShazamRecognitionClient {
                 if (response.code == 404) {
                     throw NoRecognitionMatchException(getString(Res.string.recognition_notification_no_match))
                 }
-                throw IllegalStateException(
-                    when (response.code) {
-                        429 -> getString(Res.string.recognition_too_many_requests)
-                        in 500..599 -> getString(Res.string.recognition_service_temporarily_unavailable)
-                        else -> getString(Res.string.recognition_failed_with_code, response.code)
-                    },
-                )
+                when (response.code) {
+                    429 -> throw RecognitionUserException(getString(Res.string.recognition_too_many_requests))
+
+                    in 500..599 -> throw RecognitionUserException(getString(Res.string.recognition_service_temporarily_unavailable))
+
+                    // Technical detail: only goes to the logs, the UI shows a generic message.
+                    else -> throw IllegalStateException("Shazam request failed with HTTP ${response.code}")
+                }
             }
             return parseResult(responseText)
                 ?: throw NoRecognitionMatchException(getString(Res.string.recognition_notification_no_match))
@@ -252,5 +246,10 @@ object ShazamRecognitionClient {
 }
 
 internal class NoRecognitionMatchException(
+    message: String,
+) : IllegalStateException(message)
+
+/** An error whose message is already written for the user and can be shown in the UI as is. */
+internal class RecognitionUserException(
     message: String,
 ) : IllegalStateException(message)

@@ -6,14 +6,28 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.utils.CrashLogUploader
+import com.metrolist.android.utils.buildListenTogetherDebugReport
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.copied
+import com.metrolist.shared.generated.resources.listen_together_debug_clip_label
+import com.metrolist.shared.generated.resources.listen_together_debug_link_copied
+import com.metrolist.shared.generated.resources.listen_together_debug_upload_failed
+import com.metrolist.shared.generated.resources.listen_together_debug_uploading
 import com.metrolist.shared.generated.resources.listen_together_share_logs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import timber.log.Timber
 import com.metrolist.shared.ui.listentogether.ListenTogetherBlockedUsersScreen as SharedListenTogetherBlockedUsersScreen
 import com.metrolist.shared.ui.listentogether.ListenTogetherLogsScreen as SharedListenTogetherLogsScreen
 import com.metrolist.shared.ui.listentogether.ListenTogetherScreen as SharedListenTogetherScreen
@@ -26,9 +40,16 @@ fun ListenTogetherScreen(
     onNavigateToSettings: () -> Unit,
 ) {
     val context = LocalContext.current
+    val manager = LocalListenTogetherManager.current
+    val scope = rememberCoroutineScope()
+    var uploading by remember { mutableStateOf(false) }
     val copiedMessage = stringResource(Res.string.copied)
+    val uploadingMessage = stringResource(Res.string.listen_together_debug_uploading)
+    val linkCopiedMessage = stringResource(Res.string.listen_together_debug_link_copied)
+    val uploadFailedMessage = stringResource(Res.string.listen_together_debug_upload_failed)
+    val clipLabel = stringResource(Res.string.listen_together_debug_clip_label)
     SharedListenTogetherScreen(
-        manager = LocalListenTogetherManager.current,
+        manager = manager,
         onNavigateBack = onNavigateBack,
         onNavigateToSettings = onNavigateToSettings,
         onCopyText = { label, text -> context.copyToClipboard(label, text, copiedMessage) },
@@ -36,6 +57,29 @@ fun ListenTogetherScreen(
             Toast.makeText(context, message, if (isFailure) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
         },
         bottomInset = LocalMiniPlayerBottomInset.current,
+        onDebugUpload =
+            manager?.let { listenTogether ->
+                {
+                    if (!uploading) {
+                        uploading = true
+                        Toast.makeText(context, uploadingMessage, Toast.LENGTH_SHORT).show()
+                        scope.launch {
+                            try {
+                                val report = buildListenTogetherDebugReport(context, listenTogether)
+                                val paste = CrashLogUploader().upload(report)
+                                context.copyToClipboard(clipLabel, paste.url, linkCopiedMessage)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Timber.w(e, "Listen Together log upload failed")
+                                Toast.makeText(context, uploadFailedMessage, Toast.LENGTH_LONG).show()
+                            } finally {
+                                uploading = false
+                            }
+                        }
+                    }
+                }
+            },
     )
 }
 

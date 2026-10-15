@@ -17,5 +17,5 @@ data class Playlist(
     override val title: String
         get() = playlist.name
     override val thumbnailUrl: String?
-        get() = playlist.thumbnailUrl
+        get() = playlist.customThumbnailUrl ?: playlist.thumbnailUrl
 }

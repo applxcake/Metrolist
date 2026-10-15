@@ -33,45 +33,9 @@ class PortableSettingsTest {
         val settings = Settings(FakeSettings())
         settings.hiddenLibraryPlaylistsJson = "[{\"type\":\"album\",\"id\":\"album-id\",\"title\":\"Album\"}]"
 
-        val entry = settings.exportPortableSettings().entries.single { it.key == "hiddenLibraryPlaylistsJson" }
+        val entry = settings.exportBackupSettings().entries.single { it.key == "hiddenLibraryPlaylistsJson" }
 
         assertEquals(settings.hiddenLibraryPlaylistsJson, entry.value)
-    }
-
-    @Test
-    fun exportExcludesCredentialsAndPrivateIntegrationData() {
-        val settings = Settings(FakeSettings())
-        settings.dynamicTheme = false
-        settings.materialYouEnabled = false
-        settings.androidActiveFontId = "lato"
-        settings.innerTubeCookie = "youtube-secret"
-        settings.lastFmSession = "lastfm-secret"
-        settings.listenBrainzToken = "listenbrainz-secret"
-        settings.lyricsAiApiKey = "api-secret"
-        settings.lyricsOpenRouterOAuthSession = "pending-verifier"
-        settings.discordUsername = "private-discord-name"
-        settings.listenTogetherDesktopSession = "room-secret"
-        settings.listenTogetherUsername = "room-user"
-        settings.listenTogetherBlockedUsers = "blocked-user"
-        settings.deviceConnectEnabled = true
-        settings.deviceConnectDeviceId = "local-device"
-        settings.deviceConnectPairedDevices = "paired-device-secret"
-
-        val backup = settings.exportPortableSettings()
-
-        assertTrue(backup.entries.any { it.key == "dynamicTheme" && it.value == "false" })
-        assertTrue(backup.entries.any { it.key == "materialYouEnabled" && it.value == "false" })
-        assertTrue(backup.entries.any { it.key == "androidActiveFontId" && it.value == "lato" })
-        assertFalse(backup.entries.any { it.key == "innerTubeCookie" })
-        assertFalse(backup.entries.any { it.key == "lastFmSession" })
-        assertFalse(backup.entries.any { it.key == "listenBrainzToken" })
-        assertFalse(backup.entries.any { it.key == "lyricsAiApiKey" })
-        assertFalse(backup.entries.any { it.key == "lyricsOpenRouterOAuthSession" })
-        assertTrue(backup.entries.any { it.key == "discordUsername" && it.value == "private-discord-name" })
-        assertFalse(backup.entries.any { it.key == "listenTogetherDesktopSession" })
-        assertFalse(backup.entries.any { it.key == "deviceConnectEnabled" })
-        assertFalse(backup.entries.any { it.key == "deviceConnectDeviceId" })
-        assertFalse(backup.entries.any { it.key == "deviceConnectPairedDevices" })
     }
 
     @Test
@@ -190,34 +154,6 @@ class PortableSettingsTest {
     }
 
     @Test
-    fun importIgnoresSensitiveEntries() {
-        val backing = FakeSettings()
-        val settings = Settings(backing)
-
-        settings.importPortableSettings(
-            PortableSettings(
-                entries =
-                    listOf(
-                        PortableSetting("contentCountry", SettingType.STRING, "DE"),
-                        PortableSetting("innerTubeCookie", SettingType.STRING, "stolen-cookie"),
-                        PortableSetting("listenBrainzToken", SettingType.STRING, "stolen-token"),
-                        PortableSetting("deviceConnectEnabled", SettingType.BOOLEAN, "true"),
-                        PortableSetting("deviceConnectDeviceId", SettingType.STRING, "cloned-device"),
-                        PortableSetting("deviceConnectPairedDevices", SettingType.STRING, "stolen-pair"),
-                    ),
-            ),
-        )
-
-        val restored = Settings(backing)
-        assertEquals("DE", restored.contentCountry)
-        assertEquals("", restored.innerTubeCookie)
-        assertEquals("", restored.listenBrainzToken)
-        assertFalse(restored.deviceConnectEnabled)
-        assertEquals("", restored.deviceConnectDeviceId)
-        assertEquals("", restored.deviceConnectPairedDevices)
-    }
-
-    @Test
     fun stringBackedDesktopSettingsKeepDeclaredTypes() {
         val desktop =
             Settings(FakeSettings(stringBacked = true)).apply {
@@ -225,9 +161,9 @@ class PortableSettingsTest {
                 maxSongCacheSize = 2048
                 volume = 0.5f
             }
-        val backup = desktop.exportPortableSettings()
+        val backup = desktop.exportBackupSettings()
         val androidBacking = FakeSettings()
-        Settings(androidBacking).importPortableSettings(backup)
+        Settings(androidBacking).importBackupSettings(backup)
         val restored = Settings(androidBacking)
 
         assertFalse(restored.dynamicTheme)
@@ -252,7 +188,7 @@ class PortableSettingsTest {
             source.themeMode = ThemeMode.DARK
             source.musicVideoQuality = MusicVideoQuality.entries.last()
 
-            val backup = source.exportPortableSettings()
+            val backup = source.exportBackupSettings()
             val expectedTypes =
                 mapOf(
                     "appLanguage" to SettingType.STRING,
@@ -271,8 +207,8 @@ class PortableSettingsTest {
             assertEquals(expectedTypes, backup.entries.associate { it.key to it.type })
 
             val destination = FakeSettings(!stringBacked)
-            Settings(destination).importPortableSettings(backup)
-            assertEquals(backup, Settings(destination).exportPortableSettings())
+            Settings(destination).importBackupSettings(backup)
+            assertEquals(backup, Settings(destination).exportBackupSettings())
         }
     }
 
@@ -281,16 +217,16 @@ class PortableSettingsTest {
         val backing = FakeSettings()
         val settings =
             Settings(backing).apply {
-                androidMiniPlayerVisible = false
+                dynamicTheme = false
             }
 
-        settings.importPortableSettings(
+        settings.importBackupSettings(
             PortableSettings(entries = listOf(PortableSetting("contentCountry", SettingType.STRING, "DE"))),
         )
 
         val restored = Settings(backing)
         assertEquals("DE", restored.contentCountry)
-        assertFalse(restored.androidMiniPlayerVisible)
+        assertFalse(restored.dynamicTheme)
     }
 
     @Test
@@ -303,25 +239,11 @@ class PortableSettingsTest {
                 iosOnboardingComplete = true
             }
 
-        assertFalse(settings.exportPortableSettings().entries.any { it.key == "desktopOnboardingComplete" })
-        assertFalse(settings.exportPortableSettings().entries.any { it.key == "desktopOnboardingInitialized" })
-        assertFalse(settings.exportPortableSettings().entries.any { it.key == "desktopPendingOnboardingSentryConsent" })
-        assertFalse(settings.exportPortableSettings().entries.any { it.key == "iosOnboardingComplete" })
+        assertFalse(settings.exportBackupSettings().entries.any { it.key == "desktopOnboardingComplete" })
+        assertFalse(settings.exportBackupSettings().entries.any { it.key == "desktopOnboardingInitialized" })
+        assertFalse(settings.exportBackupSettings().entries.any { it.key == "desktopPendingOnboardingSentryConsent" })
         assertFalse(settings.exportBackupSettings().entries.any { it.key == "iosOnboardingComplete" })
-    }
-
-    @Test
-    fun discordOAuthTokensAreNotPortable() {
-        val settings =
-            Settings(FakeSettings()).apply {
-                discordAccessToken = "access-token"
-                discordRefreshToken = "refresh-token"
-            }
-
-        val exportedKeys = settings.exportPortableSettings().entries.mapTo(mutableSetOf()) { it.key }
-
-        assertFalse("discordAccessToken" in exportedKeys)
-        assertFalse("discordRefreshToken" in exportedKeys)
+        assertFalse(settings.exportBackupSettings().entries.any { it.key == "iosOnboardingComplete" })
     }
 
     @Test
@@ -330,7 +252,7 @@ class PortableSettingsTest {
         val settings = Settings(backing).apply { contentCountry = "US" }
 
         kotlin.test.assertFailsWith<IllegalArgumentException> {
-            settings.importPortableSettings(
+            settings.importBackupSettings(
                 PortableSettings(
                     entries =
                         listOf(
@@ -350,6 +272,9 @@ class PortableSettingsTest {
             PortableSettings(
                 entries =
                     listOf(
+                        PortableSetting("handleAudioFocus", SettingType.BOOLEAN, "true"),
+                        PortableSetting("topListLength", SettingType.FLOAT, "80.0"),
+                        PortableSetting("librarySortMode", SettingType.INT, "1"),
                         PortableSetting("autoPlayMusicVideos", SettingType.BOOLEAN, "true"),
                         PortableSetting("contentCountry", SettingType.STRING, "DE"),
                         PortableSetting("discordRpcAppId", SettingType.STRING, "123"),
@@ -359,24 +284,21 @@ class PortableSettingsTest {
                     ),
             )
 
-        val portableBacking = FakeSettings()
-        Settings(portableBacking).importPortableSettings(preChangeBackup)
-        val portable = Settings(portableBacking)
-        assertEquals("DE", portable.contentCountry)
-        assertEquals("", portable.innerTubeCookie)
-        assertTrue(
-            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect", "discordRpcAppId")
-                .none(portableBacking::hasKey),
-        )
-
         val fullBacking = FakeSettings()
         Settings(fullBacking).importBackupSettings(preChangeBackup)
         val full = Settings(fullBacking)
         assertEquals("DE", full.contentCountry)
         assertEquals("old-cookie", full.innerTubeCookie)
         assertTrue(
-            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect", "discordRpcAppId")
-                .none(fullBacking::hasKey),
+            listOf(
+                "handleAudioFocus",
+                "topListLength",
+                "librarySortMode",
+                "enableMusicVideos",
+                "autoPlayMusicVideos",
+                "resumeOnBluetoothConnect",
+                "discordRpcAppId",
+            ).none(fullBacking::hasKey),
         )
     }
 
@@ -392,7 +314,7 @@ class PortableSettingsTest {
             )
         val backing = FakeSettings()
 
-        Settings(backing).importPortableSettings(backup)
+        Settings(backing).importBackupSettings(backup)
 
         assertEquals(ThemeMode.PURE_BLACK, Settings(backing).themeMode)
         assertFalse(backing.hasKey("pureBlack"))

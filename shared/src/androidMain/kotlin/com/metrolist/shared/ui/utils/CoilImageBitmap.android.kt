@@ -16,3 +16,6 @@ actual fun Image.toImageBitmap(): ImageBitmap {
         bitmap.asImageBitmap()
     }
 }
+
+// Android draws the backing bitmap directly, so there is nothing to freeze.
+internal actual fun ImageBitmap.markPixelsImmutable() = Unit

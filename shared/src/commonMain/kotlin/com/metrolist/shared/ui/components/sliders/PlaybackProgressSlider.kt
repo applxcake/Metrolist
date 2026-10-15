@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 
 /** Metrolist's slider visuals with native seeking on every platform and in style previews. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -71,9 +70,9 @@ fun PlaybackProgressSlider(
     val dragging by interactionSource.collectIsDraggedAsState()
     val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
     val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
-    val reduceVisualEffects = rememberReduceVisualEffects()
+
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    val motionEnabled = animate && !reduceVisualEffects && motionScale > 0f
+    val motionEnabled = animate && motionScale > 0f
 
     Slider(
         value = value.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,

@@ -90,6 +90,14 @@ interface AndroidPlaybackPlayer {
 
     fun setPlaybackPitch(pitch: Float)
 
+    fun setTempoPitch(
+        speed: Float,
+        pitch: Float,
+    ) {
+        setPlaybackSpeed(speed)
+        setPlaybackPitch(pitch)
+    }
+
     fun setQueue(
         songs: List<SongItem>,
         startIndex: Int = 0,
@@ -117,6 +125,11 @@ interface AndroidPlaybackPlayer {
 
     fun addToQueue(
         song: SongItem,
+        playNext: Boolean = false,
+    )
+
+    fun addToQueue(
+        songs: List<SongItem>,
         playNext: Boolean = false,
     )
 
@@ -197,6 +210,8 @@ interface AndroidPlaybackPlayer {
         replaceCurrentQueueItem: Boolean = false,
         positionMsProvider: (() -> Long)? = null,
         playWhenReadyProvider: (() -> Boolean)? = null,
+        // Swap sources on the current player instead of warming a second one; for a source that has already stalled.
+        replaceInForeground: Boolean = false,
     ): Boolean
 
     suspend fun prepareNextTrack(

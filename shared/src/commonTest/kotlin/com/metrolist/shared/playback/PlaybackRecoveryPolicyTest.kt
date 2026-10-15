@@ -30,12 +30,32 @@ class PlaybackRecoveryPolicyTest {
             PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.NETWORK, budget, 1_000L).action,
         )
         assertEquals(
+            PlaybackRecoveryAction.RETRY_SAME_URL,
+            PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, budget, 1_000L).action,
+        )
+        assertEquals(
             PlaybackRecoveryAction.NONE,
             PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.UNAVAILABLE, budget, 1_000L).action,
         )
         assertEquals(
             PlaybackRecoveryAction.NONE,
             PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.RATE_LIMIT, budget, 1_000L).action,
+        )
+    }
+
+    @Test
+    fun timeoutRecoveryIsBoundedByTheAttemptBudget() {
+        var budget = PlaybackRecoveryBudget.starting(1_000L)
+
+        repeat(3) {
+            val decision = PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, budget, 1_000L)
+            assertEquals(PlaybackRecoveryAction.RETRY_SAME_URL, decision.action)
+            budget = decision.budget
+        }
+
+        assertEquals(
+            PlaybackRecoveryAction.NONE,
+            PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, budget, 1_000L).action,
         )
     }
 

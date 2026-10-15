@@ -6,6 +6,29 @@ import kotlin.test.assertEquals
 import kotlin.time.Instant
 
 class HistoryPresentationTest {
+    @Test
+    fun groupingFormatsEachLocalMonthOnce() {
+        val dates = listOf("2026-07-01T00:00:00Z", "2026-07-02T00:00:00Z", "2025-07-01T00:00:00Z")
+        val entries =
+            dates.mapIndexed { index, date ->
+                HistoryEntryUi(index.toString(), "song", "Title", "Artist", null, null, Instant.parse(date).toEpochMilliseconds(), null)
+            }
+        var calls = 0
+        val groups =
+            groupHistory(entries, now, emptyMap(), {
+                calls++
+                it.toString()
+            }, utc)
+        assertEquals(2, calls)
+        assertEquals(listOf(2, 1), groups.values.map { it.size })
+        calls = 0
+        groupHistory(entries, now, emptyMap(), {
+            calls++
+            it.toString()
+        }, TimeZone.of("America/Los_Angeles"))
+        assertEquals(3, calls)
+    }
+
     private val utc = TimeZone.UTC
     private val now = Instant.parse("2026-08-20T12:00:00Z").toEpochMilliseconds()
 

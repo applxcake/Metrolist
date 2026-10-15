@@ -58,7 +58,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -82,6 +84,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.GridTileSpacing
+import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.action_like
@@ -91,6 +95,7 @@ import com.metrolist.shared.generated.resources.artist_latest_release
 import com.metrolist.shared.generated.resources.artist_play_all
 import com.metrolist.shared.generated.resources.artist_refresh
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.downloaded
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.monthly_audience_short
@@ -114,18 +119,24 @@ import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.formatDuration
@@ -133,6 +144,8 @@ import com.metrolist.shared.utils.highResolutionArtworkUrl
 import com.metrolist.shared.utils.isPullToRefreshSupported
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -266,16 +279,28 @@ private fun ArtistScreenLayout(
         }
 
         if (isPullToRefreshSupported) {
+            var userRefreshing by remember { mutableStateOf(false) }
+            val isLoadingNow by rememberUpdatedState(isLoading && hasContent)
+            // Show the indicator only for a refresh the user requested by pulling, not for automatic loads.
+            LaunchedEffect(userRefreshing) {
+                if (!userRefreshing) return@LaunchedEffect
+                withTimeoutOrNull(1_500L) { snapshotFlow { isLoadingNow }.first { it } }
+                snapshotFlow { isLoadingNow }.first { !it }
+                userRefreshing = false
+            }
             val refreshState = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = isLoading && hasContent,
-                onRefresh = onRefresh,
+                isRefreshing = userRefreshing,
+                onRefresh = {
+                    userRefreshing = true
+                    if (!isLoadingNow) onRefresh()
+                },
                 state = refreshState,
                 indicator = {
                     Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars)) {
                         PullToRefreshDefaults.LoadingIndicator(
                             state = refreshState,
-                            isRefreshing = isLoading && hasContent,
+                            isRefreshing = userRefreshing,
                         )
                     }
                 },
@@ -848,7 +873,7 @@ private fun ArtistSectionContent(
                     .combinedClickable(
                         onClick = { onItemClick(release) },
                         onLongClick = { onItemLongClick(release) },
-                    ),
+                    ).onSecondaryClick { onItemLongClick(release) },
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             AsyncImage(
@@ -882,9 +907,6 @@ private fun ArtistSectionContent(
                             Icon(MetrolistIcons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(Res.string.play))
-                        }
-                        IconButton(onClick = { onItemLongClick(release) }) {
-                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                         }
                     }
                 }
@@ -935,32 +957,24 @@ private fun ArtistSectionContent(
             }
         }
     } else {
-        val itemWidth =
-            if (isWide) {
-                210.dp
-            } else if (isMedium) {
-                160.dp
-            } else {
-                115.dp
-            }
         val imageSize =
             if (isWide) {
                 200.dp
             } else if (isMedium) {
                 150.dp
             } else {
-                115.dp
+                currentGridThumbnailHeight()
             }
         val rowState = rememberLazyListState()
         LazyRow(
             state = rowState,
             modifier = Modifier.fillMaxWidth().carouselScroll(rowState),
             contentPadding = PaddingValues(horizontal = horizontalPadding),
-            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else GridTileSpacing),
         ) {
             itemsIndexed(items, key = { index, item -> "${item.id}_$index" }) { _, item ->
                 LaunchedEffect(item.id, (item as? AlbumItem)?.songCount) { onItemsVisible?.invoke(listOf(item)) }
-                Box(Modifier.width(itemWidth)) {
+                Box(Modifier.width(imageSize)) {
                     YTGridItem(
                         item = item,
                         onClick = { onItemClick(item) },
@@ -969,7 +983,6 @@ private fun ArtistSectionContent(
                         contentPadding = 0.dp,
                         isCurrent = item is SongItem && item.id == currentSongId,
                         isPlaying = isPlaying,
-                        onAlbumPlay = onPlayItem?.let { play -> { play(item) } },
                         subtitleOverride =
                             when (item) {
                                 is AlbumItem -> {
@@ -1018,11 +1031,15 @@ private fun ArtistSongListItem(
                 .height(56.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable(onClick = onClick)
+                .onSecondaryClick(onMenuClick)
                 .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
-            AsyncImage(url = song.thumbnail, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(
+            Modifier.squareArtworkSlot(40.dp, song.previewAspectRatio).clip(RoundedCornerShape(4.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(url = song.previewThumbnailUrl, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             SongThumbnailPlayingIndicator(
                 isActive = isCurrent,
                 isPlaying = isPlaying,
@@ -1039,6 +1056,14 @@ private fun ArtistSongListItem(
                 overflow = TextOverflow.Ellipsis,
             )
             if (song.isExplicit) ExplicitBadge(Modifier.padding(top = 2.dp))
+        }
+        if (song.id in LocalDownloadedSongIds.current) {
+            Icon(
+                imageVector = SongStatusIcons.Downloaded,
+                contentDescription = stringResource(Res.string.downloaded),
+                tint = Color.Unspecified,
+                modifier = Modifier.size(11.dp).padding(horizontal = 8.dp),
+            )
         }
         Text(
             text =

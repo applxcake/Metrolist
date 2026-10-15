@@ -1,3 +1,10 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ *
+ * Some UI stuff inside of this file are using YouLyPlus code under MIT code
+ */
+
 package com.metrolist.shared.ui.components.lyrics
 
 import com.metrolist.shared.model.LyricsEntry
@@ -18,16 +25,6 @@ private const val RETIMING_MAX_EXTENSION_MS = 1300L
 internal fun calculateScrollDuration(scrollLookAheadMs: Long): Long = minOf(SCROLL_ANIMATION_MAX_DURATION_MS, scrollLookAheadMs)
 
 internal fun calculateScrollDelayIncrement(scrollDurationMs: Long): Float = scrollDurationMs * SCROLL_DELAY_INCREMENT_RATIO
-
-internal fun lyricsPositionForOffset(
-    playbackPositionMs: Long,
-    offsetMs: Int,
-): Long = playbackPositionMs - offsetMs
-
-internal fun lyricsSeekPositionForOffset(
-    lyricPositionMs: Long,
-    offsetMs: Int,
-): Long = (lyricPositionMs + offsetMs).coerceAtLeast(0L)
 
 internal data class RetimedEntry(
     val entry: LyricsEntry,
@@ -85,6 +82,63 @@ internal fun findActiveRetimedLineIndices(
 
     activeIndices.reverse()
     return activeIndices
+}
+
+internal class ActiveLineScanner(
+    private val retimedLyrics: List<RetimedEntry>,
+    private val adjustedEndMaxByIndex: LongArray,
+    private val endToleranceMs: Long = 0L,
+) {
+    private var hint = 0
+    private var previous: List<Int> = emptyList()
+
+    fun scan(positionMs: Long): List<Int> {
+        val lastStarted = lastStartedIndex(positionMs)
+        val before = previous
+        var count = 0
+        var unchanged = true
+        var index = lastStarted
+        while (index >= 0 && adjustedEndMaxByIndex[index] + endToleranceMs >= positionMs) {
+            if (positionMs <= retimedLyrics[index].adjustedEndTimeMs + endToleranceMs) {
+                if (unchanged && (count >= before.size || before[before.size - 1 - count] != index)) unchanged = false
+                count++
+            }
+            index--
+        }
+        if (unchanged && count == before.size) return before
+        if (count == 0) return emptyList<Int>().also { previous = it }
+
+        val result = ArrayList<Int>(count)
+        index = lastStarted
+        while (index >= 0 && adjustedEndMaxByIndex[index] + endToleranceMs >= positionMs) {
+            if (positionMs <= retimedLyrics[index].adjustedEndTimeMs + endToleranceMs) result.add(index)
+            index--
+        }
+        result.reverse()
+        previous = result
+        return result
+    }
+
+    private fun lastStartedIndex(positionMs: Long): Int {
+        val last = retimedLyrics.lastIndex
+        if (last < 0) return -1
+        val h = hint
+        if (h in 0..last) {
+            if (retimedLyrics[h].entry.time <= positionMs) {
+                if (h == last || retimedLyrics[h + 1].entry.time > positionMs) return h
+                if (h + 1 == last || retimedLyrics[h + 2].entry.time > positionMs) {
+                    hint = h + 1
+                    return h + 1
+                }
+            } else if (h > 0 && retimedLyrics[h - 1].entry.time <= positionMs) {
+                hint = h - 1
+                return h - 1
+            }
+        }
+        val found = findLastStartedLineIndex(retimedLyrics, positionMs)
+        if (found >= 0) hint = found
+        return found
+    }
 }
 
 internal fun calculatePrimaryRetimedLineIndex(

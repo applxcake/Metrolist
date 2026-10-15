@@ -14,13 +14,10 @@ import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.api.shouldLoadPlaylistPage
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.cacheRemotePlaylist
-import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
-import com.metrolist.shared.db.entities.SongArtistMap
-import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.added_song
@@ -34,18 +31,20 @@ import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.generated.resources.removed_songs_from_playlist
 import com.metrolist.shared.generated.resources.skipped_duplicate
 import com.metrolist.shared.generated.resources.you
-import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PlaylistPresentation
 import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.artworkExplicitness
-import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.preparePlaylistPresentation
+import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
+import com.metrolist.shared.playlist.removeStoredPlaylistCover
 import com.metrolist.shared.playlist.renameStoredPlaylist
+import com.metrolist.shared.playlist.setStoredPlaylistBookmarked
+import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.updateStoredPlaylist
+import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -59,12 +58,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import java.util.IdentityHashMap
-import kotlin.time.Clock
 
 class PlaylistViewModel(
     playlistId: String? = null,
@@ -150,6 +146,13 @@ class PlaylistViewModel(
 
     init {
         viewModelScope.launch {
+            PlaylistChanges.flow.collect { changedId ->
+                val id = _playlistId.value ?: return@collect
+                val remoteId = database.dao().findPlaylistEntity(id)?.browseId ?: id
+                if (_playlistId.value == id && remoteId.removePrefix("VL") == changedId) loadPlaylist(id)
+            }
+        }
+        viewModelScope.launch {
             snapshotFlow { _songs.value to presentationOptions.value }.collectLatest { (songs, options) ->
                 if (songs === preparedSongs && options == preparedOptions) return@collectLatest
                 val (prepared, indices) =
@@ -218,7 +221,10 @@ class PlaylistViewModel(
 
                         val page =
                             withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.getPlaylistPageData(id, applyContentFilters = false)
+                                GlobalYouTubeRepository.instance.getPlaylistPageData(
+                                    localEntity?.browseId ?: id,
+                                    applyContentFilters = false,
+                                )
                             }
                         val data = page.sections
                         if (data.isEmpty()) {
@@ -261,12 +267,7 @@ class PlaylistViewModel(
                 try {
                     playlistLoadJob?.join()
                     pageLoadJob?.join()
-                    var pagesLoaded = 0
                     while (_page.value?.hasMore == true && _errorMessage.value == null) {
-                        if (pagesLoaded++ >= 50) {
-                            _errorMessage.value = getString(Res.string.error_unknown)
-                            break
-                        }
                         searchPageJob = loadMore(Int.MAX_VALUE, retry = true) ?: break
                         if (!searchPageJob.joinSuccessfully()) {
                             _errorMessage.value = getString(Res.string.error_unknown)
@@ -376,6 +377,7 @@ class PlaylistViewModel(
                     isEditable = playlist.playlist.isEditable,
                     description = playlist.playlist.description,
                     isLocal = playlist.playlist.isLocal || playlist.playlist.browseId == null,
+                    customThumbnail = playlist.playlist.customThumbnailUrl,
                 )
         }
         return true
@@ -508,45 +510,27 @@ class PlaylistViewModel(
         _operationState.value = _operationState.value.copy(message = null)
     }
 
+    private var bookmarkJob: Job? = null
+
     fun toggleFavorite() {
+        if (bookmarkJob?.isActive == true) return
         val id = _playlistId.value ?: return
         val playlist = _playlistInfo.value ?: return
         val bookmarked = !_isFavorite.value
-        _isFavorite.value = bookmarked
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val dao = database.dao()
-                val existing = dao.findPlaylistEntity(id)
-                val bookmarkedAt =
-                    if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null
-                dao.upsert(
-                    existing?.copy(
-                        name = playlist.title,
-                        browseId = existing.browseId ?: id.removePrefix("VL"),
-                        thumbnailUrl = playlist.thumbnail ?: existing.thumbnailUrl,
-                        remoteSongCount = if (_page.value?.hasMore == true) existing.remoteSongCount else _playlistTrackCount.value,
-                        playEndpointParams = playlist.playEndpointParams,
-                        radioEndpointParams = playlist.radioEndpointParams,
-                        isEditable = playlist.isEditable,
-                        description = playlist.description,
-                        bookmarkedAt = bookmarkedAt,
-                    ) ?: PlaylistEntity(
-                        name = playlist.title,
-                        browseId = id.removePrefix("VL"),
-                        isEditable = playlist.isEditable,
-                        bookmarkedAt = bookmarkedAt,
-                        remoteSongCount = _playlistTrackCount.value.takeUnless { _page.value?.hasMore == true },
-                        playEndpointParams = playlist.playEndpointParams,
-                        thumbnailUrl = playlist.thumbnail,
-                        radioEndpointParams = playlist.radioEndpointParams,
-                        isAutoSync = true,
-                        description = playlist.description,
-                    ),
-                )
-            } catch (e: Exception) {
-                _isFavorite.value = !bookmarked
+        val songCount = _playlistTrackCount.value.takeUnless { _page.value?.hasMore == true }
+        bookmarkJob =
+            viewModelScope.launch {
+                val result =
+                    withContext(Dispatchers.IO) {
+                        setStoredPlaylistBookmarked(database, GlobalYouTubeRepository.instance, id, playlist, bookmarked, songCount)
+                    }
+                if (_playlistId.value != id) return@launch
+                if (result.isSuccess) {
+                    _isFavorite.value = bookmarked
+                } else {
+                    _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
+                }
             }
-        }
     }
 
     fun moveDisplayedSong(
@@ -569,7 +553,7 @@ class PlaylistViewModel(
         val currentSongs = _songs.value
         if (fromIndex !in currentSongs.indices || toIndex !in currentSongs.indices || fromIndex == toIndex) return
         val reorderedSongs = currentSongs.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
-        _songs.value = reorderedSongs
+        applyMoveToPresentation(currentSongs, reorderedSongs, fromIndex, toIndex)
         pendingRemoteMove = null
         pendingRemoteMoveCommit = false
         preparingRemoteMove = true
@@ -625,6 +609,39 @@ class PlaylistViewModel(
                     if (pendingRemoteMoveCommit) commitPreparedRemoteMove()
                 }
             }
+        }
+    }
+
+    /**
+     * While reordering, the dragged list must reflect each move on the very next frame. Waiting for the
+     * background presentation rebuild lets the list lag behind the gesture and makes the rows jitter, so the
+     * displayed order and keys are moved synchronously together with the source list.
+     */
+    private fun applyMoveToPresentation(
+        previousSongs: List<SongItem>,
+        reorderedSongs: List<SongItem>,
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        val options = presentationOptions.value
+        val current = _presentation.value
+        val canMoveInPlace =
+            options.reorder &&
+                options.query.isBlank() &&
+                current.songs === previousSongs &&
+                current.keys.size == previousSongs.size
+        if (!canMoveInPlace) {
+            _songs.value = reorderedSongs
+            return
+        }
+        val keys = current.keys.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+        val indices = IdentityHashMap<SongItem, Int>().apply { reorderedSongs.forEachIndexed { index, song -> put(song, index) } }
+        Snapshot.withMutableSnapshot {
+            _songs.value = reorderedSongs
+            sourceIndices = indices
+            _presentation.value = PlaylistPresentation(reorderedSongs, keys, keys.withIndex().associate { (index, key) -> key to index })
+            preparedSongs = reorderedSongs
+            preparedOptions = options
         }
     }
 
@@ -692,7 +709,7 @@ class PlaylistViewModel(
                 )
             if (result.isSuccess) {
                 _playlistInfo.value =
-                    current.copy(
+                    _playlistInfo.value?.copy(
                         title = normalizedName,
                         description = normalizedDescription.ifEmpty { null },
                     )
@@ -718,6 +735,65 @@ class PlaylistViewModel(
         }
     }
 
+    fun setPlaylistCover(
+        coverUrl: String,
+        onResult: (Result<Unit>) -> Unit,
+    ) {
+        val id = _playlistId.value
+        viewModelScope.launch {
+            if (id == null) {
+                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
+                return@launch
+            }
+            val result = setStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, coverUrl)
+            result.onSuccess {
+                _playlistInfo.value = _playlistInfo.value?.copy(thumbnail = coverUrl.trim(), customThumbnail = coverUrl.trim())
+            }
+            onResult(result)
+        }
+    }
+
+    fun uploadPlaylistCover(
+        image: ByteArray,
+        onResult: (Result<String?>) -> Unit,
+    ) {
+        val id = _playlistId.value
+        viewModelScope.launch {
+            if (id == null) {
+                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
+                return@launch
+            }
+            val result = uploadStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, image)
+            result.onSuccess { remoteThumbnail ->
+                val current = _playlistInfo.value
+                if (current != null) {
+                    val effective = remoteThumbnail?.takeIf { it.isNotBlank() } ?: current.thumbnail
+                    _playlistInfo.value = current.copy(thumbnail = effective, customThumbnail = effective)
+                }
+            }
+            onResult(result)
+        }
+    }
+
+    fun removePlaylistCover(onResult: (Result<String?>) -> Unit) {
+        val id = _playlistId.value
+        viewModelScope.launch {
+            if (id == null) {
+                onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
+                return@launch
+            }
+            val result = removeStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id)
+            result.onSuccess { fallback ->
+                val current = _playlistInfo.value
+                if (current != null) {
+                    _playlistInfo.value = current.copy(thumbnail = fallback ?: current.thumbnail, customThumbnail = null)
+                }
+                loadPlaylist(id)
+            }
+            onResult(result)
+        }
+    }
+
     private fun loadDownloadedSongIds() {
         viewModelScope.launch {
             database.dao().cachedAudioByKind(KIND_DOWNLOAD).collect { cached ->
@@ -735,31 +811,6 @@ class PlaylistViewModel(
         songs: List<SongItem>,
     ) {
         if (playlistInfo != null) withContext(Dispatchers.IO) { database.cacheRemotePlaylist(requestedId, playlistInfo, songs) }
-    }
-
-    private suspend fun upsertSong(song: SongItem) {
-        database.dao().upsert(
-            SongEntity(
-                id = song.id,
-                title = song.title,
-                duration = song.duration?.toInt() ?: -1,
-                thumbnailUrl = song.thumbnail,
-                albumId = song.album?.id,
-                albumName = song.album?.name,
-                explicit = song.isExplicit,
-                explicitness = song.artworkExplicitness,
-                libraryAddToken = song.libraryAddToken,
-                libraryRemoveToken = song.libraryRemoveToken,
-                isUploaded = song.isUploaded,
-                uploadEntityId = song.uploadEntityId,
-                isVideo = isVideoType(song.musicVideoType),
-            ),
-        )
-        song.artists.forEachIndexed { index, artist: ArtistTiny ->
-            val artistId = artist.id ?: return@forEachIndexed
-            database.dao().upsert(ArtistEntity(id = artistId, name = artist.name, thumbnailUrl = artist.thumbnail))
-            database.dao().upsert(SongArtistMap(songId = song.id, artistId = artistId, position = index))
-        }
     }
 }
 

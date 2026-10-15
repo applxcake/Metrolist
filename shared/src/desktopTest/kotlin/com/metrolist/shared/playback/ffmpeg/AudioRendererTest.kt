@@ -11,6 +11,7 @@ import java.nio.ByteOrder
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.Control
 import javax.sound.sampled.DataLine
@@ -35,6 +36,42 @@ class AudioRendererTest {
     @AfterTest
     fun tearDown() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun equalizerReusesBuffersWithoutAppendingStaleSamplesOrChangingInput() {
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val profile = EqualizerProfile("half", "half", emptyList(), preamp = -6.0206)
+        val renderer = AudioRenderer(48_000, 1, audioLine.line) { profile }
+        val pcm = byteArrayOf(0xE8.toByte(), 0x03)
+        try {
+            renderer.writePcmData(pcm + pcm + pcm)
+            renderer.writePcmData(pcm)
+            renderer.writePcmData(pcm)
+            assertContentEquals(byteArrayOf(0xE8.toByte(), 0x03), pcm)
+            assertContentEquals(ByteArray(10) { if (it % 2 == 0) 0xF4.toByte() else 0x01 }, audioLine.writtenBytes())
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun fullDeviceBufferUsesBoundedMonitorWaitAndCloseWakesWriter() {
+        val audioLine = TestSourceDataLine()
+        val renderer = AudioRenderer(48_000, 2, audioLine.line)
+        val writer = thread(isDaemon = true) { renderer.writePcmData(byteArrayOf(1, 2, 3, 4)) }
+        try {
+            assertTrue(audioLine.outputBlocked.await(5, TimeUnit.SECONDS))
+            Thread.sleep(150)
+            assertTrue(audioLine.availabilityChecks.get() < 40, "Full buffer was polled too frequently")
+            renderer.close()
+            writer.join(1_000)
+            assertFalse(writer.isAlive)
+            assertTrue(audioLine.writtenBytes().isEmpty())
+        } finally {
+            renderer.close()
+            writer.join(5_000)
+        }
     }
 
     @Test
@@ -299,6 +336,7 @@ class AudioRendererTest {
 private class TestSourceDataLine(
     private val masterGain: FloatControl? = null,
 ) {
+    val availabilityChecks = AtomicInteger()
     val availabilityChecked = CountDownLatch(1)
     val outputBlocked = CountDownLatch(1)
     val writes = Collections.synchronizedList(mutableListOf<ByteArray>())
@@ -369,6 +407,7 @@ private class TestSourceDataLine(
                 }
 
                 "available" -> {
+                    availabilityChecks.incrementAndGet()
                     availabilityChecked.countDown()
                     availableBytes.also { if (it == 0) outputBlocked.countDown() }
                 }

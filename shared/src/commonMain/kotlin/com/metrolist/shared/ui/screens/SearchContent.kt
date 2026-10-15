@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.song_type
 import com.metrolist.shared.model.AlbumItem
@@ -97,7 +98,9 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.filterAvailableSearchFilters
+import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -110,13 +113,14 @@ import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
@@ -573,6 +577,7 @@ private fun RecentSearchItemCard(
         modifier =
             Modifier
                 .width(cardSize)
+                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
                 .combinedClickable(
                     onClick = onClick,
                     onLongClickLabel = onLongClickLabel,
@@ -582,15 +587,14 @@ private fun RecentSearchItemCard(
         Box(
             modifier =
                 Modifier
-                    .size(
-                        cardSize,
-                    ).clip(ComponentShapes.ThumbnailShape)
+                    .squareArtworkSlot(cardSize, item.thumbnailAspectRatio)
+                    .clip(ComponentShapes.ThumbnailShape)
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
                 AsyncImage(
-                    url = item.thumbnail,
+                    url = item.displayThumbnailUrl,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
@@ -819,7 +823,7 @@ private fun SearchRecommendationRow(
             Box(
                 modifier =
                     Modifier
-                        .size(52.dp)
+                        .squareArtworkSlot(52.dp, item.thumbnailAspectRatio)
                         .clipToBounds()
                         .clip(artworkShape)
                         .background(MaterialTheme.colorScheme.secondaryContainer),
@@ -827,7 +831,7 @@ private fun SearchRecommendationRow(
             ) {
                 if (item.thumbnail != null) {
                     AsyncImage(
-                        url = item.thumbnail,
+                        url = item.displayThumbnailUrl,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
                     )
@@ -1286,6 +1290,7 @@ private fun TopResultCard(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { onItemClick(mainItem) }
+                                        .onSecondaryClick { onItemLongClick(mainItem) }
                                         .padding(horizontal = 8.dp),
                             ) {
                                 Box(
@@ -1362,6 +1367,7 @@ private fun TopResultCard(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { onItemClick(mainItem) }
+                                        .onSecondaryClick { onItemLongClick(mainItem) }
                                         .padding(horizontal = 8.dp, vertical = 16.dp),
                             ) {
                                 Box(
@@ -1606,20 +1612,21 @@ private fun TopResultItem(
                 .heightIn(min = 72.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick)
+                .onSecondaryClick(onMenuClick)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier =
                 Modifier
-                    .size(56.dp)
+                    .squareArtworkSlot(56.dp, item.thumbnailAspectRatio)
                     .clip(RoundedCornerShape(uiEnhanced(6.dp, 12.dp)))
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
                 AsyncImage(
-                    url = item.thumbnail,
+                    url = item.displayThumbnailUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
@@ -1797,7 +1804,7 @@ private fun SearchResultGroup(
 @Composable
 private fun SearchResultsShimmer() {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val animate = !rememberReduceVisualEffects() && lifecycleState == Lifecycle.State.RESUMED
+    val animate = lifecycleState == Lifecycle.State.RESUMED
 
     Column(
         modifier = Modifier.fillMaxWidth().then(if (animate) Modifier.shimmer() else Modifier),

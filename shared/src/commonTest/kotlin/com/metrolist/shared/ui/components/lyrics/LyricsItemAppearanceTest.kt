@@ -42,6 +42,8 @@ class LyricsItemAppearanceTest {
 
                 manualScrolling.value = true
                 runCurrent()
+                advanceTimeBy(500L)
+                runCurrent()
                 assertEquals(1f, alpha.value)
 
                 manualScrolling.value = false

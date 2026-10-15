@@ -1,11 +1,15 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.AgentType
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpStatusCode
+import io.ktor.client.request.prepareGet
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -89,13 +93,23 @@ class LyricsPlusProvider(
         duration: Long?,
         videoId: String? = null,
     ): String? {
+        var failure: Exception? = null
         for (backend in getPrioritizedBackends()) {
-            val lyrics = fetchFromBackend(backend, title, artist, duration, videoId)
+            val lyrics =
+                try {
+                    fetchFromBackend(backend, title, artist, duration, videoId)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    failure = error
+                    null
+                }
             if (lyrics != null) {
                 lastWorkingBackend = backend
                 return lyrics
             }
         }
+        failure?.let { throw it }
         return null
     }
 
@@ -105,23 +119,17 @@ class LyricsPlusProvider(
         artist: String,
         duration: Long?,
         videoId: String?,
-    ): String? =
-        try {
-            val response =
-                httpClient.get("${backend.removeSuffix("/")}/v2/lyrics/get") {
-                    parameter("title", title)
-                    parameter("artist", artist)
-                    if (duration != null && duration > 0) parameter("duration", duration / 1000)
-                    if (videoId != null) parameter("videoId", videoId)
-                }
-            if (response.status == HttpStatusCode.OK) {
-                convertToMlx(json.decodeFromString<LyricsPlusResponse>(response.bodyAsText()), title, artist)
-            } else {
-                null
+    ): String? {
+        val response =
+            httpClient.prepareGet("${backend.removeSuffix("/")}/v2/lyrics/get") {
+                parameter("title", title)
+                parameter("artist", artist)
+                if (duration != null && duration > 0) parameter("duration", duration / 1000)
+                if (videoId != null) parameter("videoId", videoId)
             }
-        } catch (_: Exception) {
-            null
-        }
+        val body = response.readLyricsText() ?: return null
+        return convertToMlx(json.decodeFromString<LyricsPlusResponse>(body), title, artist)
+    }
 
     private fun convertToMlx(
         response: LyricsPlusResponse,

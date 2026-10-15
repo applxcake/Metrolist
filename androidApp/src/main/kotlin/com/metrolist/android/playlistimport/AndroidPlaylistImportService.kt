@@ -64,12 +64,9 @@ internal class PlaylistImportPreparationStore {
     }
 
     @Synchronized
-    fun replace(
-        type: PlaylistImportPreparationType,
-        result: Result<Any?>,
-    ) {
+    fun replaceImportData(data: ImportedPlaylistData) {
         val current = checkNotNull(_result.value) { "No playlist import result is waiting" }
-        _result.value = current.copy(type = type, result = result)
+        _result.value = current.copy(type = PlaylistImportPreparationType.IMPORT_DATA, result = Result.success(data))
     }
 
     fun hasResult(): Boolean = _result.value != null
@@ -236,10 +233,7 @@ object AndroidPlaylistImportTransfer {
 
     internal fun clearPreparationResult(requestId: String) = preparationStore.clear(requestId)
 
-    internal fun replacePreparationResult(
-        type: PlaylistImportPreparationType,
-        value: Any?,
-    ) = preparationStore.replace(type, Result.success(value))
+    internal fun replacePreparationResult(data: ImportedPlaylistData) = preparationStore.replaceImportData(data)
 
     @Synchronized
     internal fun cancel(requestId: String): Boolean {

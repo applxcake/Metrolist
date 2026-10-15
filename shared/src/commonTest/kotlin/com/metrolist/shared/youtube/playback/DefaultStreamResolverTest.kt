@@ -41,6 +41,39 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class DefaultStreamResolverTest {
     @Test
+    fun localAudioWinsOverResolvedUrlsAndDownloadsStillResolveNetworkResources() =
+        runBlocking {
+            val extractor = FakeStreamExtractor()
+            var local: PlaybackResource? = null
+            var connected = true
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
+                    localAudioSource = LocalAudioSource { _, _ -> local },
+                    networkState = { PlaybackNetworkState("test", connected) },
+                )
+            try {
+                resolver.resolve("video")
+                val calls = extractor.calls
+                local = PlaybackResource("video", "file:/download", emptyMap(), null, null)
+                assertEquals(local, resolver.resolve("video"))
+                assertEquals(local, resolver.refresh("video"))
+                connected = false
+                assertEquals(local, resolver.resolve("video", ContentHints(wantVideo = true)))
+                connected = true
+                assertEquals(calls, extractor.calls)
+                assertNotEquals(local, resolver.resolveRemote("video", ContentHints(), AudioQuality.AUTO, refresh = true))
+                assertEquals(calls + 1, extractor.calls)
+                local = null
+                assertNotEquals("file:/download", resolver.resolve("video").url)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
     fun skipsCoolingClientsAcrossTracksButHonorsManualOverridesAndCooldownExpiry() =
         runBlocking {
             var now = 1_000L

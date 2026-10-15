@@ -24,6 +24,7 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.lyrics.InnerTubeLyricsApi
 import com.metrolist.shared.youtube.playback.DefaultStreamResolver
+import com.metrolist.shared.youtube.playback.LocalAudioSource
 import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
 import com.metrolist.shared.youtube.playback.PlatformTokenProvider
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -78,6 +79,7 @@ val sharedModule =
                 clientHealthTracker = get(),
                 playerConfigRefresh = { get<YouTubeCipherService>().refreshAfterStreamRejection() },
                 musicVideoResolver = get(),
+                localAudioSource = getOrNull<LocalAudioSource>(),
             )
         }
 

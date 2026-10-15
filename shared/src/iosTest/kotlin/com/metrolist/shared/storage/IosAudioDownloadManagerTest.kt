@@ -1,0 +1,109 @@
+@file:OptIn(ExperimentalCoroutinesApi::class, ExperimentalForeignApi::class)
+
+package com.metrolist.shared.storage
+
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.CachedAudioEntity
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSUUID
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class IosAudioDownloadManagerTest {
+    @Test
+    fun removalRetainsRecordWhenFileCannotBeDeletedAndAcceptsAlreadyAbsentFiles() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            val path = "${NSTemporaryDirectory()}${NSUUID().UUIDString}"
+            try {
+                manager.storageUsage()
+                assertTrue(NSFileManager.defaultManager.createFileAtPath(path, contents = null, attributes = null))
+                val entry =
+                    CachedAudioEntity(
+                        songId = "removal",
+                        title = "test",
+                        artist = "test",
+                        filePath = path,
+                        fileSize = 0L,
+                        cachedAt = 1L,
+                        lastAccessedAt = 1L,
+                        cacheLocation = "IOS_APPLICATION_SUPPORT",
+                        kind = KIND_DOWNLOAD,
+                    )
+                database.dao().upsert(entry)
+                assertFalse(manager.removeDownload(entry.songId))
+                assertEquals(entry, database.dao().cachedAudio(entry.songId))
+                assertTrue(NSFileManager.defaultManager.fileExistsAtPath(path))
+                assertTrue(NSFileManager.defaultManager.removeItemAtPath(path, error = null))
+                assertTrue(manager.removeDownload(entry.songId))
+                assertNull(database.dao().cachedAudio(entry.songId))
+            } finally {
+                NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+                manager.close()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun cacheRepairWaitsForStorageWriterAndReadsItsReplacement() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            try {
+                manager.storageUsage()
+                val old =
+                    CachedAudioEntity(
+                        songId = "replacement",
+                        title = "test",
+                        artist = "test",
+                        filePath = "${NSTemporaryDirectory()}${NSUUID().UUIDString}",
+                        fileSize = 0L,
+                        cachedAt = 1L,
+                        lastAccessedAt = 1L,
+                        cacheLocation = "IOS_APPLICATION_SUPPORT",
+                        kind = KIND_DOWNLOAD,
+                    )
+                database.dao().upsert(old)
+                manager.storageMutex.lock()
+                val reader =
+                    async(Dispatchers.Default) {
+                        manager.getCachedPlaybackResource(SongItem(old.songId, old.title, null, emptyList(), null))
+                    }
+                val replacement = quarantineAudioDownload(old.copy(filePath = old.filePath + "-replacement"))
+                try {
+                    withContext(Dispatchers.Default) { withTimeoutOrNull(1000) { reader.await() } }
+                    assertFalse(reader.isCompleted, "Cache validation must wait for the storage writer")
+                    database.dao().upsert(replacement)
+                } finally {
+                    manager.storageMutex.unlock()
+                }
+                assertNull(reader.await())
+                assertEquals(replacement, database.dao().cachedAudio(old.songId))
+            } finally {
+                manager.close()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+}

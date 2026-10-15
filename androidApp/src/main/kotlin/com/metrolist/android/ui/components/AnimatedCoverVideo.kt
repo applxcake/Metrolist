@@ -5,6 +5,7 @@ import android.graphics.SurfaceTexture
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.Surface
 import android.view.TextureView
@@ -41,9 +42,9 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.metrolist.android.playback.buildVideoMediaSource
-import com.metrolist.android.ui.player.AnimatedCoverCache
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.player.canvasCacheIdentity
+import com.metrolist.shared.api.artwork.CanvasPlaybackWatchdog
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.runYouTubeCanvasPlaybackClock
 import com.metrolist.shared.api.artwork.youtubeCanvasSeekPrerollMs
@@ -57,8 +58,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "ArtworkVideo"
 
@@ -175,7 +178,9 @@ fun AnimatedCoverVideo(
                                         height: Int,
                                     ) = Unit
 
-                                    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+                                    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+                                        session.onFrameRendered()
+                                    }
 
                                     override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
                                         // Keep the texture alive until the decoder has detached on its own looper.
@@ -210,6 +215,9 @@ private class ArtworkVideoSession {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + ArtworkVideoThread.dispatcher)
     private val openSources = CopyOnWriteArrayList<SeekableMediaSource>()
+    private val renderedFrames = AtomicLong()
+    private val watchdog = CanvasPlaybackWatchdog()
+    private var failed = false
     private var player: ExoPlayer? = null
     private var surface: Surface? = null
     private var playing = false
@@ -257,7 +265,13 @@ private class ArtworkVideoSession {
                             }
 
                             else -> {
-                                AnimatedCoverCache.createDataSourceFactory(context, headers)
+                                CanvasCache.get(context).streamingFactory(
+                                    DefaultHttpDataSource
+                                        .Factory()
+                                        .setConnectTimeoutMs(30_000)
+                                        .setReadTimeoutMs(60_000)
+                                        .setDefaultRequestProperties(headers),
+                                )
                             }
                         },
                     )
@@ -289,15 +303,36 @@ private class ArtworkVideoSession {
                     )
                 var fallback = sources.second
                 var clockJob: Job? = null
+                var watchdogJob: Job? = null
+
+                fun fail() {
+                    if (failed) return
+                    failed = true
+                    releasePlayer()
+                    notify(onError)
+                }
 
                 fun prepareSource(source: CanvasPlaybackSource) {
                     clockJob?.cancel()
+                    watchdogJob?.cancel()
+                    watchdog.reset()
                     openSources.forEach(SeekableMediaSource::close)
                     openSources.clear()
                     videoPlayer.setMediaSource(
                         buildCanvasMediaSource(context, source.url, playbackResource, factory, openSources, source.cacheKey, source.clips),
                     )
                     videoPlayer.prepare()
+                    watchdogJob =
+                        scope.launch {
+                            while (true) {
+                                if (watchdog.isStalled(SystemClock.elapsedRealtime(), renderedFrames.get(), playing && surface != null)) {
+                                    YtLogger.w(TAG, "Artwork video stopped rendering frames; falling back")
+                                    fail()
+                                    break
+                                }
+                                delay(1_000L)
+                            }
+                        }
                     if (!CanvasCache.isCachedUrl(source.url) && (playbackResource?.hasSabrVideo == true || source.clips.isNotEmpty())) {
                         clockJob =
                             scope.launch {
@@ -315,7 +350,9 @@ private class ArtworkVideoSession {
                 }
                 videoPlayer.addListener(
                     object : Player.Listener {
-                        override fun onRenderedFirstFrame() = notify(onReady)
+                        override fun onRenderedFirstFrame() {
+                            if (!failed) notify(onReady)
+                        }
 
                         override fun onVideoSizeChanged(videoSize: VideoSize) {
                             if (videoSize.height >
@@ -330,10 +367,15 @@ private class ArtworkVideoSession {
                             fallback = null
                             if (recovery != null) {
                                 // Prepared clips may be evicted after preloading or even after opening the player.
-                                prepareSource(recovery)
+                                try {
+                                    prepareSource(recovery)
+                                } catch (error: Exception) {
+                                    YtLogger.e(TAG, "Artwork video recovery failed", error)
+                                    fail()
+                                }
                             } else {
                                 YtLogger.e(TAG, "Artwork video playback failed: ${error.errorCodeName}", error)
-                                notify(onError)
+                                fail()
                             }
                         }
                     },
@@ -351,8 +393,13 @@ private class ArtworkVideoSession {
         }
     }
 
+    fun onFrameRendered() {
+        renderedFrames.incrementAndGet()
+    }
+
     fun setPlaying(value: Boolean) {
         handler.post {
+            if (playing != value) watchdog.reset()
             playing = value
             player?.playWhenReady = value
         }
@@ -363,6 +410,7 @@ private class ArtworkVideoSession {
             if (disposed || released) {
                 value.release()
             } else {
+                watchdog.reset()
                 player?.setVideoSurface(value)
                 surface?.release()
                 surface = value
@@ -372,6 +420,7 @@ private class ArtworkVideoSession {
 
     fun detachSurface(texture: SurfaceTexture) {
         handler.post {
+            watchdog.reset()
             player?.clearVideoSurface()
             surface?.release()
             surface = null

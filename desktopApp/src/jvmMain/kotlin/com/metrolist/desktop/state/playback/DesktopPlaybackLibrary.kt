@@ -9,7 +9,8 @@ import com.metrolist.desktop.history.HistoryStat
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.distinctPlaylistItems
+import com.metrolist.shared.db.localPlaylists
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -21,8 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
@@ -37,15 +42,17 @@ internal class DesktopPlaybackLibrary(
                 .dao()
                 .allPlaylists()
                 .first()
-                .filter {
-                    it.isEditable && (it.isLocal || it.browseId == null) && it.id !in
-                        setOf(
-                            PlaylistEntity.LIKED_PLAYLIST_ID,
-                            PlaylistEntity.DOWNLOADED_PLAYLIST_ID,
-                            PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID,
-                            PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID,
-                        )
-                }.map { PlaylistItem(it.id, it.name, it.thumbnailUrl, isEditable = true, isLocal = true) }
+                .localPlaylists()
+                .map {
+                    PlaylistItem(
+                        it.id,
+                        it.name,
+                        it.customThumbnailUrl ?: it.thumbnailUrl,
+                        isEditable = true,
+                        isLocal = true,
+                        customThumbnail = it.customThumbnailUrl,
+                    )
+                }
         publishLocal(local)
         if (!signedIn) {
             local
@@ -58,18 +65,22 @@ internal class DesktopPlaybackLibrary(
                     .filter(PlaylistItem::isEditable)
         }
     },
-    private val containsSong: suspend (String, String) -> Boolean = { playlistId, songId ->
+    private val playlistSongIds: suspend (String) -> Set<String> = { playlistId ->
         if (playlistId.startsWith("LP")) {
-            database().dao().checkInPlaylist(playlistId, songId) > 0
+            database()
+                .dao()
+                .playlistSongs(playlistId)
+                .first()
+                .mapTo(mutableSetOf()) { it.song.id }
         } else {
-            GlobalYouTubeRepository.instance.playlistContainsSong(playlistId, songId)
+            GlobalYouTubeRepository.instance.playlistSongIds(playlistId)
         }
     },
     private val addSong: suspend (String, SongItem, Boolean) -> Result<Unit> = { playlistId, song, local ->
         if (local) {
             addSongToStoredPlaylist(database(), GlobalYouTubeRepository.instance, playlistId, song)
         } else {
-            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id, allowDuplicate = false)
+            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id, allowDuplicate = true)
         }
     },
 ) {
@@ -141,15 +152,17 @@ internal class DesktopPlaybackLibrary(
                             }
                         } ?: userPlaylists
                     if (!isCurrent()) return@launch
-                    userPlaylists = playlists
+                    userPlaylists = playlists.distinctPlaylistItems()
                     isUserPlaylistsLoading = false
+                    val permits = Semaphore(4)
+                    val selectedIds = songs.mapTo(mutableSetOf(), SongItem::id)
                     val membership =
-                        playlists
+                        userPlaylists
                             .map { playlist ->
                                 async {
                                     val contains =
                                         try {
-                                            songs.all { containsSong(playlist.id, it.id) }
+                                            permits.withPermit { playlistSongIds(playlist.id).containsAll(selectedIds) }
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (_: Exception) {
@@ -180,28 +193,63 @@ internal class DesktopPlaybackLibrary(
         onResult: (Result<Unit>) -> Unit,
     ) = addToPlaylist(playlistId, listOf(song), onResult)
 
+    var playlistAddCompleted by mutableStateOf(0)
+        private set
+    var playlistAddTotal by mutableStateOf(0)
+        private set
+    private var cancelAddition = false
+
+    fun cancelPlaylistAddition() {
+        cancelAddition = true
+    }
+
     fun addToPlaylist(
         playlistId: String,
         songs: List<SongItem>,
         onResult: (Result<Unit>) -> Unit,
     ) {
+        if (playlistAddTotal != 0) return onResult(Result.failure(IllegalStateException()))
+        playlistAddCompleted = 0
+        playlistAddTotal = songs.size
+        cancelAddition = false
         scope.launch {
+            var uncertain = false
             val result =
                 try {
                     require(songs.isNotEmpty())
                     val local = playlistId.startsWith("LP") || userPlaylists.any { it.id == playlistId && it.isLocal }
-                    withTimeoutOrNull(PLAYLIST_ADD_TIMEOUT) {
-                        for (song in songs) {
-                            val addition = addSong(playlistId, song, local)
-                            if (addition.exceptionOrNull() is PlaylistSongAlreadyPresentException) continue
-                            addition.getOrThrow()
+                    val existingIds =
+                        if (local) {
+                            null
+                        } else {
+                            withTimeoutOrNull(PLAYLIST_ADD_TIMEOUT) { playlistSongIds(playlistId).toMutableSet() }
+                                ?: throw PlaylistAdditionStopped(0, songs.size, false)
                         }
-                        Result.success(Unit)
-                    } ?: Result.failure(IllegalStateException("Adding to the playlist timed out"))
+                    for (song in songs) {
+                        if (cancelAddition) throw PlaylistAdditionStopped(playlistAddCompleted, songs.size, false)
+                        if (existingIds?.contains(song.id) == true) {
+                            playlistAddCompleted++
+                            continue
+                        }
+                        uncertain = true
+                        val addition =
+                            withTimeoutOrNull(PLAYLIST_ADD_TIMEOUT) { addSong(playlistId, song, local) }
+                                ?: throw PlaylistAdditionStopped(playlistAddCompleted, songs.size, true)
+                        if (addition.exceptionOrNull() !is PlaylistSongAlreadyPresentException) addition.getOrThrow()
+                        uncertain = false
+                        existingIds?.add(song.id)
+                        playlistAddCompleted++
+                    }
+                    Result.success(Unit)
                 } catch (error: CancellationException) {
-                    throw error
+                    if (!currentCoroutineContext().isActive) throw error
+                    Result.failure(PlaylistAdditionStopped(playlistAddCompleted, songs.size, uncertain, error))
                 } catch (error: Exception) {
-                    Result.failure(error)
+                    Result.failure(
+                        error as? PlaylistAdditionStopped ?: PlaylistAdditionStopped(playlistAddCompleted, songs.size, uncertain, error),
+                    )
+                } finally {
+                    playlistAddTotal = 0
                 }
             if (result.isSuccess && PlaylistAlbumState.selectedPlaylistId == playlistId) {
                 PlaylistAlbumState.fetchPlaylistData(playlistId, addToHistory = false)
@@ -213,3 +261,10 @@ internal class DesktopPlaybackLibrary(
 
 private val PLAYLIST_LOAD_TIMEOUT = 20.seconds
 private val PLAYLIST_ADD_TIMEOUT = 60.seconds
+
+internal class PlaylistAdditionStopped(
+    val completed: Int,
+    val total: Int,
+    val uncertain: Boolean,
+    cause: Throwable? = null,
+) : Exception(cause)

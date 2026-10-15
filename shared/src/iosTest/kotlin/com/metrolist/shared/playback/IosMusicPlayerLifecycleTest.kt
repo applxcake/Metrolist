@@ -1,0 +1,168 @@
+@file:OptIn(ExperimentalCoroutinesApi::class, DelicateCoilApi::class)
+
+package com.metrolist.shared.playback
+
+import androidx.compose.runtime.snapshots.Snapshot
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.intercept.Interceptor
+import coil3.request.maxBitmapSize
+import coil3.size.Size
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class IosMusicPlayerLifecycleTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun artworkUsesSizedSharedLoaderAndCancelsObsoleteRequests() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val context = PlatformContext.INSTANCE
+            val originalLoader = SingletonImageLoader.get(context)
+            val started = mutableListOf<String>()
+            val cancelled = mutableListOf<String>()
+            val loader =
+                ImageLoader
+                    .Builder(context)
+                    .components {
+                        add(
+                            Interceptor { chain ->
+                                val url = chain.request.data.toString()
+                                assertEquals(Size(600, 600), chain.size)
+                                assertEquals(Size(600, 600), chain.request.maxBitmapSize)
+                                started += url
+                                try {
+                                    awaitCancellation()
+                                } finally {
+                                    cancelled += url
+                                }
+                            },
+                        )
+                    }.build()
+            SingletonImageLoader.setUnsafe(loader)
+            val player = MusicPlayer()
+            try {
+                player.play(song.copy(thumbnail = "https://example.invalid/first.jpg"), "https://example.invalid/audio")
+                runCurrent()
+                assertEquals(listOf("https://example.invalid/first.jpg"), started)
+                player.play(song.copy(id = "next", thumbnail = "https://example.invalid/next.jpg"), "https://example.invalid/audio")
+                runCurrent()
+                assertEquals(listOf("https://example.invalid/first.jpg"), cancelled)
+                assertEquals(2, started.size)
+                player.release()
+                runCurrent()
+                assertEquals(started, cancelled)
+            } finally {
+                player.release()
+                SingletonImageLoader.setUnsafe(originalLoader)
+                loader.shutdown()
+            }
+        }
+
+    @Test
+    fun mutePollingSleepsWhenIdleAndKeepsAutomaticUnmuteResume() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.pauseOnMute = true
+            var reads = 0
+            var volume = 1f
+            val player =
+                MusicPlayer {
+                    reads++
+                    volume
+                }
+            try {
+                runCurrent()
+                advanceTimeBy(2000)
+                assertEquals(0, reads)
+                player.play(
+                    song,
+                    PlaybackResource(song.id, "https://example.invalid/audio", emptyMap(), null, null, requireBoundedRange = false),
+                )
+                runCurrent()
+                assertTrue(reads > 0)
+                volume = 0f
+                advanceTimeBy(501)
+                runCurrent()
+                assertFalse(player.isPlaying.value)
+                val mutedReads = reads
+                volume = 1f
+                advanceTimeBy(501)
+                runCurrent()
+                assertTrue(reads > mutedReads)
+                assertTrue(player.isPlaying.value)
+                player.pause()
+                runCurrent()
+                val pausedReads = reads
+                advanceTimeBy(2000)
+                assertEquals(pausedReads, reads)
+                player.resume()
+                runCurrent()
+                Settings.shared.pauseOnMute = false
+                Snapshot.sendApplyNotifications()
+                runCurrent()
+                val disabledReads = reads
+                advanceTimeBy(2000)
+                assertEquals(disabledReads, reads)
+                player.stop()
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
+    fun durationProximityDoesNotEmitEofBeforeNativeCompletionAndCompletionIsDeduplicated() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val player = MusicPlayer()
+            var completions = 0
+            backgroundScope.launch { player.onEOF.collect { completions++ } }
+            try {
+                player.play(song.copy(duration = 1L), "https://example.invalid/audio")
+                runCurrent()
+                advanceTimeBy(1000)
+                runCurrent()
+                assertEquals(0, completions)
+                assertTrue(player.isPlaying.value)
+                player.notifyPlaybackEnded()
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertEquals(1, completions)
+            } finally {
+                player.release()
+            }
+        }
+
+    private val song = SongItem("test", "test", null, emptyList(), null, duration = 180L)
+}

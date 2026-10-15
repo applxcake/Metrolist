@@ -29,18 +29,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.IosBackupRestoreManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.import_playlist
+import com.metrolist.shared.listentogether.IosListenTogetherPlayback
+import com.metrolist.shared.listentogether.ListenTogetherLogLevel
+import com.metrolist.shared.listentogether.ListenTogetherLogger
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherPresentationText
+import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
+import com.metrolist.shared.listentogether.toSongItem
+import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.playback.IosPlaybackController
 import com.metrolist.shared.playback.IosPlayerPlatformServices
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.storage.IosStorageUsage
+import com.metrolist.shared.storage.ResizableImageDiskCache
+import com.metrolist.shared.ui.listentogether.listenTogetherPresentationMessages
 import com.metrolist.shared.ui.mobile.IosLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
 import com.metrolist.shared.ui.onboarding.IosOnboarding
@@ -54,6 +67,7 @@ import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatHistoryMonth
 import com.metrolist.shared.youtube.playback.IosPageBoundTokenHost
 import com.metrolist.shared.youtube.playback.IosPlaybackNetworkMonitor
@@ -66,6 +80,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -73,8 +88,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okio.FileSystem
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
+import platform.Foundation.NSDate
+import platform.Foundation.NSDateFormatter
+import platform.Foundation.NSDateFormatterMediumStyle
+import platform.Foundation.NSDateFormatterNoStyle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleCountryCode
@@ -85,10 +105,13 @@ import platform.Foundation.NSUUID
 import platform.Foundation.availableLocaleIdentifiers
 import platform.Foundation.countryCode
 import platform.Foundation.currentLocale
+import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.languageCode
 import platform.Foundation.preferredLanguages
 import platform.UIKit.UIViewController
 import kotlin.coroutines.resume
+import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 private const val MAX_PLAYLIST_IMPORT_BYTES = 16L * 1024L * 1024L
 
@@ -133,6 +156,45 @@ fun MetrolistIOSApp() {
                 audioStorage = downloadManager,
             )
         }
+    val listenTogetherClient = remember(appScope) { createHttpClient() }
+    val listenTogetherMessages by rememberUpdatedState(listenTogetherPresentationMessages())
+    val listenTogetherManager =
+        remember(playbackController, appScope, listenTogetherClient) {
+            val monotonicOrigin = TimeSource.Monotonic.markNow()
+            val timestampFormatter =
+                NSDateFormatter().apply {
+                    timeStyle = NSDateFormatterMediumStyle
+                    dateStyle = NSDateFormatterNoStyle
+                }
+            ListenTogetherManager(
+                callerScope = appScope,
+                httpClient = listenTogetherClient,
+                playback = IosListenTogetherPlayback(playbackController, player, appScope),
+                resolver =
+                    ListenTogetherTrackResolver { track ->
+                        try {
+                            GlobalYouTubeRepository.instance.getSongMetadata(track.id) ?: track.toSongItem()
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            track.toSongItem()
+                        }
+                    },
+                monotonicClockMs = { monotonicOrigin.elapsedNow().inWholeMilliseconds },
+                wallClockMs = { Clock.System.now().toEpochMilliseconds() },
+                timestampFormatter = { timestampFormatter.stringFromDate(NSDate.dateWithTimeIntervalSince1970(it / 1000.0)) },
+                presentationText = ListenTogetherPresentationText { listenTogetherMessages.getValue(it) },
+                logger =
+                    ListenTogetherLogger { level, message ->
+                        when (level) {
+                            ListenTogetherLogLevel.DEBUG -> Logger.d("ListenTogether", message)
+                            ListenTogetherLogLevel.INFO -> Logger.i("ListenTogether", message)
+                            ListenTogetherLogLevel.WARNING -> Logger.w("ListenTogether", message)
+                            ListenTogetherLogLevel.ERROR -> Logger.e("ListenTogether", message)
+                        }
+                    },
+            ).also(playbackController::bindListenTogether)
+        }
     val backupManager = remember { IosBackupRestoreManager() }
     var backupStatus by remember { mutableStateOf<BackupRestoreStatus?>(null) }
     var backupBusy by remember { mutableStateOf(false) }
@@ -140,6 +202,8 @@ fun MetrolistIOSApp() {
     var storageUsage by remember(databaseGeneration) { mutableStateOf(IosStorageUsage(0L, 0L)) }
     val cleanupSession by rememberUpdatedState {
         if (!sessionClosed) {
+            listenTogetherManager.close()
+            listenTogetherClient.close()
             downloadManager.close()
             appJob.cancel()
             player.release()
@@ -177,6 +241,9 @@ fun MetrolistIOSApp() {
         disposed.await()
 
         var shutdownFailure: Throwable? = null
+        runCatching { listenTogetherManager.leaveRoomAndWait() }.onFailure { shutdownFailure = it }
+        listenTogetherManager.close()
+        listenTogetherClient.close()
         runCatching { downloadManager.pauseAll() }.onFailure { shutdownFailure = it }
         downloadManager.close()
         player.stop()
@@ -304,6 +371,7 @@ fun MetrolistIOSApp() {
                     database = database,
                     initialSettingsPage = initialSettingsPage,
                     playbackController = playbackController,
+                    listenTogetherManager = listenTogetherManager,
                     playerServices = IosPlayerPlatformServices,
                     resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
                     systemLanguage = systemLocale.first,
@@ -312,25 +380,22 @@ fun MetrolistIOSApp() {
                     contentCountryChoices = localeChoices.second,
                     appLanguageChoices = localeChoices.first,
                     storageTotalBytes = storageUsage.totalBytes,
-                    onDownloadSong = { song -> appScope.launch { downloadManager.download(song) } },
-                    onRemoveDownloads = { ids ->
-                        appScope.launch {
-                            for (id in ids) downloadManager.removeDownload(id)
-                        }
-                    },
-                    onDownloadSongs = { songs -> appScope.launch { downloadManager.downloadAll(songs) } },
-                    onDownloadPlaylist = { playlistId -> appScope.launch { downloadManager.downloadPlaylist(playlistId) } },
+                    // App scope keeps queue and file changes running if the UI scope that asked for them goes away.
+                    onRemoveDownloads = { ids -> appScope.async { ids.count { downloadManager.removeDownload(it) } }.await() },
+                    onDownloadSongs = { songs -> appScope.async { downloadManager.downloadAll(songs) }.await() },
+                    onDownloadPlaylist = { playlistId -> appScope.async { downloadManager.downloadPlaylist(playlistId) }.await() },
                     onRemovePlaylistDownloads = { playlistId, ids ->
-                        appScope.launch {
-                            downloadManager.stopTrackingPlaylist(playlistId)
-                            for (id in ids) downloadManager.removeDownload(id)
-                        }
+                        appScope
+                            .async {
+                                downloadManager.stopTrackingPlaylist(playlistId)
+                                ids.count { downloadManager.removeDownload(it) }
+                            }.await()
                     },
-                    iosSettingsPageContent = { page ->
+                    iosSettingsPageContent = { page, onDownloads, onCache ->
                         when (page) {
                             SettingsPageId.STORAGE -> {
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                    IosStorageSettingsPage(downloadManager)
+                                    IosStorageSettingsPage(downloadManager, onDownloads, onCache)
                                 }
                             }
 
@@ -399,4 +464,16 @@ private fun iosContentLocaleChoices(): Pair<List<SettingsChoice>, List<SettingsC
     return languages to countries
 }
 
-fun MainViewController(): UIViewController = ComposeUIViewController { MetrolistIOSApp() }
+fun MainViewController(): UIViewController {
+    SingletonImageLoader.setSafe { context ->
+        ImageLoader
+            .Builder(context)
+            .diskCache {
+                ResizableImageDiskCache(
+                    FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_disk_cache",
+                    Settings.shared.maxImageCacheSize * 1024L * 1024L,
+                )
+            }.build()
+    }
+    return ComposeUIViewController { MetrolistIOSApp() }
+}

@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,8 +32,9 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import org.jetbrains.compose.resources.stringResource
+
+val LocalDownloadedSongIds = compositionLocalOf<Set<String>> { emptySet() }
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
@@ -49,9 +51,11 @@ fun ItemStatusBadges(
     item: YTItem,
     isDownloaded: Boolean = false,
 ) {
+    val songId = (item as? SongItem)?.id
+    val downloaded = isDownloaded || (songId != null && songId in LocalDownloadedSongIds.current)
     when (item) {
         is SongItem -> {
-            SongStatusBadges(item, isDownloaded)
+            SongStatusBadges(item, downloaded)
         }
 
         is AlbumItem -> {
@@ -148,7 +152,7 @@ fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
         contentColor = MaterialTheme.colorScheme.primary,
-        shadowElevation = if (rememberReduceVisualEffects()) 0.dp else 2.dp,
+        shadowElevation = 2.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

@@ -1,6 +1,8 @@
 package com.metrolist.android.playback
 
 import com.metrolist.android.models.PersistPlayerState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 internal fun shouldPersistPlaybackState(
@@ -23,4 +25,8 @@ internal class PlaybackPersistenceLifecycle {
     }
 
     fun canSave(persistentQueue: Boolean): Boolean = !restoring || !persistentQueue
+}
+
+internal suspend fun awaitFinalPlaybackCheckpoint(checkpoint: Job?) {
+    withTimeoutOrNull(3_000L) { checkpoint?.join() }
 }

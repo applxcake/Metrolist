@@ -5,6 +5,24 @@ import kotlin.test.assertEquals
 
 class WaylandScaleTest {
     @Test
+    fun parsesNestedSwayGeometryAndScaledRotatedHyprlandOutputs() {
+        assertEquals(
+            listOf(WaylandScale.Monitor(-1920, 0, 1920, 1080, 2f)),
+            WaylandScale.parseJsonMonitors(
+                """[{"active":true,"scale":2,"current_mode":{"width":3840,"height":2160},"rect":{"x":-1920,"y":0,"width":1920,"height":1080}},{"active":false}]""",
+                sway = true,
+            ),
+        )
+        assertEquals(
+            listOf(WaylandScale.Monitor(1920, -100, 1080, 1920, 2f)),
+            WaylandScale.parseJsonMonitors(
+                """[{"x":1920,"y":-100,"width":3840,"height":2160,"scale":2,"transform":1,"nested":{"x":99,"width":1}},{"disabled":true}]""",
+                sway = false,
+            ),
+        )
+    }
+
+    @Test
     fun parsesKdeMonitorGeometryAndScale() {
         val output =
             """

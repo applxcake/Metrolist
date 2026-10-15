@@ -29,7 +29,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.data.SongListeningStats
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
-import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.ui.utils.numberFormatter
 import com.metrolist.shared.api.SongPlayerInformation
 import com.metrolist.shared.api.SongWatchInformation
@@ -97,6 +95,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.formatLoudness
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -105,6 +104,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.text.DecimalFormat
 import kotlin.math.roundToInt
+import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,6 +115,7 @@ fun SongDetailsSheet(
     volume: Float? = null,
     onDismiss: () -> Unit,
 ) {
+    val formatFileSize = rememberFileSizeFormatter()
     val sheetState = rememberBottomSheetState(SheetValue.Hidden)
 
     AdaptiveModalBottomSheet(

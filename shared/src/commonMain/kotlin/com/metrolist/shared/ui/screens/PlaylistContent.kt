@@ -29,16 +29,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.partial_song_count
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.PlaylistItem
@@ -46,13 +45,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.withLocalArtwork
+import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
@@ -71,6 +70,7 @@ fun PlaylistContent(
     playlist: PlaylistItem?,
     songs: List<SongItem>,
     artworkSongs: List<SongItem> = songs,
+    hasMoreSongs: Boolean = false,
     previewThumbnail: String? = null,
     loadingHeader: (@Composable () -> Unit)? = null,
     paginationContent: (@Composable () -> Unit)? = null,
@@ -113,14 +113,19 @@ fun PlaylistContent(
     onSearchOpenChange: (Boolean) -> Unit = {},
     onMoreOptions: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
 ) {
-    val reduceVisualEffects = rememberReduceVisualEffects()
-    val secondaryContentReady =
-        produceState(!reduceVisualEffects, reduceVisualEffects) {
-            if (reduceVisualEffects) withFrameNanos { }
-            value = true
-        }
     val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
+    val reportedSongCount = playlist?.songCount?.takeIf { it.isNotBlank() }
+    val songCountLabel =
+        reportedSongCount?.toIntOrNull()?.let { text.songCount(it) }
+            ?: reportedSongCount
+            ?: if (hasMoreSongs) {
+                stringResource(Res.string.partial_song_count, text.songCount(artworkSongs.size))
+            } else {
+                text.songCount(artworkSongs.size)
+            }
+
     var internalSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
     val isSearchOpen = searchOpen ?: internalSearchOpen
     val setSearchOpen: (Boolean) -> Unit = { if (searchOpen != null) onSearchOpenChange(it) else internalSearchOpen = it }
@@ -209,7 +214,7 @@ fun PlaylistContent(
                             .fillMaxHeight()
                             .widthIn(max = 1400.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
+                            .padding(horizontal = CollectionHeaderHorizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(36.dp),
                 ) {
                     // Left Panel: Header
@@ -244,13 +249,14 @@ fun PlaylistContent(
                                 onDownload = onDownload,
                                 playLabel = text.play,
                                 shuffleLabel = text.shuffle,
-                                songCountLabel = text.songCount(songs.size),
+                                songCountLabel = songCountLabel,
                                 fallbackIcon = fallbackIcon,
                                 isFavorite = isFavorite,
                                 onFavorite = onAddToLibrary,
                                 isSearchOpen = isSearchOpen,
                                 onToggleSearch = toggleSearch,
                                 searchQuery = effectiveQuery,
+                                onEditCover = onEditCover,
                                 onSearchQueryChange = updateQuery,
                                 isSearchAvailable = false,
                                 onMoreOptions = onMoreOptions,
@@ -339,7 +345,7 @@ fun PlaylistContent(
                                     if (paginationContent != null) {
                                         item(key = "pagination") { paginationContent() }
                                     }
-                                    if (secondaryContentReady.value && effectiveSuggestions.isNotEmpty()) {
+                                    if (effectiveSuggestions.isNotEmpty()) {
                                         item(key = "suggestions_title") {
                                             Text(
                                                 text = text.suggestions,
@@ -435,7 +441,7 @@ fun PlaylistContent(
                                     onDownload = onDownload,
                                     playLabel = text.play,
                                     shuffleLabel = text.shuffle,
-                                    songCountLabel = text.songCount(songs.size),
+                                    songCountLabel = songCountLabel,
                                     fallbackIcon = fallbackIcon,
                                     isMedium = isMedium,
                                     isFavorite = isFavorite,
@@ -446,6 +452,7 @@ fun PlaylistContent(
                                     onSearchQueryChange = updateQuery,
                                     isSearchAvailable = searchEnabled && !reorderMode && searchOpen == null,
                                     onMoreOptions = onMoreOptions,
+                                    onEditCover = onEditCover,
                                 )
                             }
                         }
@@ -529,7 +536,7 @@ fun PlaylistContent(
                     if (paginationContent != null) {
                         item(key = "pagination") { paginationContent() }
                     }
-                    if (secondaryContentReady.value && effectiveSuggestions.isNotEmpty()) {
+                    if (effectiveSuggestions.isNotEmpty()) {
                         item(key = "suggestions_title") {
                             Box(itemModifier) {
                                 Text(
@@ -631,9 +638,13 @@ private fun LazyItemScope.PlaylistSongItem(
                     onLongClick = onLongClick,
                     onArtistClick = onArtistClick,
                     trailingContent = trailingContent,
-                    modifier = modifier,
+                    modifier =
+                        modifier.longPressDraggableHandle(
+                            onDragStarted = { _ -> onReorderDragStarted() },
+                        ),
                     showThumbnail = true,
                     clickableMetadata = false,
+                    longClickEnabled = false,
                     leadingContent = {
                         Icon(
                             imageVector = MetrolistIcons.Outlined.DragIndicator,

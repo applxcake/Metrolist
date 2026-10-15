@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.components
 
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -99,6 +100,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
@@ -107,15 +109,13 @@ import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerHorizontalPadding
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.add_to_favorites
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.loading
-import com.metrolist.shared.generated.resources.mini_player_subscribe_artist
-import com.metrolist.shared.generated.resources.mini_player_unsubscribe_artist
 import com.metrolist.shared.generated.resources.mute
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
-import com.metrolist.shared.generated.resources.remove_from_favorites
+import com.metrolist.shared.generated.resources.subscribed_to_artist
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
@@ -123,6 +123,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.rememberArtistSubscription
@@ -130,6 +131,7 @@ import com.metrolist.shared.state.toggleArtistSubscription
 import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.CrossfadeArtwork
+import com.metrolist.shared.ui.components.MiniPlayerActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.haptics.HapticFeedbackManager
@@ -139,7 +141,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.nativeBlurCompat
-import com.metrolist.shared.ui.utils.shouldReduceVisualEffects
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -148,7 +149,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
-import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
@@ -190,11 +190,12 @@ fun MiniPlayer(
 
     if (currentSong == null) return
     val song = SongMetadataState.apply(currentSong!!)
+    val artworkCrossfade = crossfadeState?.takeUnless { it.progress >= 1f && it.nextSong.id == song.id }
 
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
     val context = LocalContext.current
-    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
+
     val layoutDirection = LocalLayoutDirection.current
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
 
@@ -259,15 +260,14 @@ fun MiniPlayer(
         MiniPlayerCard(
             currentSong = song,
             marqueeModifier = marqueeModifier,
-            nextArtworkUrl = crossfadeState?.nextSong?.thumbnail,
-            artworkCrossfadeProgress = crossfadeState?.progress ?: 0f,
+            nextArtworkUrl = artworkCrossfade?.nextSong?.thumbnail,
+            artworkCrossfadeProgress = artworkCrossfade?.progress ?: 0f,
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading && miniPlayerActive,
             progress = { progress.value },
             bufferedProgress = { bufferedProgress.value },
             arcAlpha = arcAlpha,
             dragOffset = dragOffset,
-            reduceVisualEffects = reduceVisualEffects,
             onExpand = {
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 onExpand()
@@ -400,7 +400,6 @@ internal fun MiniPlayerCard(
     bufferedProgress: () -> Float = { 0f },
     arcAlpha: State<Float>,
     dragOffset: State<Offset>,
-    reduceVisualEffects: Boolean,
     onExpand: () -> Unit,
     onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -415,11 +414,11 @@ internal fun MiniPlayerCard(
 ) {
     val artworkUrl = currentSong.thumbnail
     val useBlurMiniPlayer =
-        !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
+        Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
     val useGradientMiniPlayer =
-        !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && artworkUrl != null
+        Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && artworkUrl != null
     val useSolidBlackMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "SOLID_BLACK"
-    val nativeBlur = supportsNativeBlur(reduceVisualEffects)
+    val nativeBlur = supportsNativeBlur()
     val context = LocalContext.current
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
     val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
@@ -557,11 +556,14 @@ internal fun MiniPlayerCard(
             }
 
             val subscribeDatabase: MusicDatabase = koinInject()
-            val subscribeArtistId = currentSong.artists.firstOrNull { !it.id.isNullOrBlank() }?.id
-            val subscribeArtistName = currentSong.artists.firstOrNull()?.displayName ?: ""
+            val subscribeArtist = currentSong.artists.firstOrNull { !it.id.isNullOrBlank() }
+            val subscribeArtistId = subscribeArtist?.id
             val isArtistSubscribed = rememberArtistSubscription(subscribeDatabase, subscribeArtistId)
             val subscribeScope = rememberCoroutineScope()
             val subscribeHaptics = rememberHapticManager()
+            val subscribedMessage = stringResource(Res.string.subscribed_to_artist, subscribeArtist?.displayName.orEmpty())
+            val subscriptionError = stringResource(Res.string.error_occurred)
+            val addToPlaylist = LocalPlaylistAdder.current
 
             MiniPlayerContent(
                 currentSong = currentSong,
@@ -583,13 +585,24 @@ internal fun MiniPlayerCard(
                 isListenTogetherGuest = isListenTogetherGuest,
                 isMuted = isMuted,
                 onLike = onLike,
+                onAddToPlaylist = { addToPlaylist(listOf(currentSong)) },
                 artistId = subscribeArtistId,
                 isArtistSubscribed = isArtistSubscribed,
                 onSubscribeToggle =
                     if (subscribeArtistId != null) {
                         {
                             subscribeHaptics.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            toggleArtistSubscription(subscribeScope, subscribeDatabase, subscribeArtistId, subscribeArtistName)
+                            toggleArtistSubscription(
+                                subscribeScope,
+                                subscribeDatabase,
+                                GlobalYouTubeRepository.instance,
+                                subscribeArtistId,
+                                subscribeArtist.displayName,
+                                onSubscriptionChanged = { subscribed ->
+                                    if (subscribed) Toast.makeText(context, subscribedMessage, Toast.LENGTH_SHORT).show()
+                                },
+                                onError = { Toast.makeText(context, subscriptionError, Toast.LENGTH_SHORT).show() },
+                            )
                         }
                     } else {
                         null
@@ -649,6 +662,7 @@ private fun MiniPlayerContent(
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     onLike: (songId: String) -> Unit,
+    onAddToPlaylist: () -> Unit,
     artistId: String?,
     isArtistSubscribed: Boolean,
     onSubscribeToggle: (() -> Unit)?,
@@ -673,6 +687,7 @@ private fun MiniPlayerContent(
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
             onLike = onLike,
+            onAddToPlaylist = onAddToPlaylist,
             artistId = artistId,
             isArtistSubscribed = isArtistSubscribed,
             onSubscribeToggle = onSubscribeToggle,
@@ -719,6 +734,7 @@ private fun ModernMiniPlayerContent(
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     onLike: (songId: String) -> Unit,
+    onAddToPlaylist: () -> Unit,
     artistId: String?,
     isArtistSubscribed: Boolean,
     onSubscribeToggle: (() -> Unit)?,
@@ -783,92 +799,14 @@ private fun ModernMiniPlayerContent(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        if (artistId != null && onSubscribeToggle != null) {
-            MiniPlayerSubscribeButton(
-                isSubscribed = isArtistSubscribed,
-                onClick = onSubscribeToggle,
-                borderColor = buttonBorderColor,
-                activeColor = primaryColor,
-                idleColor = secondaryContentColor,
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-
-        MiniPlayerLikeButton(
-            songId = currentSong.id,
+        MiniPlayerActions(
             isLiked = isLiked,
-            buttonBorderColor = buttonBorderColor,
+            isArtistSubscribed = isArtistSubscribed,
+            onAddToPlaylist = onAddToPlaylist,
+            onLike = { onLike(currentSong.id) },
+            onSubscribeToggle = onSubscribeToggle.takeIf { artistId != null },
+            borderColor = buttonBorderColor,
             contentColor = secondaryContentColor,
-            onLike = onLike,
-        )
-    }
-}
-
-@Composable
-private fun MiniPlayerSubscribeButton(
-    isSubscribed: Boolean,
-    onClick: () -> Unit,
-    borderColor: Color,
-    activeColor: Color,
-    idleColor: Color,
-) {
-    val label =
-        stringResource(
-            if (isSubscribed) Res.string.mini_player_unsubscribe_artist else Res.string.mini_player_subscribe_artist,
-        )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .border(
-                    width = 1.dp,
-                    color = if (isSubscribed) activeColor.copy(alpha = 0.5f) else borderColor,
-                    shape = CircleShape,
-                ).background(
-                    color = if (isSubscribed) activeColor.copy(alpha = 0.1f) else Color.Transparent,
-                    shape = CircleShape,
-                ).tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
-                .testTag("mini_player_subscribe")
-                .clickable(onClick = onClick)
-                .semantics {
-                    contentDescription = label
-                },
-    ) {
-        Icon(
-            imageVector = if (isSubscribed) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Add,
-            contentDescription = null,
-            tint = if (isSubscribed) activeColor else idleColor,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
-private fun MiniPlayerLikeButton(
-    songId: String,
-    isLiked: Boolean,
-    buttonBorderColor: Color,
-    contentColor: Color,
-    onLike: (String) -> Unit,
-) {
-    Box(
-        modifier =
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .border(1.dp, buttonBorderColor, CircleShape)
-                .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
-                .testTag("mini_player_like")
-                .clickable { onLike(songId) },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-            contentDescription = stringResource(if (isLiked) Res.string.remove_from_favorites else Res.string.add_to_favorites),
-            modifier = Modifier.size(20.dp),
-            tint = if (isLiked) MaterialTheme.colorScheme.error else contentColor,
         )
     }
 }

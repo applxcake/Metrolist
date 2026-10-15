@@ -12,11 +12,18 @@ import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.HistoryViewModel
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.model.HistoryEntryUi
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.screens.DeleteHistoryDialog
+import com.metrolist.shared.ui.screens.EditHistoryDialog
 import com.metrolist.shared.ui.screens.HistoryContent
+import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -30,7 +37,9 @@ fun HistoryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current ?: return
-    var menuSong by remember { mutableStateOf<SongItem?>(null) }
+    var menuEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
+    var editEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
+    var deleteEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     val entries = uiState.entries.map(HistoryEntry::toUi)
     val displayedEntries = uiState.displayedEntries.map(HistoryEntry::toUi)
 
@@ -50,7 +59,7 @@ fun HistoryScreen(
         onSortChange = viewModel::setSortMode,
         onRefresh = viewModel::loadHistory,
         onPlay = { playerConnection.playSong(it.toSongItem(), url = "") },
-        onSongMenu = { menuSong = it.toSongItem() },
+        onSongMenu = { menuEntry = it },
         onToggleSelection = { viewModel.toggleSelection(it.toLong()) },
         onSelectAll = { viewModel.selectAll(it.mapTo(mutableSetOf(), String::toLong)) },
         onUpdate = { entry, title, artists, album ->
@@ -64,16 +73,54 @@ fun HistoryScreen(
         },
         formatMonth = ::formatHistoryMonth,
         onNavigateBack = onNavigateBack,
+        showInlineEntryMenu = false,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
     )
-    menuSong?.let { song ->
+    menuEntry?.let { entry ->
+        val song = entry.toSongItem()
         SongMenu(
             song = song,
             isLiked = SongLikeState.isLiked(song.id),
-            onDismiss = { menuSong = null },
+            onDismiss = { menuEntry = null },
             onPlayNext = { playerConnection.addToQueue(song, playNext = true) },
             onAddToQueue = { playerConnection.addToQueue(song) },
             onLike = { SongLikeState.toggleLike(song) },
+            showEditAction = false,
+            leadingPrimaryActions =
+                listOf(
+                    PlayerMenuAction(MetrolistIcons.Outlined.Edit, stringResource(Res.string.edit)) {
+                        menuEntry = null
+                        editEntry = entry
+                    },
+                ),
+            trailingPrimaryActions =
+                listOf(
+                    PlayerMenuAction(MetrolistIcons.Outlined.Delete, stringResource(Res.string.delete)) {
+                        menuEntry = null
+                        deleteEntry = entry
+                    },
+                ),
+        )
+    }
+    editEntry?.let { entry ->
+        EditHistoryDialog(
+            entry = entry,
+            onDismiss = { editEntry = null },
+            onSave = { title, artists, album ->
+                viewModel.updateEntry(entry.id.toLong(), title, artists, album)
+                editEntry = null
+            },
+        )
+    }
+    deleteEntry?.let { entry ->
+        DeleteHistoryDialog(
+            entry = entry,
+            canDeleteRemote = uiState.canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank(),
+            onDismiss = { deleteEntry = null },
+            onDelete = { alsoRemote ->
+                viewModel.deleteEntry(entry.id.toLong(), deleteRemote = alsoRemote)
+                deleteEntry = null
+            },
         )
     }
 }

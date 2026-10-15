@@ -2,6 +2,7 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.models.response.BrowseResponse
 import com.metrolist.shared.api.YouTubeResponseParser.descriptionText
+import com.metrolist.shared.api.YouTubeResponseParser.textContent
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.YTItem
 import kotlinx.serialization.json.contentOrNull
@@ -20,11 +21,13 @@ internal object YouTubePlaylistParser {
         var thumbnail: String? = null
         var author: String? = null
         var description: String? = null
+        var songCount: String? = null
 
         val responseText = response.toString()
         var isEditable = responseText.hasPlaylistEditControls()
         val detailHeader = header?.musicDetailHeaderRenderer
         if (detailHeader != null) {
+            songCount = detailHeader["secondSubtitle"].textContent()?.substringBefore(" • ")?.takeIf { it.any(Char::isDigit) }
             title =
                 detailHeader["title"]
                     ?.jsonObject
@@ -74,6 +77,12 @@ internal object YouTubePlaylistParser {
             if (editableHeader != null) {
                 isEditable = true
                 val h = editableHeader["header"]?.jsonObject?.get("musicResponsiveHeaderRenderer")?.jsonObject
+                songCount =
+                    h
+                        ?.get("secondSubtitle")
+                        .textContent()
+                        ?.substringBefore(" • ")
+                        ?.takeIf { it.any(Char::isDigit) }
                 title =
                     h
                         ?.get(
@@ -153,7 +162,7 @@ internal object YouTubePlaylistParser {
             }
         }
 
-        if (title == null || thumbnail == null || author == null || description == null) {
+        if (title == null || thumbnail == null || author == null || description == null || songCount == null) {
             val contents = response.contents
             val h =
                 header?.musicResponsiveHeaderRenderer
@@ -172,6 +181,14 @@ internal object YouTubePlaylistParser {
                         ?.get("musicResponsiveHeaderRenderer")
                         ?.jsonObject
 
+            if (songCount == null) {
+                songCount =
+                    h
+                        ?.get("secondSubtitle")
+                        .textContent()
+                        ?.substringBefore(" • ")
+                        ?.takeIf { it.any(Char::isDigit) }
+            }
             if (title == null) {
                 title =
                     h
@@ -255,6 +272,7 @@ internal object YouTubePlaylistParser {
                 title = title ?: "Playlist",
                 thumbnail = thumbnail,
                 author = author,
+                songCount = songCount,
                 isEditable = isEditable,
                 description = description,
             )

@@ -36,6 +36,7 @@ import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.ComponentShapes
 import org.jetbrains.compose.resources.stringResource
 
@@ -62,6 +63,7 @@ fun HistoryEntryRow(
     onSongMenu: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     groupPosition: HistoryEntryGroupPosition = HistoryEntryGroupPosition.SINGLE,
+    showInlineMenu: Boolean = true,
     editText: String = stringResource(Res.string.edit),
     deleteText: String = stringResource(Res.string.delete),
 ) {
@@ -80,10 +82,12 @@ fun HistoryEntryRow(
             modifier
                 .fillMaxWidth()
                 .padding(vertical = 1.dp)
+                .clip(shape)
                 .combinedClickable(
                     onClick = { if (isSelectMode) onToggleSelection() else onPlay() },
                     onLongClick = onSongMenu,
-                ).semantics {
+                ).onSecondaryClick(onSongMenu)
+                .semantics {
                     if (isSelectMode) this.selected = isSelected
                 },
         shape = shape,
@@ -124,49 +128,51 @@ fun HistoryEntryRow(
                 Checkbox(checked = isSelected, onCheckedChange = null)
             }
             Spacer(Modifier.width(4.dp))
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        MetrolistIcons.Outlined.Edit,
-                        contentDescription = editText,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                ) {
-                    if (onEdit != null) {
+            if (showInlineMenu) {
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            MetrolistIcons.Outlined.Edit,
+                            contentDescription = editText,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        if (onEdit != null) {
+                            DropdownMenuItem(
+                                text = { Text(editText) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onEdit()
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        MetrolistIcons.Outlined.Edit,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            )
+                        }
                         DropdownMenuItem(
-                            text = { Text(editText) },
+                            text = { Text(deleteText) },
                             onClick = {
                                 menuExpanded = false
-                                onEdit()
+                                onDelete()
                             },
                             leadingIcon = {
                                 Icon(
-                                    MetrolistIcons.Outlined.Edit,
+                                    MetrolistIcons.Outlined.Delete,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.error,
                                 )
                             },
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text(deleteText) },
-                        onClick = {
-                            menuExpanded = false
-                            onDelete()
-                        },
-                        leadingIcon = {
-                            Icon(
-                                MetrolistIcons.Outlined.Delete,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                    )
                 }
             }
             onSongMenu?.let { open ->

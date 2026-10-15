@@ -20,6 +20,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -36,6 +38,33 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class HomePageParsingTest {
+    @Test
+    fun repeatedUploadContinuationFailsWithoutLoopingOrReturningPartialSuccess() =
+        runBlocking {
+            var calls = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        calls++
+                        val shelf = """{"contents":[],"continuations":[{"nextContinuationData":{"continuation":"repeat"}}]}"""
+                        val body =
+                            if (calls == 1) {
+                                """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":$shelf}]}}}"""
+                            } else {
+                                """{"continuationContents":{"musicShelfContinuation":$shelf}}"""
+                            }
+                        respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
+                assertTrue(repository.getLibraryUploadSongsResult(limit = null).isFailure)
+                assertEquals(2, calls)
+            } finally {
+                client.close()
+            }
+        }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -168,7 +197,7 @@ class HomePageParsingTest {
         }
 
     @Test
-    fun homeAndLibrarySharePlaylistBrowseAndOwnershipRequestsWithoutCachingRefreshes() =
+    fun homeAndLibraryShareRequestsAndCacheConfirmedOwnership() =
         runBlocking {
             val playlistStarted = CompletableDeferred<Unit>()
             val releasePlaylist = CompletableDeferred<Unit>()
@@ -215,7 +244,100 @@ class HomePageParsingTest {
                 assertEquals(1, requestsFor("VLPL_user"))
                 assertTrue(repository.getUserPlaylistsResult().complete)
                 assertEquals(2, requestsFor("FEmusic_liked_playlists"))
-                assertEquals(2, requestsFor("VLPL_user"))
+                assertEquals(1, requestsFor("VLPL_user"))
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun cancelledPlaylistOwnerDoesNotCancelItsWaiter() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        started.complete(Unit)
+                        release.await()
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
+                withTimeout(5_000) {
+                    val owner = async { repository.getUserPlaylistsResult() }
+                    started.await()
+                    val waiter = async(start = CoroutineStart.UNDISPATCHED) { repository.getUserPlaylistsResult() }
+                    owner.cancel()
+                    release.complete(Unit)
+                    assertTrue(waiter.await().complete)
+                }
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun independentLibraryFeedsStartBeforeAnyCompletes() =
+        runBlocking {
+            val started = mutableSetOf<String>()
+            val mutex = Mutex()
+            val allStarted = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val id =
+                            Json
+                                .parseToJsonElement((request.body as TextContent).text)
+                                .jsonObject["browseId"]!!
+                                .jsonPrimitive.content
+                        mutex.withLock {
+                            started += id
+                            if (started.size == 4) allStarted.complete(Unit)
+                        }
+                        allStarted.await()
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
+                withTimeout(5_000) { assertTrue(repository.getCompleteLibraryItemsResult().complete) }
+                assertEquals(4, started.size)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun directUploadShelfContinuationKeepsPaging() =
+        runBlocking {
+            var calls = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        calls++
+                        val shelf =
+                            if (calls <
+                                3
+                            ) {
+                                """{"contents":[],"continuations":[{"nextContinuationData":{"continuation":"page-$calls"}}]}"""
+                            } else {
+                                """{"contents":[]}"""
+                            }
+                        val body =
+                            if (calls == 1) {
+                                """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":$shelf}]}}}"""
+                            } else {
+                                """{"continuationContents":{"musicShelfContinuation":$shelf}}"""
+                            }
+                        respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
+                repository.getLibraryUploadSongs(limit = null)
+                assertEquals(3, calls)
             } finally {
                 client.close()
             }

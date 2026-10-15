@@ -13,7 +13,6 @@
     </plurals>
     <string name="history">Istorija slušanja</string>
     <string name="mood_and_genres">Raspoloženje i žanrovi</string>
-    <string name="home_footer_greeting">ćao od metrolist tima :3</string>
     <string name="account">Nalog</string>
     <string name="quick_picks">Brzi izbori</string>
     <string name="forgotten_favorites">Zaboravljeni favoriti</string>
@@ -212,9 +211,6 @@
     <string name="youtube_playlists">YouTube plejliste</string>
     <string name="podcasts">Podkasti</string>
     <string name="download_location">Lokacija preuzimanja</string>
-    <string name="animated_cover_cache">Keš animiranih omota</string>
-    <string name="max_animated_cover_cache_size">Maksimalna veličina animiranih omota</string>
-    <string name="clear_animated_cover_cache">Obriši keš animiranih omota</string>
     <string name="animated_cover_resolution">Kvalitet animiranog omota</string>
     <string name="animated_cover_resolution_low">Nizak (360p)</string>
     <string name="animated_cover_resolution_medium">Srednji (720p)</string>
@@ -253,12 +249,9 @@
     <string name="credits_wearos_designer">WearOS dizajner</string>
     <string name="open_website">Otvori vebsajt</string>
     <string name="sponsor_developer">Sponzor programer</string>
-    <string name="credits_view_repo">Pogledaj repozitorij</string>
     <string name="credits_license_name">Licenca</string>
     <string name="yeah">Da!</string>
     <string name="credits_collaborators_section">Saradnici</string>
-    <string name="about_tab_team">Tim</string>
-    <string name="about_tab_info">Informacije</string>
     <string name="discord_rich_presence">Bogata prisutnost</string>
     <string name="discord_state">Status</string>
     <string name="discord_button2_text_default">Poseti Metrolist</string>
@@ -607,12 +600,6 @@
     <string name="playlist_direction_descending">Smer: opadajući</string>
     <string name="playlist_reorder">Primeni redosled</string>
     <string name="statistics_no_data">Nema podataka</string>
-    <string name="statistics_weekday_monday_short">Pon</string>
-    <string name="statistics_weekday_wednesday_short">Sre</string>
-    <string name="statistics_weekday_friday_short">Pet</string>
-    <string name="statistics_hour_midnight">12 AM</string>
-    <string name="statistics_hour_noon">12 PM</string>
-    <string name="statistics_hour_eleven_pm">11 PM</string>
     <string name="repeat">Ponovi</string>
     <string name="fonts">Fontovi</string>
     <string name="liked">Sviđa mi se</string>
@@ -639,7 +626,6 @@
     <string name="likes">Sviđanja</string>
     <string name="subscribe">Pretplati se</string>
     <string name="subscribed">Pretplaćeno</string>
-    <string name="sleep_timer_custom">Prilagođeno</string>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Prelaz</string>
     <string name="crossfade_duration">Trajanje prelaza</string>
@@ -714,7 +700,6 @@
     <string name="app_language_system">Sistemski podrazumevano</string>
     <string name="charts">Grafikoni</string>
     <string name="search_placeholder">Pretraži muziku…</string>
-    <string name="stats_title">Statistika</string>
     <string name="action_import">Uvezi</string>
     <string name="account_user_icon">Korisnik</string>
     <string name="account_sign_in">Prijavi se</string>
@@ -777,7 +762,6 @@
     <string name="menu_download">Preuzmi</string>
     <string name="menu_remove_download">Obriši preuzimanja</string>
     <string name="menu_history">Istorija</string>
-    <string name="menu_stats">Statistika</string>
     <string name="sign_in">Uloguj se</string>
     <string name="retry_cleanup">Pokušaj čisćenje ponovo</string>
     <string name="clear_collection_confirm">Obriši %1$s?</string>
@@ -841,7 +825,6 @@
     <string name="detail_explicit">Eksplicitno</string>
     <string name="detail_title">Naslov</string>
     <string name="selected">Izabrano</string>
-    <string name="discord_authorizing">Autorizuje se…</string>
     <string name="discord_disconnected">Nije povezano</string>
     <string name="discord_account_section">Nalog</string>
     <string name="lastfm_account_section">Nalog</string>
@@ -959,7 +942,6 @@
     <string name="connected_devices">Повезани уређаји</string>
     <string name="available_devices">Доступни уређаји</string>
     <string name="no_device_connected">Нема повезаних уређаја</string>
-    <string name="no_device_available">Нема доступних уређаја</string>
     <string name="no_device_found">Ниједан уређај није пронађен</string>
     <string name="no_compatible_devices">Није пронађен уређај компатибилан са Google Cast, FCast, DLNA или Metrolist.</string>
     <string name="show_player_cast_button">Прикажи дугме за емитовање</string>
@@ -981,4 +963,32 @@
     <string name="collection_sort_most_played">Највише пуштано</string>
     <string name="library_grid_columns">Колоне мреже библиотеке</string>
     <string name="artist_play_all">Пусти све</string>
+    <string name="subscribed_to_artist">Претплатили сте се на %1$s</string>
+    <string name="add_to_favorites">Додај у омиљене</string>
+    <string name="remove_from_favorites">Уклони из омиљених</string>
+    <string name="error_occurred">Дошло је до грешке</string>
+    <string name="mini_player_subscribe_artist">Претплати се на извођача</string>
+    <string name="mini_player_unsubscribe_artist">Откажи претплату на извођача</string>
+    <string name="animated_artwork_cache">Кеш анимираних слика</string>
+    <string name="max_animated_artwork_cache_size">Максимална величина кеша анимираних слика</string>
+    <string name="clear_animated_artwork_cache">Обриши кеш анимираних слика</string>
+    <string name="clear_animated_artwork_cache_dialog">Обрисати све анимиране омоте и Canvas видео-снимке из кеша? Мораће поново да се учитају када се повежете на интернет.</string>
+    <string name="file_size_unit_byte">B</string>
+    <string name="file_size_unit_kilobyte">kB</string>
+    <string name="file_size_unit_megabyte">MB</string>
+    <string name="file_size_unit_gigabyte">GB</string>
+    <string name="file_size_unit_terabyte">TB</string>
+    <string name="partial_song_count">≥ %1$s</string>
+    <string name="http_status_code">HTTP %1$d</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="milliseconds_unit">ms</string>
+    <string name="playlist_add_progress">Obrađeno %1$d od %2$d pesama</string>
+    <string name="playlist_add_stopped">Dodate ili već prisutne pesme: %1$d; pesme čije dodavanje još nije potvrđeno: %2$d. Uspešno dodate pesme su sačuvane.</string>
+    <string name="playlist_add_uncertain">Poslednji zahtev je možda uspeo. Proveri plejlistu pre ponovnog pokušaja.</string>
+    <string name="upload_sign_in_required">Uloguj se na YouTube Music pre otpremanja pesama.</string>
+    <string name="upload_unsupported_type">Nepodržan tip datoteke. Koristi mp3, m4a, wma, flac ili ogg.</string>
+    <string name="upload_empty_file">Izabrana datoteka je prazna ili njena veličina nije dostupna.</string>
+    <string name="upload_too_large">Datoteke koje otpremaš na YouTube Music moraju biti manje od 300 MB.</string>
+    <string name="upload_http_error">Otpremanje nije uspelo (%1$d).</string>
 </resources>

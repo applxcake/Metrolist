@@ -1,3 +1,8 @@
+/*
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.runtime.Composable
@@ -5,13 +10,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
-import com.metrolist.shared.utils.MetrolistClock
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -39,6 +45,98 @@ fun rememberSmoothLyricsPosition(
     ).longValue
 
 @Composable
+fun rememberSmoothLyricsPosition(
+    positionFlow: StateFlow<Long>,
+    isPlaying: Boolean,
+    songId: String? = null,
+    playbackSpeed: Float = Settings.shared.playbackSpeed,
+    maxPosition: Long = Long.MAX_VALUE,
+    isCasting: Boolean = false,
+): Long =
+    rememberSmoothLyricsPositionState(
+        positionFlow = positionFlow,
+        isPlaying = isPlaying,
+        songId = songId,
+        playbackSpeed = playbackSpeed,
+        maxPosition = maxPosition,
+        isCasting = isCasting,
+    ).longValue
+
+@Composable
+fun rememberSmoothLyricsPositionState(
+    positionFlow: StateFlow<Long>,
+    isPlaying: Boolean,
+    songId: String? = null,
+    frameInterval: Duration = 16.milliseconds,
+    playbackSpeed: Float = Settings.shared.playbackSpeed,
+    maxPosition: Long = Long.MAX_VALUE,
+    isCasting: Boolean = false,
+): LongState {
+    val boundedMaxPosition = maxPosition.coerceAtLeast(0L)
+    val smoothPosition =
+        remember(songId) {
+            mutableLongStateOf(positionFlow.value.coerceIn(0L, boundedMaxPosition))
+        }
+    val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
+
+    LaunchedEffect(isPlaying, isCasting, songId, frameInterval, boundedMaxPosition) {
+        if (!isPlaying || isCasting) {
+            positionFlow.collect { sample ->
+                smoothPosition.longValue = sample.coerceIn(0L, boundedMaxPosition)
+            }
+            return@LaunchedEffect
+        }
+
+        var lastSamplePosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
+        var sampleUpdated = false
+        var estimate = lastSamplePosition.toDouble()
+        var lastFrameTime = -1L
+
+        coroutineScope {
+            launch {
+                positionFlow.collect { sample ->
+                    val bounded = sample.coerceIn(0L, boundedMaxPosition)
+                    val prevSample = lastSamplePosition
+                    lastSamplePosition = bounded
+                    sampleUpdated = true
+                    if (abs(bounded - prevSample) > 1000L) {
+                        smoothPosition.longValue = bounded
+                        estimate = bounded.toDouble()
+                        lastFrameTime = -1L
+                    }
+                }
+            }
+            launch {
+                while (true) {
+                    withPlaybackAnimationFrame(frameInterval) { frameTime ->
+                        if (lastFrameTime == -1L) lastFrameTime = frameTime
+                        val elapsed = frameTime - lastFrameTime
+                        lastFrameTime = frameTime
+
+                        estimate =
+                            advanceSmoothPlaybackPosition(
+                                estimate,
+                                elapsed,
+                                currentPlaybackSpeed,
+                                boundedMaxPosition,
+                            )
+
+                        if (sampleUpdated) {
+                            sampleUpdated = false
+                            estimate = correctSmoothEstimate(estimate, lastSamplePosition, boundedMaxPosition)
+                        }
+
+                        smoothPosition.longValue = estimate.toLong()
+                    }
+                }
+            }
+        }
+    }
+
+    return smoothPosition
+}
+
+@Composable
 fun rememberSmoothLyricsPositionState(
     currentPosition: Long,
     isPlaying: Boolean,
@@ -48,58 +146,19 @@ fun rememberSmoothLyricsPositionState(
     maxPosition: Long = Long.MAX_VALUE,
     isCasting: Boolean = false,
 ): LongState {
-    val boundedMaxPosition = maxPosition.coerceAtLeast(0L)
-    val boundedCurrentPosition = currentPosition.coerceIn(0L, boundedMaxPosition)
-    val smoothPosition = remember(songId) { mutableLongStateOf(boundedCurrentPosition) }
-    var lastSamplePosition by remember(songId) { mutableStateOf(boundedCurrentPosition) }
-    var lastSampleTimeMs by remember(songId) { mutableStateOf(MetrolistClock.nowMs()) }
-    val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
-
-    LaunchedEffect(boundedCurrentPosition, isCasting) {
-        val prevSample = lastSamplePosition
-        lastSamplePosition = boundedCurrentPosition
-        lastSampleTimeMs = MetrolistClock.nowMs()
-        if (!isPlaying || isCasting || abs(boundedCurrentPosition - prevSample) > 1000L) {
-            smoothPosition.longValue = boundedCurrentPosition
-        }
+    val positionFlow = remember(songId) { MutableStateFlow(currentPosition) }
+    LaunchedEffect(currentPosition) {
+        positionFlow.value = currentPosition
     }
-
-    LaunchedEffect(isPlaying, isCasting, songId, frameInterval, boundedMaxPosition) {
-        // Cast samples are authoritative; receivers do not expose their playback rate.
-        if (!isPlaying || isCasting) {
-            smoothPosition.longValue = lastSamplePosition
-            return@LaunchedEffect
-        }
-        smoothPosition.longValue = lastSamplePosition
-
-        var lastFrameTime = -1L
-        var estimate = lastSamplePosition.toDouble()
-        var lastCorrectedSampleTimeMs = lastSampleTimeMs
-        while (true) {
-            withPlaybackAnimationFrame(frameInterval) { frameTime ->
-                if (lastFrameTime == -1L) lastFrameTime = frameTime
-                estimate = advanceSmoothPlaybackPosition(estimate, frameTime - lastFrameTime, currentPlaybackSpeed, boundedMaxPosition)
-                lastFrameTime = frameTime
-
-                if (lastSampleTimeMs != lastCorrectedSampleTimeMs) {
-                    lastCorrectedSampleTimeMs = lastSampleTimeMs
-                    val error = lastSamplePosition.toDouble() - estimate
-                    val absError = abs(error)
-                    estimate +=
-                        when {
-                            absError > 500.0 -> error
-                            absError > 100.0 -> error * 0.6
-                            else -> error * 0.5
-                        }
-                    estimate = estimate.coerceIn(0.0, boundedMaxPosition.toDouble())
-                }
-
-                smoothPosition.longValue = estimate.toLong()
-            }
-        }
-    }
-
-    return smoothPosition
+    return rememberSmoothLyricsPositionState(
+        positionFlow = positionFlow,
+        isPlaying = isPlaying,
+        songId = songId,
+        frameInterval = frameInterval,
+        playbackSpeed = playbackSpeed,
+        maxPosition = maxPosition,
+        isCasting = isCasting,
+    )
 }
 
 internal fun advanceSmoothPlaybackPosition(
@@ -108,5 +167,22 @@ internal fun advanceSmoothPlaybackPosition(
     playbackSpeed: Float,
     maxPosition: Long,
 ): Double =
-    (position + elapsedMillis.coerceIn(0L, 100L) * playbackSpeed.coerceAtLeast(0.1f))
+    (position + elapsedMillis.coerceIn(0L, 500L) * playbackSpeed.coerceAtLeast(0.1f))
         .coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
+
+internal fun correctSmoothEstimate(
+    estimate: Double,
+    samplePosition: Long,
+    maxPosition: Long,
+): Double {
+    val error = samplePosition.toDouble() - estimate
+    val absError = abs(error)
+    val corrected =
+        estimate +
+            when {
+                absError > 150.0 -> error
+                absError > 30.0 -> error * 0.85
+                else -> error * 0.5
+            }
+    return corrected.coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
+}

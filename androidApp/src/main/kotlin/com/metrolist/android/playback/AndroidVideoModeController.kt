@@ -1,6 +1,8 @@
 package com.metrolist.android.playback
 
 import android.content.Context
+import android.os.SystemClock
+import androidx.media3.common.Player
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -20,11 +22,16 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.youtube.extraction.models.automaticVideoMaxHeight
+import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +40,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import timber.log.Timber
 import java.io.IOException
+import kotlin.math.abs
 
 internal class AndroidVideoModeController(
     private val context: Context,
@@ -45,6 +53,12 @@ internal class AndroidVideoModeController(
 ) {
     companion object {
         private const val MUSIC_VIDEO_TAG = "MusicVideo"
+        private const val AUTO_QUALITY_POLL_MS = 2_000L
+        private const val AUTO_QUALITY_COOLDOWN_MS = 15_000L
+        private const val STALL_MS = 4_000L
+        private const val UPSWITCH_BACKOFF_MS = 60_000L
+        private const val MAX_UPSWITCH_BACKOFF_MS = 600_000L
+        private const val SEEK_JUMP_MS = 5_000L
     }
 
     private val _isVideoModeActive = MutableStateFlow(false)
@@ -58,6 +72,90 @@ internal class AndroidVideoModeController(
     private var videoModeSongId: String? = null
     private var videoModePositionMap: CounterpartPositionMap? = null
     private var videoModeOriginalAudioSong: SongItem? = null
+
+    init {
+        scope.launch { runSabrAutoQuality() }
+    }
+
+    // AUTO quality: swap the SABR video rendition in place; the player reuses the cached SABR audio.
+    private suspend fun runSabrAutoQuality() {
+        var lastPositionMs = -1L
+        var bufferingSinceMs: Long? = null
+        var nextDecisionAtMs = 0L
+        var upswitchBlockedUntilMs = 0L
+        var upswitchBackoffMs = UPSWITCH_BACKOFF_MS
+        // A downswitch that never commits keeps the old rung playing; descend from the attempted rung next time.
+        var failedDownswitch: Pair<PlaybackResource, Int>? = null
+        while (true) {
+            delay(AUTO_QUALITY_POLL_MS)
+            val resource = player.currentPlaybackResource.value
+            val song = player.currentSong.value
+            val variants = resource?.sabrVideoBootstrap?.videoVariants.orEmpty()
+            val currentHeight = failedDownswitch?.takeIf { it.first === resource }?.second ?: resource?.videoHeight
+            if (
+                resource == null || song == null || currentHeight == null || !resource.hasSabrVideo || variants.isEmpty() ||
+                !_isVideoModeActive.value || videoModeJob?.isActive == true ||
+                Settings.shared.musicVideoQuality != MusicVideoQuality.AUTO
+            ) {
+                bufferingSinceMs = null
+                continue
+            }
+            val now = SystemClock.elapsedRealtime()
+            val positionMs = player.getRealtimePositionMs()
+            val buffering = player.playbackStateFlow.value == Player.STATE_BUFFERING && player.wantsPlayback
+            // A seek also buffers; restart the stall clock whenever the position jumps.
+            bufferingSinceMs = if (buffering && abs(positionMs - lastPositionMs) < SEEK_JUMP_MS) bufferingSinceMs ?: now else null
+            lastPositionMs = positionMs
+            if (now < nextDecisionAtMs) continue
+            val stalled = bufferingSinceMs?.let { now - it >= STALL_MS } == true
+            val maxHeight =
+                androidVideoMaxHeight(MusicVideoQuality.AUTO, automaticVideoMaxHeight(bandwidthBps = Long.MAX_VALUE)) ?: continue
+            val bandwidthBps = PlaybackBandwidthMeter.recentBandwidthBps()
+            val next =
+                nextAutoSabrVideoVariant(
+                    variants = variants,
+                    currentHeight = currentHeight,
+                    maxHeight = maxHeight,
+                    bandwidthBps = bandwidthBps,
+                    audioBitrate = resource.bitrate ?: 0,
+                    stalled = stalled,
+                    allowUpswitch = now >= upswitchBlockedUntilMs && player.isPlaying.value,
+                ) ?: continue
+            val upswitch = next.height > currentHeight
+            val committed =
+                player.prepareAndPlay(
+                    song = song,
+                    resource = resource.withSabrVideoVariant(next),
+                    positionMs = player.getRealtimePositionMs(),
+                    resumePlayback = player.wantsPlayback,
+                    shouldCommit = {
+                        player.currentPlaybackResource.value === resource && _isVideoModeActive.value &&
+                            Settings.shared.musicVideoQuality == MusicVideoQuality.AUTO
+                    },
+                    positionMsProvider = player::getRealtimePositionMs,
+                    // A stalled player has nothing to keep playing; warming a second one would only split the bandwidth.
+                    replaceInForeground = !upswitch,
+                )
+            nextDecisionAtMs = SystemClock.elapsedRealtime() + AUTO_QUALITY_COOLDOWN_MS
+            bufferingSinceMs = null
+            if (upswitch && committed) {
+                upswitchBackoffMs = UPSWITCH_BACKOFF_MS
+            } else {
+                upswitchBlockedUntilMs = nextDecisionAtMs + upswitchBackoffMs
+                if (upswitch) upswitchBackoffMs = (upswitchBackoffMs * 2).coerceAtMost(MAX_UPSWITCH_BACKOFF_MS)
+            }
+            failedDownswitch = if (committed || upswitch) null else resource to next.height
+            PlaybackEventLog.info(
+                PlaybackEventKind.PLAYER,
+                "Auto quality ${if (committed) "switched" else "could not switch"} SABR video from ${currentHeight}p to " +
+                    "${next.height}p (itag ${next.format.itag}).",
+                videoId = resource.videoId,
+                clientName = resource.clientName,
+                profileId = resource.profileId,
+                details = mapOf("bandwidthBps" to bandwidthBps.toString(), "stalled" to stalled.toString()),
+            )
+        }
+    }
 
     fun markQueueTarget(songId: String) {
         videoModeSongId = songId

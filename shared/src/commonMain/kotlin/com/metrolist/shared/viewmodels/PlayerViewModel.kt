@@ -37,6 +37,7 @@ import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.lyricsProviderLabel
+import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
@@ -64,7 +65,6 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -82,6 +82,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 data class PlayerArtworkColors(
@@ -180,6 +181,7 @@ class PlayerViewModel(
     private var lyricsProviderResultsRequestId = 0L
     private var lyricsRequestKey: String? = null
 
+    private val canvasPlaybackRecovery = CanvasPlaybackRecovery()
     private val canvasPreloader = CanvasPreloader(viewModelScope, ::preloadCanvas)
 
     init {
@@ -193,6 +195,7 @@ class PlayerViewModel(
         }.onEach { song ->
             val isNewSong = song?.id != lastProcessedSongId
             if (isNewSong) {
+                canvasPlaybackRecovery.reset()
                 lastProcessedSongId = song?.id
                 originalThumbnailUrl = song?.thumbnail
                 lyricsFetchJob?.cancel()
@@ -616,13 +619,14 @@ class PlayerViewModel(
         val song = playerConnection.currentSong.value?.takeIf { it.id == songId } ?: return
         _uiState.value = _uiState.value.copy(currentSong = current.copy(musicVideoCanvas = null))
         canvasPreloader.forget(songId)
-        fetchMusicVideoCanvas(song, refresh = true)
+        fetchMusicVideoCanvas(song, failedResource = current.musicVideoCanvas.resource)
     }
 
     private fun fetchMusicVideoCanvas(
         song: SongItem,
-        refresh: Boolean = false,
+        failedResource: PlaybackResource? = null,
     ) {
+        if (failedResource == null) canvasPlaybackRecovery.reset()
         musicVideoCanvasFetchJob?.cancel()
         _uiState.value =
             _uiState.value.copy(
@@ -635,8 +639,26 @@ class PlayerViewModel(
             viewModelScope.launchCanvasFetch {
                 val canvas =
                     try {
-                        if (refresh) delay(5_000L)
-                        retryCanvasLookup { loadMusicVideoCanvas(song, refresh = refresh) }
+                        if (failedResource == null) {
+                            retryCanvasLookup { loadMusicVideoCanvas(song) }
+                        } else {
+                            canvasPlaybackRecovery.recover(
+                                expired = failedResource.expiresAt?.let { it <= Clock.System.now() } == true,
+                                reportFailure = {
+                                    GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
+                                        videoId = failedResource.videoId,
+                                        clientName = failedResource.clientName,
+                                        responseCode = null,
+                                        profileId = failedResource.profileId,
+                                        hints = platform.musicVideoCanvasHints(song),
+                                    )
+                                },
+                                refresh = {
+                                    delay(5_000L)
+                                    retryCanvasLookup { loadMusicVideoCanvas(song, refresh = true) }
+                                },
+                            )
+                        }
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Exception) {
@@ -1258,16 +1280,19 @@ class PlayerViewModel(
                 previousRetimeJob?.join()
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 _uiState.value = _uiState.value.copy(isLyricsLoading = true)
+                var loaded = false
                 try {
                     val result =
-                        lyricsRepository.getLyrics(
-                            videoId = songId,
-                            title = title,
-                            artist = artist,
-                            duration = duration,
-                            album = album,
-                            skipCache = skipCache,
-                        )
+                        withContext(Dispatchers.Default) {
+                            lyricsRepository.getLyrics(
+                                videoId = songId,
+                                title = title,
+                                artist = artist,
+                                duration = duration,
+                                album = album,
+                                skipCache = skipCache,
+                            )
+                        }
                     val isVideo = _uiState.value.isVideoModeActive
                     val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
                     val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
@@ -1278,11 +1303,8 @@ class PlayerViewModel(
                         withContext(Dispatchers.Default) {
                             rawLyrics?.let(LyricsUtils::parseMlxDocument)
                         }
-                    val parsedLyrics =
-                        lyricsDoc?.lines
-                            ?: withContext(Dispatchers.Default) {
-                                rawLyrics?.let(LyricsUtils::parseLyrics).orEmpty()
-                            }
+                    val parsedLyrics = lyricsDoc?.lines.orEmpty()
+                    loaded = parsedLyrics.isNotEmpty()
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
 
                     val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
@@ -1318,6 +1340,7 @@ class PlayerViewModel(
                     retimeLyricsIfVideoModeActive(songId, forceAiTranslation, requestId)
                 } finally {
                     if (isCurrentLyricsRequest(songId, requestId)) {
+                        if (!loaded) lyricsRequestKey = null
                         _uiState.value = _uiState.value.copy(isLyricsLoading = false)
                     }
                 }
@@ -1769,11 +1792,6 @@ class PlayerViewModel(
             )
     }
 
-    data class LyricLineUiModel(
-        val timeMs: Long,
-        val text: String,
-    )
-
     data class QueueItemUiModel(
         val id: String,
         val title: String,
@@ -1785,6 +1803,7 @@ class PlayerViewModel(
         val isSaved: Boolean = false,
         val sourceTitle: String? = null,
         val isSuggested: Boolean = false,
+        val thumbnailAspectRatio: Float = 1f,
     )
 
     private suspend fun SongItem.toQueueItemUiModel(isSuggested: Boolean): QueueItemUiModel =
@@ -1799,6 +1818,7 @@ class PlayerViewModel(
             isSaved = libraryRemoveToken != null,
             sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(),
             isSuggested = isSuggested,
+            thumbnailAspectRatio = previewAspectRatio,
         )
 
     private fun Long?.toDurationMillis(): Long? = this?.coerceAtLeast(0L)?.times(1000L)

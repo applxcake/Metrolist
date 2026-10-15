@@ -11,6 +11,19 @@ import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.responseDecodeDispatcher
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.listentogether.IosListenTogetherPlayback
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
+import com.metrolist.shared.listentogether.PlaybackReadiness
+import com.metrolist.shared.listentogether.network.MessageTypes
+import com.metrolist.shared.listentogether.network.PlaybackActionPayload
+import com.metrolist.shared.listentogether.network.PlaybackActions
+import com.metrolist.shared.listentogether.network.PortableMessageCodec
+import com.metrolist.shared.listentogether.network.ReconnectedPayload
+import com.metrolist.shared.listentogether.network.RoomState
+import com.metrolist.shared.listentogether.network.SyncStatePayload
+import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.listentogether.toSongItem
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -28,10 +41,12 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -45,8 +60,16 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
+import platform.AVFAudio.AVAudioSessionInterruptionNotification
+import platform.AVFAudio.AVAudioSessionInterruptionOptionKey
+import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
+import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
+import platform.AVFAudio.AVAudioSessionInterruptionTypeEnded
+import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
 import platform.Foundation.NSError
 import platform.Foundation.NSLocalizedDescriptionKey
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSNumber
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
 import platform.Foundation.NSUnderlyingErrorKey
@@ -79,6 +102,652 @@ class IosPlaybackControllerTest {
         responseDecodeDispatcher = Dispatchers.Default
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun listenTogetherLocksLocalControlsButRemoteQueueAndLeaveWork() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            Settings.shared.persistentShuffleAcrossQueues = true
+            Settings.shared.playbackSpeed = 1.25f
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val client = HttpClient(MockEngine { respond("", HttpStatusCode.OK) })
+            val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
+            val playback = IosListenTogetherPlayback(controller, player, backgroundScope)
+            val manager =
+                ListenTogetherManager(
+                    callerScope = backgroundScope,
+                    httpClient = client,
+                    playback = playback,
+                    resolver = ListenTogetherTrackResolver { it.toSongItem() },
+                    monotonicClockMs = { testScheduler.currentTime },
+                    wallClockMs = { testScheduler.currentTime },
+                    timestampFormatter = Long::toString,
+                    sessionPersistenceEnabled = false,
+                )
+            try {
+                controller.bindListenTogether(manager)
+                val old = song("old")
+                player.setQueue(listOf(old, song("other")), startPlaying = false)
+                player.play(old, fileResolver.resolve(old.id, ContentHints(), AudioQuality.MP4, old))
+                assertTrue(player.isPlaying.value)
+                player.toggleShuffle()
+                manager.handleReconnected(
+                    ReconnectedPayload(
+                        roomCode = "ROOM1234",
+                        userId = "guest",
+                        state = RoomState("ROOM1234", "host", emptyList(), isPlaying = false, position = 0L, lastUpdate = 0L),
+                        isHost = false,
+                    ),
+                )
+                runCurrent()
+                assertFalse(player.isPlaying.value)
+                assertEquals(old, playback.currentSong.value)
+                val remote = listOf(song("current"), song("next"), song("next"))
+                val loading = launch { playback.playQueueFromRemote(remote, title = "Room") }
+                runCurrent()
+                loading.join()
+                runCurrent()
+                assertEquals(remote, controller.state.value.queue)
+                assertFalse(controller.state.value.isShuffled)
+                assertFalse(player.isPlaying.value)
+                manager.handleBinary(
+                    PortableMessageCodec().encode(
+                        MessageTypes.SYNC_STATE,
+                        SyncStatePayload(
+                            remote.first().toTrackInfo(),
+                            isPlaying = false,
+                            position = 0L,
+                            lastUpdate = 0L,
+                            queue = remote.drop(1).map { it.toTrackInfo() },
+                        ),
+                    ),
+                )
+                runCurrent()
+                playback.setPlayingFromRemote(true)
+                postAudioInterruption(AVAudioSessionInterruptionTypeBegan)
+                assertFalse(player.isPlaying.value)
+                postAudioInterruption(AVAudioSessionInterruptionTypeEnded)
+                assertTrue(player.isPlaying.value)
+                postAudioInterruption(AVAudioSessionInterruptionTypeBegan)
+                assertFalse(player.isPlaying.value)
+                playback.setPlayingFromRemote(false)
+                postAudioInterruption(AVAudioSessionInterruptionTypeEnded)
+                assertFalse(player.isPlaying.value)
+                controller.play(song("local"))
+                controller.seekTo(12_000)
+                controller.skipToNext()
+                controller.togglePlayPause()
+                controller.addToQueue(listOf(song("local")))
+                controller.removeQueueItems(setOf(1))
+                controller.moveQueueItem(1, 2)
+                controller.toggleShuffle()
+                controller.setPlaybackSpeed(2f)
+                runCurrent()
+                assertEquals(remote, controller.state.value.queue)
+                assertEquals(0L, player.currentPosition.value)
+                assertEquals(1f, player.playbackSpeed())
+                assertEquals(MPRemoteCommandHandlerStatusCommandFailed, player.handleRemoteSkip(next = true))
+                assertFalse(MPRemoteCommandCenter.sharedCommandCenter().playCommand.enabled)
+                playback.replaceUpcomingQueueFromRemote(listOf(song("replacement"), song("replacement")))
+                playback.addToQueueFromRemote(song("last"))
+                runCurrent()
+                assertEquals(
+                    listOf("current", "replacement", "replacement", "last"),
+                    controller.state.value.queue
+                        .map { it.id },
+                )
+                manager.leaveRoomAndWait()
+                runCurrent()
+                assertFalse(manager.isGuestPlaybackLocked)
+                assertTrue(MPRemoteCommandCenter.sharedCommandCenter().playCommand.enabled)
+                assertEquals(1.25f, player.playbackSpeed())
+                controller.addToQueue(listOf(song("local")))
+                runCurrent()
+                assertEquals(
+                    "local",
+                    controller.state.value.queue
+                        .last()
+                        .id,
+                )
+            } finally {
+                manager.close()
+                client.close()
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
+    fun listenTogetherObservesCommittedPlaybackDuringPendingAndFailedResolution() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            val incoming = song("incoming").copy(duration = 240L)
+            var resource = CompletableDeferred<PlaybackResource>()
+            val requestedIds = mutableListOf<String>()
+            val heldResolver =
+                object : StreamResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource {
+                        requestedIds += videoId
+                        return if (videoId ==
+                            incoming.id
+                        ) {
+                            resource.await()
+                        } else {
+                            fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+                        }
+                    }
+
+                    override suspend fun refresh(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ) = resolve(videoId, hints, audioQuality, sourceSong)
+                }
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller = IosPlaybackController(player, heldResolver, database, backgroundScope)
+                val playback = IosListenTogetherPlayback(controller, player, backgroundScope)
+                val old = song("old")
+                val previousQueue = listOf(song("previous"), old, song("next"))
+                controller.playQueue(previousQueue, 1, "Local")
+                runCurrent()
+                val previousInstance = playback.playbackInstanceId()
+                assertEquals(old, playback.currentSong.value)
+                assertTrue(playback.playing.value)
+
+                val requestedQueue = listOf(incoming, song("incoming-next"))
+                controller.playQueue(requestedQueue, 0, "New")
+                controller.seekTo(12_000L)
+                runCurrent()
+                assertTrue(controller.state.value.isLoading)
+                assertEquals(incoming, controller.state.value.currentSong)
+                assertEquals(12_000L, controller.state.value.positionMs)
+                assertEquals(old, playback.currentSong.value)
+                assertEquals(previousQueue, playback.queue.value)
+                assertEquals(1, playback.currentQueueIndex())
+                assertEquals(player.currentPosition.value, playback.currentPositionMs())
+                assertEquals(player.currentPosition.value, playback.positionMs.value)
+                assertEquals(old.duration!! * 1000L, playback.durationMs.value)
+                assertFalse(playback.playing.value)
+                assertEquals(PlaybackReadiness.BUFFERING, playback.readiness.value)
+
+                resource.completeExceptionally(IllegalStateException("Resolution failed"))
+                runCurrent()
+                assertEquals(PlaybackError.STREAM_UNAVAILABLE, controller.state.value.error)
+                assertEquals(incoming, controller.state.value.currentSong)
+                assertEquals(old, playback.currentSong.value)
+                assertEquals(previousQueue, playback.queue.value)
+                assertEquals(previousInstance, playback.playbackInstanceId())
+                assertEquals(PlaybackReadiness.FAILED, playback.readiness.value)
+
+                resource = CompletableDeferred()
+                controller.togglePlayPause()
+                runCurrent()
+                assertEquals(old, playback.currentSong.value)
+                assertEquals(listOf(old.id, incoming.id, incoming.id), requestedIds)
+                assertTrue(controller.state.value.isLoading)
+                resource.complete(fileResolver.resolve(incoming.id, ContentHints(), AudioQuality.MP4, incoming))
+                runCurrent()
+                assertEquals(incoming, playback.currentSong.value)
+                assertEquals(requestedQueue, playback.queue.value)
+                assertEquals(0, playback.currentQueueIndex())
+                assertNotEquals(previousInstance, playback.playbackInstanceId())
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
+    fun cancelledListenTogetherLoadRestoresLocalQueueState() = exerciseRejectedListenTogetherLoad(cancel = true)
+
+    @Test
+    fun failedRoomLoadAndRetryRejectHostPlayAndRestoreLocalQueueAfterLeaving() = exerciseRejectedListenTogetherLoad(cancel = false)
+
+    private fun exerciseRejectedListenTogetherLoad(cancel: Boolean) =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            responseDecodeDispatcher = dispatcher
+            Settings.shared.persistentQueue = true
+            Settings.shared.autoLoadMore = true
+            val incoming = song("incoming")
+            var resource = CompletableDeferred<PlaybackResource>()
+            val heldResolver =
+                object : StreamResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ) = if (videoId == incoming.id) resource.await() else fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+
+                    override suspend fun refresh(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ) = resolve(videoId, hints, audioQuality, sourceSong)
+                }
+            val engine =
+                MockEngine.create {
+                    this.dispatcher = dispatcher
+                    addHandler {
+                        respond(
+                            radioResponse(listOf("suggestion"), continuation = null),
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    }
+                }
+            val client =
+                HttpClient(engine) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val repository = YouTubeRepository(InnerTube(client))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val controller = IosPlaybackController(player, heldResolver, database, backgroundScope) { repository }
+            val playback = IosListenTogetherPlayback(controller, player, backgroundScope)
+            val manager =
+                ListenTogetherManager(
+                    callerScope = backgroundScope,
+                    httpClient = client,
+                    playback = playback,
+                    resolver = ListenTogetherTrackResolver { it.toSongItem() },
+                    monotonicClockMs = { testScheduler.currentTime },
+                    wallClockMs = { testScheduler.currentTime },
+                    timestampFormatter = Long::toString,
+                    sessionPersistenceEnabled = false,
+                )
+            controller.bindListenTogether(manager)
+            val hostPlay =
+                PortableMessageCodec().encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(action = PlaybackActions.PLAY, trackId = incoming.id),
+                )
+            try {
+                val old = song("old")
+                controller.playQueue(listOf(old, song("other"), song("third")), 0, "Local station")
+                runCurrent()
+                controller.toggleShuffle()
+                runCurrent()
+                val previousQueue = player.queueSnapshot()
+                val previousState = controller.state.value
+                val previousPersisted = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                assertTrue(previousState.isShuffled)
+                assertTrue(previousState.queueChips.isNotEmpty())
+                assertTrue(previousState.suggestedTracks.isNotEmpty())
+                assertEquals(old.id, previousPersisted.radioSeedSongId)
+                manager.handleReconnected(
+                    ReconnectedPayload(
+                        "ROOM1234",
+                        "guest",
+                        RoomState("ROOM1234", "host", emptyList(), isPlaying = false, position = 0L, lastUpdate = 0L),
+                        isHost = false,
+                    ),
+                )
+                runCurrent()
+
+                val loading = launch { controller.playQueueFromListenTogether(listOf(incoming), 0, "Room") }
+                runCurrent()
+                assertTrue(controller.state.value.isLoading)
+                assertFalse(controller.state.value.isShuffled)
+                if (cancel) {
+                    loading.cancelAndJoin()
+                    resource.complete(fileResolver.resolve(incoming.id, ContentHints(), AudioQuality.MP4, incoming))
+                } else {
+                    resource.completeExceptionally(IllegalStateException("Resolution failed"))
+                    runCurrent()
+                    loading.join()
+                    assertEquals(PlaybackError.STREAM_UNAVAILABLE, controller.state.value.error)
+                    manager.handleBinary(hostPlay)
+                    runCurrent()
+                    assertFalse(player.isPlaying.value)
+                    assertEquals(old, player.currentSong.value)
+                    assertEquals(PlaybackReadiness.FAILED, playback.readiness.value)
+                    resource = CompletableDeferred()
+                    val retry = launch { controller.playQueueFromListenTogether(listOf(incoming), 0, "Room") }
+                    runCurrent()
+                    resource.completeExceptionally(IllegalStateException("Retry failed"))
+                    runCurrent()
+                    retry.join()
+                    manager.handleBinary(hostPlay)
+                    runCurrent()
+                    assertFalse(player.isPlaying.value)
+                    assertEquals(PlaybackReadiness.FAILED, playback.readiness.value)
+                }
+                runCurrent()
+                assertEquals(old, player.currentSong.value)
+                assertFalse(player.isPlaying.value)
+                assertFalse(controller.state.value.isLoading)
+                assertEquals(previousQueue, player.queueSnapshot())
+                assertEquals(previousState.queue, controller.state.value.queue)
+                assertTrue(controller.state.value.isShuffled)
+                assertEquals(previousState.queueTitle, controller.state.value.queueTitle)
+                assertEquals(previousState.queueChips, controller.state.value.queueChips)
+                assertEquals(previousState.suggestedTracks, controller.state.value.suggestedTracks)
+                val restored = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                assertEquals(previousPersisted.copy(positionMs = restored.positionMs), restored)
+                manager.leaveRoomAndWait()
+                runCurrent()
+                assertNull(controller.state.value.error)
+                controller.togglePlayPause()
+                runCurrent()
+                assertTrue(player.isPlaying.value)
+                assertEquals(old, player.currentSong.value)
+
+                controller.addToQueue(listOf(song("local")))
+                runCurrent()
+                assertEquals(previousState.queue + song("local"), controller.state.value.queue)
+                assertTrue(controller.state.value.isShuffled)
+
+                resource =
+                    CompletableDeferred<PlaybackResource>().apply {
+                        complete(fileResolver.resolve(incoming.id, ContentHints(), AudioQuality.MP4, incoming))
+                    }
+                val replacement = launch { controller.playQueueFromListenTogether(listOf(incoming), 0, "Room") }
+                runCurrent()
+                replacement.join()
+                runCurrent()
+                assertEquals(listOf(incoming), controller.state.value.queue)
+                assertFalse(controller.state.value.isShuffled)
+                assertEquals("Room", controller.state.value.queueTitle)
+                assertTrue(
+                    controller.state.value.queueChips
+                        .isEmpty(),
+                )
+                assertTrue(
+                    controller.state.value.suggestedTracks
+                        .isEmpty(),
+                )
+                val remote = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                assertNull(remote.radioSeedSongId)
+                assertNull(remote.radioPlaylistId)
+                assertNull(remote.radioParams)
+                assertTrue(remote.radioQueueFinite)
+                controller.setPlayingFromListenTogether(true)
+                assertTrue(player.isPlaying.value)
+                assertEquals(incoming, player.currentSong.value)
+            } finally {
+                manager.close()
+                backgroundScope.cancel()
+                player.release()
+                client.close()
+                database.close()
+            }
+        }
+
+    @Test
+    fun failedRoomLoadAndCancelledRetryKeepHostQueueAndPositionChangesAwayFromLocalPlayback() =
+        exerciseIsolatedRoomActions(localLoaded = true)
+
+    @Test
+    fun restoredSameSongMetadataDoesNotLetRoomActionsModifyLocalPlaybackBeforeLoading() = exerciseIsolatedRoomActions(localLoaded = false)
+
+    private fun exerciseIsolatedRoomActions(localLoaded: Boolean) =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            Settings.shared.persistentQueue = true
+            val incoming = song(if (localLoaded) "incoming" else "old")
+            var resource = CompletableDeferred<PlaybackResource>()
+            val heldResolver =
+                object : StreamResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ) = if (videoId == incoming.id) resource.await() else fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+
+                    override suspend fun refresh(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ) = resolve(videoId, hints, audioQuality, sourceSong)
+                }
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val client = HttpClient(MockEngine { respond("", HttpStatusCode.OK) })
+            val controller = IosPlaybackController(player, heldResolver, database, backgroundScope)
+            val playback = IosListenTogetherPlayback(controller, player, backgroundScope)
+            val manager =
+                ListenTogetherManager(
+                    callerScope = backgroundScope,
+                    httpClient = client,
+                    playback = playback,
+                    resolver = ListenTogetherTrackResolver { it.toSongItem() },
+                    monotonicClockMs = { testScheduler.currentTime },
+                    wallClockMs = { testScheduler.currentTime },
+                    timestampFormatter = Long::toString,
+                    sessionPersistenceEnabled = false,
+                )
+            val codec = PortableMessageCodec()
+            val hostActions =
+                listOf(
+                    PlaybackActionPayload(PlaybackActions.SYNC_QUEUE, queue = listOf(song("host-next").toTrackInfo())),
+                    PlaybackActionPayload(PlaybackActions.QUEUE_CLEAR),
+                    PlaybackActionPayload(PlaybackActions.SEEK, position = 99_000L),
+                    PlaybackActionPayload(PlaybackActions.PLAY, position = 99_000L),
+                    PlaybackActionPayload(PlaybackActions.PAUSE, position = 99_000L),
+                    PlaybackActionPayload(PlaybackActions.SKIP_NEXT),
+                    PlaybackActionPayload(PlaybackActions.SKIP_PREV),
+                )
+            try {
+                controller.bindListenTogether(manager)
+                val old = song("old")
+                val localSongs = listOf(song("previous"), old, song("next"))
+                if (localLoaded) {
+                    controller.playQueue(localSongs, 1, "Local")
+                } else {
+                    player.setQueue(localSongs, 1, startPlaying = false)
+                }
+                runCurrent()
+                if (localLoaded) assertEquals(old, playback.currentSong.value) else assertNull(playback.currentSong.value)
+                controller.seekTo(12_000L)
+                runCurrent()
+                val localQueue = player.queueSnapshot()
+                val localPersisted = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                manager.handleReconnected(
+                    ReconnectedPayload(
+                        "ROOM1234",
+                        "guest",
+                        RoomState(
+                            "ROOM1234",
+                            "host",
+                            emptyList(),
+                            currentTrack = incoming.toTrackInfo(),
+                            isPlaying = true,
+                            position = 33_000L,
+                            lastUpdate = 0L,
+                        ),
+                        isHost = false,
+                    ),
+                )
+                runCurrent()
+                assertTrue(controller.state.value.isLoading)
+                resource.completeExceptionally(IllegalStateException("Resolution failed"))
+                runCurrent()
+                // Finish the manager's readiness poll before delivering later host commands.
+                advanceTimeBy(50L.milliseconds)
+                runCurrent()
+                assertEquals(PlaybackReadiness.FAILED, playback.readiness.value)
+                for (action in hostActions) manager.handleBinary(codec.encode(MessageTypes.SYNC_PLAYBACK, action))
+                playback.addToQueueFromRemote(song("host-added"))
+                runCurrent()
+                assertEquals(localQueue, player.queueSnapshot())
+                assertEquals(12_000L, player.currentPosition.value)
+                assertEquals(old, player.currentSong.value)
+                assertFalse(player.isPlaying.value)
+
+                resource = CompletableDeferred()
+                val retry = launch { playback.playQueueFromRemote(listOf(incoming), title = "Room") }
+                runCurrent()
+                playback.replaceUpcomingQueueFromRemote(listOf(song("pending-next")))
+                playback.addToQueueFromRemote(song("pending-added"))
+                playback.seekToFromRemote(45_000L)
+                runCurrent()
+                assertEquals(listOf(incoming, song("pending-next"), song("pending-added")), controller.state.value.queue)
+                assertEquals(45_000L, controller.state.value.positionMs)
+                assertEquals(localQueue, player.queueSnapshot())
+                assertEquals(12_000L, player.currentPosition.value)
+                retry.cancelAndJoin()
+                runCurrent()
+                assertNull(controller.state.value.error)
+                for (action in hostActions) manager.handleBinary(codec.encode(MessageTypes.SYNC_PLAYBACK, action))
+                playback.addToQueueFromRemote(song("host-added-after-cancellation"))
+                runCurrent()
+                assertEquals(localQueue, player.queueSnapshot())
+                assertEquals(12_000L, player.currentPosition.value)
+                assertEquals(old, player.currentSong.value)
+                assertFalse(player.isPlaying.value)
+
+                manager.leaveRoomAndWait()
+                runCurrent()
+                assertEquals(localQueue, player.queueSnapshot())
+                assertEquals(localPersisted, Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState))
+                if (!localLoaded) resource.complete(fileResolver.resolve(old.id, ContentHints(), AudioQuality.MP4, old))
+                controller.seekTo(21_000L)
+                controller.addToQueue(listOf(song("local-added")))
+                controller.togglePlayPause()
+                runCurrent()
+                assertEquals(21_000L, player.currentPosition.value)
+                assertEquals(localQueue.displayedItems + song("local-added"), controller.state.value.queue)
+                assertTrue(player.isPlaying.value)
+            } finally {
+                manager.close()
+                client.close()
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
+    fun staleListenTogetherFailureAndCancellationDoNotDiscardNewerPlayback() {
+        for (remoteReplacement in listOf(false, true)) {
+            runTest {
+                Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+                Settings.shared.autoLoadMore = false
+                Settings.shared.persistentQueue = true
+                Settings.shared.persistentPlaybackState = ""
+                val incoming = song("incoming")
+                val newer = song("newer")
+                val incomingResource = CompletableDeferred<PlaybackResource>()
+                val newerResource = CompletableDeferred<PlaybackResource>()
+                val heldResolver =
+                    object : StreamResolver {
+                        override suspend fun resolve(
+                            videoId: String,
+                            hints: ContentHints,
+                            audioQuality: AudioQuality,
+                            sourceSong: SongItem?,
+                        ) = when (videoId) {
+                            incoming.id -> withContext(NonCancellable) { incomingResource.await() }
+                            newer.id -> newerResource.await()
+                            else -> fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+                        }
+
+                        override suspend fun refresh(
+                            videoId: String,
+                            hints: ContentHints,
+                            audioQuality: AudioQuality,
+                            sourceSong: SongItem?,
+                        ) = resolve(videoId, hints, audioQuality, sourceSong)
+                    }
+                val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+                val player = MusicPlayer()
+                try {
+                    val controller = IosPlaybackController(player, heldResolver, database, backgroundScope)
+                    controller.playQueue(listOf(song("old")), 0, "Local")
+                    runCurrent()
+                    val stale = launch { controller.playQueueFromListenTogether(listOf(incoming), 0, "Stale room") }
+                    runCurrent()
+                    val newerLoad =
+                        if (remoteReplacement) {
+                            launch { controller.playQueueFromListenTogether(listOf(newer), 0, "New room") }
+                        } else {
+                            controller.playQueue(listOf(newer), 0, "New local")
+                            null
+                        }
+                    runCurrent()
+                    stale.cancelAndJoin()
+                    incomingResource.completeExceptionally(IllegalStateException("Late resolution failure"))
+                    runCurrent()
+                    assertEquals(newer, controller.state.value.currentSong)
+                    assertEquals(listOf(newer), controller.state.value.queue)
+                    assertTrue(controller.state.value.isLoading)
+                    newerResource.complete(fileResolver.resolve(newer.id, ContentHints(), AudioQuality.MP4, newer))
+                    runCurrent()
+                    newerLoad?.join()
+                    runCurrent()
+                    assertEquals(newer, player.currentSong.value)
+                    assertEquals(listOf(newer), controller.state.value.queue)
+                    assertEquals(if (remoteReplacement) "New room" else "New local", controller.state.value.queueTitle)
+                    assertEquals(!remoteReplacement, player.isPlaying.value)
+                    assertFalse(controller.state.value.isLoading)
+                    assertNull(controller.state.value.error)
+                    val persisted = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                    assertEquals(listOf(newer), persisted.queue.displayedItems)
+                    assertEquals(controller.state.value.queueTitle, persisted.queueTitle)
+                } finally {
+                    backgroundScope.cancel()
+                    player.release()
+                    database.close()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun cancellingTheCallerAfterRemoteCommitDoesNotPauseCommittedPlayback() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
+                val incoming = song("incoming")
+                val loading =
+                    launch(start = CoroutineStart.LAZY) {
+                        controller.playQueueFromListenTogether(listOf(incoming), 0, "Room")
+                    }
+                val cancellation =
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        player.playbackInstance.first { it?.second == incoming }
+                        controller.setPlayingFromListenTogether(true)
+                        loading.cancel()
+                    }
+                loading.start()
+                runCurrent()
+                cancellation.join()
+                loading.join()
+                runCurrent()
+                assertTrue(loading.isCancelled)
+                assertEquals(incoming, player.currentSong.value)
+                assertEquals("Room", controller.state.value.queueTitle)
+                assertFalse(controller.state.value.isLoading)
+                assertTrue(player.isPlaying.value)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
 
     @Test
     fun durationMetadataKeepsTheNativePlaybackInstance() =
@@ -580,6 +1249,7 @@ class IosPlaybackControllerTest {
         val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
         val player = MusicPlayer()
         var resolution = CompletableDeferred<PlaybackResource>()
+        val requestedIds = mutableListOf<String>()
         val resolver =
             object : StreamResolver {
                 override suspend fun resolve(
@@ -587,7 +1257,10 @@ class IosPlaybackControllerTest {
                     hints: ContentHints,
                     audioQuality: AudioQuality,
                     sourceSong: SongItem?,
-                ): PlaybackResource = resolution.await().copy(videoId = videoId)
+                ): PlaybackResource {
+                    requestedIds += videoId
+                    return resolution.await().copy(videoId = videoId)
+                }
 
                 override suspend fun refresh(
                     videoId: String,
@@ -689,6 +1362,8 @@ class IosPlaybackControllerTest {
             resolution = CompletableDeferred()
             controller.togglePlayPause()
             runCurrent()
+            assertEquals(listOf(songs[1].id, failedSong.id, failedSong.id), requestedIds)
+            assertTrue(controller.state.value.isLoading)
             resolution.complete(resource)
             runCurrent()
             assertNull(controller.state.value.error)
@@ -1503,6 +2178,21 @@ class IosPlaybackControllerTest {
             }}}}
             """.trimIndent()
     }
+
+    private fun postAudioInterruption(type: ULong) {
+        NSNotificationCenter.defaultCenter.postNotificationName(
+            AVAudioSessionInterruptionNotification,
+            `object` = null,
+            userInfo =
+                mapOf(
+                    AVAudioSessionInterruptionTypeKey to NSNumber(unsignedLong = type),
+                    AVAudioSessionInterruptionOptionKey to NSNumber(unsignedLong = AVAudioSessionInterruptionOptionShouldResume),
+                ),
+        )
+    }
+
+    private fun SongItem.toTrackInfo() =
+        TrackInfo(id = id, title = title, artist = artists.joinToString { it.name }, duration = duration?.times(1000L) ?: 0L)
 
     private val fileResolver =
         object : StreamResolver {

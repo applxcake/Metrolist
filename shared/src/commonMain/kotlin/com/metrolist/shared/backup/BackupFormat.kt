@@ -70,11 +70,15 @@ fun requireSupportedBackupDatabaseVersion(
     require(version == 1 || version in 36..currentVersion) { "Backup database version $version is not supported" }
 }
 
+// Holds per-query scratch rows only, so its presence says nothing about the backup's version.
+private val TRANSIENT_TABLES = setOf("history_stat_exclusion")
+
 fun requireSupportedBackupDatabaseTables(
     version: Int,
-    tables: Set<String>,
+    allTables: Set<String>,
 ) {
     requireSupportedBackupDatabaseVersion(version, DATABASE_VERSION)
+    val tables = allTables - TRANSIENT_TABLES
     val required =
         when {
             version == 1 -> setOf("song", "artist", "playlist", "playlist_song")

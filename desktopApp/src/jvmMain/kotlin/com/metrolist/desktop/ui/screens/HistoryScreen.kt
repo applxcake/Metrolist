@@ -56,10 +56,13 @@ fun HistoryScreen() {
             )
         }
 
+    val uiEntries = remember(state.entries) { state.entries.map(HistoryEntry::toUi) }
+    val uiDisplayedEntries = remember(displayedEntries) { displayedEntries.map(HistoryEntry::toUi) }
+
     HistoryContent(
         modifier = Modifier.cursorContextMenu(songMenu, openOnSecondaryClick = false),
-        entries = state.entries.map(HistoryEntry::toUi),
-        displayedEntries = displayedEntries.map(HistoryEntry::toUi),
+        entries = uiEntries,
+        displayedEntries = uiDisplayedEntries,
         query = state.query,
         sortMode = state.sortMode,
         sortDirection = state.sortDirection,

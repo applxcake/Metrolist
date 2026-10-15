@@ -9,7 +9,6 @@ import android.provider.MediaStore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -30,6 +29,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
@@ -58,7 +59,10 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.HostDefaultKey
+import androidx.compose.runtime.HostDefaultProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LocalHostDefaultProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -111,12 +115,13 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationEventDispatcherOwnerHostDefaultKey
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.MainActivity
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
@@ -128,6 +133,8 @@ import com.metrolist.android.playback.ListenTogetherPlaybackRequest
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
 import com.metrolist.android.playback.voiceSearchRequest
 import com.metrolist.android.ui.component.BottomSheetMenu
@@ -192,11 +199,13 @@ import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.constants.ModernMiniPlayerHeight
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.added_songs_to_playlist
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.continue_playback_message
@@ -212,7 +221,6 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_tit
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.generated.resources.login_failed_with_error
-import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.no
@@ -252,18 +260,19 @@ import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
-import com.metrolist.shared.ui.components.PinnableAppItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -282,7 +291,6 @@ import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
-import com.metrolist.shared.ui.utils.rememberReduceVisualEffects
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
@@ -298,6 +306,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -351,14 +360,11 @@ fun MetrolistApp(
     }
 
     val systemJvmLocale = AppLocale.systemLocale(context)
-    val systemCountry = systemJvmLocale.country
-    val systemLanguage = systemJvmLocale.language
 
     GlobalYouTube.applyContentRegion(
         contentCountry = Settings.shared.contentCountry,
         contentLanguage = Settings.shared.contentLanguage,
-        systemCountry = systemCountry,
-        systemLanguage = systemLanguage,
+        systemLocale = systemJvmLocale,
     )
 
     val playbackViewModel: PlaybackViewModel = koinViewModel()
@@ -388,15 +394,19 @@ fun MetrolistApp(
         BlockScreenshots()
     }
 
+    val artworkSeedColor =
+        playbackViewModel.seedColor
+            .collectAsState()
+            .value
+            .takeIf { themeColorPolicy.useSongArtworkColors }
     MetrolistTheme(
         darkTheme = darkTheme,
-        dynamicColor = themeColorPolicy.useSystemDynamicColors,
-        themeColor =
-            if (themeColorPolicy.useSongArtworkColors) {
-                playbackViewModel.seedColor.collectAsState().value
-            } else {
-                parseThemeSeedColor(Settings.shared.selectedThemeColor)
-            },
+        // With artwork colours on but no artwork (player closed, no song, load failed) use the regular
+        // Material You palette instead of a seed-based TonalSpot scheme built from a placeholder colour.
+        dynamicColor =
+            themeColorPolicy.useSystemDynamicColors ||
+                (themeColorPolicy.useSongArtworkColors && artworkSeedColor == null && hasDynamicColorSdk),
+        themeColor = artworkSeedColor ?: parseThemeSeedColor(Settings.shared.selectedThemeColor),
         pureBlack = pureBlack,
     ) {
         val composeView = LocalView.current
@@ -406,7 +416,8 @@ fun MetrolistApp(
             onDispose { listener.removeListener() }
         }
         val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
-        val horizontalSystemBars = WindowInsets.navigationBars
+        // Side system bars plus the camera cutout, so landscape content never sits under the punch hole.
+        val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
         val deviceConnectState by AndroidDeviceConnect.manager.state.collectAsState()
         DeviceConnectPairingHost(
@@ -577,11 +588,25 @@ fun MetrolistApp(
                 AndroidPlayerPlatform(context.findActivity(), playerConnection, listenTogetherManager)
             }
         val playerViewModel: PlayerViewModel = koinInject()
+        val downloadManager: SongDownloadManager = koinInject()
+        val database: MusicDatabase = koinInject()
+        val snackbarHostState = remember { SnackbarHostState() }
+        val addToPlaylist =
+            rememberSongsPlaylistAdder(database) { completion ->
+                snackbarHostState.showSnackbar(
+                    getPluralString(
+                        Res.plurals.added_songs_to_playlist,
+                        completion.count,
+                        completion.count,
+                        completion.playlistName,
+                    ),
+                )
+            }
+        val downloadRequests by downloadManager.requests.collectAsState()
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val isPlaying by playerConnection.isPlaying.collectAsState()
         val hasMedia = currentSong != null
-        val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(Unit) {
             PlaybackSnackbarEvents.messages.collect { message ->
                 snackbarHostState.showSnackbar(message)
@@ -650,14 +675,9 @@ fun MetrolistApp(
             }
         }
 
-        val reduceNavigationEffects = rememberReduceVisualEffects()
         LaunchedEffect(navigationState.topLevelRoute, currentRoute) {
             if (currentRoute in topLevelScreens || currentRoute == Screen.Search) {
-                if (reduceNavigationEffects) {
-                    topAppBarScrollBehavior.state.heightOffset = 0f
-                } else {
-                    topAppBarScrollBehavior.state.resetHeightOffset()
-                }
+                topAppBarScrollBehavior.state.resetHeightOffset()
             }
         }
 
@@ -673,7 +693,7 @@ fun MetrolistApp(
             animateFloatAsState(
                 targetValue = if (shouldShowNavigationBar) 1f else 0f,
                 // Read in composition at the app root, so animating it recomposes every screen per frame.
-                animationSpec = if (reduceNavigationEffects) snap() else spring(dampingRatio = 0.9f, stiffness = 700f),
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
                 label = "navigationVisibility",
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
@@ -719,10 +739,10 @@ fun MetrolistApp(
                 0.dp
             }
         val menuState = remember { MenuState() }
-        val navigationEnter = navigationEnterTransition(reduceNavigationEffects)
-        val navigationExit = navigationExitTransition(reduceNavigationEffects)
+        val navigationEnter = navigationEnterTransition()
+        val navigationExit = navigationExitTransition()
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
-        val overscrollFactory = if (reduceNavigationEffects) null else LocalOverscrollFactory.current
+        val overscrollFactory = LocalOverscrollFactory.current
 
         CompositionLocalProvider(
             LocalOverscrollFactory provides overscrollFactory,
@@ -736,6 +756,7 @@ fun MetrolistApp(
             LocalIsTv provides isAndroidTv,
             LocalShowIconContainer provides !themeColorPolicy.useSongArtworkColors,
             LocalMenuState provides menuState,
+            LocalPlaylistAdder provides addToPlaylist,
         ) {
             Column(
                 Modifier.fillMaxSize().drawBehind {
@@ -746,13 +767,12 @@ fun MetrolistApp(
                     if (right > 0f) drawRect(appBackground, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
                 },
             ) {
-                val rootColumnScope = this
                 ListenTogetherPlaybackRequestHandler(playerConnection)
                 BoxWithConstraints(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
+                        .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal)),
                 ) {
                     val maxHeight = this.maxHeight
 
@@ -1015,6 +1035,19 @@ fun MetrolistApp(
                             derivedStateOf { playerBottomSheetState.progress > 0.2f && !playerBottomSheetState.isDismissed }
                         }
                         val routeBackDispatcher = rememberNavigationEventDispatcherOwner(enabled = !playerHandlesBack)
+                        val hostDefaults = LocalHostDefaultProvider.current
+                        val routeHostDefaults =
+                            remember(hostDefaults, routeBackDispatcher) {
+                                object : HostDefaultProvider {
+                                    override fun <T> getHostDefault(key: HostDefaultKey<T>): T {
+                                        if (key == NavigationEventDispatcherOwnerHostDefaultKey) {
+                                            @Suppress("UNCHECKED_CAST")
+                                            return routeBackDispatcher as T
+                                        }
+                                        return hostDefaults.getHostDefault(key)
+                                    }
+                                }
+                            }
                         MetrolistNavigationScaffold(
                             navigator = navigator,
                             navigationState = navigationState,
@@ -1103,65 +1136,14 @@ fun MetrolistApp(
                                                     )
                                                 },
                                                 actions = {
-                                                    if (navigationState.topLevelRoute == Screen.Library) {
+                                                    if (navigationState.topLevelRoute == Screen.Library &&
+                                                        downloadRequests.any { it.state.isRunnable }
+                                                    ) {
                                                         IconButton(onClick = { navigator.navigate(Screen.Downloads) }) {
                                                             Icon(
                                                                 MetrolistIcons.Outlined.Download,
                                                                 contentDescription = stringResource(Res.string.downloads),
                                                             )
-                                                        }
-                                                    }
-                                                    val pinnedIds = PinnableAppItem.loadPinnedIds()
-                                                    PinnableAppItem.entries.forEach { item ->
-                                                        val isPinned = item.id in pinnedIds
-                                                        rootColumnScope.AnimatedVisibility(
-                                                            visible = isPinned,
-                                                            enter =
-                                                                expandHorizontally(
-                                                                    expandFrom = Alignment.End,
-                                                                    animationSpec = spring(stiffness = 200f),
-                                                                ) + fadeIn(spring(stiffness = 200f)),
-                                                            exit =
-                                                                shrinkHorizontally(
-                                                                    shrinkTowards = Alignment.End,
-                                                                    animationSpec = spring(stiffness = 200f),
-                                                                ) + fadeOut(spring(stiffness = 200f)),
-                                                        ) {
-                                                            IconButton(
-                                                                onClick = {
-                                                                    when (item) {
-                                                                        PinnableAppItem.HISTORY -> {
-                                                                            navigator.navigate(Screen.History)
-                                                                        }
-
-                                                                        PinnableAppItem.STATISTICS -> {
-                                                                            navigator.navigate(Screen.Statistics)
-                                                                        }
-
-                                                                        PinnableAppItem.INTEGRATIONS -> {
-                                                                            navigator.navigate(
-                                                                                Screen.Integrations,
-                                                                            )
-                                                                        }
-
-                                                                        PinnableAppItem.SETTINGS -> {
-                                                                            navigator.navigate(Screen.Settings)
-                                                                        }
-                                                                    }
-                                                                },
-                                                                modifier =
-                                                                    Modifier.tvFocusHighlight(
-                                                                        CircleShape,
-                                                                        scale = 1.08f,
-                                                                        bringIntoView = false,
-                                                                    ),
-                                                            ) {
-                                                                Icon(
-                                                                    item.icon,
-                                                                    contentDescription = stringResource(item.labelRes),
-                                                                    modifier = Modifier.size(24.dp),
-                                                                )
-                                                            }
                                                         }
                                                     }
                                                     if (Settings.shared.devtoolsUnlocked) {
@@ -1180,21 +1162,6 @@ fun MetrolistApp(
                                                                 modifier = Modifier.size(24.dp),
                                                             )
                                                         }
-                                                    }
-                                                    IconButton(
-                                                        onClick = { navigator.navigate(Screen.History) },
-                                                        modifier =
-                                                            Modifier.tvFocusHighlight(
-                                                                CircleShape,
-                                                                scale = 1.08f,
-                                                                bringIntoView = false,
-                                                            ),
-                                                    ) {
-                                                        Icon(
-                                                            MetrolistIcons.Outlined.MusicHistory,
-                                                            contentDescription = stringResource(Res.string.menu_history),
-                                                            modifier = Modifier.size(24.dp),
-                                                        )
                                                     }
                                                     IconButton(
                                                         onClick = { navigator.navigate(Screen.ListenTogether) },
@@ -1242,6 +1209,7 @@ fun MetrolistApp(
                                                                 onNavigateToSwitchChannel = {
                                                                     navigator.navigate(Screen.SwitchChannel)
                                                                 },
+                                                                onNavigateToHistory = { navigator.navigate(Screen.History) },
                                                                 onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                                                                 onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                                                                 onNavigateToSettings = { navigator.navigate(Screen.Settings) },
@@ -1341,45 +1309,29 @@ fun MetrolistApp(
                                                             onSearchResultsVisible = { searchResultsVisible = it },
                                                         )
                                                     }
-                                                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides routeBackDispatcher) {
-                                                    if (reduceNavigationEffects) {
-                                                        RetainedRootNavDisplay(
-                                                            navigationState = navigationState,
-                                                            entryProvider =
-                                                            navEntryProvider,
-                                                            onBack = {
-                                                                if (!navigator.goBack()) {
-                                                                    onExitApp()
-                                                                } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
-                                                                    val target = resolveAndPersistStartupScreen()
-                                                                    navigationState.startRoute = target
-                                                                    navigator.navigate(target)
-                                                                }
-                                                            },
-                                                        )
-                                                    } else {
-                                                        NavDisplay(
-                                                            entries =
-                                                                navigationState.toEntries(
-                                                                    navEntryProvider,
-                                                                ),
-                                                            onBack = {
-                                                                if (!navigator.goBack()) {
-                                                                    onExitApp()
-                                                                } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
-                                                                    val target = resolveAndPersistStartupScreen()
-                                                                    navigationState.startRoute = target
-                                                                    navigator.navigate(target)
-                                                                }
-                                                            },
-                                                            sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                            transitionSpec = { navigationEnter togetherWith navigationExit },
-                                                            popTransitionSpec = { navigationEnter togetherWith navigationExit },
-                                                            predictivePopTransitionSpec = {
-                                                                navigationEnter togetherWith navigationExit
-                                                            },
-                                                        )
-                                                    }
+                                                // Scope the host default so dialogs can still resolve their own back dispatcher.
+                                                CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
+                                                    NavDisplay(
+                                                        entries =
+                                                            navigationState.toEntries(
+                                                                navEntryProvider,
+                                                            ),
+                                                        onBack = {
+                                                            if (!navigator.goBack()) {
+                                                                onExitApp()
+                                                            } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                                val target = resolveAndPersistStartupScreen()
+                                                                navigationState.startRoute = target
+                                                                navigator.navigate(target)
+                                                            }
+                                                        },
+                                                        sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                                        transitionSpec = { navigationEnter togetherWith navigationExit },
+                                                        popTransitionSpec = { navigationEnter togetherWith navigationExit },
+                                                        predictivePopTransitionSpec = {
+                                                            navigationEnter togetherWith navigationExit
+                                                        },
+                                                    )
                                                 }
                                             }
 
@@ -1461,7 +1413,7 @@ fun MetrolistApp(
                         ) {
                             val playerLifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
                             PlayerScreen(
-                                isScreenVisible = playerLifecycleState == Lifecycle.State.RESUMED,
+                                isScreenVisible = playerLifecycleState.isAtLeast(Lifecycle.State.STARTED),
                                 viewModel = playerViewModel,
                                 bottomSheetState = playerBottomSheetState,
                                 requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
@@ -1487,6 +1439,10 @@ fun MetrolistApp(
                                 onNavigateToListenTogether = {
                                     playerBottomSheetState.collapseSoft()
                                     navigator.navigate(Screen.ListenTogether)
+                                },
+                                onNavigateToIntegrations = {
+                                    playerBottomSheetState.collapseSoft()
+                                    navigator.navigate(Screen.Integrations)
                                 },
                             )
                         }
@@ -2073,27 +2029,20 @@ fun getEntryProvider(
         }
 
         entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
-            if (playlist.id.isLikedMusicPlaylistId()) {
-                AutoPlaylistScreen(
-                    type = "liked",
-                    onBackClick = { navigator.goBack() },
-                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                )
-            } else {
-                PlaylistScreen(
-                    playlistId = playlist.id,
-                    thumbnailHint = playlist.thumbnailHint,
-                    onBackClick = { navigator.goBack() },
-                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                    onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
-                )
-            }
+            PlaylistScreen(
+                playlistId = playlist.id,
+                thumbnailHint = playlist.thumbnailHint,
+                onBackClick = { navigator.goBack() },
+                onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+            )
         }
 
         entry<Screen.Podcast>(metadata = navTabMetadata) { podcast ->
             PodcastScreen(
                 podcastId = podcast.id,
                 onNavigateBack = { navigator.goBack() },
+                onChannelClick = { navigator.navigate(Screen.Artist(it)) },
             )
         }
 
@@ -2228,12 +2177,8 @@ fun getEntryProvider(
         entry<Screen.Storage>(metadata = navTabMetadata) {
             StorageSettingsScreen(
                 onNavigateBack = { navigator.goBack() },
-                onNavigateToDownloads = { navigator.navigate(Screen.Downloads) },
+                onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
+                onNavigateToCache = { navigator.navigate(Screen.AutoPlaylist("cached")) },
             )
         }
     }
-
-fun String.isLikedMusicPlaylistId(): Boolean =
-    this == "LM" ||
-        this == "VLLM" ||
-        startsWith("LM:")

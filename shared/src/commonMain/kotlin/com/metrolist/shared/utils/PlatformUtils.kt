@@ -16,3 +16,5 @@ expect fun openUrl(url: String)
 expect fun tryOpenUrl(url: String): Boolean
 
 expect fun getSystemLanguage(): String
+
+expect fun getAppArchitecture(): String

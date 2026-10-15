@@ -62,6 +62,7 @@ class DiscordPresenceTest {
         assertTrue(shouldSendDiscordPresence(playing, null, playing.copy(largeImage = "artwork"), false))
         assertTrue(shouldSendDiscordPresence(playing, null, playing.copy(startMs = 11_000L, endMs = 191_000L), false))
         assertTrue(shouldSendDiscordPresence(playing, null, playing, true))
+        assertTrue(shouldSendDiscordPresence(playing, playing.copy(startMs = 50_000L), playing, false))
     }
 
     @Test

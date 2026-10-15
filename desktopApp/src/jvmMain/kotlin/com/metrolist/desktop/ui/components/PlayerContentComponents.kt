@@ -74,7 +74,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -410,7 +412,8 @@ fun PlayerProgressSection() {
             frameInterval = PlaybackAnimationFrameInterval,
             isCasting = castState.isConnected,
         )
-    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
+    val rawProgress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
+    val progress = if (PlayerState.isCrossfading) rawProgress.coerceIn(0f, 0.995f) else rawProgress.coerceIn(0f, 1f)
     val bufferedProgress = if (duration > 0) (bufferedPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
 
     var isDragging by remember { mutableStateOf(false) }
@@ -420,7 +423,7 @@ fun PlayerProgressSection() {
 
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
-            kotlinx.coroutines.delay(1200.milliseconds)
+            delay(1200.milliseconds)
             pendingSeekTargetMs = null
         }
     }
@@ -429,7 +432,7 @@ fun PlayerProgressSection() {
         if (isDragging) return@LaunchedEffect
         val targetMs = pendingSeekTargetMs
         if (targetMs != null) {
-            if (position != dragStartPosMs && kotlin.math.abs(position - targetMs) < 2000L) {
+            if (position != dragStartPosMs && abs(position - targetMs) < 2000L) {
                 pendingSeekTargetMs = null
             }
         }

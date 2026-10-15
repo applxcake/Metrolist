@@ -46,10 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.ui.components.AccountMenu as SharedAccountMenu
 
 @Composable
-fun AccountMenu(
-    onDismiss: () -> Unit,
-    onNavigateToStatistics: () -> Unit = {},
-) {
+fun AccountMenu(onDismiss: () -> Unit) {
     var logoutError by remember { mutableStateOf<String?>(null) }
     var isLoggingOut by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -90,7 +87,7 @@ fun AccountMenu(
         },
         onTokenLogin = { UiState.showTokenLogin = true },
         onSwitchChannel = { UiState.showSwitchChannel = true },
-        onNavigateToStatistics = onNavigateToStatistics,
+        showStatistics = false,
         onNavigateToIntegrations = {
             UiState.showIntegrationsSettings = true
             UiState.showSettings = false

@@ -42,7 +42,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.metrolist.shared.api.lyrics.AiModelCatalog
 import com.metrolist.shared.api.lyrics.AiModelInfo
 import com.metrolist.shared.api.lyrics.AiProviderGroup
@@ -50,6 +52,9 @@ import com.metrolist.shared.api.lyrics.AiProviderPreset
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
+import com.metrolist.shared.ui.menu.trackPressPosition
+import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -129,44 +134,28 @@ internal fun AiProviderPicker(
     onSelected: (AiProviderPreset) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    AiPickerRow(stringResource(Res.string.ai_provider), lyricsAiProviderLabel(selected.id), enabled = true) { open = true }
-    if (!open) return
-    AiDialog({ open = false }) {
-        Column(Modifier.padding(top = 24.dp)) {
-            Text(
-                stringResource(Res.string.ai_provider),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp).padding(top = 8.dp)) {
-                AiProviderGroup.entries.forEach { group ->
-                    item(key = "group:$group") {
-                        Text(
-                            stringResource(
-                                when (group) {
-                                    AiProviderGroup.GATEWAY -> Res.string.ai_provider_group_gateways
-                                    AiProviderGroup.DIRECT -> Res.string.ai_provider_group_direct
-                                    AiProviderGroup.CUSTOM -> Res.string.ai_provider_group_custom
-                                    AiProviderGroup.SERVICE -> Res.string.ai_provider_group_services
-                                },
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp),
-                        )
-                    }
-                    items(AiProviderPresets.all.filter { it.group == group }, key = { it.id }) { preset ->
-                        AiChoiceRow(preset.id == selected.id, onClick = {
-                            open = false
-                            onSelected(preset)
-                        }) { Text(lyricsAiProviderLabel(preset.id), style = MaterialTheme.typography.bodyLarge) }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
-                TextButton({ open = false }) { Text(stringResource(Res.string.cancel)) }
-            }
-        }
+    var anchorOffset by remember { mutableStateOf(IntOffset.Zero) }
+    Box(Modifier.trackPressPosition { anchorOffset = it.round() }) {
+        AiPickerRow(stringResource(Res.string.ai_provider), lyricsAiProviderLabel(selected.id)) { open = true }
+        ExpressiveSelectionMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            anchorOffset = anchorOffset,
+            options = AiProviderPresets.all,
+            selectedOption = selected,
+            optionLabel = { lyricsAiProviderLabel(it.id) },
+            optionSupportingText = { preset ->
+                stringResource(
+                    when (preset.group) {
+                        AiProviderGroup.GATEWAY -> Res.string.ai_provider_group_gateways
+                        AiProviderGroup.DIRECT -> Res.string.ai_provider_group_direct
+                        AiProviderGroup.CUSTOM -> Res.string.ai_provider_group_custom
+                        AiProviderGroup.SERVICE -> Res.string.ai_provider_group_services
+                    },
+                )
+            },
+            onOptionSelected = onSelected,
+        )
     }
 }
 

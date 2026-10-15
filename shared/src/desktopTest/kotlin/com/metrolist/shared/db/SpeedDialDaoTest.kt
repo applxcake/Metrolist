@@ -34,7 +34,7 @@ class SpeedDialDaoTest {
             assertOrder(dao.getAllOnce(), "c", "b")
             assertEquals("Updated", dao.getAllOnce().first().title)
 
-            dao.clearPinned()
+            dao.deleteAll()
             assertEquals(emptyList(), dao.getAllOnce())
         }
 

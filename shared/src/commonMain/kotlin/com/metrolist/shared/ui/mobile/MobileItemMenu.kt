@@ -7,12 +7,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,6 +24,8 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -36,7 +35,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.ui.menu.DismissMediaSheetOnBack
+import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.albumMediaMenuModel
@@ -54,6 +53,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.db.entities.toSongItem as storedSongToSongItem
+import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
 private suspend fun loadPlaylistSongsForDownload(
     item: PlaylistItem,
@@ -79,6 +79,7 @@ internal fun MobileItemMenu(
     removeFromPlaylist: (() -> Unit)?,
     database: MusicDatabase,
     playbackController: PlaybackController,
+    listenTogetherManager: ListenTogetherManager,
     downloadedSongIds: Set<String>,
     onDownloadSong: (SongItem) -> Unit,
     onRemoveDownloads: (List<String>) -> Unit,
@@ -93,19 +94,19 @@ internal fun MobileItemMenu(
     onCopyText: (String) -> Unit,
     scope: CoroutineScope,
 ) {
+    val inRoom by listenTogetherManager.isInRoom.collectAsState()
+    val role by listenTogetherManager.role.collectAsState()
+    val isGuest = inRoom && role == ListenTogetherRoomRole.GUEST
     when (item) {
         is SongItem, is EpisodeItem -> {
             val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
-            val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
             val pin = rememberSpeedDialToggle(song, database)
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
-                properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
                 onDismissRequest = { onDismiss() },
                 shape = ComponentShapes.BottomSheetShape,
             ) {
-                DismissMediaSheetOnBack(sheetState, onDismiss)
                 Column(
                     modifier =
                         Modifier
@@ -117,9 +118,11 @@ internal fun MobileItemMenu(
                         songMediaMenuModel(
                             song = song,
                             onDismiss = { onDismiss() },
-                            isLiked = likedSongs.any { it.id == song.id },
+                            isLiked = SongLikeState.isLiked(song.id),
                             isDisliked = SongLikeState.isDisliked(song.id),
                             isPinned = pin.isPinned,
+                            isGuest = isGuest,
+                            onSuggestToHost = { listenTogetherManager.suggestTrack(song) },
                             downloadState =
                                 if (song.id in
                                     downloadedSongIds
@@ -142,7 +145,12 @@ internal fun MobileItemMenu(
                                         }
                                     }
                                 },
-                            onPlay = { playbackController.play(song) },
+                            onPlay =
+                                if (isGuest) {
+                                    null
+                                } else {
+                                    { playbackController.play(song) }
+                                },
                             onLike = { SongLikeState.toggleLike(song) },
                             onDislike = { SongLikeState.toggleDislike(song) },
                             onStartRadio = { playbackController.startRadio(song) },
@@ -217,11 +225,9 @@ internal fun MobileItemMenu(
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
-                properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
                 onDismissRequest = { onDismiss() },
                 shape = ComponentShapes.BottomSheetShape,
             ) {
-                DismissMediaSheetOnBack(sheetState, onDismiss)
                 Column(
                     modifier =
                         Modifier
@@ -300,11 +306,9 @@ internal fun MobileItemMenu(
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
-                properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
                 onDismissRequest = { onDismiss() },
                 shape = ComponentShapes.BottomSheetShape,
             ) {
-                DismissMediaSheetOnBack(sheetState, onDismiss)
                 Column(
                     modifier =
                         Modifier
@@ -368,11 +372,9 @@ internal fun MobileItemMenu(
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
-                properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
                 onDismissRequest = { onDismiss() },
                 shape = ComponentShapes.BottomSheetShape,
             ) {
-                DismissMediaSheetOnBack(sheetState, onDismiss)
                 Column(
                     modifier =
                         Modifier
@@ -429,11 +431,9 @@ internal fun MobileItemMenu(
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
-                properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
                 onDismissRequest = { onDismiss() },
                 shape = ComponentShapes.BottomSheetShape,
             ) {
-                DismissMediaSheetOnBack(sheetState, onDismiss)
                 Column(
                     modifier =
                         Modifier

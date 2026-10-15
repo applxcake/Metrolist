@@ -23,9 +23,11 @@ val DensityScaleKey = "density_scale_factor"
 val EnableLandscapeScalingKey = "enableLandscapeScaling"
 val ForceBottomNavBarKey = "forceBottomNavBar"
 val SlimNavBarKey = "slimNavBar"
-val AndroidMiniPlayerVisibleKey = "androidMiniPlayerVisible"
 val VideoViewerVisibleKey = "videoViewerVisible"
 val PlayVideosInMiniPlayerKey = "playVideosInMiniPlayer"
+val ShowMiniPlayerPlaylistButtonKey = "showMiniPlayerPlaylistButton"
+val ShowMiniPlayerLikeButtonKey = "showMiniPlayerLikeButton"
+val ShowMiniPlayerSubscribeButtonKey = "showMiniPlayerSubscribeButton"
 val ShowLyricsOnPlayerKey = "showLyricsOnPlayer"
 val LyricsOpenRouterOAuthKey = "lyricsOpenRouterOAuthKey"
 val LyricsOpenRouterOAuthSessionKey = "lyricsOpenRouterOAuthSession"
@@ -34,6 +36,8 @@ val LyricsShareImageStyleKey = "lyricsShareImageStyle"
 val SliderTrackThicknessDpKey = "sliderTrackThicknessDp"
 val PlaybackSpeedKey = "playbackSpeed"
 val PlaybackPitchKey = "playbackPitch"
+val VarispeedKey = "varispeed"
+val AudioTrackPlaybackParamsKey = "audioTrackPlaybackParams"
 val LoudnessLevelKey = "loudnessLevel"
 val SwipeToSongKey = "swipeToSong"
 val SwipeToRemoveSongKey = "swipeToRemoveSong"
@@ -57,9 +61,9 @@ val ShowBottomNavSearchKey = "showBottomNavSearch"
 val ShowBottomNavLibraryKey = "showBottomNavLibrary"
 val AndroidAutoPinnedPlaylistsJsonKey = "androidAutoPinnedPlaylistsJson"
 val AndroidAutoPinnedPlaylistPlaybackModeKey = "androidAutoPinnedPlaylistPlaybackMode"
-val PinnedAppItemIdsKey = "pinnedAppItemIds"
 val LibraryManualOrderKey = "libraryManualOrder"
 val HistoryPlaylistsEnabledKey = "historyPlaylistsEnabled"
+val PendingSongVotesJsonKey = "pendingSongVotesJson"
 val LikedSongsOrderCustomizedKey = "likedSongsOrderCustomized"
 val LikedSongsOrderAccountKey = "likedSongsOrderAccount"
 val LikedSongsCustomOrdersJsonKey = "likedSongsCustomOrdersJson"
@@ -96,11 +100,13 @@ val AnimatedCoverResolutionKey = "animatedCoverResolution"
 val AnimatedCoverCacheJsonKey = "animatedCoverCacheJson"
 val CanvasCacheSizeKey = "canvasCacheSize"
 val AnimatedCoverCacheSizeKey = "animatedCoverCacheSize"
+val AnimatedArtworkCacheSizeKey = "animatedArtworkCacheSize"
 val AppleMusicArtistImagesKey = "enableAppleMusicArtistArtwork"
 val AppleMusicArtistVideosKey = "enableAppleMusicArtistVideos"
 val AppleMusicArtistVideoResolutionKey = "appleMusicArtistVideoResolution"
 val AppleMusicArtistCacheJsonKey = "appleMusicArtistCacheJson"
 val SeekDurationSecondsKey = "seekDurationSeconds"
+val PauseOnMuteKey = "pauseOnMute"
 
 enum class SongSortType {
     CREATE_DATE,
@@ -113,12 +119,6 @@ enum class ArtistSortType {
     CREATE_DATE,
     NAME,
     SONG_COUNT,
-    PLAY_TIME,
-}
-
-enum class ArtistSongSortType {
-    CREATE_DATE,
-    NAME,
     PLAY_TIME,
 }
 
@@ -140,4 +140,9 @@ enum class PlaylistSortType {
 }
 
 val LibraryGridColumnsKey = "library_grid_columns"
+val LibraryPinchColumnsKey = "library_pinch_columns"
+val LibrarySortingByFilterKey = "library_sorting_by_filter"
 val LibrarySortDirectionKey = "library_sort_direction"
+val GridItemSizeKey = "grid_item_size"
+
+val PersistentPlaybackPositionKey = "persistentPlaybackPosition"

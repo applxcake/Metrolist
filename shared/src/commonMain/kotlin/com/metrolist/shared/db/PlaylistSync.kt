@@ -1,10 +1,12 @@
 package com.metrolist.shared.db
 
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.parseDisplayCount
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -28,49 +30,50 @@ suspend fun MusicDatabase.preserveKnownPlaylistEditability(
     }
 }
 
-suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<PlaylistItem>) {
-    val dao = dao()
-    val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-    remotePlaylists.forEach { item ->
-        val existing = dao.findPlaylistEntity(item.id)
-        dao.upsert(
-            existing?.copy(
-                name = item.title,
-                browseId = item.id.removePrefix("VL"),
-                thumbnailUrl = item.thumbnail ?: existing.thumbnailUrl,
-                remoteSongCount = item.songCount?.substringBefore(' ')?.toIntOrNull() ?: existing.remoteSongCount,
-                playEndpointParams = item.playEndpointParams ?: existing.playEndpointParams,
-                radioEndpointParams = item.radioEndpointParams ?: existing.radioEndpointParams,
-                isEditable = item.isEditable,
-                description = item.description ?: existing.description,
-                bookmarkedAt = existing.bookmarkedAt ?: now,
-            ) ?: PlaylistEntity(
-                name = item.title,
-                browseId = item.id.removePrefix("VL"),
-                thumbnailUrl = item.thumbnail,
-                remoteSongCount = item.songCount?.substringBefore(' ')?.toIntOrNull(),
-                playEndpointParams = item.playEndpointParams,
-                radioEndpointParams = item.radioEndpointParams,
-                isEditable = item.isEditable,
-                description = item.description,
-                bookmarkedAt = now,
-            ),
-        )
+suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<PlaylistItem>) =
+    withDatabaseTransaction {
+        val dao = dao()
+        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+        remotePlaylists.forEach { item ->
+            val existing = dao.findPlaylistEntity(item.id)
+            dao.upsert(
+                existing?.copy(
+                    name = item.title,
+                    browseId = item.id.removePrefix("VL"),
+                    thumbnailUrl = item.thumbnail ?: existing.thumbnailUrl,
+                    remoteSongCount = parseDisplayCount(item.songCount) ?: existing.remoteSongCount,
+                    playEndpointParams = item.playEndpointParams ?: existing.playEndpointParams,
+                    radioEndpointParams = item.radioEndpointParams ?: existing.radioEndpointParams,
+                    isEditable = item.isEditable,
+                    description = item.description ?: existing.description,
+                    bookmarkedAt = existing.bookmarkedAt ?: now,
+                ) ?: PlaylistEntity(
+                    name = item.title,
+                    browseId = item.id.removePrefix("VL"),
+                    thumbnailUrl = item.thumbnail,
+                    remoteSongCount = parseDisplayCount(item.songCount),
+                    playEndpointParams = item.playEndpointParams,
+                    radioEndpointParams = item.radioEndpointParams,
+                    isEditable = item.isEditable,
+                    description = item.description,
+                    bookmarkedAt = now,
+                ),
+            )
+        }
     }
-}
 
 suspend fun MusicDatabase.cacheRemotePlaylist(
     requestedId: String,
     playlist: PlaylistItem,
     songs: List<SongItem>,
-) {
+) = withDatabaseTransaction {
     val dao = dao()
     val existing = dao.findPlaylistEntity(requestedId)
-    if (existing != null && existing.browseId == null) return
+    if (existing != null && existing.browseId == null) return@withDatabaseTransaction
     val entity =
         (existing ?: PlaylistEntity(id = requestedId, name = playlist.title, bookmarkedAt = null)).copy(
             name = playlist.title,
-            browseId = requestedId.removePrefix("VL"),
+            browseId = (existing?.browseId ?: requestedId).removePrefix("VL"),
             thumbnailUrl = playlist.thumbnail,
             isEditable = playlist.isEditable || existing?.isEditable == true,
             remoteSongCount = songs.size,
@@ -78,12 +81,25 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
             lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
             isAutoSync = true,
         )
-    withDatabaseTransaction {
-        dao.upsert(entity)
-        dao.clearPlaylist(entity.id)
-        songs.forEachIndexed { index, song ->
-            dao.upsertHistorySong(song)
-            dao.insert(PlaylistSongMap(playlistId = entity.id, songId = song.id, position = index, setVideoId = song.playlistSetVideoId))
-        }
+    dao.upsert(entity)
+    dao.clearPlaylist(entity.id)
+    songs.forEachIndexed { index, song ->
+        dao.upsertHistorySong(song)
+        dao.insert(PlaylistSongMap(playlistId = entity.id, songId = song.id, position = index, setVideoId = song.playlistSetVideoId))
     }
+}
+
+suspend fun MusicDatabase.loadAndCachePlaylist(
+    repository: YouTubeRepository,
+    id: String,
+): Map<String, List<YTItem>> {
+    val remoteId = dao().findPlaylistEntity(id)?.browseId ?: id
+    val page =
+        repository.completePlaylistPage(
+            repository.getPlaylistPageData(remoteId, applyContentFilters = false),
+            applyContentFilters = false,
+        )
+    val header = checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem)
+    cacheRemotePlaylist(id, header, page.songs)
+    return page.sections
 }

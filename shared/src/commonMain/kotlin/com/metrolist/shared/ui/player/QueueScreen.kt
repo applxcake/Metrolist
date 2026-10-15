@@ -123,6 +123,7 @@ import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -222,6 +223,7 @@ data class QueueTrack(
     val sourceTitle: String? = null,
     val entryKey: Long = -1L,
     val uniqueKey: String = id,
+    val thumbnailAspectRatio: Float = 1f,
 )
 
 internal fun reconcileReorderedTracks(
@@ -414,9 +416,12 @@ fun QueueScreen(
                                     state = reorderableState,
                                     key = track.uniqueKey,
                                 ) {
+                                    // The handle stays composed while a committed move awaits the player;
+                                    // only the gesture is disabled, so the row layout never shifts.
                                     val dragModifier =
-                                        if (canControlPlayback && reorderEnabled && track.canRemove) {
+                                        if (canControlPlayback && track.canRemove) {
                                             Modifier.draggableHandle(
+                                                enabled = reorderEnabled,
                                                 onDragStarted = {
                                                     hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                 },
@@ -437,7 +442,7 @@ fun QueueScreen(
                                             track = track,
                                             trackIndex = queueIndex,
                                             isSelected = isSelected,
-                                            isReorderable = canControlPlayback && reorderEnabled && track.canRemove,
+                                            isReorderable = canControlPlayback && track.canRemove,
                                             onEvent = onEvent,
                                             onClick = {
                                                 if (hasSelection) {
@@ -986,7 +991,7 @@ private fun TrackItem(
             Box(
                 modifier =
                     Modifier
-                        .size(44.dp)
+                        .squareArtworkSlot(44.dp, track.thumbnailAspectRatio)
                         .clip(RoundedCornerShape(6.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
@@ -1264,6 +1269,7 @@ fun QueueScreen(
                     sourceTitle = item.sourceTitle ?: defaultSourceTitle,
                     entryKey = entryKey,
                     uniqueKey = entryKey.toString(),
+                    thumbnailAspectRatio = item.thumbnailAspectRatio,
                 )
             }
         }

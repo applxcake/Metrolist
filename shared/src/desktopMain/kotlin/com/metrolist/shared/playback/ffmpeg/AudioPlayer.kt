@@ -254,12 +254,17 @@ class AudioPlayer(
                                     }
                                 },
                                 writeFrame = { frame ->
-                                    var pushed = false
-                                    while (isRunning && decoder === d && seekRequestVersion == decodeSeekVersion &&
-                                        !isSeeking && !isPaused && !pushed
-                                    ) {
-                                        pushed = playbackQueue.offer(QueuedAudioFrame(frame, decodeSeekVersion), 50, TimeUnit.MILLISECONDS)
-                                    }
+                                    enqueueDecodedFrame(
+                                        isCurrent = { isRunning && decoder === d && seekRequestVersion == decodeSeekVersion && !isSeeking },
+                                        isPaused = { isPaused },
+                                        offer = {
+                                            playbackQueue.offer(
+                                                QueuedAudioFrame(frame, decodeSeekVersion),
+                                                50,
+                                                TimeUnit.MILLISECONDS,
+                                            )
+                                        },
+                                    )
                                 },
                             )
                         if (reachedEnd) {
@@ -743,4 +748,19 @@ internal inline fun playDecodedFrames(
         writeFrame(data)
     }
     return false
+}
+
+internal inline fun enqueueDecodedFrame(
+    isCurrent: () -> Boolean,
+    isPaused: () -> Boolean,
+    offer: () -> Boolean,
+    awaitResume: () -> Unit = { Thread.sleep(10) },
+) {
+    while (isCurrent()) {
+        if (isPaused()) {
+            awaitResume()
+        } else if (offer()) {
+            return
+        }
+    }
 }
