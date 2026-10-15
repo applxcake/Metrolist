@@ -109,7 +109,7 @@ tasks.register("patchLinuxLauncher") {
     group = "distribution"
     description = "Wraps the native launcher with a shell script that sets Wayland/cursor env vars."
     notCompatibleWithConfigurationCache("File operations are not cached.")
-    mustRunAfter("createReleaseDistributable", "packageReleaseAppImage")
+    mustRunAfter(tasks.matching { it.name == "createReleaseDistributable" || it.name == "packageReleaseAppImage" })
 
     val packageAppDir = file("${layout.buildDirectory.get()}/compose/binaries/main-release/app/Metrolist")
 
