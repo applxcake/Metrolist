@@ -95,20 +95,6 @@ jobs:
           $helper = Join-Path $output "metro-wv2-helper.exe"
           if (-not (Test-Path $helper -PathType Leaf)) { throw "Windows login helper was not produced at $helper" }
 
-      - name: Install pinned GStreamer runtime
-        shell: pwsh
-        run: |
-          $version = "1.26.5"
-          $installer = Join-Path $env:RUNNER_TEMP "gstreamer.msi"
-          Invoke-WebRequest "https://gstreamer.freedesktop.org/data/pkg/windows/$version/msvc/gstreamer-1.0-msvc-x86_64-$version.msi" -OutFile $installer
-          $actual = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-          $expected = "fd232941f1d59ef30735b2940eeda024451da8c2cac6b79a31d26da1c352f2e6"
-          if ($actual -ne $expected) { throw "GStreamer installer checksum mismatch: $actual" }
-          $process = Start-Process msiexec.exe -ArgumentList "/i", $installer, "/qn", "/norestart", "INSTALLDIR=C:\gstreamer" -Wait -PassThru
-          $successfulExitCodes = @(0, 1641, 3010)
-          if ($process.ExitCode -notin $successfulExitCodes) { throw "GStreamer installer failed with exit code $($process.ExitCode)" }
-          "GSTREAMER_ROOT_X86_64=C:\gstreamer\1.0\msvc_x86_64" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-
       - name: Build Windows portable package
         shell: bash
         env:
