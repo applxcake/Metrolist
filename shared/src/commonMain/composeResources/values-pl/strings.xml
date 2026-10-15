@@ -266,7 +266,7 @@
     <string name="credits_macos_developer">Programista wersji dla systemu macOS</string>
     <string name="credits_windows_developer">Programista wersji dla systemu Windows</string>
     <string name="credits_lyrics_ui_services">Interfejs i usługa tekstów utworów</string>
-    <string name="credits_android_designer">Projektant wersji na Androida</string>
+    <string name="credits_android_designer">Projektant interfejsu</string>
     <string name="credits_wearos_designer">Projektant wersji dla WearOS</string>
     <string name="open_website">Strona</string>
     <string name="open_github_profile">GitHub</string>
@@ -317,7 +317,7 @@
     <string name="settings_privacy_description">Historia odtwarzania, ograniczenie zrzutów ekranu</string>
     <string name="settings_storage_data">Pamięć i dane</string>
     <string name="settings_storage_description">Pamięć i zarządzanie pamięcią podręczną</string>
-    <string name="settings_backup_restore_description">Tworzenie i przywracanie kopii zapasowych, wgrywanie playlist</string>
+    <string name="settings_backup_restore_description">Zapisz swoją bibliotekę lub przenieś ją z innych aplikacji</string>
     <string name="settings_application_about">O aplikacji</string>
     <string name="settings_open_supported_links_title">Otwieranie obsługiwanych linków</string>
     <string name="settings_open_supported_links_description">Pozwól aplikacji otwierać obsługiwane linki</string>
@@ -2223,4 +2223,19 @@
     <string name="upload_empty_file">Wybrany plik jest pusty lub jego rozmiar jest niedostępny.</string>
     <string name="upload_too_large">Pliki przesyłane do YouTube Music muszą mieć rozmiar mniejszy niż 300 MB.</string>
     <string name="upload_http_error">Przesyłanie nie powiodło się (%1$d).</string>
+    <string name="downloads_empty">Brak aktywnych pobierań</string>
+    <string name="downloads_empty_hint">Utwory dostępne w trybie offline pojawią się tutaj podczas pobierania.</string>
+    <string name="edit_playlist_cover">Edytuj okładkę playlisty</string>
+    <string name="edit_playlist_cover_note">Aby zmienić okładkę playlisty, Twoje konto musi być połączone z numerem telefonu i zweryfikowane w YouTube Music</string>
+    <string name="choose_from_library">Wybierz z biblioteki</string>
+    <string name="remove_custom_image">Usuń niestandardową okładkę</string>
+    <string name="edit_playlist_cover_note_wait">Po wybraniu obrazu odczekaj chwilę, aż nowa okładka pojawi się na playliście</string>
+    <string name="playlist_cover_updated">Zaktualizowano okładkę playlisty</string>
+    <string name="playlist_cover_removed">Usunięto niestandardową okładkę</string>
+    <string name="playlist_cover_update_failed">Nie udało się zaktualizować okładki playlisty</string>
+    <string name="bottom_sheet_pane_title">Panel dolny</string>
+    <string name="foreign_import_title">Importuj z innej aplikacji</string>
+    <string name="lyrics_provider_lrcred_description">Baza tekstów utworów z podziałem na wersy oraz słowa, oferująca zarówno znaczniki czasowe, jak i automatyczną synchronizację.</string>
+    <string name="foreign_import_desc">Dodaj polubienia, playlisty i historię odtwarzania z kopii zapasowej InnerTune, OuterTune, ViMusic, RiMusic, Kreate lub SimpMusic. Aktualna biblioteka nie zostanie nadpisana.</string>
+    <string name="foreign_import_success">Zaimportowano %1$d utworów, %2$d polubień, %3$d playlist i %4$d odtworzeń</string>
 </resources>
