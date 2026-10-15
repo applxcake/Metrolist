@@ -932,8 +932,11 @@ class PlaylistMutationsTest {
     fun accountSwitchDuringOwnershipLookupAbortsRemoval() =
         withDatabase { database ->
             lateinit var innerTube: InnerTube
+            // Cancellation can stop MockEngine before it records the call, so count handled requests here.
+            val handledPaths = mutableListOf<String>()
             val engine =
                 MockEngine { request ->
+                    handledPaths += request.url.encodedPath
                     if (request.url.encodedPath.endsWith("/browse")) {
                         innerTube.cookie = "SAPISID=new-session"
                         respondJson("{}")
@@ -953,7 +956,7 @@ class PlaylistMutationsTest {
             }
 
             assertTrue(cancelled)
-            assertEquals(listOf("/youtubei/v1/browse"), engine.requestHistory.map { it.url.encodedPath })
+            assertEquals(listOf("/youtubei/v1/browse"), handledPaths)
             assertTrue(database.dao().findPlaylistEntity(playlist.id) != null)
         }
 
