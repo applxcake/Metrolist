@@ -2179,4 +2179,6 @@
     <string name="lyrics_share_auto_fit">Rétablir l\'ajustement automatique</string>
     <string name="cd_playback_position">Position du lecteur</string>
     <string name="scrobble_now_playing">Now Playing</string>
+    <string name="ai_provider_default">Valeur par défaut du fournisseur</string>
+    <string name="spotify_import_picker_description">Sélectionnez une liste de lecture pour l\'ajouter à une destination existante, ou plusieurs pour les créer séparément.</string>
 </resources>
