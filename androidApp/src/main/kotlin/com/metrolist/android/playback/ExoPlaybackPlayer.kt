@@ -2825,5 +2825,5 @@ internal fun prepareEnqueuedCurrent(
     queue: MusicQueue,
     request: (SongItem, Boolean) -> Unit,
 ) {
-    if (queue.selectFirstIfUnselected()) queue.currentSong()?.let { request(it, false) }
+    if (queue.selectFirstIfUnselected()) queue.currentSong()?.let { request(it, true) }
 }

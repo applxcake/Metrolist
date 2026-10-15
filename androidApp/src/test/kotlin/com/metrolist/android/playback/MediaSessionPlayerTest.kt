@@ -668,7 +668,7 @@ class MediaSessionPlayerTest {
     }
 
     @Test
-    fun `automotive shuffle keeps canonical order and selected occurrence while regular replacement preserves intent`() {
+    fun `media item replacement autoplays while preserving queue order and selected occurrence`() {
         listOf(false, true).forEach { wasPlaying ->
             val freshSongs = listOf(song("first"), song("second"), song("third"))
             val songs = freshSongs.associateBy(SongItem::id)
@@ -738,7 +738,7 @@ class MediaSessionPlayerTest {
             regularAdapter.setMediaItems(mutableListOf(mediaItem(freshSongs.first().id)), 0, 0L)
 
             assertEquals(1, regularBackend.setQueueCalls)
-            assertEquals(wasPlaying, regularBackend.lastSetQueueStartPlaying)
+            assertEquals(true, regularBackend.lastSetQueueStartPlaying)
             scope.cancel()
         }
     }
@@ -1339,7 +1339,30 @@ class MediaSessionPlayerTest {
     }
 
     @Test
-    fun `clear then add selects the real core queue item and preserves play intent`() {
+    fun `replacing the only paused queue item preserves the paused state`() {
+        val songs = listOf("paused", "replacement").associateWith(::song)
+        val backend = RecordingPlaybackPlayer(listOf(songs.getValue("paused")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                mediaItemResolver = { songs[it.mediaId] },
+                scope = scope,
+            )
+
+        adapter.replaceMediaItems(0, 1, listOf(mediaItem("replacement")))
+
+        assertEquals(listOf("replacement"), backend.songQueue.value.map(SongItem::id))
+        assertEquals(false, backend.lastSetQueueStartPlaying)
+        assertFalse(backend.wantsPlayback)
+        scope.cancel()
+    }
+
+    @Test
+    fun `clear then add selects the real core queue item and autoplays`() {
         val songs = listOf("old", "paused", "playing").associateWith(::song)
         val backend = RecordingPlaybackPlayer(listOf(songs.getValue("old")))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
@@ -1359,7 +1382,7 @@ class MediaSessionPlayerTest {
         assertEquals(0, backend.coreCurrentMediaItemIndex)
         assertEquals("paused", backend.coreCurrentSong?.id)
         assertEquals(QUEUE_SOURCE_ADDED_MANUALLY, backend.coreCurrentSong?.queueSourceTitle)
-        assertEquals(false, backend.lastSetQueueStartPlaying)
+        assertEquals(true, backend.lastSetQueueStartPlaying)
         assertEquals(true, backend.lastSetQueuePreparePlayback)
 
         adapter.play()
@@ -1375,7 +1398,7 @@ class MediaSessionPlayerTest {
     }
 
     @Test
-    fun `adding after dismissal replaces retained queue and prepares without autoplay`() {
+    fun `adding after dismissal replaces retained queue and autoplays`() {
         val songs = listOf("old", "added", "next").associateWith(::song)
         val backend = RecordingPlaybackPlayer(listOf(songs.getValue("old"), songs.getValue("added")))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
@@ -1397,7 +1420,7 @@ class MediaSessionPlayerTest {
             assertEquals(listOf("added", "next"), backend.songQueue.value.map(SongItem::id))
             assertEquals("added", backend.currentSong.value?.id)
             assertEquals(0, backend.coreCurrentMediaItemIndex)
-            assertEquals(false, backend.lastSetQueueStartPlaying)
+            assertEquals(true, backend.lastSetQueueStartPlaying)
             assertEquals(true, backend.lastSetQueuePreparePlayback)
             assertEquals(listOf(true), queueChanges)
         } finally {
@@ -1468,6 +1491,7 @@ class MediaSessionPlayerTest {
         backend.skipTo(1, 0)
         adapter.setMediaItems(mutableListOf(mediaItem(AutomotiveMediaIds.queueSong(1L, "b"))), 0, 0)
         assertEquals(listOf("a", "b"), backend.songQueue.value.map(SongItem::id))
+        assertEquals(1, backend.resumeCalls)
 
         adapter.addMediaItem(1, mediaItem("e"))
         adapter.addMediaItems(mutableListOf(mediaItem("c"), mediaItem("d")))
@@ -1486,7 +1510,7 @@ class MediaSessionPlayerTest {
         assertEquals(listOf("c", "d"), backend.songQueue.value.map(SongItem::id))
         assertEquals(1, backend.currentMediaItemIndex.value)
         assertEquals(1_200, backend.currentPosition.value)
-        assertEquals(false, backend.lastSetQueueStartPlaying)
+        assertEquals(true, backend.lastSetQueueStartPlaying)
         assertEquals(true, backend.lastSetQueuePreparePlayback)
 
         adapter.clearMediaItems()

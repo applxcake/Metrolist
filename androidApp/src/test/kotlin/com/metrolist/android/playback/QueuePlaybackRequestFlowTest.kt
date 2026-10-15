@@ -23,14 +23,14 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class QueuePlaybackRequestFlowTest {
     @Test
-    fun enqueuePreparesFirstSelectionWithoutAutoplayAndDoesNotInterruptExistingSelection() {
+    fun enqueueAutoplaysFirstSelectionAndDoesNotInterruptExistingSelection() {
         val queue = MusicQueue()
         val emitted = mutableListOf<QueuePlaybackRequest>()
         val song = request(1).song
         queue.addToQueue(listOf(song))
         prepareEnqueuedCurrent(queue) { selected, resume -> emitted += QueuePlaybackRequest(1, selected, 0L, resume) }
         assertEquals(song, emitted.single().song)
-        assertFalse(emitted.single().resumePlayback)
+        assertTrue(emitted.single().resumePlayback)
         queue.addToQueue(listOf(request(2).song))
         prepareEnqueuedCurrent(queue) { selected, resume -> emitted += QueuePlaybackRequest(2, selected, 0L, resume) }
         assertEquals(1, emitted.size)

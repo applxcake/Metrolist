@@ -137,6 +137,7 @@ import timber.log.Timber
 import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeoutException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import android.provider.Settings as AndroidSettings
@@ -145,6 +146,7 @@ import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
 import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
 
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
+private const val QUEUE_RESOLVE_RETRY_DELAY_MS = 350L
 
 internal suspend fun observeAndroidScrobbles(
     player: AndroidPlaybackPlayer,
@@ -1088,15 +1090,75 @@ class MusicService :
                     )
                 }
                 var hints = playbackSong.toAndroidContentHints(wantVideo = wantVideo)
+                var resolveBudget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
+                val resolveTimeoutMessage = getString(Res.string.playback_unable_to_play_queued_track)
+
+                suspend fun resolveWithinBudget(video: Boolean = wantVideo): PlaybackFetchResult =
+                    withQueuePlaybackResolveDeadline(resolveBudget.deadlineAtMs, SystemClock::elapsedRealtime) {
+                        fetchPlaybackResource(playbackSong, wantVideo = video)
+                    } ?: PlaybackFetchResult(
+                        errorReason = resolveTimeoutMessage,
+                        failure = TimeoutException(resolveTimeoutMessage),
+                    )
                 var result =
                     cachedAudio?.let { PlaybackFetchResult(resource = it) }
-                        ?: fetchPlaybackResource(playbackSong, wantVideo = wantVideo)
+                        ?: resolveWithinBudget()
+                while (
+                    result.resource == null &&
+                    result.failure != null &&
+                    resolveBudget.canStart(SystemClock.elapsedRealtime())
+                ) {
+                    if (!canCommitSelection()) return@withQueueLoading false
+                    val category = PlaybackFailureClassifier.fromThrowable(result.failure)
+                    val decision =
+                        PlaybackRecoveryPolicy.decide(
+                            category = category,
+                            budget = resolveBudget,
+                            nowMs = SystemClock.elapsedRealtime(),
+                        )
+                    resolveBudget = decision.budget
+                    if (decision.action == PlaybackRecoveryAction.NONE) break
+
+                    delay(QUEUE_RESOLVE_RETRY_DELAY_MS.milliseconds)
+                    if (!canCommitSelection()) return@withQueueLoading false
+                    result =
+                        if (decision.action == PlaybackRecoveryAction.RETRY_SAME_URL ||
+                            decision.action == PlaybackRecoveryAction.REBUILD_RENDERER
+                        ) {
+                            resolveWithinBudget()
+                        } else {
+                            val recovery =
+                                withQueuePlaybackResolveDeadline(resolveBudget.deadlineAtMs, SystemClock::elapsedRealtime) {
+                                    recoverPlaybackResource(
+                                        streamResolver = streamResolver,
+                                        retryNetworkResource = false,
+                                        now = Clock.System.now(),
+                                        action = decision.action,
+                                        currentResource = null,
+                                        videoId = playbackSong.id,
+                                        hints = hints,
+                                        sourceSong = playbackSong,
+                                        budget = resolveBudget,
+                                    )
+                                } ?: RecoveryResourceResult(
+                                    resource = null,
+                                    budget = resolveBudget.consumeRequest(),
+                                    failure = TimeoutException(resolveTimeoutMessage),
+                                )
+                            resolveBudget = recovery.budget
+                            PlaybackFetchResult(
+                                resource = recovery.resource,
+                                failure = recovery.failure,
+                                errorReason = recovery.failure?.message ?: resolveTimeoutMessage,
+                            )
+                        }
+                }
                 if (result.resource == null) {
                     fallbackToOriginalAudioSelection(sourceSong, playbackSong, targetPosition)?.let { fallback ->
                         playbackSong = fallback.song
                         playbackPosition = fallback.positionMs
                         hints = playbackSong.toAndroidContentHints(wantVideo = false)
-                        result = fetchPlaybackResource(playbackSong, wantVideo = false)
+                        result = resolveWithinBudget(video = false)
                     }
                 }
                 errorReason = result.errorReason
@@ -1122,6 +1184,7 @@ class MusicService :
                             positionMs = playbackPosition,
                             resumePlayback = request.resumePlayback,
                             shouldCommit = ::canCommitSelection,
+                            playWhenReadyProvider = { player.wantsPlayback },
                             onPrepareFailure = { prepareFailure = it },
                             replaceCurrentQueueItem = playbackSong.id != request.song.id,
                         )
@@ -1136,7 +1199,7 @@ class MusicService :
                         playbackSong = fallback.song
                         playbackPosition = fallback.positionMs
                         hints = playbackSong.toAndroidContentHints(wantVideo = false)
-                        val originalAudio = fetchPlaybackResource(playbackSong, wantVideo = false)
+                        val originalAudio = resolveWithinBudget(video = false)
                         errorReason = originalAudio.errorReason
                         playbackFailure = originalAudio.failure ?: currentFailure
                         resource = originalAudio.resource ?: break

@@ -923,6 +923,7 @@ class MediaSessionPlayer(
         }
         if (selectedIndex != queueState.currentIndex) return false
         if (musicPlayer.currentPosition.value != positionMs) seekTo(positionMs)
+        musicPlayer.resume()
         return true
     }
 
@@ -973,8 +974,9 @@ class MediaSessionPlayer(
             if (musicPlayer.queueState.value != stateBeforeReorder) onQueueChanged(false)
             if (musicPlayer.currentMediaItemIndex.value != appliedStartIndex) {
                 musicPlayer.skipToQueueItem(appliedStartIndex, startPositionMs)
-            } else if (musicPlayer.currentPosition.value != startPositionMs) {
-                seekTo(startPositionMs)
+            } else {
+                if (musicPlayer.currentPosition.value != startPositionMs) seekTo(startPositionMs)
+                musicPlayer.resume()
             }
             return
         }
@@ -983,7 +985,7 @@ class MediaSessionPlayer(
             musicPlayer.setQueue(
                 songs = playableSongs,
                 startIndex = appliedStartIndex,
-                startPlaying = automotiveSelection != null || musicPlayer.wantsPlayback,
+                startPlaying = true,
                 startPositionMs = startPositionMs,
                 preparePlayback = true,
             )
@@ -1026,7 +1028,7 @@ class MediaSessionPlayer(
     private fun insertResolvedMediaItems(
         index: Int,
         songs: List<SongItem>,
-        startPlaying: Boolean = musicPlayer.wantsPlayback,
+        startPlaying: Boolean = true,
     ): Boolean {
         if (musicPlayer.currentSong.value != null && musicPlayer.songQueue.value.isNotEmpty()) {
             musicPlayer.insertQueueItems(index, songs)
