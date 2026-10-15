@@ -257,13 +257,13 @@
     <string name="credits_macos_developer">Développeur·euse macOS</string>
     <string name="credits_windows_developer">Développeur·euse Windows</string>
     <string name="credits_lyrics_ui_services">Interface et services d\u0027affichage des paroles</string>
-    <string name="credits_android_designer">Designer·euse Android</string>
+    <string name="credits_android_designer">Designer·euse d\'interface</string>
     <string name="credits_wearos_designer">Designer·euse WearOS</string>
     <string name="open_website">Ouvrir le site web</string>
     <string name="open_github_profile">Ouvrir le profil GitHub</string>
     <string name="sponsor_developer">Soutenir</string>
     <string name="credits_license_name">Licence</string>
-    <string name="credits_license_desc">Metrolist est distribué sous la licence GPL-3.0</string>
+    <string name="credits_license_desc">Metrolist est distribué sous GPL-3.0</string>
     <string name="yeah">Ouais!</string>
     <string name="credits_collaborators_section">Contributeur·rice·s</string>
     <string name="devmode_already_active" translatable="true">Mode développement déjà actif</string>
@@ -308,7 +308,7 @@
     <string name="settings_privacy_description">Historique et restrictions</string>
     <string name="settings_storage_data">Stockage et données</string>
     <string name="settings_storage_description">Gestion du stockage et du cache</string>
-    <string name="settings_backup_restore_description">Sauvegarde et restauration, importation de playlists</string>
+    <string name="settings_backup_restore_description">Sauvegardez votre bibliothèque ou importez-la dans d\'autres applications</string>
     <string name="settings_application_about">Application et informations</string>
     <string name="settings_open_supported_links_title">Ouvrir les liens compatibles</string>
     <string name="settings_open_supported_links_description">Permet à l\u0027application d\u0027ouvrir les liens compatibles</string>
@@ -2165,4 +2165,15 @@
     <string name="upload_empty_file">Le fichier sélectionné est vide ou sa taille est indisponible.</string>
     <string name="upload_too_large">Les fichiers téléversés sur YouTube Music doivent faire moins de 300 Mo.</string>
     <string name="upload_http_error">Échec du téléversement (%1$d).</string>
+    <string name="downloads_empty">Aucun téléchargement en cours</string>
+    <string name="downloads_empty_hint">Les pistes sauvegardées pour l\'écoute hors-ligne apparaîtront ici lorsqu\'elles sont en cours de téléchargement.</string>
+    <string name="edit_playlist_cover">Modifier la pochette de la playlist</string>
+    <string name="edit_playlist_cover_note">Votre compte doit être associé à un numéro de téléphone et validé sur YouTube Music pour modifier la pochette de la playlist</string>
+    <string name="edit_playlist_cover_note_wait">Après avoir sélectionné une image, veuillez patienter quelques instants pour qu\'elle s\'affiche dans votre playlist</string>
+    <string name="choose_from_library">Sélectionner dans la bibliothèque</string>
+    <string name="remove_custom_image">Supprimer la pochette personnalisée</string>
+    <string name="playlist_cover_updated">Pochette de la liste de lecture mise à jour</string>
+    <string name="playlist_cover_removed">Pochette personnalisée supprimée</string>
+    <string name="playlist_cover_update_failed">Impossible de mettre à jour la pochette de la liste de lecture</string>
+    <string name="bottom_sheet_pane_title">Panneau inférieur</string>
 </resources>
