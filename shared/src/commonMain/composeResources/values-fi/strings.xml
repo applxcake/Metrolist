@@ -574,7 +574,7 @@
     <string name="listen_together_guest_queue">Lisää huoneen jonoon</string>
     <string name="listen_together_guest_solo">Poistu ja kuuntele yksin</string>
     <string name="listen_together_waiting_for_approval">Odotetaan huoneen ylläpitäjän hyväksyntää…</string>
-    <string name="listen_together_host">Ylläpitäjä</string>
+    <string name="listen_together_host">Luo</string>
     <string name="player_type">Soittimen tyyli</string>
     <string name="player_type_modern">Moderni</string>
     <string name="player_type_vintage">Vintage</string>
