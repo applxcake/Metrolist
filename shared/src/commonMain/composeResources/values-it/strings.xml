@@ -414,7 +414,7 @@
     <string name="lyrics_text_position_center">Centro</string>
     <string name="lyrics_text_position_right">Destra</string>
     <string name="lyrics_respect_agent_positioning">Rispetta il posizionamento degli agenti</string>
-    <string name="lyrics_respect_agent_positioning_desc">Allinea i testi in base al ruolo dell'agente (es. voce di sottofondo)</string>
+    <string name="lyrics_respect_agent_positioning_desc">Allinea i testi in base al ruolo dell\u0027agente (es. voce di sottofondo)</string>
     <string name="lyrics_alignment">Allineamento testi</string>
     <string name="lyrics_behavior">Comportamento testi</string>
     <string name="lyrics_hide_status_bar_fullscreen">Nacondi i controlli in modalità schermo intero</string>
@@ -424,7 +424,7 @@
     <string name="lyrics_auto_scroll">Scorrimento automatico testo</string>
     <string name="lyrics_auto_scroll_desc">Fai scorrere i testi automaticamente durante la riproduzione</string>
     <string name="lyrics_show_on_player">Mostra i testi nel lettore</string>
-    <string name="lyrics_show_on_player_desc">Mostra la linea di testo attuale sulla copertina dell'album</string>
+    <string name="lyrics_show_on_player_desc">Mostra la linea di testo attuale sulla copertina dell\u0027album</string>
     <string name="lyrics_display">Visualizzazione</string>
     <string name="privacy_settings_title">Privacy</string>
     <string name="history_duration_desc">Tempo di riproduzione minimo prima di salvare nella cronologia</string>
@@ -456,7 +456,7 @@
     <string name="my_top_100">La mia top 100</string>
     <string name="uploaded_playlist_name">Caricato</string>
     <string name="prompt_continue_playback">Chiedi prima di proseguire con la riproduzione</string>
-    <string name="prompt_continue_playback_desc">All'apertura dell'app, ripristina la coda precedente e chiedi conferma prima di continuare con la riproduzione</string>
+    <string name="prompt_continue_playback_desc">All\u0027apertura dell\u0027app, ripristina la coda precedente e chiedi conferma prima di continuare con la riproduzione</string>
     <string name="continue_playback_title">Continuare riproduzione?</string>
     <string name="continue_playback_message">Continuare a riprodurre \"%1$s\"?</string>
     <string name="yes">Sì</string>
@@ -2100,8 +2100,8 @@
     <string name="download_paused">In pausa</string>
     <string name="ui_enhancements">Miglioramenti interfaccia</string>
     <string name="ui_enhancements_description">Copertine più arrotondate, forme espressive per gli artisti e indicatori di riproduzione al posto dei pulsanti di avvio</string>
-    <string name="updates_installing_title">Installazione dell'aggiornamento</string>
-    <string name="updates_installing_description">Scaricamento e installazione dell'aggiornamento</string>
+    <string name="updates_installing_title">Installazione dell\u0027aggiornamento</string>
+    <string name="updates_installing_description">Scaricamento e installazione dell\u0027aggiornamento</string>
     <string name="ai_provider_group_gateways">Gateway</string>
     <string name="ai_provider_group_direct">Provider diretti</string>
     <string name="ai_provider_group_custom">Endpoint personalizzati</string>
@@ -2122,12 +2122,12 @@
     <string name="openrouter_sign_in_description">Accedi dal tuo browser, o inserisci una chiave API qui sotto</string>
     <string name="ai_test_connection">Test di connessione</string>
     <string name="ai_test_connection_running">Testi di connessione…</string>
-    <string name="ai_test_connection_description">Invia una richiesta di testo d'esempio usando le impostazioni attuali</string>
+    <string name="ai_test_connection_description">Invia una richiesta di testo d\u0027esempio usando le impostazioni attuali</string>
     <string name="ai_test_connection_success">Connessione avvenuta con successo.</string>
     <string name="ai_test_connection_failed">Connessione fallita. Controlla le tue credenziali e i modelli.</string>
     <string name="ai_test_missing_credentials">Inserisci le credenziali prima del test.</string>
     <string name="ai_test_detection_result">Rilevamento: traduzione necessaria = %1$s</string>
-    <string name="ai_test_translation_result">Traduzione d'esempio: %1$s</string>
+    <string name="ai_test_translation_result">Traduzione d\u0027esempio: %1$s</string>
     <string name="openrouter_signed_in_description">Accesso effettuato. La tua chiave API verrà ignorata finchè la sessione è attiva.</string>
     <string name="lyrics_translation_unavailable">La traduzione dei testi non è disponibile</string>
     <string name="export_as_format">Esporta come \"%1$s\"</string>
@@ -2142,8 +2142,8 @@
     <string name="play_on_app">Riproduci su Metrolist</string>
     <string name="re_listen">Riascolta</string>
     <string name="stands_with_palestine">Questo progetto supporta la Palestina 🇵🇸</string>
-    <string name="mini_player_subscribe_artist">Iscriviti all'artista</string>
-    <string name="mini_player_unsubscribe_artist">Disiscriviti dall'artista</string>
+    <string name="mini_player_subscribe_artist">Iscriviti all\u0027artista</string>
+    <string name="mini_player_unsubscribe_artist">Disiscriviti dall\u0027artista</string>
     <string name="subscribed_to_artist">Iscrizione a %1$s effettuata</string>
     <string name="grid_cell_size">Dimensione delle celle della griglia</string>
     <string name="small">Piccolo</string>
