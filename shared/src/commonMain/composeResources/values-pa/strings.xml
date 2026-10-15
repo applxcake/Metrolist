@@ -176,13 +176,13 @@
     <string name="animated_cover_resolution_high">ਉੱਚ (1080p)</string>
     <string name="animated_cover_resolution_original">ਮੂਲ</string>
     <string name="apple_music_artist_images_title">ਐਪਲ ਸੰਗੀਤ ਕਲਾਕਾਰ ਚਿੱਤਰ</string>
-    <string name="apple_music_artist_images_description">ਕਲਾਕਾਰ ਪੰਨਿਆਂ \'ਤੇ ਉੱਚ-ਰੈਜ਼ੋਲੂਸ਼ਨ ਐਪਲ ਸੰਗੀਤ ਪ੍ਰੋਫਾਈਲ ਚਿੱਤਰਾਂ ਦੀ ਵਰਤੋਂ ਕਰੋ।</string>
+    <string name="apple_music_artist_images_description">ਕਲਾਕਾਰ ਪੰਨਿਆਂ 'ਤੇ ਉੱਚ-ਰੈਜ਼ੋਲੂਸ਼ਨ ਐਪਲ ਸੰਗੀਤ ਪ੍ਰੋਫਾਈਲ ਚਿੱਤਰਾਂ ਦੀ ਵਰਤੋਂ ਕਰੋ।</string>
     <string name="apple_music_artist_videos_title">ਐਪਲ ਸੰਗੀਤ ਕਲਾਕਾਰ ਪ੍ਰੋਫਾਈਲ ਵੀਡੀਓ</string>
-    <string name="apple_music_artist_videos_description">ਉਪਲਬਧ ਹੋਣ \'ਤੇ ਕਲਾਕਾਰ ਪੰਨਿਆਂ \'ਤੇ ਐਨੀਮੇਟਡ ਐਪਲ ਸੰਗੀਤ ਪ੍ਰੋਫਾਈਲ ਵੀਡੀਓ ਚਲਾਓ।</string>
+    <string name="apple_music_artist_videos_description">ਉਪਲਬਧ ਹੋਣ 'ਤੇ ਕਲਾਕਾਰ ਪੰਨਿਆਂ 'ਤੇ ਐਨੀਮੇਟਡ ਐਪਲ ਸੰਗੀਤ ਪ੍ਰੋਫਾਈਲ ਵੀਡੀਓ ਚਲਾਓ।</string>
     <string name="apple_music_artist_video_quality_title">ਕਲਾਕਾਰ ਪ੍ਰੋਫਾਈਲ ਵੀਡੀਓ ਗੁਣਵੱਤਾ</string>
     <string name="apple_music_artist_video_quality_description">ਐਨੀਮੇਟਡ ਕਲਾਕਾਰ ਪ੍ਰੋਫਾਈਲ ਵੀਡੀਓਜ਼ ਲਈ ਅਧਿਕਤਮ ਰੈਜ਼ੋਲਿਊਸ਼ਨ ਚੁਣੋ।</string>
     <string name="youtube_canvas_quality">YouTube ਕੈਨਵਸ ਗੁਣਵੱਤਾ</string>
-    <string name="youtube_canvas_quality_desc">ਕੈਨਵਸ ਬੈਕਗ੍ਰਾਊਂਡ ਦੇ ਤੌਰ \'ਤੇ ਦਿਖਾਏ ਗਏ YouTube ਸੰਗੀਤ ਵੀਡੀਓਜ਼ ਲਈ ਵਰਤਿਆ ਗਿਆ ਰੈਜ਼ੋਲਿਊਸ਼ਨ।</string>
+    <string name="youtube_canvas_quality_desc">ਕੈਨਵਸ ਬੈਕਗ੍ਰਾਊਂਡ ਦੇ ਤੌਰ 'ਤੇ ਦਿਖਾਏ ਗਏ YouTube ਸੰਗੀਤ ਵੀਡੀਓਜ਼ ਲਈ ਵਰਤਿਆ ਗਿਆ ਰੈਜ਼ੋਲਿਊਸ਼ਨ।</string>
     <string name="youtube_canvas_mode">YouTube ਕੈਨਵਸ ਪਲੇਬੈਕ</string>
     <string name="youtube_video_canvas">YouTube ਵੀਡੀਓ ਕੈਨਵਸ</string>
     <string name="play_music_videos">ਸੰਗੀਤ ਵੀਡੀਓ ਚਲਾਓ</string>

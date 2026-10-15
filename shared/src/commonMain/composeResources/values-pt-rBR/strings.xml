@@ -438,7 +438,7 @@
     <string name="blocked_artists">Artistas bloqueados</string>
     <string name="blocked_artists_desc">Artistas bloqueados das filas, recomendações e estatísticas</string>
     <string name="blocked_songs_empty">Nenhuma música marcada como Não Gostei</string>
-    <string name="blocked_songs_empty_desc">Marca uma música como \'Não Gostei\' no menu do player para mantê-la fora da reprodução e recomendações</string>
+    <string name="blocked_songs_empty_desc">Marca uma música como 'Não Gostei' no menu do player para mantê-la fora da reprodução e recomendações</string>
     <string name="blocked_artists_empty">Não há artistas bloqueados</string>
     <string name="blocked_artists_empty_desc">Bloqueie um artista do menu do reprodutor para não os incluir na reprodução e recomendações</string>
     <plurals name="blocked_artists_count">
@@ -729,7 +729,7 @@
     <string name="device_connect_discovered">Descoberto</string>
     <string name="device_has_no_microphone">Este dispositivo não possui um microfone.</string>
     <string name="discord_unknown_album">Álbum desconhecido</string>
-    <string name="disliked_song">Marcado como \'Não gostei\'</string>
+    <string name="disliked_song">Marcado como 'Não gostei'</string>
     <string name="dislike_song">Não gostei</string>
     <string name="done">Pronto</string>
     <string name="download_not_found">Download não encontrado</string>
@@ -875,10 +875,10 @@
     <string name="refreshing">Atualizando</string>
     <string name="remove">Excluir</string>
     <string name="remove_all">Remover tudo</string>
-    <string name="removed_dislike">\'Não gostei\' removido</string>
+    <string name="removed_dislike">'Não gostei' removido</string>
     <string name="removed_download">Download removido</string>
     <string name="removed_from_library">Removido da biblioteca</string>
-    <string name="remove_dislike">Remover \'Não gostei\'</string>
+    <string name="remove_dislike">Remover 'Não gostei'</string>
     <string name="remove_from_device">Removido do dispositivo</string>
     <string name="remove_from_favorites">Remover das Curtidas</string>
     <string name="remove_from_recent_question">Remover da aba recentes?</string>
