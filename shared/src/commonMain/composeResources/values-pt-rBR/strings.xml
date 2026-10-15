@@ -886,10 +886,10 @@
     <string name="refreshing">Atualizando</string>
     <string name="remove">Excluir</string>
     <string name="remove_all">Remover tudo</string>
-    <string name="removed_dislike">\u0027Não gostei\u0027 removido</string>
+    <string name="removed_dislike">\'Não gostei\' removido</string>
     <string name="removed_download">Download removido</string>
     <string name="removed_from_library">Removido da biblioteca</string>
-    <string name="remove_dislike">Remover \u0027Não gostei\u0027</string>
+    <string name="remove_dislike">Remover \'Não gostei\'</string>
     <string name="remove_from_device">Removido do dispositivo</string>
     <string name="remove_from_favorites">Remover das Curtidas</string>
     <string name="remove_from_recent_question">Remover da aba recentes?</string>
