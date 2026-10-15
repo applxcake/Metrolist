@@ -2212,4 +2212,26 @@
     </plurals>
     <string name="database_newer_version">Tu biblioteca fue creada por una versión más reciente de Metrolist (base de datos %1$d; esta aplicación soporta %2$d). Instala la aplicación más reciente para abrirla. Tu biblioteca no ha sido modificada.</string>
     <string name="device_connect_pair_hint">Para emparejar un nuevo dispositivo, abre Integraciones en Configuración.</string>
+    <string name="varispeed">Activar velocidad variable</string>
+    <string name="varispeed_description">Vincular el tono a la velocidad de reproducción, resultando en efectos de aceleración y desaceleración estilo de cinta.</string>
+    <string name="audio_track_playback_params">Usar procesamiento de audio de hardware</string>
+    <string name="audio_track_playback_params_description">Usa el AudioTrack de Android para cambios de velocidad/tono en lugar del procesamiento de software. Más confiable para valores extremos de tono.</string>
+    <string name="no_other_devices_nearby">No hay otros dispositivos cercanos</string>
+    <string name="playlist_order_original">Orden de lista</string>
+    <string name="tap_to_recognize">Toca para reconocer</string>
+    <string name="processing">Procesando…</string>
+    <string name="no_match_found">No se encontró ninguna coincidencia</string>
+    <string name="recognition_error">Error de reconocimiento</string>
+    <string name="try_again">Intenta de nuevo</string>
+    <string name="play_on_app">Reproducir en Metrolist</string>
+    <string name="re_listen">Escuchar de nuevo</string>
+    <string name="stands_with_palestine">Este proyecto está con Palestina 🇵🇸</string>
+    <string name="recognition_match_found">Coincidencia encontrada</string>
+    <string name="recognition_listening_hint">Mantén tu teléfono cerca de la música</string>
+    <string name="no_recognized_songs_hint">Las canciones que identifiques aparecerán aquí.</string>
+    <string name="recognition_history_earlier">Antes</string>
+    <string name="recognition_no_match_message">No pudimos identificar esta canción.</string>
+    <string name="recognition_tip_move_closer">Acércate más a la música</string>
+    <string name="recognition_tip_reduce_noise">Reduce el ruido de fondo</string>
+    <string name="recognition_tip_clearer_part">Prueba una parte más fuerte o más clara</string>
 </resources>
