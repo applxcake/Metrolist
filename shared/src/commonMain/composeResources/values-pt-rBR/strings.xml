@@ -446,7 +446,7 @@
     <string name="blocked_artists">Artistas bloqueados</string>
     <string name="blocked_artists_desc">Artistas bloqueados das filas, recomendações e estatísticas</string>
     <string name="blocked_songs_empty">Nenhuma música marcada como Não Gostei</string>
-    <string name="blocked_songs_empty_desc">Marque uma música como Não Gostei para o manter fora da reprodução e recomendações</string>
+    <string name="blocked_songs_empty_desc">Marca uma música como \'Não Gostei\' no menu do player para mantê-la fora da reprodução e recomendações</string>
     <string name="blocked_artists_empty">Não há artistas bloqueados</string>
     <string name="blocked_artists_empty_desc">Bloqueie um artista do menu do reprodutor para não os incluir na reprodução e recomendações</string>
     <plurals name="blocked_artists_count">
@@ -773,7 +773,7 @@
     <string name="history_deleting_message">Por favor, aguarde enquanto a entrada do histórico é removida.</string>
     <string name="history_deleting_title">Excluindo item do histórico</string>
     <string name="history_empty">Nenhum histórico de reprodução</string>
-    <string name="history_just_now">agora a pouco</string>
+    <string name="history_just_now">há pouco</string>
     <string name="history_no_search_results">Nenhum histórico corresponde à sua busca</string>
     <string name="history_refresh">Atualizar histórico</string>
     <string name="history_remote_delete_unavailable">A exclusão remota está indisponível até que este item tenha sido sincronizado do YouTube enquanto você estiver logado.</string>
@@ -867,7 +867,7 @@
     <string name="podcast">Podcast</string>
     <string name="profile">Perfil</string>
     <string name="profiles">Perfis</string>
-    <string name="queued_song">Foi adicionado o %1$s</string>
+    <string name="queued_song">%1$s foi adicionada à fila</string>
     <string name="queue_source_added_manually">Adicionado manualmente</string>
     <string name="queue_source_added_to_mix">Adicionado ao mix</string>
     <string name="queue_source_started_from">Começou de %1$s</string>
@@ -918,7 +918,7 @@
     <string name="unselect">Deselecionar</string>
     <string name="queue_selected">Selecionado</string>
     <string name="select_track_by_artist">Selecionar %1$s por %2$s</string>
-    <string name="settings_storage_used">%1$s usados</string>
+    <string name="settings_storage_used">%1$s utilizados</string>
     <string name="share_album">Compartilhar o álbum</string>
     <string name="share_artist">Compartilhar o artista</string>
     <string name="share_playlist">Compartilhar a playlist</string>
