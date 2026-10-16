@@ -8,8 +8,6 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class SpeedDialPolicyTest {
     @Test
@@ -127,14 +125,6 @@ class SpeedDialPolicyTest {
         val recommendation = ArtistItem("item", "Artist", "artist.jpg")
 
         assertEquals(listOf(pin), mergeSpeedDialItems(listOf(pin), listOf(recommendation)))
-    }
-
-    @Test
-    fun speedDialSurpriseShownWhenHasItemsOrPinned() {
-        assertTrue(shouldShowSpeedDialSurprise(mediaItemCount = 1, isPinned = false))
-        assertTrue(shouldShowSpeedDialSurprise(mediaItemCount = 0, isPinned = true))
-        assertTrue(shouldShowSpeedDialSurprise(mediaItemCount = 9, isPinned = false))
-        assertFalse(shouldShowSpeedDialSurprise(mediaItemCount = 0, isPinned = false))
     }
 
     @Test

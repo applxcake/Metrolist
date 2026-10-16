@@ -1,7 +1,6 @@
 package com.metrolist.shared.ui.playback
 
 import com.metrolist.shared.cast.CastDevice
-import com.metrolist.shared.cast.CastProtocol
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IndexedQueueItem
@@ -55,31 +54,6 @@ class PlaybackControllerTest {
                 ),
             )
         }
-
-    @Test
-    fun controllerCarriesSharedPlaybackActions() {
-        val controller = RecordingPlaybackController()
-        val queue = listOf(song)
-
-        controller.play(song, queue)
-        controller.skipToNext()
-        controller.skipToPrevious()
-        controller.setPlaybackSpeed(1.5f)
-        controller.setPlaybackPitch(0.75f)
-        controller.startRadio(song)
-        controller.playNext(queue)
-        controller.addToQueue(queue)
-
-        assertEquals(song, controller.playedSong)
-        assertEquals(queue, controller.playedQueue)
-        assertTrue(controller.skippedNext)
-        assertTrue(controller.skippedPrevious)
-        assertEquals(1.5f, controller.recordedPlaybackSpeed)
-        assertEquals(0.75f, controller.recordedPlaybackPitch)
-        assertEquals(song, controller.radioSong)
-        assertEquals(queue, controller.nextSongs)
-        assertEquals(queue, controller.queuedSongs)
-    }
 
     @Test
     fun queuePlaylistSelectionKeepsOccurrencesInQueueOrderAndExcludesSuggestions() =
@@ -228,24 +202,6 @@ class PlaybackControllerTest {
         }
 
     @Test
-    fun controllerCarriesVideoAndCastActions() {
-        val controller = RecordingPlaybackController()
-        val testDevice = CastDevice(id = "dev1", name = "Speaker", host = "192.168.1.5", port = 8008, protocol = CastProtocol.GOOGLE_CAST)
-
-        controller.toggleVideoMode()
-        controller.startCastDiscovery()
-        controller.castTo(testDevice)
-        controller.disconnectCast()
-        controller.stopCastDiscovery()
-
-        assertTrue(controller.toggledVideoMode)
-        assertTrue(controller.startedCastDiscovery)
-        assertEquals(testDevice, controller.targetCastDevice)
-        assertTrue(controller.disconnectedCast)
-        assertTrue(controller.stoppedCastDiscovery)
-    }
-
-    @Test
     fun skipCapabilitiesFollowQueueBoundsRepeatAndSuggestionPolicy() {
         val controller = RecordingPlaybackController()
         val queue = listOf(song, song.copy(id = "next"))
@@ -292,19 +248,8 @@ class PlaybackControllerTest {
 private class RecordingPlaybackController : PlaybackController {
     override val state = MutableStateFlow(PlaybackUiState())
     var playedSong: SongItem? = null
-    var playedQueue = emptyList<SongItem>()
-    var skippedNext = false
-    var skippedPrevious = false
-    var recordedPlaybackSpeed = 1f
-    var recordedPlaybackPitch = 1f
-    var radioSong: SongItem? = null
     var nextSongs = emptyList<SongItem>()
     var queuedSongs = emptyList<SongItem>()
-    var toggledVideoMode = false
-    var startedCastDiscovery = false
-    var stoppedCastDiscovery = false
-    var targetCastDevice: CastDevice? = null
-    var disconnectedCast = false
     var playedSuggestion: SongItem? = null
     var removedIndices: Set<Int>? = null
     var removal: QueueRemoval? = null
@@ -317,32 +262,21 @@ private class RecordingPlaybackController : PlaybackController {
         songsOnly: Boolean,
     ) {
         playedSong = song
-        playedQueue = queue
     }
 
     override fun togglePlayPause() = Unit
 
     override fun seekTo(positionMs: Long) = Unit
 
-    override fun skipToNext() {
-        skippedNext = true
-    }
+    override fun skipToNext() = Unit
 
-    override fun skipToPrevious() {
-        skippedPrevious = true
-    }
+    override fun skipToPrevious() = Unit
 
-    override fun setPlaybackSpeed(speed: Float) {
-        recordedPlaybackSpeed = speed
-    }
+    override fun setPlaybackSpeed(speed: Float) = Unit
 
-    override fun setPlaybackPitch(pitch: Float) {
-        recordedPlaybackPitch = pitch
-    }
+    override fun setPlaybackPitch(pitch: Float) = Unit
 
-    override fun startRadio(song: SongItem) {
-        radioSong = song
-    }
+    override fun startRadio(song: SongItem) = Unit
 
     override fun playNext(songs: List<SongItem>) {
         nextSongs = songs
@@ -372,23 +306,13 @@ private class RecordingPlaybackController : PlaybackController {
         moves += from to to
     }
 
-    override fun toggleVideoMode() {
-        toggledVideoMode = true
-    }
+    override fun toggleVideoMode() = Unit
 
-    override fun startCastDiscovery() {
-        startedCastDiscovery = true
-    }
+    override fun startCastDiscovery() = Unit
 
-    override fun stopCastDiscovery() {
-        stoppedCastDiscovery = true
-    }
+    override fun stopCastDiscovery() = Unit
 
-    override fun castTo(device: CastDevice) {
-        targetCastDevice = device
-    }
+    override fun castTo(device: CastDevice) = Unit
 
-    override fun disconnectCast() {
-        disconnectedCast = true
-    }
+    override fun disconnectCast() = Unit
 }

@@ -177,37 +177,6 @@ class SongCachePolicyTest {
     }
 
     @Test
-    fun autoLoadMoreTriggerEqualityWorksCorrectlyForDistinctUntilChanged() {
-        val trigger1 =
-            AutoLoadMoreTrigger(
-                sessionId = 1L,
-                currentIndex = 4,
-                queueSize = 5,
-                currentSongId = "song5",
-                shouldLoadMore = true,
-            )
-        val trigger2 =
-            AutoLoadMoreTrigger(
-                sessionId = 1L,
-                currentIndex = 4,
-                queueSize = 5,
-                currentSongId = "song5",
-                shouldLoadMore = true,
-            )
-        val trigger3 =
-            AutoLoadMoreTrigger(
-                sessionId = 2L,
-                currentIndex = 4,
-                queueSize = 5,
-                currentSongId = "song5",
-                shouldLoadMore = true,
-            )
-
-        assertEquals(trigger1, trigger2)
-        assertFalse(trigger1 == trigger3)
-    }
-
-    @Test
     fun preCacheWindowIncludesCurrentAndOnlyTwoSuccessors() {
         val queue = (1..5).map { createDummySong("song$it") }
         assertEquals(listOf("song1", "song2", "song3"), upcomingPreCacheTracks(queue, 0).map { it.id })

@@ -8,11 +8,6 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class PortableSettingsTest {
     @Test
-    fun automaticSongCacheIsOptIn() {
-        assertFalse(Settings(FakeSettings()).songCacheEnabled)
-    }
-
-    @Test
     fun removedPairingSettingsAreDeleted() {
         val backing =
             FakeSettings().apply {

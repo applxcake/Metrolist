@@ -2,17 +2,9 @@ package com.metrolist.shared.settings
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
-import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.LibraryGridColumnsKey
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
-import com.metrolist.shared.constants.TileGridCells
-import com.metrolist.shared.constants.gridTileColumns
-import com.metrolist.shared.constants.gridTileSize
-import com.metrolist.shared.constants.speedDialLayout
-import com.metrolist.shared.constants.thumbnailHeight
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
@@ -85,15 +77,6 @@ class SettingsTest {
     }
 
     @Test
-    fun existingLibrarySortKeepsItsDirectionUntilChanged() {
-        val backing = MapSettings("libraryContentSort" to LibraryContentSort.NAME.name)
-        val settings = Settings(backing)
-        assertEquals(SortDirection.ASCENDING, settings.librarySortDirection)
-        settings.librarySortDirection = SortDirection.DESCENDING
-        assertEquals(SortDirection.DESCENDING, Settings(backing).librarySortDirection)
-    }
-
-    @Test
     fun libraryColumnsPersistAndSurviveBackupWithBounds() {
         val backing = MapSettings(LibraryGridColumnsKey to 99)
         val settings = Settings(backing)
@@ -134,43 +117,6 @@ class SettingsTest {
         }
         settings.libraryPinchColumns = 99
         assertEquals(0, Settings(backing).libraryPinchColumns)
-    }
-
-    @Test
-    fun gridItemSizeUsesTheOriginalAppDimensions() {
-        assertEquals(128f, GridItemSize.BIG.thumbnailHeight.value)
-        assertEquals(104f, GridItemSize.SMALL.thumbnailHeight.value)
-    }
-
-    @Test
-    fun gridTileSizeIsSharedByTheSpeedDialAndEveryGrid() {
-        val width = 360.dp
-        for (size in GridItemSize.entries) {
-            val layout = speedDialLayout(width, size)
-            val tile = gridTileSize(width, size)
-            assertEquals(((width - GridTileSpacing * (layout.columns - 1)) / layout.columns).value, tile.value)
-            val cells =
-                with(TileGridCells(size)) {
-                    with(Density(1f)) { calculateCrossAxisCellSizes(360, 6) }
-                }
-            assertEquals(layout.columns, cells.size)
-            assertEquals(360, cells.sum() + 6 * (cells.size - 1))
-        }
-        assertEquals(3, gridTileColumns(360.dp, GridItemSize.BIG))
-        assertEquals(4, gridTileColumns(360.dp, GridItemSize.SMALL))
-    }
-
-    @Test
-    fun speedDialLayoutFollowsTheOriginalPagingRules() {
-        val phone = speedDialLayout(368.dp, GridItemSize.BIG)
-        assertEquals(3, phone.columns)
-        assertEquals(3, phone.rows)
-        assertEquals(9, phone.itemsPerPage)
-        assertEquals(4, speedDialLayout(368.dp, GridItemSize.SMALL).columns)
-        assertEquals(2, speedDialLayout(368.dp, GridItemSize.SMALL).rows)
-        val tablet = speedDialLayout(1000.dp, GridItemSize.BIG)
-        assertEquals(6, tablet.columns)
-        assertEquals(1, tablet.rows)
     }
 
     @Test

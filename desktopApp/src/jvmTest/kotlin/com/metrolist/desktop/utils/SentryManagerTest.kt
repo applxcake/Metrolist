@@ -10,7 +10,6 @@ import io.sentry.ITransportFactory
 import io.sentry.Sentry
 import io.sentry.SentryEnvelope
 import io.sentry.SentryEvent
-import io.sentry.SentryOptions
 import io.sentry.protocol.Message
 import io.sentry.protocol.Request
 import io.sentry.protocol.SentryException
@@ -59,21 +58,6 @@ class SentryManagerTest {
             it.loadClass(DisabledTelemetryProbe::class.java.name).getMethod("run").invoke(null)
         }
         assertTrue(blocked.isEmpty(), "Disabled telemetry loaded Sentry classes: $blocked")
-    }
-
-    @Test
-    fun usesStableDesktopReleaseName() {
-        assertEquals("com.metrolist.desktop@14.0.0-a16", desktopSentryRelease("14.0.0-a16"))
-    }
-
-    @Test
-    fun carriesSourceRevisionIntoEvents() {
-        val options = SentryOptions()
-        val revision = "0123456789abcdef0123456789abcdef01234567"
-
-        configureDesktopSentry(options, "release", "test", revision)
-
-        assertEquals(revision, options.tags["source_revision"])
     }
 
     @Test

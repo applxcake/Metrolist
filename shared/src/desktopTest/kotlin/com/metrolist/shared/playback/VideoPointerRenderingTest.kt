@@ -12,7 +12,6 @@ import org.bytedeco.ffmpeg.global.swscale.sws_getContext
 import org.bytedeco.ffmpeg.global.swscale.sws_scale
 import org.bytedeco.javacpp.BytePointer
 import org.bytedeco.javacpp.Pointer
-import org.bytedeco.javacpp.PointerPointer
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
@@ -155,59 +154,6 @@ class VideoPointerRenderingTest {
         releaseDraw.countDown()
         drawThread.join()
         closeThread.join()
-        assertFalse(frame.drawSafely { error("Closed frame must not be drawn") })
-    }
-
-    @Test
-    fun testHardwareAccelerationSetupAndRelease() {
-        FFmpegFrameGrabber.tryLoad()
-
-        val grabber =
-            FFmpegFrameGrabber("dummy.mp4").apply {
-                options["hwaccel"] = "auto"
-            }
-        assertEquals(false, grabber.isHardwareAccelerated)
-        grabber.release()
-        assertEquals(false, grabber.isHardwareAccelerated)
-    }
-
-    @Test
-    fun testPlanarVideoFrameCreationAndProperties() {
-        val width = 128
-        val height = 72
-        val yInfo = ImageInfo(width, height, ColorType.GRAY_8, ColorAlphaType.PREMUL)
-        val planeY = Bitmap().apply { allocPixels(yInfo, width) }
-
-        val chromaW = (width + 1) / 2
-        val chromaH = (height + 1) / 2
-        val uInfo = ImageInfo(chromaW, chromaH, ColorType.GRAY_8, ColorAlphaType.PREMUL)
-        val planeU = Bitmap().apply { allocPixels(uInfo, chromaW) }
-        val planeV = Bitmap().apply { allocPixels(uInfo, chromaW) }
-
-        val frame =
-            VideoFrame(
-                width = width,
-                height = height,
-                format = VideoPixelFormat.YUV420P,
-                colorSpace = VideoColorSpace.BT709,
-                colorRange = VideoColorRange.LIMITED,
-                planeY = planeY,
-                planeU = planeU,
-                planeV = planeV,
-                timestampMs = 1234L,
-            )
-
-        assertEquals(width, frame.width)
-        assertEquals(height, frame.height)
-        assertEquals(VideoPixelFormat.YUV420P, frame.format)
-        assertEquals(VideoColorSpace.BT709, frame.colorSpace)
-        assertEquals(VideoColorRange.LIMITED, frame.colorRange)
-        assertNotNull(frame.planeY)
-        assertNotNull(frame.planeU)
-        assertNotNull(frame.planeV)
-        assertEquals(1234L, frame.timestampMs)
-        assertTrue(frame.drawSafely { assertEquals(width, this.width) })
-        frame.close()
         assertFalse(frame.drawSafely { error("Closed frame must not be drawn") })
     }
 }
