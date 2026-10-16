@@ -401,4 +401,6 @@
     <string name="upload_empty_file">Izbrana datoteka je prazna ali njena velikost ni na voljo.</string>
     <string name="upload_too_large">Datoteke za nalaganje v YouTube Music morajo biti manjše od 300 MB.</string>
     <string name="upload_http_error">Nalaganje ni uspelo (%1$d).</string>
+    <string name="like_all">Všečkaj vse</string>
+    <string name="dislike_all">Označiti vse kot nepriljubljeno</string>
 </resources>

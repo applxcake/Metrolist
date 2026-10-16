@@ -61,6 +61,7 @@ fun HistoryEntryRow(
     onEdit: (() -> Unit)? = null,
     onDelete: () -> Unit,
     onSongMenu: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     groupPosition: HistoryEntryGroupPosition = HistoryEntryGroupPosition.SINGLE,
     showInlineMenu: Boolean = true,
@@ -85,7 +86,7 @@ fun HistoryEntryRow(
                 .clip(shape)
                 .combinedClickable(
                     onClick = { if (isSelectMode) onToggleSelection() else onPlay() },
-                    onLongClick = onSongMenu,
+                    onLongClick = onLongClick ?: onSongMenu,
                 ).onSecondaryClick(onSongMenu)
                 .semantics {
                     if (isSelectMode) this.selected = isSelected
@@ -128,7 +129,7 @@ fun HistoryEntryRow(
                 Checkbox(checked = isSelected, onCheckedChange = null)
             }
             Spacer(Modifier.width(4.dp))
-            if (showInlineMenu) {
+            if (showInlineMenu && !isSelectMode) {
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
                         Icon(
@@ -175,7 +176,7 @@ fun HistoryEntryRow(
                     }
                 }
             }
-            onSongMenu?.let { open ->
+            onSongMenu?.takeUnless { isSelectMode }?.let { open ->
                 IconButton(onClick = open) {
                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                 }

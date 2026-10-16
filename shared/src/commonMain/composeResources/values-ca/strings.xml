@@ -2093,4 +2093,6 @@
     <string name="upload_empty_file">El fitxer seleccionat és buit o no se'n pot determinar la mida.</string>
     <string name="upload_too_large">Els fitxers que pugis a YouTube Music han de tenir una mida inferior a 300 MB.</string>
     <string name="upload_http_error">Ha fallat la pujada (%1$d).</string>
+    <string name="like_all">Agrada tot</string>
+    <string name="dislike_all">Desagrada a tot</string>
 </resources>

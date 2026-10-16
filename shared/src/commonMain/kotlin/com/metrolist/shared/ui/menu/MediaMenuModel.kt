@@ -728,7 +728,7 @@ private fun primaryActions(
 }
 
 @Composable
-private fun queueActions(
+internal fun queueActions(
     onDismiss: () -> Unit,
     onPlayNext: (() -> Unit)?,
     onAddToQueue: (() -> Unit)?,
@@ -791,7 +791,7 @@ private fun hideAction(
 }
 
 @Composable
-private fun downloadAction(
+internal fun downloadAction(
     state: MediaDownloadState,
     progress: Int,
     isPodcast: Boolean,
@@ -843,7 +843,7 @@ private fun downloadAction(
     }
 }
 
-private fun action(
+internal fun action(
     icon: ImageVector,
     title: String,
     onDismiss: () -> Unit,

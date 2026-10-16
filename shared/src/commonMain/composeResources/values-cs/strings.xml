@@ -2220,4 +2220,6 @@
     <string name="upload_empty_file">Vybraný soubor je prázdný nebo jeho velikost není dostupná.</string>
     <string name="upload_too_large">Soubory nahrávané do YouTube Music musí být menší než 300 MB.</string>
     <string name="upload_http_error">Nahrávání selhalo (%1$d).</string>
+    <string name="like_all">Vše do oblíbených</string>
+    <string name="dislike_all">Nelíbí se u všeho</string>
 </resources>

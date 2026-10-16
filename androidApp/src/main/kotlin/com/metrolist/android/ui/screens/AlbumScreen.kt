@@ -25,6 +25,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import com.metrolist.shared.ui.components.SongSelectionControls
+import com.metrolist.shared.ui.selection.rememberSelectionState
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.android.LocalPlaylistAdder
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -139,6 +145,9 @@ fun AlbumScreen(
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
 
+    val addToPlaylist = LocalPlaylistAdder.current
+    val selection = rememberSelectionState(albumId)
+
     fun playQueue(
         songs: List<SongItem>,
         index: Int,
@@ -201,12 +210,35 @@ fun AlbumScreen(
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
+    val selectionBar: @Composable () -> Unit = {
+                val selectedSongs = songs.filter { selection.isSelected(it.id) }
+                val allIds = songs.mapTo(mutableSetOf()) { it.id }
+                SongSelectionControls(
+                    selectedCount = selectedSongs.size,
+                    selectedSongs = selectedSongs,
+                    onPlay = { playQueue(selectedSongs, 0) },
+                    onShuffle = {
+                        playerConnection?.shuffleQueue(selectedSongs, albumInfo?.title.orEmpty(), finite = true)
+                    },
+                    allSelected = selection.allSelected(allIds),
+                    onDone = selection::exit,
+                    onSelectAll = { selection.toggleAll(allIds) },
+                    onPlayNext = { playerConnection?.addToQueue(selectedSongs, playNext = true) },
+                    onAddToQueue = { playerConnection?.addToQueue(selectedSongs) },
+                    onDownload = { downloadSongs(selectedSongs) },
+                    onAddToPlaylist = { addToPlaylist(selectedSongs) },
+                )
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         modifier = Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
         topBar = {
+            if (selection.active) {
+                selectionBar()
+            } else {
             TopAppBar(
                 title = {
                     Text(
@@ -235,6 +267,7 @@ fun AlbumScreen(
                     ),
                 scrollBehavior = scrollBehavior,
             )
+            }
         },
     ) { paddingValues ->
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
@@ -306,8 +339,22 @@ fun AlbumScreen(
                             },
                             onFavorite = { viewModel.toggleFavorite(info, songs) },
                             onArtistClick = onArtistClick,
+                            onTrackLongClick = { song -> selection.begin(song.id) },
+                            trackTrailingContent = { song, _ ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (selection.active) {
+                                        Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
+                                    } else {
+                                        IconButton(onClick = { selectedMenuSong = song }) {
+                                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                                        }
+                                    }
+                                }
+                            },
                             onTrackClick = { song, index ->
-                                if (song.id == currentSong?.id) {
+                                if (selection.active) {
+                                    selection.toggle(song.id)
+                                } else if (song.id == currentSong?.id) {
                                     playerConnection?.togglePlayPause()
                                 } else {
                                     playQueue(songs, index)

@@ -425,4 +425,6 @@
     <string name="upload_empty_file">Valitud fail on tühi või selle suurus pole saadaval.</string>
     <string name="upload_too_large">YouTube Musicusse üleslaaditavad failid peavad olema väiksemad kui 300 MB.</string>
     <string name="upload_http_error">Üleslaadimine ebaõnnestus (%1$d).</string>
+    <string name="like_all">Märgi kõik meeldivaks</string>
+    <string name="dislike_all">Märgi kõik mittemeeldivaks</string>
 </resources>

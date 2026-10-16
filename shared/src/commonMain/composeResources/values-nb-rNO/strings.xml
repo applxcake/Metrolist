@@ -282,4 +282,6 @@
     <string name="upload_empty_file">Den valgte filen er tom, eller størrelsen er utilgjengelig.</string>
     <string name="upload_too_large">Filer som lastes opp til YouTube Music, må være mindre enn 300 MB.</string>
     <string name="upload_http_error">Opplastingen mislyktes (%1$d).</string>
+    <string name="like_all">Lik alt</string>
+    <string name="dislike_all">Mislik alt</string>
 </resources>

@@ -388,4 +388,6 @@
     <string name="upload_empty_file">فایل انتخاب‌شده خالی است یا اندازهٔ آن در دسترس نیست.</string>
     <string name="upload_too_large">اندازهٔ فایل‌های بارگذاری‌شده در YouTube Music باید کمتر از 300 MB باشد.</string>
     <string name="upload_http_error">بارگذاری ناموفق بود (%1$d).</string>
+    <string name="like_all">پسندیدن همه</string>
+    <string name="dislike_all">نپسندیدن همه</string>
 </resources>

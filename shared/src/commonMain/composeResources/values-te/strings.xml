@@ -516,4 +516,6 @@
     <string name="upload_empty_file">ఎంచుకున్న ఫైల్ ఖాళీగా ఉంది లేదా దాని పరిమాణం అందుబాటులో లేదు.</string>
     <string name="upload_too_large">YouTube Musicకు అప్‌లోడ్ చేసే ఫైళ్లు 300 ఎమ్‌బి కంటే చిన్నవిగా ఉండాలి.</string>
     <string name="upload_http_error">అప్‌లోడ్ విఫలమైంది (%1$d).</string>
+    <string name="like_all">అన్నింటినీ నచ్చినవిగా గుర్తించు</string>
+    <string name="dislike_all">అన్నింటినీ నచ్చనివిగా గుర్తించు</string>
 </resources>

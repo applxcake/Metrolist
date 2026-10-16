@@ -2193,4 +2193,6 @@
     <string name="upload_empty_file">Fișierul selectat este gol sau dimensiunea lui nu este disponibilă.</string>
     <string name="upload_too_large">Fișierele încărcate pe YouTube Music trebuie să fie mai mici de 300 MB.</string>
     <string name="upload_http_error">Încărcarea a eșuat (%1$d).</string>
+    <string name="like_all">Apreciază toate</string>
+    <string name="dislike_all">Apreciază negativ toate</string>
 </resources>

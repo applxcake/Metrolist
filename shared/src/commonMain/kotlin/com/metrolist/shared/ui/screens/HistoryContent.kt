@@ -59,7 +59,6 @@ import com.metrolist.shared.generated.resources.collection_sort_newest
 import com.metrolist.shared.generated.resources.collection_sort_oldest
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_selected_count
-import com.metrolist.shared.generated.resources.deselect_all
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.history
 import com.metrolist.shared.generated.resources.history_also_delete_from_youtube
@@ -82,13 +81,10 @@ import com.metrolist.shared.generated.resources.required
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search_history
-import com.metrolist.shared.generated.resources.select
-import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.sort_options
 import com.metrolist.shared.generated.resources.this_week
 import com.metrolist.shared.generated.resources.title
 import com.metrolist.shared.generated.resources.today
-import com.metrolist.shared.generated.resources.unselect
 import com.metrolist.shared.generated.resources.yesterday
 import com.metrolist.shared.model.HistoryDateBucket
 import com.metrolist.shared.model.HistoryEntryUi
@@ -103,6 +99,10 @@ import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.components.HistoryFilterBar
 import com.metrolist.shared.ui.components.HistoryFilterBarText
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.SongSelectionMenuSheet
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.menu.historySelectionMenuModel
+import com.metrolist.shared.ui.selection.SelectionTopBar
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.utils.isPullToRefreshSupported
 import kotlinx.coroutines.delay
@@ -150,6 +150,7 @@ fun HistoryContent(
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var showBulkDelete by remember { mutableStateOf(false) }
     var isSelectMode by remember { mutableStateOf(false) }
+    var showSelectionMenu by remember { mutableStateOf(false) }
     var nowMs by remember { mutableStateOf(currentTimeMillis()) }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
 
@@ -178,8 +179,24 @@ fun HistoryContent(
             }
         }
 
+    NavigationBackHandler(enabled = isSelectMode) {
+        isSelectMode = false
+        if (selectedIds.isNotEmpty()) onSelectAll(emptySet())
+    }
+
     Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-        if (onNavigateBack != null) {
+        if (isSelectMode) {
+            SelectionTopBar(
+                count = selectedIds.size,
+                allSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
+                onClose = {
+                    isSelectMode = false
+                    if (selectedIds.isNotEmpty()) onSelectAll(emptySet())
+                },
+                onSelectAll = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
+                onMore = { showSelectionMenu = true },
+            )
+        } else if (onNavigateBack != null) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -241,7 +258,6 @@ fun HistoryContent(
                                 ),
                         ) {
                             item(key = "history_controls") {
-                                val deleteLabel = stringResource(Res.string.delete_selected_count, selectedIds.size)
                                 HistoryFilterBar(
                                     text =
                                         HistoryFilterBarText(
@@ -259,11 +275,6 @@ fun HistoryContent(
                                                     )
                                                 },
                                             sortOptions = stringResource(Res.string.sort_options),
-                                            select = stringResource(Res.string.select),
-                                            unselect = stringResource(Res.string.unselect),
-                                            selectAll = stringResource(Res.string.select_all),
-                                            deselectAll = stringResource(Res.string.deselect_all),
-                                            delete = { deleteLabel },
                                         ),
                                     query = query,
                                     onQueryChange = onQueryChange,
@@ -271,16 +282,6 @@ fun HistoryContent(
                                     sortDirection = sortDirection,
                                     onSortDirectionChange = onSortDirectionChange,
                                     onSortChange = onSortChange,
-                                    isSelectMode = isSelectMode,
-                                    onSelectModeChange = {
-                                        isSelectMode = it
-                                        if (!it && selectedIds.isNotEmpty()) onSelectAll(emptySet())
-                                    },
-                                    selectedCount = selectedIds.size,
-                                    selectAllEnabled = displayedIds.isNotEmpty(),
-                                    allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
-                                    onSelectAll = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
-                                    onDeleteSelected = { showBulkDelete = true },
                                 )
                                 if (displayedEntries.isEmpty()) {
                                     Text(
@@ -327,6 +328,12 @@ fun HistoryContent(
                                         onPlay = { onPlay(entry) },
                                         onSongMenu = onSongMenu?.let { { it(entry) } },
                                         onToggleSelection = { onToggleSelection(entry.id) },
+                                        onLongClick = {
+                                            if (!isSelectMode) {
+                                                isSelectMode = true
+                                                if (entry.id !in selectedIds) onToggleSelection(entry.id)
+                                            }
+                                        },
                                         onEdit = { editingEntry = entry },
                                         onDelete = { deletingEntry = entry },
                                         showInlineMenu = showInlineEntryMenu,
@@ -397,6 +404,19 @@ fun HistoryContent(
                 },
             )
         }
+        if (showSelectionMenu && isSelectMode) {
+            val deleteLabel = stringResource(Res.string.delete_selected_count, selectedIds.size)
+            SongSelectionMenuSheet(
+                model =
+                    historySelectionMenuModel(
+                        count = selectedIds.size,
+                        deleteLabel = deleteLabel,
+                        onDismiss = { showSelectionMenu = false },
+                        onDelete = { showBulkDelete = true },
+                    ),
+                onDismiss = { showSelectionMenu = false },
+            )
+        }
         if (showBulkDelete) {
             BulkDeleteHistoryDialog(
                 count = selectedIds.size,
@@ -405,6 +425,7 @@ fun HistoryContent(
                 onDelete = {
                     showBulkDelete = false
                     onDeleteSelected(selectedIds, it)
+                    isSelectMode = false
                 },
             )
         }

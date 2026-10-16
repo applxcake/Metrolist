@@ -106,6 +106,9 @@ fun AlbumContent(
     searchAvailable: Boolean = true,
     // Shows the shared sort row (sort split button and search toggle) under the header in the compact layout.
     sortAvailable: Boolean = false,
+    onTrackLongClick: ((SongItem) -> Unit)? = null,
+    selectionControls: @Composable (() -> Unit)? = null,
+    trackTrailingContent: @Composable ((SongItem, Int) -> Unit)? = null,
 ) {
     var sort by remember(album.id) { mutableStateOf(PlaylistSongSort.ORIGINAL) }
     var sortDirection by remember(album.id) { mutableStateOf(SortDirection.ASCENDING) }
@@ -153,7 +156,8 @@ fun AlbumContent(
             base.copy(sortLabels = base.sortLabels.filterKeys { it in AlbumSortOptions })
         }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth >= 960.dp
         val isMedium = maxWidth >= 600.dp && !isWide
 
@@ -287,6 +291,8 @@ fun AlbumContent(
                                                     isDownloaded = song.id in downloadedSongIds,
                                                     onClick = { onTrackClick(song, index) },
                                                     onShowMenu = { onTrackMenuClick(song) },
+                                                    onLongClick = onTrackLongClick?.let { { it(song) } },
+                                                    trailingContent = trackTrailingContent?.let { { it(song, index) } },
                                                     showThumbnail = false,
                                                     showAlbum = false,
                                                     clickableMetadata = false,
@@ -469,6 +475,8 @@ fun AlbumContent(
                                         isDownloaded = song.id in downloadedSongIds,
                                         onClick = { onTrackClick(song, sourceIndexOf(song, index)) },
                                         onShowMenu = { onTrackMenuClick(song) },
+                                        onLongClick = onTrackLongClick?.let { { it(song) } },
+                                        trailingContent = trackTrailingContent?.let { { it(song, index) } },
                                         showThumbnail = false,
                                         showAlbum = false,
                                         clickableMetadata = false,
@@ -522,6 +530,11 @@ fun AlbumContent(
                     modifier = Modifier.align(Alignment.CenterEnd).padding(contentPadding),
                 )
             }
+        }
+    }
+        // Selection replaces the screen's top bar so X, select-all and the menu look the same everywhere.
+        selectionControls?.let { bar ->
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) { bar() }
         }
     }
 }

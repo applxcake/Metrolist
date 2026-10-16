@@ -1419,6 +1419,8 @@ fun MobileApp(
                             is MobileRoute.Album -> {
                                 MobileAlbumScreen(
                                     onSwipeFeedback = onSwipeFeedback,
+                                    onDownload = downloadSongs,
+                                    onAddToPlaylist = playlistWorkflow::select,
                                     albumId = route.id,
                                     fallbackTitle = route.title,
                                     playbackController = playbackController,

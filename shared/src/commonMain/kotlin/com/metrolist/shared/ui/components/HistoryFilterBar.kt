@@ -25,7 +25,6 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,11 +56,6 @@ data class HistoryFilterBarText(
     val searchLabel: String,
     val sortLabels: Map<HistorySortMode, String>,
     val sortOptions: String,
-    val select: String,
-    val unselect: String,
-    val selectAll: String,
-    val deselectAll: String,
-    val delete: (Int) -> String,
 )
 
 @Composable
@@ -73,13 +67,6 @@ fun HistoryFilterBar(
     onSortChange: (HistorySortMode) -> Unit,
     sortDirection: SortDirection,
     onSortDirectionChange: (SortDirection) -> Unit,
-    isSelectMode: Boolean,
-    onSelectModeChange: (Boolean) -> Unit,
-    selectedCount: Int,
-    selectAllEnabled: Boolean,
-    allDisplayedSelected: Boolean,
-    onSelectAll: () -> Unit,
-    onDeleteSelected: () -> Unit,
     showSearch: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -231,29 +218,6 @@ fun HistoryFilterBar(
                     optionLabel = { text.sortLabels.getValue(it) },
                     onOptionSelected = { option -> onSortChange(option) },
                 )
-            }
-            TextButton(
-                onClick = { onSelectModeChange(!isSelectMode) },
-                enabled = selectAllEnabled,
-            ) {
-                Text(
-                    text = if (isSelectMode) text.unselect else text.select,
-                )
-            }
-            if (isSelectMode && selectAllEnabled) {
-                TextButton(onClick = onSelectAll) {
-                    Text(
-                        text = if (allDisplayedSelected) text.deselectAll else text.selectAll,
-                    )
-                }
-            }
-            if (isSelectMode && selectedCount > 0) {
-                TextButton(onClick = onDeleteSelected) {
-                    Text(
-                        text = text.delete(selectedCount),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
             }
         }
     }

@@ -56,6 +56,7 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SongSelectionControls
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -81,8 +82,11 @@ internal fun MobileAlbumScreen(
     onMoreOptions: (AlbumItem) -> Unit,
     onSongMenu: (SongItem) -> Unit,
     onSwipeFeedback: (String) -> Unit,
+    onDownload: (List<SongItem>) -> Unit,
+    onAddToPlaylist: (List<SongItem>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val selection = rememberSelectionState(albumId)
     var albumPage by remember(albumId) { mutableStateOf<AlbumPage?>(null) }
     var isLoading by remember(albumId) { mutableStateOf(true) }
     var loadError by remember(albumId) { mutableStateOf<String?>(null) }
@@ -156,7 +160,49 @@ internal fun MobileAlbumScreen(
                 },
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
-                onTrackClick = { _, index -> playbackController.playQueue(page.songs, index) },
+                onTrackClick = { song, index ->
+                    if (selection.active) {
+                        selection.toggle(song.id)
+                    } else {
+                        playbackController.playQueue(page.songs, index)
+                    }
+                },
+                onTrackLongClick = { song -> selection.begin(song.id) },
+                selectionControls =
+                    if (selection.active) {
+                        {
+                            val selectedSongs = page.songs.filter { selection.isSelected(it.id) }
+                            val allIds = page.songs.mapTo(mutableSetOf()) { it.id }
+                            SongSelectionControls(
+                                selectedCount = selectedSongs.size,
+                                selectedSongs = selectedSongs,
+                                onPlay = { selectedSongs.firstOrNull()?.let { playbackController.play(it, selectedSongs) } },
+                                onShuffle = {
+                                    selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playbackController.play(it, s) } }
+                                },
+                                allSelected = selection.allSelected(allIds),
+                                onDone = selection::exit,
+                                onSelectAll = { selection.toggleAll(allIds) },
+                                onPlayNext = { playbackController.playNext(selectedSongs) },
+                                onAddToQueue = { playbackController.addToQueue(selectedSongs) },
+                                onDownload = { onDownload(selectedSongs) },
+                                onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                trackTrailingContent = { song, _ ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (selection.active) {
+                            Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
+                        } else {
+                            IconButton(onClick = { onSongMenu(song) }) {
+                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                            }
+                        }
+                    }
+                },
                 onTrackMenuClick = onSongMenu,
                 onBackClick = onBack,
                 currentSongId = playbackState.currentSong?.id,
@@ -309,8 +355,7 @@ internal fun MobilePlaylistScreen(
     var isLoading by remember(playlistId) { mutableStateOf(true) }
     var loadError by remember(playlistId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(playlistId) { mutableIntStateOf(0) }
-    var selectionMode by remember(playlistId) { mutableStateOf(false) }
-    var selectedKeys by remember(playlistId) { mutableStateOf(emptySet<String>()) }
+    val selection = rememberSelectionState(playlistId)
     var selectionQuery by remember(playlistId) { mutableStateOf("") }
     val playbackState by playbackController.state.collectAsState()
     val errorText = stringResource(Res.string.error)
@@ -374,7 +419,7 @@ internal fun MobilePlaylistScreen(
             val displayedSongs = songs.filterForPlaylistSearch(selectionQuery)
 
             fun key(song: SongItem) = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
-            val selectedSongs = displayedSongs.filter { key(it) in selectedKeys }
+            val selectedSongs = displayedSongs.filter { selection.isSelected(key(it)) }
             val displayedKeys = displayedSongs.mapTo(mutableSetOf(), ::key)
             PlaylistContent(
                 trackContainer = { song, _, content -> SongSwipeActions(song, onSwipeFeedback, content = content) },
@@ -394,35 +439,23 @@ internal fun MobilePlaylistScreen(
                 },
                 onMoreOptions = { onMoreOptions(playlist) },
                 onTrackClick = { song, index ->
-                    if (selectionMode) {
-                        val songKey = key(song)
-                        selectedKeys = if (songKey in selectedKeys) selectedKeys - songKey else selectedKeys + songKey
+                    if (selection.active) {
+                        selection.toggle(key(song))
                     } else {
                         playbackController.playQueue(displayedSongs, index)
                     }
                 },
-                onTrackLongClick = { song ->
-                    selectionMode = true
-                    selectedKeys = selectedKeys + key(song)
-                },
+                onTrackLongClick = { song -> selection.begin(key(song)) },
                 selectionControls = {
-                    if (selectionMode) {
+                    if (selection.active) {
                         SongSelectionControls(
                             selectedCount = selectedSongs.size,
-                            allSelected = displayedKeys.isNotEmpty() && selectedKeys.containsAll(displayedKeys),
-                            onDone = {
-                                selectionMode = false
-                                selectedKeys = emptySet()
-                            },
-                            onSelectAll = {
-                                selectedKeys =
-                                    if (selectedKeys.containsAll(displayedKeys)) {
-                                        selectedKeys - displayedKeys
-                                    } else {
-                                        selectedKeys +
-                                            displayedKeys
-                                    }
-                            },
+                            selectedSongs = selectedSongs,
+                            onPlay = { selectedSongs.firstOrNull()?.let { playbackController.play(it, selectedSongs) } },
+                            onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playbackController.play(it, s) } } },
+                            allSelected = selection.allSelected(displayedKeys),
+                            onDone = selection::exit,
+                            onSelectAll = { selection.toggleAll(displayedKeys) },
                             onPlayNext = { playbackController.playNext(selectedSongs) },
                             onAddToQueue = { playbackController.addToQueue(selectedSongs) },
                             onDownload = { onDownload(selectedSongs) },
@@ -437,8 +470,7 @@ internal fun MobilePlaylistScreen(
                                                 playlistId,
                                                 selectedSongs,
                                             ).onSuccess {
-                                                selectedKeys = emptySet()
-                                                selectionMode = false
+                                                selection.exit()
                                                 reloadKey++
                                             }.onFailure { loadError = errorText }
                                         }
@@ -451,14 +483,12 @@ internal fun MobilePlaylistScreen(
                 },
                 trackTrailingContent = { song, _ ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (selectionMode) {
-                            Checkbox(checked = key(song) in selectedKeys, onCheckedChange = {
-                                val songKey = key(song)
-                                selectedKeys = if (songKey in selectedKeys) selectedKeys - songKey else selectedKeys + songKey
-                            })
-                        }
-                        IconButton(onClick = { onSongMenu(song) }) {
-                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                        if (selection.active) {
+                            Checkbox(checked = selection.isSelected(key(song)), onCheckedChange = { selection.toggle(key(song)) })
+                        } else {
+                            IconButton(onClick = { onSongMenu(song) }) {
+                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                            }
                         }
                     }
                 },

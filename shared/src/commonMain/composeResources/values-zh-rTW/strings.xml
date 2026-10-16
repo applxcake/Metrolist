@@ -457,4 +457,6 @@
     <string name="upload_empty_file">所選檔案為空或無法取得其大小。</string>
     <string name="upload_too_large">上傳至 YouTube Music 的檔案必須小於 300 MB。</string>
     <string name="upload_http_error">上傳失敗（%1$d）。</string>
+    <string name="like_all">全部喜歡</string>
+    <string name="dislike_all">全部不喜歡</string>
 </resources>

@@ -291,4 +291,6 @@
     <string name="upload_empty_file">A kiválasztott fájl üres, vagy a mérete nem érhető el.</string>
     <string name="upload_too_large">A YouTube Musicba feltöltött fájloknak 300 MB-nál kisebbnek kell lenniük.</string>
     <string name="upload_http_error">A feltöltés sikertelen (%1$d).</string>
+    <string name="like_all">Összes kedvelése</string>
+    <string name="dislike_all">Összes nem kedvelése</string>
 </resources>

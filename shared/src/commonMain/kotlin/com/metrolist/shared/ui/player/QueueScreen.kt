@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -55,7 +56,6 @@ import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -103,7 +103,6 @@ import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.queue_current_paused
 import com.metrolist.shared.generated.resources.queue_current_playing
 import com.metrolist.shared.generated.resources.queue_loading
-import com.metrolist.shared.generated.resources.queue_selected
 import com.metrolist.shared.generated.resources.queue_source_started_from
 import com.metrolist.shared.generated.resources.queue_track_count_duration
 import com.metrolist.shared.generated.resources.removed_from_queue
@@ -111,7 +110,6 @@ import com.metrolist.shared.generated.resources.repeat_mode_all
 import com.metrolist.shared.generated.resources.repeat_mode_off
 import com.metrolist.shared.generated.resources.repeat_mode_one
 import com.metrolist.shared.generated.resources.saved_to_library
-import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.select_track_by_artist
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sleep_timer
@@ -333,6 +331,10 @@ fun QueueScreen(
                     playlist = state.playlist,
                     isQueueLoading = state.isQueueLoading,
                     selectedCount = state.selectedEntryKeys.size,
+                    allSelected =
+                        state.tracks.map { it.entryKey }.filter { it >= 0 }.let { keys ->
+                            keys.isNotEmpty() && state.selectedEntryKeys.containsAll(keys)
+                        },
                     onClearSelection = { onEvent(QueueEvent.ClearSelection) },
                     onSelectAll = { onEvent(QueueEvent.SelectAll) },
                     actions = headerActions,
@@ -442,6 +444,7 @@ fun QueueScreen(
                                             track = track,
                                             trackIndex = queueIndex,
                                             isSelected = isSelected,
+                                            showSelectionCheckbox = hasSelection,
                                             isReorderable = canControlPlayback && track.canRemove,
                                             onEvent = onEvent,
                                             onClick = {
@@ -713,6 +716,7 @@ private fun PlaylistHeader(
     playlist: PlaylistInfo?,
     isQueueLoading: Boolean,
     selectedCount: Int,
+    allSelected: Boolean,
     onClearSelection: () -> Unit,
     onSelectAll: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
@@ -751,8 +755,11 @@ private fun PlaylistHeader(
                     )
                 }
 
-                TextButton(onClick = onSelectAll) {
-                    Text(stringResource(Res.string.select_all))
+                if (selectedCount > 0) {
+                    Checkbox(
+                        checked = allSelected,
+                        onCheckedChange = { checked -> if (checked) onSelectAll() else onClearSelection() },
+                    )
                 }
                 if (selectedCount > 0) {
                     Surface(
@@ -912,6 +919,7 @@ private fun TrackItem(
     isReorderable: Boolean,
     onEvent: (QueueEvent) -> Unit,
     onClick: () -> Unit,
+    showSelectionCheckbox: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier,
@@ -1089,17 +1097,13 @@ private fun TrackItem(
                 }
             }
 
-            if (isSelected) {
+            if (showSelectionCheckbox || isSelected) {
+                // Same empty / filled checkbox as every other screen; the row click toggles it.
                 Box(
                     modifier = Modifier.size(40.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Filled.Check,
-                        contentDescription = stringResource(Res.string.queue_selected),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Checkbox(checked = isSelected, onCheckedChange = null)
                 }
             } else {
                 IconButton(

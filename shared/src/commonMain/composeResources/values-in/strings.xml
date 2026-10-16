@@ -1678,4 +1678,6 @@
     <string name="upload_empty_file">File yang dipilih kosong atau ukurannya tidak tersedia.</string>
     <string name="upload_too_large">File yang diunggah ke YouTube Music harus berukuran kurang dari 300 MB.</string>
     <string name="upload_http_error">Gagal mengunggah (%1$d).</string>
+    <string name="like_all">Sukai semua</string>
+    <string name="dislike_all">Tidak sukai semua</string>
 </resources>

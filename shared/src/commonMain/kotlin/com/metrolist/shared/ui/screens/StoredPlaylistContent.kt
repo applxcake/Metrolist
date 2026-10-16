@@ -33,6 +33,7 @@ import com.metrolist.shared.generated.resources.confirm_clear_collection
 import com.metrolist.shared.generated.resources.confirm_delete_stored_audio
 import com.metrolist.shared.generated.resources.menu
 import com.metrolist.shared.generated.resources.remove
+import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.remove_from_device_desc
 import com.metrolist.shared.generated.resources.remove_songs_from_device_confirm
 import com.metrolist.shared.model.CollectionMeta
@@ -51,6 +52,7 @@ import com.metrolist.shared.state.moveLikedSong
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongSelectionControls
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.LocalPlaybackController
@@ -89,8 +91,7 @@ fun StoredPlaylistContent(
     var playlistSort by remember(id) { mutableStateOf(Settings.shared.playlistSongSort) }
     var playlistSortDirection by remember(id) { mutableStateOf(Settings.shared.playlistSongSortDirection) }
     var reorderMode by remember(id) { mutableStateOf(false) }
-    var selectionMode by remember(id) { mutableStateOf(false) }
-    var selectedIds by remember(id) { mutableStateOf(emptySet<String>()) }
+    val selection = rememberSelectionState(id)
     var confirmSelectedRemoval by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val displayedSongs =
@@ -126,16 +127,16 @@ fun StoredPlaylistContent(
             }
         }
     val displayedIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
-    val selectedSongs = displayedSongs.filter { it.id in selectedIds }
+    val selectedSongs = displayedSongs.filter { selection.isSelected(it.id) }
     val selectionEnabled = collectionMetadata != null && onRemoveSongs != null
 
     LaunchedEffect(songs) {
-        selectedIds = selectedIds.intersect(songs.mapTo(mutableSetOf()) { it.id })
+        selection.retain(songs.map { it.id })
     }
 
     PlaylistContent(
         trackContainer = { song, _, content ->
-            trackContainer(song, reorderMode || selectedIds.isNotEmpty(), content)
+            trackContainer(song, reorderMode || selection.active, content)
         },
         playlist =
             PlaylistItem(
@@ -151,8 +152,8 @@ fun StoredPlaylistContent(
             displayedSongs.shuffled().let { shuffled -> shuffled.firstOrNull()?.let { playback.play(it, shuffled) } }
         },
         onTrackClick = { song, _ ->
-            if (selectionMode || selectedIds.isNotEmpty()) {
-                selectedIds = selectedIds.toggle(song.id)
+            if (selection.active) {
+                selection.toggle(song.id)
             } else {
                 playback.play(song, displayedSongs)
             }
@@ -162,30 +163,40 @@ fun StoredPlaylistContent(
         onSearchQueryChange = { query = it },
         onTrackLongClick = { song ->
             if (!reorderMode) {
-                selectionMode = true
-                selectedIds = selectedIds + song.id
+                selection.begin(song.id)
             }
         },
         selectionControls = {
-            if (selectionMode || selectedIds.isNotEmpty()) {
+            if (selection.active) {
                 SongSelectionControls(
                     selectedCount = selectedSongs.size,
-                    allSelected = displayedIds.isNotEmpty() && selectedIds.containsAll(displayedIds),
-                    onDone = {
-                        selectionMode = false
-                        selectedIds = emptySet()
-                    },
-                    onSelectAll = {
-                        selectedIds =
-                            if (selectedIds.containsAll(displayedIds)) selectedIds - displayedIds else selectedIds + displayedIds
-                    },
+                    selectedSongs = selectedSongs,
+                    onPlay = { selectedSongs.firstOrNull()?.let { playback.play(it, selectedSongs) } },
+                    onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playback.play(it, s) } } },
+                    allSelected = selection.allSelected(displayedIds),
+                    onDone = selection::exit,
+                    onSelectAll = { selection.toggleAll(displayedIds) },
                     onPlayNext = { playback.playNext(selectedSongs) },
                     onAddToQueue = { playback.addToQueue(selectedSongs) },
                     onDownload = { onDownload(selectedSongs) },
                     onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
                     onRemove =
-                        if (id == "local:liked") {
-                            { selectedSongs.forEach { SongLikeState.removeLike(it.id) } }
+                        when {
+                            id == "local:liked" -> {
+                                { selectedSongs.forEach { SongLikeState.removeLike(it.id) } }
+                            }
+
+                            selectionEnabled -> {
+                                { confirmSelectedRemoval = true }
+                            }
+
+                            else -> {
+                                null
+                            }
+                        },
+                    removeLabel =
+                        if (id != "local:liked" && selectionEnabled) {
+                            stringResource(Res.string.remove_selected_count, selectedSongs.size)
                         } else {
                             null
                         },
@@ -226,18 +237,6 @@ fun StoredPlaylistContent(
                             },
                             sortDirection = collectionDirection,
                             onSortDirectionChange = { collectionDirection = it },
-                            selectedCount = selectedIds.size,
-                            selectAllEnabled = displayedIds.isNotEmpty(),
-                            allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
-                            onSelectAll = {
-                                selectedIds =
-                                    if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
-                                        selectedIds - displayedIds
-                                    } else {
-                                        selectedIds + displayedIds
-                                    }
-                            },
-                            onRemoveSelected = { confirmSelectedRemoval = true },
                             onClear = { confirmClear = true },
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
@@ -262,8 +261,7 @@ fun StoredPlaylistContent(
                             },
                             onReorderModeChange = {
                                 reorderMode = it
-                                selectionMode = false
-                                selectedIds = emptySet()
+                                selection.exit()
                             },
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
@@ -284,19 +282,20 @@ fun StoredPlaylistContent(
         },
         emptyContent = emptyContent,
         trackTrailingContent =
-            if (selectionEnabled || selectionMode || extraInfo != null) {
+            if (selectionEnabled || selection.active || extraInfo != null) {
                 { song, index ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         extraInfo?.invoke(index, song)
-                        IconButton(onClick = { onTrackMenu(song) }) {
-                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))
-                        }
-                        if (selectionEnabled || selectionMode) {
+                        if (selection.active) {
                             Checkbox(
-                                checked = song.id in selectedIds,
-                                onCheckedChange = { selectedIds = selectedIds.toggle(song.id) },
+                                checked = selection.isSelected(song.id),
+                                onCheckedChange = { selection.toggle(song.id) },
                             )
-                            if (onRemoveSongs != null) {
+                        } else {
+                            IconButton(onClick = { onTrackMenu(song) }) {
+                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))
+                            }
+                            if (selectionEnabled && onRemoveSongs != null) {
                                 IconButton(onClick = { onRemoveSongs(setOf(song.id)) }) {
                                     Icon(
                                         MetrolistIcons.Outlined.Delete,
@@ -317,14 +316,14 @@ fun StoredPlaylistContent(
         AlertDialog(
             onDismissRequest = { confirmSelectedRemoval = false },
             title = {
-                Text(pluralStringResource(Res.plurals.remove_songs_from_device_confirm, selectedIds.size, selectedIds.size))
+                Text(pluralStringResource(Res.plurals.remove_songs_from_device_confirm, selection.count, selection.count))
             },
             text = { Text(stringResource(Res.string.confirm_delete_stored_audio)) },
             confirmButton = {
                 Button(
                     onClick = {
-                        onRemoveSongs?.invoke(selectedIds)
-                        selectedIds = emptySet()
+                        onRemoveSongs?.invoke(selection.selectedIds)
+                        selection.exit()
                         confirmSelectedRemoval = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -344,7 +343,7 @@ fun StoredPlaylistContent(
                 Button(
                     onClick = {
                         onClearCollection?.invoke()
-                        selectedIds = emptySet()
+                        selection.exit()
                         confirmClear = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),

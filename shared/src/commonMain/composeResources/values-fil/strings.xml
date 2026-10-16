@@ -2019,4 +2019,6 @@
     <string name="upload_empty_file">Walang laman ang napiling file o hindi makuha ang laki nito.</string>
     <string name="upload_too_large">Dapat mas maliit sa 300 MB ang mga file na ia-upload sa YouTube Music.</string>
     <string name="upload_http_error">Nabigo ang pag-upload (%1$d).</string>
+    <string name="like_all">Ilike lahat</string>
+    <string name="dislike_all">Idislike lahat</string>
 </resources>

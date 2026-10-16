@@ -446,4 +446,6 @@
     <string name="upload_empty_file">Odabrana datoteka je prazna ili njezina veličina nije dostupna.</string>
     <string name="upload_too_large">Datoteke za prijenos na YouTube Music moraju biti manje od 300 MB.</string>
     <string name="upload_http_error">Prijenos nije uspio (%1$d).</string>
+    <string name="like_all">Slično svemu</string>
+    <string name="dislike_all">Ne volim sve</string>
 </resources>

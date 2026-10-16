@@ -59,9 +59,6 @@ data class CollectionFilterBarText(
     val searchLabel: String,
     val sortLabels: Map<CollectionSort, String>,
     val sortOptions: String,
-    val selectAll: String,
-    val deselectAll: String,
-    val removeSelected: @Composable (Int) -> String,
     val clear: String? = null,
 )
 
@@ -74,11 +71,6 @@ fun CollectionFilterBar(
     onSortChange: (CollectionSort) -> Unit,
     sortDirection: SortDirection,
     onSortDirectionChange: (SortDirection) -> Unit,
-    selectedCount: Int = 0,
-    selectAllEnabled: Boolean = false,
-    allDisplayedSelected: Boolean = false,
-    onSelectAll: (() -> Unit)? = null,
-    onRemoveSelected: (() -> Unit)? = null,
     onClear: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     // False when the screen exposes search through its header button instead of an inline field.
@@ -236,30 +228,6 @@ fun CollectionFilterBar(
                     optionLabel = { text.sortLabels.getValue(it) },
                     onOptionSelected = { option -> onSortChange(option) },
                 )
-            }
-            if (onSelectAll != null) {
-                TextButton(
-                    onClick = onSelectAll,
-                    enabled = selectAllEnabled,
-                ) {
-                    Text(
-                        text = if (allDisplayedSelected && selectAllEnabled) text.deselectAll else text.selectAll,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (selectedCount > 0 && onRemoveSelected != null) {
-                    TextButton(onClick = onRemoveSelected) {
-                        Text(
-                            text = text.removeSelected(selectedCount),
-                            color = MaterialTheme.colorScheme.error,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
             }
             if (onClear != null) {
                 TextButton(onClick = onClear) {

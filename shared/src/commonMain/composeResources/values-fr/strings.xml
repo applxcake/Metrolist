@@ -2165,4 +2165,6 @@
     <string name="upload_empty_file">Le fichier sélectionné est vide ou sa taille est indisponible.</string>
     <string name="upload_too_large">Les fichiers téléversés sur YouTube Music doivent faire moins de 300 Mo.</string>
     <string name="upload_http_error">Échec du téléversement (%1$d).</string>
+    <string name="like_all">Aimer tout</string>
+    <string name="dislike_all">Ne pas aimer tout</string>
 </resources>

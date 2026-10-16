@@ -21,7 +21,6 @@ import com.metrolist.shared.generated.resources.collection_sort_oldest
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_all_recent_from_searches_question
 import com.metrolist.shared.generated.resources.delete_all_recent_searches_question
-import com.metrolist.shared.generated.resources.deselect_all
 import com.metrolist.shared.generated.resources.duration
 import com.metrolist.shared.generated.resources.episode
 import com.metrolist.shared.generated.resources.file_size
@@ -83,14 +82,12 @@ import com.metrolist.shared.generated.resources.remove_recent_search_description
 import com.metrolist.shared.generated.resources.remove_recent_search_item_action
 import com.metrolist.shared.generated.resources.remove_recent_search_item_description
 import com.metrolist.shared.generated.resources.remove_recent_search_question
-import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_library
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs_artists_podcasts
-import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.show_less
 import com.metrolist.shared.generated.resources.show_more
 import com.metrolist.shared.generated.resources.shuffle
@@ -267,9 +264,6 @@ fun collectionFilterBarText(includeClear: Boolean = false) =
                 CollectionSort.MOST_PLAYED to stringResource(Res.string.collection_sort_most_played),
             ),
         sortOptions = stringResource(Res.string.sort_options),
-        selectAll = stringResource(Res.string.select_all),
-        deselectAll = stringResource(Res.string.deselect_all),
-        removeSelected = { count -> stringResource(Res.string.remove_selected_count, count) },
         clear = stringResource(Res.string.clear).takeIf { includeClear },
     )
 

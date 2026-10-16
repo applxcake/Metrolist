@@ -2223,4 +2223,6 @@
     <string name="upload_empty_file">Wybrany plik jest pusty lub jego rozmiar jest niedostępny.</string>
     <string name="upload_too_large">Pliki przesyłane do YouTube Music muszą mieć rozmiar mniejszy niż 300 MB.</string>
     <string name="upload_http_error">Przesyłanie nie powiodło się (%1$d).</string>
+    <string name="like_all">Polub wszystko</string>
+    <string name="dislike_all">Odlajkuj wszystko</string>
 </resources>

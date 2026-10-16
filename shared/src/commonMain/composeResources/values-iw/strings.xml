@@ -298,4 +298,6 @@
     <string name="upload_empty_file">הקובץ שנבחר ריק או שגודלו אינו זמין.</string>
     <string name="upload_too_large">גודל הקבצים שמועלים ל-YouTube Music חייב להיות קטן מ-300 MB.</string>
     <string name="upload_http_error">ההעלאה נכשלה (%1$d).</string>
+    <string name="like_all">אהוב הכל</string>
+    <string name="dislike_all">סלוד הכל</string>
 </resources>

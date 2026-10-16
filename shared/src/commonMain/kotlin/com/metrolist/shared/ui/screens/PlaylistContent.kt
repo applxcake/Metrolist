@@ -164,7 +164,8 @@ fun PlaylistContent(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth >= 960.dp
         val isMedium = maxWidth >= 600.dp && !isWide
         LaunchedEffect(isSearchOpen) {
@@ -289,10 +290,6 @@ fun PlaylistContent(
 
                         if (loadingHeader == null && orderControls != null) {
                             orderControls()
-                        }
-
-                        if (selectionControls != null) {
-                            selectionControls()
                         }
 
                         if (displayedSongs.isEmpty() && effectiveQuery.isNotBlank() && paginationContent == null) {
@@ -478,14 +475,6 @@ fun PlaylistContent(
                         }
                     }
 
-                    if (selectionControls != null) {
-                        item(key = "selection_controls") {
-                            Box(itemModifier) {
-                                selectionControls()
-                            }
-                        }
-                    }
-
                     if (displayedSongs.isEmpty() && effectiveQuery.isNotBlank() && paginationContent == null) {
                         item(key = "search_no_results") {
                             Box(itemModifier.padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
@@ -579,6 +568,11 @@ fun PlaylistContent(
                     modifier = Modifier.align(Alignment.CenterEnd).padding(contentPadding),
                 )
             }
+        }
+    }
+        // Selection replaces the screen's top bar so X, select-all and the menu look the same everywhere.
+        selectionControls?.let { bar ->
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) { bar() }
         }
     }
 }

@@ -729,4 +729,6 @@
     <string name="upload_empty_file">O ficheiro selecionado está vazio ou o seu tamanho não está disponível.</string>
     <string name="upload_too_large">Os ficheiros carregados para o YouTube Music devem ter menos de 300 MB.</string>
     <string name="upload_http_error">O carregamento falhou (%1$d).</string>
+    <string name="like_all">Gostar de tudo</string>
+    <string name="dislike_all">Remover gostar de tudo</string>
 </resources>

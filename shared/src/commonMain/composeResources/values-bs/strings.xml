@@ -289,4 +289,6 @@
     <string name="upload_empty_file">Odabrana datoteka je prazna ili njena veličina nije dostupna.</string>
     <string name="upload_too_large">Datoteke za otpremanje na YouTube Music moraju biti manje od 300 MB.</string>
     <string name="upload_http_error">Otpremanje nije uspjelo (%1$d).</string>
+    <string name="like_all">Lajkuj sve</string>
+    <string name="dislike_all">Dislajkuj sve</string>
 </resources>

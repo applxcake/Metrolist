@@ -2129,4 +2129,6 @@
     <string name="upload_empty_file">El archivo seleccionado está vacío o no se puede determinar su tamaño.</string>
     <string name="upload_too_large">Los archivos que subas a YouTube Music deben tener un tamaño inferior a 300 MB.</string>
     <string name="upload_http_error">La carga falló (%1$d).</string>
+    <string name="like_all">Me gusta a todo</string>
+    <string name="dislike_all">No me gusta a todo</string>
 </resources>

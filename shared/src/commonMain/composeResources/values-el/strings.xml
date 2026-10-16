@@ -288,4 +288,6 @@
     <string name="upload_empty_file">Το επιλεγμένο αρχείο είναι κενό ή το μέγεθός του δεν είναι διαθέσιμο.</string>
     <string name="upload_too_large">Τα αρχεία που ανεβάζετε στο YouTube Music πρέπει να είναι μικρότερα από 300 MB.</string>
     <string name="upload_http_error">Η μεταφόρτωση απέτυχε (%1$d).</string>
+    <string name="like_all">Μου αρέσουν όλα</string>
+    <string name="dislike_all">Δεν μου αρέσει κανένα</string>
 </resources>

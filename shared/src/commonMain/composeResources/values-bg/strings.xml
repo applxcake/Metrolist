@@ -292,4 +292,6 @@
     <string name="upload_empty_file">Избраният файл е празен или размерът му е недостъпен.</string>
     <string name="upload_too_large">Файловете за качване в YouTube Music трябва да са по-малки от 300 MB.</string>
     <string name="upload_http_error">Качването е неуспешно (%1$d).</string>
+    <string name="like_all">Харесай всички</string>
+    <string name="dislike_all">Отхаресай всичко</string>
 </resources>

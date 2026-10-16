@@ -2100,4 +2100,6 @@
     <string name="upload_empty_file">Выбранный файл пуст или его размер недоступен.</string>
     <string name="upload_too_large">Размер файлов для загрузки в YouTube Music должен быть меньше 300 МБ.</string>
     <string name="upload_http_error">Загрузка не удалась (%1$d).</string>
+    <string name="like_all">Отметить все как «Нравится»</string>
+    <string name="dislike_all">Убрать все отметки «Нравится»</string>
 </resources>

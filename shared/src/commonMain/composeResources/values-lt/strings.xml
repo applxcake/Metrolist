@@ -114,4 +114,6 @@
     <string name="upload_empty_file">Pasirinktas failas tuščias arba jo dydis nežinomas.</string>
     <string name="upload_too_large">Į „YouTube Music“ įkeliami failai turi būti mažesni nei 300 MB.</string>
     <string name="upload_http_error">Įkelti nepavyko (%1$d).</string>
+    <string name="like_all">Pridėti viską prie mėgiamų</string>
+    <string name="dislike_all">Pridėti viską prie nemėgiamų</string>
 </resources>

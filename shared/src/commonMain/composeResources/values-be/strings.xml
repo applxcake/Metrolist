@@ -265,4 +265,6 @@
     <string name="upload_empty_file">Выбраны файл пусты або яго памер недаступны.</string>
     <string name="upload_too_large">Памер файлаў для запампоўкі ў YouTube Music павінен быць меншым за 300 МБ.</string>
     <string name="upload_http_error">Не ўдалося запампаваць файл (%1$d).</string>
+    <string name="like_all">Адзначыць ўсе як «Падабаецца»</string>
+    <string name="dislike_all">Прыбраць усе адзнакі «Падабаецца»</string>
 </resources>
