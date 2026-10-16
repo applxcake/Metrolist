@@ -275,6 +275,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -811,6 +812,9 @@ fun MetrolistApp(
                     }
 
                     val isInPipMode = LocalIsInPipMode.current
+                    val contentObscured by remember(playerBottomSheetState) {
+                        derivedStateOf { playerBackgroundOpaque && playerBottomSheetState.isSettledExpanded }
+                    }
                     val listenTogetherVisible = currentRoute == Screen.ListenTogether && !isPlayerExpandedOrExpanding && !isInPipMode
                     LifecycleResumeEffect(listenTogetherVisible) {
                         AndroidListenTogetherManager.setScreenVisible(listenTogetherVisible)
@@ -1048,107 +1052,122 @@ fun MetrolistApp(
                                     }
                                 }
                             }
-                        MetrolistNavigationScaffold(
-                            navigator = navigator,
-                            navigationState = navigationState,
-                            adaptiveLayout = adaptiveLayout,
-                            navigationSuiteType = navigationSuiteType,
-                            navigationVisible = shouldShowNavigationBar,
-                            containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
-                            onSearchLongClick = { navigator.navigate(Screen.Recognition) },
-                            selectedItemFocusRequester = selectedRailFocusRequester,
-                            bottomExitFocusRequester =
-                                if (shouldShowMiniPlayer) {
-                                    miniPlayerFocusRequester
-                                } else {
-                                    FocusRequester.Default
-                                },
-                            onScrollToTop = ::requestScrollToTop,
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        // While the player sheet moves, this static tree is cached as one texture instead of
-                                        // re-issuing every draw call per frame.
-                                        compositingStrategy =
-                                            if (playerBottomSheetState.progress > 0f && !playerBottomSheetState.isSettledExpanded) {
-                                                CompositingStrategy.Offscreen
+                        CompositionLocalProvider(LocalContentObscured provides (isInPipMode || contentObscured)) {
+                            MetrolistNavigationScaffold(
+                                navigator = navigator,
+                                navigationState = navigationState,
+                                adaptiveLayout = adaptiveLayout,
+                                navigationSuiteType = navigationSuiteType,
+                                navigationVisible = shouldShowNavigationBar,
+                                containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
+                                onSearchLongClick = { navigator.navigate(Screen.Recognition) },
+                                selectedItemFocusRequester = selectedRailFocusRequester,
+                                bottomExitFocusRequester =
+                                    if (shouldShowMiniPlayer) {
+                                        miniPlayerFocusRequester
+                                    } else {
+                                        FocusRequester.Default
+                                    },
+                                onScrollToTop = ::requestScrollToTop,
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            // While the player sheet moves, this static tree is cached as one texture instead of
+                                            // re-issuing every draw call per frame.
+                                            compositingStrategy =
+                                                if (playerBottomSheetState.progress > 0f && !playerBottomSheetState.isSettledExpanded) {
+                                                    CompositingStrategy.Offscreen
+                                                } else {
+                                                    CompositingStrategy.Auto
+                                                }
+                                            // Every player style paints an opaque surface beneath its artwork.
+                                            alpha =
+                                                if (isInPipMode || contentObscured) {
+                                                    0f
+                                                } else {
+                                                    1f
+                                                }
+                                        }.then(
+                                            if (isPlayerExpandedOrExpanding) {
+                                                Modifier.semantics { hideFromAccessibility() }
                                             } else {
-                                                CompositingStrategy.Auto
-                                            }
-                                        // Every player style paints an opaque surface beneath its artwork.
-                                        alpha =
-                                            if (isInPipMode ||
-                                                (playerBackgroundOpaque && playerBottomSheetState.isSettledExpanded)
-                                            ) {
-                                                0f
-                                            } else {
-                                                1f
-                                            }
-                                    }.then(
-                                        if (isPlayerExpandedOrExpanding) {
-                                            Modifier.semantics { hideFromAccessibility() }
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
-                        ) {
-                            Box(Modifier.fillMaxSize()) {
-                                Scaffold(
-                                    containerColor = Color.Transparent,
-                                    contentWindowInsets = WindowInsets(0),
-                                    topBar = {
-                                        if (shouldShowTopBar) {
-                                            val accountName = authManager.accountName
-                                            val accountThumbnail = authManager.accountThumbnail
-                                            var showAccountMenu by remember { mutableStateOf(false) }
+                                                Modifier
+                                            },
+                                        ),
+                            ) {
+                                Box(Modifier.fillMaxSize()) {
+                                    Scaffold(
+                                        containerColor = Color.Transparent,
+                                        contentWindowInsets = WindowInsets(0),
+                                        topBar = {
+                                            if (shouldShowTopBar) {
+                                                val accountName = authManager.accountName
+                                                val accountThumbnail = authManager.accountThumbnail
+                                                var showAccountMenu by remember { mutableStateOf(false) }
 
-                                            TopAppBar(
-                                                expandedHeight = TabTopBarHeight,
-                                                navigationIcon = {
-                                                },
-                                                title = {
-                                                    AppTitleWithUpdateWarning(
-                                                        title =
-                                                            when (navigationState.topLevelRoute) {
-                                                                Screen.Home -> {
-                                                                    val home = stringResource(Res.string.home)
-                                                                    if (playbackNetworkState.connected) {
-                                                                        home
-                                                                    } else {
-                                                                        "$home · ${stringResource(Res.string.offline_mode)}"
+                                                TopAppBar(
+                                                    expandedHeight = TabTopBarHeight,
+                                                    navigationIcon = {
+                                                    },
+                                                    title = {
+                                                        AppTitleWithUpdateWarning(
+                                                            title =
+                                                                when (navigationState.topLevelRoute) {
+                                                                    Screen.Home -> {
+                                                                        val home = stringResource(Res.string.home)
+                                                                        if (playbackNetworkState.connected) {
+                                                                            home
+                                                                        } else {
+                                                                            "$home · ${stringResource(Res.string.offline_mode)}"
+                                                                        }
                                                                     }
-                                                                }
 
-                                                                Screen.Library -> {
-                                                                    stringResource(Res.string.filter_library)
-                                                                }
+                                                                    Screen.Library -> {
+                                                                        stringResource(Res.string.filter_library)
+                                                                    }
 
-                                                                Screen.EasterEgg -> {
-                                                                    stringResource(Res.string.mysterious_fourth_tab)
-                                                                }
+                                                                    Screen.EasterEgg -> {
+                                                                        stringResource(Res.string.mysterious_fourth_tab)
+                                                                    }
 
-                                                                else -> {
-                                                                    ""
-                                                                }
-                                                            },
-                                                        showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
-                                                    )
-                                                },
-                                                actions = {
-                                                    if (navigationState.topLevelRoute == Screen.Library &&
-                                                        downloadRequests.any { it.state.isRunnable }
-                                                    ) {
-                                                        IconButton(onClick = { navigator.navigate(Screen.Downloads) }) {
-                                                            Icon(
-                                                                MetrolistIcons.Outlined.Download,
-                                                                contentDescription = stringResource(Res.string.downloads),
-                                                            )
+                                                                    else -> {
+                                                                        ""
+                                                                    }
+                                                                },
+                                                            showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
+                                                        )
+                                                    },
+                                                    actions = {
+                                                        if (navigationState.topLevelRoute == Screen.Library &&
+                                                            downloadRequests.any { it.state.isRunnable }
+                                                        ) {
+                                                            IconButton(onClick = { navigator.navigate(Screen.Downloads) }) {
+                                                                Icon(
+                                                                    MetrolistIcons.Outlined.Download,
+                                                                    contentDescription = stringResource(Res.string.downloads),
+                                                                )
+                                                            }
                                                         }
-                                                    }
-                                                    if (Settings.shared.devtoolsUnlocked) {
+                                                        if (Settings.shared.devtoolsUnlocked) {
+                                                            IconButton(
+                                                                onClick = { navigator.navigate(Screen.Devtools) },
+                                                                modifier =
+                                                                    Modifier.tvFocusHighlight(
+                                                                        CircleShape,
+                                                                        scale = 1.08f,
+                                                                        bringIntoView = false,
+                                                                    ),
+                                                            ) {
+                                                                Icon(
+                                                                    MetrolistIcons.Outlined.Settings,
+                                                                    contentDescription = stringResource(Res.string.devtools_title),
+                                                                    modifier = Modifier.size(24.dp),
+                                                                )
+                                                            }
+                                                        }
                                                         IconButton(
-                                                            onClick = { navigator.navigate(Screen.Devtools) },
+                                                            onClick = { navigator.navigate(Screen.ListenTogether) },
                                                             modifier =
                                                                 Modifier.tvFocusHighlight(
                                                                     CircleShape,
@@ -1157,147 +1176,121 @@ fun MetrolistApp(
                                                                 ),
                                                         ) {
                                                             Icon(
-                                                                MetrolistIcons.Outlined.Settings,
-                                                                contentDescription = stringResource(Res.string.devtools_title),
+                                                                MetrolistIcons.Outlined.Group,
+                                                                contentDescription = stringResource(Res.string.listen_together),
                                                                 modifier = Modifier.size(24.dp),
                                                             )
                                                         }
-                                                    }
-                                                    IconButton(
-                                                        onClick = { navigator.navigate(Screen.ListenTogether) },
-                                                        modifier =
-                                                            Modifier.tvFocusHighlight(
-                                                                CircleShape,
-                                                                scale = 1.08f,
-                                                                bringIntoView = false,
-                                                            ),
-                                                    ) {
-                                                        Icon(
-                                                            MetrolistIcons.Outlined.Group,
-                                                            contentDescription = stringResource(Res.string.listen_together),
-                                                            modifier = Modifier.size(24.dp),
-                                                        )
-                                                    }
-                                                    val updatePending = stringResource(Res.string.update_pending)
-                                                    Box {
-                                                        IconButton(
-                                                            onClick = { showAccountMenu = true },
-                                                            modifier =
-                                                                (
-                                                                    if (hasPendingUpdate) {
-                                                                        Modifier.semantics { stateDescription = updatePending }
-                                                                    } else {
-                                                                        Modifier
-                                                                    }
-                                                                ).tvFocusHighlight(
-                                                                    CircleShape,
-                                                                    scale = 1.08f,
-                                                                    bringIntoView = false,
-                                                                ),
-                                                        ) {
-                                                            TopBarProfileAvatar(
-                                                                accountName = accountName,
-                                                                accountThumbnail = accountThumbnail,
-                                                                hasPendingUpdate = hasPendingUpdate,
-                                                            )
+                                                        val updatePending = stringResource(Res.string.update_pending)
+                                                        Box {
+                                                            IconButton(
+                                                                onClick = { showAccountMenu = true },
+                                                                modifier =
+                                                                    (
+                                                                        if (hasPendingUpdate) {
+                                                                            Modifier.semantics { stateDescription = updatePending }
+                                                                        } else {
+                                                                            Modifier
+                                                                        }
+                                                                    ).tvFocusHighlight(
+                                                                        CircleShape,
+                                                                        scale = 1.08f,
+                                                                        bringIntoView = false,
+                                                                    ),
+                                                            ) {
+                                                                TopBarProfileAvatar(
+                                                                    accountName = accountName,
+                                                                    accountThumbnail = accountThumbnail,
+                                                                    hasPendingUpdate = hasPendingUpdate,
+                                                                )
+                                                            }
+                                                            if (showAccountMenu) {
+                                                                AccountMenu(
+                                                                    onClose = { showAccountMenu = false },
+                                                                    onNavigateToLogin = { navigator.navigate(Screen.Login) },
+                                                                    onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                                                                    onNavigateToSwitchChannel = {
+                                                                        navigator.navigate(Screen.SwitchChannel)
+                                                                    },
+                                                                    onNavigateToHistory = { navigator.navigate(Screen.History) },
+                                                                    onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
+                                                                    onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
+                                                                    onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                                                                    onLogout = {
+                                                                        coroutineScope.launch {
+                                                                            authManager.clearAllCredentials()
+                                                                            context.packageManager
+                                                                                .getLaunchIntentForPackage(context.packageName)
+                                                                                ?.apply {
+                                                                                    addFlags(
+                                                                                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                                                            Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                                                                    )
+                                                                                }?.let(context::startActivitySafely)
+                                                                        }
+                                                                    },
+                                                                )
+                                                            }
                                                         }
-                                                        if (showAccountMenu) {
-                                                            AccountMenu(
-                                                                onClose = { showAccountMenu = false },
-                                                                onNavigateToLogin = { navigator.navigate(Screen.Login) },
-                                                                onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-                                                                onNavigateToSwitchChannel = {
-                                                                    navigator.navigate(Screen.SwitchChannel)
-                                                                },
-                                                                onNavigateToHistory = { navigator.navigate(Screen.History) },
-                                                                onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
-                                                                onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
-                                                                onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                                                                onLogout = {
-                                                                    coroutineScope.launch {
-                                                                        authManager.clearAllCredentials()
-                                                                        context.packageManager
-                                                                            .getLaunchIntentForPackage(context.packageName)
-                                                                            ?.apply {
-                                                                                addFlags(
-                                                                                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                                                                                        Intent.FLAG_ACTIVITY_CLEAR_TASK,
-                                                                                )
-                                                                            }?.let(context::startActivitySafely)
-                                                                    }
-                                                                },
-                                                            )
-                                                        }
+                                                    },
+                                                    scrollBehavior = topAppBarScrollBehavior,
+                                                    colors =
+                                                        TopAppBarDefaults.topAppBarColors(
+                                                            containerColor =
+                                                                if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                                            scrolledContainerColor =
+                                                                if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                                            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        ),
+                                                )
+                                            }
+                                        },
+                                        modifier =
+                                            Modifier
+                                                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                                                .onSizeChanged { size ->
+                                                    if (hasBottomNavigation && shouldShowNavigationBar) {
+                                                        navigationBarContentInset =
+                                                            (maxHeight - with(density) { size.height.toDp() }).coerceAtLeast(0.dp)
                                                     }
                                                 },
-                                                scrollBehavior = topAppBarScrollBehavior,
-                                                colors =
-                                                    TopAppBarDefaults.topAppBarColors(
-                                                        containerColor =
-                                                            if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                                        scrolledContainerColor =
-                                                            if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                                                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    ),
-                                            )
-                                        }
-                                    },
-                                    modifier =
-                                        Modifier
-                                            .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
-                                            .onSizeChanged { size ->
-                                                if (hasBottomNavigation && shouldShowNavigationBar) {
-                                                    navigationBarContentInset =
-                                                        (maxHeight - with(density) { size.height.toDp() }).coerceAtLeast(0.dp)
-                                                }
-                                            },
-                                ) { scaffoldPadding ->
-                                    // Routes place content below their own headers; do not apply the Scaffold padding twice.
-                                    Box(
-                                        Modifier
-                                            .fillMaxSize()
-                                            .consumeWindowInsets(scaffoldPadding)
-                                            .consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
-                                    ) {
+                                    ) { scaffoldPadding ->
+                                        // Routes place content below their own headers; do not apply the Scaffold padding twice.
                                         Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxSize(),
+                                            Modifier
+                                                .fillMaxSize()
+                                                .consumeWindowInsets(scaffoldPadding)
+                                                .consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
                                         ) {
                                             Box(
                                                 modifier =
                                                     Modifier
-                                                        .fillMaxSize()
-                                                        .focusGroup()
-                                                        .focusRestorer()
-                                                        .then(
-                                                            if (useNavigationRail) {
-                                                                Modifier.focusProperties {
-                                                                    onExit = {
-                                                                        if (requestedFocusDirection == FocusDirection.Left) {
-                                                                            selectedRailFocusRequester.requestFocus()
+                                                        .fillMaxSize(),
+                                            ) {
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxSize()
+                                                            .focusGroup()
+                                                            .focusRestorer()
+                                                            .then(
+                                                                if (useNavigationRail) {
+                                                                    Modifier.focusProperties {
+                                                                        onExit = {
+                                                                            if (requestedFocusDirection == FocusDirection.Left) {
+                                                                                selectedRailFocusRequester.requestFocus()
+                                                                            }
                                                                         }
                                                                     }
-                                                                }
-                                                            } else {
-                                                                Modifier
-                                                            },
-                                                        ),
-                                            ) {
-                                                val navEntryProvider =
-                                                    remember(
-                                                        navigator,
-                                                        authManager,
-                                                        context,
-                                                        coroutineScope,
-                                                        pendingSearchQuery,
-                                                        floatingActionsBottomInset,
-                                                        homeScrollToTopEvents,
-                                                        libraryScrollToTopEvents,
-                                                    ) {
-                                                        getEntryProvider(
+                                                                } else {
+                                                                    Modifier
+                                                                },
+                                                            ),
+                                                ) {
+                                                    val navEntryProvider =
+                                                        remember(
                                                             navigator,
                                                             authManager,
                                                             context,
@@ -1306,43 +1299,54 @@ fun MetrolistApp(
                                                             floatingActionsBottomInset,
                                                             homeScrollToTopEvents,
                                                             libraryScrollToTopEvents,
-                                                            onSearchResultsVisible = { searchResultsVisible = it },
+                                                        ) {
+                                                            getEntryProvider(
+                                                                navigator,
+                                                                authManager,
+                                                                context,
+                                                                coroutineScope,
+                                                                pendingSearchQuery,
+                                                                floatingActionsBottomInset,
+                                                                homeScrollToTopEvents,
+                                                                libraryScrollToTopEvents,
+                                                                onSearchResultsVisible = { searchResultsVisible = it },
+                                                            )
+                                                        }
+                                                    // Scope the host default so dialogs can still resolve their own back dispatcher.
+                                                    CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
+                                                        NavDisplay(
+                                                            entries =
+                                                                navigationState.toEntries(
+                                                                    navEntryProvider,
+                                                                ),
+                                                            onBack = {
+                                                                if (!navigator.goBack()) {
+                                                                    onExitApp()
+                                                                } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                                    val target = resolveAndPersistStartupScreen()
+                                                                    navigationState.startRoute = target
+                                                                    navigator.navigate(target)
+                                                                }
+                                                            },
+                                                            sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                                            transitionSpec = { navigationEnter togetherWith navigationExit },
+                                                            popTransitionSpec = { navigationEnter togetherWith navigationExit },
+                                                            predictivePopTransitionSpec = {
+                                                                navigationEnter togetherWith navigationExit
+                                                            },
                                                         )
                                                     }
-                                                // Scope the host default so dialogs can still resolve their own back dispatcher.
-                                                CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
-                                                    NavDisplay(
-                                                        entries =
-                                                            navigationState.toEntries(
-                                                                navEntryProvider,
-                                                            ),
-                                                        onBack = {
-                                                            if (!navigator.goBack()) {
-                                                                onExitApp()
-                                                            } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
-                                                                val target = resolveAndPersistStartupScreen()
-                                                                navigationState.startRoute = target
-                                                                navigator.navigate(target)
-                                                            }
-                                                        },
-                                                        sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                        transitionSpec = { navigationEnter togetherWith navigationExit },
-                                                        popTransitionSpec = { navigationEnter togetherWith navigationExit },
-                                                        predictivePopTransitionSpec = {
-                                                            navigationEnter togetherWith navigationExit
+                                                }
+
+                                                installedReleaseNotes?.let { release ->
+                                                    ReleaseNotesSheet(
+                                                        release = release,
+                                                        onDismiss = {
+                                                            installedReleaseNotes = null
+                                                            AppUpdateManager.clearPendingRelease()
                                                         },
                                                     )
                                                 }
-                                            }
-
-                                            installedReleaseNotes?.let { release ->
-                                                ReleaseNotesSheet(
-                                                    release = release,
-                                                    onDismiss = {
-                                                        installedReleaseNotes = null
-                                                        AppUpdateManager.clearPendingRelease()
-                                                    },
-                                                )
                                             }
                                         }
                                     }

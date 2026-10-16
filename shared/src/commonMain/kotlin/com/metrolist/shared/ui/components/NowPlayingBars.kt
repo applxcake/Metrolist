@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.LocalContentObscured
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -47,7 +48,7 @@ fun NowPlayingBars(
         return
     }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val motionEnabled = animated && lifecycleState == Lifecycle.State.RESUMED
+    val motionEnabled = animated && lifecycleState == Lifecycle.State.RESUMED && !LocalContentObscured.current
     val bar1 = remember { Animatable(0.45f) }
     val bar2 = remember { Animatable(1f) }
     val bar3 = remember { Animatable(0.7f) }
