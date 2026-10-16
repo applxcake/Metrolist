@@ -190,7 +190,7 @@
     <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Supprime les résolutions vidéo enregistrées pour chaque clip</string>
     <string name="image_cache">Cache d\u0027images</string>
     <string name="song_cache">Cache des titres</string>
-    <string name="unlimited">Illimitée</string>
+    <string name="unlimited">Illimité</string>
     <string name="clear_all_downloads">Supprimer tous les téléchargements</string>
     <string name="clear_all_downloads_dialog">Êtes-vous certain·e de vouloir supprimer tous les fichiers audio téléchargés?</string>
     <string name="max_image_cache_size">Taille maximale du cache d\u0027images</string>
