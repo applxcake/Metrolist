@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.GridScreenPadding
 import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.currentGridThumbnailHeight
+import com.metrolist.shared.constants.gridCaptionHeight
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
@@ -393,8 +394,7 @@ private fun HomeCarouselShelf(
 ) {
     val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
     val itemWidth = imageSize
-    val itemHeight =
-        imageSize + 4.dp + with(LocalDensity.current) { if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp) }
+    val itemHeight = imageSize + gridCaptionHeight(isWide)
 
     HomeGallery(shelf, 1, itemWidth, itemHeight, if (isWide) 12.dp else GridTileSpacing, isWide = isWide) { _, item ->
         CarouselItem(
@@ -467,10 +467,7 @@ private fun HomeGridShelf(
     val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
     val rowHeight =
         if (useCards) {
-            imageSize + 4.dp +
-                with(LocalDensity.current) {
-                    if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp)
-                }
+            imageSize + gridCaptionHeight(isWide)
         } else {
             maxOf(48.dp, with(LocalDensity.current) { 36.sp.toDp() })
         }

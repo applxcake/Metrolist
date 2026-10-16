@@ -14,10 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.gridCellInset
+import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.stringResource
 
@@ -34,15 +35,13 @@ fun LibraryItemContainer(
         if (useLargeCorners) {
             RoundedCornerShape(20.dp)
         } else if (isGridView) {
-            RoundedCornerShape(
-                uiEnhanced(ThumbnailCornerRadius, 12.dp),
-            )
+            gridCellShape()
         } else {
             RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
         }
     Row(Modifier.clip(shape).then(modifier).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // Grid captions sit flush with the cell bottom; keep descenders clear of the rounded clip.
-        Box(Modifier.weight(1f).then(if (isGridView) Modifier.padding(bottom = 6.dp) else Modifier)) { content() }
+        // Grid captions sit flush with the cell bottom; keep them clear of the rounded clip.
+        Box(Modifier.weight(1f).then(if (isGridView) Modifier.padding(gridCellInset()) else Modifier)) { content() }
         if (!isGridView && onMenuClick != null) {
             IconButton(onClick = onMenuClick, modifier = Modifier.width(60.dp).height(48.dp)) {
                 Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))

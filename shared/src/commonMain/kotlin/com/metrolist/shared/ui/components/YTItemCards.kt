@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.GridCaptionSafeSpace
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
@@ -104,6 +105,8 @@ import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.theme.gridCellInset
+import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.formatDuration
@@ -404,6 +407,9 @@ fun YTGridItem(
             lineHeight = if (largeText) 16.sp else 12.sp,
             fontWeight = FontWeight.Medium,
         )
+    // The inset is carved out of the cell, not added to it, so the cell keeps the same outer size as the tile.
+    val inset = gridCellInset()
+    val artworkSize = (imageSize - inset * 2).coerceAtLeast(0.dp)
     val shape =
         imageShape
             ?: when (item) {
@@ -416,18 +422,19 @@ fun YTGridItem(
         modifier =
             modifier
                 .alpha(if (enabled) 1f else 0.38f)
-                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
+                .clip(gridCellShape())
                 .combinedClickable(
                     enabled = enabled,
                     onClick = onClick ?: {},
                     onLongClick = onLongClick,
                 ).onSecondaryClick(onLongClick ?: onShowMenu?.let { show -> { show(item) } })
+                .padding(inset)
                 .padding(contentPadding),
     ) {
         // The artwork always sits in a square slot: a 16:9 video thumbnail is centered inside it, so its title lines
         // up with the titles of the square song covers next to it.
         Box(
-            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize),
+            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize),
             contentAlignment = Alignment.Center,
         ) {
             val aspectRatio = if (squareArtwork) 1f else (item as? SongItem)?.previewAspectRatio ?: 1f
@@ -435,7 +442,7 @@ fun YTGridItem(
                 if (fillWidth) {
                     Modifier.fillMaxWidth().aspectRatio(aspectRatio)
                 } else {
-                    Modifier.width(imageSize).aspectRatio(aspectRatio)
+                    Modifier.width(artworkSize).aspectRatio(aspectRatio)
                 }
 
             Box(
@@ -620,6 +627,9 @@ fun YTGridItem(
                 }
             }
         }
+
+        // Safe space under the caption so descenders / Arabic marks are never clipped by the cell.
+        Spacer(modifier = Modifier.height(GridCaptionSafeSpace))
     }
 }
 
@@ -926,6 +936,7 @@ fun GridCard(
                 modifier = subtitleModifier,
             )
         }
+        Spacer(Modifier.height(GridCaptionSafeSpace))
     }
 }
 
