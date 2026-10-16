@@ -1310,7 +1310,12 @@ fun PlayerScreen(
                                                                     style = MaterialTheme.typography.titleMedium,
                                                                     color = textBackgroundColor.copy(alpha = 0.8f),
                                                                     maxLines = 1,
-                                                                    modifier = Modifier.basicMarquee(),
+                                                                    modifier =
+                                                                        Modifier.basicMarquee(
+                                                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                                                            initialDelayMillis = 3000,
+                                                                            velocity = 30.dp,
+                                                                        ),
                                                                 )
                                                             }
                                                         }

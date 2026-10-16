@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
@@ -132,23 +131,15 @@ fun PlaybackProgressSlider(
                             activeColor,
                             inactiveColor,
                         ) { trackModifier, trackColor, isBuffer ->
-                            LinearWavyProgressIndicator(
+                            WavyProgress(
                                 progress = { state.value },
-                                modifier = trackModifier,
+                                amplitude = amplitude,
                                 color = activeColor,
                                 trackColor = trackColor,
                                 stroke = stroke,
-                                trackStroke = stroke,
                                 gapSize = 12.dp,
-                                amplitude = { progress -> if (progress > 0f) amplitude else 0f },
-                                waveSpeed =
-                                    if (motionEnabled && isPlaying && !dragging &&
-                                        !isBuffer
-                                    ) {
-                                        WavyProgressIndicatorDefaults.LinearDeterminateWavelength
-                                    } else {
-                                        0.dp
-                                    },
+                                moving = motionEnabled && isPlaying && !dragging && !isBuffer,
+                                modifier = trackModifier,
                             )
                         }
                         Canvas(Modifier.fillMaxWidth().height(16.dp)) {
