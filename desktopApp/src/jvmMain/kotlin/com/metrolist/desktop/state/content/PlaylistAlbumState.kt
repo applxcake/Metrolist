@@ -422,8 +422,9 @@ object PlaylistAlbumState {
             songs.indexOfFirst {
                 if (song.playlistSetVideoId != null) it.playlistSetVideoId == song.playlistSetVideoId else it.id == song.id
             }
+        if (from < 0) return
         val to = (from + offset).coerceIn(0, songs.lastIndex)
-        if (from < 0 || from == to) return
+        if (from == to) return
         val setVideoId = song.playlistSetVideoId ?: return
         val targetSetVideoId = songs[to].playlistSetVideoId ?: return
         val rawSongs = unfilteredPlaylistData.playlistSongs()
