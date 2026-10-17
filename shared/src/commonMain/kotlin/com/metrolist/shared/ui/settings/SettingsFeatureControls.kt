@@ -78,7 +78,13 @@ internal fun CanvasContentOrderSetting(
     val settings = Settings.shared
     val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
     val availableSources =
-        contentOrder.filter { platform == SettingsPlatform.ANDROID || it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO }
+        contentOrder.filter {
+            when (platform) {
+                SettingsPlatform.ANDROID -> true
+                SettingsPlatform.DESKTOP -> it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO
+                SettingsPlatform.IOS -> it == CanvasContentSource.APPLE_MUSIC
+            }
+        }
     val enabledSources = CanvasContentSource.parseEnabled(settings.canvasEnabledSources)
 
     fun move(

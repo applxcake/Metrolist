@@ -726,30 +726,28 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     description = stringResource(Res.string.enable_animated_covers_desc),
                     checked = settings.enableAnimatedCovers,
                 ) { settings.enableAnimatedCovers = it }
-                if (host.platform != SettingsPlatform.IOS) {
-                    choice(
-                        id = "animatedCoverResolution",
-                        title = stringResource(Res.string.animated_cover_resolution),
-                        description = stringResource(Res.string.animated_cover_resolution_desc),
-                        valueLabel = resolutionChoices.first { it.id == settings.animatedCoverResolution.name }.label,
-                        choices = resolutionChoices,
-                        selectedChoiceId = settings.animatedCoverResolution.name,
-                        enabled = settings.enableAnimatedCovers,
-                    ) { settings.animatedCoverResolution = AnimatedCoverResolution.valueOf(it) }
-                }
+                choice(
+                    id = "animatedCoverResolution",
+                    title = stringResource(Res.string.animated_cover_resolution),
+                    description = stringResource(Res.string.animated_cover_resolution_desc),
+                    valueLabel = resolutionChoices.first { it.id == settings.animatedCoverResolution.name }.label,
+                    choices = resolutionChoices,
+                    selectedChoiceId = settings.animatedCoverResolution.name,
+                    enabled = settings.enableAnimatedCovers,
+                ) { settings.animatedCoverResolution = AnimatedCoverResolution.valueOf(it) }
+            }
+            group(
+                "sources",
+                stringResource(Res.string.artwork_sources),
+                stringResource(Res.string.canvas_content_order_desc),
+                enabled = settings.enableAnimatedCovers,
+            ) {
+                custom(
+                    id = "canvasContentOrder",
+                    title = stringResource(Res.string.canvas_content_order),
+                ) { CanvasContentOrderSetting(host.platform, settings.enableAnimatedCovers, host.onSpotifySignIn) }
             }
             if (host.platform != SettingsPlatform.IOS) {
-                group(
-                    "sources",
-                    stringResource(Res.string.artwork_sources),
-                    stringResource(Res.string.canvas_content_order_desc),
-                    enabled = settings.enableAnimatedCovers,
-                ) {
-                    custom(
-                        id = "canvasContentOrder",
-                        title = stringResource(Res.string.canvas_content_order),
-                    ) { CanvasContentOrderSetting(host.platform, settings.enableAnimatedCovers, host.onSpotifySignIn) }
-                }
                 group("artistArtwork", stringResource(Res.string.settings_artist_sources), enabled = settings.enableAnimatedCovers) {
                     switch(
                         id = "appleMusicArtistImages",

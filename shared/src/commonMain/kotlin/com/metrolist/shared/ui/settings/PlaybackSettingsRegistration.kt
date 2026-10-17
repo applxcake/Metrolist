@@ -241,39 +241,39 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     }
                 }
             }
-            group("crossfade", stringResource(Res.string.crossfade)) {
-                switch(
-                    id = "crossfadeEnabled",
-                    title = stringResource(Res.string.crossfade),
-                    description = stringResource(Res.string.track_transition_fade_desc),
-                    checked = settings.crossfadeEnabled,
-                ) {
-                    settings.crossfadeEnabled = it
-                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
-                }
-                slider(
-                    id = "crossfadeDuration",
-                    title = stringResource(Res.string.crossfade_duration),
-                    valueLabel = stringResource(Res.string.settings_seconds_value, settings.crossfadeDuration.roundToInt()),
-                    value = settings.crossfadeDuration,
-                    range = 1f..15f,
-                    steps = 13,
-                    enabled = settings.crossfadeEnabled,
-                    valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
-                ) {
-                    settings.crossfadeDuration = it.roundToInt().toFloat()
-                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
-                }
-                switch(
-                    id = "crossfadeGapless",
-                    title = stringResource(Res.string.crossfade_gapless),
-                    description = stringResource(Res.string.crossfade_gapless_desc),
-                    checked = settings.crossfadeGapless,
-                    enabled = settings.crossfadeEnabled,
-                ) {
-                    settings.crossfadeGapless = it
-                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
-                }
+        }
+        group("crossfade", stringResource(Res.string.crossfade)) {
+            switch(
+                id = "crossfadeEnabled",
+                title = stringResource(Res.string.crossfade),
+                description = stringResource(Res.string.track_transition_fade_desc),
+                checked = settings.crossfadeEnabled,
+            ) {
+                settings.crossfadeEnabled = it
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
+            slider(
+                id = "crossfadeDuration",
+                title = stringResource(Res.string.crossfade_duration),
+                valueLabel = stringResource(Res.string.settings_seconds_value, settings.crossfadeDuration.roundToInt()),
+                value = settings.crossfadeDuration,
+                range = 1f..15f,
+                steps = 13,
+                enabled = settings.crossfadeEnabled,
+                valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
+            ) {
+                settings.crossfadeDuration = it.roundToInt().toFloat()
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
+            switch(
+                id = "crossfadeGapless",
+                title = stringResource(Res.string.crossfade_gapless),
+                description = stringResource(Res.string.crossfade_gapless_desc),
+                checked = settings.crossfadeGapless,
+                enabled = settings.crossfadeEnabled,
+            ) {
+                settings.crossfadeGapless = it
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
         }
         group("queue", stringResource(Res.string.queue)) {

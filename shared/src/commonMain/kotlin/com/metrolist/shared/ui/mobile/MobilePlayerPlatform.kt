@@ -41,7 +41,7 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Player platform for the shared mobile app, which plays audio only and keeps its menus in common code. */
+/** Player platform for the shared mobile app, with menus in common code. */
 @OptIn(ExperimentalMaterial3Api::class)
 internal class MobilePlayerPlatform(
     private val database: MusicDatabase,
@@ -94,7 +94,6 @@ internal class MobilePlayerPlatform(
         onPiPClick: (() -> Unit)?,
     ) = Box(modifier)
 
-    // No native video decoder here: report the clip as failed so the player falls back to the next artwork.
     @Composable
     override fun AnimatedCoverVideo(
         url: String,
@@ -109,7 +108,19 @@ internal class MobilePlayerPlatform(
         onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
     ) {
-        LaunchedEffect(url) { onError?.invoke() }
+        // Music-video canvases still require the platform's separate video transport and clip support.
+        if (playbackResource != null || videoBytes != null || clips.isNotEmpty()) {
+            LaunchedEffect(url) { onError?.invoke() }
+            return
+        }
+        MobileAnimatedCoverVideo(
+            url = url,
+            headers = headers,
+            playing = playing,
+            onError = onError,
+            onReadyChanged = onReadyChanged,
+            modifier = modifier,
+        )
     }
 
     @Composable
