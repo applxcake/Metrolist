@@ -51,6 +51,7 @@ import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.SongListItem
+import com.metrolist.shared.ui.components.consumeReorderHandleTouches
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
@@ -617,9 +618,10 @@ private fun LazyItemScope.PlaylistSongItem(
             key = key,
         ) {
             val dragHandleModifier =
-                Modifier.draggableHandle(
-                    onDragStarted = { _ -> onReorderDragStarted() },
-                )
+                Modifier
+                    .longPressDraggableHandle(
+                        onDragStarted = { _ -> onReorderDragStarted() },
+                    ).consumeReorderHandleTouches()
             container {
                 SongListItem(
                     song = song,
@@ -632,10 +634,7 @@ private fun LazyItemScope.PlaylistSongItem(
                     onLongClick = onLongClick,
                     onArtistClick = onArtistClick,
                     trailingContent = trailingContent,
-                    modifier =
-                        modifier.longPressDraggableHandle(
-                            onDragStarted = { _ -> onReorderDragStarted() },
-                        ),
+                    modifier = modifier,
                     showThumbnail = true,
                     clickableMetadata = false,
                     longClickEnabled = false,

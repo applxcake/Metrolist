@@ -468,7 +468,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                             item = item,
                                             onToggleVisibility = { onToggleVisibility(item.key) },
                                             expanded = isSidebarExpanded,
-                                            modifier = Modifier.draggableHandle(),
+                                            modifier = Modifier.longPressDraggableHandle(),
                                         )
                                     }
                                 }

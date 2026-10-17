@@ -120,6 +120,7 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.consumeReorderHandleTouches
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.haptics.HapticType
@@ -422,12 +423,13 @@ fun QueueScreen(
                                     // only the gesture is disabled, so the row layout never shifts.
                                     val dragModifier =
                                         if (canControlPlayback && track.canRemove) {
-                                            Modifier.draggableHandle(
-                                                enabled = reorderEnabled,
-                                                onDragStarted = {
-                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                                },
-                                            )
+                                            Modifier
+                                                .longPressDraggableHandle(
+                                                    enabled = reorderEnabled,
+                                                    onDragStarted = {
+                                                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                    },
+                                                ).consumeReorderHandleTouches()
                                         } else {
                                             Modifier
                                         }
