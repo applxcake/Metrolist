@@ -2654,6 +2654,16 @@
     <string name="playlist_direction_ascending">Direction: ascending</string>
     <!-- Translators: Label for playlist direction descending in the Home and browse screens. -->
     <string name="playlist_direction_descending">Direction: descending</string>
+    <!-- Translators: Label for the listening period that covers the whole listening history in the My top playlist. -->
+    <string name="top_period_all_time">All time</string>
+    <!-- Translators: Label for the listening period of the last 24 hours in the My top playlist. -->
+    <string name="top_period_past_24_hours">Past 24 hours</string>
+    <!-- Translators: Label for the listening period of the last week in the My top playlist. -->
+    <string name="top_period_past_week">Past week</string>
+    <!-- Translators: Label for the listening period of the last month in the My top playlist. -->
+    <string name="top_period_past_month">Past month</string>
+    <!-- Translators: Label for the listening period of the last year in the My top playlist. -->
+    <string name="top_period_past_year">Past year</string>
     <!-- Translators: Label for playlist reorder in the Home and browse screens. -->
     <string name="playlist_reorder">Reorder</string>
     <!-- Translators: Label for no data in the listening statistics. -->

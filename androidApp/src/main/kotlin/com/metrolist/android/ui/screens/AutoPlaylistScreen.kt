@@ -125,11 +125,13 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.TopPlaylistPeriod
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.model.sortedForTopPlaylist
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
@@ -148,6 +150,8 @@ import com.metrolist.shared.ui.components.DetailArtGallery
 import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongSelectionControls
+import com.metrolist.shared.ui.components.TopPlaylistOrderControls
+import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.libraryCover
@@ -169,6 +173,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import kotlin.time.Clock
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -266,6 +271,9 @@ fun AutoPlaylistScreen(
     var collectionSort by remember { mutableStateOf(CollectionSort.NEWEST) }
     var playlistSort by remember { mutableStateOf(Settings.shared.playlistSongSort) }
     var playlistSortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    // My top: the listening period, and whether the most (descending) or the least listened songs come first.
+    var topPeriod by remember { mutableStateOf(TopPlaylistPeriod.ALL_TIME) }
+    var topDirection by remember { mutableStateOf(SortDirection.DESCENDING) }
     var likedReorderMode by remember { mutableStateOf(false) }
     val addToPlaylist = LocalPlaylistAdder.current
     val selection = rememberSelectionState(currentType)
@@ -300,6 +308,7 @@ fun AutoPlaylistScreen(
             isTopCollection,
             playlistSort,
             playlistSortDirection,
+            topDirection,
             likedReorderMode,
         ) {
             when {
@@ -317,7 +326,7 @@ fun AutoPlaylistScreen(
                 }
 
                 isTopCollection -> {
-                    songs.sortedForPlaylist(playlistSort, playlistSortDirection).filterForPlaylistSearch(collectionQuery)
+                    songs.sortedForTopPlaylist(topDirection).filterForPlaylistSearch(collectionQuery)
                 }
 
                 isLikedCollection && !likedReorderMode -> {
@@ -379,7 +388,7 @@ fun AutoPlaylistScreen(
             }
         }
 
-    LaunchedEffect(currentType) {
+    LaunchedEffect(currentType, topPeriod.takeIf { currentType == "top100" }) {
         isLoading = true
         selection.exit()
         collectionQuery = ""
@@ -456,7 +465,7 @@ fun AutoPlaylistScreen(
                 songs =
                     database
                         .dao()
-                        .mostPlayedSongs(0L, limit = 100)
+                        .mostPlayedSongs(topPeriod.fromTimestamp(Clock.System.now().toEpochMilliseconds()), limit = 100)
                         .first()
                         .map { it.toSongItem() }
             }
@@ -709,7 +718,18 @@ fun AutoPlaylistScreen(
                             }
                         }
 
-                        isLikedCollection || isTopCollection -> {
+                        isTopCollection -> {
+                            TopPlaylistOrderControls(
+                                text = topPlaylistOrderControlsText(),
+                                period = topPeriod,
+                                sortDirection = topDirection,
+                                onPeriodChange = { topPeriod = it },
+                                onSortDirectionChange = { topDirection = it },
+                                modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                            )
+                        }
+
+                        isLikedCollection -> {
                             PlaylistOrderControls(
                                 text = playlistOrderControlsText(),
                                 sort = playlistSort,
