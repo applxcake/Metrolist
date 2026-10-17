@@ -2,6 +2,7 @@ package com.metrolist.shared.model
 
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongMetadataState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -50,6 +51,13 @@ data class SongItem(
 
 val SongItem.artworkExplicitness: Boolean?
     get() = if (isExplicit) true else explicitness
+
+fun SongItem.matchesSongQuery(term: String): Boolean {
+    val displayed = SongMetadataState.apply(this)
+    return displayed.title.contains(term, ignoreCase = true) ||
+        displayed.artists.any { it.name.contains(term, ignoreCase = true) } ||
+        album?.name?.contains(term, ignoreCase = true) == true
+}
 
 @Serializable
 data class AlbumItem(

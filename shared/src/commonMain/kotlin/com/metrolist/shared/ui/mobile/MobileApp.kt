@@ -51,7 +51,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -184,6 +183,7 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.MiniPlayer
+import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -907,7 +907,7 @@ fun MobileApp(
                                             },
                                             state = pullToRefreshState,
                                             indicator = {
-                                                PullToRefreshDefaults.LoadingIndicator(
+                                                RefreshIndicator(
                                                     state = pullToRefreshState,
                                                     isRefreshing = isRefreshing,
                                                     modifier = Modifier.align(Alignment.TopCenter),

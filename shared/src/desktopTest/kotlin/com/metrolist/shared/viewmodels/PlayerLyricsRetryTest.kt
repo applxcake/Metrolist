@@ -67,7 +67,7 @@ class PlayerLyricsRetryTest {
                     }
                 }
             try {
-                val song = SongItem("song", "Song", null, emptyList(), AlbumTiny("album", "Album"))
+                val song = SongItem("song", "Song", null, emptyList(), AlbumTiny("album", "Album"), customTitle = "Edited song")
                 val controller = TestController(song)
                 val vm =
                     withContext(dispatcher) {
@@ -82,7 +82,13 @@ class PlayerLyricsRetryTest {
                             scope,
                         )
                     }
-                withTimeout(5_000L) { vm.uiState.first { it.currentSong?.id == song.id } }
+                withTimeout(5_000L) { vm.uiState.first { it.currentSong?.id == song.id && it.queueItems.isNotEmpty() } }
+                assertEquals(
+                    "Edited song",
+                    vm.uiState.value.queueItems
+                        .single()
+                        .title,
+                )
                 withContext(dispatcher) { vm.loadLyrics(song.id, song.title) }
                 fetched.await()
                 withTimeout(5_000L) { vm.uiState.first { !it.isLyricsLoading } }
@@ -110,7 +116,7 @@ class PlayerLyricsRetryTest {
     private class TestController(
         song: SongItem,
     ) : PlaybackController {
-        override val state = MutableStateFlow(PlaybackUiState(currentSong = song))
+        override val state = MutableStateFlow(PlaybackUiState(currentSong = song, queue = listOf(song)))
 
         override fun play(
             song: SongItem,

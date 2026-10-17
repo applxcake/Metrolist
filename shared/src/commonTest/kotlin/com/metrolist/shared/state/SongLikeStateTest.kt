@@ -16,6 +16,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -31,6 +32,70 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SongLikeStateTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun overlappingRefreshesShareOneRequestAndKeepRemoteOrder() =
+        runTest {
+            val started = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<List<SongItem>>()
+            var duplicateCalls = 0
+            val first =
+                async {
+                    SongLikeState.refreshLikesFromRemote {
+                        started.complete(Unit)
+                        response.await()
+                    }
+                }
+            started.await()
+            assertTrue(SongLikeState.isRefreshing)
+            val second =
+                async {
+                    SongLikeState.refreshLikesFromRemote {
+                        duplicateCalls++
+                        emptyList()
+                    }
+                }
+            runCurrent()
+            val remote = (1..1500).map { testSong.copy(id = "song-$it") }
+            response.complete(remote)
+            assertTrue(first.await())
+            assertTrue(second.await())
+            assertEquals(0, duplicateCalls)
+            assertEquals(remote, SongLikeState.likedSongs)
+            assertFalse(SongLikeState.isRefreshing)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun cancellingRefreshClearsLoadingAndReleasesJoinedCallers() =
+        runTest {
+            val started = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<List<SongItem>>()
+            val first =
+                async {
+                    SongLikeState.refreshLikesFromRemote {
+                        started.complete(Unit)
+                        response.await()
+                    }
+                }
+            started.await()
+            val second = async { SongLikeState.refreshLikesFromRemote { error("Duplicate request") } }
+            runCurrent()
+            first.cancelAndJoin()
+            assertFalse(second.await())
+            assertFalse(SongLikeState.isRefreshing)
+            assertTrue(SongLikeState.refreshLikesFromRemote { listOf(testSong) })
+        }
+
+    @Test
+    fun failedRefreshClearsLoadingAndPreservesSnapshot() =
+        runTest {
+            SongLikeState.replaceLikesLocally(listOf(testSong))
+            assertFalse(SongLikeState.refreshLikesFromRemote { error("Offline") })
+            assertFalse(SongLikeState.isRefreshing)
+            assertEquals(listOf(testSong), SongLikeState.likedSongs)
+        }
+
     private lateinit var backing: MapSettings
     private val testSong =
         SongItem(

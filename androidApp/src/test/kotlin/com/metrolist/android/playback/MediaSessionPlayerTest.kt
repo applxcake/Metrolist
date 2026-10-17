@@ -2,13 +2,19 @@ package com.metrolist.android.playback
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.media3.common.C
+import androidx.media3.common.HeartRating
 import androidx.media3.common.IllegalSeekPositionException
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.StarRating
+import androidx.media3.common.ThumbRating
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.metrolist.shared.cast.CastConnectionStatus
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastProtocol
@@ -23,6 +29,7 @@ import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -64,6 +71,51 @@ class MediaSessionPlayerTest {
     @After
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun `external ratings set likes idempotently and publish current rating without changing the queue`() {
+        val track = song("external-rating")
+        val backend = RecordingPlaybackPlayer(listOf(track))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            var timelines = 0
+            var metadataUpdates = 0
+            adapter.addListener(
+                object : Player.Listener {
+                    override fun onTimelineChanged(
+                        timeline: Timeline,
+                        reason: Int,
+                    ) {
+                        timelines++
+                    }
+
+                    override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+                        metadataUpdates++
+                    }
+                },
+            )
+            assertEquals(SessionResult.RESULT_SUCCESS, setMediaSessionRating(track, ThumbRating(true)))
+            assertEquals(SessionResult.RESULT_SUCCESS, setMediaSessionRating(track, HeartRating(true)))
+            assertTrue((adapter.mediaMetadata.userRating as ThumbRating).isThumbsUp)
+            assertEquals(1, metadataUpdates)
+            assertEquals(0, timelines)
+            assertEquals(SessionResult.RESULT_SUCCESS, setMediaSessionRating(track, ThumbRating()))
+            assertFalse(SongLikeState.isLiked(track.id))
+            assertEquals(SessionError.ERROR_NOT_SUPPORTED, setMediaSessionRating(track, StarRating(5, 3f)))
+            assertEquals(SessionError.ERROR_BAD_VALUE, setMediaSessionRating(null, ThumbRating(true)))
+        } finally {
+            SongLikeState.removeLike(track.id)
+            scope.cancel()
+        }
     }
 
     @Test

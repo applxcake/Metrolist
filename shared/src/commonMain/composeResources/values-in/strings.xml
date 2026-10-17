@@ -930,15 +930,9 @@
     <string name="spotify_import_picker_description">Pilih satu playlist untuk menambahkannya ke tujuan yang sudah ada, atau pilih beberapa playlist untuk membuatnya secara terpisah.</string>
     <string name="spotify_import_selected_count">%1$d dipilih</string>
     <string name="spotify_import_playlist_label">Playlist Spotify</string>
-    <string name="spotify_import_song_count">%1$d lagu</string>
-    <string name="spotify_import_song_count_plural">%1$d lagu</string>
     <string name="spotify_import_review">Tinjau (%1$d)</string>
-    <string name="spotify_import_review_title">Tinjau playlist Spotify</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d lagu</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlist / %2$d lagu</string>
     <string name="spotify_import_limit_warning">Impor Spotify dibatasi hingga 5,000 item pertama dalam setiap playlist.</string>
     <string name="spotify_import_choose_destination">Pilih tujuan</string>
-    <string name="spotify_import_import_playlists">Impor playlist</string>
     <string name="spotify_import_destination_description">Buat playlist YouTube Music yang tersinkronisasi atau tambahkan lagu-lagu ini ke playlist yang dapat Anda edit.</string>
     <string name="spotify_import_create_new_playlist">Buat playlist YouTube Music baru</string>
     <string name="spotify_import_existing_playlists">Daftar putar yang ada</string>

@@ -96,7 +96,11 @@ fun PlaylistOrderControls(
                             sortMenuExpanded = true
                         },
                         enabled = !reorderMode,
-                        modifier = Modifier.focusRequester(leadingFocusRequester).semantics { contentDescription = text.sortOptions },
+                        modifier =
+                            Modifier
+                                .focusRequester(leadingFocusRequester)
+                                .menuAnchorSemantics(sortMenuExpanded)
+                                .semantics { contentDescription = text.sortOptions },
                     ) {
                         Text(text.sortLabels.getValue(sort), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }

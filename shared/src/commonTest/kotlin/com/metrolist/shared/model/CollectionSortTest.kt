@@ -12,7 +12,12 @@ class CollectionSortTest {
         val metadata = mapOf("oldest" to CollectionMeta(100, 1), "middle" to CollectionMeta(200, 1), "newest" to CollectionMeta(300, 1))
         for (source in listOf(listOf(middle, oldest, newest), listOf(newest, middle, oldest))) {
             assertEquals(listOf(newest, middle, oldest), source.presentCollection("", CollectionSort.NEWEST) { metadata[it.id] })
-            assertEquals(listOf(oldest, middle, newest), source.presentCollection("", CollectionSort.OLDEST) { metadata[it.id] })
+            assertEquals(
+                listOf(oldest, middle, newest),
+                source.presentCollection("", CollectionSort.NEWEST, SortDirection.ASCENDING) {
+                    metadata[it.id]
+                },
+            )
         }
     }
 

@@ -1153,10 +1153,8 @@
     <string name="device_connect_summary">Yhdistä samassa verkossa olevat samalle tilille kirjautuneet laitteesi. Yhteys on salattu.</string>
     <string name="simple_style">Yksinkertainen</string>
     <string name="downloaded_episodes">Ladatut jaksot</string>
-    <string name="spotify_import_song_count">%1$d kappale</string>
     <string name="no_downloaded_episodes">Ei ladattuja jaksoja</string>
     <string name="account_login_with_token_hint">Napauta nähdäksesi tai muokataksesi tokeniasi</string>
-    <string name="spotify_import_song_count_plural">%1$d kappaletta</string>
     <string name="invalid_room_code">Tällä koodilla ei löydy huonetta</string>
     <string name="discord_activity_type">Toiminnan tyyppi</string>
     <string name="listen_together_connected">Yhdistetty</string>
@@ -1332,11 +1330,7 @@
     <string name="spotify_import_loading_playlists">Ladataan Spotify-soittolistoja</string>
     <string name="spotify_import_picker_description">Valitse yksi soittolista lisätäksesi sen nykyiseen sijaintiin tai valitse useampi tuodaksesi ne erillisinä.</string>
     <string name="spotify_import_playlist_label">Spotify-soittolista</string>
-    <string name="spotify_import_review_title">Tarkista Spotify-soittolistat</string>
-    <string name="spotify_import_playlist_count">%1$d soittolista / %2$d kappaletta</string>
-    <string name="spotify_import_playlist_count_plural">%1$d soittolistaa / %2$d kappaletta</string>
     <string name="spotify_import_choose_destination">Valitse kohde</string>
-    <string name="spotify_import_import_playlists">Tuo soittolistat</string>
     <string name="spotify_import_create_new_playlist">Luo uusi Youtube Music-soittolista</string>
     <string name="spotify_import_existing_playlists">Nykyiset soittolistat</string>
     <string name="spotify_import_loading_library">Ladataan Spotify-kirjastoasi</string>
@@ -1898,7 +1892,6 @@
     <string name="import_duplicate_playlist_message">Soittolista nimeltä \"%1$s\" on jo olemassa. Siinä on %2$d kappaletta. Haluatko silti jatkaa tuontia?</string>
     <string name="import_duplicate_playlist_import_anyway">Tuo silti</string>
     <string name="import_duplicate_playlist_skip">Ohita</string>
-    <string name="import_large_playlist_notice">Suuri soittolista havaittu (%1$d kappaletta). Tuonti on toimii asynkronisesti ja sinulle ilmoitetaan, kun se valmistuu.</string>
     <string name="import_action_start">Aloita tuonti</string>
     <string name="import_action_choose_file">Valitse tiedosto</string>
     <string name="import_cancel">Peru tuonti</string>

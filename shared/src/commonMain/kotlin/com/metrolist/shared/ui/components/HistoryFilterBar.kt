@@ -150,6 +150,7 @@ fun HistoryFilterBar(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
                             onClick = { sortExpanded = true },
+                            modifier = Modifier.menuAnchorSemantics(sortExpanded),
                         ) {
                             Text(
                                 text = text.sortLabels.getValue(sort),

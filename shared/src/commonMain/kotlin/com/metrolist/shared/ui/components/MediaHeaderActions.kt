@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -91,12 +92,12 @@ fun MediaHeaderActions(
         ) {
             val playModifier =
                 when {
-                    wrapContent -> Modifier.height(buttonHeight)
+                    wrapContent -> Modifier.heightIn(min = buttonHeight)
                     else -> Modifier.weight(1f).heightIn(min = buttonHeight)
                 }
             val shuffleModifier =
                 when {
-                    wrapContent -> Modifier.height(buttonHeight)
+                    wrapContent -> Modifier.heightIn(min = buttonHeight)
                     else -> Modifier.weight(1f).heightIn(min = buttonHeight)
                 }
 
@@ -104,7 +105,7 @@ fun MediaHeaderActions(
                 onClick = onPlayAll,
                 modifier = playModifier,
                 shape = RoundedCornerShape(100.dp),
-                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp),
+                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp, vertical = 8.dp),
                 colors =
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -121,7 +122,8 @@ fun MediaHeaderActions(
                     playLabel,
                     style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -130,7 +132,7 @@ fun MediaHeaderActions(
                 onClick = onShuffle,
                 modifier = shuffleModifier,
                 shape = RoundedCornerShape(100.dp),
-                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp),
+                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp, vertical = 8.dp),
                 colors =
                     ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
@@ -146,7 +148,8 @@ fun MediaHeaderActions(
                     shuffleLabel,
                     style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

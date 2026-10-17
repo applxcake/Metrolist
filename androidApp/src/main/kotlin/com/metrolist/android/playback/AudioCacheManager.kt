@@ -15,6 +15,11 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
+import coil3.annotation.ExperimentalCoilApi
+import coil3.decode.BlackholeDecoder
+import coil3.imageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -404,6 +409,7 @@ class AudioCacheManager(
         storageLock.song(song.id) { storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress) }
     }
 
+    @OptIn(ExperimentalCoilApi::class)
     private suspend fun storeAudioFile(
         song: SongItem,
         resource: PlaybackResource,
@@ -527,6 +533,19 @@ class AudioCacheManager(
                 database.dao().updateCachedInfo(song.id, true)
             }
             scanIfShared(storedPath, storedMimeType, kind, song)
+            if (Settings.shared.maxImageCacheSize > 0) {
+                song.thumbnail?.let { url ->
+                    context.imageLoader.execute(
+                        ImageRequest
+                            .Builder(context)
+                            .data(url)
+                            .size(544)
+                            .memoryCachePolicy(CachePolicy.DISABLED)
+                            .decoderFactory(BlackholeDecoder.Factory())
+                            .build(),
+                    )
+                }
+            }
         } catch (e: Exception) {
             tempFile.delete()
             File(tempFile.parentFile, "$safeId.opus.tmp").delete()

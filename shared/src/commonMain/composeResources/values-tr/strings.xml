@@ -1322,15 +1322,9 @@
     <string name="spotify_import_picker_description">Mevcut bir hedefe eklemek için bir çalma listesi seçin veya ayrı ayrı oluşturmak için birkaç tane seçin.</string>
     <string name="spotify_import_selected_count">%1$d seçildi</string>
     <string name="spotify_import_playlist_label">Spotify çalma listesi</string>
-    <string name="spotify_import_song_count">%1$d şarkı</string>
-    <string name="spotify_import_song_count_plural">%1$d şarkı</string>
     <string name="spotify_import_review">İncele (%1$d)</string>
-    <string name="spotify_import_review_title">Spotify çalma listelerini inceleyin</string>
-    <string name="spotify_import_playlist_count">%1$d çalma listesi / %2$d şarkı</string>
-    <string name="spotify_import_playlist_count_plural">%1$d çalma listesi / %2$d şarkı</string>
     <string name="spotify_import_limit_warning">Spotify içe aktarmaları her çalma listesindeki ilk 5.000 ögeyle sınırlıdır.</string>
     <string name="spotify_import_choose_destination">Hedef seçin</string>
-    <string name="spotify_import_import_playlists">Çalma listelerini içe aktar</string>
     <string name="spotify_import_destination_description">Eşitlenen bir YouTube Music çalma listesi oluşturun veya bu şarkıları düzenleyebileceğiniz bir listeye ekleyin.</string>
     <string name="spotify_import_create_new_playlist">Yeni bir YouTube Music çalma listesi oluştur</string>
     <string name="spotify_import_existing_playlists">Mevcut çalma listeleri</string>
@@ -1872,7 +1866,6 @@
     <string name="import_duplicate_playlist_message">“%1$s” adlı bir çalma listesi zaten mevcut ve içinde %2$d şarkı bulunuyor. Yine de içe aktarmak istiyor musunuz?</string>
     <string name="import_duplicate_playlist_import_anyway">Yine de içe aktar</string>
     <string name="import_duplicate_playlist_skip">Geç</string>
-    <string name="import_large_playlist_notice">Büyük bir çalma listesi tespit edildi (%1$d şarkı). Aktarım eşzamansız olarak yürütülüyor ve tamamlandığında size bildirim gönderilecektir.</string>
     <string name="import_action_start">İçe Aktarmayı Başlat</string>
     <string name="import_action_choose_file">Dosya seçin</string>
     <string name="import_cancel">İçe aktarmayı iptal et</string>

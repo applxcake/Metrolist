@@ -21,6 +21,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.AutomotiveAutoPlaylist
@@ -209,6 +210,7 @@ internal class AutomotiveMediaLibrary(
     private val database: MusicDatabase,
     private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
     private val isNetworkConnected: () -> Boolean = { PlaybackNetworkStateStore.current.connected },
+    private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     private data class RemotePlaylistState(
         var page: PlaylistPage? = null,
@@ -249,6 +251,78 @@ internal class AutomotiveMediaLibrary(
     private val searchResults = ConcurrentHashMap<String, CachedSearch>()
     private val remotePlaylists = ConcurrentHashMap<String, RemotePlaylistState>()
     private val remotePlaylistLocks = ConcurrentHashMap<String, Mutex>()
+    private val homeLock = Mutex()
+    private var homeIdentity: List<String>? = null
+    private var homeItems = emptyList<YTItem>()
+    private var homeLoadedAtMs = 0L
+
+    private fun currentHomeIdentity() =
+        listOf(Settings.shared.dataSyncId, Settings.shared.innerTubeCookie, Settings.shared.contentLanguage, Settings.shared.contentCountry)
+
+    private suspend fun homeChildren(): List<MediaItem> =
+        homeLock.withLock {
+            val identity = currentHomeIdentity()
+            if (homeIdentity != identity) {
+                homeIdentity = identity
+                homeItems = emptyList()
+                homeLoadedAtMs = 0L
+            }
+            if (isNetworkConnected() && (homeItems.isEmpty() || nowMs() - homeLoadedAtMs >= SEARCH_CACHE_TTL_MS)) {
+                try {
+                    val items =
+                        repository
+                            .getHomePageData()
+                            .sections
+                            .flatMap { it.items }
+                            .distinctBy { it.id }
+                    if (identity != currentHomeIdentity()) return@withLock emptyList()
+                    if (items.isNotEmpty()) {
+                        homeItems = items
+                        homeLoadedAtMs = nowMs()
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    if (homeItems.isEmpty()) throw error
+                }
+            }
+            if (identity != currentHomeIdentity()) return@withLock emptyList()
+            BlockedContent.filterItems(homeItems).mapNotNull { item ->
+                when (item) {
+                    is SongItem -> {
+                        song(item)
+                    }
+
+                    is AlbumItem -> {
+                        folder(
+                            AutomotiveMediaIds.album(item.id),
+                            item.title,
+                            MediaMetadata.MEDIA_TYPE_ALBUM,
+                            item.thumbnail,
+                            item.artists.joinToString { it.displayName },
+                        )
+                    }
+
+                    is ArtistItem -> {
+                        folder(AutomotiveMediaIds.artist(item.id), item.title, MediaMetadata.MEDIA_TYPE_ARTIST, item.thumbnail)
+                    }
+
+                    is PlaylistItem -> {
+                        folder(
+                            AutomotiveMediaIds.youtubePlaylist(item.id),
+                            item.title,
+                            MediaMetadata.MEDIA_TYPE_PLAYLIST,
+                            item.thumbnail,
+                            item.author,
+                        )
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            }
+        }
 
     val rootItem: MediaItem =
         folder(
@@ -317,13 +391,7 @@ internal class AutomotiveMediaLibrary(
         val items =
             when (parentId) {
                 AutomotiveMediaIds.HOME -> {
-                    repository
-                        .getHomePageData()
-                        .sections
-                        .flatMap { it.items.filterIsInstance<SongItem>() }
-                        .distinctBy { it.id }
-                        .let(::filterSongs)
-                        .map(::song)
+                    homeChildren()
                 }
 
                 AutomotiveMediaIds.HISTORY -> {
@@ -719,6 +787,14 @@ internal class AutomotiveMediaLibrary(
         requiredCount: Int,
     ): List<MediaItem> {
         AutomotiveMediaIds.albumId(parentId)?.let { albumId ->
+            if (homeItems.any { it is AlbumItem && it.id == albumId } && isNetworkConnected()) {
+                return repository
+                    .getAlbum(albumId)
+                    ?.songs
+                    .orEmpty()
+                    .let(::filterSongs)
+                    .map(::song)
+            }
             return database
                 .dao()
                 .albumSongs(albumId)
@@ -728,6 +804,9 @@ internal class AutomotiveMediaLibrary(
                 .map(::song)
         }
         AutomotiveMediaIds.artistId(parentId)?.let { artistId ->
+            if (homeItems.any { it is ArtistItem && it.id == artistId } && isNetworkConnected()) {
+                return repository.getArtistSongs(artistId).let(::filterSongs).map(::song)
+            }
             return database
                 .dao()
                 .artistSongsByNameAsc(artistId)

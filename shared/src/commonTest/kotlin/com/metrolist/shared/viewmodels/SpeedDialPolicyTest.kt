@@ -11,6 +11,13 @@ import kotlin.test.assertEquals
 
 class SpeedDialPolicyTest {
     @Test
+    fun refreshedPinnedArtworkIsNotReplacedByCachedRecommendation() {
+        val pin = PlaylistItem("playlist", "Playlist", "fresh.jpg")
+        val cached = pin.copy(thumbnail = "expired.jpg", playEndpointParams = "play")
+        assertEquals(listOf(cached.copy(thumbnail = "fresh.jpg")), mergeSpeedDialItems(listOf(pin), listOf(cached)))
+    }
+
+    @Test
     fun quickPicksPrecedeBalancedHomeShelves() {
         val result =
             speedDialRecommendations(

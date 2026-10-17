@@ -1355,15 +1355,9 @@
     <string name="spotify_import_picker_description">Selecciona una lista de reproducción para agregarla a un destino existente, o selecciona varias para crearlas por separado.</string>
     <string name="spotify_import_selected_count">%1$d seleccionadas</string>
     <string name="spotify_import_playlist_label">Lista de reproducción de Spotify</string>
-    <string name="spotify_import_song_count">%1$d canción</string>
-    <string name="spotify_import_song_count_plural">%1$d canciones</string>
     <string name="spotify_import_review">Revisar (%1$d)</string>
-    <string name="spotify_import_review_title">Revisar listas de reproducción de Spotify</string>
-    <string name="spotify_import_playlist_count">%1$d lista de reproducción / %2$d canciones</string>
-    <string name="spotify_import_playlist_count_plural">%1$d listas de reproducción / %2$d canciones</string>
     <string name="spotify_import_limit_warning">Las importaciones de Spotify están limitadas a los primeros 5,000 elementos de cada lista de reproducción.</string>
     <string name="spotify_import_choose_destination">Elegir destino</string>
-    <string name="spotify_import_import_playlists">Importar listas de reproducción</string>
     <string name="spotify_import_destination_description">Crea una lista de reproducción sincronizada de YouTube Music o agrega estas canciones a una que puedas editar.</string>
     <string name="spotify_import_create_new_playlist">Crear una nueva lista de reproducción en YouTube Music</string>
     <string name="spotify_import_existing_playlists">Listas de reproducción existentes</string>
@@ -1908,7 +1902,6 @@
     <string name="import_duplicate_playlist_message">Ya existe una lista llamada \"%1$s\" con %2$d canciones. ¿Importar de todos modos?</string>
     <string name="import_duplicate_playlist_import_anyway">Importar de todos modos</string>
     <string name="import_duplicate_playlist_skip">Omitir</string>
-    <string name="import_large_playlist_notice">Se detectó una lista grande (%1$d canciones). La importación se ejecuta en segundo plano y te notificará cuando termine.</string>
     <string name="import_action_start">Iniciar importación</string>
     <string name="import_action_choose_file">Elegir archivo</string>
     <string name="import_cancel">Cancelar importación</string>

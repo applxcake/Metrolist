@@ -86,7 +86,7 @@ fun PlayerMenuActionGroup(
                         Text(
                             text = action.title,
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         action.description?.let { description ->
@@ -95,7 +95,7 @@ fun PlayerMenuActionGroup(
                                 text = description,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }

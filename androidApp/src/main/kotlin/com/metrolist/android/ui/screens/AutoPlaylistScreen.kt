@@ -102,9 +102,9 @@ import com.metrolist.shared.generated.resources.more_actions
 import com.metrolist.shared.generated.resources.my_top_100
 import com.metrolist.shared.generated.resources.podcasts
 import com.metrolist.shared.generated.resources.remove
-import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.remove_all
 import com.metrolist.shared.generated.resources.remove_from_device
+import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.generated.resources.stored_clear_cache_title
 import com.metrolist.shared.generated.resources.stored_clear_collection
@@ -142,6 +142,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
@@ -151,16 +152,16 @@ import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.TopPlaylistOrderControls
-import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
-import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.libraryCover
+import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.localizedErrorMessage
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.collectionFilterBarText
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.valentinilk.shimmer.shimmer
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.CancellationException
@@ -260,7 +261,6 @@ fun AutoPlaylistScreen(
     var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isUploading by remember { mutableStateOf(false) }
-    var hasLoadedOnce by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var showCollectionMenu by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -269,8 +269,12 @@ fun AutoPlaylistScreen(
     val playCounts by remember(database) { database.collectionPlayCounts() }.collectAsState(emptyMap())
     var collectionDirection by remember { mutableStateOf(SortDirection.DESCENDING) }
     var collectionSort by remember { mutableStateOf(CollectionSort.NEWEST) }
-    var playlistSort by remember { mutableStateOf(Settings.shared.playlistSongSort) }
-    var playlistSortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    var playlistSort by remember(currentType) {
+        mutableStateOf(if (currentType == "liked") Settings.shared.likedSongSort else Settings.shared.playlistSongSort)
+    }
+    var playlistSortDirection by remember(currentType) {
+        mutableStateOf(if (currentType == "liked") Settings.shared.likedSongSortDirection else Settings.shared.playlistSongSortDirection)
+    }
     // My top: the listening period, and whether the most (descending) or the least listened songs come first.
     var topPeriod by remember { mutableStateOf(TopPlaylistPeriod.ALL_TIME) }
     var topDirection by remember { mutableStateOf(SortDirection.DESCENDING) }
@@ -295,9 +299,11 @@ fun AutoPlaylistScreen(
     val isStoredCollection = currentType == "downloaded" || currentType == "cached"
     val isLikedCollection = currentType == "liked"
     val isTopCollection = currentType == "top100"
+    val metadataRevision by SongMetadataState.revision.collectAsState()
     val displayedSongs =
         remember(
             songs,
+            metadataRevision,
             collectionEntryMap,
             collectionQuery,
             collectionSort,
@@ -427,7 +433,6 @@ fun AutoPlaylistScreen(
                             },
                         )
                     isLoading = false
-                    hasLoadedOnce = true
                 }
                 return@LaunchedEffect
             }
@@ -456,7 +461,6 @@ fun AutoPlaylistScreen(
                             },
                         )
                     isLoading = false
-                    hasLoadedOnce = true
                 }
                 return@LaunchedEffect
             }
@@ -514,51 +518,50 @@ fun AutoPlaylistScreen(
         }
         songs = BlockedContent.filterSongs(songs)
         isLoading = false
-        hasLoadedOnce = true
     }
 
     val selectionBar: @Composable () -> Unit = {
-                SongSelectionControls(
-                    selectedCount = selectedSongs.size,
-                    selectedSongs = selectedSongs,
-                    onPlay = { playerConnection?.playQueue(selectedSongs, 0, autoPlaylistTitle(currentType)) },
-                    onShuffle = { playerConnection?.shuffleQueue(selectedSongs, autoPlaylistTitle(currentType)) },
-                    allSelected = selection.allSelected(displayedSongIds),
-                    onDone = selection::exit,
-                    onSelectAll = { selection.toggleAll(displayedSongIds) },
-                    onPlayNext = { playerConnection?.addToQueue(selectedSongs, playNext = true) },
-                    onAddToQueue = { playerConnection?.addToQueue(selectedSongs) },
-                    onDownload = {
-                        requireDownloadNotifications {
-                            scope.launch {
-                                songDownloadManager.downloadAll(
-                                    selectedSongs,
-                                )
-                            }
-                        }
-                    },
-                    onAddToPlaylist = { addToPlaylist(selectedSongs) },
-                    onRemove =
-                        when {
-                            isLikedCollection -> {
-                                { selectedSongs.forEach { SongLikeState.removeLike(it.id) } }
-                            }
+        SongSelectionControls(
+            selectedCount = selectedSongs.size,
+            selectedSongs = selectedSongs,
+            onPlay = { playerConnection?.playQueue(selectedSongs, 0, autoPlaylistTitle(currentType)) },
+            onShuffle = { playerConnection?.shuffleQueue(selectedSongs, autoPlaylistTitle(currentType)) },
+            allSelected = selection.allSelected(displayedSongIds),
+            onDone = selection::exit,
+            onSelectAll = { selection.toggleAll(displayedSongIds) },
+            onPlayNext = { playerConnection?.addToQueue(selectedSongs, playNext = true) },
+            onAddToQueue = { playerConnection?.addToQueue(selectedSongs) },
+            onDownload = {
+                requireDownloadNotifications {
+                    scope.launch {
+                        songDownloadManager.downloadAll(
+                            selectedSongs,
+                        )
+                    }
+                }
+            },
+            onAddToPlaylist = { addToPlaylist(selectedSongs) },
+            onRemove =
+                when {
+                    isLikedCollection -> {
+                        { selectedSongs.forEach { SongLikeState.removeLike(it.id) } }
+                    }
 
-                            currentType == "downloaded" || currentType == "cached" -> {
-                                { showSelectedRemovalConfirmation = true }
-                            }
+                    currentType == "downloaded" || currentType == "cached" -> {
+                        { showSelectedRemovalConfirmation = true }
+                    }
 
-                            else -> {
-                                null
-                            }
-                        },
-                    removeLabel =
-                        if (currentType == "downloaded" || currentType == "cached") {
-                            stringResource(Res.string.remove_selected_count, selectedSongs.size)
-                        } else {
-                            null
-                        },
-                )
+                    else -> {
+                        null
+                    }
+                },
+            removeLabel =
+                if (currentType == "downloaded" || currentType == "cached") {
+                    stringResource(Res.string.remove_selected_count, selectedSongs.size)
+                } else {
+                    null
+                },
+        )
     }
 
     Scaffold(
@@ -567,45 +570,45 @@ fun AutoPlaylistScreen(
             if (selection.active) {
                 selectionBar()
             } else {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-                    }
-                },
-                actions = {
-                    val action =
-                        when (currentType) {
-                            "liked" -> ({ showCollectionMenu = true })
-                            "downloaded", "cached" -> ({ showClearConfirmation = true })
-                            "uploaded" -> ({ uploadLauncher.launch(arrayOf("audio/*", "application/octet-stream")) })
-                            else -> null
+                TopAppBar(
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = onBackClick) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
-                    if (action != null) {
-                        IconButton(
-                            onClick = action,
-                            enabled = currentType != "uploaded" || !isUploading,
-                        ) {
-                            Icon(
-                                imageVector =
-                                    when (currentType) {
-                                        "downloaded", "cached" -> MetrolistIcons.Outlined.Delete
-                                        "uploaded" -> MetrolistIcons.Outlined.CloudUpload
-                                        else -> MetrolistIcons.Default.MoreVert
-                                    },
-                                contentDescription =
-                                    when (currentType) {
-                                        "downloaded", "cached" -> stringResource(Res.string.stored_clear_collection)
-                                        "uploaded" -> stringResource(if (isUploading) Res.string.uploading else Res.string.upload)
-                                        else -> stringResource(Res.string.more_actions)
-                                    },
-                            )
+                    },
+                    actions = {
+                        val action =
+                            when (currentType) {
+                                "liked" -> ({ showCollectionMenu = true })
+                                "downloaded", "cached" -> ({ showClearConfirmation = true })
+                                "uploaded" -> ({ uploadLauncher.launch(arrayOf("audio/*", "application/octet-stream")) })
+                                else -> null
+                            }
+                        if (action != null) {
+                            IconButton(
+                                onClick = action,
+                                enabled = currentType != "uploaded" || !isUploading,
+                            ) {
+                                Icon(
+                                    imageVector =
+                                        when (currentType) {
+                                            "downloaded", "cached" -> MetrolistIcons.Outlined.Delete
+                                            "uploaded" -> MetrolistIcons.Outlined.CloudUpload
+                                            else -> MetrolistIcons.Default.MoreVert
+                                        },
+                                    contentDescription =
+                                        when (currentType) {
+                                            "downloaded", "cached" -> stringResource(Res.string.stored_clear_collection)
+                                            "uploaded" -> stringResource(if (isUploading) Res.string.uploading else Res.string.upload)
+                                            else -> stringResource(Res.string.more_actions)
+                                        },
+                                )
+                            }
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-            )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                )
             }
         },
     ) { paddingValues ->
@@ -738,11 +741,16 @@ fun AutoPlaylistScreen(
                                 canReorder = isLikedCollection,
                                 onSortChange = {
                                     playlistSort = it
-                                    Settings.shared.playlistSongSort = it
+                                    if (isLikedCollection) Settings.shared.likedSongSort = it else Settings.shared.playlistSongSort = it
                                 },
                                 onSortDirectionChange = {
                                     playlistSortDirection = it
-                                    Settings.shared.playlistSongSortDirection = it
+                                    if (isLikedCollection) {
+                                        Settings.shared.likedSongSortDirection = it
+                                    } else {
+                                        Settings.shared.playlistSongSortDirection =
+                                            it
+                                    }
                                 },
                                 onReorderModeChange = {
                                     likedReorderMode = it
@@ -755,7 +763,7 @@ fun AutoPlaylistScreen(
                 },
             )
 
-            if (isLoading && hasLoadedOnce) {
+            if (isLoading || (isLikedCollection && SongLikeState.isRefreshing)) {
                 Box(
                     modifier =
                         Modifier

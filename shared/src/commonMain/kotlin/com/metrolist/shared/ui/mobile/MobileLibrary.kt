@@ -40,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -118,9 +117,9 @@ import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.SongSelectionControls
-import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -133,6 +132,7 @@ import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.CancellationException
@@ -250,7 +250,7 @@ internal fun MobileLibrary(
             },
             state = pullToRefreshState,
             indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
+                RefreshIndicator(
                     state = pullToRefreshState,
                     isRefreshing = userRefreshing,
                     modifier = Modifier.align(Alignment.TopCenter),
@@ -383,8 +383,8 @@ internal fun MobileSongCollectionScreen(
     var isLoading by remember(type, localPlaylistId) { mutableStateOf(true) }
     var loadError by remember(type, localPlaylistId) { mutableStateOf(false) }
     var retryGeneration by remember(type, localPlaylistId) { mutableIntStateOf(0) }
-    var likedSort by remember { mutableStateOf(Settings.shared.playlistSongSort) }
-    var likedSortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    var likedSort by remember { mutableStateOf(Settings.shared.likedSongSort) }
+    var likedSortDirection by remember { mutableStateOf(Settings.shared.likedSongSortDirection) }
     var likedReorderMode by remember(type, localPlaylistId) { mutableStateOf(false) }
     val selection = rememberSelectionState(localPlaylistId ?: type)
     var selectionQuery by remember(localPlaylistId ?: type) { mutableStateOf("") }
@@ -772,11 +772,11 @@ internal fun MobileSongCollectionScreen(
                                 canReorder = true,
                                 onSortChange = {
                                     likedSort = it
-                                    Settings.shared.playlistSongSort = it
+                                    Settings.shared.likedSongSort = it
                                 },
                                 onSortDirectionChange = {
                                     likedSortDirection = it
-                                    Settings.shared.playlistSongSortDirection = it
+                                    Settings.shared.likedSongSortDirection = it
                                 },
                                 onReorderModeChange = {
                                     likedReorderMode = it

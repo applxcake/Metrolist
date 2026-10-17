@@ -35,6 +35,9 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -127,6 +130,90 @@ class AutomotiveBrowseTest {
     }
 
     private fun library() = AutomotiveMediaLibrary(context, database, repository)
+
+    @Test
+    fun homeRecommendationsRemainBrowsableWhenThereAreNoSongShelves() =
+        runBlocking {
+            client.close()
+            val cards =
+                listOf("MUSIC_PAGE_TYPE_ALBUM" to "MPREb_album", "MUSIC_PAGE_TYPE_ARTIST" to "UC_artist")
+                    .joinToString(",") { (type, id) ->
+                        """{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"$id"}]},"navigationEndpoint":{"browseEndpoint":{"browseId":"$id","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"$type"}}}}}}"""
+                    }
+            client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Recommendations"}]},"contents":[$cards]}}]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            val items = library().children(AutomotiveMediaIds.HOME, 0, 100)
+            assertEquals(listOf(AutomotiveMediaIds.album("MPREb_album"), AutomotiveMediaIds.artist("UC_artist")), items.map { it.mediaId })
+            assertTrue(items.all { it.mediaMetadata.isBrowsable == true })
+        }
+
+    @Test
+    fun concurrentHomePagesShareASnapshotAndTransientEmptyRefreshesKeepIt() =
+        runBlocking {
+            client.close()
+            var requests = 0
+            var response = browseResponse
+            client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            var now = 1L
+            var connected = true
+            val library = AutomotiveMediaLibrary(context, database, repository, { connected }, { now })
+            val pages = (0..1).map { page -> async { library.children(AutomotiveMediaIds.HOME, page, 1) } }.awaitAll()
+            assertEquals(1, requests)
+            assertEquals(AutomotiveMediaIds.song("remote-song"), pages[0].single().mediaId)
+            assertEquals(AutomotiveMediaIds.youtubePlaylist("VLPLremote"), pages[1].single().mediaId)
+            val original = pages.flatten().map { it.mediaId }
+            now += 120_001L
+            response = "{}"
+            assertEquals(original, library.children(AutomotiveMediaIds.HOME, 0, 100).map { it.mediaId })
+            connected = false
+            assertEquals(original, library.children(AutomotiveMediaIds.HOME, 0, 100).map { it.mediaId })
+            Settings.shared.dataSyncId = "different-account"
+            assertTrue(library.children(AutomotiveMediaIds.HOME, 0, 100).isEmpty())
+        }
+
+    @Test
+    fun failedHomeRefreshRetainsItemsAndCancelledRequestCanBeRetried() =
+        runBlocking {
+            client.close()
+            var failure: Exception? = CancellationException("browse cancelled")
+            client =
+                HttpClient(
+                    MockEngine {
+                        failure?.let { throw it }
+                        respond(browseResponse, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            var now = 1L
+            val library = AutomotiveMediaLibrary(context, database, repository, { true }, { now })
+            try {
+                library.children(AutomotiveMediaIds.HOME, 0, 100)
+                error("Cancellation must propagate")
+            } catch (_: CancellationException) {
+                // The next request must be able to acquire the browse lock.
+            }
+            failure = null
+            val original = library.children(AutomotiveMediaIds.HOME, 0, 100).map { it.mediaId }
+            assertFalse(original.isEmpty())
+            now += 120_001L
+            failure = IOException("offline")
+            assertEquals(original, library.children(AutomotiveMediaIds.HOME, 0, 100).map { it.mediaId })
+        }
 
     @Test
     fun artistAndAlbumBrowseKeepIdOnlyBlockingAndRefreshBetweenOperations() =

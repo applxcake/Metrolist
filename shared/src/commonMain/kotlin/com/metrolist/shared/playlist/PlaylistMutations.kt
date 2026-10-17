@@ -277,19 +277,21 @@ suspend fun deleteStoredPlaylist(
         if (remoteId != null && canManageRemote) {
             repository.deletePlaylist(remoteId).getOrThrow()
         }
-        if (entity != null) {
-            database.dao().clearPlaylist(entity.id)
-            database.dao().delete(entity)
-        }
-        val normalizedId = id.removePrefix("VL")
-        database.dao().clearPlaylist(id)
-        database.dao().clearPlaylist(normalizedId)
-        database.dao().deletePlaylistById(normalizedId)
-        database.dao().deletePlaylistById(id)
-        database.dao().deletePlaylistById("VL$normalizedId")
-        if (remoteId != null && canManageRemote) {
-            LibraryDeletionTracker.trackDeletedPlaylist(id)
-            LibraryDeletionTracker.trackDeletedPlaylist(remoteId)
+        database.withDatabaseTransaction {
+            if (remoteId != null && canManageRemote) {
+                LibraryDeletionTracker.trackDeletedPlaylist(id)
+                LibraryDeletionTracker.trackDeletedPlaylist(remoteId)
+            }
+            if (entity != null) {
+                database.dao().clearPlaylist(entity.id)
+                database.dao().delete(entity)
+            }
+            val normalizedId = id.removePrefix("VL")
+            database.dao().clearPlaylist(id)
+            database.dao().clearPlaylist(normalizedId)
+            database.dao().deletePlaylistById(normalizedId)
+            database.dao().deletePlaylistById(id)
+            database.dao().deletePlaylistById("VL$normalizedId")
         }
     }
 

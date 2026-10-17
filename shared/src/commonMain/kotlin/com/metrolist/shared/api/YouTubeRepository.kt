@@ -1949,7 +1949,7 @@ internal fun String.toPlaylistBrowseId(): String =
     if (
         startsWith("FEmusic_library_") ||
         startsWith("VL") ||
-        startsWith("RD") ||
+        (startsWith("RD") && !startsWith("RDCL")) ||
         startsWith("LM:")
     ) {
         this

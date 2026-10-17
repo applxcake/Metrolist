@@ -7,6 +7,7 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlist.LibraryDeletionTracker
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -33,6 +34,87 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlaylistSyncTest {
+    @Test
+    fun curatedPlaylistKeepsItsBrowseEndpointWhenReopenedFromCache() =
+        runBlocking {
+            val path = Files.createTempFile("curated-playlist", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val browseIds = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val browseId =
+                            Json
+                                .parseToJsonElement((request.body as TextContent).text)
+                                .jsonObject["browseId"]!!
+                                .jsonPrimitive.content
+                        browseIds += browseId
+                        respond(
+                            """{"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Curated"}}}}""",
+                            if (browseId == "VLRDCLAK5uy_test") HttpStatusCode.OK else HttpStatusCode.BadRequest,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                val first = database.loadAndCachePlaylist(repository, "VLRDCLAK5uy_test")
+                val stored = database.dao().findPlaylistEntity("VLRDCLAK5uy_test")!!
+                val second = database.loadAndCachePlaylist(repository, stored.browseId!!)
+                assertEquals("Curated", (first["header"]!!.single() as PlaylistItem).title)
+                assertEquals("Curated", (second["header"]!!.single() as PlaylistItem).title)
+                assertEquals(listOf("VLRDCLAK5uy_test", "VLRDCLAK5uy_test"), browseIds)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun detailsKeepLocallyKnownOwnershipAndDeletedPlaylistsCannotBeRecached() =
+        runBlocking {
+            val path = Files.createTempFile("created-playlist", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            """{"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Created"}}}}""",
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            LibraryDeletionTracker.clear()
+            try {
+                val created = PlaylistEntity(id = "LPcreated", name = "Created", browseId = "PLcreated", isEditable = true)
+                database.dao().insert(created)
+                val result = database.loadAndCachePlaylist(YouTubeRepository(InnerTube(client)), "PLcreated")
+                val header = result["header"]!!.single() as PlaylistItem
+                assertTrue(header.isEditable)
+                assertTrue(database.dao().findPlaylistEntity(created.id)!!.isEditable)
+                LibraryDeletionTracker.trackDeletedPlaylist("PLcreated")
+                database.dao().delete(created)
+                database.cacheRemotePlaylist("PLcreated", header, emptyList())
+                database.syncRemotePlaylists(listOf(header))
+                assertTrue(
+                    database
+                        .dao()
+                        .allPlaylists()
+                        .first()
+                        .isEmpty(),
+                )
+            } finally {
+                LibraryDeletionTracker.clear()
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun formattedCountsPersistAndAbbreviatedCountsDoNotReplaceKnownTotals() =
         runBlocking {

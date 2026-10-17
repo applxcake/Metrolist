@@ -168,15 +168,15 @@ fun FullscreenPlayerContent(
             ) {
                 val videoModifier =
                     Modifier
-                        .fillMaxWidth()
                         .then(
                             if (isSplitScreen) {
                                 Modifier
+                                    .fillMaxWidth()
                                     .aspectRatio(
                                         16 / 9f,
                                     ).clip(RoundedCornerShape(uiEnhanced(16.dp, 24.dp)))
                             } else {
-                                Modifier
+                                Modifier.fillMaxSize()
                             },
                         )
 

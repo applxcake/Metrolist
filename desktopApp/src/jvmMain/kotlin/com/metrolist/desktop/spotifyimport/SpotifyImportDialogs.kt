@@ -47,27 +47,28 @@ import com.metrolist.shared.generated.resources.action_import
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear_selection
+import com.metrolist.shared.generated.resources.import_playlists
+import com.metrolist.shared.generated.resources.import_provider_spotify
+import com.metrolist.shared.generated.resources.import_review_playlists
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.spotify_import_choose_destination
 import com.metrolist.shared.generated.resources.spotify_import_create_new_playlist
 import com.metrolist.shared.generated.resources.spotify_import_destination_description
 import com.metrolist.shared.generated.resources.spotify_import_existing_playlists
-import com.metrolist.shared.generated.resources.spotify_import_import_playlists
 import com.metrolist.shared.generated.resources.spotify_import_limit_warning
 import com.metrolist.shared.generated.resources.spotify_import_picker_description
 import com.metrolist.shared.generated.resources.spotify_import_picker_title
-import com.metrolist.shared.generated.resources.spotify_import_playlist_count
-import com.metrolist.shared.generated.resources.spotify_import_playlist_count_plural
 import com.metrolist.shared.generated.resources.spotify_import_playlist_label
 import com.metrolist.shared.generated.resources.spotify_import_review
-import com.metrolist.shared.generated.resources.spotify_import_review_title
 import com.metrolist.shared.generated.resources.spotify_import_selected_count
-import com.metrolist.shared.generated.resources.spotify_import_song_count
-import com.metrolist.shared.generated.resources.spotify_import_song_count_plural
+import com.metrolist.shared.generated.resources.spotify_playlist_count
+import com.metrolist.shared.generated.resources.spotify_playlist_track_count
+import com.metrolist.shared.generated.resources.spotify_preview_summary
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.ui.components.images.AsyncImage
 import meow.nyx.spotlib.PlaylistMeta
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -185,16 +186,7 @@ internal fun SpotifyPlaylistPickerDialog(
                                         listOfNotNull(
                                             playlist.owner?.takeIf(String::isNotBlank),
                                             playlist.trackCount.takeIf { it > 0 }?.let {
-                                                stringResource(
-                                                    if (it ==
-                                                        1
-                                                    ) {
-                                                        Res.string.spotify_import_song_count
-                                                    } else {
-                                                        Res.string.spotify_import_song_count_plural
-                                                    },
-                                                    it,
-                                                )
+                                                pluralStringResource(Res.plurals.spotify_playlist_track_count, it, it)
                                             },
                                         ).joinToString(" / ").ifBlank { stringResource(Res.string.spotify_import_playlist_label) },
                                         style = MaterialTheme.typography.bodyMedium,
@@ -237,7 +229,12 @@ internal fun SpotifyPlaylistPreviewDialog(
     val selectedPlaylist = playlists.firstOrNull { it.uri == selectedUri } ?: playlists.first()
     DialogWindow(
         onCloseRequest = onDismissRequest,
-        title = stringResource(Res.string.spotify_import_review_title),
+        title =
+            pluralStringResource(
+                Res.plurals.import_review_playlists,
+                playlists.size,
+                stringResource(Res.string.import_provider_spotify),
+            ),
         state = rememberDialogState(width = 980.dp, height = 760.dp),
         visible = true,
     ) {
@@ -248,21 +245,23 @@ internal fun SpotifyPlaylistPreviewDialog(
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
-                        stringResource(Res.string.spotify_import_review_title),
+                        pluralStringResource(
+                            Res.plurals.import_review_playlists,
+                            playlists.size,
+                            stringResource(Res.string.import_provider_spotify),
+                        ),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         stringResource(
-                            if (playlists.size ==
-                                1
-                            ) {
-                                Res.string.spotify_import_playlist_count
-                            } else {
-                                Res.string.spotify_import_playlist_count_plural
-                            },
-                            playlists.size,
-                            playlists.sumOf { it.tracks.size },
+                            Res.string.spotify_preview_summary,
+                            pluralStringResource(Res.plurals.spotify_playlist_count, playlists.size, playlists.size),
+                            pluralStringResource(
+                                Res.plurals.spotify_playlist_track_count,
+                                playlists.sumOf { it.tracks.size },
+                                playlists.sumOf { it.tracks.size },
+                            ),
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -298,14 +297,9 @@ internal fun SpotifyPlaylistPreviewDialog(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        stringResource(
-                                            if (playlist.tracks.size ==
-                                                1
-                                            ) {
-                                                Res.string.spotify_import_song_count
-                                            } else {
-                                                Res.string.spotify_import_song_count_plural
-                                            },
+                                        pluralStringResource(
+                                            Res.plurals.spotify_playlist_track_count,
+                                            playlist.tracks.size,
                                             playlist.tracks.size,
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
@@ -332,14 +326,9 @@ internal fun SpotifyPlaylistPreviewDialog(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    stringResource(
-                                        if (selectedPlaylist.tracks.size ==
-                                            1
-                                        ) {
-                                            Res.string.spotify_import_song_count
-                                        } else {
-                                            Res.string.spotify_import_song_count_plural
-                                        },
+                                    pluralStringResource(
+                                        Res.plurals.spotify_playlist_track_count,
+                                        selectedPlaylist.tracks.size,
                                         selectedPlaylist.tracks.size,
                                     ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -402,15 +391,11 @@ internal fun SpotifyPlaylistPreviewDialog(
                     Spacer(Modifier.width(12.dp))
                     Button(onClick = onContinue) {
                         Text(
-                            stringResource(
-                                if (playlists.size ==
-                                    1
-                                ) {
-                                    Res.string.spotify_import_choose_destination
-                                } else {
-                                    Res.string.spotify_import_import_playlists
-                                },
-                            ),
+                            if (playlists.size == 1) {
+                                stringResource(Res.string.spotify_import_choose_destination)
+                            } else {
+                                pluralStringResource(Res.plurals.import_playlists, playlists.size)
+                            },
                         )
                     }
                 }

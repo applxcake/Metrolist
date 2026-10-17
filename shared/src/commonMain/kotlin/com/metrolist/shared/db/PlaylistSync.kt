@@ -7,6 +7,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.parseDisplayCount
+import com.metrolist.shared.playlist.LibraryDeletionTracker
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -35,6 +36,7 @@ suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<Playlist
         val dao = dao()
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
         remotePlaylists.forEach { item ->
+            if (LibraryDeletionTracker.isDeleted(item)) return@forEach
             val existing = dao.findPlaylistEntity(item.id)
             dao.upsert(
                 existing?.copy(
@@ -68,6 +70,9 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
     songs: List<SongItem>,
 ) = withDatabaseTransaction {
     val dao = dao()
+    if (LibraryDeletionTracker.isDeleted(playlist) || LibraryDeletionTracker.isDeleted("playlist:${requestedId.removePrefix("VL")}")) {
+        return@withDatabaseTransaction
+    }
     val existing = dao.findPlaylistEntity(requestedId)
     if (existing != null && existing.browseId == null) return@withDatabaseTransaction
     val entity =
@@ -99,7 +104,10 @@ suspend fun MusicDatabase.loadAndCachePlaylist(
             repository.getPlaylistPageData(remoteId, applyContentFilters = false),
             applyContentFilters = false,
         )
-    val header = checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem)
+    val header =
+        checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem).let { playlist ->
+            playlist.copy(isEditable = playlist.isEditable || dao().findPlaylistEntity(id)?.isEditable == true)
+        }
     cacheRemotePlaylist(id, header, page.songs)
-    return page.sections
+    return page.sections + ("header" to listOf(header))
 }

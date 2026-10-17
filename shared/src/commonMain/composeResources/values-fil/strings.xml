@@ -1378,15 +1378,9 @@
     <string name="spotify_import_picker_description">Pumili ng isang playlist para idagdag ito sa kasalukuyang destination, o pumili ng ilan para gawin ang mga ito nang hiwalay.</string>
     <string name="spotify_import_selected_count">%1$d napili</string>
     <string name="spotify_import_playlist_label">Spotify playlist</string>
-    <string name="spotify_import_song_count">%1$d kanta</string>
-    <string name="spotify_import_song_count_plural">%1$d kanta</string>
     <string name="spotify_import_review">Review (%1$d)</string>
-    <string name="spotify_import_review_title">Suriin ang Spotify playlist</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d kanta</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlist / %2$d kanta</string>
     <string name="spotify_import_limit_warning">Limitado ang pag-import mula sa Spotify sa unang 5,000 item ng bawat playlist.</string>
     <string name="spotify_import_choose_destination">Pumili ng patutunguhan</string>
-    <string name="spotify_import_import_playlists">Import ng playlist</string>
     <string name="spotify_import_destination_description">Gumawa ng naka-sync na YouTube Music playlist o idagdag ang mga kantang ito sa playlist na maaari mong i-edit.</string>
     <string name="spotify_import_create_new_playlist">Gumawa ng bagong YouTube Music playlist</string>
     <string name="spotify_import_existing_playlists">Kasalukuyang playlist</string>
@@ -1915,7 +1909,6 @@
     <string name="import_duplicate_playlist_message">Mayroon nang playlist na pinangalanang \"%1$s\" na may %2$d na kanta. I-import pa rin?</string>
     <string name="import_duplicate_playlist_import_anyway">I-import pa rin</string>
     <string name="import_duplicate_playlist_skip">Skip</string>
-    <string name="import_large_playlist_notice">Malaking playlist ang nakita (%1$d kanta). Ang pag-import ay tumatakbo nang asynchronous at aabisuhan ka kapag tapos na.</string>
     <string name="import_action_start">Simulan ang Pag-import</string>
     <string name="import_action_choose_file">Pumili ng file</string>
     <string name="import_cancel">Kanselahin ang pag-import</string>

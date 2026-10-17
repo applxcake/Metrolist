@@ -96,6 +96,7 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
 
         this is AlbumItem && local is AlbumItem -> {
             copy(
+                artists = artists.ifEmpty { local.artists },
                 isDownloaded = local.isDownloaded,
                 songCount = local.songCount ?: songCount,
                 duration = local.duration ?: duration,
@@ -452,7 +453,10 @@ class LibraryViewModel(
                     isDownloaded = "album:${it.album.id}" in downloadedKeys,
                     title = it.album.title,
                     thumbnail = it.album.thumbnailUrl,
-                    artists = it.artists.map { artist -> ArtistTiny(artist.id, artist.name, artist.thumbnailUrl) },
+                    artists =
+                        it.artists.map { artist ->
+                            ArtistTiny(artist.id.takeUnless { artist.isLocal }, artist.name, artist.thumbnailUrl)
+                        },
                     year = it.album.year?.toString(),
                     playlistId = it.album.playlistId,
                     isExplicit = it.album.explicit,
@@ -579,11 +583,11 @@ class LibraryViewModel(
                         ),
                     )
                     item.artists.forEachIndexed { index, artist ->
-                        val artistId = artist.id ?: return@forEachIndexed
+                        val artistId = artist.id?.takeIf(String::isNotBlank) ?: "LA:${item.id}:$index"
                         val existingArtist = dao.getArtistById(artistId)
                         dao.upsert(
                             existingArtist?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: existingArtist.thumbnailUrl)
-                                ?: ArtistEntity(artistId, artist.name, artist.thumbnail),
+                                ?: ArtistEntity(artistId, artist.name, artist.thumbnail, isLocal = artist.id.isNullOrBlank()),
                         )
                         dao.upsert(AlbumArtistMap(item.id, artistId, index))
                     }

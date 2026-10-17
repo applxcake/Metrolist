@@ -1068,7 +1068,7 @@ internal fun LandscapePlayerContent(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = currentSong?.title ?: stringResource(Res.string.unknown),
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                                 color = textBackgroundColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1087,7 +1087,14 @@ internal fun LandscapePlayerContent(
                                     currentSong?.artists?.joinToString(
                                         ", ",
                                     ) { it.displayName } ?: stringResource(Res.string.unknown_artist),
-                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
+                                style =
+                                    if (compactHeight) {
+                                        MaterialTheme.typography.bodyMedium
+                                    } else {
+                                        MaterialTheme.typography.bodyLarge.copy(
+                                            fontSize = 18.sp,
+                                        )
+                                    },
                                 color = textBackgroundColor.copy(alpha = 0.9f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1147,7 +1154,7 @@ internal fun LandscapePlayerContent(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(LandscapeTitleToSliderGap))
+                    Spacer(modifier = Modifier.height(if (compactHeight) 4.dp else LandscapeTitleToSliderGap))
 
                     PlayerProgressSlider(
                         viewModel = viewModel,
@@ -1166,7 +1173,18 @@ internal fun LandscapePlayerContent(
                         exit = shrinkVertically() + fadeOut(),
                     ) {
                         Column {
-                            Spacer(modifier = Modifier.height(if (isVintage) LandscapeSliderToControlsGap else 20.dp))
+                            Spacer(
+                                modifier =
+                                    Modifier.height(
+                                        if (compactHeight) {
+                                            4.dp
+                                        } else if (isVintage) {
+                                            LandscapeSliderToControlsGap
+                                        } else {
+                                            20.dp
+                                        },
+                                    ),
+                            )
                             if (!isListenTogetherGuest) {
                                 if (isVintage) {
                                     VintageClassicControls(
@@ -1240,7 +1258,7 @@ internal fun LandscapePlayerContent(
                                         sideButtonContentColor = sideButtonContentColor,
                                         useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                         modifier = Modifier.fillMaxWidth(),
-                                        buttonHeight = 72.dp,
+                                        buttonHeight = if (compactHeight) 48.dp else 72.dp,
                                         playPauseFocusRequester = playPauseFocusRequester,
                                     )
                                 }
@@ -1290,7 +1308,7 @@ internal fun LandscapePlayerContent(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = LandscapeBottomBarHorizontalPadding, vertical = 12.dp)
+                                .padding(horizontal = LandscapeBottomBarHorizontalPadding, vertical = if (compactHeight) 6.dp else 12.dp)
                                 .height(if (compactHeight) 44.dp else 48.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,

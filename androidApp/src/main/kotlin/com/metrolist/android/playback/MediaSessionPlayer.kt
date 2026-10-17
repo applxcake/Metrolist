@@ -12,12 +12,15 @@ import androidx.media3.common.AdPlaybackState
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.DeviceInfo
+import androidx.media3.common.HeartRating
 import androidx.media3.common.IllegalSeekPositionException
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Rating
+import androidx.media3.common.ThumbRating
 import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
@@ -25,6 +28,8 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.metrolist.android.deviceconnect.toDeviceConnectRepeatMode
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.cast.CastState
@@ -37,6 +42,7 @@ import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -79,6 +85,21 @@ private fun SongItem.toMediaItem(
                 .setArtworkUri(artworkUri(thumbnail))
                 .build(),
         ).build()
+
+internal fun setMediaSessionRating(
+    song: SongItem?,
+    rating: Rating,
+): Int {
+    if (song == null) return SessionError.ERROR_BAD_VALUE
+    val liked =
+        when (rating) {
+            is ThumbRating -> rating.isRated && rating.isThumbsUp
+            is HeartRating -> rating.isRated && rating.isHeart
+            else -> return SessionError.ERROR_NOT_SUPPORTED
+        }
+    if (liked) SongLikeState.addLike(song) else SongLikeState.removeLike(song.id)
+    return SessionResult.RESULT_SUCCESS
+}
 
 internal class MediaSessionItemCache(
     private val artworkUri: (String?) -> Uri? = { it?.let(::canonicalArtworkUrl)?.toUri() },
@@ -404,6 +425,12 @@ class MediaSessionPlayer(
             }
         }
         scope.launch {
+            combine(musicPlayer.currentSong, SongLikeState.likedSongsFlow) { song, songs ->
+                songs.any { it.id == song?.id }
+            }.distinctUntilChanged()
+                .collect { listeners.forEach { it.onMediaMetadataChanged(getMediaMetadata()) } }
+        }
+        scope.launch {
             musicPlayer.queueState.collectLatest {
                 publishTimeline(Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
             }
@@ -642,7 +669,17 @@ class MediaSessionPlayer(
     }
 
     override fun getMediaMetadata(): MediaMetadata =
-        metadataItemCache.get(musicPlayer.currentSong.value)?.mediaMetadata ?: MediaMetadata.EMPTY
+        metadataItemCache
+            .get(musicPlayer.currentSong.value)
+            ?.mediaMetadata
+            ?.buildUpon()
+            ?.setUserRating(
+                ThumbRating(
+                    musicPlayer.currentSong.value
+                        ?.id
+                        ?.let(SongLikeState::isLiked) == true,
+                ),
+            )?.build() ?: MediaMetadata.EMPTY
 
     override fun getPlaylistMetadata(): MediaMetadata = MediaMetadata.EMPTY
 

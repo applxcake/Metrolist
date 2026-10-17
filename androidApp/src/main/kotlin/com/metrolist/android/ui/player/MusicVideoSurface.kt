@@ -226,8 +226,13 @@ fun MusicVideoSurface(
     Box(
         modifier =
             modifier
-                .then(if (!fillContainer) Modifier.aspectRatio(musicVideoContainerAspectRatio(videoAspectRatio)) else Modifier)
-                .then(if (shape != null) Modifier.clip(shape) else Modifier)
+                .then(
+                    if (!fillContainer && !useSurfaceView) {
+                        Modifier.aspectRatio(musicVideoContainerAspectRatio(videoAspectRatio))
+                    } else {
+                        Modifier
+                    },
+                ).then(if (shape != null) Modifier.clip(shape) else Modifier)
                 .background(Color.Black),
     ) {
         AndroidView(

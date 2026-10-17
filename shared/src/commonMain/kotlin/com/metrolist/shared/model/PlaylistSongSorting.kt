@@ -89,9 +89,7 @@ fun List<SongItem>.filterForPlaylistSearch(query: String): List<SongItem> {
     val term = query.trim()
     if (term.isEmpty()) return this
     return filter { song ->
-        song.title.contains(term, ignoreCase = true) ||
-            song.artists.any { it.name.contains(term, ignoreCase = true) } ||
-            song.album?.name?.contains(term, ignoreCase = true) == true
+        song.matchesSongQuery(term)
     }
 }
 

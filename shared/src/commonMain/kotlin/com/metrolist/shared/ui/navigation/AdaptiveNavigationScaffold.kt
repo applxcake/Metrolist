@@ -300,7 +300,7 @@ fun <T> AdaptiveNavigationScaffold(
                     ) { isSelected ->
                         Icon(
                             imageVector = if (isSelected) item.selectedIcon else item.icon,
-                            contentDescription = item.label,
+                            contentDescription = null,
                         )
                     }
                 },
@@ -482,7 +482,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) item.selectedIcon else item.icon,
-                                            contentDescription = item.label,
+                                            contentDescription = null,
                                         )
                                     },
                                     label = {
@@ -592,7 +592,7 @@ private fun <T> SlimNavigationBarContent(
                 icon = {
                     Icon(
                         imageVector = if (selected) item.selectedIcon else item.icon,
-                        contentDescription = item.label,
+                        contentDescription = if (selected) null else item.label,
                     )
                 },
                 label =

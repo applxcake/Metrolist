@@ -1039,7 +1039,6 @@
     <string name="upload">Carica</string>
     <string name="repeat">Ripeti</string>
     <string name="account_logout_webview_failed">Disconnessione effettuata, ma non è stato possibile rimuovere il profilo di accesso di WebView.</string>
-    <string name="spotify_import_song_count_plural">%1$d brani</string>
     <string name="stop_downloading">Ferma il download</string>
     <string name="update_downloading_manager">Scaricando il gestore degli aggiornamenti</string>
     <string name="blocked_users">Utenti bloccati</string>
@@ -1047,7 +1046,6 @@
     <string name="token_login_sensitive_warning">Questo token permette di accedere al tuo account YouTube. Gli screenshot sono bloccati quando il token è visibile.</string>
     <string name="discord_account_section">Account</string>
     <string name="account_retry_cleanup">Riprova pulizia</string>
-    <string name="spotify_import_song_count">%1$d brano</string>
     <string name="create_backup_desc">Esporta tutte le impostazioni, account, credenziali e dati della libreria</string>
     <string name="downloading_count">Download in corso (%1$d)</string>
     <string name="account_downloading_update">Scaricando v%1$s</string>
@@ -1105,8 +1103,6 @@
     <string name="account_user_icon">Utente</string>
     <string name="account_webview_remove_failed">Impossibile rimuovere il profilo d\u0027accesso WebView.</string>
     <string name="account_login_with_token">Accedi con il token</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d brani</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlist / %2$d brani</string>
     <string name="playlist_reorder">Riordina</string>
     <string name="startup_error_title">Errore di avvio di Metrolist</string>
     <string name="lyrics_show_translations">Mostra traduzioni</string>
@@ -1411,10 +1407,8 @@
     <string name="spotify_import_picker_description">Scegli una playlist per aggiungerla ad una destinazione, oppure diverse per crearle separatamente.</string>
     <string name="spotify_import_playlist_label">Playlist Spotify</string>
     <string name="spotify_import_review">Controlla (%1$d)</string>
-    <string name="spotify_import_review_title">Controlla le playlist di Spotify</string>
     <string name="spotify_import_limit_warning">L\u0027importazione da Spotify è limitata ai primi 5.000 brani per ciascuna playlist.</string>
     <string name="spotify_import_choose_destination">Scegli destinazione</string>
-    <string name="spotify_import_import_playlists">Importa playlist</string>
     <string name="spotify_import_destination_description">Crea una playlist sincronizzata con YouTube Music o aggiungi questi brani ad una che puoi modificare.</string>
     <string name="spotify_import_create_new_playlist">Crea una nuova playlist YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlist esistenti</string>
@@ -1922,7 +1916,6 @@
     <string name="import_duplicate_playlist_message">Una playlist nominata \"%1$s\" con %2$d brani esiste già. Importare comunque?</string>
     <string name="import_duplicate_playlist_import_anyway">Importa comunque</string>
     <string name="import_duplicate_playlist_skip">Salta</string>
-    <string name="import_large_playlist_notice">Rilevata playlist grande (%1$d brani). L\u0027importazione continuerà in maniera asincrona e ti notificheremo una volta finita.</string>
     <string name="import_action_start">Inizia Importazione</string>
     <string name="import_action_choose_file">Scegli file</string>
     <string name="import_cancel">Annulla importazione</string>

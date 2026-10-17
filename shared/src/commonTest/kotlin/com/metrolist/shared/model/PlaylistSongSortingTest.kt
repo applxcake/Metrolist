@@ -6,12 +6,45 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PlaylistSongSortingTest {
+    @Test
+    fun searchUsesEditedMetadataWithoutChangingPlaylistOccurrences() {
+        val original = SongItem("edited-song", "dnd", null, listOf(ArtistTiny("artist", "Original artist")), null)
+        val edited = original.copy(customTitle = "crime", customArtist = "Edited artist", playlistSetVideoId = "first")
+        val duplicate = edited.copy(playlistSetVideoId = "second")
+        val songs = listOf(original.copy(id = "other"), edited, duplicate)
+        assertEquals(listOf(edited, duplicate), songs.filterForPlaylistSearch(" CRIME "))
+        assertEquals(listOf(1, 2), songs.playlistSearchIndices("edited artist"))
+        assertEquals(listOf(songs[0]), songs.filterForPlaylistSearch("dnd"))
+        assertEquals(listOf(edited, duplicate), songs.presentCollection("crime", CollectionSort.NEWEST) { null })
+    }
+
     private val songs =
         listOf(
             song("2", "Same", "Beta", "Second", 200, 2022),
             song("1", "Same", "Alpha", "First", 100, 2020),
             song("3", "Other", "Gamma", null, null, null),
         )
+
+    @Test
+    fun likedAndRegularSortPreferencesPersistIndependently() {
+        val preferences = MapSettings()
+        val settings = Settings(preferences)
+        assertEquals(PlaylistSongSort.ORIGINAL, settings.playlistSongSort)
+        assertEquals(songs, songs.sortedForPlaylist(settings.playlistSongSort, settings.playlistSongSortDirection))
+        assertEquals(songs, songs.sortedForLikedPlaylist(settings.likedSongSort, settings.likedSongSortDirection))
+        settings.playlistSongSort = PlaylistSongSort.TITLE
+        settings.playlistSongSortDirection = SortDirection.ASCENDING
+        settings.likedSongSort = PlaylistSongSort.DATE_ADDED
+        settings.likedSongSortDirection = SortDirection.DESCENDING
+        val restored = Settings(preferences)
+        assertEquals(PlaylistSongSort.TITLE, restored.playlistSongSort)
+        assertEquals(SortDirection.ASCENDING, restored.playlistSongSortDirection)
+        assertEquals(PlaylistSongSort.DATE_ADDED, restored.likedSongSort)
+        assertEquals(SortDirection.DESCENDING, restored.likedSongSortDirection)
+        restored.likedSongSortDirection = SortDirection.ASCENDING
+        assertEquals(songs.reversed(), songs.sortedForLikedPlaylist(restored.likedSongSort, restored.likedSongSortDirection))
+        assertEquals(PlaylistSongSort.TITLE, restored.playlistSongSort)
+    }
 
     @Test
     fun likedDateOrderUsesNewestFirstSnapshotAndKeepsOriginalOrder() {

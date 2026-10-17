@@ -34,10 +34,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
@@ -158,83 +160,85 @@ fun StatisticsScreen(
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-        if (showHeader) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onNavigateBack != null) {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.back),
-                        )
+    Surface(modifier = modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            if (showHeader) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.back),
+                            )
+                        }
                     }
-                }
-                Text(
-                    stringResource(Res.string.statistics),
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (onRefresh != null) {
-                    IconButton(onClick = onRefresh, enabled = !state.isLoading) {
-                        Icon(
-                            MetrolistIcons.Outlined.Refresh,
-                            contentDescription = stringResource(Res.string.statistics_refresh),
-                        )
+                    Text(
+                        stringResource(Res.string.statistics),
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (onRefresh != null) {
+                        IconButton(onClick = onRefresh, enabled = !state.isLoading) {
+                            Icon(
+                                MetrolistIcons.Outlined.Refresh,
+                                contentDescription = stringResource(Res.string.statistics_refresh),
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val useSplitLayout = maxWidth >= 900.dp
-            if (state.isLoading) {
-                LoadingScreen(Modifier.background(MaterialTheme.colorScheme.surface))
-            } else if (useSplitLayout) {
-                Row(Modifier.fillMaxSize()) {
-                    OverviewPane(state, Modifier.weight(1f).fillMaxHeight(), bottomContentPadding)
-                    VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
-                    DetailedPane(
-                        state = state,
-                        onPeriodSelected = onPeriodSelected,
-                        onItemClick = onItemClick,
-                        onPlayItem = onPlayItem,
-                        onSongMenu = onSongMenu,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        bottomContentPadding = bottomContentPadding,
-                    )
-                }
-            } else {
-                Column(Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        SegmentedToggle(
-                            selectedIndex = selectedTab,
-                            labels =
-                                listOf(
-                                    stringResource(Res.string.statistics_overview),
-                                    stringResource(Res.string.statistics_detailed),
-                                ),
-                            onSelected = { selectedTab = it },
-                        )
-                    }
-                    if (selectedTab == 0) {
-                        OverviewPane(state, Modifier.weight(1f), bottomContentPadding)
-                    } else {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val useSplitLayout = maxWidth >= 900.dp
+                if (state.isLoading) {
+                    LoadingScreen(Modifier.background(MaterialTheme.colorScheme.surface))
+                } else if (useSplitLayout) {
+                    Row(Modifier.fillMaxSize()) {
+                        OverviewPane(state, Modifier.weight(1f).fillMaxHeight(), bottomContentPadding)
+                        VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
                         DetailedPane(
                             state = state,
                             onPeriodSelected = onPeriodSelected,
                             onItemClick = onItemClick,
                             onPlayItem = onPlayItem,
                             onSongMenu = onSongMenu,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                             bottomContentPadding = bottomContentPadding,
                         )
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SegmentedToggle(
+                                selectedIndex = selectedTab,
+                                labels =
+                                    listOf(
+                                        stringResource(Res.string.statistics_overview),
+                                        stringResource(Res.string.statistics_detailed),
+                                    ),
+                                onSelected = { selectedTab = it },
+                            )
+                        }
+                        if (selectedTab == 0) {
+                            OverviewPane(state, Modifier.weight(1f), bottomContentPadding)
+                        } else {
+                            DetailedPane(
+                                state = state,
+                                onPeriodSelected = onPeriodSelected,
+                                onItemClick = onItemClick,
+                                onPlayItem = onPlayItem,
+                                onSongMenu = onSongMenu,
+                                modifier = Modifier.weight(1f),
+                                bottomContentPadding = bottomContentPadding,
+                            )
+                        }
                     }
                 }
             }
@@ -469,12 +473,12 @@ fun StatisticsDetailScreen(
                             shape = artworkShape,
                         )
                         if (isTrack && onSongMenu != null) {
-                            IconButton(onClick = { onSongMenu(item) }, modifier = Modifier.align(Alignment.TopEnd)) {
+                            FilledTonalIconButton(onClick = { onSongMenu(item) }, modifier = Modifier.align(Alignment.TopEnd)) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                             }
                         }
                         if (isTrack && onPlayItem != null) {
-                            IconButton(
+                            FilledTonalIconButton(
                                 onClick = { onPlayItem(item) },
                                 modifier =
                                     Modifier
@@ -604,12 +608,12 @@ private fun StatisticsCarousel(
                                 shape = if (item.circularArtwork) CircleShape else RoundedCornerShape(uiEnhanced(8.dp, 12.dp)),
                             )
                             if (isTrack && onSongMenu != null) {
-                                IconButton(onClick = { onSongMenu(item) }, modifier = Modifier.align(Alignment.TopEnd)) {
+                                FilledTonalIconButton(onClick = { onSongMenu(item) }, modifier = Modifier.align(Alignment.TopEnd)) {
                                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                                 }
                             }
                             if (isTrack && onPlayItem != null) {
-                                IconButton(
+                                FilledTonalIconButton(
                                     onClick = { onPlayItem(item) },
                                     modifier =
                                         Modifier

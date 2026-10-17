@@ -48,11 +48,13 @@ import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -118,6 +120,7 @@ class PlaylistViewModel(
         private set
 
     private var preparedSongs: List<SongItem>? = null
+    private var preparedMetadataRevision = -1L
     private var preparedOptions: PlaylistPresentationOptions? = null
 
     private suspend fun publishLoadedSongs(
@@ -126,6 +129,7 @@ class PlaylistViewModel(
         metadata: () -> Unit,
     ) {
         val options = presentationOptions.value
+        val metadataRevision = SongMetadataState.revision.value
         val loaded =
             withContext(Dispatchers.Default) {
                 prepareLoadedPlaylist(BlockedContent.filterSongs(songs), BlockedContent.filterSongs(suggestions), options)
@@ -139,6 +143,7 @@ class PlaylistViewModel(
                 _presentation.value = loaded.presentation
                 preparedSongs = loaded.songs
                 preparedOptions = options
+                preparedMetadataRevision = metadataRevision
             }
             _isLoading.value = false
         }
@@ -153,8 +158,11 @@ class PlaylistViewModel(
             }
         }
         viewModelScope.launch {
-            snapshotFlow { _songs.value to presentationOptions.value }.collectLatest { (songs, options) ->
-                if (songs === preparedSongs && options == preparedOptions) return@collectLatest
+            combine(
+                snapshotFlow { _songs.value to presentationOptions.value },
+                SongMetadataState.revision,
+            ) { (songs, options), revision -> Triple(songs, options, revision) }.collectLatest { (songs, options, revision) ->
+                if (songs === preparedSongs && options == preparedOptions && revision == preparedMetadataRevision) return@collectLatest
                 val (prepared, indices) =
                     withContext(Dispatchers.Default) {
                         preparePlaylistPresentation(songs, options) to
@@ -163,6 +171,9 @@ class PlaylistViewModel(
                 if (_songs.value !== songs || presentationOptions.value != options) return@collectLatest
                 sourceIndices = indices
                 _presentation.value = prepared
+                preparedSongs = songs
+                preparedOptions = options
+                preparedMetadataRevision = revision
             }
         }
         loadPlaylist()

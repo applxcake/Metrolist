@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,9 +47,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
+import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
+import com.metrolist.desktop.storage.playlistDownloadState
 import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
@@ -89,6 +93,7 @@ import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
@@ -133,8 +138,9 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
     val selection = rememberSelectionState(playlistInfo?.id)
+    val metadataRevision by SongMetadataState.revision.collectAsState()
     val displayedSongs =
-        remember(songs, sortMode, sortDirection, reorderMode, searchQuery) {
+        remember(songs, sortMode, sortDirection, reorderMode, searchQuery, metadataRevision) {
             val ordered = if (reorderMode) songs else songs.sortedForPlaylist(sortMode, sortDirection)
             ordered.filterForPlaylistSearch(searchQuery)
         }
@@ -316,7 +322,15 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             trackContainer = { song, _, content ->
                 SongSwipeActions(song, enabled = !reorderMode && !selection.active, content = content)
             },
-            onDownload = { DownloadManager.downloadAll(songs) },
+            onDownload =
+                if (playlistDownloadState(songs, LibraryState.downloadStates) ==
+                    DownloadState.DOWNLOADED
+                ) {
+                    null
+                } else {
+                    { DownloadManager.downloadAll(songs) }
+                },
+            downloadedSongIds = LibraryState.downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys,
             playlist = playlistInfo,
             songs = displayedSongs,
             artworkSongs = songs,

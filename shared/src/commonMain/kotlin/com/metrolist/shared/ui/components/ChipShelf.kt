@@ -20,6 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.utils.carouselScroll
 
@@ -110,7 +116,16 @@ private fun ShelfChip(
                 checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
         contentPadding = ButtonDefaults.ExtraSmallContentPadding,
-        modifier = Modifier.height(containerHeight),
+        modifier =
+            Modifier.height(containerHeight).clearAndSetSemantics {
+                contentDescription = text
+                role = Role.Button
+                this.selected = selected
+                onClick {
+                    onClick()
+                    true
+                }
+            },
     ) {
         Text(
             text = text,

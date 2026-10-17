@@ -32,6 +32,25 @@ class AutomotiveQueuePolicyTest {
         }
 
     @Test
+    fun offlineTransitionsSkipMissingEntriesWithoutLoopingOrReplacingTheQueue() =
+        runBlocking {
+            val available: suspend (SongItem) -> Boolean = { it.id == "download" || it.id == "cache" }
+            assertEquals(3, nextOfflineQueueIndex(songs, 2, false, available))
+            assertNull(nextOfflineQueueIndex(songs, 4, false, available))
+            assertEquals(1, nextOfflineQueueIndex(songs, 4, true, available))
+            var probes = 0
+            assertNull(
+                nextOfflineQueueIndex(songs, 2, true) {
+                    probes++
+                    false
+                },
+            )
+            assertEquals(songs.size - 1, probes)
+            assertNull(nextOfflineQueueIndex(listOf(songs[0]), 0, true) { error("Must not retry the failed item") })
+            assertNull(nextOfflineQueueIndex(songs, -1, true, available))
+        }
+
+    @Test
     fun offlineSelectionSkipsUnavailableSongsAndKeepsOrderAndDuplicates() =
         runBlocking {
             val queue = offlineAutomotiveQueue(AutomotiveSongResolution(songs, 2), false) { it == "download" || it == "cache" }!!

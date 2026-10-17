@@ -82,7 +82,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -108,7 +107,6 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.basic_information
 import com.metrolist.shared.generated.resources.bitrate
@@ -174,10 +172,7 @@ import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.utils.formatDuration
-import dev.nucleusframework.share.ShareException
-import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -575,7 +570,6 @@ fun StandardBottomPlayer(
     // are disposed before Compose snapshots its owners for measurement.
     val windowWidth = LocalWindowInfo.current.containerSize.width
     val width = with(LocalDensity.current) { windowWidth.toDp() }
-    val scope = rememberCoroutineScope()
 
     Box(
         modifier =
@@ -732,16 +726,7 @@ fun StandardBottomPlayer(
                             onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
                             onShareClick = {
                                 PlayerState.currentTrack?.let { track ->
-                                    scope.launch {
-                                        try {
-                                            ShareSheet.share {
-                                                title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
-                                                url("https://music.youtube.com/watch?v=${track.id}")
-                                            }
-                                        } catch (e: ShareException) {
-                                            AppLogger.warning("Main", "${e.error}: ${e.message}")
-                                        }
-                                    }
+                                    AppState.shareLink("https://music.youtube.com/watch?v=${track.id}", track.title)
                                 }
                             },
                             groupHeight = 36.dp,
@@ -973,17 +958,7 @@ fun StandardBottomPlayer(
                                         onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
                                         onShareClick = {
                                             PlayerState.currentTrack?.let { track ->
-                                                scope.launch {
-                                                    try {
-                                                        ShareSheet.share {
-                                                            title =
-                                                                "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
-                                                            url("https://music.youtube.com/watch?v=${track.id}")
-                                                        }
-                                                    } catch (e: ShareException) {
-                                                        AppLogger.warning("Main", "${e.error}: ${e.message}")
-                                                    }
-                                                }
+                                                AppState.shareLink("https://music.youtube.com/watch?v=${track.id}", track.title)
                                             }
                                         },
                                         onMoreClick = { playerMenu.openAnchored() },

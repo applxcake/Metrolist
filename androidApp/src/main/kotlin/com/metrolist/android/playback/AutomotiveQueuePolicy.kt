@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
 import androidx.media3.common.Player
+import com.metrolist.shared.model.SongItem
 
 internal fun nextMediaSessionRepeatMode(mode: Int): Int =
     when (mode) {
@@ -20,4 +21,15 @@ internal suspend fun offlineAutomotiveQueue(
     // If the selected song is unavailable, start at the next local song, wrapping only at the end.
     val selected = playableIndices.firstOrNull { it >= queue.startIndex } ?: playableIndices.first()
     return AutomotiveSongResolution(playableIndices.map(queue.songs::get), playableIndices.indexOf(selected))
+}
+
+internal suspend fun nextOfflineQueueIndex(
+    songs: List<SongItem>,
+    currentIndex: Int,
+    repeatAll: Boolean,
+    isPlayable: suspend (SongItem) -> Boolean,
+): Int? {
+    if (currentIndex !in songs.indices) return null
+    val indices = (currentIndex + 1 until songs.size) + if (repeatAll) (0 until currentIndex).toList() else emptyList()
+    return indices.firstOrNull { isPlayable(songs[it]) }
 }

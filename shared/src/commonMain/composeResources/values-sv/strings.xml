@@ -1317,15 +1317,9 @@
     <string name="spotify_import_picker_description">Välj en spellista för att lägga till den i en befintlig destination, eller välj flera för att skapa dem var för sig.</string>
     <string name="spotify_import_selected_count">%1$d vald</string>
     <string name="spotify_import_playlist_label">Spotify-spellista</string>
-    <string name="spotify_import_song_count">%1$d låt</string>
-    <string name="spotify_import_song_count_plural">%1$d låtar</string>
     <string name="spotify_import_review">Granska (%1$d)</string>
-    <string name="spotify_import_review_title">Granska Spotify-spellistor</string>
-    <string name="spotify_import_playlist_count">%1$d spellista / %2$d låtar</string>
-    <string name="spotify_import_playlist_count_plural">%1$d spellistor / %2$d låtar</string>
     <string name="spotify_import_limit_warning">Spotify-importer begränsas till de första 5 000 objekten i varje spellista.</string>
     <string name="spotify_import_choose_destination">Välj destination</string>
-    <string name="spotify_import_import_playlists">Importera spellistor</string>
     <string name="spotify_import_destination_description">Skapa en synkroniserad YouTube Music-spellista eller lägg till dessa låtar i en som du kan redigera.</string>
     <string name="spotify_import_create_new_playlist">Skapa en ny YouTube Music-spellista</string>
     <string name="spotify_import_existing_playlists">Befintliga spellistor</string>

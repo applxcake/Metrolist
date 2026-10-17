@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.menu
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.provider.OpenableColumns
@@ -180,9 +181,9 @@ fun PlayerMenu(
                         putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
                         putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
                     }
-                if (audioSessionId > 0 && intent.resolveActivity(context.packageManager) != null) {
+                try {
                     context.startActivity(intent)
-                } else {
+                } catch (_: ActivityNotFoundException) {
                     Toast.makeText(context, equalizerNotFoundText, Toast.LENGTH_SHORT).show()
                 }
             },

@@ -1501,9 +1501,6 @@
     <string name="spotify_login_sign_in">Login do Spotify</string>
     <string name="spotify_login_ready">Pronto para abrir a página de login do Spotify.</string>
     <string name="spotify_login_waiting">Esperando o login do Spotify…</string>
-    <string name="spotify_import_song_count">%1$d música</string>
-    <string name="spotify_import_song_count_plural">%1$d músicas</string>
-    <string name="spotify_import_import_playlists">Importe playlists</string>
     <string name="spotify_import_destination_description">Cria uma playlist sincronizada do YouTube Music ou adiciona essas músicas para uma que você possa editar.</string>
     <string name="spotify_import_create_new_playlist">Crie uma nova playlist do YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlists existentes</string>
@@ -1530,7 +1527,6 @@
     <string name="search_placeholder">Pesquisar música…</string>
     <string name="spotify_import_alert_title">Importar do Spotify</string>
     <string name="spotify_import_selected_count">%1$d selecionado(s)</string>
-    <string name="spotify_import_review_title">Rever as playlists do Spotify</string>
     <string name="episodes_for_later">Episódios para depois</string>
     <string name="downloaded_episodes">Episódios baixados</string>
     <string name="no_subscribed_channels">Não há canal inscrito</string>
@@ -1539,8 +1535,6 @@
     <string name="spotify_import_imported_songs">Importou %1$d músicas.</string>
     <string name="spotify_imported_song">Importou %1$d música.</string>
     <string name="spotify_import_canceled">Importação do Spotify cancelado depois %1$d de %2$d playlists.</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d músicas</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlists / %2$d músicas</string>
     <string name="spotify_import_limit_warning">Importações do Spotify estão limitadas ás primeiras 5,000 faixas em cada playlist.</string>
     <string name="spotify_import_choose_destination">Escolha o destino</string>
     <string name="settings_app_layout">Layout do aplicativo</string>
@@ -1751,7 +1745,6 @@
     <string name="restore_replaces_data">Isso substitui suas configurações atuais, credenciais, contas e dados da biblioteca. O Metrolist será reiniciado automaticamente.</string>
     <string name="playlist_imports_description">Importe playlists do Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube e arquivos</string>
     <string name="settings_history_playlists_desc">Cria playlists semanais e mensais usando seu histórico de reprodução. Elas atualizam automaticamente e aparecem na sua biblioteca.</string>
-    <string name="import_large_playlist_notice">Playlist grande detectada (%1$d músicas). A importação está em execução assíncrona e notificará você quando terminar.</string>
     <string name="check_for_updates">Verificar atualizações</string>
     <string name="check_for_updates_desc">Busca automaticamente por novas versões do aplicativo</string>
     <string name="blocked_users">Usuários bloqueados</string>

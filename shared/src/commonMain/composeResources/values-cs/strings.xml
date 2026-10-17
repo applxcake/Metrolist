@@ -1385,15 +1385,9 @@
     <string name="spotify_import_picker_description">Vyberte jeden z playlistu a přidejte ji do existujícího cíle nebo vyberte víc, abyste je vytvořili samostatně.</string>
     <string name="spotify_import_selected_count">%1$d vybraný</string>
     <string name="spotify_import_playlist_label">Spotify playlist</string>
-    <string name="spotify_import_song_count">%1$d skladba</string>
-    <string name="spotify_import_song_count_plural">%1$d skladby</string>
     <string name="spotify_import_review">Kontrola (%1$d)</string>
-    <string name="spotify_import_review_title">Kontrola Spotify playlistu</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d skladby</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlisty / %2$d skladby</string>
     <string name="spotify_import_limit_warning">Importy z Spotify jsou omezení na prvních 5,000 položek v každém playlistu.</string>
     <string name="spotify_import_choose_destination">Vyberte cíl</string>
-    <string name="spotify_import_import_playlists">Importovat playlisty</string>
     <string name="spotify_import_destination_description">Vytvořte synchronizovaný Youtube Music playlist nebo přidejte tyto skladby do těch které můžete upravovat.</string>
     <string name="spotify_import_create_new_playlist">Vytvořit nový Youtube Music playlist</string>
     <string name="spotify_import_existing_playlists">Existujicí playlisty</string>
@@ -1921,7 +1915,6 @@
     <string name="import_error_load_failed">Nepodařilo se načíst playlist: %1$s</string>
     <string name="import_error_details_title">Detaily importu a chyby</string>
     <string name="import_error_details_summary">%1$d skladeb nelze načíst nebo spárovat:</string>
-    <string name="import_large_playlist_notice">Byl zjištěn velký playlist (%1$d skladeb). Import probíhá na pozadí a po dokončení tě upozorníme.</string>
     <string name="import_error_empty_input">Vstup nesmí být prázdný</string>
     <string name="import_error_youtube_dedicated_flow">YouTube playlisty musí být importováný přes vyhrazený YouTube import postup</string>
     <string name="import_error_no_tracks_recognized">Žádné skladby nebyly rozpoznány z poskytnutého textu nebo odkazu</string>

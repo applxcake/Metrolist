@@ -8,6 +8,20 @@ fun List<PlaylistEntity>.selectablePlaylists(): List<PlaylistEntity> =
     filter { it.isEditable && it.bookmarkedAt != null && !it.isSystemPlaylist() }
         .distinctBy { it.browseId?.removePrefix("VL") ?: it.id }
 
+fun List<PlaylistEntity>.selectablePlaylistItems(signedIn: Boolean): List<PlaylistItem> =
+    selectablePlaylists()
+        .filter { signedIn || it.isLocal || it.browseId == null }
+        .map {
+            PlaylistItem(
+                id = it.browseId ?: it.id,
+                title = it.name,
+                thumbnail = it.customThumbnailUrl ?: it.thumbnailUrl,
+                isEditable = it.isEditable,
+                isLocal = it.isLocal || it.browseId == null,
+                customThumbnail = it.customThumbnailUrl,
+            )
+        }
+
 fun List<Playlist>.selectablePlaylistDetails(): List<Playlist> {
     val details = associateBy { it.id }
     return map { it.playlist }.selectablePlaylists().map { details.getValue(it.id) }

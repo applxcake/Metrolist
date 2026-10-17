@@ -255,8 +255,7 @@ fun collectionFilterBarText(includeClear: Boolean = false) =
         searchLabel = stringResource(Res.string.stored_search_songs),
         sortLabels =
             mapOf(
-                CollectionSort.NEWEST to stringResource(Res.string.collection_sort_newest),
-                CollectionSort.OLDEST to stringResource(Res.string.collection_sort_oldest),
+                CollectionSort.NEWEST to stringResource(Res.string.sort_by_create_date),
                 CollectionSort.TITLE to stringResource(Res.string.title),
                 CollectionSort.ARTIST to stringResource(Res.string.artist),
                 CollectionSort.SIZE to stringResource(Res.string.file_size),

@@ -1319,15 +1319,9 @@
     <string name="spotify_import_picker_description">Wähle eine Playlist, um sie einem vorhandenen Ziel hinzuzufügen, oder mehrere, um sie separat zu erstellen.</string>
     <string name="spotify_import_selected_count">%1$d ausgewählt</string>
     <string name="spotify_import_playlist_label">Spotify-Playlist</string>
-    <string name="spotify_import_song_count">%1$d Song</string>
-    <string name="spotify_import_song_count_plural">%1$d Songs</string>
     <string name="spotify_import_review">Überprüfen (%1$d)</string>
-    <string name="spotify_import_review_title">Spotify-Playlists überprüfen</string>
-    <string name="spotify_import_playlist_count">%1$d Playlist / %2$d Songs</string>
-    <string name="spotify_import_playlist_count_plural">%1$d Playlists / %2$d Songs</string>
     <string name="spotify_import_limit_warning">Spotify-Importe sind auf die ersten 5.000 Elemente jeder Playlist beschränkt.</string>
     <string name="spotify_import_choose_destination">Ziel auswählen</string>
-    <string name="spotify_import_import_playlists">Playlists importieren</string>
     <string name="spotify_import_destination_description">Erstelle eine synchronisierte YouTube-Music-Playlist oder füge diese Songs einer bearbeitbaren Playlist hinzu.</string>
     <string name="spotify_import_create_new_playlist">Neue YouTube-Music-Playlist erstellen</string>
     <string name="spotify_import_existing_playlists">Vorhandene Playlists</string>
@@ -1854,7 +1848,6 @@
     <string name="import_duplicate_playlist_message">Eine Playlist namens „%1$s“ mit %2$d Songs existiert bereits. Trotzdem importieren?</string>
     <string name="import_duplicate_playlist_import_anyway">Trotzdem importieren</string>
     <string name="import_duplicate_playlist_skip">Überspringen</string>
-    <string name="import_large_playlist_notice">Große Playlist erkannt (%1$d Songs). Der Import läuft asynchron und du wirst benachrichtigt, wenn er fertig ist.</string>
     <string name="import_action_start">Import starten</string>
     <string name="import_action_choose_file">Datei auswählen</string>
     <string name="import_cancel">Import abbrechen</string>

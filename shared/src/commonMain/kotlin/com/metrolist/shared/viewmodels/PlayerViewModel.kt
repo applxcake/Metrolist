@@ -351,9 +351,10 @@ class PlayerViewModel(
             }.launchIn(viewModelScope)
 
         val queueItems =
-            playerConnection.queueState
-                .map { it.entries }
-                .distinctUntilChanged()
+            combine(
+                playerConnection.queueState.map { it.entries }.distinctUntilChanged(),
+                SongMetadataState.revision,
+            ) { entries, _ -> entries }
                 .mapLatest { entries ->
                     withContext(Dispatchers.Default) {
                         entries to
@@ -1819,19 +1820,21 @@ class PlayerViewModel(
     )
 
     private suspend fun SongItem.toQueueItemUiModel(isSuggested: Boolean): QueueItemUiModel =
-        QueueItemUiModel(
-            id = id,
-            title = title,
-            artists = artists.joinToString(", ") { it.name }.ifBlank { getString(Res.string.unknown) },
-            thumbnail = thumbnail,
-            duration = duration.toDurationMillis(),
-            isExplicit = isExplicit,
-            isLiked = false,
-            isSaved = libraryRemoveToken != null,
-            sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(),
-            isSuggested = isSuggested,
-            thumbnailAspectRatio = previewAspectRatio,
-        )
+        with(SongMetadataState.apply(this)) {
+            QueueItemUiModel(
+                id = id,
+                title = title,
+                artists = artists.joinToString(", ") { it.name }.ifBlank { getString(Res.string.unknown) },
+                thumbnail = thumbnail,
+                duration = duration.toDurationMillis(),
+                isExplicit = isExplicit,
+                isLiked = false,
+                isSaved = libraryRemoveToken != null,
+                sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(),
+                isSuggested = isSuggested,
+                thumbnailAspectRatio = previewAspectRatio,
+            )
+        }
 
     private fun Long?.toDurationMillis(): Long? = this?.coerceAtLeast(0L)?.times(1000L)
 

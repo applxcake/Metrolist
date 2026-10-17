@@ -1049,14 +1049,8 @@
     <string name="spotify_import_picker_description">Kies één afspeellijst om deze aan een bestaande bestemming toe te voegen, of kies er meerdere om ze afzonderlijk aan te maken.</string>
     <string name="spotify_import_selected_count">%1$d geselecteerd</string>
     <string name="spotify_import_playlist_label">Spotify afspeellijst</string>
-    <string name="spotify_import_song_count">%1$d nummer</string>
-    <string name="spotify_import_song_count_plural">%1$d nummers</string>
-    <string name="spotify_import_review_title">Bekijk Spotify afspeellijsten</string>
-    <string name="spotify_import_playlist_count">%1$d afspeellijst / %2$d nummers</string>
-    <string name="spotify_import_playlist_count_plural">%1$d afspeellijsten / %2$d nummers</string>
     <string name="spotify_import_limit_warning">Bij het importeren vanuit Spotify worden alleen de eerste 5.000 nummers uit elke afspeellijst meegenomen.</string>
     <string name="spotify_import_choose_destination">Kies een bestemming</string>
-    <string name="spotify_import_import_playlists">Afspeellijsten importeren</string>
     <string name="spotify_import_destination_description">Maak een gesynchroniseerde YouTube Music afspeellijst aan of voeg deze nummers toe aan een afspeellijst die je kunt bewerken.</string>
     <string name="spotify_import_create_new_playlist">Maak een nieuwe Youtube Music afspeellijst aan</string>
     <string name="spotify_import_existing_playlists">Bestaande afspeelijsten</string>

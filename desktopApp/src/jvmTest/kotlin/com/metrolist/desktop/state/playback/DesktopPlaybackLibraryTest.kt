@@ -268,16 +268,17 @@ class DesktopPlaybackLibraryTest {
         }
 
     @Test
-    fun localPlaylistsStayUsableWhenTheRemoteListNeverLoads() =
+    fun storedLocalAndSyncedPlaylistsStayUsableWhenTheRemoteListNeverLoads() =
         runTest {
             val song = SongItem(id = "song", title = "Song", artists = emptyList(), thumbnail = null, album = null)
             val local = PlaylistItem("LPlocal", "Local", null, isEditable = true, isLocal = true)
+            val stored = listOf(local, PlaylistItem("PLsynced", "Synced", null, isEditable = true))
             val library =
                 DesktopPlaybackLibrary(
                     scope = this,
                     database = { error("The injected loader does not use a database") },
                     loadPlaylists = { _, publishLocal ->
-                        publishLocal(listOf(local))
+                        publishLocal(stored)
                         awaitCancellation()
                     },
                     playlistSongIds = { emptySet() },
@@ -285,11 +286,11 @@ class DesktopPlaybackLibraryTest {
             library.showAddToPlaylistSong = song
             library.fetchUserPlaylists(song, signedIn = true)
             runCurrent()
-            assertEquals(listOf(local), library.userPlaylists)
+            assertEquals(stored, library.userPlaylists)
             assertFalse(library.isUserPlaylistsLoading)
             advanceTimeBy(60.seconds)
             runCurrent()
-            assertEquals(listOf(local), library.userPlaylists)
+            assertEquals(stored, library.userPlaylists)
             assertFalse(library.isUserPlaylistsLoading)
         }
 

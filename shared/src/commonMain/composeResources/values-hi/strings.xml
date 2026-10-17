@@ -834,11 +834,7 @@
     <string name="spotify_import_picker_title">स्पोटिफ़ी प्लेलिस्टस चुनें</string>
     <string name="spotify_import_picker_description">इसे मौजूदा गंतव्य में डालने के लिए एक प्लेलिस्ट चुनें, या अलग-अलग बनाने के लिए कई चुनें।</string>
     <string name="spotify_import_playlist_label">स्पॉटिफ़ी प्लेलिस्ट</string>
-    <string name="spotify_import_review_title">Spotify प्लेलिस्ट्स की समीक्षा करें</string>
-    <string name="spotify_import_playlist_count">%1$d प्लेलिस्ट / %2$d गाने</string>
-    <string name="spotify_import_playlist_count_plural">%1$d प्लेलिस्टस / %2$d गाने</string>
     <string name="spotify_import_limit_warning">Spotify से आयात प्रत्येक प्लेलिस्ट में पहले 5,000 आइटम तक सीमित हैं।</string>
-    <string name="spotify_import_import_playlists">प्लेलिस्ट्स आयात करें</string>
     <string name="spotify_import_destination_description">एक सिंक किया गया YouTube Music प्लेलिस्ट बनाएं या इन गानों को किसी ऐसे प्लेलिस्टस में डाले जिसे आप संपादित कर सकते हैं।</string>
     <string name="spotify_import_create_new_playlist">नी YouTube Music प्लेलिस्ट बनाएं</string>
     <string name="spotify_import_existing_playlists">मौजूदा प्लेलिस्टस</string>
@@ -933,7 +929,6 @@
     <string name="import_duplicate_playlist_message">एक प्लेलिस्ट जिसका नाम \"%1$s\" पहले से मौजूद है और इसमें %2$d गाने हैं। फिर भी आयात करें?</string>
     <string name="import_duplicate_playlist_import_anyway">फिर भी आयात करें</string>
     <string name="import_duplicate_playlist_skip">अगला</string>
-    <string name="import_large_playlist_notice">बड़ी प्लेलिस्ट पहचान ली गई (%1$d गाने हैं) आयात प्रक्रिया असिंक्रोनस चल रही है और समाप्त होने पर आपको सूचित करेगा।</string>
     <string name="import_error_youtube_dedicated_flow">YouTube प्लेलिस्ट को समर्पित YouTube आयात प्रक्रिया के माध्यम से आयात किया जाना चाहिए</string>
     <string name="import_error_invalid_youtube_url">अमान्य YouTube प्लेलिस्ट URL</string>
     <string name="import_default_imported_playlist_title">आयातित प्लेलिस्ट</string>

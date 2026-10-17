@@ -60,7 +60,6 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
@@ -129,8 +128,6 @@ import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.artistLinksText
 import com.metrolist.shared.ui.theme.ComponentShapes
-import dev.nucleusframework.share.ShareException
-import dev.nucleusframework.share.ShareSheet
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openFilePicker
@@ -658,7 +655,6 @@ fun PlayerMenuPanel(
             },
         )
     }
-    val scope = rememberCoroutineScope()
     val sleepActive = PlayerState.sleepTimerEnabled
     MediaContextMenu(
         expanded = expanded,
@@ -685,16 +681,7 @@ fun PlayerMenuPanel(
                 },
                 currentTrack?.let { track ->
                     PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                        scope.launch {
-                            try {
-                                ShareSheet.share {
-                                    title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
-                                    url("https://music.youtube.com/watch?v=${track.id}")
-                                }
-                            } catch (e: ShareException) {
-                                AppLogger.warning("Main", "${e.error}: ${e.message}")
-                            }
-                        }
+                        AppState.shareLink("https://music.youtube.com/watch?v=${track.id}", track.title)
                         onDismiss()
                     }
                 },

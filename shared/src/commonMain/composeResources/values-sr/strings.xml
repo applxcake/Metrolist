@@ -711,7 +711,6 @@
     <string name="spotify_import_selected_count">%1$d izabrano</string>
     <string name="spotify_import_review">Pregled (%1$d)</string>
     <string name="spotify_import_choose_destination">Odaberi destinaciju</string>
-    <string name="spotify_import_import_playlists">Uvezi plejliste</string>
     <string name="spotify_import_existing_playlists">Postojeće plejliste</string>
     <string name="settings_localization">Lokalizacija</string>
     <string name="settings_layouts">Rasporedi</string>

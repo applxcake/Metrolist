@@ -65,6 +65,8 @@ import com.metrolist.shared.constants.LibraryManualOrderKey
 import com.metrolist.shared.constants.LibraryPinchColumnsKey
 import com.metrolist.shared.constants.LibrarySortDirectionKey
 import com.metrolist.shared.constants.LibrarySortingByFilterKey
+import com.metrolist.shared.constants.LikedSongSortDirectionKey
+import com.metrolist.shared.constants.LikedSongSortKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
@@ -547,8 +549,10 @@ class Settings(
     var libraryFilter by preference(LibraryFilterType.DEFAULT)
     var libraryContentSort by preference(LibraryContentSort.RECENTLY_ADDED)
     var libraryManualOrder by preference(LibraryManualOrderKey, "")
-    var playlistSongSort by preference(PlaylistSongSort.DATE_ADDED)
+    var playlistSongSort by preference(PlaylistSongSort.ORIGINAL)
     var playlistSongSortDirection by preference(SortDirection.ASCENDING)
+    var likedSongSort by preference(LikedSongSortKey, PlaylistSongSort.DATE_ADDED)
+    var likedSongSortDirection by preference(LikedSongSortDirectionKey, SortDirection.DESCENDING)
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)

@@ -23,11 +23,11 @@ class AutomotiveCommandPolicyTest {
     }
 
     @Test
-    fun authorizedExternalControllersReceiveTransportButNotQueueCommands() {
+    fun authorizedExternalControllersCanSelectQueueItemsButCannotReplaceTheQueue() {
         assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_PLAY_PAUSE))
         assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
         assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
-        assertFalse(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        assertTrue(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
         assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SET_SHUFFLE_MODE))
         assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SET_REPEAT_MODE))
     }

@@ -51,7 +51,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +77,6 @@ import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_video_fullscreen
 import com.metrolist.shared.generated.resources.copy_debug_info
@@ -106,10 +104,7 @@ import com.metrolist.shared.ui.menu.CursorDropdownMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
-import dev.nucleusframework.share.ShareException
-import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Point
 import java.awt.Toolkit
@@ -521,7 +516,6 @@ private fun FullscreenVideoControls(
     val playerMenu = rememberCursorContextMenuState()
     val swapControls = PlayerState.swapPlayerControls
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
-    val scope = rememberCoroutineScope()
 
     // Lampcord-style bottom gradient: fades from transparent over the video into a solid black control bar.
     BoxWithConstraints(
@@ -678,16 +672,7 @@ private fun FullscreenVideoControls(
                                         },
                                         onShareClick = {
                                             onUserInteract()
-                                            scope.launch {
-                                                try {
-                                                    ShareSheet.share {
-                                                        title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
-                                                        url("https://music.youtube.com/watch?v=${track.id}")
-                                                    }
-                                                } catch (e: ShareException) {
-                                                    AppLogger.warning("Main", "${e.error}: ${e.message}")
-                                                }
-                                            }
+                                            AppState.shareLink("https://music.youtube.com/watch?v=${track.id}", track.title)
                                         },
                                         onMoreClick = {
                                             onUserInteract()

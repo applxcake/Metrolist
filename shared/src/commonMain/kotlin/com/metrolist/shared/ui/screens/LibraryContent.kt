@@ -116,6 +116,7 @@ import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.libraryCover
+import com.metrolist.shared.ui.components.menuAnchorSemantics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
@@ -508,7 +509,10 @@ private fun LibraryHeader(
             Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
                 SplitButtonLayout(
                     leadingButton = {
-                        SplitButtonDefaults.TonalLeadingButton(onClick = { sortExpanded = true }) {
+                        SplitButtonDefaults.TonalLeadingButton(
+                            onClick = { sortExpanded = true },
+                            modifier = Modifier.menuAnchorSemantics(sortExpanded),
+                        ) {
                             Text(
                                 text = text.sortLabels.getValue(sortType),
                                 maxLines = 1,

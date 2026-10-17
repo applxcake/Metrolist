@@ -1391,15 +1391,9 @@
     <string name="spotify_import_picker_description">Выберите один плейлист чтобы добавить его в существующее место назначения, или выберите несколько чтобы создать их отдельно.</string>
     <string name="spotify_import_selected_count">%1$d выбрано</string>
     <string name="spotify_import_playlist_label">Плейлист Spotify</string>
-    <string name="spotify_import_song_count">%1$d песня</string>
-    <string name="spotify_import_song_count_plural">%1$d песен</string>
     <string name="spotify_import_review">Просмотр (%1$d)</string>
-    <string name="spotify_import_review_title">Просмотреть плейлисты Spotify</string>
-    <string name="spotify_import_playlist_count">%1$d плейлист / %2$d песен</string>
-    <string name="spotify_import_playlist_count_plural">%1$d плейлиста / %2$d песен</string>
     <string name="spotify_import_limit_warning">Импорт из Spotify ограничен первыми 5,000 элементами в каждом плейлисте.</string>
     <string name="spotify_import_choose_destination">Выберите место назначения</string>
-    <string name="spotify_import_import_playlists">Импорт плейлистов</string>
     <string name="spotify_import_destination_description">Создать синхронизированный плейлист YouTube Music, или добавить те песни которые вы можете редактировать.</string>
     <string name="spotify_import_create_new_playlist">Создать новый плейлист YouTube Music</string>
     <string name="spotify_import_existing_playlists">Существующие плейлисты</string>
@@ -1932,7 +1926,6 @@
     <string name="import_duplicate_playlist_message">Плейлист с названием \"%1$s\" и %2$d песнями уже существует. Все равно импортировать?</string>
     <string name="import_duplicate_playlist_import_anyway">Импорт в любом случае</string>
     <string name="import_duplicate_playlist_skip">Пропустить</string>
-    <string name="import_large_playlist_notice">Обнаружен большой плейлист (%1$d). Импорт проходит асинхронно и уведомит вас по завершении.</string>
     <string name="import_action_start">Начать импорт</string>
     <string name="import_action_choose_file">Выберите файл</string>
     <string name="import_cancel">Отменить импорт</string>

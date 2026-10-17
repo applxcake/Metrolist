@@ -1080,13 +1080,8 @@
     <string name="spotify_import_picker_title">Sélectionnez des playlists Spotify</string>
     <string name="spotify_import_selected_count">%1$d sélectionnées</string>
     <string name="spotify_import_playlist_label">Playlist Spotify</string>
-    <string name="spotify_import_song_count">%1$d titre</string>
-    <string name="spotify_import_song_count_plural">%1$d titres</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d titres</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlists / %2$d titres</string>
     <string name="spotify_import_limit_warning">Les importations depuis Spotify sont limitées aux 5000 premiers titres de chaque playlist.</string>
     <string name="spotify_import_choose_destination">Choisir la destination</string>
-    <string name="spotify_import_import_playlists">Importer les playlists</string>
     <string name="spotify_import_destination_description">Créez une playlist synchronisée avec YouTube Music ou ajoutez ces titres à une playlist que vous pouvez modifier.</string>
     <string name="spotify_import_create_new_playlist">Créer une nouvelle playlist YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlists existantes</string>
@@ -1945,8 +1940,6 @@
     <string name="import_action_start">Importer</string>
     <string name="import_status_fetching_metadata">Récupération des playlists…</string>
     <string name="import_status_fetching_tracks">Chargement des titres : %1$d / %2$s…</string>
-    <string name="spotify_import_review_title">Vérification du contenu</string>
-    <string name="import_large_playlist_notice">La playlist contient beaucoup de titres (%1$d). L\u0027importation va s\u0027exécuter en arrière-plan et vous notifier quand elle sera terminée.</string>
     <string name="import_destination_favorites">Favoris</string>
     <string name="favorites">Favoris</string>
     <string name="import_duplicate_playlist_message">Une playlist nommée \"%1$s\" existe déjà et contient %2$d titres. Importer quand même?</string>

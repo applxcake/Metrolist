@@ -107,7 +107,6 @@ import com.metrolist.shared.generated.resources.import_error_no_tracks_to_import
 import com.metrolist.shared.generated.resources.import_error_unsupported_link
 import com.metrolist.shared.generated.resources.import_error_unsupported_playlist_entries
 import com.metrolist.shared.generated.resources.import_error_youtube_dedicated_flow
-import com.metrolist.shared.generated.resources.import_large_playlist_notice
 import com.metrolist.shared.generated.resources.import_paste_amazon_hint
 import com.metrolist.shared.generated.resources.import_paste_amazon_prompt
 import com.metrolist.shared.generated.resources.import_paste_apple_music_hint
@@ -121,6 +120,8 @@ import com.metrolist.shared.generated.resources.import_paste_tidal_prompt
 import com.metrolist.shared.generated.resources.import_paste_youtube_hint
 import com.metrolist.shared.generated.resources.import_paste_youtube_link
 import com.metrolist.shared.generated.resources.import_playlist
+import com.metrolist.shared.generated.resources.import_playlists
+import com.metrolist.shared.generated.resources.import_playlists_notice
 import com.metrolist.shared.generated.resources.import_provider_amazon
 import com.metrolist.shared.generated.resources.import_provider_amazon_desc
 import com.metrolist.shared.generated.resources.import_provider_apple_music
@@ -135,10 +136,12 @@ import com.metrolist.shared.generated.resources.import_provider_tidal
 import com.metrolist.shared.generated.resources.import_provider_tidal_desc
 import com.metrolist.shared.generated.resources.import_provider_youtube
 import com.metrolist.shared.generated.resources.import_provider_youtube_desc
+import com.metrolist.shared.generated.resources.import_review_playlists
 import com.metrolist.shared.generated.resources.import_spotify_account_playlists
 import com.metrolist.shared.generated.resources.imported_playlist
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.local_playlist
+import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.generated.resources.or_choose_existing_playlist
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.playlist_imports_description
@@ -190,6 +193,7 @@ import kotlinx.coroutines.withContext
 import meow.nyx.spotlib.PlaylistMeta
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
@@ -910,11 +914,16 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     pendingImportData = null
                     clearRetainedPreparationResult()
                 },
-                title = { Text(stringResource(Res.string.import_playlist)) },
+                title = { Text(pluralStringResource(Res.plurals.import_playlists, data.sourcePlaylistCount)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            stringResource(Res.string.import_large_playlist_notice, data.tracks.size),
+                            pluralStringResource(
+                                Res.plurals.import_playlists_notice,
+                                data.sourcePlaylistCount,
+                                pluralStringResource(Res.plurals.n_song, data.tracks.size, data.tracks.size),
+                                data.sourcePlaylistCount,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1221,6 +1230,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             tracks = allTracks,
                             source = spotifySource,
                             provider = ImportSourceType.SPOTIFY,
+                            sourcePlaylistCount = loaded.size,
                         )
                     pendingImportData = data
                     AndroidPlaylistImportTransfer.replacePreparationResult(data)
@@ -1307,6 +1317,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         if (showAppleMusicPreviewSheet) {
             val appleMusicDefaultName = importProviderAppleMusicText
             SpotifyPlaylistPreviewSheet(
+                title = pluralStringResource(Res.plurals.import_review_playlists, loaded.size, appleMusicDefaultName),
                 playlists = loaded,
                 selectedPlaylistUri = appleMusicPreviewSelectedUri,
                 onPlaylistSelected = { appleMusicPreviewSelectedUri = it },
@@ -1328,6 +1339,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             tracks = allTracks,
                             source = appleMusicSource,
                             provider = ImportSourceType.APPLE_MUSIC,
+                            sourcePlaylistCount = loaded.size,
                         )
                     pendingImportData = data
                     AndroidPlaylistImportTransfer.replacePreparationResult(data)
@@ -1371,12 +1383,19 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             val manager = DeezerImportManager()
                             manager.authenticate(arl)
                             val playlists = manager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
+                            val selected = playlists.filter { it.id != "liked" }
                             val tracks =
-                                playlists.filter { it.id != "liked" }.flatMapIndexed { index, playlist ->
-                                    update(ImportProgressState.LoadingTracks(deezerSource, index + 1, playlists.size))
+                                selected.flatMapIndexed { index, playlist ->
+                                    update(ImportProgressState.LoadingTracks(deezerSource, index + 1, selected.size))
                                     manager.loadPlaylist(playlist).tracks
                                 }
-                            ImportedPlaylistData(deezerSource, tracks, source = deezerSource, provider = ImportSourceType.DEEZER)
+                            ImportedPlaylistData(
+                                deezerSource,
+                                tracks,
+                                source = deezerSource,
+                                provider = ImportSourceType.DEEZER,
+                                sourcePlaylistCount = selected.size,
+                            )
                         },
                         showError = false,
                     ) { error ->
@@ -1433,7 +1452,13 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     update(ImportProgressState.LoadingTracks(tidalSource, index + 1, selected.size))
                                     manager.loadPlaylist(playlist).tracks
                                 }
-                            ImportedPlaylistData(tidalSource, tracks, source = tidalSource, provider = ImportSourceType.TIDAL)
+                            ImportedPlaylistData(
+                                tidalSource,
+                                tracks,
+                                source = tidalSource,
+                                provider = ImportSourceType.TIDAL,
+                                sourcePlaylistCount = selected.size,
+                            )
                         },
                         showError = false,
                     ) { error ->
@@ -1490,7 +1515,13 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     update(ImportProgressState.LoadingTracks(amazonSource, index + 1, selected.size))
                                     manager.loadPlaylist(playlist).tracks
                                 }
-                            ImportedPlaylistData(amazonSource, tracks, source = amazonSource, provider = ImportSourceType.AMAZON)
+                            ImportedPlaylistData(
+                                amazonSource,
+                                tracks,
+                                source = amazonSource,
+                                provider = ImportSourceType.AMAZON,
+                                sourcePlaylistCount = selected.size,
+                            )
                         },
                         showError = false,
                     ) { error ->

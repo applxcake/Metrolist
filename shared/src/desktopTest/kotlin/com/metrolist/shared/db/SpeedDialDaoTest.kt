@@ -15,6 +15,50 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class SpeedDialDaoTest {
     @Test
+    fun refreshRepairsMissingAndExpiredArtworkWithoutChangingPins() =
+        withDatabase { database ->
+            val dao = database.speedDialDao()
+            val pins =
+                listOf(
+                    SpeedDialItem("missing", title = "Missing", type = "PLAYLIST"),
+                    SpeedDialItem("expired", title = "Expired", type = "PLAYLIST", thumbnailUrl = "expired.jpg"),
+                    SpeedDialItem("offline", title = "Offline", type = "PLAYLIST", thumbnailUrl = "saved.jpg"),
+                    SpeedDialItem("removed", title = "Removed", type = "PLAYLIST"),
+                    SpeedDialItem("local", title = "Local", type = "LOCAL_PLAYLIST"),
+                )
+            pins.forEach { dao.pin(it) }
+            val before = dao.getAllOnce()
+            val requested = mutableListOf<String>()
+            database.refreshSpeedDialArtwork { id ->
+                requested += id
+                when (id) {
+                    "local" -> {
+                        error("Local playlists must not be fetched")
+                    }
+
+                    "offline" -> {
+                        error("Offline")
+                    }
+
+                    "removed" -> {
+                        dao.unpin(id)
+                        PlaylistItem(id, id, "removed.jpg")
+                    }
+
+                    else -> {
+                        PlaylistItem(id, id, "$id-fresh.jpg")
+                    }
+                }
+            }
+            val restored = dao.getAllOnce()
+            assertEquals(listOf("missing", "expired", "offline", "removed"), requested)
+            assertEquals(listOf("missing", "expired", "offline", "local"), restored.map { it.id })
+            assertEquals(listOf("missing-fresh.jpg", "expired-fresh.jpg", "saved.jpg", null), restored.map { it.thumbnailUrl })
+            assertEquals(before.take(3).map { it.createDate }, restored.take(3).map { it.createDate })
+            assertEquals("missing-fresh.jpg", (restored.first().toYTItem() as PlaylistItem).thumbnail)
+        }
+
+    @Test
     fun mutationsKeepAContiguousDeterministicOrder() =
         withDatabase { database ->
             val dao = database.speedDialDao()

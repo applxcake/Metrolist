@@ -14,6 +14,7 @@ package com.metrolist.shared.deviceconnect
 
 import com.metrolist.shared.auth.supportedYouTubeAuthCredential
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.sanitizeDataSyncId
 
 object AccountIdentity {
     /**
@@ -25,7 +26,7 @@ object AccountIdentity {
 
     /** Immutable account material used by a single Device Connect handshake. */
     fun snapshot(): AccountIdentitySnapshot {
-        val dataSyncId = Settings.shared.dataSyncId.trim()
+        val dataSyncId = sanitizeDataSyncId(Settings.shared.dataSyncId).trim()
         val credential =
             supportedYouTubeAuthCredential(Settings.shared.innerTubeCookie.trim())
                 ?: return AccountIdentitySnapshot(

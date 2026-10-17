@@ -88,7 +88,7 @@ internal fun enrichSpeedDialPins(
             pin is PlaylistItem && stored is PlaylistItem -> {
                 stored.copy(
                     title = stored.title.ifBlank { pin.title },
-                    thumbnail = stored.thumbnail.orFallback(pin.thumbnail),
+                    thumbnail = pin.thumbnail.orFallback(stored.thumbnail),
                     author = stored.author.orFallback(pin.author),
                     songCount = stored.songCount.orFallback(pin.songCount),
                     playEndpointParams = stored.playEndpointParams.orFallback(pin.playEndpointParams),

@@ -33,8 +33,8 @@ import com.metrolist.shared.generated.resources.confirm_clear_collection
 import com.metrolist.shared.generated.resources.confirm_delete_stored_audio
 import com.metrolist.shared.generated.resources.menu
 import com.metrolist.shared.generated.resources.remove
-import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.remove_from_device_desc
+import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.remove_songs_from_device_confirm
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
@@ -48,14 +48,15 @@ import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.moveLikedSong
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongSelectionControls
-import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.LocalPlaybackController
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -88,15 +89,17 @@ fun StoredPlaylistContent(
     val playbackState by playback.state.collectAsState()
     var query by remember(id) { mutableStateOf("") }
     var collectionSort by remember(id) { mutableStateOf(CollectionSort.NEWEST) }
-    var playlistSort by remember(id) { mutableStateOf(Settings.shared.playlistSongSort) }
-    var playlistSortDirection by remember(id) { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    var playlistSort by remember(id) { mutableStateOf(Settings.shared.likedSongSort) }
+    var playlistSortDirection by remember(id) { mutableStateOf(Settings.shared.likedSongSortDirection) }
     var reorderMode by remember(id) { mutableStateOf(false) }
     val selection = rememberSelectionState(id)
     var confirmSelectedRemoval by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    val metadataRevision by SongMetadataState.revision.collectAsState()
     val displayedSongs =
         remember(
             songs,
+            metadataRevision,
             collectionMetadata,
             playCounts,
             collectionDirection,
@@ -253,11 +256,11 @@ fun StoredPlaylistContent(
                             canReorder = true,
                             onSortChange = {
                                 playlistSort = it
-                                Settings.shared.playlistSongSort = it
+                                Settings.shared.likedSongSort = it
                             },
                             onSortDirectionChange = {
                                 playlistSortDirection = it
-                                Settings.shared.playlistSongSortDirection = it
+                                Settings.shared.likedSongSortDirection = it
                             },
                             onReorderModeChange = {
                                 reorderMode = it

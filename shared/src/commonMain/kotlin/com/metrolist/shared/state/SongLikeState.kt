@@ -8,6 +8,7 @@ package com.metrolist.shared.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.SongVote
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.auth.supportedYouTubeAuthCredential
@@ -21,6 +22,7 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +50,18 @@ object SongLikeState {
     private val _newLikes = MutableSharedFlow<SongItem>(extraBufferCapacity = 16)
     private val _likedSongsFlow = MutableStateFlow(loadLikedSongs())
     private val remoteSyncMutex = Mutex()
+
+    private data class RemoteRefresh(
+        val session: InnerTube.SessionSnapshot,
+        val account: String,
+        val generation: Long,
+        val localSnapshot: List<SongItem>,
+        val completion: CompletableDeferred<Boolean> = CompletableDeferred(),
+    )
+
+    private var activeRefresh: RemoteRefresh? = null
+    var isRefreshing by mutableStateOf(false)
+        private set
     private val voteSyncMutex = Mutex()
     private val voteRevision = atomic(0L)
     private val remoteSyncGate = LatestCallGate()
@@ -276,22 +290,49 @@ object SongLikeState {
             }
         },
     ): Boolean {
-        val (generation, localSnapshot) = beginRemoteRefresh()
         val requestSession = GlobalInnerTube.instance.sessionSnapshot()
-        return remoteSyncMutex.withLock {
-            if (!remoteSyncGate.isCurrent(generation)) return@withLock false
-            try {
-                syncPendingVotes()
-                val remoteSongs = withContext(Dispatchers.Default) { loadSongs() } ?: return@withLock false
-                synchronized(remoteSyncGate) {
-                    GlobalInnerTube.instance.sessionSnapshot() == requestSession &&
-                        applyRemoteRefresh(generation, remoteSongs, localSnapshot)
+        val (refresh, ownsRefresh) =
+            synchronized(remoteSyncGate) {
+                val active = activeRefresh
+                val account = currentOrderAccount()
+                if (active?.session == requestSession && active.account == account && remoteSyncGate.isCurrent(active.generation)) {
+                    active to false
+                } else {
+                    val (generation, snapshot) = beginRemoteRefresh()
+                    val refresh = RemoteRefresh(requestSession, account, generation, snapshot)
+                    activeRefresh = refresh
+                    isRefreshing = true
+                    refresh to true
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                YtLogger.w(TAG, "Unable to refresh liked songs")
-                false
+            }
+        if (!ownsRefresh) return refresh.completion.await()
+        try {
+            val result =
+                remoteSyncMutex.withLock {
+                    if (!remoteSyncGate.isCurrent(refresh.generation)) return@withLock false
+                    try {
+                        syncPendingVotes()
+                        val remoteSongs = withContext(Dispatchers.Default) { loadSongs() } ?: return@withLock false
+                        synchronized(remoteSyncGate) {
+                            GlobalInnerTube.instance.sessionSnapshot() == requestSession &&
+                                applyRemoteRefresh(refresh.generation, remoteSongs, refresh.localSnapshot)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        YtLogger.w(TAG, "Unable to refresh liked songs")
+                        false
+                    }
+                }
+            refresh.completion.complete(result)
+            return result
+        } finally {
+            refresh.completion.complete(false)
+            synchronized(remoteSyncGate) {
+                if (activeRefresh === refresh) {
+                    activeRefresh = null
+                    isRefreshing = false
+                }
             }
         }
     }

@@ -312,6 +312,8 @@ object PlaylistAlbumState {
     }
 
     fun deleteSelectedPlaylist(onResult: (Result<Unit>) -> Unit) {
+        playlistLoadJob?.cancel()
+        isPlaylistLoading = false
         val id =
             selectedPlaylistId
                 ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))

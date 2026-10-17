@@ -38,8 +38,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -773,7 +773,7 @@ private fun PlaylistHeader(
                             modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
-                                imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
+                                imageVector = MetrolistIcons.Filled.Close,
                                 contentDescription = stringResource(Res.string.clear_selection),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(24.dp),

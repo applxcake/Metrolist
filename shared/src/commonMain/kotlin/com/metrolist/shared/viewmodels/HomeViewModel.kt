@@ -12,6 +12,7 @@ import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.entities.withoutHistoryArtistPlaceholder
+import com.metrolist.shared.db.refreshSpeedDialArtwork
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -314,6 +315,8 @@ class HomeViewModel(
                                 val metadata =
                                     if (cached is SongItem && stored != null) {
                                         cached.withFallbackMetadata(stored)
+                                    } else if (cached is PlaylistItem) {
+                                        cached.copy(thumbnail = pin.thumbnailUrl ?: cached.thumbnail)
                                     } else {
                                         cached ?: stored
                                     }
@@ -335,6 +338,17 @@ class HomeViewModel(
                         cachedAllContent?.let { cached ->
                             cached.withSpeedDialPins(pinned, cached.speedDialUnpinnedItems())
                         }
+                }
+            }
+
+            scope.launch {
+                initialSpeedDialPins.await()
+                database.refreshSpeedDialArtwork { id ->
+                    GlobalYouTubeRepository.instance
+                        .getPlaylistPageData(id)
+                        .sections["header"]
+                        ?.filterIsInstance<PlaylistItem>()
+                        ?.firstOrNull()
                 }
             }
 

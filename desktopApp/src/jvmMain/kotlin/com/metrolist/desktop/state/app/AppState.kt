@@ -8,6 +8,7 @@ package com.metrolist.desktop.state.app
 import androidx.compose.material3.SnackbarHostState
 import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.update.DesktopUpdateManager
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import com.metrolist.shared.discord.DiscordRpcManager
@@ -17,6 +18,8 @@ import com.metrolist.shared.generated.resources.could_not_download_update_manage
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.utils.OsUtil
+import dev.nucleusframework.share.ShareException
+import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,6 +53,26 @@ object AppState {
             Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
             scope.launch { snackbarHostState.showSnackbar(getString(Res.string.copied)) }
         } catch (_: Exception) {
+        }
+    }
+
+    fun shareLink(
+        link: String,
+        title: String,
+    ) {
+        if (OsUtil.isLinux) {
+            copyToClipboard(link)
+            return
+        }
+        scope.launch {
+            try {
+                ShareSheet.share {
+                    this.title = title
+                    url(link)
+                }
+            } catch (e: ShareException) {
+                AppLogger.warning("Main", "${e.error}: ${e.message}")
+            }
         }
     }
 

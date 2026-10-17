@@ -9,7 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.isActive
@@ -66,9 +68,10 @@ internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
                 var retryDelay = 250L
                 while (isActive) {
                     try {
-                        hyprlandVisibilityEvents(events).collect {
-                            retryDelay = 250L
-                            val visible =
+                        collectHyprlandVisibility(
+                            events = hyprlandVisibilityEvents(events),
+                            queryVisibility = {
+                                retryDelay = 250L
                                 runCatching {
                                     hyprlandWindowVisible(
                                         readHyprlandResponse(socket, "j/clients"),
@@ -77,8 +80,9 @@ internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
                                         title.get(),
                                     )
                                 }.getOrNull() ?: true
-                            setVisible(visible)
-                        }
+                            },
+                            setVisible = ::setVisible,
+                        )
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
@@ -92,6 +96,22 @@ internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
             job.cancel()
             window.removePropertyChangeListener("title", listener)
             window.findSkiaLayer()?.isVisible = true
+        }
+    }
+}
+
+internal suspend fun collectHyprlandVisibility(
+    events: Flow<Unit>,
+    queryVisibility: () -> Boolean,
+    setVisible: suspend (Boolean) -> Unit,
+) {
+    events.collectLatest {
+        if (queryVisibility()) {
+            setVisible(true)
+        } else {
+            // Keep the last workspace visible through the compositor's transition animation.
+            delay(1_000)
+            setVisible(queryVisibility())
         }
     }
 }

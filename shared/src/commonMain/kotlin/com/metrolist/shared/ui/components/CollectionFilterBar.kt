@@ -116,7 +116,7 @@ fun CollectionFilterBar(
                         expanded = true,
                         onExpandedChange = {},
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(text.searchLabel) },
+                        placeholder = { Text(text.searchLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MetrolistIcons.Default.Search,
@@ -160,6 +160,7 @@ fun CollectionFilterBar(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
                             onClick = { sortExpanded = true },
+                            modifier = Modifier.menuAnchorSemantics(sortExpanded),
                         ) {
                             Text(
                                 text = text.sortLabels.getValue(sort),
@@ -223,7 +224,7 @@ fun CollectionFilterBar(
                     expanded = sortExpanded,
                     onDismissRequest = { sortExpanded = false },
                     anchorOffset = sortMenuOffset,
-                    options = CollectionSort.entries,
+                    options = text.sortLabels.keys.toList(),
                     selectedOption = sort,
                     optionLabel = { text.sortLabels.getValue(it) },
                     onOptionSelected = { option -> onSortChange(option) },
