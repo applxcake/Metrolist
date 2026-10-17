@@ -130,15 +130,13 @@ class AndroidPlayerPlatformServices(
         preload: Boolean,
     ): MusicVideoCanvas {
         val cacheKey = CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}")
-        if (!preload) {
-            val streamingKey =
-                if (mode == YouTubeCanvasMode.SHORT_CLIPS) {
-                    CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}:stream")
-                } else {
-                    cacheKey
-                }
-            return canvas.copy(cacheKey = streamingKey)
-        }
+        val streamingKey =
+            if (mode == YouTubeCanvasMode.SHORT_CLIPS) {
+                CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}:stream")
+            } else {
+                cacheKey
+            }
+        if (!preload) return canvas.copy(cacheKey = streamingKey)
         val resource = canvas.resource
         val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else checkNotNull(resource.videoUrl)
         return coroutineScope {
@@ -191,17 +189,11 @@ class AndroidPlayerPlatformServices(
                         cache = CanvasCache.get(context),
                         cacheKey = cacheKey,
                     )
-                val cached = CanvasCache.get(context).find(cacheKey)
+                val cached = prepared.cached
                 if (cached != null) {
                     canvas.copy(cacheKey = cacheKey, cachedUrl = cached.url)
                 } else {
-                    localMusicVideoCanvas(
-                        songId,
-                        cacheKey,
-                        prepared.mimeType,
-                        prepared.durationMs,
-                        cacheKey,
-                    ).copy(videoBytes = prepared.bytes)
+                    canvas.copy(cacheKey = streamingKey)
                 }
             } finally {
                 closeOnCancellation.cancel()
