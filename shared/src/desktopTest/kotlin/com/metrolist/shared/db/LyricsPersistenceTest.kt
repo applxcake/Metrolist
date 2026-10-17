@@ -4,6 +4,7 @@ import com.metrolist.shared.api.lyrics.LrcLibLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.MlxBuilder
+import com.metrolist.shared.api.lyrics.MlxWord
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.entities.SongEntity
@@ -270,6 +271,51 @@ class LyricsPersistenceTest {
 
                 assertEquals(cachedLyrics, result?.lyrics)
                 assertEquals(0, fetcher.calls)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun firstFetchAndRefetchPersistWordsOverEarlierLinesAndPreserveOffset() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-word-priority", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            val line = MlxBuilder().meta("Line").line(1_000, "Line text").build()
+            val word = MlxBuilder().meta("Word").line(1_000, 2_000, words = listOf(MlxWord("Word", 1_000, 2_000))).build()
+            val calls = mutableListOf<LyricsProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider {
+                        calls += provider
+                        return LyricsWithProvider(if (provider == LyricsProvider.LRCLIB) line else word, provider.name)
+                    }
+                }
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                repository.setLyricsOffset("video", 425)
+                val providers = listOf(LyricsProvider.LRCLIB, LyricsProvider.LYRICSPLUS)
+                for (refresh in listOf(false, true)) {
+                    val result = repository.getLyrics("video", "Song", "Artist", null, preferredProviders = providers, skipCache = refresh)
+                    assertEquals(word, result?.lyrics)
+                    assertEquals("LYRICSPLUS", result?.provider)
+                    assertEquals(word, database.dao().cachedLyrics("video")?.lyrics)
+                    assertEquals(425, repository.getLyricsOffset("video"))
+                }
+                assertEquals(providers + providers, calls)
+                assertEquals(word, repository.getLyrics("video", "Song", "Artist", null, preferredProviders = providers)?.lyrics)
+                assertEquals(providers + providers, calls)
             } finally {
                 client.close()
                 database.close()

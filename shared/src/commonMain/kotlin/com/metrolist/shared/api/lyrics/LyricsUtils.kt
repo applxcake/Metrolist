@@ -9,6 +9,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.MlxDocument
 
 /**
@@ -171,3 +172,10 @@ object LyricsUtils {
         return assignments
     }
 }
+
+internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind =
+    when {
+        entries.any { entry -> entry.words.orEmpty().any { it.endTime > it.startTime } } -> LyricsTimingKind.WORD_SYNCED
+        entries.any { it.time > 0L || (it.endTime ?: 0L) > 0L } -> LyricsTimingKind.LINE_SYNCED
+        else -> LyricsTimingKind.UNSYNCED
+    }

@@ -137,7 +137,6 @@ class LyricsPlusProvider(
         artist: String,
     ): String? {
         val lyrics = response.lyrics?.takeIf { it.isNotEmpty() } ?: return null
-        val isWordSync = response.type.equals("Word", ignoreCase = true)
 
         // Build agent ID
         data class AgentEntry(
@@ -209,7 +208,7 @@ class LyricsPlusProvider(
             val mainSyls = line.syllabus?.filter { !it.isBackground } ?: emptyList()
             val bgSyls = line.syllabus?.filter { it.isBackground } ?: emptyList()
 
-            if (isWordSync && mainSyls.isNotEmpty()) {
+            if (mainSyls.any { it.duration > 0 }) {
                 val mainWords =
                     mainSyls.map { w ->
                         val hasSpace = w.text.endsWith(' ')
@@ -262,7 +261,7 @@ class LyricsPlusProvider(
                 val transSyls = trans.syllabus?.filter { !it.isBackground } ?: emptyList()
                 val transBgSyls = trans.syllabus?.filter { it.isBackground } ?: emptyList()
 
-                if (isWordSync && transSyls.isNotEmpty()) {
+                if (transSyls.any { it.duration > 0 }) {
                     val mainTransWords =
                         transSyls.map { w ->
                             val hasSpace = w.text.endsWith(' ')

@@ -10,6 +10,7 @@ import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
 import com.metrolist.shared.api.lyrics.YouTubeLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
+import com.metrolist.shared.api.lyrics.lyricsTimingKind
 import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
@@ -264,14 +265,25 @@ class LyricsRepository(
                 .toList()
 
         var finalResult: LyricsWithProviderModel? = null
+        var bestTimingKind = LyricsTimingKind.UNSYNCED
         var hadProviderFailure = false
         for (provider in providers) {
             currentCoroutineContext().ensureActive()
             val fetch = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
-            val candidate = validProviderLyrics(fetch)
-            hadProviderFailure = hadProviderFailure || fetch.failed || (fetch.lyrics != null && candidate == null)
-            finalResult = candidate ?: continue
-            break
+            hadProviderFailure = hadProviderFailure || fetch.failed
+            for (candidate in fetch.lyrics) {
+                val parsed = LyricsUtils.parseLyrics(candidate.lyrics)
+                if (!usableProviderLyrics(parsed)) {
+                    hadProviderFailure = true
+                    continue
+                }
+                val timingKind = lyricsTimingKind(parsed)
+                if (finalResult == null || timingKind > bestTimingKind) {
+                    finalResult = candidate
+                    bestTimingKind = timingKind
+                }
+            }
+            if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) break
         }
 
         if (databaseDao != null && (finalResult != null || !hadProviderFailure)) {
@@ -341,11 +353,6 @@ class LyricsRepository(
             preferredProviders = preferredProviders,
         ).toList()
 
-    private fun validProviderLyrics(fetch: ProviderLyricsFetch): LyricsWithProviderModel? =
-        fetch.lyrics?.takeIf { candidate ->
-            candidate.lyrics.isNotBlank() && usableProviderLyrics(LyricsUtils.parseLyrics(candidate.lyrics))
-        }
-
     private suspend fun fetchProviderLyrics(
         videoId: String,
         title: String,
@@ -359,7 +366,7 @@ class LyricsRepository(
                 (if (provider == LyricsProvider.LYPRIO) LyprioLyricsProvider.SEARCH_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds,
             ) {
                 ProviderLyricsFetch(
-                    lyrics = lyricsClient.getLyrics(title, artist, duration, album, videoId, provider),
+                    lyrics = lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider),
                 )
             } ?: ProviderLyricsFetch(failed = true)
         } catch (error: CancellationException) {
@@ -375,21 +382,10 @@ class LyricsRepository(
         duration: Long?,
         album: String?,
         provider: LyricsProvider,
-    ): List<LyricsWithProviderModel> =
-        try {
-            withTimeoutOrNull(
-                (if (provider == LyricsProvider.LYPRIO) LyprioLyricsProvider.SEARCH_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds,
-            ) {
-                lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider)
-            }.orEmpty()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            emptyList()
-        }
+    ): List<LyricsWithProviderModel> = fetchProviderLyrics(videoId, title, artist, duration, album, provider).lyrics
 
     private data class ProviderLyricsFetch(
-        val lyrics: LyricsWithProviderModel? = null,
+        val lyrics: List<LyricsWithProviderModel> = emptyList(),
         val failed: Boolean = false,
     )
 
@@ -1001,10 +997,3 @@ class LyricsRepository(
 internal data class CachedLyricsTranslation(
     val result: LyricsAiResult?,
 )
-
-internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind =
-    when {
-        entries.any { !it.words.isNullOrEmpty() } -> LyricsTimingKind.WORD_SYNCED
-        entries.any { it.time > 0L } -> LyricsTimingKind.LINE_SYNCED
-        else -> LyricsTimingKind.UNSYNCED
-    }

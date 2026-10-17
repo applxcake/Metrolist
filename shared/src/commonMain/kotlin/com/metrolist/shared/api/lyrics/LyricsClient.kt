@@ -6,7 +6,9 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 
@@ -109,17 +111,31 @@ class LyricsClient(
 
             LyricsProvider.AUTO -> {
                 var failure: Exception? = null
-                val lyrics =
-                    defaultProviderOrder.firstNotNullOfOrNull { candidate ->
-                        try {
-                            getLyrics(title, artist, duration, album, videoId, candidate)
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Exception) {
-                            failure = error
-                            null
+                var lyrics: LyricsWithProvider? = null
+                var bestTimingKind = LyricsTimingKind.UNSYNCED
+                val providers =
+                    LyricsProvider.preferredProvidersForFetch(
+                        LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+                        LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+                    )
+                for (candidate in providers) {
+                    try {
+                        for (result in getLyricsResults(title, artist, duration, album, videoId, candidate)) {
+                            val parsed = LyricsUtils.parseLyrics(result.lyrics)
+                            if (parsed.none { it.text.isNotBlank() }) continue
+                            val timingKind = lyricsTimingKind(parsed)
+                            if (lyrics == null || timingKind > bestTimingKind) {
+                                lyrics = result
+                                bestTimingKind = timingKind
+                            }
                         }
+                        if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) break
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        failure = error
                     }
+                }
                 if (lyrics == null) failure?.let { throw it }
                 lyrics
             }
@@ -145,21 +161,4 @@ class LyricsClient(
         provider: String,
         fetch: suspend () -> String?,
     ): LyricsWithProvider? = fetch()?.let { LyricsWithProvider(it, provider) }
-
-    private companion object {
-        val defaultProviderOrder =
-            listOf(
-                LyricsProvider.LYPRIO,
-                LyricsProvider.BETTERLYRICS,
-                LyricsProvider.LRCRED,
-                LyricsProvider.UNISON,
-                LyricsProvider.LRCLIB,
-                LyricsProvider.KUGOU,
-                LyricsProvider.PAXSENIX,
-                LyricsProvider.LYRICSPLUS,
-                LyricsProvider.ZEMER,
-                LyricsProvider.YOUTUBESUBTITLE,
-                LyricsProvider.YOUTUBE,
-            )
-    }
 }
