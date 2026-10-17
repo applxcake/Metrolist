@@ -24,12 +24,14 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -179,6 +182,7 @@ fun ActiveLyricsLineContent(
     alignment: TextAlign = LyricsUtils.textAlignment(Settings.shared.lyricsTextPosition),
     maxLines: Int = Int.MAX_VALUE,
     fillWidth: Boolean = true,
+    singleLine: Boolean = false,
 ) {
     val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
     val romanizeAsMainSetting = Settings.shared.lyricsRomanizeAsMain
@@ -222,11 +226,15 @@ fun ActiveLyricsLineContent(
     val displayedSecondary = prep.displayedSecondary
     val density = LocalDensity.current
     val reservedHeight =
-        remember(prep, density) {
+        remember(prep, density, singleLine) {
             with(density) {
-                prep.mainStyle.fontSize.toDp() * 1.2f +
-                    prep.secondaryStyle.fontSize.toDp() * 1.2f * prep.secondaryLineCount +
-                    4.dp * prep.secondaryLineCount
+                if (singleLine) {
+                    prep.mainStyle.fontSize.toDp() * 1.2f
+                } else {
+                    prep.mainStyle.fontSize.toDp() * 1.2f +
+                        prep.secondaryStyle.fontSize.toDp() * 1.2f * prep.secondaryLineCount +
+                        4.dp * prep.secondaryLineCount
+                }
             }
         }
     val contentWidth =
@@ -266,7 +274,7 @@ fun ActiveLyricsLineContent(
                 .heightIn(min = reservedHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (isWordAnimationEnabled && mainWords != null) {
+        if (!singleLine && isWordAnimationEnabled && mainWords != null) {
             WordLevelLyrics(
                 mainText = displayText,
                 words = mainWords,
@@ -287,16 +295,47 @@ fun ActiveLyricsLineContent(
                 showSyllableRomanization = showSyllableRomanization,
             )
         } else {
-            Text(
-                text = displayText,
-                style = mainStyle.copy(color = color),
-                textAlign = alignment,
-                maxLines = maxLines,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (singleLine) {
+                val scrollState = rememberScrollState()
+                val measuredText =
+                    remember(displayText, mainStyle, textMeasurer) {
+                        textMeasurer.measure(displayText, mainStyle)
+                    }
+                val activeWordStart =
+                    mainWords
+                        ?.filterNot { it.isBackground }
+                        ?.takeWhile { currentPosition >= (it.endTime * 1000).toLong() }
+                        ?.sumOf { it.text.length + if (it.hasTrailingSpace) 1 else 0 }
+                        ?: 0
+                LaunchedEffect(activeWordStart, measuredText, scrollState.maxValue) {
+                    if (activeWordStart > 0 && activeWordStart < displayText.length) {
+                        val wordX = measuredText.getBoundingBox(activeWordStart).left.toInt()
+                        scrollState.animateScrollTo(wordX.coerceIn(0, scrollState.maxValue))
+                    }
+                }
+                Text(
+                    text = displayText,
+                    style = mainStyle.copy(color = color),
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.horizontalScroll(scrollState, reverseScrolling = false),
+                )
+            } else {
+                Text(
+                    text = displayText,
+                    style = mainStyle.copy(color = color),
+                    textAlign = alignment,
+                    maxLines = maxLines,
+                    softWrap = true,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
-        if (displayedSecondary != null) {
+        if (!singleLine && displayedSecondary != null) {
             val displayedSecondaryStyle = prep.displayedSecondaryStyle ?: secondaryStyle
             val secondaryColor = color.copy(alpha = color.alpha * 0.8f)
             Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -330,18 +369,20 @@ fun ActiveLyricsLineContent(
             }
         }
 
-        translation?.let { translation ->
-            Text(
-                text = translation,
-                style =
-                    (
-                        prep.translationStyle
-                            ?: secondaryStyle
-                    ).copy(color = textColor.copy(alpha = if (isActive) 0.7f else 0.3f)),
-                textAlign = alignment,
-                maxLines = maxLines,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            )
+        if (!singleLine) {
+            translation?.let { translation ->
+                Text(
+                    text = translation,
+                    style =
+                        (
+                            prep.translationStyle
+                                ?: secondaryStyle
+                        ).copy(color = textColor.copy(alpha = if (isActive) 0.7f else 0.3f)),
+                    textAlign = alignment,
+                    maxLines = maxLines,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
+            }
         }
     }
 }
