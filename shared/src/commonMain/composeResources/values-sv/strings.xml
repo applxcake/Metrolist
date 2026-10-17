@@ -1441,7 +1441,6 @@
     <string name="exit_fullscreen">Lämna fullskärm</string>
     <string name="fullscreen">Fullskärm</string>
     <string name="go_back">Gå tillbaka</string>
-    <string name="go_forward">Gå frammåt</string>
     <string name="search_music">Sök musik</string>
     <string name="clear_search">Rensa sökning</string>
     <string name="remove_from_search_history">Ta bort %1$s från sökhistoriken</string>

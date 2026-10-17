@@ -1606,7 +1606,6 @@
     <string name="exit_fullscreen">Выйти из полноэкранного режима</string>
     <string name="fullscreen">Полноэкранный режим</string>
     <string name="go_back">Назад</string>
-    <string name="go_forward">Вперед</string>
     <string name="search_music">Искать музыку</string>
     <string name="clear_search">Очистить поиск</string>
     <string name="remove_from_search_history">Удалить %1$s из истории поиска</string>

@@ -1564,7 +1564,6 @@
     <string name="exit_fullscreen">Ieși din modul ecran complet</string>
     <string name="fullscreen">Ecran complet</string>
     <string name="go_back">Mergi înapoi</string>
-    <string name="go_forward">Mergi înainte</string>
     <string name="search_music">Caută muzică</string>
     <string name="clear_search">Elimină căutarea</string>
     <string name="remove_from_search_history">Elimină %1$s din istoricul căutărilor</string>

@@ -1607,7 +1607,6 @@
     <string name="exit_fullscreen">Wyjdź z trybu pełnoekranowego</string>
     <string name="fullscreen">Tryb pełnoekranowy</string>
     <string name="go_back">Wróć</string>
-    <string name="go_forward">Dalej</string>
     <string name="search_music">Szukaj utworów</string>
     <string name="clear_search">Wyczyść wyszukiwanie</string>
     <string name="remove_from_search_history">Usuń %1$sz historii wyszukiwania</string>

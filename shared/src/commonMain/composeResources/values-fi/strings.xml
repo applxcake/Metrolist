@@ -1583,7 +1583,6 @@
     <string name="exit_fullscreen">Poistu koko näytöstä</string>
     <string name="fullscreen">Koko näyttö</string>
     <string name="go_back">Takaisin</string>
-    <string name="go_forward">Eteenpäin</string>
     <string name="search_music">Hae musiikkia</string>
     <string name="clear_search">Tyhjennä haku</string>
     <string name="remove_from_search_history">Poista %1$s hakuhistoriastasi</string>

@@ -1568,7 +1568,6 @@
     <string name="exit_fullscreen">Salir de pantalla completa</string>
     <string name="fullscreen">Pantalla completa</string>
     <string name="go_back">Volver</string>
-    <string name="go_forward">Avanzar</string>
     <string name="search_music">Buscar música</string>
     <string name="clear_search">Borrar búsqueda</string>
     <string name="remove_from_search_history">Quitar %1$s del historial de búsqueda</string>

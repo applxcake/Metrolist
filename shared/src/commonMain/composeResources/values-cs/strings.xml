@@ -1685,7 +1685,6 @@
     <string name="change_playlist_name">Změnit název playlistu</string>
     <string name="detail_remove_token">Odstranit token</string>
     <string name="go_back">Zpět</string>
-    <string name="go_forward">Dopředu</string>
     <string name="clear_search">Vymazat vyhledávání</string>
     <string name="downloading_count">Stahování (%1$d)</string>
     <string name="backup_picker_title">Obnovit Metrolist zálohu</string>

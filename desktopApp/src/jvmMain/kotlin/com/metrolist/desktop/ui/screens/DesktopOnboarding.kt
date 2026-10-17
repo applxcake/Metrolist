@@ -1,14 +1,31 @@
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,6 +43,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
 import com.metrolist.desktop.state.DesktopLocaleManager
@@ -53,6 +77,7 @@ import com.metrolist.shared.generated.resources.onboarding_sentry_diagnostics
 import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
 import com.metrolist.shared.generated.resources.onboarding_sentry_private
 import com.metrolist.shared.generated.resources.onboarding_settings_hint
+import com.metrolist.shared.generated.resources.onboarding_step_of
 import com.metrolist.shared.generated.resources.onboarding_welcome_description
 import com.metrolist.shared.generated.resources.privacy_policy
 import com.metrolist.shared.generated.resources.restore_from_backup
@@ -62,8 +87,8 @@ import com.metrolist.shared.generated.resources.side_menu_welcome
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.onboarding.OnboardingContent
 import com.metrolist.shared.ui.onboarding.OnboardingPage
 import com.metrolist.shared.ui.onboarding.OnboardingPageContent
 import com.metrolist.shared.ui.onboarding.OnboardingPreferences
@@ -233,51 +258,175 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 },
         )
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        OnboardingContent(
-            content = content,
-            welcomeContent = { modifier ->
-                Image(
-                    painter = painterResource(Res.drawable.logo),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
-                    modifier = modifier,
-                )
-            },
-            featureContent = { targetPage ->
-                if (targetPage == OnboardingPage.LANGUAGE_LYRICS || targetPage == OnboardingPage.PLAYBACK) {
-                    OnboardingPreferences(
-                        page = targetPage,
-                        host =
-                            SharedSettingsHost(
-                                platform = SettingsPlatform.DESKTOP,
-                                onClose = {},
-                                availablePages = setOf(SettingsPageId.LYRICS_AI_TRANSLATION, SettingsPageId.LYRICS_ROMANIZATION),
-                                hostChoices = mapOf(SettingsHostChoice.APP_LANGUAGE to languages),
-                                onHostChoiceSelected = { _, selected ->
-                                    Settings.shared.appLanguage = selected
-                                    DesktopLocaleManager.apply(selected)
-                                },
-                            ),
+    DesktopOnboardingCard(content) { targetPage ->
+        if (targetPage == OnboardingPage.LANGUAGE_LYRICS || targetPage == OnboardingPage.PLAYBACK) {
+            OnboardingPreferences(
+                page = targetPage,
+                host =
+                    SharedSettingsHost(
+                        platform = SettingsPlatform.DESKTOP,
+                        onClose = {},
+                        availablePages = setOf(SettingsPageId.LYRICS_AI_TRANSLATION, SettingsPageId.LYRICS_ROMANIZATION),
+                        hostChoices = mapOf(SettingsHostChoice.APP_LANGUAGE to languages),
+                        onHostChoiceSelected = { _, selected ->
+                            Settings.shared.appLanguage = selected
+                            DesktopLocaleManager.apply(selected)
+                        },
+                    ),
+            )
+        }
+        if (targetPage == OnboardingPage.FINISH) {
+            FinishActions(
+                onLogin = { onComplete(sendCrashReports, true) },
+                onRestore = ::restoreBackup,
+                enabled = !isWorking,
+            )
+        }
+        if (isWorking) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                ContainedLoadingIndicator()
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopOnboardingCard(
+    content: OnboardingPageContent,
+    featureContent: @Composable (OnboardingPage) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val stepDescription = stringResource(Res.string.onboarding_step_of, content.step, content.stepCount)
+    Box(
+        Modifier.fillMaxSize().background(colors.surfaceContainer).padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier =
+                Modifier.widthIn(max = 720.dp).heightIn(max = 600.dp).fillMaxWidth().fillMaxHeight().semantics {
+                    paneTitle = content.title
+                    stateDescription = stepDescription
+                },
+            shape = RoundedCornerShape(12.dp),
+            color = colors.surface,
+        ) {
+            Column {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.logo),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(colors.onSurface),
+                        modifier = Modifier.size(20.dp),
                     )
+                    Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.weight(1f))
+                    StepIndicator(step = content.step, stepCount = content.stepCount)
                 }
-                if (targetPage == OnboardingPage.FINISH) {
-                    FinishActions(
-                        onLogin = { onComplete(sendCrashReports, true) },
-                        onRestore = ::restoreBackup,
-                        enabled = !isWorking,
-                    )
-                }
-                if (isWorking) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        ContainedLoadingIndicator()
+                HorizontalDivider(color = colors.outlineVariant)
+                AnimatedContent(
+                    targetState = content,
+                    contentKey = { it.step },
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
+                    label = "Desktop onboarding page",
+                ) { page ->
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(32.dp)) {
+                        Icon(page.icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(28.dp))
+                        Text(
+                            page.title,
+                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.padding(top = 16.dp).semantics { heading() },
+                        )
+                        Text(
+                            page.description,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        if (page.page == OnboardingPage.CRASH_REPORTS) SentryDetails()
+                        featureContent(page.page)
+                        page.error?.let {
+                            Text(
+                                it,
+                                color = colors.error,
+                                modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                     }
                 }
-            },
+                HorizontalDivider(color = colors.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (content.page == OnboardingPage.WELCOME || content.page == OnboardingPage.CRASH_REPORTS) {
+                        val uriHandler = LocalUriHandler.current
+                        TextButton(onClick = { runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } }) {
+                            Text(stringResource(Res.string.privacy_policy))
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    content.onBack?.let { back ->
+                        TextButton(onClick = back, enabled = !content.isWorking) { Text(content.backLabel) }
+                    }
+                    content.secondaryLabel?.let { secondary ->
+                        OutlinedButton(onClick = content.onSecondary ?: {}, enabled = !content.isWorking) { Text(secondary) }
+                    }
+                    Button(onClick = content.onPrimary, enabled = !content.isWorking) { Text(content.primaryLabel) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepIndicator(
+    step: Int,
+    stepCount: Int,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clearAndSetSemantics {}) {
+        repeat(stepCount) { index ->
+            Box(
+                Modifier
+                    .size(width = if (index + 1 == step) 20.dp else 8.dp, height = 8.dp)
+                    .background(
+                        if (index + 1 <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        CircleShape,
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SentryDetails() {
+    val details =
+        listOf(
+            MetrolistIcons.Outlined.Tune to stringResource(Res.string.onboarding_sentry_opt_in),
+            MetrolistIcons.Outlined.Info to stringResource(Res.string.onboarding_sentry_diagnostics),
+            MetrolistIcons.Rounded.Lock to stringResource(Res.string.onboarding_sentry_private),
         )
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
+        details.forEachIndexed { index, (icon, label) ->
+            GroupedListItem(index = index, count = details.size) {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
     }
 }
 
@@ -291,11 +440,11 @@ private fun FinishActions(
         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FilledTonalButton(onClick = onLogin, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        FilledTonalButton(onClick = onLogin, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Icon(MetrolistIcons.AutoMirrored.Filled.Login, contentDescription = null)
             Text(stringResource(Res.string.log_in), modifier = Modifier.padding(start = 10.dp))
         }
-        OutlinedButton(onClick = onRestore, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        OutlinedButton(onClick = onRestore, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Icon(MetrolistIcons.Outlined.SettingsBackupRestore, contentDescription = null)
             Text(stringResource(Res.string.restore_from_backup), modifier = Modifier.padding(start = 10.dp))
         }

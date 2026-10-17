@@ -790,7 +790,6 @@
     <string name="exit_fullscreen">Izađi iz režima celog ekrana</string>
     <string name="fullscreen">Ceo ekran</string>
     <string name="go_back">Idi nazad</string>
-    <string name="go_forward">Idi napred</string>
     <string name="search_music">Pretraži muziku</string>
     <string name="downloading">Preuzima se</string>
     <string name="queued">U redu</string>

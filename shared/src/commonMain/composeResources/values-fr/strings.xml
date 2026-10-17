@@ -1020,7 +1020,6 @@
     <string name="solid_black">Noir uni</string>
     <string name="themed">Suivre le thème</string>
     <string name="skip_silence_desc">Accélère les parties silencieuses des titres</string>
-    <string name="go_forward">Avancer</string>
     <string name="seek_duration">Durée de l\u0027avance rapide</string>
     <string name="seek_duration_description">Durée à sauter en utilisant les flèches du clavier</string>
     <string name="crossfade_gapless">Désactiver dans les albums gapless</string>

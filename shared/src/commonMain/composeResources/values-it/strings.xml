@@ -1619,7 +1619,6 @@
     <string name="exit_fullscreen">Esci da schermo intero</string>
     <string name="fullscreen">Schermo intero</string>
     <string name="go_back">Vai indietro</string>
-    <string name="go_forward">Vai avanti</string>
     <string name="search_music">Cerca musica</string>
     <string name="queued">In coda</string>
     <string name="drag_to_reorder_x">Trascina per riordinare %1$s</string>

@@ -1591,7 +1591,6 @@
     <string name="exit_fullscreen">Labas sa fullscreen</string>
     <string name="fullscreen">Fullscreen</string>
     <string name="go_back">Balik</string>
-    <string name="go_forward">Sulong</string>
     <string name="search_music">Maghanap ng kanta</string>
     <string name="clear_search">Burahin ang paghahanap</string>
     <string name="remove_from_search_history">Alisin ang %1$s sa kasaysayan ng paghahanap</string>

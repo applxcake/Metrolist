@@ -1722,7 +1722,6 @@
     <string name="toggle_sidebar">Ativar a Sidebar</string>
     <string name="exit_fullscreen">Sair da tela cheia</string>
     <string name="go_back">Voltar</string>
-    <string name="go_forward">Avançar uma página</string>
     <string name="search_music">Procurar música</string>
     <string name="remove_from_search_history">Remover %1$s do histórico de pesquisa</string>
     <string name="stop_downloading">Parando o download</string>

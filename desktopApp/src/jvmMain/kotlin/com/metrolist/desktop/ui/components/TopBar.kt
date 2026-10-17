@@ -136,8 +136,6 @@ import com.metrolist.shared.generated.resources.downloading_count
 import com.metrolist.shared.generated.resources.edit_sidebar
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.fullscreen
-import com.metrolist.shared.generated.resources.go_back
-import com.metrolist.shared.generated.resources.go_forward
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.next
@@ -159,9 +157,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
-import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.delay
@@ -200,9 +196,7 @@ fun WindowScope.CustomTitleBar(
     val isMacOS = OsUtil.isMac
 
     val navItems: @Composable () -> Unit = {
-        ConnectedTopBarNavButtons(
-            onRefresh = onRefresh,
-        )
+        TopBarRefreshButton(onRefresh)
     }
     val titlebarContent: @Composable () -> Unit = {
         Row(
@@ -318,9 +312,7 @@ fun WindowScope.TopBarWithPlayer(
     val isMacOS = OsUtil.isMac
     var showAccountPanel by remember { mutableStateOf(false) }
     val navItems: @Composable () -> Unit = {
-        ConnectedTopBarNavButtons(
-            onRefresh = onRefresh,
-        )
+        TopBarRefreshButton(onRefresh)
     }
     val backInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -758,55 +750,15 @@ fun WindowScope.TopBarWithPlayer(
 }
 
 @Composable
-fun ConnectedTopBarNavButtons(onRefresh: (() -> Unit)? = null) {
-    val iconSize = 20.dp
-    val navigator = LocalNavigator.current
-
-    val navActions =
-        listOfNotNull(
-            PlayerControlAction(
-                MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft,
-                stringResource(Res.string.go_back),
-                { navigator.goBack() },
-                enabled = navigator.canGoBack,
-            ),
-            PlayerControlAction(
-                MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
-                stringResource(Res.string.go_forward),
-                { navigator.goForward() },
-                enabled = navigator.canGoForward,
-            ),
-            onRefresh?.let {
-                PlayerControlAction(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.refresh), it)
-            },
+fun TopBarRefreshButton(onRefresh: (() -> Unit)?) {
+    if (onRefresh == null) return
+    IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp)) {
+        Icon(
+            MetrolistIcons.Outlined.Refresh,
+            contentDescription = stringResource(Res.string.refresh),
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        navActions.forEach { action ->
-            IconButton(
-                onClick = { action.onClick() },
-                enabled = action.enabled,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    action.icon,
-                    contentDescription = action.contentDescription,
-                    modifier = Modifier.size(iconSize),
-                    tint =
-                        if (action.enabled) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                                .copy(
-                                    alpha = 0.38f,
-                                )
-                        },
-                )
-            }
-        }
     }
 }
 

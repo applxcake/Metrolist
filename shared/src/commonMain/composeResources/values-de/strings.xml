@@ -1530,7 +1530,6 @@
     <string name="exit_fullscreen">Vollbild beenden</string>
     <string name="fullscreen">Vollbild</string>
     <string name="go_back">Zurück</string>
-    <string name="go_forward">Vorwärts</string>
     <string name="search_music">Musik suchen</string>
     <string name="clear_search">Suche löschen</string>
     <string name="remove_from_search_history">Entferne %1$s aus dem Suchverlauf</string>

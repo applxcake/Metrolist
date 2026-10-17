@@ -1533,7 +1533,6 @@
     <string name="exit_fullscreen">Tam ekrandan çık</string>
     <string name="fullscreen">Tam ekran</string>
     <string name="go_back">Geri git</string>
-    <string name="go_forward">İleri git</string>
     <string name="search_music">Müzik ara</string>
     <string name="clear_search">Aramayı temizle</string>
     <string name="remove_from_search_history">%1$s arama geçmişinden kaldırılsın</string>
