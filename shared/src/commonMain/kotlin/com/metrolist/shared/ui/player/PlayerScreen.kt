@@ -812,7 +812,9 @@ fun PlayerScreen(
                                     alpha = 1f,
                                     artworkCrossfade = artworkCrossfade,
                                 )
-                            } else {
+                            }
+                            // Canvas overlays are independent of the selected background.
+                            if (!uiState.isLyricsVisible) {
                                 if (showFullscreenThumbnailBackground && currentSong?.displayThumbnail != null && !showVideoSurface) {
                                     FullscreenThumbnailBackground(
                                         thumbnailUrl = currentSong.displayThumbnail!!,
@@ -1415,7 +1417,8 @@ fun PlayerScreen(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
-                                                            .then(if (usesCanvasThumbnail) Modifier.weight(1f) else Modifier)
+                                                            // Measure lyrics first, then fit the artwork into the remaining height.
+                                                            .weight(1f, fill = usesCanvasThumbnail)
                                                             .artworkSwipe(
                                                                 enabled = artworkSwipeEnabled,
                                                                 sensitivity = Settings.shared.swipeSensitivity,
