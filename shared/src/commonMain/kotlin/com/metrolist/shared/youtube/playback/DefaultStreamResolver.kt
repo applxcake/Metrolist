@@ -229,6 +229,9 @@ class DefaultStreamResolver(
                 failureKeys.forEach { failures[it] = expiresAt }
             }
         }
+        if (effectiveCategory == PlaybackFailureCategory.CDN_FORBIDDEN) {
+            invalidateAttestation()
+        }
         if (failureKeys.isNotEmpty()) {
             YtLogger.w(
                 TAG,

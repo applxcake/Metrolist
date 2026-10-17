@@ -89,8 +89,9 @@ object LyricsState {
     fun syncLyricsOffsetForVideoMode() {
         val song = PlayerState.currentTrack ?: return
         val targetId = activeLyricsVideoId(song)
+        val repository = GlobalContext.getOrNull()?.getOrNull<LyricsRepository>() ?: return
         AppState.scope.launch {
-            val offset = lyricsRepository.getLyricsOffset(targetId)
+            val offset = repository.getLyricsOffset(targetId)
             if (PlayerState.currentTrack?.id == song.id) {
                 currentLyricsOffsetMs = offset
             }

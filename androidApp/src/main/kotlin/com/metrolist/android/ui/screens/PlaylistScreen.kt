@@ -151,7 +151,6 @@ import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongSelectionControls
-import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -159,6 +158,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.theme.uiEnhanced
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -545,38 +545,38 @@ fun PlaylistScreen(
             if (selection.active) {
                 selectionBar()
             } else {
-            TopAppBar(
-                title = {
-                    if (isTopBarCollapsed) {
-                        Text(
-                            text = playlistInfo?.title ?: "",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    if (!isLandscape) {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.back),
+                TopAppBar(
+                    title = {
+                        if (isTopBarCollapsed) {
+                            Text(
+                                text = playlistInfo?.title ?: "",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showMenu = true }) {
-                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                        scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                    ),
-                scrollBehavior = scrollBehavior,
-            )
+                    },
+                    navigationIcon = {
+                        if (!isLandscape) {
+                            IconButton(onClick = onBackClick) {
+                                Icon(
+                                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(Res.string.back),
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                            scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        ),
+                    scrollBehavior = scrollBehavior,
+                )
             }
         },
     ) { paddingValues ->
