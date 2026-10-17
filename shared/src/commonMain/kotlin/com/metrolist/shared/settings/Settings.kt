@@ -774,33 +774,27 @@ class Settings(
 
     fun importBackupSettings(backup: PortableSettings) {
         validatePortableSettings(backup)
-        settings.remove(ArtistNameAliasesJsonKey)
-        backupCredentialKeys.forEach(settings::remove)
-        importSettings(backup, backupExcludedKeys)
+        importSettings(backup, backupExcludedKeys, backupCredentialKeys + ArtistNameAliasesJsonKey)
     }
 
     fun restoreBackupSettingsSnapshot(snapshot: PortableSettings) {
         validatePortableSettings(snapshot)
         val snapshotKeys = snapshot.entries.mapTo(mutableSetOf(), PortableSetting::key)
-        settings.keys
-            .filter { it in settingTypes && it !in backupExcludedKeys && it !in snapshotKeys }
-            .forEach(settings::remove)
-        importSettings(snapshot, backupExcludedKeys)
+        val removedKeys = settings.keys.filterTo(mutableSetOf()) { it in settingTypes && it !in backupExcludedKeys && it !in snapshotKeys }
+        importSettings(snapshot, backupExcludedKeys, removedKeys)
     }
 
     private fun importSettings(
         backup: PortableSettings,
         excludedKeys: Set<String>,
+        removedKeys: Set<String>,
     ) {
-        backup.entries.filterNot { it.key in excludedKeys || it.key in retiredPortableSettingTypes }.forEach { entry ->
-            when (entry.type) {
-                SettingType.STRING -> settings.putString(entry.key, entry.value)
-                SettingType.BOOLEAN -> settings.putBoolean(entry.key, entry.value.toBooleanStrict())
-                SettingType.INT -> settings.putInt(entry.key, entry.value.toInt())
-                SettingType.LONG -> settings.putLong(entry.key, entry.value.toLong())
-                SettingType.FLOAT -> settings.putFloat(entry.key, entry.value.toFloat())
-            }
-        }
+        val entries =
+            backup.entries
+                .filterNot {
+                    it.key in excludedKeys || it.key in retiredPortableSettingTypes
+                }.associateBy { it.key }
+                .toMutableMap()
         val legacyCanvasLimit =
             backup.entries
                 .firstOrNull { it.key == CanvasCacheSizeKey }
@@ -812,10 +806,15 @@ class Settings(
                 ?.value
                 ?.toInt()
         if (backup.entries.none { it.key == AnimatedArtworkCacheSizeKey } && (legacyCanvasLimit != null || legacyCoverLimit != null)) {
-            settings.putInt(AnimatedArtworkCacheSizeKey, combinedAnimatedArtworkCacheLimit(legacyCanvasLimit, legacyCoverLimit))
+            entries[AnimatedArtworkCacheSizeKey] =
+                PortableSetting(
+                    AnimatedArtworkCacheSizeKey,
+                    SettingType.INT,
+                    combinedAnimatedArtworkCacheLimit(legacyCanvasLimit, legacyCoverLimit).toString(),
+                )
         }
         if (backup.entries.any { it.key == "pureBlack" && it.value == "true" }) {
-            settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
+            entries["themeMode"] = PortableSetting("themeMode", SettingType.INT, ThemeMode.PURE_BLACK.ordinal.toString())
         }
         val canvas = backup.entries.firstOrNull { it.key == "playerCanvasEnabled" }
         if (canvas != null) {
@@ -824,8 +823,10 @@ class Settings(
                     .firstOrNull { it.key == "enableAnimatedCovers" }
                     ?.value
                     ?.toBooleanStrict() ?: false
-            settings.putBoolean("enableAnimatedCovers", canvas.value.toBooleanStrict() && covers)
+            entries["enableAnimatedCovers"] =
+                PortableSetting("enableAnimatedCovers", SettingType.BOOLEAN, (canvas.value.toBooleanStrict() && covers).toString())
         }
+        settings.applyBatch(entries.values.toList(), removedKeys)
         (settings as? FlushableSettings)?.flush()
         preferenceRefreshers.forEach { it() }
     }

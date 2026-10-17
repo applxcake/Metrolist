@@ -10,6 +10,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import com.metrolist.android.App
 import com.metrolist.android.playback.MusicService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,7 @@ class MusicWidgetReceiver :
         context: Context,
         intent: Intent,
     ) {
+        if (!(context.applicationContext as App).startup.isReady) return
         super.onReceive(context, intent)
     }
 

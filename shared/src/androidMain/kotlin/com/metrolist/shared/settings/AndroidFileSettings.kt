@@ -16,7 +16,8 @@ internal class AndroidFileSettings(
     context: Context,
     private val delegate: Settings,
 ) : Settings by delegate,
-    FlushableSettings {
+    FlushableSettings,
+    BatchSettings {
     private val files =
         largeSettingKeys.associateWith { key ->
             val root = if (key == AiSlopBlocklistCacheKey) context.cacheDir else context.noBackupFilesDir
@@ -59,6 +60,16 @@ internal class AndroidFileSettings(
 
     override fun flush() {
         read { writeFailures.values.firstOrNull()?.let { throw it } }
+    }
+
+    override fun applyBatch(
+        entries: List<PortableSetting>,
+        removedKeys: Set<String>,
+    ) {
+        val (special, ordinary) = entries.partition { it.key in largeSettingKeys }
+        removedKeys.filter { it in largeSettingKeys }.forEach { key -> mutate(key) { files.getValue(key).delete() } }
+        special.forEach { entry -> mutate(entry.key) { write(files.getValue(entry.key), entry.value) } }
+        delegate.applyBatch(ordinary, removedKeys + special.map { it.key })
     }
 
     override val keys: Set<String>

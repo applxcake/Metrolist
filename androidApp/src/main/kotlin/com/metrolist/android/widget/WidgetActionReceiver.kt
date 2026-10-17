@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.metrolist.android.App
 import com.metrolist.android.MainActivity
 import com.metrolist.android.playback.MusicService
 import timber.log.Timber
@@ -17,6 +18,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
+        if (!(context.applicationContext as App).startup.isReady) return
         val serviceAction =
             when (intent.action) {
                 MusicWidgetReceiver.ACTION_PLAY_PAUSE,

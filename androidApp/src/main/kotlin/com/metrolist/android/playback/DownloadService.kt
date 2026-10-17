@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.metrolist.android.App
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,6 +30,10 @@ class DownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!(application as App).startup.isReady) {
+            stopSelf()
+            return
+        }
         foregroundStarted =
             try {
                 ServiceCompat.startForeground(

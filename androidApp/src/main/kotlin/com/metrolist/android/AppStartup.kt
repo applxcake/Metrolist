@@ -1,0 +1,25 @@
+package com.metrolist.android
+
+import kotlinx.coroutines.CompletableDeferred
+
+/** Keeps database readers behind restore completion, including rollback on failure. */
+internal class AppStartup {
+    private val completion = CompletableDeferred<Unit>()
+    val isReady: Boolean get() = completion.isCompleted && !completion.isCancelled
+
+    suspend fun await() = completion.await()
+
+    suspend fun initialize(
+        restore: suspend () -> Unit,
+        start: () -> Unit,
+    ) {
+        try {
+            restore()
+            start()
+            completion.complete(Unit)
+        } catch (error: Throwable) {
+            completion.completeExceptionally(error)
+            throw error
+        }
+    }
+}

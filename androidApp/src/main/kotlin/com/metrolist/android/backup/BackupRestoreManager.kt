@@ -487,6 +487,8 @@ class BackupRestoreManager(
 
         private fun pendingRestore(context: Context) = PendingRestore(File(context.noBackupFilesDir, "pending-restore"))
 
+        fun hasPendingRestore(context: Context): Boolean = pendingRestore(context).request.exists()
+
         fun applyPendingRestore(context: Context) {
             val pending = pendingRestore(context)
             if (!pending.request.exists()) return

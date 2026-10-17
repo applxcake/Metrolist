@@ -14,12 +14,39 @@ import javax.crypto.spec.GCMParameterSpec
 internal class AndroidSecureSettings(
     context: Context,
     private val delegate: Settings,
-) : Settings by delegate {
+) : Settings by delegate,
+    BatchSettings {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val key = runCatching(::loadOrCreateKey).getOrNull()
 
     init {
         migratePlaintextSecrets()
+    }
+
+    override fun applyBatch(
+        entries: List<PortableSetting>,
+        removedKeys: Set<String>,
+    ) {
+        val (special, ordinary) = entries.partition { it.key in secureSettingsKeys }
+        val secretsToRemove = removedKeys.filter { it in secureSettingsKeys }
+        if (secretsToRemove.isNotEmpty() || special.isNotEmpty()) {
+            val previous = (secretsToRemove + special.map { it.key }).associateWith { preferences.getString(it, null) }
+            val editor = preferences.edit()
+            secretsToRemove.forEach(editor::remove)
+            special.forEach { entry ->
+                val secretKey = checkNotNull(key) { "Android secure settings key is unavailable" }
+                editor.putString(entry.key, encrypt(entry.key, entry.value, secretKey))
+            }
+            if (!editor.commit()) {
+                val rollback = preferences.edit()
+                previous.forEach { (name, value) ->
+                    if (value == null) rollback.remove(name) else rollback.putString(name, value)
+                }
+                rollback.commit()
+                error("Could not persist encrypted settings")
+            }
+        }
+        delegate.applyBatch(ordinary, removedKeys + special.map { it.key })
     }
 
     override val keys: Set<String>

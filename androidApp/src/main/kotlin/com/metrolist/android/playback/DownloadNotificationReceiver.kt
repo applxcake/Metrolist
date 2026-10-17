@@ -8,6 +8,7 @@ package com.metrolist.android.playback
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.metrolist.android.App
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -18,6 +19,7 @@ class DownloadNotificationReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
+        if (!(context.applicationContext as App).startup.isReady) return
         val manager = GlobalContext.get().get<SongDownloadManager>()
         val action =
             when (intent.action) {

@@ -8,8 +8,10 @@ package com.metrolist.android
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.webkit.WebView
@@ -36,6 +38,10 @@ import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.android.utils.isAndroidTv
+import com.metrolist.android.widget.MusicWidgetReceiver
+import com.metrolist.android.widget.PlaylistWidgetReceiver
+import com.metrolist.android.widget.RecognizerWidgetReceiver
+import com.metrolist.android.widget.TurntableWidgetReceiver
 import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
@@ -53,8 +59,10 @@ import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttp
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
@@ -64,6 +72,8 @@ import timber.log.Timber
 class App :
     Application(),
     SingletonImageLoader.Factory {
+    internal val startup = AppStartup()
+
     val playbackNetworkMonitor by lazy { GlobalPlaybackNetworkMonitor(this) }
 
     lateinit var onboardingManager: OnboardingManager
@@ -110,8 +120,44 @@ class App :
             if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
             return
         }
-        if (getProcessName() == "$packageName:restore_restart") return
-        BackupRestoreManager.applyPendingRestore(this)
+        if (getProcessName() == "$packageName:restore_restart" || getProcessName() == "$packageName:crash") return
+        // Install before starting asynchronous restore so failures keep the existing crash UI.
+        CrashHandler.install(this)
+        val hasPendingRestore = BackupRestoreManager.hasPendingRestore(this)
+        CoroutineScope(Dispatchers.Main.immediate).launch(start = CoroutineStart.UNDISPATCHED) {
+            startup.initialize(
+                restore = {
+                    if (hasPendingRestore) {
+                        withContext(Dispatchers.IO) { BackupRestoreManager.applyPendingRestore(this@App) }
+                    }
+                },
+                start = { initializeApp(appStart) },
+            )
+            if (hasPendingRestore) refreshWidgetsAfterRestore()
+        }
+    }
+
+    private fun refreshWidgetsAfterRestore() {
+        val manager = AppWidgetManager.getInstance(this)
+        listOf(
+            MusicWidgetReceiver::class.java,
+            PlaylistWidgetReceiver::class.java,
+            TurntableWidgetReceiver::class.java,
+            RecognizerWidgetReceiver::class.java,
+        ).forEach { receiver ->
+            val component = ComponentName(this, receiver)
+            val ids = manager.getAppWidgetIds(component)
+            if (ids.isNotEmpty()) {
+                sendBroadcast(
+                    Intent(
+                        AppWidgetManager.ACTION_APPWIDGET_UPDATE,
+                    ).setComponent(component).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+                )
+            }
+        }
+    }
+
+    private fun initializeApp(appStart: Long) {
         playbackNetworkMonitor.start()
         SongLikeState.initialize()
         AppLocale.sync(this)
@@ -125,8 +171,6 @@ class App :
         migrateCleartextIntegrations()
         migrateLegacyEqualizerProfiles()
 
-        // Install the local crash UI before Sentry so Sentry can wrap and flush the handler chain.
-        CrashHandler.install(this)
         if (onboardingManager.isComplete) SentryManager.initialize(this)
         AuthManager().restorePersistedSession()
 

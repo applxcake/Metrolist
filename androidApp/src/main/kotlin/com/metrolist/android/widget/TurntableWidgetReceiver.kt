@@ -9,6 +9,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import com.metrolist.android.App
 import com.metrolist.android.playback.MusicService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,7 @@ class TurntableWidgetReceiver :
         context: Context,
         intent: Intent,
     ) {
+        if (!(context.applicationContext as App).startup.isReady) return
         super.onReceive(context, intent)
     }
 

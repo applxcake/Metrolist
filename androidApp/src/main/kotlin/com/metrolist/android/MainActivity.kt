@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
@@ -33,6 +34,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.theme.appearanceDensity
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -56,11 +58,11 @@ class MainActivity : ComponentActivity() {
     private val incomingIntentState = mutableStateOf<Intent?>(null)
     private val isInPipModeState = mutableStateOf(false)
 
-    @OptIn(ExperimentalMaterial3ComponentOverrideApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val app = application as App
+        val waitingForRestore = !app.startup.isReady
+        installSplashScreen().setKeepOnScreenCondition { !app.startup.isReady }
         super.onCreate(savedInstanceState)
-        (application as App).restoreDeviceConnectIfEnabled()
         incomingIntentState.value = intent
         isInPipModeState.value = isInPictureInPictureMode
         enableEdgeToEdge(
@@ -70,6 +72,20 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        lifecycleScope.launch {
+            app.startup.await()
+            if (waitingForRestore) {
+                // Reattach with the restored app locale before creating content.
+                recreate()
+                return@launch
+            }
+            app.restoreDeviceConnectIfEnabled()
+            showContent()
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3ComponentOverrideApi::class)
+    private fun showContent() {
         setContent {
             val systemDensity = LocalDensity.current
             val windowSize = LocalWindowInfo.current.containerDpSize

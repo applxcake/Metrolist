@@ -19,6 +19,7 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.metrolist.android.App
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.recognition.MusicRecognitionService
@@ -53,6 +54,7 @@ class RecognizerWidgetReceiver : AppWidgetProvider() {
     }
 
     private fun refresh(context: Context) {
+        if (!(context.applicationContext as App).startup.isReady) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {

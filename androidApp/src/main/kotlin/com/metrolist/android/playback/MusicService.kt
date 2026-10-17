@@ -36,6 +36,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.metrolist.android.App
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.cast.AndroidMdnsCastDiscovery
@@ -298,12 +299,22 @@ class MusicService :
     }
 
     override fun onBind(intent: Intent?): IBinder? =
-        if (intent?.getBooleanExtra("internal_bind", false) == true) binder else super.onBind(intent)
+        if (!::player.isInitialized) {
+            null
+        } else if (intent?.getBooleanExtra("internal_bind", false) == true) {
+            binder
+        } else {
+            super.onBind(intent)
+        }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onCreate() {
         super.onCreate()
+        if (!(application as App).startup.isReady) {
+            stopSelf()
+            return
+        }
         isRunning = true
 
         setupNotificationChannel()
@@ -1379,6 +1390,7 @@ class MusicService :
         flags: Int,
         startId: Int,
     ): Int {
+        if (!::player.isInitialized) return START_NOT_STICKY
         super.onStartCommand(intent, flags, startId)
         if (intent?.getStringExtra(EXTRA_WIDGET_COMMAND_TOKEN) == WIDGET_COMMAND_TOKEN) {
             when (intent.action) {
@@ -1803,6 +1815,7 @@ class MusicService :
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
+        if (!::player.isInitialized) return
         val checkpoint = saveFinalPlaybackState()
         if (Settings.shared.stopMusicOnTaskClear) {
             serviceScope.launch {
@@ -1813,6 +1826,11 @@ class MusicService :
     }
 
     override fun onDestroy() {
+        if (!::player.isInitialized) {
+            serviceScope.cancel()
+            super.onDestroy()
+            return
+        }
         // Bound lifecycle blocking while the independent writer can still finish a slow checkpoint.
         val checkpoint = saveFinalPlaybackState()
         runBlocking { awaitFinalPlaybackCheckpoint(checkpoint) }
