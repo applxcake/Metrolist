@@ -19,11 +19,16 @@ internal class CanvasPreloader<T>(
         currentId: String?,
         next: SongItem?,
         previous: SongItem? = null,
+        enabled: Boolean = true,
     ) {
         this.currentId = currentId
         val targets = listOfNotNull(next, previous).distinctBy { it.id }.filterNot { it.id == currentId }
         val ids = targets.map { it.id }
         ready.value = ready.value.filterKeys { it == currentId || it in ids }
+        if (!enabled) {
+            pause()
+            return
+        }
         if (targetIds == ids) return
         job?.cancel()
         val request = ++generation
@@ -38,6 +43,12 @@ internal class CanvasPreloader<T>(
                     }.join()
                 }
             }
+    }
+
+    fun pause() {
+        generation++
+        job?.cancel()
+        targetIds = emptyList()
     }
 
     fun rememberCurrent(

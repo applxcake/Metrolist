@@ -168,10 +168,11 @@ internal fun upcomingPreCacheTracks(
     queue: List<SongItem>,
     currentIndex: Int,
     limit: Int = QUEUE_PRE_CACHE_LIMIT,
+    repeatMode: Int = Player.REPEAT_MODE_OFF,
 ): List<SongItem> {
     if (queue.isEmpty() || currentIndex !in queue.indices || limit <= 0) return emptyList()
     val startIndex = currentIndex
-    val endIndex = minOf(startIndex + limit, queue.size)
+    val endIndex = minOf(startIndex + if (repeatMode == Player.REPEAT_MODE_ONE) 1 else limit, queue.size)
     return queue.subList(startIndex, endIndex)
 }
 

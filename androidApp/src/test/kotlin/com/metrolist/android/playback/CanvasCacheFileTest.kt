@@ -1,9 +1,13 @@
 package com.metrolist.android.playback
 
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.ByteArrayDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceUtil
 import androidx.media3.datasource.DataSpec
 import com.metrolist.android.ui.player.CanvasCache
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -20,6 +24,54 @@ import java.io.RandomAccessFile
 @Config(manifest = Config.NONE, sdk = [33])
 class CanvasCacheFileTest {
     @get:Rule val temporary = TemporaryFolder()
+
+    @Test
+    fun repeatsAndRefreshedStreamUrlsReuseDownloadedCanvasBytes() =
+        runBlocking {
+            val context = RuntimeEnvironment.getApplication()
+            val database = StandaloneDatabaseProvider(context)
+            val cache = CanvasCache(temporary.newFolder("cache"), database, 2)
+            val key = CanvasCache.key("song", "video", "quality")
+            val bytes = ByteArray(256 * 1024) { 42 }
+            var opens = 0
+            val upstream =
+                DataSource.Factory {
+                    object : DataSource by ByteArrayDataSource(bytes) {
+                        private val source = ByteArrayDataSource(bytes)
+
+                        override fun open(dataSpec: DataSpec): Long {
+                            opens++
+                            return source.open(dataSpec)
+                        }
+
+                        override fun read(
+                            buffer: ByteArray,
+                            offset: Int,
+                            length: Int,
+                        ) = source.read(buffer, offset, length)
+
+                        override fun close() = source.close()
+                    }
+                }
+            try {
+                repeat(10) { repeat ->
+                    val source = cache.factory(key, upstream, identity = "same-video-and-format").createDataSource()
+                    try {
+                        source.open(DataSpec.Builder().setUri("https://canvas.invalid/video?signature=$repeat").build())
+                        assertArrayEquals(bytes, DataSourceUtil.readToEnd(source))
+                    } finally {
+                        source.close()
+                    }
+                }
+                assertEquals(1, opens)
+                assertNotNull(cache.find(key))
+                cache.preload(key, upstream, "same-video-and-format", uri = "https://canvas.invalid/video")
+                assertEquals(1, opens)
+            } finally {
+                cache.release()
+                database.close()
+            }
+        }
 
     @Test
     fun largePreparedFileIsCachedAndReadableAfterSourceDeletion() =

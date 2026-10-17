@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
 import androidx.compose.runtime.snapshotFlow
+import androidx.media3.common.Player
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -162,7 +163,8 @@ internal class AndroidQueueTransitions(
                 val currentSongId = queue.getOrNull(currentIndex)?.id
                 val targetIds = upcomingPreCacheTracks(queue, currentIndex, QUEUE_PRE_CACHE_LIMIT).map { it.id }
                 listOf(resource?.videoId, currentSongId, targetIds, playbackState, preloaded?.videoId)
-            }.distinctUntilChanged()
+            }.combine(queue.repeatMode) { targets, repeat -> targets to repeat }
+                .distinctUntilChanged()
                 .collect { scheduleQueuePreCache(queue.queueSessionId) }
         }
 
@@ -439,10 +441,18 @@ internal class AndroidQueueTransitions(
         }
         val currentResource = player.currentPlaybackResource.value
         val upcoming =
-            upcomingPreCacheTracks(player.songQueue.value, player.currentMediaItemIndex.value)
-                .takeIf { it.firstOrNull()?.id == currentResource?.videoId }
+            upcomingPreCacheTracks(
+                player.songQueue.value,
+                player.currentMediaItemIndex.value,
+                repeatMode = queue.repeatMode.value,
+            ).takeIf { it.firstOrNull()?.id == currentResource?.videoId }
                 .orEmpty()
-        val targets = (deferredSabrCacheSongs.values + upcoming).distinctBy { it.id }
+        val targets =
+            if (queue.repeatMode.value == Player.REPEAT_MODE_ONE) {
+                upcoming
+            } else {
+                (deferredSabrCacheSongs.values + upcoming).distinctBy { it.id }
+            }
         if (targets.isEmpty()) {
             cancelSongCache()
             return

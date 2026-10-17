@@ -80,6 +80,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -570,6 +571,12 @@ fun PlayerScreen(
             presentationAllowed = playerContentState.isVisible,
         )
     val showVideoSurface = shouldPresentMusicVideo && !uiState.isLyricsVisible
+
+    val canvasVisible = playerContentState.isActive && !showVideoSurface && !uiState.isLyricsVisible
+    DisposableEffect(viewModel, canvasVisible) {
+        viewModel.setCanvasVisible(canvasVisible)
+        onDispose { viewModel.setCanvasVisible(false) }
+    }
 
     val isCanvasBackdropVisible =
         usesCanvasThumbnail &&

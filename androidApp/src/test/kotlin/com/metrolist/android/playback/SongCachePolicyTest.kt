@@ -189,6 +189,31 @@ class SongCachePolicyTest {
     }
 
     @Test
+    fun repeatingDownloadedSongDoesNotCacheOrRedownloadQueuedSuccessors() =
+        runBlocking {
+            val queue = (1..5).map { createDummySong("song$it") }
+            val fetched = mutableListOf<String>()
+            repeat(10) {
+                cacheQueueSequentially(
+                    upcomingPreCacheTracks(queue, 0, repeatMode = Player.REPEAT_MODE_ONE),
+                    { true },
+                    { it == "song1" },
+                    { fetched += it.id },
+                    { _, error -> throw error },
+                )
+            }
+            assertTrue(fetched.isEmpty())
+            cacheQueueSequentially(
+                upcomingPreCacheTracks(queue, 0, repeatMode = Player.REPEAT_MODE_OFF),
+                { true },
+                { it == "song1" },
+                { fetched += it.id },
+                { _, error -> throw error },
+            )
+            assertEquals(listOf("song2", "song3"), fetched)
+        }
+
+    @Test
     fun cacheWindowRunsInOrderOnceEvenIfEarlierSongsAreEvicted() =
         runBlocking {
             val queue = (1..5).map { createDummySong("song$it") }
