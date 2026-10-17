@@ -1804,7 +1804,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
         MainActivity.ACTION_DOWNLOADS -> IncomingDestination.Downloads
         MainActivity.ACTION_LISTEN_TOGETHER -> IncomingDestination.ListenTogetherRoom
         MainActivity.ACTION_UPDATES -> IncomingDestination.Updates
-        MainActivity.ACTION_LOGIN -> IncomingDestination.Login
+        MainActivity.ACTION_LOGIN, Intent.ACTION_APPLICATION_PREFERENCES -> IncomingDestination.Login
         MainActivity.ACTION_BACKUP_RESTORE -> IncomingDestination.BackupRestore
         MainActivity.ACTION_RECOGNITION -> IncomingDestination.Recognition
         else -> null

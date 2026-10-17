@@ -60,6 +60,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -812,7 +813,7 @@ internal fun SettingsNavigationRow(
                     width = if (focused) 3.dp else 0.dp,
                     color = if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
                     shape = shape,
-                ).clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
+                ).clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -531,13 +531,20 @@ internal sealed interface AutomotiveMediaItemsApplication {
         val queueTitle: String?,
         val replacesQueue: Boolean,
         val shuffleModeEnabled: Boolean?,
+        val playlistPage: PlaylistPage?,
     ) : AutomotiveMediaItemsApplication
 }
 
 class AutomotivePlaybackRequestGate internal constructor(
-    private val queueReplacement:
-        (songs: List<SongItem>, startIndex: Int, queueTitle: String?, shuffleModeEnabled: Boolean?, replacement: () -> Unit) -> Unit =
-        { _, _, _, _, replacement -> replacement() },
+    private val queueReplacement: (
+        songs: List<SongItem>,
+        startIndex: Int,
+        queueTitle: String?,
+        shuffleModeEnabled: Boolean?,
+        playlistPage: PlaylistPage?,
+        replacement: () -> Unit,
+    ) -> Unit =
+        { _, _, _, _, _, replacement -> replacement() },
 ) {
     private data class PendingApplication(
         val generation: Long,
@@ -548,6 +555,7 @@ class AutomotivePlaybackRequestGate internal constructor(
         val queueTitle: String?,
         val replacesQueue: Boolean,
         val shuffleModeEnabled: Boolean?,
+        val playlistPage: PlaylistPage?,
     )
 
     private var generation = 0L
@@ -570,6 +578,7 @@ class AutomotivePlaybackRequestGate internal constructor(
         queueTitle: String? = null,
         replacesQueue: Boolean = true,
         shuffleModeEnabled: Boolean? = null,
+        playlistPage: PlaylistPage? = null,
         canApply: Boolean = true,
     ): MediaSession.MediaItemsWithStartPosition {
         if (!canApply || requestGeneration != generation || mediaItems.isEmpty()) throw CancellationException()
@@ -585,6 +594,7 @@ class AutomotivePlaybackRequestGate internal constructor(
                 queueTitle = queueTitle,
                 replacesQueue = replacesQueue,
                 shuffleModeEnabled = shuffleModeEnabled,
+                playlistPage = playlistPage,
             )
         return MediaSession.MediaItemsWithStartPosition(resolvedItems, startIndex, startPositionMs)
     }
@@ -620,6 +630,7 @@ class AutomotivePlaybackRequestGate internal constructor(
             pending.queueTitle,
             pending.replacesQueue,
             pending.shuffleModeEnabled,
+            pending.playlistPage,
         )
     }
 
@@ -629,7 +640,7 @@ class AutomotivePlaybackRequestGate internal constructor(
         startIndex: Int,
         replacement: () -> Unit,
     ) {
-        queueReplacement(songs, startIndex, application.queueTitle, application.shuffleModeEnabled, replacement)
+        queueReplacement(songs, startIndex, application.queueTitle, application.shuffleModeEnabled, application.playlistPage, replacement)
     }
 }
 
@@ -665,6 +676,8 @@ internal val externalTransportPlayerCommandCodes =
         Player.COMMAND_STOP,
         Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
         Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_BACK,
+        Player.COMMAND_SEEK_FORWARD,
         Player.COMMAND_SEEK_TO_MEDIA_ITEM,
         Player.COMMAND_SEEK_TO_NEXT,
         Player.COMMAND_SEEK_TO_PREVIOUS,
@@ -736,6 +749,8 @@ internal fun isGuestRestrictedPlayerCommand(command: Int): Boolean =
         Player.COMMAND_STOP,
         Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
         Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_BACK,
+        Player.COMMAND_SEEK_FORWARD,
         Player.COMMAND_SEEK_TO_MEDIA_ITEM,
         Player.COMMAND_SEEK_TO_NEXT,
         Player.COMMAND_SEEK_TO_PREVIOUS,

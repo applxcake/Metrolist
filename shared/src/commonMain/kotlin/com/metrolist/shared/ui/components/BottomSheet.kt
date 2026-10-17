@@ -271,13 +271,12 @@ fun BottomSheet(
                         layout(placeable.width, placeable.height) {
                             if (!state.isExpanded) placeable.placeRelative(0, 0)
                         }
-                    }.focusProperties { canFocus = false }
-                    .graphicsLayer {
+                    }.graphicsLayer {
                         compositingStrategy = fadeStrategy
                         alpha = collapsedContentAlpha(state.progress).coerceIn(0f, 1f)
                     }.then(
                         if (isCollapsedContentClickable) {
-                            Modifier.clickable(
+                            Modifier.focusProperties { canFocus = false }.clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = { if (isExpandable) state.expandSoft() },

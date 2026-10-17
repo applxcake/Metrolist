@@ -12,6 +12,7 @@ import androidx.media3.common.AdPlaybackState
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.DeviceInfo
+import androidx.media3.common.FlagSet
 import androidx.media3.common.HeartRating
 import androidx.media3.common.IllegalSeekPositionException
 import androidx.media3.common.MediaItem
@@ -352,6 +353,30 @@ class MediaSessionPlayer(
         expectedQueue: MusicQueueSnapshot? = null,
     ): Boolean = deviceConnectInterceptor(command, expectedQueue)
 
+    private var terminalError: PlaybackException? = null
+
+    internal fun setTerminalError(error: PlaybackException?) {
+        if (terminalError === error) return
+        terminalError = error
+        listeners.forEach { listener ->
+            listener.onPlayerErrorChanged(error)
+            if (error != null) listener.onPlayerError(error)
+            listener.onPlaybackStateChanged(playbackState)
+            listener.onIsPlayingChanged(isPlaying)
+            listener.onEvents(
+                this,
+                Player.Events(
+                    FlagSet
+                        .Builder()
+                        .add(Player.EVENT_PLAYER_ERROR)
+                        .add(Player.EVENT_PLAYBACK_STATE_CHANGED)
+                        .add(Player.EVENT_IS_PLAYING_CHANGED)
+                        .build(),
+                ),
+            )
+        }
+    }
+
     private val musicPlayerListener =
         object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -504,6 +529,7 @@ class MediaSessionPlayer(
     override fun play() {
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.PLAY))) return
+        setTerminalError(null)
         if (remotePlaybackState?.value?.isConnected == true) {
             onRemotePlaybackChange(true)
         } else if (!musicPlayer.retryPendingQueuePlayback()) {
@@ -556,6 +582,7 @@ class MediaSessionPlayer(
 
     override fun getPlaybackState(): Int =
         when {
+            terminalError != null -> Player.STATE_IDLE
             remotePlaybackState?.value?.isConnected == true -> Player.STATE_READY
             musicPlayer.playbackState == Player.STATE_IDLE && musicPlayer.playbackTransitionPending.value -> Player.STATE_BUFFERING
             else -> musicPlayer.playbackState
@@ -868,6 +895,8 @@ class MediaSessionPlayer(
                 Player.COMMAND_STOP,
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_BACK,
+                Player.COMMAND_SEEK_FORWARD,
                 Player.COMMAND_SEEK_TO_NEXT,
                 Player.COMMAND_SEEK_TO_PREVIOUS,
                 Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
@@ -1248,9 +1277,10 @@ class MediaSessionPlayer(
 
     override fun getPlaybackSuppressionReason(): Int = Player.PLAYBACK_SUPPRESSION_REASON_NONE
 
-    override fun isPlaying(): Boolean = remotePlaybackState?.value?.takeIf { it.isConnected }?.isPlaying ?: musicPlayer.isPlaying.value
+    override fun isPlaying(): Boolean =
+        terminalError == null && (remotePlaybackState?.value?.takeIf { it.isConnected }?.isPlaying ?: musicPlayer.isPlaying.value)
 
-    override fun getPlayerError(): PlaybackException? = null
+    override fun getPlayerError(): PlaybackException? = terminalError
 
     override fun getSeekBackIncrement(): Long = Settings.shared.seekDurationSeconds * 1000L
 

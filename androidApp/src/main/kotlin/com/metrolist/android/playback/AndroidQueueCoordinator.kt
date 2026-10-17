@@ -258,11 +258,13 @@ internal class AndroidQueueCoordinator(
         startIndex: Int,
         queueTitle: String?,
         finite: Boolean,
+        playlistPage: PlaylistPage? = null,
         replacement: () -> Unit,
     ) {
         val seed = songs.getOrNull(startIndex) ?: return
         synchronized(queueSessionLock) {
             resetQueueSession(seed.id, queueTitle, finite)
+            this.playlistPage = playlistPage
             queuedSongIds.addAll(songs.map(SongItem::id))
             replacement()
         }
@@ -301,8 +303,7 @@ internal class AndroidQueueCoordinator(
         ) {
             return
         }
-        replaceQueueSession(playableSongs, adjustedStartIndex, queueTitle, finite ?: true) {
-            this.playlistPage = playlistPage
+        replaceQueueSession(playableSongs, adjustedStartIndex, queueTitle, finite ?: true, playlistPage) {
             player.setQueue(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,

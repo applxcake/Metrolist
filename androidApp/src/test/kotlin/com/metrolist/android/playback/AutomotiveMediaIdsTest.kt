@@ -17,6 +17,9 @@ class AutomotiveMediaIdsTest {
         val rawId = "VL:playlist/id+with=characters"
 
         assertEquals(rawId, AutomotiveMediaIds.songId(AutomotiveMediaIds.song(rawId)))
+        val browseId = AutomotiveMediaIds.browseSong("collection:/one", 2, rawId)
+        assertEquals(AutomotiveMediaIds.BrowseSong("collection:/one", 2, rawId), AutomotiveMediaIds.browseSong(browseId))
+        assertEquals(rawId, AutomotiveMediaIds.songId(browseId))
         assertEquals(rawId, AutomotiveMediaIds.albumId(AutomotiveMediaIds.album(rawId)))
         assertEquals(rawId, AutomotiveMediaIds.artistId(AutomotiveMediaIds.artist(rawId)))
         assertEquals(rawId, AutomotiveMediaIds.localPlaylistId(AutomotiveMediaIds.localPlaylist(rawId)))
@@ -35,6 +38,9 @@ class AutomotiveMediaIdsTest {
         assertNull(AutomotiveMediaIds.albumId(AutomotiveMediaIds.song("song")))
         assertNull(AutomotiveMediaIds.songId("auto:song:not-valid-base64!"))
         assertNull(AutomotiveMediaIds.queueSong("auto:queue:-1:c29uZw"))
+        assertNull(AutomotiveMediaIds.browseSong("auto:browse-song:cGFyZW50:-1:c29uZw"))
+        assertNull(AutomotiveMediaIds.browseSong("auto:browse-song:invalid!:0:c29uZw"))
+        assertNull(AutomotiveMediaIds.browseSong("auto:browse-song:cGFyZW50:0"))
         assertNull(AutomotiveMediaIds.queueSong("auto:queue:not-an-index:c29uZw"))
         assertNull(AutomotiveMediaIds.queueSong("auto:queue:1:not-valid-base64!"))
     }

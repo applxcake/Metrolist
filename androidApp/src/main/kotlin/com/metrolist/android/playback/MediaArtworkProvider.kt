@@ -11,8 +11,13 @@ import android.os.ParcelFileDescriptor
 import androidx.core.net.toUri
 import coil3.disk.DiskCache
 import coil3.imageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import com.metrolist.shared.utils.artworkCacheCandidates
 import com.metrolist.shared.utils.canonicalArtworkUrl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.FileNotFoundException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -27,27 +32,48 @@ internal fun mediaArtworkUri(
     url: String?,
 ): Uri? {
     if (url == null) return null
+    val uri = url.toUri()
+    if (uri.scheme == "content" || uri.scheme == "android.resource") return uri
     for (key in (listOf(url) + artworkCacheCandidates(url, 1)).distinct()) {
         cache?.openSnapshot(key)?.use {
-            if (it.data.toFile().length() > 0) {
-                return Uri
-                    .Builder()
-                    .scheme("content")
-                    .authority("$packageName.media-artwork")
-                    .appendPath("artwork")
-                    .appendQueryParameter("key", key)
-                    .build()
-            }
+            if (it.data.toFile().length() > 0) return artworkContentUri(packageName, key, url)
         }
     }
-    return canonicalArtworkUrl(url).toUri()
+    if (uri.scheme != "https") return null
+    return artworkContentUri(packageName, canonicalArtworkUrl(url), url)
 }
 
-/** Exposes only existing image-cache entries, never arbitrary app files or network requests. */
+private fun artworkContentUri(
+    packageName: String,
+    key: String,
+    url: String,
+): Uri {
+    if (url.toUri().scheme == "https") MediaArtworkProvider.approve(key, url)
+    return Uri
+        .Builder()
+        .scheme("content")
+        .authority("$packageName.media-artwork")
+        .appendPath("artwork")
+        .appendQueryParameter("key", key)
+        .build()
+}
+
+/** Exposes cached artwork and fetches only URLs published in media metadata. */
 class MediaArtworkProvider : ContentProvider() {
     companion object {
         // Cached artwork reveals listening history, so only trusted connected media controllers may read it.
         internal val allowedPackages: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private val approvedArtwork =
+            object : LinkedHashMap<String, String>(32, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 2_000
+            }
+
+        internal fun approve(
+            key: String,
+            url: String,
+        ) {
+            synchronized(approvedArtwork) { approvedArtwork[key] = url }
+        }
     }
 
     override fun onCreate(): Boolean = true
@@ -63,8 +89,32 @@ class MediaArtworkProvider : ContentProvider() {
             throw SecurityException()
         }
         val key = uri.getQueryParameter("key") ?: throw FileNotFoundException()
-        val cache = context?.imageLoader?.diskCache ?: throw FileNotFoundException()
-        return openMediaArtwork(cache, key)
+        val appContext = context ?: throw FileNotFoundException()
+        val loader = appContext.imageLoader
+        val cache = loader.diskCache ?: throw FileNotFoundException()
+        try {
+            return openMediaArtwork(cache, key)
+        } catch (_: FileNotFoundException) {
+            val url = synchronized(approvedArtwork) { approvedArtwork[key] } ?: throw FileNotFoundException()
+            try {
+                runBlocking(Dispatchers.IO) {
+                    withTimeout(30_000) {
+                        loader.execute(
+                            ImageRequest
+                                .Builder(appContext)
+                                .data(url)
+                                .size(512)
+                                .diskCacheKey(key)
+                                .memoryCachePolicy(CachePolicy.DISABLED)
+                                .build(),
+                        )
+                    }
+                }
+            } catch (error: Exception) {
+                throw FileNotFoundException().apply { initCause(error) }
+            }
+            return openMediaArtwork(cache, key)
+        }
     }
 
     // System UI reads session metadata artwork without connecting as a Media3 controller.

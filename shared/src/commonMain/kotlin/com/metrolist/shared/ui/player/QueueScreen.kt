@@ -118,8 +118,10 @@ import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.consumeReorderHandleTouches
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
@@ -410,7 +412,7 @@ fun QueueScreen(
                         itemsIndexed(
                             items = state.tracks,
                             key = { _, item -> item.uniqueKey },
-                        ) { _, track ->
+                        ) { index, track ->
                             val queueIndex = track.queueIndex
                             val isSelected = track.entryKey in state.selectedEntryKeys
 
@@ -448,6 +450,24 @@ fun QueueScreen(
                                             isSelected = isSelected,
                                             showSelectionCheckbox = hasSelection,
                                             isReorderable = canControlPlayback && track.canRemove,
+                                            onMoveUp =
+                                                if (reorderEnabled && index > 0) {
+                                                    {
+                                                        onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index - 1].entryKey))
+                                                        onEvent(QueueEvent.CommitReorder)
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                            onMoveDown =
+                                                if (reorderEnabled && index < state.tracks.lastIndex) {
+                                                    {
+                                                        onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index + 1].entryKey))
+                                                        onEvent(QueueEvent.CommitReorder)
+                                                    }
+                                                } else {
+                                                    null
+                                                },
                                             onEvent = onEvent,
                                             onClick = {
                                                 if (hasSelection) {
@@ -925,6 +945,8 @@ private fun TrackItem(
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val hapticManager = rememberHapticManager()
     val shape = RoundedCornerShape(8.dp)
@@ -984,16 +1006,20 @@ private fun TrackItem(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isReorderable) {
-                Box(
-                    modifier = Modifier.size(36.dp).then(dragHandleModifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.DragIndicator,
-                        contentDescription = stringResource(Res.string.drag_to_reorder),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
+                if (LocalIsTv.current) {
+                    ReorderMenu(onMoveUp = onMoveUp, onMoveDown = onMoveDown, modifier = Modifier.size(36.dp))
+                } else {
+                    Box(
+                        modifier = Modifier.size(36.dp).then(dragHandleModifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.DragIndicator,
+                            contentDescription = stringResource(Res.string.drag_to_reorder),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(6.dp))
             }

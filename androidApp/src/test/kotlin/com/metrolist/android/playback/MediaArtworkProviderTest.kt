@@ -7,6 +7,9 @@ import androidx.media3.common.Timeline
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
+import coil3.intercept.Interceptor
+import coil3.request.ErrorResult
+import coil3.request.ImageResult
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.settings.Settings
@@ -36,7 +39,25 @@ class MediaArtworkProviderTest {
                 .directory(directory.toOkioPath())
                 .maxSizeBytes(1024 * 1024)
                 .build()
-        val loader = ImageLoader.Builder(context).diskCache(cache).build()
+        var fetches = 0
+        val loader =
+            ImageLoader
+                .Builder(context)
+                .diskCache(cache)
+                .components {
+                    add(
+                        object : Interceptor {
+                            override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+                                fetches++
+                                cache.openEditor(chain.request.diskCacheKey!!)!!.apply {
+                                    data.toFile().writeBytes(byteArrayOf(4, 5, 6))
+                                    commit()
+                                }
+                                return ErrorResult(null, chain.request, FileNotFoundException())
+                            }
+                        },
+                    )
+                }.build()
         SingletonImageLoader.setUnsafe(loader)
         Settings.replaceSharedForTest(Settings(MapSettings()))
         try {
@@ -46,7 +67,7 @@ class MediaArtworkProviderTest {
             val resolver: (String?) -> Uri? = { mediaArtworkUri(context, it) }
             val itemCache = MediaSessionItemCache(resolver)
             assertEquals(
-                "https",
+                "content",
                 itemCache
                     .get(song)!!
                     .mediaMetadata.artworkUri!!
@@ -74,8 +95,21 @@ class MediaArtworkProviderTest {
                     .mediaItem.mediaMetadata.artworkUri,
             )
             cache.remove(cachedUrl)
-            assertEquals("https", mediaArtworkUri(context, url)!!.scheme)
-            assertThrows(FileNotFoundException::class.java) { provider.openFile(uri, "r") }
+            assertEquals("content", mediaArtworkUri(context, url)!!.scheme)
+            val fetched = ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(uri, "r")).use { it.readBytes() }
+            assertEquals(listOf<Byte>(4, 5, 6), fetched.toList())
+            assertEquals(1, fetches)
+            provider.openFile(uri, "r").close()
+            assertEquals(1, fetches)
+            val unapproved =
+                Uri
+                    .Builder()
+                    .scheme("content")
+                    .authority("${context.packageName}.media-artwork")
+                    .appendPath("artwork")
+                    .appendQueryParameter("key", "https://unapproved.example/image")
+                    .build()
+            assertThrows(FileNotFoundException::class.java) { provider.openFile(unapproved, "r") }
         } finally {
             Settings.replaceSharedForTest(null)
             SingletonImageLoader.reset()

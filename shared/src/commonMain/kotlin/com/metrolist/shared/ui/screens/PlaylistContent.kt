@@ -45,11 +45,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.withLocalArtwork
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.PlaylistHeader
+import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.consumeReorderHandleTouches
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -157,6 +159,11 @@ fun PlaylistContent(
     val songKeys = preparedSongKeys ?: remember(displayedSongs) { displayedSongs.playlistLazyItemKeys() }
     val effectiveSuggestions = suggestions.takeIf { effectiveQuery.isBlank() }.orEmpty()
     val onAddToLibrary = onFavorite.takeUnless { isFavorite || playlist?.isEditable == true || playlist?.isLocal == true }
+
+    val moveAndCommit: (Int, Int) -> Unit = { from, to ->
+        onReorder(from, to)
+        onReorderFinished()
+    }
 
     LaunchedEffect(reorderMode) {
         if (reorderMode && isSearchOpen) {
@@ -337,6 +344,7 @@ fun PlaylistContent(
                                                 trackTrailingContent = trackTrailingContent,
                                                 reorderableState = reorderableState.takeIf { reorderMode },
                                                 onReorderDragStarted = onReorderDragStarted,
+                                                onMove = moveAndCommit,
                                             )
                                         }
 
@@ -519,6 +527,7 @@ fun PlaylistContent(
                                     trackTrailingContent = trackTrailingContent,
                                     reorderableState = reorderableState.takeIf { reorderMode },
                                     onReorderDragStarted = onReorderDragStarted,
+                                    onMove = moveAndCommit,
                                 )
                             }
                         }
@@ -594,6 +603,8 @@ private fun LazyItemScope.PlaylistSongItem(
     trailingContent: (@Composable () -> Unit)?,
     reorderableState: ReorderableLazyListState?,
     onReorderDragStarted: () -> Unit,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
 ) {
     if (reorderableState == null) {
         container {
@@ -639,12 +650,16 @@ private fun LazyItemScope.PlaylistSongItem(
                     clickableMetadata = false,
                     longClickEnabled = false,
                     leadingContent = {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.DragIndicator,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp).then(dragHandleModifier),
-                        )
+                        if (LocalIsTv.current) {
+                            ReorderMenu(onMoveUp = onMoveUp, onMoveDown = onMoveDown)
+                        } else {
+                            Icon(
+                                imageVector = MetrolistIcons.Outlined.DragIndicator,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp).then(dragHandleModifier),
+                            )
+                        }
                     },
                 )
             }
@@ -671,6 +686,7 @@ private fun LazyItemScope.PlaylistSongItemRow(
     trackTrailingContent: (@Composable (SongItem, Int) -> Unit)?,
     reorderableState: ReorderableLazyListState?,
     onReorderDragStarted: () -> Unit,
+    onMove: (Int, Int) -> Unit,
 ) {
     PlaylistSongItem(
         song = song,
@@ -691,6 +707,8 @@ private fun LazyItemScope.PlaylistSongItemRow(
         trailingContent = trackTrailingContent?.let { { it(song, sourceIndex) } },
         reorderableState = reorderableState,
         onReorderDragStarted = onReorderDragStarted,
+        onMoveUp = if (index > 0) ({ onMove(index, index - 1) }) else null,
+        onMoveDown = if (index < count - 1) ({ onMove(index, index + 1) }) else null,
     )
 }
 

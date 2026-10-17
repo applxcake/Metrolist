@@ -6,6 +6,7 @@ import androidx.media3.common.HeartRating
 import androidx.media3.common.IllegalSeekPositionException
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.StarRating
@@ -71,6 +72,46 @@ class MediaSessionPlayerTest {
     @After
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun terminalErrorsNotifyControllersAndClearWhenPlaybackIsRetried() {
+        val backend = RecordingPlaybackPlayer(listOf(song("failed")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            val changes = mutableListOf<PlaybackException?>()
+            val errors = mutableListOf<PlaybackException>()
+            adapter.addListener(
+                object : Player.Listener {
+                    override fun onPlayerErrorChanged(error: PlaybackException?) {
+                        changes += error
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        errors += error
+                    }
+                },
+            )
+            val error = PlaybackException("failed", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+            adapter.setTerminalError(error)
+            assertSame(error, adapter.playerError)
+            assertEquals(Player.STATE_IDLE, adapter.playbackState)
+            assertFalse(adapter.isPlaying)
+            assertEquals(listOf(error), errors)
+            adapter.play()
+            assertEquals(null, adapter.playerError)
+            assertEquals(listOf(error, null), changes)
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test
@@ -291,6 +332,50 @@ class MediaSessionPlayerTest {
         )
 
         scope.cancel()
+    }
+
+    @Test
+    fun `remote seek buttons use configured increments and respect playback locks`() {
+        Settings.shared.seekDurationSeconds = 10
+        val backend = RecordingPlaybackPlayer(listOf(song("seekable")))
+        backend.duration.value = 60_000L
+        backend.currentPosition.value = 30_000L
+        val locked = MutableStateFlow(false)
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { locked.value },
+                    isPlaybackLockedFlow = locked,
+                    scope = scope,
+                )
+
+            assertTrue(adapter.availableCommands.contains(Player.COMMAND_SEEK_BACK))
+            assertTrue(adapter.availableCommands.contains(Player.COMMAND_SEEK_FORWARD))
+            adapter.seekBack()
+            assertEquals(20_000L, backend.currentPosition.value)
+            adapter.seekForward()
+            assertEquals(30_000L, backend.currentPosition.value)
+            backend.currentPosition.value = 5_000L
+            adapter.seekBack()
+            assertEquals(0L, backend.currentPosition.value)
+            backend.currentPosition.value = 55_000L
+            adapter.seekForward()
+            assertEquals(60_000L, backend.currentPosition.value)
+
+            locked.value = true
+            assertFalse(adapter.availableCommands.contains(Player.COMMAND_SEEK_BACK))
+            assertFalse(adapter.availableCommands.contains(Player.COMMAND_SEEK_FORWARD))
+            backend.currentPosition.value = 30_000L
+            adapter.seekBack()
+            assertEquals(30_000L, backend.currentPosition.value)
+            adapter.seekForward()
+            assertEquals(30_000L, backend.currentPosition.value)
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test
@@ -731,7 +816,7 @@ class MediaSessionPlayerTest {
             var appliedShuffleMode: Boolean? = null
             var appliedStartIndex: Int? = null
             val requestGate =
-                AutomotivePlaybackRequestGate { _, startIndex, queueTitle, shuffleModeEnabled, replacement ->
+                AutomotivePlaybackRequestGate { _, startIndex, queueTitle, shuffleModeEnabled, _, replacement ->
                     automotiveQueueReplacements++
                     appliedQueueTitle = queueTitle
                     appliedShuffleMode = shuffleModeEnabled
@@ -890,7 +975,7 @@ class MediaSessionPlayerTest {
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         var queueReplacements = 0
         val requestGate =
-            AutomotivePlaybackRequestGate { _, _, _, _, replacement ->
+            AutomotivePlaybackRequestGate { _, _, _, _, _, replacement ->
                 queueReplacements++
                 replacement()
             }
@@ -956,7 +1041,7 @@ class MediaSessionPlayerTest {
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         var queueReplacements = 0
         val requestGate =
-            AutomotivePlaybackRequestGate { _, _, _, _, replacement ->
+            AutomotivePlaybackRequestGate { _, _, _, _, _, replacement ->
                 queueReplacements++
                 replacement()
             }
