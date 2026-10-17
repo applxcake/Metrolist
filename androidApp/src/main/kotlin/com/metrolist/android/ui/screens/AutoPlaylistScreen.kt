@@ -788,7 +788,7 @@ fun AutoPlaylistScreen(
                 if (currentType == "cached") {
                     {
                         scope.launch {
-                            if (!audioCacheManager.removeCache(song.id)) {
+                            if (!audioCacheManager.removeCache(song.id, playerConnection?.playbackInstanceId() ?: 0L)) {
                                 Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_LONG).show()
                             }
                         }
@@ -883,7 +883,7 @@ fun AutoPlaylistScreen(
                                     songs.firstOrNull { it.id == id }?.let { songDownloadManager.cancel(it).join() }
                                     audioCacheManager.removeDownload(id)
                                 } else {
-                                    audioCacheManager.removeCache(id)
+                                    audioCacheManager.removeCache(id, playerConnection?.playbackInstanceId() ?: 0L)
                                 }
                             }
                         if (failed.isNotEmpty()) Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_LONG).show()

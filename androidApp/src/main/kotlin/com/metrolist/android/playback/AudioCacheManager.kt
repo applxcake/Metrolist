@@ -57,10 +57,18 @@ import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+
+internal fun shouldSkipManuallyRemovedCache(
+    wasManuallyRemoved: Boolean,
+    removedAtPlaybackInstanceId: Long?,
+    playbackInstanceId: Long,
+    isCurrentSong: Boolean,
+): Boolean = wasManuallyRemoved && (!isCurrentSong || removedAtPlaybackInstanceId == playbackInstanceId)
 
 internal fun audioBelongsToTree(
     path: String,
@@ -149,6 +157,7 @@ class AudioCacheManager(
             .newBuilder()
             .build()
     private val activeDownloads = mutableSetOf<String>()
+    private val manuallyRemovedCacheSongs = ConcurrentHashMap<String, Long>()
     private val storageLock = AudioStorageLock()
 
     suspend fun isDownloaded(songId: String): Boolean =
@@ -207,6 +216,8 @@ class AudioCacheManager(
     suspend fun cacheSong(
         song: SongItem,
         resource: PlaybackResource? = null,
+        playbackInstanceId: Long = 0L,
+        isCurrentSong: Boolean = false,
     ) = withContext(Dispatchers.IO) {
         if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return@withContext
         val cacheResource = cacheableAudioResource(resource) ?: return@withContext
@@ -217,6 +228,17 @@ class AudioCacheManager(
             } else {
                 song
             }
+        val removedAtInstance = manuallyRemovedCacheSongs[targetSong.id]
+        if (shouldSkipManuallyRemovedCache(
+                manuallyRemovedCacheSongs.containsKey(targetSong.id),
+                removedAtInstance,
+                playbackInstanceId,
+                isCurrentSong,
+            )
+        ) {
+            return@withContext
+        }
+        if (removedAtInstance != null) manuallyRemovedCacheSongs.remove(targetSong.id, removedAtInstance)
         val existing = database.dao().cachedAudio(targetSong.id)
         if (existing != null && !audioMissing(existing.filePath)) return@withContext
 
@@ -225,7 +247,20 @@ class AudioCacheManager(
         }
 
         try {
-            storageLock.song(targetSong.id) { storeAudioFile(targetSong, cacheResource, KIND_CACHE) }
+            storageLock.song(targetSong.id) {
+                val currentRemovalInstance = manuallyRemovedCacheSongs[targetSong.id]
+                if (
+                    !shouldSkipManuallyRemovedCache(
+                        manuallyRemovedCacheSongs.containsKey(targetSong.id),
+                        currentRemovalInstance,
+                        playbackInstanceId,
+                        isCurrentSong,
+                    )
+                ) {
+                    if (currentRemovalInstance != null) manuallyRemovedCacheSongs.remove(targetSong.id, currentRemovalInstance)
+                    storeAudioFile(targetSong, cacheResource, KIND_CACHE)
+                }
+            }
             evictIfNeeded()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -255,7 +290,15 @@ class AudioCacheManager(
 
     suspend fun removeDownload(songId: String): Boolean = removeAudio(songId, KIND_DOWNLOAD)
 
-    suspend fun removeCache(songId: String): Boolean = removeAudio(songId, KIND_CACHE)
+    suspend fun removeCache(
+        songId: String,
+        playbackInstanceId: Long = 0L,
+    ): Boolean {
+        manuallyRemovedCacheSongs[songId] = playbackInstanceId
+        val removed = removeAudio(songId, KIND_CACHE)
+        if (!removed) manuallyRemovedCacheSongs.remove(songId, playbackInstanceId)
+        return removed
+    }
 
     private suspend fun removeAudio(
         songId: String,

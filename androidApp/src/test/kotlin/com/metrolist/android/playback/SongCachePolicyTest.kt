@@ -4,6 +4,7 @@ import androidx.media3.common.Player
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -179,13 +180,67 @@ class SongCachePolicyTest {
     @Test
     fun preCacheWindowIncludesCurrentAndOnlyTwoSuccessors() {
         val queue = (1..5).map { createDummySong("song$it") }
-        assertEquals(listOf("song1", "song2", "song3"), upcomingPreCacheTracks(queue, 0).map { it.id })
-        assertEquals(listOf("song4", "song5"), upcomingPreCacheTracks(queue, 3).map { it.id })
-        assertEquals(listOf("song5"), upcomingPreCacheTracks(queue, 4).map { it.id })
+
+        assertEquals(queue.subList(1, 4), upcomingPreCacheTracks(queue, 1))
+        assertEquals(queue.subList(4, 5), upcomingPreCacheTracks(queue, 4))
         assertTrue(upcomingPreCacheTracks(queue, -1).isEmpty())
-        assertTrue(upcomingPreCacheTracks(queue, 5).isEmpty())
-        assertTrue(upcomingPreCacheTracks(emptyList(), 0).isEmpty())
-        assertTrue(upcomingPreCacheTracks(queue, 0, 0).isEmpty())
+        assertTrue(upcomingPreCacheTracks(queue, 1, limit = 0).isEmpty())
+        assertEquals(listOf(queue[1]), upcomingPreCacheTracks(queue, 1, repeatMode = Player.REPEAT_MODE_ONE))
+    }
+
+    @Test
+    fun autoLoadMoreTriggerEqualityWorksCorrectlyForDistinctUntilChanged() {
+        val trigger1 =
+            AutoLoadMoreTrigger(
+                sessionId = 1L,
+                currentIndex = 4,
+                queueSize = 5,
+                currentSongId = "song5",
+                shouldLoadMore = true,
+            )
+        val trigger2 =
+            AutoLoadMoreTrigger(
+                sessionId = 1L,
+                currentIndex = 4,
+                queueSize = 5,
+                currentSongId = "song5",
+                shouldLoadMore = true,
+            )
+        val trigger3 =
+            AutoLoadMoreTrigger(
+                sessionId = 2L,
+                currentIndex = 4,
+                queueSize = 5,
+                currentSongId = "song5",
+                shouldLoadMore = true,
+            )
+
+        assertEquals(trigger1, trigger2)
+        assertFalse(trigger1 == trigger3)
+    }
+
+    @Test
+    fun automaticCacheOnlySelectsThePlayingTrackAfterThreshold() {
+        val song = createDummySong("song1")
+        val resource =
+            PlaybackResource(
+                videoId = song.id,
+                url = "https://audio.example/song1",
+                headers = emptyMap(),
+                loudnessDb = null,
+                expiresAt = null,
+            )
+        assertTrue(automaticCacheTracks(song, resource, 7_499L, 10_000L, true).isEmpty())
+        assertEquals(listOf(song), automaticCacheTracks(song, resource, 7_500L, 10_000L, true))
+        assertTrue(automaticCacheTracks(song, resource, 7_500L, 10_000L, false).isEmpty())
+        assertTrue(automaticCacheTracks(song, resource, 7_500L, 0L, true).isEmpty())
+        assertTrue(automaticCacheTracks(createDummySong("song2"), resource, 7_500L, 10_000L, true).isEmpty())
+    }
+
+    @Test
+    fun queuePreCacheKeepsCurrentAndNextTracks() {
+        val queue = (1..5).map { createDummySong("song$it") }
+        assertEquals(queue.subList(1, 4), upcomingPreCacheTracks(queue, 1))
     }
 
     @Test
@@ -219,14 +274,14 @@ class SongCachePolicyTest {
             val queue = (1..5).map { createDummySong("song$it") }
             val completed = mutableListOf<String>()
             var cachedId: String? = null
-            cacheQueueSequentially(upcomingPreCacheTracks(queue, 0), { true }, { it == cachedId }, {
+            cacheQueueSequentially(queue.take(3), { true }, { it == cachedId }, {
                 cachedId = it.id
                 completed += it.id
             }, { _, error -> throw error })
             assertEquals(listOf("song1", "song2", "song3"), completed)
             completed.clear()
             var current = true
-            cacheQueueSequentially(upcomingPreCacheTracks(queue, 0), { current }, { it == "song1" }, {
+            cacheQueueSequentially(queue.take(3), { current }, { it == "song1" }, {
                 completed += it.id
                 current = false
             }, { _, error -> throw error })

@@ -81,6 +81,7 @@ import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
+import com.metrolist.shared.playback.hasReachedPlaybackCacheThreshold
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
 import com.metrolist.shared.scrobble.ScrobbleManager
@@ -440,6 +441,7 @@ object PlayerState {
             }
         }
     private var automaticCacheJob: Job? = null
+    private val automaticCacheDownloads = mutableMapOf<String, Job>()
 
     @Volatile
     private var completedCachePlaybackInstanceId = 0L
@@ -3090,24 +3092,46 @@ object PlayerState {
             } else {
                 song
             }
+        val playbackInstanceId = player.currentPlaybackInstanceId
         automaticCacheJob =
             scope.launch {
-                delay(10_000.milliseconds)
-                if (currentTrack?.id == song.id && player.isPlaying.value) {
-                    SongCacheManager.cacheSong(targetSong, resource) {
-                        while (
-                            shouldDeferSabrCache(
-                                songId = targetSong.id,
-                                current = player.currentPlaybackResource.value,
-                                currentInstanceId = player.currentPlaybackInstanceId,
-                                completedInstanceId = completedCachePlaybackInstanceId,
-                                preloaded = player.hasSabrPreload(targetSong.id),
-                            )
-                        ) {
-                            if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
-                            delay(250.milliseconds)
-                        }
-                        if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
+                while (currentTrack?.id == song.id && player.currentPlaybackInstanceId == playbackInstanceId) {
+                    if (
+                        player.isPlaying.value &&
+                        hasReachedPlaybackCacheThreshold(player.currentPosition.value, player.duration.value)
+                    ) {
+                        break
+                    }
+                    delay(250.milliseconds)
+                }
+                if (
+                    currentTrack?.id == song.id &&
+                    player.currentPlaybackInstanceId == playbackInstanceId &&
+                    player.isPlaying.value
+                ) {
+                    if (automaticCacheDownloads[targetSong.id]?.isActive != true) {
+                        automaticCacheDownloads[targetSong.id] =
+                            scope.launch {
+                                try {
+                                    SongCacheManager.cacheSong(targetSong, resource) {
+                                        while (
+                                            shouldDeferSabrCache(
+                                                songId = targetSong.id,
+                                                current = player.currentPlaybackResource.value,
+                                                currentInstanceId = player.currentPlaybackInstanceId,
+                                                completedInstanceId = completedCachePlaybackInstanceId,
+                                                preloaded = player.hasSabrPreload(targetSong.id),
+                                            )
+                                        ) {
+                                            if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
+                                            delay(250.milliseconds)
+                                        }
+                                        if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
+                                    }
+                                } finally {
+                                    automaticCacheDownloads.remove(targetSong.id)
+                                }
+                            }
                     }
                 }
             }

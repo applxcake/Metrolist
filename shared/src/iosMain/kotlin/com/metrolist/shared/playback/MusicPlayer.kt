@@ -149,6 +149,8 @@ class MusicPlayer internal constructor(
     private var crossfadePlaybackReporter: YouTubePlaybackReporter? = null
     private val crossfadeReportingActiveFlow = MutableStateFlow(false)
     internal val isCrossfadeReportingActive: StateFlow<Boolean> = crossfadeReportingActiveFlow.asStateFlow()
+    private val crossfadeCacheInstanceFlow = MutableStateFlow<Pair<Long, SongItem>?>(null)
+    internal val crossfadeCacheInstance: StateFlow<Pair<Long, SongItem>?> = crossfadeCacheInstanceFlow.asStateFlow()
     private val crossfadeReportingEvents = MutableSharedFlow<IosPlaybackOverlapEvent>(extraBufferCapacity = 8)
     internal val playbackOverlapEvents: SharedFlow<IosPlaybackOverlapEvent> = crossfadeReportingEvents.asSharedFlow()
     private var silenceAnalysisJob: Job? = null
@@ -862,6 +864,7 @@ class MusicPlayer internal constructor(
         val incoming = ++nextPlaybackInstanceId to prepared.song
         crossfadeOutgoingInstance = outgoing
         crossfadeIncomingInstance = incoming
+        crossfadeCacheInstanceFlow.value = outgoing
         crossfadePlaybackReporter = YouTubePlaybackReporter(scope, GlobalYouTubeRepository.instance)
         playbackInstanceId = incoming.first
         crossfadeReportingActiveFlow.value = true
@@ -885,6 +888,7 @@ class MusicPlayer internal constructor(
         crossfadeReportingEvents.tryEmit(IosPlaybackOverlapEvent.Cancelled(outgoing, incoming, resumed))
         playbackInstanceFlow.value = resumed
         crossfadeReportingActiveFlow.value = false
+        crossfadeCacheInstanceFlow.value = null
     }
 
     private fun cancelActiveCrossfade() {
@@ -1058,6 +1062,7 @@ class MusicPlayer internal constructor(
             crossfadeReportingEvents.tryEmit(IosPlaybackOverlapEvent.Finished(outgoingInstance ?: incomingInstance, incomingInstance))
             playbackInstanceFlow.value = incomingInstance.first to transitionedSong
             crossfadeReportingActiveFlow.value = false
+            crossfadeCacheInstanceFlow.value = null
         } else {
             playbackInstanceId = ++nextPlaybackInstanceId
             playbackInstanceFlow.value = playbackInstanceId to transitionedSong

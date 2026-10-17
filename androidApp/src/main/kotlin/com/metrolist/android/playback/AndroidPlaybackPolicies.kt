@@ -85,6 +85,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
+import com.metrolist.shared.playback.hasReachedPlaybackCacheThreshold
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.scrobble.ScrobbleManager
@@ -163,6 +164,18 @@ internal suspend fun releaseIdleTokenProvider(
         withContext(NonCancellable) { tokenProvider.close() }
     }
 }
+
+internal fun automaticCacheTracks(
+    song: SongItem?,
+    resource: PlaybackResource?,
+    positionMs: Long,
+    durationMs: Long,
+    isPlaying: Boolean,
+): List<SongItem> =
+    listOfNotNull(song)
+        .takeIf {
+            song?.id == resource?.videoId && isPlaying && hasReachedPlaybackCacheThreshold(positionMs, durationMs)
+        }.orEmpty()
 
 internal fun upcomingPreCacheTracks(
     queue: List<SongItem>,

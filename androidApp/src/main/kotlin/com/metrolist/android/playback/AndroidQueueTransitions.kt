@@ -11,6 +11,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.PlaybackCrossfadeController
 import com.metrolist.shared.playback.SleepTimerController
+import com.metrolist.shared.playback.hasReachedPlaybackCacheThreshold
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.playback.playbackCrossfadeProgress
@@ -69,8 +70,8 @@ internal class AndroidQueueTransitions(
     private val crossfadeController = PlaybackCrossfadeController<SongItem>()
     val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeController.state
     private val queuePreCacheScheduler = QueuePreCacheScheduler(scope)
-    private var queueCacheTargets: Pair<Long, List<String>>? = null
     private val deferredSabrCacheSongs = linkedMapOf<String, SongItem>()
+    private val pendingAutomaticCacheSongs = linkedMapOf<String, SongItem>()
 
     fun observe(sleepTimer: SleepTimerController) {
         scope.launch {
@@ -169,6 +170,12 @@ internal class AndroidQueueTransitions(
         }
 
         scope.launch {
+            combine(player.currentPosition, player.duration, player.isPlaying) { position, duration, playing ->
+                playing && hasReachedPlaybackCacheThreshold(position, duration)
+            }.distinctUntilChanged().collect { scheduleQueuePreCache(queue.queueSessionId) }
+        }
+
+        scope.launch {
             snapshotFlow { Settings.shared.videoViewerVisible }
                 .distinctUntilChanged()
                 .collect { cancelNextTrackPreload() }
@@ -180,6 +187,7 @@ internal class AndroidQueueTransitions(
                 .collect { (autoLoad, cacheSize) ->
                     if (!autoLoad || cacheSize == 0) {
                         deferredSabrCacheSongs.clear()
+                        pendingAutomaticCacheSongs.clear()
                         cancelSongCache()
                     } else {
                         scheduleQueuePreCache(queue.queueSessionId)
@@ -421,7 +429,6 @@ internal class AndroidQueueTransitions(
 
     fun cancelSongCache() {
         queuePreCacheScheduler.cancel()
-        queueCacheTargets = null
     }
 
     private fun activeSabrCacheIds(): Set<String> =
@@ -440,6 +447,16 @@ internal class AndroidQueueTransitions(
             return
         }
         val currentResource = player.currentPlaybackResource.value
+        val currentSong = player.currentSong.value
+        val automatic =
+            automaticCacheTracks(
+                currentSong,
+                currentResource,
+                player.currentPosition.value,
+                player.duration.value,
+                player.isPlaying.value,
+            )
+        automatic.forEach { pendingAutomaticCacheSongs[it.id] = it }
         val upcoming =
             upcomingPreCacheTracks(
                 player.songQueue.value,
@@ -449,22 +466,25 @@ internal class AndroidQueueTransitions(
                 .orEmpty()
         val targets =
             if (queue.repeatMode.value == Player.REPEAT_MODE_ONE) {
-                upcoming
+                (pendingAutomaticCacheSongs.values + upcoming).distinctBy { it.id }
             } else {
-                (deferredSabrCacheSongs.values + upcoming).distinctBy { it.id }
+                (deferredSabrCacheSongs.values + pendingAutomaticCacheSongs.values + upcoming).distinctBy { it.id }
             }
         if (targets.isEmpty()) {
             cancelSongCache()
             return
         }
-        val key = sessionId to targets.map { it.id }
-        queueCacheTargets = key
         queuePreCacheScheduler.schedule {
             cacheQueueSequentially(
                 targets = targets,
-                isCurrent = { sessionId == queue.queueSessionId && queueCacheTargets == key },
+                isCurrent = { sessionId == queue.queueSessionId },
                 isCached = { id ->
-                    audioCacheManager.isCached(id).also { cached -> if (cached) deferredSabrCacheSongs.remove(id) }
+                    audioCacheManager.isCached(id).also { cached ->
+                        if (cached) {
+                            deferredSabrCacheSongs.remove(id)
+                            pendingAutomaticCacheSongs.remove(id)
+                        }
+                    }
                 },
                 cache = { song ->
                     if (!song.isLocal) {
@@ -478,7 +498,12 @@ internal class AndroidQueueTransitions(
                                     ?: fetchPlaybackResource(song, false)
                             },
                             store = { resource ->
-                                audioCacheManager.cacheSong(song, resource)
+                                audioCacheManager.cacheSong(
+                                    song = song,
+                                    resource = resource,
+                                    playbackInstanceId = player.currentPlaybackInstanceId,
+                                    isCurrentSong = song.id == player.currentSong.value?.id,
+                                )
                                 audioCacheManager.isCached(resource.musicVideoId ?: song.id)
                             },
                         )

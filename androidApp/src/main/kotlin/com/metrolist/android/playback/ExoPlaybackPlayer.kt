@@ -1308,22 +1308,32 @@ class ExoPlaybackPlayer(
     }
 
     private fun applyPlaybackGains() {
-        normalizationProcessors[exo]?.resource = currentResource
-        nextPlayer?.let { normalizationProcessors[it]?.resource = nextResource }
+        normalizationProcessors[exo]?.let {
+            it.resource = currentResource
+            it.transitionGain = transitionGain
+        }
+        nextPlayer?.let { player ->
+            normalizationProcessors[player]?.let {
+                it.resource = nextResource
+                it.transitionGain = nextTransitionGain
+            }
+        }
         exo.volume =
             playbackOutputGain(
                 effectivePlaybackVolume(_volume.value, audioOutputEnabled),
                 sleepTimerGain,
-                transitionGain,
+                if (normalizationProcessors[exo]?.processesPcm16 == true) 1f else transitionGain,
                 currentResource.normalizationGain().coerceAtMost(1f),
             )
-        nextPlayer?.volume =
-            playbackOutputGain(
-                effectivePlaybackVolume(_volume.value, audioOutputEnabled),
-                sleepTimerGain,
-                nextTransitionGain,
-                nextResource.normalizationGain().coerceAtMost(1f),
-            )
+        nextPlayer?.let { player ->
+            player.volume =
+                playbackOutputGain(
+                    effectivePlaybackVolume(_volume.value, audioOutputEnabled),
+                    sleepTimerGain,
+                    if (normalizationProcessors[player]?.processesPcm16 == true) 1f else nextTransitionGain,
+                    nextResource.normalizationGain().coerceAtMost(1f),
+                )
+        }
     }
 
     private fun PlaybackResource?.normalizationGain(): Float =

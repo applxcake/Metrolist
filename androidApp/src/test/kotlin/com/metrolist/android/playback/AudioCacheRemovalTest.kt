@@ -6,7 +6,9 @@ import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -63,6 +65,62 @@ class AudioCacheRemovalTest {
                 empty.delete()
             }
         }
+
+    @Test
+    fun explicitlyRemovedCacheSongIsNotAddedAgainByAutomaticCaching() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.autoLoadMore = true
+            Settings.shared.maxSongCacheSize = 1
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val audioFile = File(context.cacheDir, "cached-song.opus").apply { writeBytes(ByteArray(5_000)) }
+            try {
+                database.dao().upsert(SongEntity("song", "Song", isCached = true))
+                database.dao().upsert(
+                    CachedAudioEntity(
+                        "song",
+                        "Song",
+                        "Artist",
+                        filePath = audioFile.path,
+                        fileSize = audioFile.length(),
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "INTERNAL",
+                        kind = KIND_CACHE,
+                    ),
+                )
+                val manager = AudioCacheManager(context, database)
+
+                assertTrue(manager.removeCache("song", playbackInstanceId = 10L))
+                manager.cacheSong(
+                    SongItem("song", "Song", null, emptyList(), null),
+                    PlaybackResource(
+                        videoId = "song",
+                        url = "https://audio.example/song",
+                        headers = emptyMap(),
+                        loudnessDb = null,
+                        expiresAt = null,
+                    ),
+                    playbackInstanceId = 10L,
+                    isCurrentSong = true,
+                )
+
+                assertNull(database.dao().cachedAudio("song"))
+                assertFalse(audioFile.exists())
+            } finally {
+                database.close()
+                audioFile.delete()
+            }
+        }
+
+    @Test
+    fun manualCacheRemovalAppliesUntilTheSongStartsInANewPlaybackInstance() {
+        assertTrue(shouldSkipManuallyRemovedCache(true, 10L, 10L, isCurrentSong = true))
+        assertTrue(shouldSkipManuallyRemovedCache(true, 10L, 11L, isCurrentSong = false))
+        assertFalse(shouldSkipManuallyRemovedCache(true, 10L, 11L, isCurrentSong = true))
+        assertFalse(shouldSkipManuallyRemovedCache(false, null, 10L, isCurrentSong = false))
+    }
 
     @Test
     fun customFolderIdentityIncludesProviderAndTreeInsteadOfOnlyStorageKind() {

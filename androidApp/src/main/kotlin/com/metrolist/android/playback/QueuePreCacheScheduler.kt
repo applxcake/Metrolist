@@ -14,7 +14,7 @@ internal class QueuePreCacheScheduler(
 
     fun schedule(cache: suspend () -> Unit) {
         cacheRequest = cache
-        if (preparations == 0) startCache()
+        if (preparations == 0 && cacheJob?.isActive != true) startCache()
     }
 
     suspend fun <T> prepare(preparation: suspend () -> T): T {
@@ -36,12 +36,17 @@ internal class QueuePreCacheScheduler(
 
     private fun startCache() {
         val request = cacheRequest ?: return
-        val previousJob = cacheJob
-        previousJob?.cancel()
         cacheJob =
             scope.launch {
-                previousJob?.join()
-                request()
+                try {
+                    request()
+                } finally {
+                    cacheJob = null
+                    if (preparations == 0) {
+                        if (cacheRequest === request) cacheRequest = null
+                        startCache()
+                    }
+                }
             }
     }
 }

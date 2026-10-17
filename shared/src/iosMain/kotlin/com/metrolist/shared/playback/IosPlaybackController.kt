@@ -391,22 +391,38 @@ internal class IosPlaybackController(
             var cachedInstanceId = 0L
             combine(
                 player.playbackInstance,
-                player.currentPosition,
+                player.crossfadeCacheInstance,
+                combine(player.currentPosition, player.duration) { position, duration -> position to duration },
                 player.currentPlaybackResource,
-                player.isPlaying,
-                player.isCrossfadeReportingActive,
-            ) { instance, position, resource, playing, overlapping ->
-                if (overlapping) null else instance?.let { PlaybackCacheCandidate(it.first, it.second, position, resource, playing) }
+                combine(player.isPlaying, player.isCrossfadeReportingActive) { playing, overlapping -> playing to overlapping },
+            ) { instance, outgoingInstance, playbackPosition, resource, playbackStatus ->
+                val (playing, overlapping) = playbackStatus
+                selectPlaybackCacheInstance(instance, outgoingInstance, overlapping)?.let {
+                    PlaybackCacheCandidate(
+                        it.first,
+                        it.second,
+                        playbackPosition.first,
+                        playbackPosition.second,
+                        resource,
+                        playing,
+                    )
+                }
             }.collect { candidate ->
                 val playback = candidate ?: return@collect
                 val cachedResource = playback.resource ?: return@collect
                 if (playback.playbackInstanceId == cachedInstanceId) return@collect
-                val active = player.playbackInstance.value ?: return@collect
+                val active =
+                    selectPlaybackCacheInstance(
+                        player.playbackInstance.value,
+                        player.crossfadeCacheInstance.value,
+                        player.isCrossfadeReportingActive.value,
+                    ) ?: return@collect
                 val current =
                     PlaybackCacheCandidate(
                         active.first,
                         active.second,
                         player.currentPosition.value,
+                        player.duration.value,
                         player.currentPlaybackResource.value,
                         player.isPlaying.value,
                     )
