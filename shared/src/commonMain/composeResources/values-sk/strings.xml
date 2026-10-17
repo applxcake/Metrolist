@@ -793,4 +793,18 @@
     <string name="upload_empty_file">Vybraný súbor je prázdny alebo jeho veľkosť nie je dostupná.</string>
     <string name="upload_too_large">Súbory nahrávané do YouTube Music musia byť menšie ako 300 MB.</string>
     <string name="upload_http_error">Nahrávanie zlyhalo (%1$d).</string>
+    <string name="downloads_empty">Neprebiehajú žiadne sťahovania</string>
+    <string name="downloads_empty_hint">Skladby, ktoré si uložíte na počúvanie offline, sa tu zobrazia počas sťahovania.</string>
+    <string name="edit_playlist_cover">Upraviť obal playlist skladieb</string>
+    <string name="edit_playlist_cover_note_wait">Po výbere obrázka chvíľu počkajte, kým sa v playliste skladieb zobrazí nový obal</string>
+    <string name="choose_from_library">Vybrať z playlistu</string>
+    <string name="playlist_cover_updated">Obal playlistu aktualizovaný</string>
+    <string name="remove_custom_image">Odstrániť vlastný obrázok</string>
+    <string name="playlist_cover_removed">Vlastný obal odstránený</string>
+    <string name="playlist_cover_update_failed">Nepodarilo sa aktualizovať obal playlistu</string>
+    <string name="listen_together_host_card_desc">Spusti reláciu a zdieľaj kód. Priatelia budú naživo počuť to, čo prehrávaš.</string>
+    <string name="listen_together_description">Počúvajte hudbu so svojimi priateľmi v reálnom čase. Vytvorte miestnosť a staňte sa jej hostiteľom, alebo sa pripojte k existujúcej miestnosti pomocou kódu</string>
+    <string name="foreign_import_failed">Import zlyhal: %1$s</string>
+    <string name="foreign_import_unsupported">Tento súbor nie je zálohou z podporovanej hudobnej aplikácie</string>
+    <string name="foreign_import_title">Import z inej aplikácie</string>
 </resources>
