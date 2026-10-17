@@ -42,8 +42,6 @@ object MetrolistPlatform {
             )
         }
 
-        DiscordRpcManager.init(GlobalYouTube.client)
-
         LastFM.initialize(
             apiKey = BuildConfig.LASTFM_API_KEY,
             secret = BuildConfig.LASTFM_SECRET,

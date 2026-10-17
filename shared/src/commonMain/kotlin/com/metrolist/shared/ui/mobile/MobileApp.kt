@@ -112,6 +112,7 @@ import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.downloaded
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.export_logs
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
@@ -206,6 +207,7 @@ import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.screens.searchScreenText
 import com.metrolist.shared.ui.settings.DevtoolsEnabledSwitch
+import com.metrolist.shared.ui.settings.IntegrationPlaybackState
 import com.metrolist.shared.ui.settings.IosPlayerVisibilityEffect
 import com.metrolist.shared.ui.settings.PlaybackEventLogSection
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -218,6 +220,7 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
 import com.metrolist.shared.ui.settings.applyIosAppLanguage
+import com.metrolist.shared.ui.settings.rememberIosAppIconActions
 import com.metrolist.shared.ui.settings.rememberIosFontActions
 import com.metrolist.shared.ui.settings.rememberIosLogExportAction
 import com.metrolist.shared.ui.theme.MdSpacing
@@ -1124,6 +1127,7 @@ fun MobileApp(
                             }
 
                             MobileRoute.Integrations -> {
+                                val integrationPlayback by playbackController.state.collectAsState()
                                 SharedIntegrationsScreen(
                                     host =
                                         SharedIntegrationsHost(
@@ -1131,6 +1135,16 @@ fun MobileApp(
                                             onClose = ::back,
                                             bottomContentPadding = padding.calculateBottomPadding(),
                                             discordLoginInProgress = account.loginInProgress,
+                                            playback =
+                                                integrationPlayback.currentSong?.let { song ->
+                                                    IntegrationPlaybackState(
+                                                        song = song,
+                                                        positionMs = integrationPlayback.positionMs,
+                                                        durationMs = integrationPlayback.durationMs,
+                                                        isPlaying = integrationPlayback.isPlaying,
+                                                    )
+                                                },
+                                            onMessage = onSwipeFeedback,
                                             onOpenListenTogether = { open(MobileRoute.ListenTogether()) },
                                             onStartDiscordLogin = { session ->
                                                 account.startDiscordLogin(session)
@@ -1143,6 +1157,8 @@ fun MobileApp(
                             }
 
                             is MobileRoute.Settings -> {
+                                val iconError = stringResource(Res.string.error_unknown)
+                                val appIcons = rememberIosAppIconActions { onSwipeFeedback(iconError) }
                                 val systemDefaultLabel = stringResource(Res.string.app_language_system)
                                 val deviceLanguageLabel = stringResource(Res.string.device_language)
                                 val languageChoices =
@@ -1266,6 +1282,7 @@ fun MobileApp(
                                         onOpenPage = { page -> if (page == SettingsPageId.ABOUT) open(MobileRoute.About) },
                                         hostChoices =
                                             mapOf(
+                                                SettingsHostChoice.APP_ICON to appIcons.choices,
                                                 SettingsHostChoice.CONTENT_LANGUAGE to languageChoices,
                                                 SettingsHostChoice.CONTENT_COUNTRY to countryChoices,
                                                 SettingsHostChoice.APP_LANGUAGE to
@@ -1280,6 +1297,10 @@ fun MobileApp(
                                             ),
                                         onHostChoiceSelected = { choice, selected ->
                                             when (choice) {
+                                                SettingsHostChoice.APP_ICON -> {
+                                                    appIcons.select(selected)
+                                                }
+
                                                 SettingsHostChoice.CONTENT_LANGUAGE -> {
                                                     Settings.shared.contentLanguage = selected
                                                 }

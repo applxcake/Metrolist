@@ -56,6 +56,42 @@ class MobileWorkflowsTest {
         }
 
     @Test
+    fun discordOAuthCallbackExchangesOnceAndRejectsForeignRedirects() =
+        runTest {
+            val session =
+                DiscordAuthSession("https://discord.com/oauth2/authorize", "metrolist-auth://discord/callback", "verifier", "state")
+            val exchanged = mutableListOf<Pair<String, DiscordAuthSession>>()
+            val connected = mutableListOf<String>()
+            val errors = mutableListOf<String>()
+            val login =
+                MobileAccountWorkflow(
+                    exchange = { code, pending ->
+                        exchanged += code to pending
+                        DiscordAuthResult("access", "refresh", 3600, "")
+                    },
+                    connect = { connected += it.accessToken },
+                    error = { errors += it },
+                )
+            login.startDiscordLogin(session)
+            assertFalse(login.handleDiscordCallback("metrolist-auth://discord/callback/other?code=wrong&state=state"))
+            assertTrue(login.loginInProgress)
+            val callback = "metrolist-auth://discord/callback?code=authorization%20code&state=state"
+            assertTrue(login.handleDiscordCallback(callback))
+            assertEquals(listOf("authorization code" to session), exchanged)
+            assertEquals(listOf("access"), connected)
+            assertFalse(login.handleDiscordCallback(callback))
+            assertNull(login.pendingSession)
+            assertFalse(login.loginInProgress)
+            assertTrue(errors.isEmpty())
+
+            login.startDiscordLogin(session)
+            assertTrue(login.handleDiscordCallback("metrolist-auth://discord/callback?error=access_denied&state=state"))
+            assertEquals(listOf("discord_error_denied"), errors)
+            assertFalse(login.loginInProgress)
+            assertEquals(1, exchanged.size)
+        }
+
+    @Test
     fun cancelledVideoLookupCannotOpenPlayerOrShowFailure() =
         runTest {
             val result = CompletableDeferred<Boolean>()

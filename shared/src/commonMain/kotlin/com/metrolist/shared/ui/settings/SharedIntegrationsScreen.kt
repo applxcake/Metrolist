@@ -60,6 +60,7 @@ import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordErrorInfo
+import com.metrolist.shared.discord.DiscordPlaybackUpdate
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordUser
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
@@ -628,23 +629,49 @@ private fun buildIntegrationsRegistry(
     return builder.build()
 }
 
-private fun buildDiscordActivity(
+internal fun buildMobileDiscordPlaybackUpdate(
+    playback: IntegrationPlaybackState?,
+    foreground: Boolean,
+    settings: Settings,
+    unknownArtist: String,
+    unknownAlbum: String,
+    button1Default: String,
+    button2Default: String,
+    now: Long = MetrolistClock.nowMs(),
+): DiscordPlaybackUpdate =
+    DiscordPlaybackUpdate(
+        keepConnected = foreground || (settings.enableDiscordIntegration && playback?.isPlaying == true),
+        songId = playback?.song?.id,
+        activity =
+            if (settings.enableDiscordIntegration && playback?.isPlaying == true) {
+                buildDiscordActivity(playback, settings, unknownArtist, unknownAlbum, button1Default, button2Default, now)
+            } else {
+                null
+            },
+    )
+
+internal fun buildDiscordActivity(
     playback: IntegrationPlaybackState,
     settings: Settings,
     unknownArtist: String = "",
     unknownAlbum: String = "",
     button1Default: String,
     button2Default: String,
+    now: Long = MetrolistClock.nowMs(),
 ): DiscordActivity {
     val song = playback.song
     val artist = song.artists.joinToString { it.name }.ifBlank { unknownArtist }
     val duration = playback.durationMs.takeIf { it > 0 } ?: song.duration?.times(1000L).orEmptyDuration()
-    val now = MetrolistClock.nowMs()
     return DiscordActivityBuilder.build(
         song = song,
         artistName = artist,
         albumName = song.album?.name,
-        artistThumbnail = playback.artistArtworkUrl ?: song.artists.firstOrNull()?.thumbnail,
+        artistThumbnail =
+            if (settings.discordRpcShowArtistIcon) {
+                playback.artistArtworkUrl ?: song.artists.firstOrNull()?.thumbnail
+            } else {
+                null
+            },
         songTitle = song.title,
         startTimestamp = if (playback.isPlaying) now - playback.positionMs else 0,
         endTimestamp = if (playback.isPlaying && duration > 0) now + (duration - playback.positionMs).coerceAtLeast(0) else null,
@@ -661,6 +688,7 @@ private fun buildDiscordActivity(
         btn2Url = settings.discordButton2Url,
         basicBtn1Label = button1Default,
         basicBtn2Label = button2Default,
+        unknownAlbum = unknownAlbum,
     )
 }
 

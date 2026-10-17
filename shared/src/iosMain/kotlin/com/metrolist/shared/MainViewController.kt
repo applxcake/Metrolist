@@ -34,6 +34,7 @@ import coil3.SingletonImageLoader
 import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.IosBackupRestoreManager
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.discord.IosDiscordPresenceEffect
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.import_playlist
@@ -156,6 +157,7 @@ fun MetrolistIOSApp() {
                 audioStorage = downloadManager,
             )
         }
+    IosDiscordPresenceEffect(playbackController.state)
     val listenTogetherClient = remember(appScope) { createHttpClient() }
     val listenTogetherMessages by rememberUpdatedState(listenTogetherPresentationMessages())
     val listenTogetherManager =

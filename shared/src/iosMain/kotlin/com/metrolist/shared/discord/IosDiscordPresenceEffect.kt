@@ -1,0 +1,101 @@
+package com.metrolist.shared.discord
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.discord_button1_text_default
+import com.metrolist.shared.generated.resources.discord_button2_text_default
+import com.metrolist.shared.generated.resources.discord_unknown_album
+import com.metrolist.shared.generated.resources.unknown_artist
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.ui.playback.PlaybackUiState
+import com.metrolist.shared.ui.settings.IntegrationPlaybackState
+import com.metrolist.shared.ui.settings.IosAppearanceProvider
+import com.metrolist.shared.ui.settings.buildMobileDiscordPlaybackUpdate
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import org.jetbrains.compose.resources.stringResource
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationState
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@Composable
+internal fun IosDiscordPresenceEffect(playback: StateFlow<PlaybackUiState>) {
+    IosAppearanceProvider {
+        val latestPlayback = rememberUpdatedState(playback)
+        val unknownArtist = rememberUpdatedState(stringResource(Res.string.unknown_artist))
+        val unknownAlbum = rememberUpdatedState(stringResource(Res.string.discord_unknown_album))
+        val button1 = rememberUpdatedState(stringResource(Res.string.discord_button1_text_default))
+        val button2 = rememberUpdatedState(stringResource(Res.string.discord_button2_text_default))
+        var foreground by remember {
+            mutableStateOf(UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateBackground)
+        }
+        DisposableEffect(Unit) {
+            val center = NSNotificationCenter.defaultCenter
+            val background =
+                center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) {
+                    foreground = false
+                }
+            val active =
+                center.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) {
+                    foreground = true
+                }
+            onDispose {
+                center.removeObserver(background)
+                center.removeObserver(active)
+            }
+        }
+        LaunchedEffect(Unit) {
+            maintainDiscordPlaybackSession(
+                // Collect native playback directly: Compose frames stop while background audio continues.
+                updates =
+                    snapshotFlow { latestPlayback.value }.flatMapLatest { it }.flatMapLatest { state ->
+                        snapshotFlow {
+                            val settings = Settings.shared
+                            val song = state.currentSong
+                            buildMobileDiscordPlaybackUpdate(
+                                playback =
+                                    song?.let {
+                                        IntegrationPlaybackState(
+                                            song = it,
+                                            positionMs = state.positionMs,
+                                            durationMs = state.durationMs,
+                                            isPlaying = state.isPlaying,
+                                        )
+                                    },
+                                foreground = foreground,
+                                settings = settings,
+                                unknownArtist = unknownArtist.value,
+                                unknownAlbum = unknownAlbum.value,
+                                button1Default = button1.value,
+                                button2Default = button2.value,
+                            )
+                        }
+                    },
+                connect = { DiscordRpcManager.init(GlobalYouTube.client) },
+                disconnect = { DiscordRpcManager.destroy() },
+                publish = { update ->
+                    val activity = update.activity
+                    if (activity == null) {
+                        DiscordRpcManager.clear()
+                    } else {
+                        DiscordRpcManager.setActivity(activity, update.songId)
+                    }
+                },
+            )
+        }
+    }
+}
