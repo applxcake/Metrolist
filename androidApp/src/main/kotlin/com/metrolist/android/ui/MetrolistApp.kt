@@ -682,6 +682,15 @@ fun MetrolistApp(
             }
         }
 
+        // Re-tapping a nav tab jumps the list to the top without any nested scroll, so the collapsed
+        // top bar would stay hidden; bring it back along with the jump.
+        LaunchedEffect(scrollToTopSequence) {
+            if (scrollToTopSequence > 0L) {
+                topAppBarScrollBehavior.state.contentOffset = 0f
+                topAppBarScrollBehavior.state.resetHeightOffset()
+            }
+        }
+
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val density = LocalDensity.current
         var navigationBarContentInset by remember { mutableStateOf(0.dp) }
