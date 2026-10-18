@@ -2220,4 +2220,10 @@
     <string name="upload_empty_file">Vybraný soubor je prázdný nebo jeho velikost není dostupná.</string>
     <string name="upload_too_large">Soubory nahrávané do YouTube Music musí být menší než 300 MB.</string>
     <string name="upload_http_error">Nahrávání selhalo (%1$d).</string>
+    <string name="downloads_empty">Právě neprobíhá žádné stahování</string>
+    <string name="edit_playlist_cover">Upravit obal playlistu</string>
+    <string name="choose_from_library">Vybrat z knihovny</string>
+    <string name="remove_custom_image">Odstranit vlastní obrázek</string>
+    <string name="playlist_cover_updated">Obal playlistu byl aktualizován</string>
+    <string name="playlist_cover_removed">Vlastní obal byl odstraněn</string>
 </resources>
