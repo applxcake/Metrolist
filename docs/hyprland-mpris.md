@@ -1,4 +1,7 @@
-# Issue #345: hidden-workspace MPRIS latency
+# Hyprland: hidden-workspace MPRIS latency
+
+Tracked in issue #345. On Hyprland, MPRIS commands to a window on another
+workspace took over a second, because Skia presentation blocked the EDT.
 
 ## Status
 
@@ -22,7 +25,7 @@ before a probe. The native acceptance checks below remain required.
 
 ## Evidence
 
-The coordinator's isolated guest-profile probe used Hyprland 0.56.2, Java 25 and
+An isolated guest-profile probe used Hyprland 0.56.2, Java 25 and
 packaged Skiko **0.144.6**. Three play/pause pairs per phase measured:
 
 | Measurement | Visible | Off-workspace |
@@ -33,7 +36,7 @@ Command return time across both phases was 3.8–12.3 ms. Returning from D-Bus o
 acknowledges dispatch, not execution or an audio transition. The accompanying
 thread dump places `AWT-EventQueue-0` inside native
 `LinuxOpenGLRedrawerKt.swapBuffers`, called by the frame dispatcher at line 155.
-The coordinator also verified that `Dispatchers.Main` is the Swing dispatcher.
+It was also verified that `Dispatchers.Main` is the Swing dispatcher.
 These are supplied native observations, not results of the headless checks below.
 
 ## Original execution path
@@ -102,7 +105,7 @@ presentation latency.
 
 ## Native acceptance check
 
-The coordinator should repackage any future candidate and repeat the same
+Repackage any future candidate and repeat the same
 visible/off-workspace probe on the same host and isolated guest profile:
 
 1. Record the actual packaged Skiko/JDK versions and renderer configuration.

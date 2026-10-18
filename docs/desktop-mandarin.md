@@ -46,6 +46,19 @@ and one bit per character indicating whether a syllable index overrides the
 character's default. This preserves the entire dictionary without bundling
 alternate readings, a tokenizer library, or the unused word-frequency database.
 
-The core test corpus was captured and passed against the old dependency before
-replacement. It includes polyphonic words, traditional text, mixed scripts,
-astral text, whitespace, punctuation, and empty input.
+## Verification
+
+`MandarinRomanizerTest` holds a 37-input core corpus captured against pinyin
+0.4.0 before replacement: polyphonic phrases, traditional text, tone marks,
+mixed scripts, surrogate pairs, whitespace, punctuation and empty input. When
+the table was introduced, a differential run of 191,510 cases matched the old
+library exactly. It covered every BMP singleton, every old phrase alone and with
+boundary context, and 40,000 phrase concatenations and truncations. The run was
+repeated against the shrunk distribution. Treat any output change as a behavior
+change.
+
+The generator checks both pinned downloads, is reproducible (same SHA-256 on
+repeated runs), and asserts the output stays under 300,000 bytes.
+`:desktopApp:verifyReleaseDistributableJars` requires `romanization/mandarin.bin`
+and rejects the old pinyin, nlp-common and heaven JARs. Removing them saved about
+2.67 MB of release JARs, while the shared desktop JAR grew by 259,135 bytes.

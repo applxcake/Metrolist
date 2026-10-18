@@ -294,6 +294,7 @@ Metrolist is powered by these incredible open-source projects and libraries.
 
 <div align="center">
 <h1>Contributors</h1>
+<p>Want to contribute? Start with the <a href="docs/README.md">developer docs</a>.</p>
 <a href="https://github.com/MetrolistGroup/Metrolist/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=MetrolistGroup/Metrolist" alt="Contributors" />
 </a>

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET_DEFAULT = ROOT / "shared/src/commonMain/composeResources/values/strings.xml"
 TARGET_RESOURCES = TARGET_DEFAULT.parent.parent
 KMP_ONLY_BASE_STRINGS = ROOT / "scripts/kmp_only_base_strings.xml"
-ATTRIBUTION = ROOT / "TRANSLATION_ATTRIBUTION.md"
+ATTRIBUTION = ROOT / "docs/translation-attribution.md"
 GENERATED_MARKER = "Imported from the official Metrolist Android translations."
 KMP_TRANSLATIONS = json.loads((ROOT / "scripts/kmp_translations.json").read_text(encoding="utf-8"))
 
@@ -321,7 +321,7 @@ def render_locale(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         f"<!-- {GENERATED_MARKER} -->\n"
         f"<!-- Source revision: {revision} -->\n"
-        "<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->\n"
+        "<!-- See docs/translation-attribution.md for credits and licensing. -->\n"
     )
     return header + body + "\n", imported_count, len(output_root)
 

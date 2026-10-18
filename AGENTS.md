@@ -13,6 +13,8 @@ InnerTubeX is maintained in a separate GitHub repository and consumed as an exte
 
 Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 
+Non-obvious repository behavior, CI checks, release rules and subsystem notes are in [`docs/`](docs/README.md). Read the relevant page before changing build, packaging, CI, strings or Listen Together code, and update it when you change that behavior.
+
 ## AI constraints
 
 - Do **not** commit, push, merge, or rewrite git history unless a human explicitly asks
@@ -38,7 +40,7 @@ Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 - **No foreign strings in resource files.** Each `values-XX/strings.xml` must contain only text in language XX. The base `values/strings.xml` must contain only English. Never mix languages across resource files (e.g. no Italian in `values/strings.xml`, no English in `values-it/strings.xml`).
 - **Desktop homepage sections:** Do not show library or locally-sourced sections on the desktop home page. Personalized API recommendation sections and Speed Dial are allowed, but filter out all `FEmusic_library*` browse IDs and library/local-only sections.
 - **Content language must respect user settings.** When `contentLanguage` or `contentCountry` is set to `SYSTEM`, use the JVM system locale. When set to a specific code, use that code. Never silently fall back to English.
-- **Shared strings:** Android and desktop string resources live only in `shared/src/commonMain/composeResources/values*/strings.xml`. Desktop uses `com.metrolist.shared.generated.resources.Res`; Android consumes the same directory through its resource set.
+- **Shared strings:** Android and desktop string resources live only in `shared/src/commonMain/composeResources/values*/strings.xml`. Desktop uses `com.metrolist.shared.generated.resources.Res`; Android gets a generated subset containing only the keys it references (see `docs/strings.md`).
 
 ## Build & test
 
@@ -46,15 +48,9 @@ Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 ./gradlew :androidApp:assembleDebug   # Android APK -> androidApp/build/outputs/apk/debug/
 ./gradlew :desktopApp:build           # Desktop
 ./gradlew :desktopApp:run             # Run desktop app
-
-### Windows Login Helper
-On Windows, the login uses an external C# helper to reliably extract cookies.
-1. Install .NET 8.0 SDK.
-2. Run `metro-wv2-helper/build_helper.bat`.
-3. The resulting `.exe` will be copied to the `external/` folder automatically.
 ```
 
-Optional live InnerTube client tests/benchmarks live in `shared/src/desktopTest/kotlin/com/metrolist/shared/youtube/innertube/`; they require a local `INNERTUBE_TOKEN_BASE64` value and only run with `-DrunLiveInnerTubeClientTests=true` or `-DrunLiveInnerTubeClientBenchmarks=true`. The live client matrix uses normal/explicit/kids stream samples, prints progress, waits at least 10s between stream probes and 20s between client/type groups, and strict per-client failure is opt-in with `-DfailLiveInnerTubeClientFailures=true`.
+The full per-platform check list that CI runs is in `docs/checks.md`. Live InnerTube tests are opt-in and never run in CI; see `docs/innertube.md`.
 
 Fix compile errors before finishing. Ask a human for device/emulator testing help.
 
@@ -68,7 +64,7 @@ Tests must cover only core/backend logic. Do not add or maintain UI tests or tri
 
 **Preferences:** Define keys in `PreferenceKeys.kt`, access via `Settings.shared.<name>`.
 
-**ListenTogether / protobuf:** Proto files live in `metroproto/`, protobuf generation lives in `listenTogetherProto`, and shared protocol models plus the JVM codec live in `shared`. Keep them in sync when touching protocol code.
+**ListenTogether / protobuf:** Proto files live in `metroproto/`, protobuf generation lives in `listenTogetherProto`, and shared protocol models plus the JVM codec live in `shared`. iOS uses the hand-written `PortableMessageCodec`. Keep all of them in sync when touching protocol code (see `docs/listen-together.md`).
 
 **Strings:** Edit only `shared/src/commonMain/composeResources/values/strings.xml` for English strings. Android and desktop share this catalog; do not recreate platform-local string catalogs.
 

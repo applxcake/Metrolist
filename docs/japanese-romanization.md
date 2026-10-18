@@ -1,4 +1,4 @@
-# Offline Japanese romanization
+# Japanese romanization
 
 Android and desktop use Kuromoji 0.9.0 with its full IPADIC dictionary. When Japanese romanization is requested, the first attempt downloads the pinned Maven Central artifact over HTTPS. The application checks the archive SHA-256 before opening it, extracts only the eight required dictionary `.bin` resources, validates the complete set and installs it by atomic directory rename. Tokenizer classes are never loaded from the downloaded JAR.
 
@@ -18,7 +18,7 @@ The engine and dictionary provenance was checked against the published npm tarba
 
 ## Attribution
 
-Kuromoji is Copyright 2010-2015 Atilika Inc. and contributors, licensed under Apache License 2.0. Kuromoji.js is Copyright 2014 Takuya Asano and contributors, licensed under Apache License 2.0. The IPADIC data is `mecab-ipadic-2.7.0-20070801`; its notice and terms are in `kuromoji-NOTICE.md` from the Kuromoji.js package. The reduced JVM engine JAR retains `META-INF/LICENSE.md`, `META-INF/NOTICE.md`, and `META-INF/CONTRIBUTORS.md` from the original Kuromoji artifact.
+Kuromoji is Copyright 2010-2015 Atilika Inc. and contributors, licensed under Apache License 2.0. Kuromoji.js is Copyright 2014 Takuya Asano and contributors, licensed under Apache License 2.0. The IPADIC data is `mecab-ipadic-2.7.0-20070801`; its notice and terms are in `shared/src/iosMain/resources/kuromoji-NOTICE.md` from the Kuromoji.js package. The reduced JVM engine JAR retains `META-INF/LICENSE.md`, `META-INF/NOTICE.md`, and `META-INF/CONTRIBUTORS.md` from the original Kuromoji artifact.
 
 ## Verification
 

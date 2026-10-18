@@ -20,8 +20,5 @@ Each imported resource file carries a source revision and a link back to this no
 Do not remove those headers or this attribution when updating or redistributing the
 translations.
 
-KMP-specific translations are maintained in `scripts/kmp_translations.json` and merged by
-`python3 scripts/import_official_translations.py`; do not hand-edit the generated locale files.
-Its resource order defines each translation row. An explicit `null` row references the base
-catalog, keeping English text solely in `values/strings.xml`; missing locales are errors.
-These additional translations are project contributions, not part of the upstream import.
+KMP-specific translations are project contributions, not part of the upstream import. They are maintained in
+`scripts/kmp_translations.json` and merged by `scripts/import_official_translations.py`. See [strings.md](strings.md).
