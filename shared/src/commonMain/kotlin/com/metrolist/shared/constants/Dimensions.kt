@@ -45,13 +45,14 @@ val GridScreenPadding = 16.dp
 val GridCaptionSafeSpace = 8.dp
 
 /**
- * Height of the caption under a grid tile's artwork: the 4.dp gap, the title line, the subtitle line and
+ * Height of the caption under a grid tile's artwork: the 4.dp gap, the title line, two subtitle lines and
  * [GridCaptionSafeSpace]. Carousels and home grids use fixed row heights, so they must size rows with this.
  */
 @Composable
 fun gridCaptionHeight(largeText: Boolean): Dp =
     with(LocalDensity.current) {
-        val lines = if (largeText) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp)
+        // Title line plus two subtitle lines (artist, then plays or type).
+        val lines = if (largeText) 56.sp.toDp() else 44.sp.toDp()
         4.dp + lines + GridCaptionSafeSpace
     }
 

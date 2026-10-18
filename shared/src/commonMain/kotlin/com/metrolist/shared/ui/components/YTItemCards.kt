@@ -569,7 +569,7 @@ fun YTGridItem(
         if (subtitle.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.Start,
             ) {
                 ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
@@ -578,42 +578,34 @@ fun YTGridItem(
                         text = subtitleOverride,
                         style = subtitleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else if (item is SongItem || item is AlbumItem) {
                     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                     if (item is SongItem) {
-                        SongSubtitle(SongMetadataState.apply(item), onArtistClick, clickableMetadata, subtitleStyle, Modifier.weight(1f))
+                        SongSubtitle(SongMetadataState.apply(item), onArtistClick, clickableMetadata, subtitleStyle, Modifier.weight(1f), stacked = true)
                     } else if (item is AlbumItem) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        // Two lines: artists first, then the album type and track count or year.
+                        Column(modifier = Modifier.weight(1f)) {
                             val type = item.type ?: stringResource(Res.string.album_type)
-                            Text(
-                                text = "$type • ",
-                                style = subtitleStyle,
-                                color = subtitleColor,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
                             ArtistSubtitle(
                                 artists = item.artists,
                                 onArtistClick = onArtistClick,
                                 style = subtitleStyle,
                                 color = subtitleColor,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.fillMaxWidth(),
                                 clickable = clickableMetadata,
                             )
                             val detail = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) } ?: item.year
-                            if (detail != null) {
-                                Text(
-                                    text = " • $detail",
-                                    style = subtitleStyle,
-                                    color = subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
+                            Text(
+                                text = listOfNotNull(type, detail).joinToString(" • "),
+                                style = subtitleStyle,
+                                color = subtitleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 } else {
@@ -621,7 +613,7 @@ fun YTGridItem(
                         text = subtitle,
                         style = subtitleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -827,30 +819,44 @@ private fun SongSubtitle(
     style: TextStyle,
     modifier: Modifier,
     showCount: Boolean = true,
+    stacked: Boolean = false,
 ) {
     val fullSuffix = song.duration?.let { formatDuration(it * 1000) } ?: song.playCountText.takeIf { showCount }.orEmpty()
     val compactSuffix = fullSuffix.withoutPlaybackCountLabel()
     val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val artistLine: @Composable () -> Unit = {
+        if (song.artists.isNotEmpty()) {
+            ArtistSubtitle(song.artists, onArtistClick, style = style, clickable = clickable)
+        } else {
+            Text(
+                stringResource(
+                    when {
+                        song.isOfficialMusicVideo -> Res.string.music_video_type
+                        song.isVideoSong -> Res.string.video_type
+                        else -> Res.string.song_type
+                    },
+                ),
+                style = style,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    // Grid tiles: artist on the first line, plays or duration on the second.
+    if (stacked) {
+        Column(modifier) {
+            artistLine()
+            if (fullSuffix.isNotEmpty()) {
+                Text(fullSuffix, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
     Layout(
         modifier = modifier,
         content = {
-            if (song.artists.isNotEmpty()) {
-                ArtistSubtitle(song.artists, onArtistClick, style = style, clickable = clickable)
-            } else {
-                Text(
-                    stringResource(
-                        when {
-                            song.isOfficialMusicVideo -> Res.string.music_video_type
-                            song.isVideoSong -> Res.string.video_type
-                            else -> Res.string.song_type
-                        },
-                    ),
-                    style = style,
-                    color = color,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            artistLine()
             for (suffix in listOf(fullSuffix, compactSuffix)) {
                 Text(
                     if (suffix.isEmpty()) "" else " • $suffix",
@@ -930,7 +936,7 @@ fun GridCard(
                 subtitle,
                 style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
                 modifier = subtitleModifier,
