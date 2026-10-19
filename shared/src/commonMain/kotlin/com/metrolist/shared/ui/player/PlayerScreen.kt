@@ -1595,7 +1595,10 @@ fun PlayerScreen(
                                             }
                                         }
 
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
                                             AnimatedContent(
                                                 targetState = currentSong?.title ?: stringResource(Res.string.unknown),
                                                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -1611,21 +1614,11 @@ fun PlayerScreen(
                                                         },
                                                     fontWeight = FontWeight.Bold,
                                                     color = textBackgroundColor,
-                                                    maxLines = 1,
+                                                    maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier =
                                                         Modifier
-                                                            .then(
-                                                                if (usesCanvasThumbnail) {
-                                                                    Modifier
-                                                                } else {
-                                                                    Modifier.basicMarquee(
-                                                                        iterations = if (LocalPlayerContentActive.current) 1 else 0,
-                                                                        initialDelayMillis = 3000,
-                                                                        velocity = 30.dp,
-                                                                    )
-                                                                },
-                                                            ).clickable(enabled = currentSong?.albumId != null) {
+                                                            .clickable(enabled = currentSong?.albumId != null) {
                                                                 currentSong?.albumId?.let(onNavigateToAlbum)
                                                             }.then(
                                                                 if (usesFullscreenThumbnail) {

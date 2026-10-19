@@ -1697,8 +1697,7 @@ internal fun ActiveLyricsLine(
                         textColor = textColor,
                         lyricStyle = style,
                         textMeasurer = rememberTextMeasurer(),
-                        maxLines = 1,
-                        singleLine = true,
+                        maxLines = 2,
                     )
                 }
             }
