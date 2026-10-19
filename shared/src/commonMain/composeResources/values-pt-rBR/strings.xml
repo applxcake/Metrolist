@@ -1195,7 +1195,7 @@
     <string name="expressive_style">Expressivo</string>
     <string name="simple_style">Simples</string>
     <string name="lyrics_text_size">Tamanho das letras</string>
-    <string name="lyrics_line_spacing">Espaçamento da linha das letra</string>
+    <string name="lyrics_line_spacing">Espaçamento entre linhas da letra</string>
     <string name="subtitle_text_size">Tamanho das legendas de vídeo</string>
     <string name="error_title">Erro</string>
     <string name="guest">Convidado</string>
