@@ -1686,7 +1686,7 @@
     <string name="keep_screen_on">Manter a tela ligada</string>
     <string name="monthly_audience_short">ouvintes mensais</string>
     <string name="tempo_and_pitch">Velocidade e Tonalidade</string>
-    <string name="playback_pitch">Altura do som (semitons)</string>
+    <string name="playback_pitch">Tom (semitons)</string>
     <string name="widget_recognizer_name">Reconhecedor de música</string>
     <string name="widget_recognizer_description">Identifique músicas tocando ao seu redor diretamente da sua tela inicial</string>
     <string name="widget_recognizer_tap_to_search">Toque para identificar uma música</string>
