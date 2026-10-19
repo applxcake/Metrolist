@@ -569,8 +569,8 @@
     <string name="listen_together_pending_suggestions">Jonottavat ehdotukset</string>
     <string name="listen_together_end_session">Lopeta sessio</string>
     <string name="listen_together_leave">Poistu</string>
-    <string name="listen_together_guest_choice_title">Kuunnellaan yhdessä</string>
-    <string name="listen_together_guest_choice_message">Lisäätkö tämän kappaleen Kuunnellaan yhdessä -jonoon vai poistutko huoneesta ja kuuntelet sen yksin?</string>
+    <string name="listen_together_guest_choice_title">Listen Together</string>
+    <string name="listen_together_guest_choice_message">Lisäätkö tämän kappaleen Listen Together -jonoon vai poistutko huoneesta ja kuuntelet sen yksin?</string>
     <string name="listen_together_guest_queue">Lisää huoneen jonoon</string>
     <string name="listen_together_guest_solo">Poistu ja kuuntele yksin</string>
     <string name="listen_together_waiting_for_approval">Odotetaan huoneen ylläpitäjän hyväksyntää…</string>
@@ -783,7 +783,7 @@
     <string name="listen_together_add_queue_title">Lisää %1$s?</string>
     <string name="listen_together_server">Palvelin</string>
     <string name="listen_together_servers">Palvelimet</string>
-    <string name="listen_together_share_logs">Jaa Kuunnellaan yhdessä -lokit</string>
+    <string name="listen_together_share_logs">Jaa Listen Together -lokit</string>
     <string name="listen_together_users">Käyttäjät</string>
     <string name="listen_together_android_user">Android-käyttäjä</string>
     <string name="listen_together_blocked_by_host">Ylläpitäjän estämä</string>
@@ -1213,7 +1213,7 @@
     <string name="next">Seuraava</string>
     <string name="widget_turntable">Levylautanen</string>
     <string name="listen_together_blocked_users">Estetyt käyttäjät</string>
-    <string name="listen_together">Kuunnellaan yhdessä</string>
+    <string name="listen_together">Listen Together</string>
     <string name="listen_together_server_url">Palvelimen URL</string>
     <string name="cache_size_warning_message">Yrität asettaa välimuistin rajan alemmaksi kuin mitä sovellus tällä hetkellä käyttää (%1$s). Mikäli jatkat, %2$ssta voidaan poistaa tietoja uuden rajan saavuttamiseksi. Haluatko jatkaa?</string>
     <string name="expressive_style">Expressive (Ilmeikäs)</string>
@@ -1227,7 +1227,7 @@
     <string name="listen_together_no_logs">Lokeja ei vielä ole</string>
     <string name="listen_together_auto_approval_joins_desc">Hyväksy liittymispyynnöt automaattisesti niiden manuaalisen hyväksynnän sijaan</string>
     <string name="listen_together_sync_volume_desc">Jäsenet seuraavat ylläpitäjän äänenvoimakkuutta</string>
-    <string name="listen_together_not_configured">Kuunnellaan yhdessä ei ole määritetty. Aseta palvelimen URL-osoite kohdassa Asetukset → Integraatiot → Kuunnellaan yhdessä.</string>
+    <string name="listen_together_not_configured">Listen Together ei ole määritetty. Aseta palvelimen URL-osoite kohdassa Asetukset → Integraatiot → Listen Together.</string>
     <string name="listen_together_room_created">Huone luotu: %1$s</string>
     <string name="leave_room">Poistu huoneesta</string>
     <string name="approve">Hyväksy</string>
@@ -1412,7 +1412,7 @@
     <string name="settings_artist_banner_source_description">Valitse artistien bannerikuvien lähde</string>
     <string name="settings_artist_source_custom">Mukautettu</string>
     <string name="settings_seconds_value">%1$d sekuntia</string>
-    <string name="settings_playback_speed_locked_listen_together">Kuunnellaan yhdessä lukitsee toistonopeuden</string>
+    <string name="settings_playback_speed_locked_listen_together">Listen Together lukitsee toistonopeuden</string>
     <string name="settings_diagnostic_logging">Vianmäärityksen lokit</string>
     <string name="settings_diagnostic_logging_description">Kirjoita tietoja sovelluksen toiminnasta paikalliseen lokitiedostoon</string>
     <string name="settings_view_application_logs">Näytä sovelluksen lokit</string>
@@ -1707,7 +1707,7 @@
     <string name="restore_replaces_data">Tämä korvaa nykyiset asetuksesi, tunnuksesi, tilisi ja kirjastosi. Metrolist tulee käynnistymään uudelleen.</string>
     <string name="create_backup_countdown">Luo varmuuskopio (%1$d)</string>
     <string name="listen_together_how_it_works">Kuinka se toimii</string>
-    <string name="listen_together_how_it_works_body">Kuunnellaan yhdessä mahdollistaa reaaliaikaisen kuuntelun yhdessä kavereidesi kanssa. Ylläpitäjä ohjaa toistoa kaverien seuratessa mukana.</string>
+    <string name="listen_together_how_it_works_body">Listen Together mahdollistaa reaaliaikaisen kuuntelun yhdessä kavereidesi kanssa. Ylläpitäjä ohjaa toistoa kaverien seuratessa mukana.</string>
     <string name="listen_together_how_it_works_bullets">• Luo huone päästäksesi ylläpitäjäksi\n• Jaa huonekoodi kavereillesi\n• Vieraat voivat liittyä koodilla\n• Vain ylläpitäjä voi ohjata toistoa</string>
     <string name="remove_server">Poista palvelin</string>
     <string name="selected">Valittu</string>
@@ -2081,4 +2081,31 @@
     <string name="upload_empty_file">Valittu tiedosto on tyhjä tai sen koko ei ole saatavilla.</string>
     <string name="upload_too_large">YouTube Musiciin lähetettävien tiedostojen on oltava pienempiä kuin 300 Mt.</string>
     <string name="upload_http_error">Lähettäminen epäonnistui (%1$d).</string>
+    <plurals name="download_queue_pending">
+        <item quantity="one">%1$d kappale latausjonossa</item>
+        <item quantity="other">%1$d kappaletta latausjonossa</item>
+    </plurals>
+    <string name="download_paused">Keskeytetty</string>
+    <string name="downloads_empty">Ei keskeneräisiä latauksia</string>
+    <string name="downloads_empty_hint">Offline-tilaa varten ladattavat kappaleet ilmestyvät tänne.</string>
+    <string name="edit_playlist_cover">Muokkaa soittolistan kuvaa</string>
+    <string name="edit_playlist_cover_note">Tililläsi täytyy olla puhelinnumero ja sen täytyy olla todennettu Youtube Musicissa vaihtaaksesi soittolistan kuvan</string>
+    <string name="edit_playlist_cover_note_wait">Odota kuvan valinnan jälkeen hetki ennen kuin se ilmestyy soittolistaasi</string>
+    <string name="choose_from_library">Valitse kirjastosta</string>
+    <string name="remove_custom_image">Poista lisätty kuva</string>
+    <string name="playlist_cover_updated">Soittolistan kansikuva päivitetty</string>
+    <string name="playlist_cover_removed">Lisätty kuva poistettiin</string>
+    <string name="playlist_cover_update_failed">Soittolistan kuvan muokkaaminen epäonnistui</string>
+    <string name="now_playing">Nyt kuunnellaan</string>
+    <string name="bottom_sheet_pane_title">Alapaneeli</string>
+    <string name="ui_enhancements">Käyttöliittymän parannukset</string>
+    <string name="ui_enhancements_description">Pyöreämmät kuvat, ilmeikkäät muodot artisteille ja toiston ilmaisimet nappien sijaan</string>
+    <string name="lyrics_provider_lrcred_description">Riveihin ja sanoihin synkronoitujen sanoitusten tietokanta, tukee sekä aikaleimallisia että automaattisesti synkronoituja sanoituksia.</string>
+    <string name="foreign_import_title">Tuo toisesta sovelluksesta</string>
+    <string name="foreign_import_desc">Tuo tykkäyksesi, soittolistasi ja kuunteluhistoriasi Innertune-, Outertune-, Vimusic-, Rimusic-, Kreate-, tai Simpmusic-varmuuskopiosta. Nykyinen kirjastosi säilytetään.</string>
+    <string name="foreign_import_success">Tuotiin %1$d kappaletta, %2$d tykkäystä, %3$d soittolistaa ja %4$d toistokertaa</string>
+    <string name="foreign_import_unsupported">Tiedosto ei ole tuetun sovelluksen varmuuskopio</string>
+    <string name="foreign_import_failed">Tuonti epäonnistui: %1$s</string>
+    <string name="listen_together_description">Kuuntele musiikkia reaaliajassa kavereidesi kanssa. Luo huone tai liity olemassa olevaan koodia käyttäen</string>
+    <string name="listen_together_host_card_title">Luo huone</string>
 </resources>
