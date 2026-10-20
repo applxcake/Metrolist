@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -106,6 +107,7 @@ import com.metrolist.shared.generated.resources.lyrics_written_by
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -202,6 +204,7 @@ fun LyricsView(
     songId: Any? = null,
     isCasting: Boolean = false,
 ) {
+    val isLiquidBackground = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID
     val selection = selectionState ?: remember(songId, lyrics) { LyricsSelectionState() }
     val selectedIndices = selection.selectedIndices
     val isSelectionMode = selection.isActive
@@ -781,7 +784,6 @@ fun LyricsView(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .fadingEdge(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP)
                     .clipToBounds(),
             contentAlignment = Alignment.Center,
         ) {
@@ -800,7 +802,17 @@ fun LyricsView(
                 }
 
                 else -> {
-                    if (!isLrcSynced) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .fadingEdge(
+                                    top = LYRICS_FADE_TOP_DP,
+                                    bottom = LYRICS_FADE_BOTTOM_DP,
+                                    blendMode = if (isLiquidBackground) BlendMode.Plus else BlendMode.SrcOver,
+                                ),
+                    ) {
+                        if (!isLrcSynced) {
                         val plainScrollState = rememberLazyListState()
                         var lastHandledUnsyncedKey by rememberSaveable { mutableStateOf<String?>(null) }
                         LaunchedEffect(currentSongKey, lyrics) {
@@ -1139,6 +1151,7 @@ fun LyricsView(
                 }
             }
         }
+    }
 
         if (isSelectionMode) {
             Surface(
