@@ -147,7 +147,12 @@ internal class ClusterMaskCache(
                     textLayoutResult = layout,
                     topLeft = Offset(padPx, padPx),
                     brush = glowFill,
-                    shadow = Shadow(color = Color.White, offset = Offset.Zero, blurRadius = blurRadius),
+                    shadow =
+                        Shadow(
+                            color = Color.White,
+                            offset = Offset.Zero,
+                            blurRadius = max(0.01f, blurRadius * s),
+                        ),
                 )
             }
         }
