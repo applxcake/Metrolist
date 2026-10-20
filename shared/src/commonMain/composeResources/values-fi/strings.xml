@@ -2108,4 +2108,13 @@
     <string name="foreign_import_failed">Tuonti epäonnistui: %1$s</string>
     <string name="listen_together_description">Kuuntele musiikkia reaaliajassa kavereidesi kanssa. Luo huone tai liity olemassa olevaan koodia käyttäen</string>
     <string name="listen_together_host_card_title">Luo huone</string>
+    <string name="listen_together_host_card_desc">Aloita istunto ja jaa koodi. Kaverisi kuuntelevat samaa kuin sinäkin, livenä.</string>
+    <string name="listen_together_join_with_code">Liity koodilla</string>
+    <string name="listen_together_join_tab">Liity</string>
+    <string name="listen_together_enter_code_title">Syötä huonekoodi</string>
+    <string name="listen_together_enter_code_hint">Kysy 8-merkkistä koodia kaveriltasi.</string>
+    <string name="listen_together_room">Huone</string>
+    <string name="listen_together_now_playing">Nyt kaikille soitetaan</string>
+    <string name="together">Together</string>
+    <string name="updates_installing_title">Asennetaan päivitystä</string>
 </resources>
