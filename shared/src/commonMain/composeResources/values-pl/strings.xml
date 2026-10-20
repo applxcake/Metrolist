@@ -833,7 +833,7 @@
     <string name="listen_together_log_waiting_for_buffers">Oczekiwanie na bufory odtwarzania</string>
     <string name="listen_together_you_are_blocked">Zablokowano Cię</string>
     <string name="loading">Ładowanie…</string>
-    <string name="local">Lokalne</string>
+    <string name="local">Źródło lokalne</string>
     <string name="local_file">Lokalny plik</string>
     <string name="lock_queue">Zablokuj kolejkę</string>
     <string name="login_failed_with_error">Błąd logowania: %1$s</string>
@@ -1216,7 +1216,7 @@
     <string name="update_available_title">Dostępna aktualizacja</string>
     <string name="cast">Odtwarzaj na TV i głośnikach</string>
     <string name="disconnect_cast">Rozłącz</string>
-    <string name="cast_permission_required">Do znalezienia urządzeń rzutowalnych wymagany jest dostęp do sieci lokalnej.</string>
+    <string name="cast_permission_required">Do wyszukania urządzeń rzutowalnych wymagany jest dostęp do sieci lokalnej.</string>
     <string name="cast_no_media">Wybierz utwór przed rozpoczęciem rzutowania.</string>
     <string name="cast_unsupported_stream">Ta piosenka nie ma strumienia kompatybilnego z funkcją rzutowania.</string>
     <string name="cast_connection_failed">Nie udało się połączyć z urządzeniem do rzutowania.</string>
@@ -1982,7 +1982,7 @@
     <string name="device_connect_confirm_pairing">Potwierdź parowanie</string>
     <string name="device_connect_pairing_code">Kod: %1$s</string>
     <string name="device_connect_confirm">Kody są zgodne</string>
-    <string name="import_error_unsupported_playlist_entries">Ta playlista zawiera pliki lokalne lub bezpośrednie odnośniki, do których Android nie ma dostępu. Zaimportuj playlistę z odnośnikami YouTube albo wybierz pliki lokalne na komputerze.</string>
+    <string name="import_error_unsupported_playlist_entries">Ta playlista zawiera pliki lokalne lub bezpośrednie odnośniki, do których aplikacja nie ma dostępu na tym urządzeniu. Zaimportuj playlistę z odnośnikami YouTube albo dodaj pliki lokalne na urządzeniu, na którym się znajdują.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne pliki dźwiękowe można importować tylko do lokalnej playlisty.</string>
     <string name="import_error_file_read_failed">Nie udało się odczytać pliku playlisty. Wybierz go ponownie i przyznaj dostęp.</string>
     <string name="downloading_percent">Pobieranie… %1$d%2$s</string>
