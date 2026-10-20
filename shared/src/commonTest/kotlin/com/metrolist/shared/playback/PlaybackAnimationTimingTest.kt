@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.ui.components.lyrics.advanceSmoothPlaybackPosition
 import com.metrolist.shared.ui.components.lyrics.correctSmoothEstimate
+import com.metrolist.shared.ui.components.lyrics.isPlaybackPositionDiscontinuity
 import com.metrolist.shared.ui.components.playbackAnimationDelayMillis
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,5 +33,13 @@ class PlaybackAnimationTimingTest {
         assertTrue(partial > 1000.0 && partial < 1100.0)
         assertEquals(0.0, correctSmoothEstimate(-50.0, -100L, 5000L))
         assertEquals(5000.0, correctSmoothEstimate(4900.0, 6000L, 5000L))
+    }
+
+    @Test
+    fun positionClockRebasesAfterSeekButAcceptsBackgroundSampling() {
+        assertTrue(isPlaybackPositionDiscontinuity(10_000L, 30_000L, 100L, 1f))
+        assertTrue(isPlaybackPositionDiscontinuity(30_000L, 10_000L, 100L, 1f))
+        assertEquals(false, isPlaybackPositionDiscontinuity(10_000L, 11_000L, 1_000L, 1f))
+        assertEquals(false, isPlaybackPositionDiscontinuity(10_000L, 10_750L, 1_000L, 0.75f))
     }
 }

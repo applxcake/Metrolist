@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * A composable that provides a smooth, frame-synced lyrics position based on the
@@ -80,6 +81,8 @@ fun rememberSmoothLyricsPositionState(
     val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
 
     LaunchedEffect(isPlaying, isCasting, songId, frameInterval, boundedMaxPosition) {
+        val initialPosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
+        smoothPosition.longValue = initialPosition
         if (!isPlaying || isCasting) {
             positionFlow.collect { sample ->
                 smoothPosition.longValue = sample.coerceIn(0L, boundedMaxPosition)
@@ -88,6 +91,7 @@ fun rememberSmoothLyricsPositionState(
         }
 
         var lastSamplePosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
+        var lastSampleMark = TimeSource.Monotonic.markNow()
         var sampleUpdated = false
         var estimate = lastSamplePosition.toDouble()
         var lastFrameTime = -1L
@@ -97,9 +101,11 @@ fun rememberSmoothLyricsPositionState(
                 positionFlow.collect { sample ->
                     val bounded = sample.coerceIn(0L, boundedMaxPosition)
                     val prevSample = lastSamplePosition
+                    val sampleElapsedMs = lastSampleMark.elapsedNow().inWholeMilliseconds
                     lastSamplePosition = bounded
+                    lastSampleMark = TimeSource.Monotonic.markNow()
                     sampleUpdated = true
-                    if (abs(bounded - prevSample) > 1000L) {
+                    if (isPlaybackPositionDiscontinuity(prevSample, bounded, sampleElapsedMs, currentPlaybackSpeed)) {
                         smoothPosition.longValue = bounded
                         estimate = bounded.toDouble()
                         lastFrameTime = -1L
@@ -185,4 +191,15 @@ internal fun correctSmoothEstimate(
                 else -> error * 0.5
             }
     return corrected.coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
+}
+
+internal fun isPlaybackPositionDiscontinuity(
+    previousPositionMs: Long,
+    samplePositionMs: Long,
+    elapsedSincePreviousSampleMs: Long,
+    playbackSpeed: Float,
+): Boolean {
+    val expectedDeltaMs = elapsedSincePreviousSampleMs.coerceAtLeast(0L).toDouble() * playbackSpeed.coerceAtLeast(0.1f)
+    val observedDeltaMs = (samplePositionMs - previousPositionMs).toDouble()
+    return abs(observedDeltaMs - expectedDeltaMs) > 300.0
 }
