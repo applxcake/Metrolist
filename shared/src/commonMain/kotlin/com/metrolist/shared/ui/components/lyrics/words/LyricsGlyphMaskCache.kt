@@ -141,18 +141,27 @@ internal class ClusterMaskCache(
         val h = ceil(lh * s).toInt().coerceIn(1, MAX_MASK_SIDE.toInt())
 
         val bmp = ImageBitmap(w, h, ImageBitmapConfig.Alpha8)
+
+        val fullW = ceil(lw).toInt().coerceIn(1, MAX_GLOW_FULL_SIDE)
+        val fullH = ceil(lh).toInt().coerceIn(1, MAX_GLOW_FULL_SIDE)
+        val full = ImageBitmap(fullW, fullH, ImageBitmapConfig.Alpha8)
+        rasterScope.draw(density, LayoutDirection.Ltr, Canvas(full), Size(fullW.toFloat(), fullH.toFloat())) {
+            drawText(
+                textLayoutResult = layout,
+                topLeft = Offset(padPx, padPx),
+                brush = glowFill,
+                shadow = Shadow(color = Color.White, offset = Offset.Zero, blurRadius = blurRadius),
+            )
+        }
         rasterScope.draw(density, LayoutDirection.Ltr, Canvas(bmp), Size(w.toFloat(), h.toFloat())) {
             withTransform({ scale(s, s, Offset.Zero) }) {
-                drawText(
-                    textLayoutResult = layout,
-                    topLeft = Offset(padPx, padPx),
-                    brush = glowFill,
-                    shadow =
-                        Shadow(
-                            color = Color.White,
-                            offset = Offset.Zero,
-                            blurRadius = max(0.01f, blurRadius * s),
-                        ),
+                drawImage(
+                    image = full,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(fullW, fullH),
+                    dstOffset = IntOffset.Zero,
+                    dstSize = IntSize(fullW, fullH),
+                    filterQuality = FilterQuality.Medium,
                 )
             }
         }
@@ -255,6 +264,7 @@ internal class ClusterMaskCache(
 
     private companion object {
         const val MAX_MASK_SIDE = 2048f
+        const val MAX_GLOW_FULL_SIDE = 4096
     }
 }
 
