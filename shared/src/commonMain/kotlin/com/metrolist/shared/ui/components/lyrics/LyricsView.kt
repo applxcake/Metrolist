@@ -130,7 +130,7 @@ private const val LYRICS_TEXT_MEASURER_CACHE_SIZE = 64
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
-private val LYRICS_KEEP_ALIVE_ZONE_BASE_DP = 150.dp
+private val LYRICS_KEEP_ALIVE_ZONE_BASE_DP = 350.dp
 
 private fun LyricsListItem.listKey(): String =
     when (this) {
