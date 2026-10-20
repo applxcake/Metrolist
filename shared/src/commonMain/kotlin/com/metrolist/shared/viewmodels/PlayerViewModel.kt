@@ -29,6 +29,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
@@ -585,6 +586,8 @@ class PlayerViewModel(
                         _uiState.value =
                             _uiState.value.copy(
                                 counterpartTrackId = track.id,
+                                mvVideoId = song.id,
+                                mvPositionMap = result.positionMap?.reversed(),
                                 currentSong =
                                     _uiState.value.currentSong?.copy(
                                         thumbnail = track.thumbnail ?: _uiState.value.currentSong?.thumbnail,
@@ -1295,16 +1298,34 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(isLyricsLoading = true)
                 var loaded = false
                 try {
+                    val currentSong = _uiState.value.currentSong
                     val result =
                         withContext(Dispatchers.Default) {
-                            lyricsRepository.getLyrics(
-                                videoId = songId,
-                                title = title,
-                                artist = artist,
-                                duration = duration,
-                                album = album,
-                                skipCache = skipCache,
-                            )
+                            if (currentSong?.id == songId && currentSong.isVideoSong) {
+                                lyricsRepository.getVideoSpecificLyrics(
+                                    videoId = songId,
+                                    title = title,
+                                    artist = artist,
+                                    duration = duration,
+                                    album = album,
+                                ) ?: lyricsRepository.getLyrics(
+                                    videoId = songId,
+                                    title = title,
+                                    artist = artist,
+                                    duration = duration,
+                                    album = album,
+                                    skipCache = true,
+                                )
+                            } else {
+                                lyricsRepository.getLyrics(
+                                    videoId = songId,
+                                    title = title,
+                                    artist = artist,
+                                    duration = duration,
+                                    album = album,
+                                    skipCache = skipCache,
+                                )
+                            }
                         }
                     val isVideo = _uiState.value.isVideoModeActive
                     val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
@@ -1438,7 +1459,42 @@ class PlayerViewModel(
                     }
                 }
 
-                val retimedDoc =
+                val videoId =
+                    if (currentSong.isVideoSong) {
+                        currentSong.id
+                    } else {
+                        _uiState.value.mvVideoId ?: currentSong.id
+                    }
+                val videoLyrics =
+                    lyricsRepository.getVideoSpecificLyrics(
+                        videoId = videoId,
+                        title = currentSong.title,
+                        artist = currentSong.artists.joinToString { it.name },
+                        duration = currentSong.duration,
+                        album = currentSong.album,
+                    )
+                val videoLyricsDoc =
+                    videoLyrics?.let { result ->
+                        withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(result.lyrics) }
+                    }
+                if (videoLyrics != null && videoLyricsDoc?.lines?.isNotEmpty() == true) {
+                    val enrichedVideoLyrics = enrichLyrics(songId, videoLyricsDoc.lines, requestId, forceAiTranslation)
+                    if (isCurrentLyricsRequest(songId, requestId)) {
+                        _uiState.value =
+                            _uiState.value.copy(
+                                lyrics = enrichedVideoLyrics,
+                                lyricsAgents = videoLyricsDoc.agents,
+                                lyricsSongwriters =
+                                    videoLyricsDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
+                                lyricsProvider = lyricsProviderLabel(videoLyrics.provider, videoLyricsDoc),
+                                mvLyricsRetimed = true,
+                            )
+                    }
+                    Logger.d(TAG, "[LyricsRetimer] using video-specific lyrics from ${videoLyrics.provider} for $videoId")
+                    return@launch
+                }
+
+                val mapRetimedDoc =
                     positionMap?.let {
                         Logger.d(
                             TAG,
@@ -1449,30 +1505,59 @@ class PlayerViewModel(
                         }
                     }
 
-                if (retimedDoc != null && isCurrentLyricsRequest(songId, requestId)) {
-                    Logger.d(
-                        TAG,
-                        "[LyricsRetimer] successfully retimed ${retimedDoc.lines.size} lines for $songId",
+                if (mapRetimedDoc != null) {
+                    applyRetimedLyrics(songId, requestId, forceAiTranslation, mapRetimedDoc)
+                }
+
+                val subtitleRetimedDoc =
+                    lyricsRepository.getRetimedMvLyrics(
+                        videoId = videoId,
+                        richLyrics = lyricsDoc,
+                        title = currentSong.title,
+                        artist = currentSong.artists.joinToString { it.name },
+                        duration = currentSong.duration,
+                        album = currentSong.album,
+                        minimumScore =
+                            if (mapRetimedDoc != null) {
+                                MusicVideoLyricsRetimer.SCORE_PRECISE_CONFIDENCE
+                            } else {
+                                MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE
+                            },
                     )
-                    val enrichedRetimed =
-                        enrichLyrics(songId, retimedDoc.lines, requestId, forceAiTranslation)
-                    if (isCurrentLyricsRequest(songId, requestId)) {
-                        _uiState.value =
-                            _uiState.value.copy(
-                                lyrics = enrichedRetimed,
-                                lyricsAgents = retimedDoc.agents,
-                                lyricsSongwriters =
-                                    retimedDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
-                                mvLyricsRetimed = true,
-                            )
-                    }
-                } else {
+
+                if (subtitleRetimedDoc != null) {
+                    applyRetimedLyrics(songId, requestId, forceAiTranslation, subtitleRetimedDoc)
+                } else if (mapRetimedDoc == null) {
                     Logger.d(
                         TAG,
                         "[LyricsRetimer] retimedDoc is null or song changed (currentSong=${_uiState.value.currentSong?.id})",
                     )
                 }
             }
+    }
+
+    private suspend fun applyRetimedLyrics(
+        songId: String,
+        requestId: Long,
+        forceAiTranslation: Boolean,
+        retimedDoc: MlxDocument,
+    ) {
+        if (!isCurrentLyricsRequest(songId, requestId)) return
+        Logger.d(
+            TAG,
+            "[LyricsRetimer] successfully retimed ${retimedDoc.lines.size} lines for $songId",
+        )
+        val enrichedRetimed = enrichLyrics(songId, retimedDoc.lines, requestId, forceAiTranslation)
+        if (isCurrentLyricsRequest(songId, requestId)) {
+            _uiState.value =
+                _uiState.value.copy(
+                    lyrics = enrichedRetimed,
+                    lyricsAgents = retimedDoc.agents,
+                    lyricsSongwriters =
+                        retimedDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
+                    mvLyricsRetimed = true,
+                )
+        }
     }
 
     fun loadLyricsProviderResults(

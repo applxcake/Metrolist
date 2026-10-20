@@ -117,6 +117,106 @@ class MusicVideoLyricsRetimerTest {
     }
 
     @Test
+    fun retimeLyrics_splitsOffsetChangesUnderThreeSeconds() {
+        val starts = listOf(1_000L, 5_000L, 9_000L, 13_000L, 17_000L, 21_000L, 25_000L, 29_000L)
+        val lines =
+            starts.map { start ->
+                lineEntry(
+                    time = start,
+                    text = "one two three",
+                    endTime = start + 3_000L,
+                    words =
+                        listOf(
+                            word("one", start / 1000.0, start / 1000.0 + 0.6),
+                            word("two", start / 1000.0 + 1.0, start / 1000.0 + 1.6),
+                            word("three", start / 1000.0 + 2.0, start / 1000.0 + 2.6),
+                        ),
+                )
+            }
+        val lyrics = doc(*lines.toTypedArray())
+        val cues =
+            starts.mapIndexed { index, start ->
+                val offset = if (index < 4) 0L else 1_800L
+                val videoStart = start + offset
+                YouTubeTranscriptCue(
+                    text = "one two three",
+                    startMs = videoStart,
+                    durationMs = 3_000L,
+                    words =
+                        listOf(
+                            YouTubeTranscriptWord("one", videoStart, 600L),
+                            YouTubeTranscriptWord("two", videoStart + 1_000L, 600L),
+                            YouTubeTranscriptWord("three", videoStart + 2_000L, 600L),
+                        ),
+                )
+            }
+
+        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
+
+        assertNotNull(result)
+        assertTrue(result.blocks.size >= 2, "Expected sub-three-second offset change to split into blocks")
+        assertEquals(18_800L, result.document.lines[4].time)
+    }
+
+    @Test
+    fun retimeLyrics_interpolatesTimingDriftWithinAnOffsetBlock() {
+        val starts = listOf(1_000L, 9_000L, 17_000L, 25_000L)
+        val phrases = listOf("first phrase", "second phrase", "third phrase", "fourth phrase")
+        val lyrics =
+            doc(
+                *starts
+                    .mapIndexed { index, start ->
+                        val words = phrases[index].split(' ')
+                        lineEntry(
+                            time = start,
+                            text = phrases[index],
+                            endTime = start + 3_000L,
+                            words =
+                                words.mapIndexed { wordIndex, text ->
+                                    val wordStart = start + wordIndex * 1_000L
+                                    word(text, wordStart / 1000.0, wordStart / 1000.0 + 0.5)
+                                },
+                        )
+                    }.toTypedArray(),
+            )
+        val cues =
+            starts.mapIndexed { index, start ->
+                val videoStart = start + index * 1_000L
+                val words = phrases[index].split(' ')
+                YouTubeTranscriptCue(
+                    text = phrases[index],
+                    startMs = videoStart,
+                    durationMs = 2_000L,
+                    words =
+                        words.mapIndexed { wordIndex, text ->
+                            YouTubeTranscriptWord(text, videoStart + wordIndex * 1_000L, 500L)
+                        },
+                )
+            }
+
+        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
+
+        assertNotNull(result)
+        assertEquals(19_000L, result.document.lines[2].time)
+        assertEquals(
+            19.0,
+            result.document.lines[2]
+                .words
+                ?.first()
+                ?.startTime ?: 0.0,
+            0.01,
+        )
+        assertEquals(
+            20.0,
+            result.document.lines[2]
+                .words
+                ?.last()
+                ?.startTime ?: 0.0,
+            0.01,
+        )
+    }
+
+    @Test
     fun retimeLyricsWithPositionMap_appliesExactSegmentMapping() {
         val lyrics =
             doc(

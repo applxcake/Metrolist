@@ -1159,6 +1159,106 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun videoSpecificLyricsAreFetchedByVideoIdBeforeTrackLyricsAreRetimed() =
+        runBlocking {
+            val videoDocument =
+                MlxBuilder()
+                    .meta("YouTube Subtitle")
+                    .song(youtubeId = "music-video-id")
+                    .line(12_000, 15_000, "video only dialogue")
+                    .build()
+            val songDocument =
+                MlxBuilder()
+                    .meta("YouTube")
+                    .line(1_000, 4_000, "song-only chorus")
+                    .build()
+            val calls = mutableListOf<Pair<String?, LyricsProvider>>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += videoId to provider
+                        return when (provider) {
+                            LyricsProvider.YOUTUBESUBTITLE -> LyricsWithProvider(videoDocument, "YouTube Subtitle")
+                            LyricsProvider.YOUTUBE -> LyricsWithProvider(songDocument, "YouTube")
+                            else -> null
+                        }
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getVideoSpecificLyrics(
+                        videoId = "music-video-id",
+                        title = "Song",
+                        artist = "Artist",
+                        duration = 180_000,
+                    )
+
+                assertNotNull(result)
+                assertEquals("YouTube Subtitle", result.provider)
+                assertEquals(
+                    listOf<Pair<String?, LyricsProvider>>("music-video-id" to LyricsProvider.YOUTUBESUBTITLE),
+                    calls,
+                )
+                assertTrue(LyricsUtils.parseLyrics(result.lyrics).any { it.text == "video only dialogue" })
+                assertTrue(LyricsUtils.parseLyrics(result.lyrics).none { it.text == "song-only chorus" })
+            }
+        }
+
+    @Test
+    fun videoSpecificLyricsFallBackToLyricsProvidersWhenCaptionsAreMissing() =
+        runBlocking {
+            val songDocument = MlxBuilder().meta("YouTube").line(1_000, "song chorus").build()
+            val calls = mutableListOf<LyricsProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        return if (provider == LyricsProvider.YOUTUBE) LyricsWithProvider(songDocument, "YouTube Music") else null
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getVideoSpecificLyrics(
+                        videoId = "music-video-id",
+                        title = "Song",
+                        artist = "Artist",
+                        duration = 180_000,
+                    )
+
+                assertNotNull(result)
+                assertEquals("YouTube Music", result.provider)
+                assertEquals(
+                    listOf(
+                        LyricsProvider.YOUTUBESUBTITLE,
+                        LyricsProvider.YOUTUBE,
+                        LyricsProvider.SIMPMUSIC,
+                        LyricsProvider.ZEMER,
+                    ),
+                    calls,
+                )
+                assertTrue(LyricsUtils.parseLyrics(result.lyrics).any { it.text == "song chorus" })
+            }
+        }
+
+    @Test
     fun differentSelectedDocumentsAreRetimedIndependently() =
         runBlocking {
             fun document(

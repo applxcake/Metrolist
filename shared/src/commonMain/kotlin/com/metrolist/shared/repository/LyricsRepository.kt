@@ -49,6 +49,8 @@ import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
 
 internal const val LYRICS_PREVIEW_VIDEO_ID = "dQw4w9WgXcQ"
 internal const val LYRICS_PREVIEW_DURATION_MS = 213_000L
+private val VIDEO_SPECIFIC_LYRICS_PROVIDERS =
+    listOf(LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE, LyricsProvider.SIMPMUSIC, LyricsProvider.ZEMER)
 
 const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
 
@@ -404,6 +406,34 @@ class LyricsRepository(
 
     suspend fun getLyricsOffset(videoId: String): Int = savedLyricsOffset(videoId)
 
+    /** Fetches lyrics tied to the video ID itself before attempting to reuse a track's lyrics. */
+    suspend fun getVideoSpecificLyrics(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+    ): LyricsWithProviderModel? {
+        var bestResult: LyricsWithProviderModel? = null
+        var bestTimingKind = LyricsTimingKind.UNSYNCED
+        for (provider in VIDEO_SPECIFIC_LYRICS_PROVIDERS) {
+            currentCoroutineContext().ensureActive()
+            val results = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
+            for (result in results.lyrics) {
+                val parsed = LyricsUtils.parseLyrics(result.lyrics)
+                if (!usableProviderLyrics(parsed)) continue
+                val timingKind = lyricsTimingKind(parsed)
+                if (bestResult == null || timingKind > bestTimingKind) {
+                    bestResult = result
+                    bestTimingKind = timingKind
+                }
+                if (provider == LyricsProvider.YOUTUBESUBTITLE) return result
+                if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) return bestResult
+            }
+        }
+        return bestResult
+    }
+
     suspend fun setLyricsOffset(
         videoId: String,
         offsetMs: Int,
@@ -434,6 +464,7 @@ class LyricsRepository(
         artist: String? = null,
         duration: Long? = null,
         album: String? = null,
+        minimumScore: Float = MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE,
     ): MlxDocument? {
         val unisonResult =
             try {
@@ -458,7 +489,7 @@ class LyricsRepository(
                     withContext(Dispatchers.Default) {
                         MusicVideoLyricsRetimer.retimeLyrics(richLyrics, unisonDoc.toTranscriptCues())
                     }
-                if (retimed != null && retimed.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
+                if (retimed != null && retimed.score >= minimumScore) {
                     return retimed.document
                 }
             }
@@ -476,12 +507,12 @@ class LyricsRepository(
                 for (cues in allCueTracks) {
                     currentCoroutineContext().ensureActive()
                     val result = MusicVideoLyricsRetimer.retimeLyrics(richLyrics, cues) ?: continue
-                    if (result.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE &&
+                    if (result.score >= minimumScore &&
                         (bestResult == null || result.score > bestResult.score)
                     ) {
                         bestResult = result
                     }
-                    if (result.score >= 0.85f) break
+                    if (result.score >= MusicVideoLyricsRetimer.SCORE_PRECISE_CONFIDENCE) break
                 }
                 bestResult
             } ?: return null

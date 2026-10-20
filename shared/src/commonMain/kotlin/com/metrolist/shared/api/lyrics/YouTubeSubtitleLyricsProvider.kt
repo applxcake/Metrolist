@@ -265,8 +265,12 @@ class YouTubeSubtitleLyricsProvider(
         var totalTextLength = 0
         for (cue in cues.take(MAX_CUES_PER_TRACK)) {
             if (cue.text.length > MAX_CUE_TEXT_LENGTH || totalTextLength + cue.text.length > MAX_TEXT_CHARS_PER_TRACK) break
-            if (cue.durationMs > 0L) {
-                builder.line(cue.startMs, cue.startMs + cue.durationMs, cue.text)
+            val cueEndMs = (cue.startMs + cue.durationMs).coerceAtLeast(cue.startMs + 1L)
+            val timedWords = cue.words?.takeIf { it.isNotEmpty() }?.toMlxWords(cue.startMs, cueEndMs)
+            if (!timedWords.isNullOrEmpty()) {
+                builder.line(startMs = cue.startMs, endMs = cueEndMs, words = timedWords)
+            } else if (cue.durationMs > 0L) {
+                builder.line(cue.startMs, cueEndMs, cue.text)
             } else {
                 builder.line(cue.startMs, cue.text)
             }
@@ -274,6 +278,47 @@ class YouTubeSubtitleLyricsProvider(
             totalTextLength += cue.text.length
         }
         return builder.build().takeIf { hasLyrics }
+    }
+
+    private fun List<YouTubeTranscriptWord>.toMlxWords(
+        cueStartMs: Long,
+        cueEndMs: Long,
+    ): List<MlxWord> {
+        val words =
+            flatMap { word ->
+                word.text.trim().split(whitespaceRegex).filter(String::isNotBlank).map { text ->
+                    text to word.startMs.coerceIn(cueStartMs, (cueEndMs - 1L).coerceAtLeast(cueStartMs))
+                }
+            }
+        if (words.isEmpty()) return emptyList()
+
+        return buildList(words.size) {
+            var groupStartIndex = 0
+            while (groupStartIndex < words.size) {
+                val groupStartMs = words[groupStartIndex].second
+                var groupEndIndex = groupStartIndex + 1
+                while (groupEndIndex < words.size && words[groupEndIndex].second == groupStartMs) groupEndIndex++
+                val nextGroupStartMs = words.getOrNull(groupEndIndex)?.second ?: cueEndMs
+                val groupEndMs = nextGroupStartMs.coerceAtLeast(groupStartMs + 1L).coerceAtMost(cueEndMs)
+                val groupSize = groupEndIndex - groupStartIndex
+                val groupDurationMs = (groupEndMs - groupStartMs).coerceAtLeast(groupSize.toLong())
+
+                for (index in groupStartIndex until groupEndIndex) {
+                    val offset = index - groupStartIndex
+                    val startMs = groupStartMs + groupDurationMs * offset / groupSize
+                    val endMs = (groupStartMs + groupDurationMs * (offset + 1) / groupSize).coerceAtLeast(startMs + 1L)
+                    add(
+                        MlxWord(
+                            text = words[index].first,
+                            startMs = startMs,
+                            endMs = endMs,
+                            hasTrailingSpace = index < words.lastIndex,
+                        ),
+                    )
+                }
+                groupStartIndex = groupEndIndex
+            }
+        }
     }
 
     private inline fun <T> runCatchingNonCancellation(block: () -> T): Result<T> =
