@@ -76,7 +76,7 @@ internal fun ExpressiveWordAnimation(
     val currentPositionProvider by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
-    val gradientWidth = fontSizePx * 1.25f
+    val gradientWidth = fontSizePx * 0.4f
     val shadowBlurRadius = fontSizePx * 0.15f
     val extraPaddingPx = fontSizePx * 0.4f
 
@@ -835,6 +835,9 @@ internal fun ExpressiveWordAnimation(
         val unlitColorCache = remember { ColorAlphaCache() }
         val pastBrushCache = remember { SolidColorCache() }
         val unlitBrushCache = remember { SolidColorCache() }
+        val activeUnlitBrushCache = remember { SolidColorCache() }
+        val activeUnlitFilterCache = remember { TintFilterCache() }
+        val activeUnlitColorCache = remember { ColorAlphaCache() }
         val transparentAccentBrushCache = remember { SolidColorCache() }
         val transparentAccentColorCache = remember { ColorAlphaCache() }
         val statics =
@@ -1239,6 +1242,25 @@ internal fun ExpressiveWordAnimation(
             val inactiveFilter =
                 if (maskCache != null && inactiveBrush != null) maskCache.inactiveTint.get(inactiveBrush.value) else null
 
+            val fadeProgress =
+                if (isFinishing) {
+                    1f
+                } else if (isActiveLine && wipeSylIdx in sylSungFactorValues.indices) {
+                    sylSungFactorValues[wipeSylIdx].coerceIn(0f, 1f)
+                } else {
+                    activeSylProgress.coerceIn(0f, 1f)
+                }
+            val startAlpha = focusedAlpha()
+            val fadeAlpha = (startAlpha + (1f - startAlpha) * fadeProgress).coerceIn(startAlpha, 1f)
+            val activeUnlitColor =
+                if (isActiveLine && wipeSylIdx != -1) {
+                    activeUnlitColorCache.get(expressiveAccent, fadeAlpha)
+                } else {
+                    unlitColor
+                }
+            val activeUnlitBrush = activeUnlitBrushCache.get(activeUnlitColor)
+            val activeUnlitFilter = activeUnlitFilterCache.get(activeUnlitColor)
+
             for (idx in 0 until n) {
                 val vc = clusters[idx]
                 val cdScaleX = clusterScaleX[idx]
@@ -1251,6 +1273,23 @@ internal fun ExpressiveWordAnimation(
                 val lgs = statics.lineStart[idx]
                 val lw = statics.lineWidth[idx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
+
+                val isPastSylCluster =
+                    (wipeLineIdx != -1 && vc.lineIdx < wipeLineIdx) ||
+                        (isActiveLine && wipeSylIdx != -1 && vc.syllableIndex != -1 && vc.syllableIndex < wipeSylIdx)
+                val isActiveSylCluster = isActiveLine && wipeSylIdx != -1 && vc.syllableIndex == wipeSylIdx
+                val clusterUnlitBrush =
+                    when {
+                        isPastSylCluster -> pastBrush
+                        isActiveSylCluster -> activeUnlitBrush
+                        else -> unlitBrush
+                    }
+                val clusterUnlitColor =
+                    when {
+                        isPastSylCluster -> pastColor
+                        isActiveSylCluster -> activeUnlitColor
+                        else -> unlitColor
+                    }
 
                 val isScaling = cdScaleX != 1.0f || cdScaleY != 1.0f
                 val isAnimating = isActiveLine && isScaling
@@ -1289,9 +1328,9 @@ internal fun ExpressiveWordAnimation(
                                     activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                                     gradientWidth = gradientWidth,
                                     pastBrush = pastBrush,
-                                    unlitBrush = unlitBrush,
+                                    unlitBrush = clusterUnlitBrush,
                                     litColor = litColor,
-                                    unlitColor = unlitColor,
+                                    unlitColor = clusterUnlitColor,
                                     wipe = wipeScratch,
                                     shadow = LyricsClearShadow,
                                 )
@@ -1322,9 +1361,9 @@ internal fun ExpressiveWordAnimation(
                                 activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                                 gradientWidth = gradientWidth,
                                 pastBrush = pastBrush,
-                                unlitBrush = unlitBrush,
+                                unlitBrush = clusterUnlitBrush,
                                 litColor = litColor,
-                                unlitColor = unlitColor,
+                                unlitColor = clusterUnlitColor,
                                 wipe = wipeScratch,
                                 shadow = LyricsClearShadow,
                             )
@@ -1366,7 +1405,13 @@ internal fun ExpressiveWordAnimation(
                                 }
 
                                 WIPE_UNLIT -> {
-                                    drawMaskTinted(mask, maskScale, maskCache.padPx, unlitFilter!!)
+                                    val filter =
+                                        when {
+                                            isPastSylCluster -> pastFilter!!
+                                            isActiveSylCluster -> activeUnlitFilter
+                                            else -> unlitFilter!!
+                                        }
+                                    drawMaskTinted(mask, maskScale, maskCache.padPx, filter)
                                 }
 
                                 else -> {
@@ -1377,7 +1422,7 @@ internal fun ExpressiveWordAnimation(
                                         wipeScratch,
                                         maskCache.bandBrush(
                                             litColor,
-                                            unlitColor,
+                                            clusterUnlitColor,
                                             (wipeScratch.bandEnd - wipeScratch.bandStart) * maskScale,
                                         ),
                                         maskCache.layerPaint,
