@@ -6,6 +6,7 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/release.yml'
+      - '.github/workflows/tester-release.yml'
       - 'scripts/build_ios.sh'
       - 'scripts/test_build_ios.py'
       - '.github/workflows/build-ios.yml'
@@ -24,6 +25,7 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/release.yml'
+      - '.github/workflows/tester-release.yml'
       - 'scripts/build_ios.sh'
       - 'scripts/test_build_ios.py'
       - '.github/workflows/build-ios.yml'

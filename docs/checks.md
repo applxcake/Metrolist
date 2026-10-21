@@ -45,7 +45,7 @@ Verification workflows run on pushes to `main` and on pull requests against `mai
 | --- | --- | --- |
 | `build-android.yml` | Changes to `shared/`, `androidApp/`, `opusDecoder/`, protobuf, Gradle or Android scripts | Compose escape check, APK collector tests, debug assemble, `lintDebug`, Android unit and host tests, `:androidApp:ktlintCheck`. Uploads the lint report on failure. |
 | `build-desktop.yml` | Changes to `shared/`, `desktopApp/`, protobuf, Gradle, icon/AppImage/WebView scripts | Linux x64: `:desktopApp:build`, `:shared:desktopTest`, ktlint for `shared` and `listenTogetherProto`, and the AppImage, hook and escape script tests. Linux ARM64: `:desktopApp:assemble` with the Rust WebView build. |
-| `build-ios.yml` | Changes to `iosApp/`, `shared/`, protobuf, Gradle or iOS scripts; also manual | Escape check, `build_ios.sh` syntax and config tests, translation import tests, Swift syntax, `:shared:iosSimulatorArm64Test` and an unsigned IPA build. |
+| `build-ios.yml` | Changes to `iosApp/`, `shared/`, protobuf, Gradle, iOS scripts or release workflows; also manual | Escape check, `build_ios.sh` syntax and config tests, translation import tests, Swift syntax and `:shared:iosSimulatorArm64Test`. Manual runs also build an unsigned IPA in parallel. |
 | `verify-repository-checks.yml` | Changes to hooks, workflows or the checked scripts | Script and hook tests only, on a 5-minute budget. |
 | `tester-release.yml`, `release.yml` | Version bumps and tags | See [releasing.md](releasing.md). |
 
@@ -81,14 +81,16 @@ Opt-in tests that hit YouTube are described in [innertube.md](innertube.md#live-
 These rules keep CI fast without skipping checks. Do not "simplify" them away.
 
 - Verification-only builds pass `-Pmetrolist.sourceRevision=`. Without it, the generated `BuildConfig.SOURCE_REVISION` changes with every commit and invalidates shared Kotlin compilation and everything downstream. Desktop Sentry bundle metadata uses the same override. Published artifacts keep the real commit. iOS clears it only for the backend-test invocation, not the Xcode archive.
-- `prepare-ci-gradle` requires a distinct `cache-scope` per job that builds a different task graph, such as Android debug and release. Jobs that share a scope overwrite each other's entry.
+- `prepare-ci-gradle` requires a distinct `cache-scope` per job that builds a different task graph, such as Android debug and release or iOS tests and packaging. Jobs that share a scope overwrite each other's entry.
 - The project-local configuration cache is persisted only for builds that read no credentials at configuration time. Release Android and desktop packaging run with `--no-configuration-cache`, because Gradle would serialize secrets into an unencrypted cache entry.
 - Android release builds exclude `lintVitalRelease` with `-x`, because debug verification already runs `lintDebug`. Do not use `checkReleaseBuilds = false` instead, which unregisters the task entirely.
 - ARM64 verification and AppImage packaging share the Rust WebView cache. It holds Cargo registry sources and target output, keyed on the build script, the action, runner architecture, Ubuntu release and native package versions.
-- iOS caches `~/.konan` separately from Gradle User Home, keyed on Xcode, architecture and Gradle config. Test and package caches are separate, so a test-only run cannot freeze an entry before the release caches are populated.
+- iOS caches `~/.konan` separately from Gradle User Home, keyed on Xcode, architecture and Gradle config. Test and package jobs have separate caches and run in parallel when an IPA is requested, so a test-only run cannot freeze an entry before the release caches are populated. Both jobs must pass. The IPA archive targets arm64 and skips Xcode's compiler index store; the existing plist and architecture checks still validate the package.
 - Pull requests restore caches but never save them. Cache keys use no broad restore prefixes that could mix native toolchains.
 - There is no `buildSrc`. Its ephemeral outputs invalidated the configuration cache on every CI run, so custom tasks are registered inline in the build scripts.
 
 On 2026-10-10 the baselines were: Android about 4m 50s, desktop about 8m 15s (ARM64 is the slower leg), iOS about 6m 46s, and a full tester release about 21m with iOS IPA packaging on the critical path. When changing caching, compare one cold run and at least two warm runs against these numbers. Local builds cannot establish hosted-runner speedups.
+
+Before the iOS job split, run 39596491964 (2026-10-21) verified iOS in 4m 23s, including 3m 21s for simulator tests. Tester run 36688680020 had a 20m 44s iOS job: 5m 50s of tests followed by 14m 11s of IPA packaging. Measure the split jobs on hosted runners before claiming a new baseline.
 
 The desktop Sentry upload action scans all packaged JARs in one Python process and compares every `sentry-debug-meta.properties` entry byte-for-byte with the generated metadata. Missing identities, mismatches (including duplicate entries), and unreadable archives fail the upload. Its four fixture tests run in the repository-checks workflow.

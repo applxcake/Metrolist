@@ -90,6 +90,8 @@ if [[ "$mode" == "ipa" ]]; then
     CODE_SIGN_IDENTITY="" \
     AD_HOC_CODE_SIGNING_ALLOWED=YES \
     ENABLE_DEBUG_DYLIB=NO \
+    ARCHS=arm64 \
+    COMPILER_INDEX_STORE_ENABLE=NO \
     MARKETING_VERSION="$marketing_version" \
     CURRENT_PROJECT_VERSION="$build_version"
   app_bundle=$(find "$archive_path/Products/Applications" -name "*.app" -type d | head -n 1)
