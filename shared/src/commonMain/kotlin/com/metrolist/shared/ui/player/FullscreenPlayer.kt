@@ -185,7 +185,7 @@ fun FullscreenPlayerContent(
                         modifier = videoModifier,
                         cornerRadius = if (isSplitScreen) uiEnhanced(16.dp, 24.dp) else 0.dp,
                         showControls = false,
-                        useSurfaceView = !isSplitScreen,
+                        useSurfaceView = false,
                         onFullscreenClick = null,
                         onPiPClick = null,
                     )

@@ -129,6 +129,7 @@ import kotlin.time.TimeSource
 private const val LYRICS_ANCHOR_RATIO = 0.5f
 private const val STAGGER_LEAD_MAX_STEPS = 12
 private const val LYRICS_TEXT_MEASURER_CACHE_SIZE = 64
+private const val LYRICS_REFLOW_SETTLE_MS = 80L
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
@@ -666,25 +667,41 @@ fun LyricsView(
                 )
             }.collect { snapshot ->
                 if (isSelectionMode || snapshot == null || !isAutoScrollEnabled || isManualScrolling.value) return@collect
-                val target = snapshot.target
-                val targetIndex = target.playbackListIndex
+                var target = snapshot.target
+                var targetIndex = target.playbackListIndex
                 if (!isAutoScrollEnabled || targetIndex < 0 || lyrics.isEmpty()) return@collect
-                val viewportChanged =
+                var viewportChanged =
                     snapshot.viewportHeight != lastViewportH ||
                         snapshot.viewportWidth != lastViewportW ||
                         snapshot.anchorPx != lastAnchorPx ||
                         snapshot.keepAlivePx != lastKeepAlivePx
                 if (targetIndex == lastTargetIndex && !viewportChanged) return@collect
-                val resizeOnly = viewportChanged && targetIndex == lastTargetIndex
-                lastViewportH = snapshot.viewportHeight
-                lastViewportW = snapshot.viewportWidth
-                lastAnchorPx = snapshot.anchorPx
-                lastKeepAlivePx = snapshot.keepAlivePx
-                if (target != lastSettledTarget) {
+                var targetChanged = target != lastSettledTarget
+                var resizeOnly = viewportChanged && targetIndex == lastTargetIndex && !targetChanged
+                if (resizeOnly) {
+                    delay(LYRICS_REFLOW_SETTLE_MS)
+                    if (isSelectionMode || !isAutoScrollEnabled || isManualScrolling.value) return@collect
+                    target = scrollTargetState.value
+                    targetIndex = target.playbackListIndex
+                    val layoutInfo = lazyListState.layoutInfo
+                    viewportChanged =
+                        layoutInfo.viewportSize.height != lastViewportH ||
+                        layoutInfo.viewportSize.width != lastViewportW ||
+                        latestAnchorPx != lastAnchorPx ||
+                        latestKeepAliveZonePx != lastKeepAlivePx
+                    targetChanged = target != lastSettledTarget
+                    resizeOnly = viewportChanged && targetIndex == lastTargetIndex && !targetChanged
+                    if (targetIndex == lastTargetIndex && !viewportChanged) return@collect
+                }
+                if (targetChanged) {
                     lastSettledTarget = target
                     repeat(2) { withFrameNanos { } }
                     if (isManualScrolling.value) return@collect
                 }
+                lastViewportH = lazyListState.layoutInfo.viewportSize.height
+                lastViewportW = lazyListState.layoutInfo.viewportSize.width
+                lastAnchorPx = latestAnchorPx
+                lastKeepAlivePx = latestKeepAliveZonePx
                 if (!scrollInCode.value) {
                     var lockMs = 0L
                     try {
@@ -762,7 +779,12 @@ fun LyricsView(
                                             linesBefore = latestLinesBefore,
                                         )
                                     scrollShifter.arm(stagger, offsetPx)
-                                    val consumed = lazyListState.scrollBy(offsetPx)
+                                    val consumed =
+                                        if (resizeOnly) {
+                                            lazyListState.animateScrollBy(offsetPx, tween(160))
+                                        } else {
+                                            lazyListState.scrollBy(offsetPx)
+                                        }
                                     if (abs(consumed) > 0.5f) lockMs = LYRICS_SCROLL_LOCK_MS
                                 }
                             }
