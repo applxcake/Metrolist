@@ -39,6 +39,8 @@ import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
+import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
+import com.metrolist.shared.constants.DownloadedCollectionSortKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.EqualizerActiveProfileIdKey
 import com.metrolist.shared.constants.EqualizerProfilesJsonKey
@@ -113,6 +115,7 @@ import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
+import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.get
@@ -553,6 +556,8 @@ class Settings(
     var playlistSongSortDirection by preference(SortDirection.ASCENDING)
     var likedSongSort by preference(LikedSongSortKey, PlaylistSongSort.DATE_ADDED)
     var likedSongSortDirection by preference(LikedSongSortDirectionKey, SortDirection.DESCENDING)
+    var downloadedCollectionSort by preference(DownloadedCollectionSortKey, CollectionSort.NEWEST)
+    var downloadedCollectionSortDirection by preference(DownloadedCollectionSortDirectionKey, SortDirection.DESCENDING)
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)

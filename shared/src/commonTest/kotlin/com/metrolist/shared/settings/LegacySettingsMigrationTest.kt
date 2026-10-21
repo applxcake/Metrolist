@@ -1,6 +1,10 @@
 package com.metrolist.shared.settings
 
 import com.metrolist.shared.api.lyrics.AiProviderPresets
+import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
+import com.metrolist.shared.constants.DownloadedCollectionSortKey
+import com.metrolist.shared.model.CollectionSort
+import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,6 +13,21 @@ import kotlin.test.assertTrue
 import com.russhwolf.settings.Settings as KmpSettings
 
 class LegacySettingsMigrationTest {
+    @Test
+    fun downloadedCollectionSortPreferencesPersist() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+
+        settings.downloadedCollectionSort = CollectionSort.ARTIST
+        settings.downloadedCollectionSortDirection = SortDirection.ASCENDING
+
+        val restored = Settings(backing)
+        assertEquals(CollectionSort.ARTIST, restored.downloadedCollectionSort)
+        assertEquals(SortDirection.ASCENDING, restored.downloadedCollectionSortDirection)
+        assertEquals(CollectionSort.ARTIST.ordinal, backing.getInt(DownloadedCollectionSortKey, -1))
+        assertEquals(SortDirection.ASCENDING.ordinal, backing.getInt(DownloadedCollectionSortDirectionKey, -1))
+    }
+
     @Test
     fun migratesLegacyOpenRouterModelDefaultToQwen() {
         val backing = MapSettings()

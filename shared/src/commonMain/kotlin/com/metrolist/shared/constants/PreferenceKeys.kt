@@ -143,6 +143,8 @@ val LibraryGridColumnsKey = "library_grid_columns"
 val LibraryPinchColumnsKey = "library_pinch_columns"
 val LikedSongSortKey = "likedSongSort"
 val LikedSongSortDirectionKey = "likedSongSortDirection"
+val DownloadedCollectionSortKey = "downloadedCollectionSort"
+val DownloadedCollectionSortDirectionKey = "downloadedCollectionSortDirection"
 
 val LibrarySortingByFilterKey = "library_sorting_by_filter"
 val LibrarySortDirectionKey = "library_sort_direction"

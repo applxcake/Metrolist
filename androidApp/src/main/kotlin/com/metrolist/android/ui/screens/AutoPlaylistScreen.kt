@@ -267,8 +267,12 @@ fun AutoPlaylistScreen(
     var collectionEntries by remember { mutableStateOf<List<CachedAudioEntity>>(emptyList()) }
     var collectionQuery by remember { mutableStateOf("") }
     val playCounts by remember(database) { database.collectionPlayCounts() }.collectAsState(emptyMap())
-    var collectionDirection by remember { mutableStateOf(SortDirection.DESCENDING) }
-    var collectionSort by remember { mutableStateOf(CollectionSort.NEWEST) }
+    var collectionDirection by remember(currentType) {
+        mutableStateOf(if (currentType == "downloaded") Settings.shared.downloadedCollectionSortDirection else SortDirection.DESCENDING)
+    }
+    var collectionSort by remember(currentType) {
+        mutableStateOf(if (currentType == "downloaded") Settings.shared.downloadedCollectionSort else CollectionSort.NEWEST)
+    }
     var playlistSort by remember(currentType) {
         mutableStateOf(if (currentType == "liked") Settings.shared.likedSongSort else Settings.shared.playlistSongSort)
     }
@@ -712,9 +716,16 @@ fun AutoPlaylistScreen(
                                     onSortChange = {
                                         collectionSort = it
                                         collectionDirection = it.defaultDirection
+                                        if (currentType == "downloaded") {
+                                            Settings.shared.downloadedCollectionSort = it
+                                            Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
+                                        }
                                     },
                                     sortDirection = collectionDirection,
-                                    onSortDirectionChange = { collectionDirection = it },
+                                    onSortDirectionChange = {
+                                        collectionDirection = it
+                                        if (currentType == "downloaded") Settings.shared.downloadedCollectionSortDirection = it
+                                    },
                                     modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
                                     showSearch = false,
                                 )

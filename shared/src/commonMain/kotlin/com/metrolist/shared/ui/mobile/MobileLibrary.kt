@@ -366,8 +366,24 @@ internal fun MobileSongCollectionScreen(
     val isStoredCollection = localPlaylistId == null && type in setOf("downloaded", "cached")
     var collectionEntries by remember(type) { mutableStateOf<List<CachedAudioEntity>>(emptyList()) }
     var collectionQuery by remember(type) { mutableStateOf("") }
-    var collectionSort by remember(type) { mutableStateOf(CollectionSort.NEWEST) }
-    var collectionDirection by remember(type) { mutableStateOf(SortDirection.DESCENDING) }
+    var collectionSort by remember(type, localPlaylistId) {
+        mutableStateOf(
+            if (localPlaylistId == null && type == "downloaded") {
+                Settings.shared.downloadedCollectionSort
+            } else {
+                CollectionSort.NEWEST
+            },
+        )
+    }
+    var collectionDirection by remember(type, localPlaylistId) {
+        mutableStateOf(
+            if (localPlaylistId == null && type == "downloaded") {
+                Settings.shared.downloadedCollectionSortDirection
+            } else {
+                SortDirection.DESCENDING
+            },
+        )
+    }
     val playCounts by remember(database) { database.collectionPlayCounts() }.collectAsState(emptyMap())
     val metadata =
         remember(collectionEntries, playCounts) {
@@ -756,9 +772,18 @@ internal fun MobileSongCollectionScreen(
                                 onSortChange = {
                                     collectionSort = it
                                     collectionDirection = it.defaultDirection
+                                    if (localPlaylistId == null && type == "downloaded") {
+                                        Settings.shared.downloadedCollectionSort = it
+                                        Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
+                                    }
                                 },
                                 sortDirection = collectionDirection,
-                                onSortDirectionChange = { collectionDirection = it },
+                                onSortDirectionChange = {
+                                    collectionDirection = it
+                                    if (localPlaylistId == null && type == "downloaded") {
+                                        Settings.shared.downloadedCollectionSortDirection = it
+                                    }
+                                },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }

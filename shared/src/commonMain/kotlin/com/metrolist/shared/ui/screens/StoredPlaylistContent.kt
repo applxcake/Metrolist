@@ -84,11 +84,18 @@ fun StoredPlaylistContent(
     onAddToPlaylist: (List<SongItem>) -> Unit,
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit = { _, _, content -> content() },
 ) {
-    var collectionDirection by remember(id) { mutableStateOf(SortDirection.DESCENDING) }
+    val isDownloadedCollection = id == "local:downloaded"
+    var collectionDirection by remember(id) {
+        mutableStateOf(
+            if (isDownloadedCollection) Settings.shared.downloadedCollectionSortDirection else SortDirection.DESCENDING,
+        )
+    }
     val playback = LocalPlaybackController.current
     val playbackState by playback.state.collectAsState()
     var query by remember(id) { mutableStateOf("") }
-    var collectionSort by remember(id) { mutableStateOf(CollectionSort.NEWEST) }
+    var collectionSort by remember(id) {
+        mutableStateOf(if (isDownloadedCollection) Settings.shared.downloadedCollectionSort else CollectionSort.NEWEST)
+    }
     var playlistSort by remember(id) { mutableStateOf(Settings.shared.likedSongSort) }
     var playlistSortDirection by remember(id) { mutableStateOf(Settings.shared.likedSongSortDirection) }
     var reorderMode by remember(id) { mutableStateOf(false) }
@@ -237,9 +244,16 @@ fun StoredPlaylistContent(
                             onSortChange = {
                                 collectionSort = it
                                 collectionDirection = it.defaultDirection
+                                if (isDownloadedCollection) {
+                                    Settings.shared.downloadedCollectionSort = it
+                                    Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
+                                }
                             },
                             sortDirection = collectionDirection,
-                            onSortDirectionChange = { collectionDirection = it },
+                            onSortDirectionChange = {
+                                collectionDirection = it
+                                if (isDownloadedCollection) Settings.shared.downloadedCollectionSortDirection = it
+                            },
                             onClear = { confirmClear = true },
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
