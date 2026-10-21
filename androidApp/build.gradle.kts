@@ -240,7 +240,7 @@ android {
         create("benchmark") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".benchmark"
             isDebuggable = false
             isProfileable = true
             matchingFallbacks += "release"

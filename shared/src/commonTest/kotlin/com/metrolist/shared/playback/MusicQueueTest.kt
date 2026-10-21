@@ -470,6 +470,60 @@ class MusicQueueTest {
     }
 
     @Test
+    fun duplicatePreventionKeepsInsertionBoundaryAndCurrentOccurrence() {
+        val original = listOf(song("a"), song("current"), song("b"), song("a"), song("tail"))
+        for (shuffled in listOf(false, true)) {
+            val queue =
+                MusicQueue().apply {
+                    restore(
+                        MusicQueueSnapshot(
+                            displayedItems = original,
+                            originalItems = original,
+                            currentIndex = 1,
+                            isShuffled = shuffled,
+                        ),
+                    )
+                }
+            val currentKey =
+                queue.state.value.entries[1]
+                    .key
+
+            queue.addToQueue(listOf(song("a"), song("b"), song("b"), song("current")), preventDuplicates = true, insertIndex = 2)
+
+            assertEquals(listOf("current", "a", "b", "tail"), queue.items.value.map { it.id })
+            assertEquals(0, queue.currentIndex.value)
+            assertEquals(
+                currentKey,
+                queue.state.value.entries[0]
+                    .key,
+            )
+            assertEquals(queue.snapshot(), MusicQueue().apply { restore(queue.snapshot()) }.snapshot())
+        }
+    }
+
+    @Test
+    fun duplicatePreventionClampsInsertionBeforeRemovingOccurrences() {
+        val original = listOf(song("a"), song("current"), song("b"), song("a"), song("tail"))
+        val cases =
+            listOf(
+                -1 to listOf("a", "b", "current", "tail"),
+                1 to listOf("a", "b", "current", "tail"),
+                4 to listOf("current", "a", "b", "tail"),
+                99 to listOf("current", "tail", "a", "b"),
+                null to listOf("current", "tail", "a", "b"),
+            )
+        for ((insertIndex, expected) in cases) {
+            val queue = MusicQueue().apply { setQueue(original, startIndex = 1) }
+
+            queue.addToQueue(listOf(song("a"), song("b")), preventDuplicates = true, insertIndex = insertIndex)
+
+            assertEquals(expected, queue.items.value.map { it.id })
+            assertEquals(expected.indexOf("current"), queue.currentIndex.value)
+            assertEquals(queue.items.value, queue.snapshot().originalItems)
+        }
+    }
+
+    @Test
     fun publishedSnapshotKeepsOrderAndIndexTogetherWhenDuplicateListsAreConflated() {
         val duplicate = song("same")
         val queue =

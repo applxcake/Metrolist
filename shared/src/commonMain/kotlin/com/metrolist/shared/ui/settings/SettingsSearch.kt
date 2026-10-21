@@ -132,7 +132,7 @@ internal fun SettingsSearchField(
     }
 }
 
-private data class SettingsSearchResult(
+internal data class SettingsSearchResult(
     val page: SettingsPageRegistration,
     val item: SettingsItemRegistration?,
     val context: String? = null,
@@ -146,51 +146,7 @@ internal fun SettingsSearchResults(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val normalized = query.trim().lowercase()
-    val results =
-        remember(registry, normalized) {
-            if (normalized.isBlank()) {
-                emptyList()
-            } else {
-                registry.pages
-                    .flatMap { page ->
-                        buildList {
-                            if (page.title.lowercase().contains(normalized) || page.subtitle.lowercase().contains(normalized)) {
-                                add(SettingsSearchResult(page, null))
-                            }
-                            if (!page.custom) {
-                                page.groups.forEach { group ->
-                                    group.items.forEach { item ->
-                                        if (
-                                            page.id == SettingsPageId.HIDDEN_LIBRARY_ITEMS ||
-                                            page.id == SettingsPageId.BLOCKED_SONGS ||
-                                            page.id == SettingsPageId.BLOCKED_ARTISTS
-                                        ) {
-                                            return@forEach
-                                        }
-                                        val titleMatches = item.title.lowercase().contains(normalized)
-                                        val descriptionMatches =
-                                            item.description
-                                                .orEmpty()
-                                                .lowercase()
-                                                .contains(normalized)
-                                        val groupMatches = group.title.lowercase().contains(normalized)
-                                        if (titleMatches || descriptionMatches || groupMatches) {
-                                            val context =
-                                                when {
-                                                    descriptionMatches -> item.description
-                                                    groupMatches -> group.title
-                                                    else -> item.description
-                                                }
-                                            add(SettingsSearchResult(page, item, context))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }.distinctBy { it.page.id to it.item?.id }
-            }
-        }
+    val results = rememberSettingsSearchResults(registry, query)
     if (results.isEmpty()) {
         Column(
             modifier = modifier.fillMaxWidth().padding(vertical = 32.dp),
@@ -235,7 +191,7 @@ internal fun SettingsSearchResults(
 }
 
 @Composable
-private fun SearchResultRow(
+internal fun SearchResultRow(
     result: SettingsSearchResult,
     query: String,
     first: Boolean,
@@ -310,6 +266,57 @@ private fun highlightSearchMatches(
                 append(text.substring(matchIndex, matchIndex + match.length))
             }
             currentIndex = matchIndex + match.length
+        }
+    }
+}
+
+@Composable
+internal fun rememberSettingsSearchResults(
+    registry: SettingsUiRegistry,
+    query: String,
+): List<SettingsSearchResult> {
+    val normalized = query.trim().lowercase()
+    return remember(registry, normalized) {
+        if (normalized.isBlank()) {
+            emptyList()
+        } else {
+            registry.pages
+                .flatMap { page ->
+                    buildList {
+                        if (page.title.lowercase().contains(normalized) || page.subtitle.lowercase().contains(normalized)) {
+                            add(SettingsSearchResult(page, null))
+                        }
+                        if (!page.custom) {
+                            page.groups.forEach { group ->
+                                group.items.forEach { item ->
+                                    if (
+                                        page.id == SettingsPageId.HIDDEN_LIBRARY_ITEMS ||
+                                        page.id == SettingsPageId.BLOCKED_SONGS ||
+                                        page.id == SettingsPageId.BLOCKED_ARTISTS
+                                    ) {
+                                        return@forEach
+                                    }
+                                    val titleMatches = item.title.lowercase().contains(normalized)
+                                    val descriptionMatches =
+                                        item.description
+                                            .orEmpty()
+                                            .lowercase()
+                                            .contains(normalized)
+                                    val groupMatches = group.title.lowercase().contains(normalized)
+                                    if (titleMatches || descriptionMatches || groupMatches) {
+                                        val context =
+                                            when {
+                                                descriptionMatches -> item.description
+                                                groupMatches -> group.title
+                                                else -> item.description
+                                            }
+                                        add(SettingsSearchResult(page, item, context))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.distinctBy { it.page.id to it.item?.id }
         }
     }
 }

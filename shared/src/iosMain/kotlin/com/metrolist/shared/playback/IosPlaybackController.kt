@@ -29,8 +29,14 @@ import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -44,6 +50,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -57,25 +64,16 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIBackgroundTaskIdentifier
 import platform.UIKit.UIBackgroundTaskInvalid
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
-
-@Serializable
-internal data class IosPersistedPlaybackState(
-    val queue: MusicQueueSnapshot,
-    val positionMs: Long = 0L,
-    val repeatMode: RepeatMode = RepeatMode.OFF,
-    val queueTitle: String? = null,
-    val radioSeedSongId: String? = null,
-    val radioPlaylistId: String? = null,
-    val radioParams: String? = null,
-    val radioQueueFinite: Boolean = queue.displayedItems.size > 1,
-)
 
 internal class IosPlaybackController(
     private val player: MusicPlayer,
@@ -84,6 +82,7 @@ internal class IosPlaybackController(
     private val scope: CoroutineScope,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val audioStorage: IosAudioDownloadManager? = null,
+    private val persistenceDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val repository: () -> YouTubeRepository = { GlobalYouTubeRepository.instance },
 ) : PlaybackController {
     override val supportsVideoPlayback = false
@@ -123,7 +122,51 @@ internal class IosPlaybackController(
             ignoreUnknownKeys = true
             encodeDefaults = true
         }
-    private var lastPersistedState: String? = null
+    private val checkpointPersistence =
+        QueueCheckpointPersistence(
+            writeQueue = { Settings.shared.persistentPlaybackState = it },
+            writePosition = { Settings.shared.persistentPlaybackPosition = it },
+        )
+
+    private data class CheckpointWrite(
+        val state: QueuePlaybackState?,
+        val completion: CompletableDeferred<Unit>,
+    )
+
+    private val checkpointRequests = Channel<CheckpointWrite>(Channel.UNLIMITED)
+    private val checkpointWriter =
+        scope.launch(persistenceDispatcher) {
+            suspend fun persistBatch(first: CheckpointWrite) {
+                var latest = first
+                val completions = mutableListOf(first.completion)
+                while (true) {
+                    val next = checkpointRequests.tryReceive().getOrNull() ?: break
+                    latest = next
+                    completions += next.completion
+                }
+                try {
+                    checkpointPersistence.persist(latest.state)
+                    completions.forEach { it.complete(Unit) }
+                } catch (error: Exception) {
+                    completions.forEach { it.completeExceptionally(error) }
+                    Logger.w("IosPlaybackController", "Playback checkpoint failed type=${error::class.simpleName}")
+                }
+            }
+            try {
+                for (write in checkpointRequests) persistBatch(write)
+            } finally {
+                checkpointRequests.close()
+                withContext(NonCancellable) {
+                    checkpointRequests.tryReceive().getOrNull()?.let { persistBatch(it) }
+                }
+            }
+        }
+
+    private fun submitCheckpoint(state: QueuePlaybackState?): CompletableDeferred<Unit> {
+        val completion = CompletableDeferred<Unit>()
+        if (checkpointRequests.trySend(CheckpointWrite(state, completion)).isFailure) completion.cancel()
+        return completion
+    }
 
     private data class PendingPlayback(
         val generation: Long,
@@ -214,6 +257,7 @@ internal class IosPlaybackController(
                 get() = player.currentPosition.value
             override val durationMs: Long
                 get() = player.duration.value
+            override val playbackProgress = combine(player.currentPosition, player.duration) { position, duration -> position to duration }
             override var pauseAtEndOfMediaItems: Boolean = false
 
             override fun pause() {
@@ -284,6 +328,38 @@ internal class IosPlaybackController(
     init {
         restorePersistedPlayback()
         scope.launch {
+            val center = NSNotificationCenter.defaultCenter
+            val observer =
+                center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) {
+                    var task = UIBackgroundTaskInvalid
+
+                    fun finish() {
+                        if (task != UIBackgroundTaskInvalid) {
+                            UIApplication.sharedApplication.endBackgroundTask(task)
+                            task = UIBackgroundTaskInvalid
+                        }
+                    }
+                    task = UIApplication.sharedApplication.beginBackgroundTaskWithName("MetrolistPlaybackCheckpoint") { finish() }
+                    val checkpoint = savePlaybackState()
+                    scope.launch {
+                        try {
+                            checkpoint.await()
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            // The writer logs persistence failures; later events may retry.
+                        } finally {
+                            finish()
+                        }
+                    }
+                }
+            try {
+                awaitCancellation()
+            } finally {
+                center.removeObserver(observer)
+            }
+        }
+        scope.launch {
             var lastAudioQuality = Settings.shared.audioQuality
             snapshotFlow { Settings.shared.audioQuality }.distinctUntilChanged().collect { quality ->
                 if (quality == lastAudioQuality) return@collect
@@ -330,7 +406,16 @@ internal class IosPlaybackController(
         }
         scope.launch {
             player.isPlaying.collectLatest { isPlaying ->
-                savePlaybackState()
+                val checkpoint = savePlaybackState()
+                if (!isPlaying) {
+                    try {
+                        checkpoint.await()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // The writer logs persistence failures; later events may retry.
+                    }
+                }
                 while (isPlaying) {
                     delay(5_000.milliseconds)
                     savePlaybackState()
@@ -355,7 +440,9 @@ internal class IosPlaybackController(
                     player.currentMediaItemIndex.value.takeIf { queue.getOrNull(it) == request.song }
                         ?: queue.indexOfFirst { it === request.song }.takeIf { it >= 0 } ?: queue.indexOf(request.song)
                 val resumePositionMs =
-                    if (player.currentPlaybackResource.value == null && player.currentSong.value == request.song) {
+                    if ((player.currentPlaybackResource.value == null || player.loadError.value != null) &&
+                        player.currentSong.value == request.song
+                    ) {
                         player.currentPosition.value
                     } else {
                         0L
@@ -1240,19 +1327,17 @@ internal class IosPlaybackController(
         }
     }
 
-    private fun savePlaybackState() {
+    private fun savePlaybackState(): CompletableDeferred<Unit> {
         if (!Settings.shared.persistentQueue) {
-            if (Settings.shared.persistentPlaybackState.isNotEmpty()) {
-                Settings.shared.persistentPlaybackState = ""
-                lastPersistedState = null
-            }
-            return
+            return submitCheckpoint(null)
         }
         val pending = pendingPlayback.value
         val queue = pending?.queueSnapshot ?: player.queueSnapshot()
-        if (queue.displayedItems.isEmpty()) return
+        if (queue.displayedItems.isEmpty()) {
+            return submitCheckpoint(null)
+        }
         val state =
-            IosPersistedPlaybackState(
+            QueuePlaybackState(
                 queue =
                     queue.copy(
                         currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices),
@@ -1266,14 +1351,7 @@ internal class IosPlaybackController(
                 radioParams = currentRadioParams,
                 radioQueueFinite = isFiniteQueue,
             )
-        val encoded =
-            runCatching {
-                persistenceJson.encodeToString(IosPersistedPlaybackState.serializer(), state)
-            }.getOrNull() ?: return
-        if (encoded != lastPersistedState) {
-            lastPersistedState = encoded
-            Settings.shared.persistentPlaybackState = encoded
-        }
+        return submitCheckpoint(state)
     }
 
     private fun restorePersistedPlayback() {
@@ -1283,9 +1361,9 @@ internal class IosPlaybackController(
         if (raw.isBlank()) return
         try {
             val jsonElement = persistenceJson.parseToJsonElement(raw).jsonObject
-            val queueSnapshot: MusicQueueSnapshot
-            val posMs: Long
-            val repMode: RepeatMode
+            var queueSnapshot: MusicQueueSnapshot
+            var posMs: Long
+            var repMode: RepeatMode
             val qTitle: String? = jsonElement["queueTitle"]?.jsonPrimitive?.contentOrNull
             val radioSeed: String? =
                 (jsonElement["radioSeedSongId"] ?: jsonElement["radioQueueSeedSongId"])?.jsonPrimitive?.contentOrNull
@@ -1341,7 +1419,7 @@ internal class IosPlaybackController(
                 }
 
                 jsonElement.containsKey("queue") && jsonElement["queue"] is JsonObject -> {
-                    queueSnapshot = persistenceJson.decodeFromJsonElement(MusicQueueSnapshot.serializer(), jsonElement.getValue("queue"))
+                    queueSnapshot = persistenceJson.decodeFromJsonElement(StoredQueueSnapshotSerializer, jsonElement.getValue("queue"))
                     posMs = jsonElement["positionMs"]?.jsonPrimitive?.longOrNull ?: 0L
                     repMode =
                         jsonElement["repeatMode"]?.jsonPrimitive?.contentOrNull?.let { name ->
@@ -1354,6 +1432,16 @@ internal class IosPlaybackController(
                 }
             }
 
+            val revision = jsonElement["revision"]?.jsonPrimitive?.contentOrNull
+            val checkpoint =
+                runCatching {
+                    persistenceJson.decodeFromString(QueuePositionCheckpoint.serializer(), Settings.shared.persistentPlaybackPosition)
+                }.getOrNull()?.takeIf { it.revision == revision && it.currentIndex in queueSnapshot.displayedItems.indices }
+            if (checkpoint != null) {
+                queueSnapshot = queueSnapshot.copy(currentIndex = checkpoint.currentIndex)
+                posMs = checkpoint.positionMs
+                repMode = checkpoint.repeatMode
+            }
             if (queueSnapshot.displayedItems.isEmpty() || queueSnapshot.currentIndex !in queueSnapshot.displayedItems.indices) return
             recommendationsSongsOnly = queueSnapshot.recommendationsSongsOnly
             currentRadioSeedId = radioSeed

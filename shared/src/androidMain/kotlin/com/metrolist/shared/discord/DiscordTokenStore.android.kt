@@ -32,7 +32,6 @@ actual object DiscordTokenStore {
         synchronized(this) {
             if (prefs != null) return
             try {
-                AesKeystore.getOrCreateKey()
                 prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             } catch (e: Exception) {
                 Logger.e(TAG, "DiscordTokenStore init failed", e)

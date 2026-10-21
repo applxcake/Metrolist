@@ -111,7 +111,6 @@ internal class AndroidQueueCoordinator(
             playWhenReady = player.isPlaying.value,
             currentMediaItemIndex = currentIndex,
             currentPosition = player.getRealtimePositionMs(),
-            queueSongs = persistedQueue.displayedItems,
             queueSnapshot = persistedQueue,
             playbackState = if (player.isPlaying.value) 3 else 1,
             repeatMode = repeatMode.value,
@@ -326,6 +325,12 @@ internal class AndroidQueueCoordinator(
         return true
     }
 
+    private fun appendPlaylistSongs(songs: List<SongItem>) {
+        player.appendPlaylistSongs(songs)
+        queuedSongIds.addAll(songs.map(SongItem::id))
+        onSave()
+    }
+
     fun schedulePlaylistPage() {
         if (!PlaybackNetworkStateStore.current.connected) return
         if (playlistPageJob?.isActive == true || playlistPage?.hasMore != true) return
@@ -347,12 +352,7 @@ internal class AndroidQueueCoordinator(
                         }
                         playlistPage = next
                         val additions = BlockedContent.filterSongs(next.songs.drop(previous.songs.size))
-                        player.insertQueueItems(
-                            player.songQueue.value.size,
-                            if (player.isShuffleEnabled) additions.shuffled() else additions,
-                        )
-                        queuedSongIds.addAll(additions.map(SongItem::id))
-                        onSave()
+                        appendPlaylistSongs(additions)
                     } while (playlistPage?.hasMore == true &&
                         shouldLoadPlaylistPage(player.currentMediaItemIndex.value, player.songQueue.value.size)
                     )
@@ -391,6 +391,7 @@ internal class AndroidQueueCoordinator(
 
     fun bootstrapRecommendations(seedSongId: String) {
         if (!PlaybackNetworkStateStore.current.connected) return
+        if (!canBootstrapRecommendations()) return
         if (AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val sessionId = queueSessionId
         val requestGeneration = ++recommendationRequestGeneration
@@ -417,7 +418,7 @@ internal class AndroidQueueCoordinator(
                                 queueSessionId,
                                 recommendationRequestGeneration,
                             ) && PlaybackNetworkStateStore.current.connected && repeatMode.value == Player.REPEAT_MODE_OFF &&
-                                (!isFiniteQueue || Settings.shared.autoLoadMore) &&
+                                canBootstrapRecommendations() &&
                                 !AndroidDeviceConnect.manager.remote.isFollowing &&
                                 !AndroidListenTogetherManager.isGuestPlaybackLocked
                         },
@@ -440,6 +441,9 @@ internal class AndroidQueueCoordinator(
                 }
             }
     }
+
+    private fun canBootstrapRecommendations(): Boolean =
+        shouldBootstrapQueueRecommendations(isFiniteQueue, Settings.shared.autoLoadMore, playlistPage?.hasMore == true)
 
     fun selectQueueChip(chipId: String) {
         if (AndroidDeviceConnect.manager.remote.isFollowing || AndroidListenTogetherManager.isGuestPlaybackLocked) return
@@ -501,7 +505,7 @@ internal class AndroidQueueCoordinator(
                 expectedRequestGeneration,
                 queueSessionId,
                 recommendationRequestGeneration,
-            ) || (isFiniteQueue && !Settings.shared.autoLoadMore)
+            ) || !canBootstrapRecommendations()
         ) {
             return false
         }

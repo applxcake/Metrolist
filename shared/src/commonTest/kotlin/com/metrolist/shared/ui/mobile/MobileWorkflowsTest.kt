@@ -190,6 +190,7 @@ class MobileWorkflowsTest {
             workflow.addTo(playlist)
             runCurrent()
             assertEquals(listOf("first", "second", "first"), saved)
+            assertEquals(PlaylistAddCompletion("Queue", 3), workflow.completion)
             assertNull(workflow.song)
             assertFalse(workflow.failed)
         }
@@ -217,6 +218,7 @@ class MobileWorkflowsTest {
             workflow.addTo(playlist, allowDuplicate = true)
             runCurrent()
             assertEquals(listOf(song, song), saved)
+            assertEquals(PlaylistAddCompletion("Queue", 2), workflow.completion)
             assertTrue(workflow.songs.isEmpty())
         }
 }

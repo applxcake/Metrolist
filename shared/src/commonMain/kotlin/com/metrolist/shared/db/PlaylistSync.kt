@@ -1,5 +1,6 @@
 package com.metrolist.shared.db
 
+import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
@@ -97,7 +98,12 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
 suspend fun MusicDatabase.loadAndCachePlaylist(
     repository: YouTubeRepository,
     id: String,
-): Map<String, List<YTItem>> {
+): Map<String, List<YTItem>> = loadAndCachePlaylistPage(repository, id).sections
+
+suspend fun MusicDatabase.loadAndCachePlaylistPage(
+    repository: YouTubeRepository,
+    id: String,
+): PlaylistPage {
     val remoteId = dao().findPlaylistEntity(id)?.browseId ?: id
     val page =
         repository.completePlaylistPage(
@@ -108,6 +114,6 @@ suspend fun MusicDatabase.loadAndCachePlaylist(
         checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem).let { playlist ->
             playlist.copy(isEditable = playlist.isEditable || dao().findPlaylistEntity(id)?.isEditable == true)
         }
-    cacheRemotePlaylist(id, header, page.songs)
-    return page.sections + ("header" to listOf(header))
+    if (!page.isOffline) cacheRemotePlaylist(id, header, page.songs)
+    return page.copy(sections = page.sections + ("header" to listOf(header)))
 }

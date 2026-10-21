@@ -56,6 +56,7 @@ import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.LocalPlaybackController
+import com.metrolist.shared.ui.playback.listState
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -77,6 +78,7 @@ fun StoredPlaylistContent(
     headerAction: (@Composable () -> Unit)? = null,
     collectionMetadata: Map<String, CollectionMeta>? = null,
     playCounts: Map<String, Int> = emptyMap(),
+    onCollectionSortChange: (CollectionSort) -> Unit = {},
     onRemoveSongs: ((Set<String>) -> Unit)? = null,
     onClearCollection: (() -> Unit)? = null,
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
@@ -91,11 +93,12 @@ fun StoredPlaylistContent(
         )
     }
     val playback = LocalPlaybackController.current
-    val playbackState by playback.state.collectAsState()
+    val playbackState by remember(playback) { playback.listState }.collectAsState(playback.state.value.listState())
     var query by remember(id) { mutableStateOf("") }
     var collectionSort by remember(id) {
         mutableStateOf(if (isDownloadedCollection) Settings.shared.downloadedCollectionSort else CollectionSort.NEWEST)
     }
+    LaunchedEffect(id, collectionSort) { onCollectionSortChange(collectionSort) }
     var playlistSort by remember(id) { mutableStateOf(Settings.shared.likedSongSort) }
     var playlistSortDirection by remember(id) { mutableStateOf(Settings.shared.likedSongSortDirection) }
     var reorderMode by remember(id) { mutableStateOf(false) }
@@ -137,7 +140,10 @@ fun StoredPlaylistContent(
             }
         }
     val displayedIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
-    val selectedSongs = displayedSongs.filter { selection.isSelected(it.id) }
+    val selectedSongs =
+        remember(displayedSongs, selection.active, selection.selectedIds) {
+            if (selection.active) displayedSongs.filter { selection.isSelected(it.id) } else emptyList()
+        }
     val selectionEnabled = collectionMetadata != null && onRemoveSongs != null
 
     LaunchedEffect(songs) {
@@ -193,7 +199,7 @@ fun StoredPlaylistContent(
                     onRemove =
                         when {
                             id == "local:liked" -> {
-                                { selectedSongs.forEach { SongLikeState.removeLike(it.id) } }
+                                { SongLikeState.removeLikes(selectedSongs.map { it.id }) }
                             }
 
                             selectionEnabled -> {
@@ -218,7 +224,7 @@ fun StoredPlaylistContent(
         fallbackIcon = icon,
         cover = libraryCover(id.removePrefix("local:")),
         listState = listState,
-        currentSongId = playbackState.currentSong?.id,
+        currentSongId = playbackState.currentSongId,
         isPlaying = playbackState.isPlaying,
         header = {
             Row(

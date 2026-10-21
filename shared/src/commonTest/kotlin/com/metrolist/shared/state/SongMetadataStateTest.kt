@@ -1,11 +1,43 @@
 package com.metrolist.shared.state
 
+import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.Song
+import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SongMetadataStateTest {
+    @Test
+    fun metadataChangesIgnorePlaybackWritesButKeepEditsArtistChangesAndRemoval() =
+        runTest {
+            val original = Song(SongEntity("song", "Title", customTitle = "Custom"), listOf(ArtistEntity("artist", "Artist")))
+            val checkpoint = original.copy(song = original.song.copy(playbackPosition = 5000, totalPlayTime = 5000, liked = true))
+            val edited = checkpoint.copy(song = checkpoint.song.copy(customTitle = "Edited"))
+            val artistChanged = edited.copy(artists = listOf(ArtistEntity("artist", "Renamed artist")))
+            val emissions =
+                listOf(listOf(original), listOf(checkpoint), listOf(edited), listOf(artistChanged), emptyList(), emptyList())
+                    .asFlow()
+                    .displayMetadataChanges()
+                    .toList()
+            assertEquals(4, emissions.size)
+            assertEquals("Custom", emissions[0].getValue("song").customTitle)
+            assertEquals("Edited", emissions[1].getValue("song").customTitle)
+            assertEquals(
+                "Renamed artist",
+                emissions[2]
+                    .getValue("song")
+                    .canonicalArtists
+                    .single()
+                    .name,
+            )
+            assertEquals(emptyMap(), emissions[3])
+        }
+
     @Test
     fun clearedOverrideBridgesStaleItemWithoutMaskingNewMetadata() {
         val oldArtists = listOf(ArtistTiny("old", "Old artist"))

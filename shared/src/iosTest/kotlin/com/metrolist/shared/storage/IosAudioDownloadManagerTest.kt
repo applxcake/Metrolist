@@ -6,16 +6,24 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
+import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
@@ -27,6 +35,49 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class IosAudioDownloadManagerTest {
+    @Test
+    fun networkTransferDoesNotBlockPlaybackAndClearPreventsRepublishing() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var transfer: Deferred<Unit>? = null
+            try {
+                manager.storageUsage()
+                val song = SongItem("transfer", "test", null, emptyList(), null)
+                val resource = PlaybackResource(song.id, "https://media.example.test/audio", emptyMap(), null, null)
+                transfer =
+                    async(Dispatchers.Default) {
+                        manager.saveAudio(song, resource, KIND_CACHE) { _, _ ->
+                            started.complete(Unit)
+                            release.await()
+                            "audio/mp4" to 2048L
+                        }
+                    }
+                started.await()
+                // Room and the transfer use real threads; runTest would skip a virtual timeout.
+                withContext(Dispatchers.Default) {
+                    withTimeout(3000) {
+                        assertNull(manager.getCachedPlaybackResource(SongItem("unrelated", "test", null, emptyList(), null)))
+                        manager.clearCache()
+                    }
+                }
+                release.complete(Unit)
+                transfer.await()
+                assertNull(database.dao().cachedAudio(song.id))
+            } finally {
+                withContext(NonCancellable) {
+                    transfer?.cancelAndJoin()
+                    manager.close()
+                    backgroundScope.coroutineContext.job.cancelAndJoin()
+                    database.close()
+                    Settings.replaceSharedForTest(null)
+                }
+            }
+        }
+
     @Test
     fun removalRetainsRecordWhenFileCannotBeDeletedAndAcceptsAlreadyAbsentFiles() =
         runTest {
@@ -59,6 +110,7 @@ class IosAudioDownloadManagerTest {
             } finally {
                 NSFileManager.defaultManager.removeItemAtPath(path, error = null)
                 manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
                 database.close()
                 Settings.replaceSharedForTest(null)
             }
@@ -102,6 +154,7 @@ class IosAudioDownloadManagerTest {
                 assertEquals(replacement, database.dao().cachedAudio(old.songId))
             } finally {
                 manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
                 database.close()
                 Settings.replaceSharedForTest(null)
             }

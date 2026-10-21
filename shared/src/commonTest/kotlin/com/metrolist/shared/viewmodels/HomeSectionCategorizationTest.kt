@@ -39,6 +39,44 @@ class HomeSectionCategorizationTest {
     }
 
     @Test
+    fun chipCacheEvictsLeastRecentlyUsedPageAndExpiresFreshness() {
+        var cache: Map<String, Int> = emptyMap()
+        repeat(6) { cache = boundedHomeChipCache(cache, "chip-$it", it) }
+        cache = boundedHomeChipCache(cache, "chip-0", 0)
+        cache = boundedHomeChipCache(cache, "chip-6", 6)
+        assertEquals(listOf("chip-2", "chip-3", "chip-4", "chip-5", "chip-0", "chip-6"), cache.keys.toList())
+        assertTrue(isFreshHomeChip(10_000, 10_001))
+        assertEquals(false, isFreshHomeChip(10_000, 130_000))
+        assertEquals(false, isFreshHomeChip(null, 10_000))
+        assertEquals(false, isFreshHomeChip(10_000, 9_999))
+    }
+
+    @Test
+    fun hiddenBuiltInShelvesDoNotConsumeItemsOrTitles() {
+        val text = dummyText()
+        Settings.shared.homeSectionVisibility = "${text.keepListening}:false"
+        val sharedSong = song("shared")
+        val state = HomeUiState(keepListening = listOf(sharedSong), quickPicks = listOf(sharedSong))
+        val shelves = HomeShelfBuilder.build(state, text, 400.dp)
+        assertEquals(listOf(text.quickPicks), shelves.map { it.title })
+        assertEquals(listOf(sharedSong), shelves.single().items)
+    }
+
+    @Test
+    fun strictBlocksAndFiltersStayLocalButRelaxingRefreshes() {
+        val before = HomeFilterIdentity(setOf("one"), setOf("artist"), listOf(false))
+        val stricter = before.copy(songs = setOf("one", "two"))
+        assertEquals(false, stricter.requiresRefreshAfter(before))
+        assertTrue(before.requiresRefreshAfter(stricter))
+        assertTrue(before.copy(artists = emptySet()).requiresRefreshAfter(before))
+        val strictSettings = before.copy(settings = listOf(true), minimumDuration = 60L, aiArtists = setOf("@blocked"))
+        assertEquals(false, strictSettings.requiresRefreshAfter(before))
+        assertTrue(before.requiresRefreshAfter(strictSettings))
+        assertTrue(strictSettings.copy(minimumDuration = 30L).requiresRefreshAfter(strictSettings))
+        assertTrue(strictSettings.copy(aiArtists = emptySet()).requiresRefreshAfter(strictSettings))
+    }
+
+    @Test
     fun signedInHomeDropsRegionalChartShelves() {
         val sections =
             listOf(

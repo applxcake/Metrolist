@@ -244,30 +244,9 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun videoReplacementDisablesItsTrackWhenSurfaceWasClearedDuringWarmup() {
-        assertFalse(
-            shouldEnableVideoTrackAfterWarmup(
-                hasVideo = true,
-                hasSurface = false,
-                surfaceRevisionAtPrepare = 1L,
-                surfaceRevisionAtHandoff = 2L,
-            ),
-        )
-        assertTrue(
-            shouldEnableVideoTrackAfterWarmup(
-                hasVideo = true,
-                hasSurface = false,
-                surfaceRevisionAtPrepare = 1L,
-                surfaceRevisionAtHandoff = 1L,
-            ),
-        )
-        assertTrue(
-            shouldEnableVideoTrackAfterWarmup(
-                hasVideo = true,
-                hasSurface = true,
-                surfaceRevisionAtPrepare = 1L,
-                surfaceRevisionAtHandoff = 2L,
-            ),
-        )
+    fun videoReplacementDisablesItsTrackAfterWarmupUnlessVisible() {
+        assertFalse(shouldEnableVideoTrackAfterWarmup(hasVideo = true, hasSurface = false))
+        assertFalse(shouldEnableVideoTrackAfterWarmup(hasVideo = false, hasSurface = true))
+        assertTrue(shouldEnableVideoTrackAfterWarmup(hasVideo = true, hasSurface = true))
     }
 }

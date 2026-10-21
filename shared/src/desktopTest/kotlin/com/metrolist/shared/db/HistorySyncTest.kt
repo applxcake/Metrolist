@@ -22,7 +22,7 @@ class HistorySyncTest {
                 val song = SongItem("song", "Title", null, emptyList(), null)
                 val timestamp = 1_765_000_000_000L
                 db.recordHistoryPlay(song, timestamp, source = "LOCAL", token = "known", playTimeMs = 15_000L)
-                val known = HistorySyncIndex(db.history())
+                val known = db.historySyncIndex(listOf(YouTubeHistoryEntry(song, "some day", "known") to timestamp))
                 val original = db.history()
                 for (text in listOf("", "Earlier", "最近")) {
                     val estimate = estimateHistoryPlayedAtMs(text, 0, timestamp + 86_400_000L)
@@ -197,7 +197,7 @@ class HistorySyncTest {
                 val start = 1_765_000_000_000L
                 val first = YouTubeHistoryEntry(song, "some day", "first")
                 db.recordHistoryPlay(song, start, source = "LOCAL", token = "first", playTimeMs = 15_000L)
-                val known = HistorySyncIndex(db.history())
+                val known = db.historySyncIndex(listOf(first to start))
                 val firstId = db.history().single().id
                 db.applyYouTubeHistoryEntry(first, start + 86_400_000L, known)
                 assertEquals(firstId, db.history().single().id)

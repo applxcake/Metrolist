@@ -34,6 +34,8 @@ data class PlaylistLibraryStats(
     val playtime: Long?,
 )
 
+private const val SQLITE_MAX_BIND_PARAMETERS = 999
+
 private const val PLAYLIST_SONG_COUNT =
     "CASE WHEN isLocal OR browseId IS NULL " +
         "THEN (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) " +
@@ -42,6 +44,24 @@ private const val PLAYLIST_SONG_COUNT =
 
 @Dao
 interface PlaylistDao {
+    @Query(
+        """
+        SELECT p.id, p.browseId, p.name, p.thumbnailUrl, p.isLocal FROM playlist p
+        WHERE p.bookmarkedAt IS NOT NULL AND (
+            p.rowid IN (
+                SELECT MIN(rowid) FROM playlist WHERE bookmarkedAt IS NOT NULL
+                GROUP BY CASE WHEN browseId IS NOT NULL AND NOT isLocal THEN 'online:' || browseId ELSE 'local:' || id END
+                ORDER BY (browseId IS NOT NULL AND NOT isLocal), MIN(rowid) LIMIT 8
+            ) OR p.id IN (
+                SELECT id FROM speed_dial WHERE type IN ('PLAYLIST', 'LOCAL_PLAYLIST') ORDER BY `index`, createDate, id LIMIT 8
+            ) OR p.browseId IN (
+                SELECT id FROM speed_dial WHERE type IN ('PLAYLIST', 'LOCAL_PLAYLIST') ORDER BY `index`, createDate, id LIMIT 8
+            )
+        ) ORDER BY p.rowid
+        """,
+    )
+    fun widgetPlaylists(): Flow<List<WidgetPlaylist>>
+
     @Transaction
     @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position")
     fun playlistSongs(playlistId: String): Flow<List<PlaylistSong>>
@@ -147,7 +167,11 @@ interface PlaylistDao {
         GROUP BY playlist.id
         """,
     )
-    suspend fun playlistLibraryStats(playlistIds: List<String>): List<PlaylistLibraryStats>
+    suspend fun playlistLibraryStatsChunk(playlistIds: List<String>): List<PlaylistLibraryStats>
+
+    @Transaction
+    suspend fun playlistLibraryStats(playlistIds: List<String>): List<PlaylistLibraryStats> =
+        playlistIds.distinct().chunked(SQLITE_MAX_BIND_PARAMETERS).flatMap { playlistLibraryStatsChunk(it) }
 
     @Transaction
     @Query(
@@ -263,3 +287,11 @@ interface PlaylistDao {
             )
         }
 }
+
+data class WidgetPlaylist(
+    val id: String,
+    val browseId: String?,
+    val name: String,
+    val thumbnailUrl: String?,
+    val isLocal: Boolean,
+)

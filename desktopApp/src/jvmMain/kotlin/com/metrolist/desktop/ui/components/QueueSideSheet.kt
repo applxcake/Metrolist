@@ -248,7 +248,7 @@ internal fun DesktopQueueContent(
                         }
 
                         QueueEvent.LikeSelected -> {
-                            selectedSongs().forEach(SongLikeState::addLike)
+                            SongLikeState.addLikes(selectedSongs())
                             selectedEntryKeys = emptySet()
                         }
 

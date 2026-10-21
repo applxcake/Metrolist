@@ -11,10 +11,16 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -34,6 +40,62 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class MusicPlayerRestoreTest {
+    @Test
+    fun rejectedDirectLoadEmitsOneTypedFailureAndPreservesPlaybackIntent() =
+        runBlocking {
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(
+                                chain
+                                    .request()
+                                    .url.pathSegments
+                                    .last()
+                                    .toInt(),
+                            ).message("Rejected")
+                            .body(ByteArray(0).toResponseBody())
+                            .build()
+                    }.build()
+            try {
+                for (responseStatus in listOf(401, 403, 404, 410, 416)) {
+                    for (startPaused in listOf(false, true)) {
+                        val player = MusicPlayer(mediaHttpClient = client)
+                        val failures = CopyOnWriteArrayList<PlaybackFailure>()
+                        val observer = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect { failures += it } }
+                        try {
+                            val song = SongItem("rejected", "Rejected", null, emptyList(), null)
+                            val resource =
+                                resource(song.id, "https://media.example.test/$responseStatus").copy(contentLengthBytes = 32L)
+                            val transition = player.beginPendingPlayback(song)
+
+                            assertFalse(player.playPending(song, resource, transition, startPaused))
+                            withTimeout(5_000) { while (failures.none { it.stage == "audio_prepare" }) delay(10) }
+                            delay(100)
+
+                            val failure = failures.single()
+                            assertEquals(responseStatus, failure.httpStatusCode, failure.toString())
+                            assertEquals(responseStatus, failure.cause?.findPlaybackHttpStatusCode())
+                            assertEquals(PlaybackFailureClassifier.fromHttpStatus(responseStatus), failure.category)
+                            assertEquals(!startPaused, failure.resumePlayback)
+                            assertEquals(player.currentPlaybackInstanceId, failure.playbackInstanceId)
+                            assertNull(player.loadFailure.value)
+                        } finally {
+                            observer.cancel()
+                            player.release()
+                        }
+                    }
+                }
+            } finally {
+                client.connectionPool.evictAll()
+                client.dispatcher.executorService.shutdownNow()
+            }
+        }
+
     @Test
     fun renderedPlaybackReportsClientHealthOncePerInstanceAndNeverWhilePaused() =
         runBlocking {

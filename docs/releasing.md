@@ -30,3 +30,5 @@ Required configuration: `OPENROUTER_API_KEY`, `PIXELDRAIN_API_KEY`, `DISCORD_TES
 - [`changelog.md`](changelog.md) holds the hand-written notes for stable releases.
 - F-Droid/IzzyOnDroid metadata lives in `fastlane/metadata/android/en-US/`, with per-version changelogs under `changelogs/<versionCode>.txt`.
 - Before releasing KMP to stores, add proper phone screenshots to `fastlane/metadata/android/en-US/images/phoneScreenshots/` as `screenshot_<n>.png`, and add `images/featureGraphic.png`.
+
+Windows portable archive install manifests declare `appVersion` as a Gradle input, so changing a version regenerates `install-manifest.json` even when its output already exists.

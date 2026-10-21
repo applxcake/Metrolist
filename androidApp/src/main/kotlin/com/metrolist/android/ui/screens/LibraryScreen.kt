@@ -564,11 +564,9 @@ fun LibraryScreen(
                 AlbumMenu(
                     album = item,
                     onDismiss = { menuItem = null },
-                    onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
+                    onPlay = { playerConnection?.playAlbum(item.id, item.title) },
                     onShuffle = {
-                        withSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
-                        }
+                        playerConnection?.playAlbum(item.id, item.title, shuffle = true)
                     },
                     onShare = { share("https://music.youtube.com/browse/${item.id}", shareAlbumText) },
                     onPlayNext = { queue(item, playNext = true) },
@@ -598,10 +596,18 @@ fun LibraryScreen(
                 PlaylistMenu(
                     playlist = item,
                     onDismiss = { menuItem = null },
-                    onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
+                    onPlay = {
+                        if (item.isLocal) {
+                            withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) }
+                        } else {
+                            playerConnection?.playPlaylist(item.id, item.title)
+                        }
+                    },
                     onShuffle = {
-                        withSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
+                        if (item.isLocal) {
+                            withSongs(item) { playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true) }
+                        } else {
+                            playerConnection?.playPlaylist(item.id, item.title, shuffle = true)
                         }
                     },
                     onShare =

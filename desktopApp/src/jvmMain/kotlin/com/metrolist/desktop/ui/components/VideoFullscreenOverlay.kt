@@ -4,6 +4,7 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -45,7 +46,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -70,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
@@ -117,13 +121,17 @@ fun VideoFullscreenOverlay(
     toggleWindowFullscreen: () -> Unit,
 ) {
     val visible = UiState.showVideoFullscreen && PlayerState.isVideoAvailable && PlayerState.currentTrack != null
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = visible
+    SideEffect { UiState.videoFullscreenObscuresPlayer = visibility.isIdle && visibility.currentState && visible }
+    DisposableEffect(Unit) { onDispose { UiState.videoFullscreenObscuresPlayer = false } }
     val showQueue = UiState.showVideoFullscreenQueue
     val showLyrics = UiState.showVideoFullscreenLyrics
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
     var showDetailsDialog by remember { mutableStateOf(false) }
 
     AnimatedVisibility(
-        visible = visible,
+        visibleState = visibility,
         enter = fadeIn(tween(220)),
         exit = fadeOut(tween(220)),
     ) {
@@ -852,6 +860,14 @@ private fun VideoFullscreenDisplay(
     onTogglePlay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var videoViewport by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(videoViewport) {
+        if (videoViewport.width > 0 && videoViewport.height > 0) {
+            delay(320)
+            PlayerState.setVideoTargetSize(videoViewport.width, videoViewport.height)
+        }
+    }
+
     var showContextMenu by remember { mutableStateOf(false) }
     var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
     val density = LocalDensity.current
@@ -909,7 +925,7 @@ private fun VideoFullscreenDisplay(
         VideoRenderer(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Fit,
-            onViewportSizeChanged = PlayerState::setVideoTargetSize,
+            onViewportSizeChanged = { width, height -> videoViewport = IntSize(width, height) },
         )
 
         VideoContextMenu(

@@ -11,6 +11,7 @@ import com.metrolist.shared.listentogether.network.ReconnectedPayload
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
 import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
+import com.metrolist.shared.listentogether.network.SyncStatePayload
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -117,6 +118,150 @@ class ListenTogetherManagerSyncTest {
                 testManager.manager.handleReconnected(reconnected.copy(state = roomState(current, emptyList())))
                 assertTrue(playback.playing.value)
                 assertEquals(10_000L, playback.lastRemotePosition)
+            } finally {
+                testManager.close()
+            }
+        }
+
+    @Test
+    fun `host commands preserve local playback during and after failed room resolution`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val local = song("local")
+            val localQueue = listOf(local, song("local-next"))
+            playback.currentSong.value = local
+            playback.queue.value = localQueue
+            playback.positionMs.value = 4_000L
+            playback.playing.value = true
+            val resolution = CompletableDeferred<SongItem?>()
+            val testManager = newManager(playback, ListenTogetherTrackResolver { resolution.await() })
+            try {
+                testManager.manager.handleReconnected(
+                    ReconnectedPayload("ROOM1234", "guest", roomState(song("room"), emptyList()), false),
+                )
+                assertFalse(playback.playing.value)
+
+                suspend fun sendHostCommands() {
+                    for (action in listOf(
+                        PlaybackActions.PLAY,
+                        PlaybackActions.PAUSE,
+                        PlaybackActions.SEEK,
+                        PlaybackActions.SKIP_NEXT,
+                        PlaybackActions.SKIP_PREV,
+                        PlaybackActions.SYNC_QUEUE,
+                    )) {
+                        testManager.manager.handleBinary(
+                            MessageCodec().encode(
+                                MessageTypes.SYNC_PLAYBACK,
+                                PlaybackActionPayload(
+                                    action,
+                                    trackId = "room",
+                                    position = 50_000L,
+                                    queue = listOf(track(song("room-next"))),
+                                ),
+                            ),
+                        )
+                    }
+                    assertEquals(local, playback.currentSong.value)
+                    assertEquals(localQueue, playback.queue.value)
+                    assertEquals(4_000L, playback.positionMs.value)
+                    assertFalse(playback.playing.value)
+                    assertEquals(0, playback.skipCalls)
+                }
+
+                sendHostCommands()
+                resolution.complete(null)
+                yield()
+                sendHostCommands()
+                assertEquals(0, playback.playQueueCalls)
+                assertTrue(playback.playingChanges.none { it })
+            } finally {
+                testManager.close()
+            }
+        }
+
+    @Test
+    fun `failed room playback stays paused until a sync reloads the track`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val room = song("room")
+            playback.readiness.value = PlaybackReadiness.FAILED
+            val testManager = newManager(playback, ListenTogetherTrackResolver { room })
+            try {
+                testManager.manager.handleReconnected(
+                    ReconnectedPayload("ROOM1234", "guest", roomState(room, emptyList()), false),
+                )
+                assertEquals(1, playback.playQueueCalls)
+                testManager.manager.handleBinary(
+                    MessageCodec().encode(
+                        MessageTypes.SYNC_PLAYBACK,
+                        PlaybackActionPayload(PlaybackActions.PLAY, room.id, 50_000L),
+                    ),
+                )
+                assertFalse(playback.playing.value)
+                assertNull(playback.lastRemotePosition)
+
+                testManager.manager.handleBinary(
+                    MessageCodec().encode(
+                        MessageTypes.SYNC_PLAYBACK,
+                        PlaybackActionPayload(PlaybackActions.CHANGE_TRACK, room.id, trackInfo = track(room)),
+                    ),
+                )
+                assertEquals(2, playback.playQueueCalls)
+                assertFalse(playback.playing.value)
+
+                testManager.manager.handleBinary(
+                    MessageCodec().encode(
+                        MessageTypes.SYNC_STATE,
+                        SyncStatePayload(track(room), true, 20_000L, 1_000L),
+                    ),
+                )
+                assertEquals(3, playback.playQueueCalls)
+                assertFalse(playback.playing.value)
+
+                playback.readiness.value = PlaybackReadiness.READY
+                testManager.manager.handleBinary(
+                    MessageCodec().encode(
+                        MessageTypes.SYNC_STATE,
+                        SyncStatePayload(track(room), true, 20_000L, 1_000L),
+                    ),
+                )
+                assertTrue(playback.playing.value)
+                assertEquals(20_000L, playback.lastRemotePosition)
+            } finally {
+                testManager.close()
+            }
+        }
+
+    @Test
+    fun `empty sync pauses playback and cancels an in-flight room load`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            playback.currentSong.value = current
+            playback.queue.value = listOf(current)
+            val resolution = CompletableDeferred<SongItem?>()
+            val testManager = newManager(playback, ListenTogetherTrackResolver { resolution.await() })
+            val codec = MessageCodec()
+            val emptyState = SyncStatePayload(null, false, 0L, 2_000L)
+            try {
+                testManager.manager.handleReconnected(
+                    ReconnectedPayload("ROOM1234", "guest", roomState(current, emptyList()), false),
+                )
+                assertTrue(playback.playing.value)
+                testManager.manager.handleBinary(codec.encode(MessageTypes.SYNC_STATE, emptyState))
+                assertFalse(playback.playing.value)
+
+                testManager.manager.handleBinary(
+                    codec.encode(MessageTypes.SYNC_STATE, SyncStatePayload(track(song("new")), true, 0L, 3_000L)),
+                )
+                testManager.manager.handleBinary(codec.encode(MessageTypes.SYNC_STATE, emptyState.copy(lastUpdate = 4_000L)))
+                resolution.complete(song("new"))
+                yield()
+                assertFalse(playback.playing.value)
+                assertEquals(current, playback.currentSong.value)
+                assertEquals(listOf(current), playback.queue.value)
+                assertEquals(0, playback.playQueueCalls)
             } finally {
                 testManager.close()
             }
@@ -837,6 +982,7 @@ class ListenTogetherManagerSyncTest {
         var playQueueCalls = 0
         var queueLoadGate: CompletableDeferred<Unit>? = null
         var addToQueueCalls = 0
+        var skipCalls = 0
         var staleQueueIndex: Int? = null
         var lastRemotePosition: Long? = null
         val playingChanges = mutableListOf<Boolean>()
@@ -873,9 +1019,13 @@ class ListenTogetherManagerSyncTest {
             queue.value += song
         }
 
-        override suspend fun skipToNextFromRemote() = Unit
+        override suspend fun skipToNextFromRemote() {
+            skipCalls++
+        }
 
-        override suspend fun skipToPreviousFromRemote() = Unit
+        override suspend fun skipToPreviousFromRemote() {
+            skipCalls++
+        }
 
         override suspend fun setPlayingFromRemote(playing: Boolean) {
             playingChanges += playing

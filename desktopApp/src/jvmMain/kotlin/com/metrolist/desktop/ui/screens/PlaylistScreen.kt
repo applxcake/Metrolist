@@ -334,6 +334,9 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             playlist = playlistInfo,
             songs = displayedSongs,
             artworkSongs = songs,
+            reorderMode = reorderMode,
+            onReorder = PlaylistAlbumState::moveDisplayedSong,
+            onReorderFinished = PlaylistAlbumState::commitPendingReorder,
             header = {
                 PlaylistAlbumState.playlistLoadError?.let { error ->
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {

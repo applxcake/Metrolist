@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.Player
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
@@ -11,6 +12,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.PlaybackCrossfadeController
 import com.metrolist.shared.playback.SleepTimerController
+import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.hasReachedPlaybackCacheThreshold
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
 import com.metrolist.shared.playback.playbackCrossfadeGains
@@ -72,8 +74,12 @@ internal class AndroidQueueTransitions(
     private val queuePreCacheScheduler = QueuePreCacheScheduler(scope)
     private val deferredSabrCacheSongs = linkedMapOf<String, SongItem>()
     private val pendingAutomaticCacheSongs = linkedMapOf<String, SongItem>()
+    private val cacheRetryPolicy = CacheRetryPolicy(SystemClock::elapsedRealtime)
+    private var cacheQueueSessionId: Long? = null
 
     fun observe(sleepTimer: SleepTimerController) {
+        player.consumePreloadedNext = { consumePreloadedNext(player.currentPlaybackInstanceId) }
+
         scope.launch {
             nextTrackPreloadTriggers(
                 playbackPosition = player.currentPosition,
@@ -185,6 +191,7 @@ internal class AndroidQueueTransitions(
             snapshotFlow { Pair(Settings.shared.autoLoadMore, Settings.shared.maxSongCacheSize) }
                 .distinctUntilChanged()
                 .collect { (autoLoad, cacheSize) ->
+                    withContext(Dispatchers.IO) { DirectPlaybackCache.clear() }
                     if (!autoLoad || cacheSize == 0) {
                         deferredSabrCacheSongs.clear()
                         pendingAutomaticCacheSongs.clear()
@@ -441,6 +448,11 @@ internal class AndroidQueueTransitions(
         )
 
     fun scheduleQueuePreCache(sessionId: Long) {
+        if (cacheQueueSessionId != sessionId) {
+            cacheQueueSessionId = sessionId
+            deferredSabrCacheSongs.clear()
+            cacheRetryPolicy.reset()
+        }
         if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) {
             deferredSabrCacheSongs.clear()
             cancelSongCache()
@@ -457,6 +469,7 @@ internal class AndroidQueueTransitions(
                 player.isPlaying.value,
             )
         automatic.forEach { pendingAutomaticCacheSongs[it.id] = it }
+        while (pendingAutomaticCacheSongs.size > 32) pendingAutomaticCacheSongs.remove(pendingAutomaticCacheSongs.keys.first())
         val upcoming =
             upcomingPreCacheTracks(
                 player.songQueue.value,
@@ -464,6 +477,7 @@ internal class AndroidQueueTransitions(
                 repeatMode = queue.repeatMode.value,
             ).takeIf { it.firstOrNull()?.id == currentResource?.videoId }
                 .orEmpty()
+        deferredSabrCacheSongs.keys.retainAll(pendingAutomaticCacheSongs.keys + upcoming.map { it.id })
         val targets =
             if (queue.repeatMode.value == Player.REPEAT_MODE_ONE) {
                 (pendingAutomaticCacheSongs.values + upcoming).distinctBy { it.id }
@@ -476,13 +490,14 @@ internal class AndroidQueueTransitions(
         }
         queuePreCacheScheduler.schedule {
             cacheQueueSequentially(
-                targets = targets,
+                targets = targets.filter { cacheRetryPolicy.canAttempt(it.id) },
                 isCurrent = { sessionId == queue.queueSessionId },
                 isCached = { id ->
                     audioCacheManager.isCached(id).also { cached ->
                         if (cached) {
                             deferredSabrCacheSongs.remove(id)
                             pendingAutomaticCacheSongs.remove(id)
+                            cacheRetryPolicy.succeeded(id)
                         }
                     }
                 },
@@ -495,7 +510,7 @@ internal class AndroidQueueTransitions(
                             resolve = {
                                 player.currentPlaybackResource.value?.takeIf { it.videoId == song.id && !it.isSabr }
                                     ?: nextTrackPreloadResource?.takeIf { it.videoId == song.id && !it.isSabr }
-                                    ?: fetchPlaybackResource(song, false)
+                                    ?: fetchPlaybackResource(song, false).also { if (it == null) cacheRetryPolicy.failed(song.id) }
                             },
                             store = { resource ->
                                 audioCacheManager.cacheSong(
@@ -504,12 +519,22 @@ internal class AndroidQueueTransitions(
                                     playbackInstanceId = player.currentPlaybackInstanceId,
                                     isCurrentSong = song.id == player.currentSong.value?.id,
                                 )
-                                audioCacheManager.isCached(resource.musicVideoId ?: song.id)
+                                audioCacheManager.isCached(resource.musicVideoId ?: song.id).also { cached ->
+                                    if (cached) {
+                                        pendingAutomaticCacheSongs.remove(song.id)
+                                        cacheRetryPolicy.succeeded(song.id)
+                                    } else {
+                                        cacheRetryPolicy.failed(song.id)
+                                    }
+                                }
                             },
                         )
                     }
                 },
-                onFailure = { song, error -> Timber.tag(TAG).w(error, "Failed to cache song in queue: %s", song.id) },
+                onFailure = { song, error ->
+                    cacheRetryPolicy.failed(song.id)
+                    Timber.tag(TAG).w(error, "Failed to cache song in queue: %s", song.id)
+                },
             )
         }
     }

@@ -39,6 +39,12 @@ class VideoPlaybackClockTest {
             audioPosition.set(2_000L)
             Thread.sleep(100)
             assertTrue(renderedPosition.get() <= 1_040L)
+            val worker =
+                VideoPlayer::class.java
+                    .getDeclaredField("decodeThread")
+                    .apply { isAccessible = true }
+                    .get(player) as Thread
+            assertEquals(Thread.State.WAITING, worker.state, "Paused video must have no pacing deadline")
             player.setPlaybackSpeed(2f)
             player.resume()
             awaitFrame(renderedPosition, 2_000L)

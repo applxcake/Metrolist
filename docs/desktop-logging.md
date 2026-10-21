@@ -15,3 +15,9 @@ Each file is limited to 10 MiB, with at most five rotated archives (`app.log.1`
 through `app.log.5`) in addition to `app.log`. Oversized individual entries are
 truncated. Signed URL parameters, authorization/cookie headers, URL credentials
 and IP addresses are sanitized before writing.
+
+Desktop stream recovery reports to Sentry only when the current playback's bounded
+retry loop is exhausted. Failed intermediate attempts remain in the playback event
+log; a later successful retry or a superseding track selection does not produce a
+terminal stream error. Direct HTTP failures reach recovery through the decoder's
+stored stream error, preserving the HTTP status and emitting one failure per source.

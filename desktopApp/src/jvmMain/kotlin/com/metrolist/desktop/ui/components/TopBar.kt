@@ -18,6 +18,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -45,6 +46,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,6 +89,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -103,6 +108,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
@@ -301,12 +307,8 @@ fun WindowScope.TopBarWithPlayer(
 ) {
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
-    val position by PlayerState.playbackPosition.collectAsState()
-    val duration by PlayerState.playbackDuration.collectAsState()
     val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
-    val rawTopBarProgress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
-    val progress = if (PlayerState.isCrossfading) rawTopBarProgress.coerceIn(0f, 0.995f) else rawTopBarProgress.coerceIn(0f, 1f)
     val swapControls = PlayerState.swapPlayerControls
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val isMacOS = OsUtil.isMac
@@ -579,7 +581,10 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.basicMarquee(),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else 1,
+                                                ),
                                         )
                                         Text(
                                             currentTrack.artists.joinToString { it.displayName },
@@ -587,25 +592,14 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                            modifier = Modifier.basicMarquee(),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else 1,
+                                                ),
                                         )
                                     }
                                 }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(3.dp)
-                                            .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(progress)
-                                                .background(colorScheme.onPrimaryContainer),
-                                    )
-                                }
+                                TopBarPlaybackProgress(colorScheme.onPrimaryContainer)
                             }
                         }
                     }
@@ -1151,10 +1145,11 @@ fun ExpressiveDownloadIndicatorPill(
             states.filter { it.value == DownloadState.DOWNLOADING || it.value == DownloadState.QUEUED }
         }
 
+    val activeDownloadEntries = remember(activeDownloads) { activeDownloads.entries.toList() }
     val isVisible = activeDownloads.isNotEmpty()
 
     val totalInQueue = activeDownloads.size
-    val downloadingItems = activeDownloads.filter { it.value == DownloadState.DOWNLOADING }
+    val downloadingItems = remember(activeDownloads) { activeDownloads.filter { it.value == DownloadState.DOWNLOADING } }
     val currentSongProgress =
         if (downloadingItems.isNotEmpty()) {
             downloadingItems.keys
@@ -1292,11 +1287,11 @@ fun ExpressiveDownloadIndicatorPill(
                         }
                     }
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        activeDownloads.entries.forEach { entry ->
+                        items(activeDownloadEntries, key = { it.key }) { entry ->
                             val songId = entry.key
                             val state = entry.value
                             val songTitle = LibraryState.downloadTitles[songId] ?: songId
@@ -1393,5 +1388,22 @@ fun ExpressiveDownloadIndicatorPill(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TopBarPlaybackProgress(color: Color) {
+    if (UiState.videoFullscreenObscuresPlayer) return
+    val position = PlayerState.playbackPosition.collectAsState()
+    val duration = PlayerState.playbackDuration.collectAsState()
+    Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+        val fraction = if (duration.value > 0L) position.value.toFloat() / duration.value else 0f
+        val progress = fraction.coerceIn(0f, if (PlayerState.isCrossfading) 0.995f else 1f)
+        drawRect(color.copy(alpha = 0.2f))
+        drawRect(
+            color,
+            topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width * (1f - progress) else 0f, 0f),
+            size = Size(size.width * progress, size.height),
+        )
     }
 }

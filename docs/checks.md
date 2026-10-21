@@ -19,6 +19,8 @@ python3 scripts/test_compose_resource_escapes.py
 python3 scripts/test_hooks.py
 python3 scripts/test_build_ios.py
 python3 scripts/test_build_appimage.py
+python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
+python3 .github/tests/test_desktop_launcher.py
 python3 scripts/test_import_official_translations.py
 python3 -m unittest discover -s scripts -p 'test_collect_android_apks.py'
 
@@ -26,6 +28,8 @@ python3 -m unittest discover -s scripts -p 'test_collect_android_apks.py'
 python3 scripts/test_find_unused_strings.py
 python3 -m unittest scripts/test_tester_release_version.py
 ```
+
+Run debug verification separately from release packaging: shared `BuildConfig.DEBUG` is derived from the requested task names, so adding a release task disables logging expected by some backend tests.
 
 Android lint uses `androidApp/lint-baseline.xml`. It disables `MissingTranslation`, `MissingQuantity`, `PluralsCandidate` and `UnusedResources`, because lint cannot see the Compose Multiplatform accessors in `:shared`.
 
@@ -45,7 +49,7 @@ Verification workflows run on pushes to `main` and on pull requests against `mai
 | `verify-repository-checks.yml` | Changes to hooks, workflows or the checked scripts | Script and hook tests only, on a 5-minute budget. |
 | `tester-release.yml`, `release.yml` | Version bumps and tags | See [releasing.md](releasing.md). |
 
-`:desktopApp:build` also runs desktop ktlint through `check`. The desktop build is also where `testServerWithoutReflection` runs, as a dependency of `desktopTest`.
+`:desktopApp:build` also runs desktop ktlint through `check`. CI explicitly runs `:shared:desktopTest`, which depends on `:shared:testServerWithoutReflection`. The general task excludes the three suites owned by the dedicated task, so every backend test runs once. `:desktopApp:build` alone does not run shared tests.
 
 ## Build-time verification gates
 
@@ -56,7 +60,7 @@ These are Gradle tasks that fail the build when a packaging invariant breaks. Th
 | `:androidApp:generateAndroidStrings` | Every Android variant's resources | Android code or XML references an `R.string`/`R.plurals` key that is missing from the shared base catalog. See [strings.md](strings.md). |
 | `:androidApp:verify{Debug,Release,Benchmark}ComposeResources` | Finalizes `assemble<Variant>` | The APK lacks the Compose `strings.commonMain.cvr` asset. |
 | `:shared:verifyDesktopJarIntegrity` | `:desktopApp:build`, `createReleaseDistributable`, `packageRelease*` | The shared desktop JAR is missing compiled classes or has an unreadable entry. |
-| `:desktopApp:verifyReleaseDistributableJars` | `assembleWindowsRelease`, `packageReleaseDmg`, `packageReleaseAppImage`, Flatpak build | The bundled runtime is not Java 25. Other failures: kotlin-reflect or pinyin/nlp-common/heaven JARs come back, `mandarin.bin` or the Linux ARM64 WebView native is missing, SQLite/FFmpeg/JNA natives for another platform are bundled, the `ffmpeg`/`ffprobe` executables are bundled, enums used through `EnumMap` reflection lose `values()`, or compiled application classes are missing. |
+| `:desktopApp:verifyReleaseDistributableJars` | `assembleWindowsRelease`, `packageReleaseDmg`, `packageReleaseAppImage`, Flatpak build | The bundled runtime is not Java 25 or lacks the base CDS archive for compact object headers or the release launcher CDS options. Other failures: kotlin-reflect or pinyin/nlp-common/heaven JARs come back, `mandarin.bin` or the Linux ARM64 WebView native is missing, SQLite/FFmpeg/JNA natives for another platform are bundled, the `ffmpeg`/`ffprobe` executables are bundled, enums used through `EnumMap` reflection lose `values()`, or compiled application classes are missing. |
 | `:shared:verifyKuromojiPackaging` | `:shared:check` | The JVM Kuromoji JAR still contains dictionary `.bin` files or exceeds 1 MiB. See [japanese-romanization.md](japanese-romanization.md). |
 | `:shared:verifyIosKuromojiPackaging` | `:shared:check`, every `compileKotlinIos*` | The vendored iOS engine or bootstrap hash changes, or a dictionary payload is bundled. |
 | `:shared:testServerWithoutReflection` | `:shared:desktopTest` | The embedded server tests fail on a classpath where `ReflectionFactoryImpl` cannot load. See [kotlin-reflect.md](kotlin-reflect.md). |
@@ -86,3 +90,5 @@ These rules keep CI fast without skipping checks. Do not "simplify" them away.
 - There is no `buildSrc`. Its ephemeral outputs invalidated the configuration cache on every CI run, so custom tasks are registered inline in the build scripts.
 
 On 2026-10-10 the baselines were: Android about 4m 50s, desktop about 8m 15s (ARM64 is the slower leg), iOS about 6m 46s, and a full tester release about 21m with iOS IPA packaging on the critical path. When changing caching, compare one cold run and at least two warm runs against these numbers. Local builds cannot establish hosted-runner speedups.
+
+The desktop Sentry upload action scans all packaged JARs in one Python process and compares every `sentry-debug-meta.properties` entry byte-for-byte with the generated metadata. Missing identities, mismatches (including duplicate entries), and unreadable archives fail the upload. Its four fixture tests run in the repository-checks workflow.

@@ -11,10 +11,164 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceConnectRemoteTimingTest {
+    @Test
+    fun staleReleaseCannotEndANewerControllerSession() =
+        runTest {
+            val port = DelayedPlaybackPort { error("A controller must not load media") }
+            val remote = DeviceConnectRemote(this, { "controller" }, { _, _ -> true })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("target", supportsPlaybackClock = true)
+                remote.onMessage("target", DcSyncMessage(DcSyncMessageType.STATE, snapshot = snapshot()))
+                runCurrent()
+                remote.onMessage("target", DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = "previous", pause = true))
+                runCurrent()
+                assertTrue(remote.isFollowing)
+                assertTrue(port.state.playing)
+                remote.onMessage("target", DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = "session"))
+                runCurrent()
+                assertFalse(remote.isActive)
+                assertFalse(port.state.playing)
+            } finally {
+                remote.close()
+            }
+        }
+
+    @Test
+    fun staleReleaseCannotPauseANewerTargetSession() =
+        runTest {
+            val initial = snapshot().playback
+            val port = DelayedPlaybackPort {}.apply { state = initial }
+            val remote = DeviceConnectRemote(this, { "target" }, { _, _ -> true })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("controller")
+                remote.onMessage("controller", DcSyncMessage(DcSyncMessageType.ATTACH))
+                runCurrent()
+                val session = remote.state.value.sessionId
+                remote.onMessage("controller", DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = "previous", pause = true))
+                runCurrent()
+                assertEquals(setOf("controller"), remote.state.value.controllerIds)
+                assertTrue(port.state.playing)
+                remote.onMessage("controller", DcSyncMessage(DcSyncMessageType.RELEASE, sessionId = session, pause = true))
+                runCurrent()
+                assertFalse(remote.isActive)
+                assertFalse(port.state.playing)
+            } finally {
+                remote.close()
+            }
+        }
+
+    @Test
+    fun failedReturnHandoffKeepsTheTargetAudible() =
+        runTest {
+            val initial = snapshot().playback
+            val port = DelayedPlaybackPort {}.apply { state = initial }
+            val remote = DeviceConnectRemote(this, { "target" }, { _, message -> message.type != DcSyncMessageType.TRANSFER })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("controller")
+                remote.onMessage("controller", DcSyncMessage(DcSyncMessageType.ATTACH))
+                runCurrent()
+                remote.onMessage("controller", DcSyncMessage(DcSyncMessageType.PULL, sessionId = remote.state.value.sessionId))
+                runCurrent()
+                assertTrue(port.state.playing)
+                assertTrue(remote.isActive)
+                assertEquals(DcSyncError.UNAVAILABLE, remote.state.value.error)
+                remote.onPeerDisconnected("controller", intentional = false)
+                runCurrent()
+                assertFalse(remote.isActive)
+                assertTrue(port.state.playing)
+            } finally {
+                remote.close()
+            }
+        }
+
+    @Test
+    fun rejectedPullKeepsControllingWithoutStartingLocalAudio() =
+        runTest {
+            var loads = 0
+            val port = DelayedPlaybackPort { loads++ }
+            val remote = DeviceConnectRemote(this, { "controller" }, { _, _ -> true })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("target", supportsPlaybackClock = true)
+                remote.onMessage("target", DcSyncMessage(DcSyncMessageType.STATE, snapshot = snapshot()))
+                runCurrent()
+                remote.transferTo("controller")
+                runCurrent()
+                remote.onMessage("target", DcSyncMessage(DcSyncMessageType.ERROR, sessionId = "session", error = DcSyncError.NOT_ALLOWED))
+                runCurrent()
+                assertTrue(remote.isFollowing)
+                assertEquals(DcSyncError.NOT_ALLOWED, remote.state.value.error)
+                assertEquals(0, loads)
+                remote.transferTo("controller")
+                runCurrent()
+                remote.onMessage("target", DcSyncMessage(DcSyncMessageType.TRANSFER, snapshot = snapshot()))
+                runCurrent()
+                assertFalse(remote.isActive)
+                assertEquals(1, loads)
+                assertTrue(port.state.playing)
+            } finally {
+                remote.close()
+            }
+        }
+
+    @Test
+    fun unansweredPullKeepsControllingWithoutStartingLocalAudio() =
+        runTest {
+            var loads = 0
+            val port = DelayedPlaybackPort { loads++ }
+            val remote = DeviceConnectRemote(this, { "controller" }, { _, _ -> true }, transferTimeoutMs = 3_000)
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("target", supportsPlaybackClock = true)
+                remote.onMessage("target", DcSyncMessage(DcSyncMessageType.STATE, snapshot = snapshot()))
+                runCurrent()
+                remote.transferTo("controller")
+                runCurrent()
+                advanceTimeBy(3_001)
+                runCurrent()
+                assertTrue(remote.isFollowing)
+                assertEquals(DcSyncError.UNAVAILABLE, remote.state.value.error)
+                assertEquals(0, loads)
+            } finally {
+                remote.close()
+            }
+        }
+
+    @Test
+    fun unansweredTransferRestoresTheLastAudiblePosition() =
+        runTest {
+            var loads = 0
+            val initial = snapshot().playback
+            val port = DelayedPlaybackPort { loads++ }.apply { state = initial }
+            val remote =
+                DeviceConnectRemote(this, { "controller" }, { _, _ -> true }, transferTimeoutMs = 3_000, monotonicClockMs = {
+                    testScheduler.currentTime + 1
+                })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("target", supportsPlaybackClock = true)
+                runCurrent()
+                remote.transferTo("target")
+                runCurrent()
+                advanceTimeBy(3_001)
+                runCurrent()
+                assertFalse(remote.isActive)
+                assertTrue(port.state.playing)
+                assertEquals(initial.positionMs, port.state.positionMs)
+                assertEquals(1, loads)
+            } finally {
+                remote.close()
+            }
+        }
+
     @Test
     fun pausedTargetOnlyUpdatesWhenObservedStateChanges() =
         runTest {
@@ -74,16 +228,19 @@ class DeviceConnectRemoteTimingTest {
         }
 
     @Test
-    fun controllerStillCatchesUpWithAudibleTargetAfterSlowMirrorPreparation() =
-        runBlocking {
-            var now = 1_000L
-            val port = DelayedPlaybackPort { now += 8_000L }
-            val remote = DeviceConnectRemote(this, { "controller" }, { _, _ -> true }, monotonicClockMs = { now })
+    fun controllerUsesMetadataAndClockWithoutLoadingMedia() =
+        runTest {
+            val port = DelayedPlaybackPort { error("A controller must not load media") }
+            val remote = DeviceConnectRemote(this, { "controller" }, { _, _ -> true }, monotonicClockMs = { testScheduler.currentTime + 1 })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("target")
                 remote.onMessage("target", DcSyncMessage(DcSyncMessageType.STATE, snapshot = snapshot()))
-                assertEquals(9_000L, withTimeout(5_000) { port.seeks.receive() })
+                runCurrent()
+                assertEquals(1_000L, port.state.positionMs)
+                advanceTimeBy(8_001L)
+                runCurrent()
+                assertEquals(9_000L, port.state.positionMs)
                 assertTrue(remote.isFollowing)
             } finally {
                 remote.close()
@@ -128,6 +285,13 @@ class DeviceConnectRemoteTimingTest {
         override suspend fun seekTo(positionMs: Long) {
             state = state.copy(positionMs = positionMs)
             seeks.send(positionMs)
+        }
+
+        private var controlling = false
+
+        override suspend fun setControllerPlayback(playback: DcLocalPlaybackState?) {
+            if (playback != null || controlling) state = playback ?: state.copy(playing = false)
+            controlling = playback != null
         }
 
         override suspend fun setPlaying(playing: Boolean) {

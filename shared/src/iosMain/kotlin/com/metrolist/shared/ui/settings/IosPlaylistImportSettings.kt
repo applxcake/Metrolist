@@ -105,6 +105,7 @@ fun IosPlaylistImportSettings(
     var input by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf<List<PlaylistImportManager.CsvTrack>>(emptyList()) }
+    var sourceYouTubePlaylistId by remember { mutableStateOf<String?>(null) }
     var provider by remember { mutableStateOf<ImportSourceType?>(null) }
     var destination by remember { mutableStateOf<PlaylistImportManager.Destination>(PlaylistImportManager.Destination.NewLocal) }
     var progress by remember { mutableStateOf<ImportProgressState>(ImportProgressState.Idle) }
@@ -133,6 +134,7 @@ fun IosPlaylistImportSettings(
                 val currentJob = currentCoroutineContext()[Job]
                 tracks = emptyList()
                 provider = null
+                sourceYouTubePlaylistId = null
                 title = ""
                 progress = ImportProgressState.FetchingMetadata(file?.name ?: input)
                 try {
@@ -161,6 +163,7 @@ fun IosPlaylistImportSettings(
                                             )
                                         },
                                     source = youtubeMusicSource,
+                                    sourceYouTubePlaylistId = playlistId,
                                 )
                             } else {
                                 UnifiedPlaylistImporter
@@ -171,6 +174,7 @@ fun IosPlaylistImportSettings(
                         }
                     tracks = data.tracks
                     provider = data.provider
+                    sourceYouTubePlaylistId = data.sourceYouTubePlaylistId
                     title = data.title
                     progress = ImportProgressState.LoadingTracks(data.source, data.tracks.size, data.tracks.size)
                 } catch (error: CancellationException) {
@@ -209,7 +213,16 @@ fun IosPlaylistImportSettings(
                             return@launch
                         }
                     }
-                    UnifiedPlaylistImporter.executeImport(manager, title, tracks, target, provider) { progress = it }.getOrThrow()
+                    UnifiedPlaylistImporter
+                        .executeImport(
+                            manager,
+                            title,
+                            tracks,
+                            target,
+                            provider,
+                            sourceYouTubePlaylistId,
+                        ) { progress = it }
+                        .getOrThrow()
                 } catch (error: CancellationException) {
                     if (operation === currentJob) progress = ImportProgressState.Idle
                 } catch (error: Exception) {

@@ -505,6 +505,13 @@ class DeviceConnectCryptoTest {
             Settings.shared.innerTubeCookie = "SAPISID=test"
             Settings.shared.dataSyncId = "test-sync"
             val signedIn = AccountIdentity.snapshot()
+            assertTrue(signedIn === AccountIdentity.snapshot())
+            Settings.shared.innerTubeCookie = "SAPISID=rotated"
+            val rotated = AccountIdentity.snapshot()
+            assertNotEquals(signedIn.secret, rotated.secret)
+            assertEquals(signedIn.fingerprint, rotated.fingerprint)
+            Settings.shared.dataSyncId = "different-sync"
+            assertNotEquals(rotated.fingerprint, AccountIdentity.snapshot().fingerprint)
 
             assertTrue(anonymous.anonymous)
             assertFalse(signedIn.anonymous)

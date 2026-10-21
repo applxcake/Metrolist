@@ -1,12 +1,22 @@
 package com.metrolist.android.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.ContextCompat
 import com.metrolist.android.App
-import com.metrolist.android.MainActivity
 import com.metrolist.android.playback.MusicService
+import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.state.SongLikeState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
 import timber.log.Timber
 import java.util.UUID
 
@@ -18,7 +28,6 @@ class WidgetActionReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        if (!(context.applicationContext as App).startup.isReady) return
         val serviceAction =
             when (intent.action) {
                 MusicWidgetReceiver.ACTION_PLAY_PAUSE,
@@ -40,42 +49,93 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 else -> null
             } ?: return
 
-        try {
-            val serviceIntent =
-                Intent(context, MusicService::class.java).apply {
-                    action = serviceAction
-                    putExtra(EXTRA_WIDGET_COMMAND_TOKEN, WIDGET_COMMAND_TOKEN)
-                    if (serviceAction == PlaylistWidgetReceiver.ACTION_PLAY_TARGET) {
-                        putExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE, intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE))
-                        putExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID, intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID))
-                        putExtra(
-                            PlaylistWidgetReceiver.EXTRA_TARGET_TITLE,
-                            intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TITLE),
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                val app = context.applicationContext as App
+                app.startup.await()
+                if (!app.onboardingManager.isComplete) return@launch
+                if (serviceAction == MusicWidgetReceiver.ACTION_UPDATE_WIDGET) {
+                    if (MusicService.isRunning) {
+                        context.startService(Intent(context, MusicService::class.java).setAction(serviceAction))
+                    } else {
+                        val widgets = AppWidgetManager.getInstance(context)
+                        val manager = GlobalContext.get().get<MetrolistWidgetManager>()
+                        manager.updateIdleMusicWidgets(widgets.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java)))
+                        manager.updateIdleTurntableWidgets(
+                            widgets.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java)),
                         )
                     }
+                    return@launch
                 }
-            when {
-                MusicService.isRunning -> context.startService(serviceIntent)
-                serviceAction == PlaylistWidgetReceiver.ACTION_PLAY_TARGET -> ContextCompat.startForegroundService(context, serviceIntent)
-                else -> return
-            }
-        } catch (error: RuntimeException) {
-            Timber.w(error, "Widget action could not start playback service")
-            if (serviceAction == PlaylistWidgetReceiver.ACTION_PLAY_TARGET) {
-                context.startActivity(
-                    Intent(context, MainActivity::class.java).apply {
-                        action = MainActivity.ACTION_OPEN_WIDGET_TARGET
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        putExtra(
-                            MainActivity.EXTRA_WIDGET_TARGET_TYPE,
-                            intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE),
-                        )
-                        putExtra(
-                            MainActivity.EXTRA_WIDGET_TARGET_ID,
-                            intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID),
-                        )
-                    },
-                )
+                val connection = GlobalContext.get().get<PlayerConnection>()
+                when (serviceAction) {
+                    MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
+                        connection.togglePlayPause()
+                    }
+
+                    MusicWidgetReceiver.ACTION_NEXT -> {
+                        connection.skipToNext()
+                    }
+
+                    MusicWidgetReceiver.ACTION_PREVIOUS -> {
+                        connection.skipToPrevious()
+                    }
+
+                    MusicWidgetReceiver.ACTION_LIKE -> {
+                        connection.awaitConnected()
+                        connection.currentSong.value?.let(SongLikeState::toggleLike)
+                    }
+
+                    PlaylistWidgetReceiver.ACTION_PLAY_TARGET -> {
+                        val id = intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID) ?: return@launch
+                        val title = intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TITLE)
+                        val type =
+                            intent.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE)
+                        if (type == PlaylistWidgetReceiver.TARGET_TYPE_ONLINE) {
+                            connection.playPlaylist(id, title.orEmpty())
+                        } else {
+                            val songs =
+                                withContext(Dispatchers.IO) {
+                                    val dao = GlobalContext.get().get<MusicDatabase>().dao()
+                                    when (type) {
+                                        PlaylistWidgetReceiver.TARGET_TYPE_LOCAL -> {
+                                            dao.playlistSongs(id).first().map { it.song.toSongItem() }
+                                        }
+
+                                        PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> {
+                                            SongLikeState.likedSongsFlow.value
+                                        }
+
+                                        PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED -> {
+                                            dao.downloadedSongsByCreateDateAsc().first().map {
+                                                it
+                                                    .toSongItem()
+                                            }
+                                        }
+
+                                        PlaylistWidgetReceiver.TARGET_TYPE_TOP -> {
+                                            dao
+                                                .mostPlayedSongs(
+                                                    0L,
+                                                    limit = 100,
+                                                ).first()
+                                                .map { it.toSongItem() }
+                                        }
+
+                                        else -> {
+                                            emptyList()
+                                        }
+                                    }
+                                }
+                            if (songs.isNotEmpty()) connection.playQueue(songs, queueTitle = title, finite = true)
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                Timber.w(error, "Widget action could not start playback")
+            } finally {
+                pendingResult.finish()
             }
         }
     }

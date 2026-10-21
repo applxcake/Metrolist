@@ -27,4 +27,10 @@ class AppLocaleTest {
         assertEquals(Locale.forLanguageTag("fr-CA"), AppLocale.resolveSelectedLocale("fr-FR", "de,fr-CA"))
         assertNull(AppLocale.resolveSelectedLocale("ja", "de,fr-CA"))
     }
+
+    @Test
+    fun cachedHinglishSelectionKeepsItsScriptWhenHindiIsAlsoBundled() {
+        assertEquals("hi-Latn", AppLocale.normalize("hin"))
+        assertEquals(Locale.forLanguageTag("hi-Latn"), AppLocale.resolveSelectedLocale("hin", "hi,hi-Latn"))
+    }
 }

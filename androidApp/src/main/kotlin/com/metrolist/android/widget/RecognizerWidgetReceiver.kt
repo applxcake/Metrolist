@@ -54,10 +54,10 @@ class RecognizerWidgetReceiver : AppWidgetProvider() {
     }
 
     private fun refresh(context: Context) {
-        if (!(context.applicationContext as App).startup.isReady) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
+                (context.applicationContext as App).startup.await()
                 RecognizerWidgets.update(context)
             } catch (error: Exception) {
                 Timber.e(error, "Failed to refresh recognizer widgets")

@@ -71,7 +71,12 @@ object GlobalYouTube {
         settings: Settings = Settings.shared,
     ) {
         val resolvedHl = if (contentLanguage == SYSTEM) systemLanguage else contentLanguage
-        val resolvedGl = if (contentCountry != SYSTEM) contentCountry else systemCountry
+        val validContentCountry = contentCountry in contentCountryCodes
+        // Older country pickers included macroregions such as Europe, which YouTube rejects.
+        if (contentCountry != SYSTEM && !validContentCountry) {
+            settings.contentCountry = SYSTEM
+        }
+        val resolvedGl = if (validContentCountry) contentCountry else systemCountry
 
         if (resolvedGl != settings.lastResolvedContentCountry) {
             settings.lastResolvedContentCountry = resolvedGl

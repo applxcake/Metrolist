@@ -662,6 +662,8 @@ private fun installGracefulShutdownSignals() {
 
 fun main() {
     NativeMemoryTrimmer.limitArenasByReexec()
+    // CDS is written at normal JVM exit; the cache directory need not exist at startup.
+    runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
     try {
         runDesktopApp()
     } catch (error: Throwable) {
@@ -847,7 +849,6 @@ private fun runDesktopApp() {
         val savedHeight = Settings.shared.savedHeight
 
         val windowPlacement = WindowPlacement.Floating
-        UiState.isMaximized = false
 
         val windowState =
             rememberWindowState(
@@ -856,13 +857,25 @@ private fun runDesktopApp() {
                 size = DpSize(savedWidth.dp, savedHeight.dp),
             )
 
+        DisposableEffect(windowState) {
+            onDispose {
+                Settings.shared.savedWidth =
+                    windowState.size.width.value
+                        .toInt()
+                Settings.shared.savedHeight =
+                    windowState.size.height.value
+                        .toInt()
+            }
+        }
+
         val lastNormalPlacement = remember { mutableStateOf(windowPlacement) }
 
         LaunchedEffect(windowState.placement) {
             if (windowState.placement != WindowPlacement.Fullscreen) {
                 lastNormalPlacement.value = windowState.placement
             }
-            UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
+            UiState.isMaximized =
+                windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
             UiState.isNativeFullscreen = windowState.placement == WindowPlacement.Fullscreen
         }
 
@@ -960,12 +973,6 @@ private fun runDesktopApp() {
 
         Window(
             onCloseRequest = {
-                Settings.shared.savedWidth =
-                    windowState.size.width.value
-                        .toInt()
-                Settings.shared.savedHeight =
-                    windowState.size.height.value
-                        .toInt()
                 shutdownApp { exitProcess(0) }
             },
             title = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist",
@@ -1045,12 +1052,6 @@ private fun runDesktopApp() {
                         placementBeforeMinimize.value = null
                     }
                 }
-            }
-
-            LaunchedEffect(windowState.placement) {
-                UiState.isMaximized =
-                    windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
-                UiState.isNativeFullscreen = windowState.placement == WindowPlacement.Fullscreen
             }
 
             ObserveHyprlandRenderVisibility(window)
@@ -1154,13 +1155,7 @@ private fun runDesktopApp() {
 
             LaunchedEffect(window) {
                 SystemMediaManager.initialize()
-                SystemMediaManager.onRaise = {
-                    try {
-                        window.toFront()
-                        window.requestFocus()
-                    } catch (_: Exception) {
-                    }
-                }
+                SystemMediaManager.onRaise = ComposeTrayManager::showWindow
             }
 
             LaunchedEffect(window) {
@@ -1189,12 +1184,6 @@ private fun runDesktopApp() {
             }
 
             fun onClose() {
-                Settings.shared.savedWidth =
-                    windowState.size.width.value
-                        .toInt()
-                Settings.shared.savedHeight =
-                    windowState.size.height.value
-                        .toInt()
                 AppLogger.info("Main", "Application shutting down")
                 shutdownApp { exitProcess(0) }
             }

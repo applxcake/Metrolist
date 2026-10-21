@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.scrobble
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.api.ScrobbleApiException
 import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.lastfm.LastFM
@@ -15,12 +16,15 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.getCurrentTimeMillis
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
@@ -54,8 +58,33 @@ class ScrobbleManager internal constructor(
 
     @Volatile private var reportingGeneration = 0L
 
+    private val retryChanges = Channel<Unit>(Channel.CONFLATED)
+
     init {
         if (startRetryLoop) {
+            val settings = Settings.shared
+            scope.launch {
+                snapshotFlow {
+                    with(settings) {
+                        listOf(
+                            pendingScrobblesJson,
+                            lastFmUsername,
+                            lastFmSession,
+                            listenBrainzUsername,
+                            listenBrainzToken,
+                            lastFmEnabled,
+                            lastFmActivityEnabled,
+                            listenBrainzEnabled,
+                        )
+                    }
+                }.collect { retryChanges.trySend(Unit) }
+            }
+            scope.launch {
+                PendingScrobbleStore.changes.collect { retryChanges.trySend(Unit) }
+            }
+            scope.launch {
+                PlaybackNetworkStateStore.state.collect { retryChanges.trySend(Unit) }
+            }
             scope.launch {
                 delay(5_000.milliseconds)
                 while (isActive) {
@@ -65,7 +94,19 @@ class ScrobbleManager internal constructor(
                         throw error
                     } catch (_: Exception) {
                     }
-                    delay(RETRY_SWEEP_MS.milliseconds)
+                    retryChanges.tryReceive()
+                    val accounts = ScrobbleProvider.entries.mapNotNull(ScrobbleSessions::current)
+                    val next =
+                        if (reportingEnabled && PlaybackNetworkStateStore.current.connected) {
+                            PendingScrobbleStore
+                                .all()
+                                .filter { pending ->
+                                    accounts.any { it.provider == pending.provider && it.account == pending.account }
+                                }.minOfOrNull { (it.nextAttemptAtMs - clock()).takeIf { remaining -> remaining > 0L } ?: BASE_RETRY_MS }
+                        } else {
+                            null
+                        }
+                    if (next == null) retryChanges.receive() else withTimeoutOrNull(next) { retryChanges.receive() }
                 }
             }
         }
@@ -117,6 +158,7 @@ class ScrobbleManager internal constructor(
 
         reportingEnabled = enabled
         reportingGeneration++
+        retryChanges.trySend(Unit)
         Logger.i(REPORTING_TAG, "reporting enabled=$enabled generation=$reportingGeneration imported=${session != null}")
         if (!enabled) {
             updatePlayedTime()
@@ -457,7 +499,7 @@ class ScrobbleManager internal constructor(
     }
 
     private suspend fun retryPendingScrobbles() {
-        if (!reportingEnabled) return
+        if (!reportingEnabled || !PlaybackNetworkStateStore.current.connected) return
         val reportingGeneration = reportingGeneration
         val now = clock()
         val blockedProviders = mutableSetOf<ScrobbleProvider>()
@@ -553,7 +595,6 @@ class ScrobbleManager internal constructor(
 
     private companion object {
         const val REPORTING_TAG = "ScrobbleReporting"
-        const val RETRY_SWEEP_MS = 30_000L
         const val BASE_RETRY_MS = 30_000L
         const val MAX_RETRY_MS = 6 * 60 * 60 * 1000L
     }

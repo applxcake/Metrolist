@@ -33,7 +33,7 @@ The minified Android APK is **not** free of references to missing reflection cla
 
 ## Enforcement
 
-- `:shared:testServerWithoutReflection` runs `LocalDeviceServerTest`, `DeviceConnectManagerIntegrationTest` and `ListenTogetherManagerLifecycleTest` on the real desktop test classpath. It asserts that `ReflectionFactoryImpl` cannot load and forces `io.ktor.development=true`. `desktopTest` depends on it, and it uses its own `XDG_DATA_HOME`.
+- `:shared:testServerWithoutReflection` runs `LocalDeviceServerTest`, `DeviceConnectManagerIntegrationTest` and `ListenTogetherManagerLifecycleTest` on the real desktop test classpath. It asserts that `ReflectionFactoryImpl` cannot load and forces `io.ktor.development=true`. `desktopTest` depends on it and excludes these three suites from its own test filter, so they run exactly once. The dedicated task uses its own `XDG_DATA_HOME`. To run one of these suites selectively, use `:shared:testServerWithoutReflection --tests <suite>`.
 - `:desktopApp:verifyReleaseDistributableJars` rejects any `kotlin-reflect` JAR or a repackaged `ReflectionFactoryImpl` in the release distributable.
 - `./gradlew :androidApp:dependencyInsight --configuration releaseRuntimeClasspath --dependency kotlin-reflect` should report nothing.
 

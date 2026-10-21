@@ -83,6 +83,7 @@ import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
+import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsHostAction
@@ -137,12 +138,8 @@ fun SettingsScreen(
     val contentCountryChoices =
         remember(systemLocale, systemDefaultLabel) {
             listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
-                Locale
-                    .getAvailableLocales()
+                contentCountryCodes
                     .asSequence()
-                    .map(Locale::getCountry)
-                    .filter(String::isNotBlank)
-                    .distinct()
                     .map { code ->
                         val label =
                             Locale

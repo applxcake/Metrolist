@@ -8,6 +8,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -26,6 +27,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.net.UnknownHostException
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,6 +36,143 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlaylistSyncTest {
+    @Test
+    fun syncedPlaylistCompletesEveryPageBeforeReplacingStoredSongs() =
+        runBlocking {
+            val path = Files.createTempFile("synced-playlist-pages", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var failContinuation = true
+            val requests = mutableListOf<String?>()
+
+            fun row(occurrence: String) =
+                """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"}]}}}],"playlistItemData":{"videoId":"song","playlistSetVideoId":"$occurrence"}}}"""
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val payload = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        val continuation = payload["continuation"]?.jsonPrimitive?.content
+                        requests += continuation
+                        if (continuation != null) {
+                            assertEquals(
+                                listOf("cached"),
+                                database
+                                    .dao()
+                                    .playlistSongs("LPsaved")
+                                    .first()
+                                    .map { it.song.id },
+                            )
+                            respond(
+                                """{"continuationContents":{"musicPlaylistShelfContinuation":{"contents":[${row("second")}]}}}""",
+                                if (failContinuation) HttpStatusCode.BadRequest else HttpStatusCode.OK,
+                                headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        } else {
+                            assertEquals("VLPLsaved", payload["browseId"]?.jsonPrimitive?.content)
+                            respond(
+                                """{"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Synced"}}},"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[${row(
+                                    "first",
+                                )}],"continuations":[{"nextContinuationData":{"continuation":"next"}}]}}]}}}""",
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                database.dao().insert(PlaylistEntity(id = "LPsaved", name = "Saved", browseId = "PLsaved", isEditable = true))
+                database.cacheRemotePlaylist(
+                    "LPsaved",
+                    PlaylistItem("PLsaved", "Saved", null),
+                    listOf(SongItem("cached", "Cached", null, emptyList(), null)),
+                )
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                assertFailsWith<InnerTubeHttpException> { database.loadAndCachePlaylistPage(repository, "VLPLsaved") }
+                assertEquals(
+                    listOf("cached"),
+                    database
+                        .dao()
+                        .playlistSongs("LPsaved")
+                        .first()
+                        .map { it.song.id },
+                )
+                failContinuation = false
+                val page = database.loadAndCachePlaylistPage(repository, "VLPLsaved")
+                assertFalse(page.hasMore)
+                assertFalse(page.isOffline)
+                assertTrue((page.sections["header"]!!.single() as PlaylistItem).isEditable)
+                assertEquals(listOf("first", "second"), page.songs.map { it.playlistSetVideoId })
+                assertEquals(
+                    listOf("first", "second"),
+                    database
+                        .dao()
+                        .playlistSongs("LPsaved")
+                        .first()
+                        .map { it.map.setVideoId },
+                )
+                assertEquals(2, database.dao().findPlaylistEntity("PLsaved")?.remoteSongCount)
+                assertEquals(listOf(null, "next", null, "next"), requests)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun offlinePlaylistResultsPreserveTheCompleteStoredPlaylist() =
+        runBlocking {
+            val path = Files.createTempFile("offline-playlist-sync", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val previousNetwork = PlaybackNetworkStateStore.current
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        throw UnknownHostException("music.youtube.com")
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                database.dao().insert(PlaylistEntity(id = "LPsaved", name = "Saved", browseId = "PLsaved", isEditable = true))
+                database.cacheRemotePlaylist(
+                    "LPsaved",
+                    PlaylistItem("PLsaved", "Saved", null),
+                    listOf(
+                        SongItem("downloaded", "Downloaded", null, emptyList(), null, playlistSetVideoId = "first"),
+                        SongItem("online", "Online", null, emptyList(), null, playlistSetVideoId = "second"),
+                    ),
+                )
+                database.dao().updateDownloadedInfo("downloaded", true, null)
+                val stored = database.dao().findPlaylistEntity("PLsaved")
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}), databaseProvider = { database })
+                for (connected in listOf(false, true)) {
+                    PlaybackNetworkStateStore.publish(previousNetwork.copy(connected = connected))
+                    for (id in listOf("LPsaved", "PLsaved", "VLPLsaved")) {
+                        val page = database.loadAndCachePlaylistPage(repository, id)
+                        assertTrue(page.isOffline)
+                        assertFalse(page.hasMore)
+                        assertEquals(listOf("downloaded"), page.songs.map { it.id })
+                        assertEquals(stored, database.dao().findPlaylistEntity(id))
+                        assertEquals(
+                            listOf("first", "second"),
+                            database
+                                .dao()
+                                .playlistSongs("LPsaved")
+                                .first()
+                                .map { it.map.setVideoId },
+                        )
+                    }
+                    if (!connected) assertEquals(0, requests) else assertTrue(requests > 0)
+                }
+            } finally {
+                PlaybackNetworkStateStore.publish(previousNetwork)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun curatedPlaylistKeepsItsBrowseEndpointWhenReopenedFromCache() =
         runBlocking {

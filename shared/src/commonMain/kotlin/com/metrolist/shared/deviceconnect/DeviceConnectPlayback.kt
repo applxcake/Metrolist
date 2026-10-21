@@ -114,6 +114,9 @@ interface DeviceConnectPlaybackPort {
         shouldCommit: () -> Boolean,
     )
 
+    /** Publishes remote metadata and a clock without resolving or decoding media. Null leaves a paused local queue. */
+    suspend fun setControllerPlayback(playback: DcLocalPlaybackState?)
+
     suspend fun setPlaying(playing: Boolean)
 
     suspend fun seekTo(positionMs: Long)
@@ -169,6 +172,9 @@ data class DcSyncMessage(
     val speed: Float = 1f,
     val repeatMode: DcRepeatMode = DcRepeatMode.OFF,
     val seek: Boolean = false,
+    /** Clock-capable peers freeze extrapolation while the audible player buffers. */
+    val ready: Boolean = true,
+    val scrobbleSession: DcScrobbleSession? = null,
     /** On [DcSyncMessageType.ATTACH]: an idle device probing for playback; a peer with nothing playing stays silent. */
     val auto: Boolean = false,
     /** On [DcSyncMessageType.RELEASE]: the target should also pause. */

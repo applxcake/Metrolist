@@ -15,6 +15,27 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class SpeedDialDaoTest {
     @Test
+    fun libraryArtworkAndFreshPinsAvoidBrowsesUntilExpiry() =
+        withDatabase { database ->
+            val dao = database.speedDialDao()
+            dao.pin(SpeedDialItem("VLknown", title = "Known", type = "PLAYLIST", thumbnailUrl = "old.jpg"))
+            dao.pin(SpeedDialItem("unknown", title = "Unknown", type = "PLAYLIST", thumbnailUrl = "saved.jpg"))
+            val refreshed = mutableMapOf("unknown" to 1_000L)
+            val calls = mutableListOf<String>()
+            val load: suspend (String) -> PlaylistItem? = { id ->
+                calls += id
+                PlaylistItem(id, id, "fresh.jpg")
+            }
+            database.refreshSpeedDialArtwork(mapOf("known" to "library.jpg"), refreshed, 2_000, load)
+            assertEquals(emptyList(), calls)
+            assertEquals("library.jpg", dao.getAllOnce().first { it.id == "VLknown" }.thumbnailUrl)
+            database.refreshSpeedDialArtwork(mapOf("known" to "library.jpg"), refreshed, 86_402_000, load)
+            assertEquals(listOf("unknown"), calls)
+            database.refreshSpeedDialArtwork(emptyMap(), refreshed, 86_403_000, load)
+            assertEquals(listOf("unknown"), calls)
+        }
+
+    @Test
     fun refreshRepairsMissingAndExpiredArtworkWithoutChangingPins() =
         withDatabase { database ->
             val dao = database.speedDialDao()

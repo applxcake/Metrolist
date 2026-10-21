@@ -1,6 +1,7 @@
 package com.metrolist.desktop.state
 
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.settings.canonicalAppLanguageTag
 import java.io.File
 import java.net.JarURLConnection
 import java.util.Locale
@@ -23,7 +24,7 @@ object DesktopLocaleManager {
     fun normalize(value: String?): String {
         val raw = value.orEmpty().trim()
         if (raw.isEmpty() || raw.equals("SYSTEM", true) || raw.equals("SYSTEM_DEFAULT", true)) return SYSTEM
-        val locale = Locale.forLanguageTag(raw.replace('_', '-'))
+        val locale = Locale.forLanguageTag(canonicalAppLanguageTag(raw.replace('_', '-')))
         return locale.toLanguageTag().takeIf { it.isNotBlank() && it != "und" } ?: SYSTEM
     }
 

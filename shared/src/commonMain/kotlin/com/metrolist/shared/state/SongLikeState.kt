@@ -282,7 +282,7 @@ object SongLikeState {
         loadSongs: suspend () -> List<SongItem>? = {
             if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
                 GlobalYouTubeRepository.instance
-                    .getPlaylist("VLLM", applyContentFilters = false)
+                    .getPlaylist("VLLM", applyContentFilters = false, allowOfflineFallback = false)
                     .takeIf { it.isNotEmpty() }
                     ?.playlistSongs()
             } else {
@@ -362,20 +362,21 @@ object SongLikeState {
             return liked
         }
 
-    fun addLike(song: SongItem): Boolean =
+    fun addLike(song: SongItem): Boolean = addLikes(listOf(song)) > 0
+
+    /** Matches repeated addLike calls: first occurrence wins, new likes are prepended in reverse input order. */
+    fun addLikes(songs: List<SongItem>): Int =
         synchronized(remoteSyncGate) {
             activateOrderAccount()
-            if (!isLiked(song.id)) {
-                val currentList = _likedSongsFlow.value.toMutableList()
-                currentList.add(0, song)
-                updateLikedSongs(currentList)
-                removeDislike(song.id, sync = false)
-                saveLikedSongs()
-                syncLike(song.id, liked = true)
-                _newLikes.tryEmit(song)
-                return true
-            }
-            return false
+            val ids = _likedSongsFlow.value.mapTo(hashSetOf(), SongItem::id)
+            val added = songs.filter { it.id.isNotBlank() && ids.add(it.id) }
+            if (added.isEmpty()) return 0
+            updateLikedSongs(added.asReversed() + _likedSongsFlow.value)
+            added.forEach { removeDislike(it.id, sync = false) }
+            saveLikedSongs()
+            queueVotes(added.associate { it.id to SongVote.LIKE })
+            scope.launch { added.forEach { _newLikes.emit(it) } }
+            added.size
         }
 
     fun appendLikes(songs: List<SongItem>) =
@@ -391,17 +392,18 @@ object SongLikeState {
             }
         }
 
-    fun removeLike(songId: String): Boolean =
+    fun removeLike(songId: String): Boolean = removeLikes(listOf(songId)) > 0
+
+    fun removeLikes(songIds: Collection<String>): Int =
         synchronized(remoteSyncGate) {
             activateOrderAccount()
-            val currentList = _likedSongsFlow.value.toMutableList()
-            val removed = currentList.removeAll { it.id == songId }
-            if (removed) {
-                updateLikedSongs(currentList)
-                saveLikedSongs()
-                syncLike(songId, liked = false)
-            }
-            return removed
+            val ids = songIds.toHashSet()
+            val removed = _likedSongsFlow.value.filter { it.id in ids }
+            if (removed.isEmpty()) return 0
+            updateLikedSongs(_likedSongsFlow.value.filterNot { it.id in ids })
+            saveLikedSongs()
+            queueVotes(removed.associate { it.id to SongVote.INDIFFERENT })
+            removed.size
         }
 
     fun dislike(song: SongItem): Boolean =
@@ -495,10 +497,12 @@ object SongLikeState {
     private fun queueVote(
         songId: String,
         vote: SongVote,
-    ) {
+    ) = queueVotes(mapOf(songId to vote))
+
+    private fun queueVotes(votes: Map<String, SongVote>) {
         synchronized(remoteSyncGate) {
             voteRevision.incrementAndGet()
-            savePendingVotes(pendingVotes() + (songId to vote))
+            savePendingVotes(pendingVotes() + votes)
         }
         scope.launch { syncPendingVotes() }
     }

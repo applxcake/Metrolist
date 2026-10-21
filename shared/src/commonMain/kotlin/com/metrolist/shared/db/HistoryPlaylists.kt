@@ -82,17 +82,13 @@ private suspend fun MusicDatabase.topHistorySongIds(
     nowMs: Long,
 ): List<String> {
     val since = nowMs - period.windowMs
-    return history()
-        .visibleHistory()
-        .filter { it.playedAt in since..nowMs }
-        .groupBy { it.songId }
-        .entries
+    return historySongStatistics(since, nowMs)
         .sortedWith(
-            compareByDescending<Map.Entry<String, List<StoredHistoryRow>>> { it.value.size }
-                .thenByDescending { entry -> entry.value.sumOf { it.playTimeMs ?: 0L } }
-                .thenByDescending { entry -> entry.value.maxOf { it.playedAt } },
-        ).map { it.key }
-        .take(HISTORY_PLAYLIST_TRACK_LIMIT)
+            compareByDescending<HistoryStatGroup> { it.playCount }
+                .thenByDescending { it.playTimeMs }
+                .thenByDescending { it.lastPlayedAt },
+        ).take(HISTORY_PLAYLIST_TRACK_LIMIT)
+        .map { it.songId }
 }
 
 private suspend fun MusicDatabase.writeHistoryPlaylist(

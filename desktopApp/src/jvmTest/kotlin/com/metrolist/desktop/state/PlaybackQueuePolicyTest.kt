@@ -144,7 +144,7 @@ class PlaybackQueuePolicyTest {
     }
 
     @Test
-    fun repeatOffStopsAtEndOfQueueOnManualSkip() {
+    fun repeatOffLoadsRecommendationsAtEndOfQueueOnManualSkip() {
         val song1 = createSong("1")
         val queue = listOf(song1)
 
@@ -157,6 +157,22 @@ class PlaybackQueuePolicyTest {
                 currentIndex = 0,
             )
 
-        assertEquals(PlaybackQueueAction.STOP, decision.action)
+        assertEquals(PlaybackQueueAction.AUTOPLAY, decision.action)
+    }
+
+    @Test
+    fun disabledAutoLoadStopsAtTheEndButStillPlaysExistingQueueItems() {
+        val first = createSong("first")
+        val last = createSong("last")
+        for (fromEof in listOf(false, true)) {
+            val queue = listOf(first, last)
+            assertEquals(
+                PlaybackQueueAction.STOP,
+                decidePlaybackQueueTransition(RepeatMode.OFF, fromEof, last, queue, 1, autoLoadMore = false).action,
+            )
+            val next = decidePlaybackQueueTransition(RepeatMode.OFF, fromEof, first, queue, 0, autoLoadMore = false)
+            assertEquals(PlaybackQueueAction.PLAY_NEXT, next.action)
+            assertEquals(last, next.song)
+        }
     }
 }

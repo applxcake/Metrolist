@@ -12,7 +12,9 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.AlbumViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
@@ -25,7 +27,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -341,6 +349,43 @@ class OfflineAlbumTest {
                     repository.searchFiltered("track", SearchFilter.SONG).items.map { it.id },
                 )
             } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun offlineAlbumCanRestoreUnblockedTracksWhileBulkActionsRespectCurrentBlocks() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-offline-album-filters", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = createClient(MockEngine { error("Offline album must not fetch the network") })
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            try {
+                database.storeAlbumPage(page)
+                page.songs.forEach { database.dao().updateCachedInfo(it.id, true) }
+                BlockedContent.rememberDislikedSong(page.songs.first())
+                PlaybackNetworkStateStore.publish(previousNetworkState.copy(connected = false))
+                val repository = YouTubeRepository(InnerTube(client), databaseProvider = { database })
+                assertEquals(listOf("track-2"), assertNotNull(repository.getAlbum("album")).songs.map { it.id })
+                val viewModel = AlbumViewModel("album", scope, repository)
+                withTimeout(5_000) {
+                    while (viewModel.albumPage.value == null || viewModel.isLoading.value) delay(10)
+                }
+                assertEquals(listOf("track-2"), viewModel.songs.value.map { it.id })
+                assertEquals(listOf("track-2"), viewModel.allSongs().map { it.id })
+                assertNull(viewModel.albumPage.value?.playlistPage)
+
+                BlockedContent.unblockSong("track-1")
+                assertEquals(listOf("track-1", "track-2"), viewModel.songs.value.map { it.id })
+                assertEquals(listOf("track-1", "track-2"), viewModel.allSongs().map { it.id })
+                BlockedContent.rememberDislikedSong(page.songs.first())
+                assertEquals(listOf("track-2"), viewModel.songs.value.map { it.id })
+                assertEquals(listOf("track-2"), viewModel.allSongs().map { it.id })
+            } finally {
+                scope.cancel()
                 client.close()
                 database.close()
                 Files.deleteIfExists(path)

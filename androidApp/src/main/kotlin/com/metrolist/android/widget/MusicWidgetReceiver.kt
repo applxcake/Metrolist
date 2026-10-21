@@ -42,14 +42,6 @@ class MusicWidgetReceiver :
         requestWidgetRefresh(context, intArrayOf(appWidgetId))
     }
 
-    override fun onReceive(
-        context: Context,
-        intent: Intent,
-    ) {
-        if (!(context.applicationContext as App).startup.isReady) return
-        super.onReceive(context, intent)
-    }
-
     private fun requestWidgetRefresh(
         context: Context,
         appWidgetIds: IntArray,
@@ -57,6 +49,7 @@ class MusicWidgetReceiver :
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
+                (context.applicationContext as App).startup.await()
                 if (MusicService.isRunning) {
                     requestServiceSnapshot(context)
                 } else {

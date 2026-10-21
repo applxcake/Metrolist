@@ -3,13 +3,30 @@ package com.metrolist.desktop.state
 import com.metrolist.desktop.state.content.forDesktopDiscovery
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.viewmodels.HomeViewModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class HomeStateFilterTest {
+    @Test
+    fun refreshedLibrarySnapshotExcludesPreviouslyUnknownLibraryShelf() {
+        val shelf = HomeSection("Mine", listOf(PlaylistItem("VLowned", "Owned", null)), browseId = "unknown")
+        val state = HomeViewModel.HomeUiState(data = listOf(shelf))
+        assertEquals(listOf(shelf), state.forDesktopDiscovery().data)
+        val refreshed = state.copy(userPlaylists = listOf(UserPlaylist("owned", "Owned", null, null)))
+        assertTrue(
+            refreshed
+                .forDesktopDiscovery()
+                .data
+                .orEmpty()
+                .isEmpty(),
+        )
+    }
+
     @Test
     fun desktopKeepsApiPersonalizedAndSpeedDialButRemovesLibrarySections() {
         val chartSong = SongItem("chart", "Chart", null, emptyList(), null)

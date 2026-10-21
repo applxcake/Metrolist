@@ -76,7 +76,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
         }
 
-        private val inputStreams = Collections.synchronizedMap(HashMap<Pointer, InputStream>())
+        private val inputStreams = Collections.synchronizedMap(HashMap<Long, InputStream>())
 
         private val readCallback by lazy {
             object : Read_packet_Pointer_BytePointer_int() {
@@ -87,7 +87,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 ): Int {
                     return try {
                         val b = ByteArray(buf_size)
-                        val is_ = inputStreams[opaque] ?: return -1
+                        val is_ = inputStreams[opaque?.address()] ?: return -1
                         val size = is_.read(b, 0, buf_size)
                         if (size < 0) {
                             AVERROR_EOF()
@@ -115,7 +115,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                     whence: Int,
                 ): Long {
                     return try {
-                        val is_ = inputStreams[opaque] ?: return -1
+                        val is_ = inputStreams[opaque?.address()] ?: return -1
                         if (is_ is SeekableMediaInput) {
                             if (whence == AVSEEK_SIZE) return is_.mediaSize ?: -1L
                             val targetPosition =
@@ -185,6 +185,7 @@ class FFmpegFrameGrabber : FrameGrabber {
     }
 
     private var sourceInputStream: InputStream? = null
+    private var inputStreamAddress: Long? = null
     internal val mediaInputStream: InputStream?
         get() = sourceInputStream
     private var closeInputStream: Boolean = false
@@ -208,6 +209,7 @@ class FFmpegFrameGrabber : FrameGrabber {
     private var plane_ptr: PointerPointer<Pointer>? = null
     private var plane_ptr2: PointerPointer<Pointer>? = null
     private var hardware_picture: AVFrame? = null
+    private var hardwarePictureValid = false
     private var custom_target_picture: AVFrame? = null
     private var custom_target_ptr: CustomAddressPointer? = null
     private var pkt: AVPacket? = null
@@ -261,6 +263,7 @@ class FFmpegFrameGrabber : FrameGrabber {
     @Synchronized
     fun releaseUnsafe() {
         started = false
+        hardwarePictureValid = false
 
         hw_device_ctx?.let {
             av_buffer_unref(it)
@@ -297,6 +300,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             }
         }
         image_ptr = null
+        image_buf = null
 
         picture_rgb?.let { av_frame_free(it) }
         picture_rgb = null
@@ -359,7 +363,8 @@ class FFmpegFrameGrabber : FrameGrabber {
             } catch (ex: IOException) {
                 Logger.w("FFmpegGrabber", "Error on InputStream.close(): $ex")
             } finally {
-                inputStreams.remove(oc)
+                inputStreamAddress?.let { inputStreams.remove(it) }
+                inputStreamAddress = null
             }
         }
 
@@ -684,7 +689,8 @@ class FFmpegFrameGrabber : FrameGrabber {
                     )
                 oc!!.pb(avio)
                 filename = bis.toString()
-                inputStreams[oc!!] = bis
+                inputStreamAddress = oc!!.address()
+                inputStreams[inputStreamAddress!!] = bis
             }
             val diagnosticFilename =
                 filename?.let {
@@ -695,20 +701,24 @@ class FFmpegFrameGrabber : FrameGrabber {
                     }
                 }
 
-            var ret = avformat_open_input(oc, filename, f, options)
-            if (ret < 0) {
-                av_dict_set(options, "pixel_format", null, 0)
+            val retryWithoutPixelFormat = sourceInputStream == null && av_dict_get(options, "pixel_format", null, 0) != null
+            var ret: Int
+            try {
                 ret = avformat_open_input(oc, filename, f, options)
-                if (ret <
-                    0
-                ) {
+                // A failed open frees the format context, so a retry would lose custom IO.
+                if (ret < 0 && retryWithoutPixelFormat) {
+                    av_dict_set(options, "pixel_format", null, 0)
+                    ret = avformat_open_input(oc, filename, f, options)
+                }
+                if (ret < 0) {
                     throw Exception(
                         "avformat_open_input() error $ret: Could not open input \"$diagnosticFilename\". (Has setFormat() been called?)",
                     )
                 }
+                FFmpegLogCallback.logRejectedOptions(options, "avformat_open_input")
+            } finally {
+                av_dict_free(options)
             }
-            FFmpegLogCallback.logRejectedOptions(options, "avformat_open_input")
-            av_dict_free(options)
 
             oc!!.max_delay(maxDelay)
 
@@ -723,9 +733,9 @@ class FFmpegFrameGrabber : FrameGrabber {
             for (i in 0 until nb_streams) {
                 val st = oc!!.streams(i)
                 val par = st.codecpar()
-                if (videoStream < 0 && par.codec_type() == AVMEDIA_TYPE_VIDEO && st.disposition() == videoDisposition) {
+                if (videoStream == -1 && par.codec_type() == AVMEDIA_TYPE_VIDEO && st.disposition() == videoDisposition) {
                     videoStream = i
-                } else if (audioStream < 0 && par.codec_type() == AVMEDIA_TYPE_AUDIO && st.disposition() == audioDisposition) {
+                } else if (audioStream == -1 && par.codec_type() == AVMEDIA_TYPE_AUDIO && st.disposition() == audioDisposition) {
                     audioStream = i
                 }
             }
@@ -740,13 +750,13 @@ class FFmpegFrameGrabber : FrameGrabber {
                 val par = st.codecpar()
                 streams!![i] = par.codec_type()
                 if (video_st == null && par.codec_type() == AVMEDIA_TYPE_VIDEO && par.codec_id() != AV_CODEC_ID_NONE &&
-                    (videoStream < 0 || videoStream == i)
+                    (videoStream == -1 || videoStream == i)
                 ) {
                     video_st = st
                     video_par = par
                     videoStream = i
                 } else if (audio_st == null && par.codec_type() == AVMEDIA_TYPE_AUDIO && par.codec_id() != AV_CODEC_ID_NONE &&
-                    (audioStream < 0 || audioStream == i)
+                    (audioStream == -1 || audioStream == i)
                 ) {
                     audio_st = st
                     audio_par = par
@@ -888,8 +898,6 @@ class FFmpegFrameGrabber : FrameGrabber {
                 picture = av_frame_alloc()
                 picture_rgb = av_frame_alloc()
                 if (picture == null || picture_rgb == null) throw Exception("av_frame_alloc() error: Could not allocate picture frames.")
-
-                initPictureRGB()
             }
 
             audio_st?.let { st ->
@@ -1015,34 +1023,29 @@ class FFmpegFrameGrabber : FrameGrabber {
         return (desc.flags().toInt() and 8) == 0
     }
 
+    private fun softwarePicture(): AVFrame? {
+        val pic = picture?.takeUnless { it.isNull } ?: return null
+        val isHardwareFrame =
+            (pic.hw_frames_ctx() != null && !pic.hw_frames_ctx().isNull) || isHardwareFormat(pic.format())
+        if (!isHardwareFrame) return pic
+        if (!hardwarePictureValid) {
+            if (hardware_picture == null) hardware_picture = av_frame_alloc()
+            val downloaded = hardware_picture?.takeUnless { it.isNull } ?: return null
+            av_frame_unref(downloaded)
+            if (av_hwframe_transfer_data(downloaded, pic, 0) < 0) return null
+            av_frame_copy_props(downloaded, pic)
+            hardwarePictureValid = true
+        }
+        return hardware_picture
+    }
+
     fun processImage() {
         frame!!.imageWidth = if (super.imageWidth > 0) super.imageWidth else video_c?.takeUnless { it.isNull }?.width() ?: 0
         frame!!.imageHeight = if (super.imageHeight > 0) super.imageHeight else video_c?.takeUnless { it.isNull }?.height() ?: 0
         frame!!.imageDepth = Frame.DEPTH_UBYTE
         when (imageMode) {
             ImageMode.COLOR, ImageMode.GRAY -> {
-                val pic = picture ?: return
-                if (pic.isNull) return
-
-                val isHardwareFrame =
-                    (pic.hw_frames_ctx() != null && !pic.hw_frames_ctx().isNull) ||
-                        isHardwareFormat(pic.format())
-
-                val sourceFrame =
-                    if (isHardwareFrame) {
-                        if (hardware_picture == null) {
-                            hardware_picture = av_frame_alloc()
-                        } else {
-                            av_frame_unref(hardware_picture)
-                        }
-                        val hwPic = hardware_picture ?: return
-                        val ret = av_hwframe_transfer_data(hwPic, pic, 0)
-                        if (ret < 0) return
-                        av_frame_copy_props(hwPic, pic)
-                        hwPic
-                    } else {
-                        pic
-                    }
+                val sourceFrame = softwarePicture() ?: return
 
                 val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
                 val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
@@ -1057,7 +1060,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                     return
                 }
 
-                if (dstW != picture_rgb!!.width() || dstH != picture_rgb!!.height()) initPictureRGB()
+                if (image_buf == null || dstW != picture_rgb!!.width() || dstH != picture_rgb!!.height()) initPictureRGB()
                 av_frame_copy_props(picture_rgb, sourceFrame)
                 img_convert_ctx =
                     sws_getCachedContext(
@@ -1091,6 +1094,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             ImageMode.RAW -> {
                 val pic = picture ?: return
                 if (pic.isNull) return
+                if (image_buf == null) initPictureRGB()
                 frame!!.imageStride = pic.linesize(0)
                 val ptr = pic.data(0)
                 if (ptr != null && ptr != image_ptr!![0]) {
@@ -1123,28 +1127,7 @@ class FFmpegFrameGrabber : FrameGrabber {
         destinationHeight: Int,
     ): Boolean {
         if (dstAddress == 0L || dstStride <= 0 || destinationWidth <= 0 || destinationHeight <= 0) return false
-        val pic = picture ?: return false
-        if (pic.isNull) return false
-
-        val isHardwareFrame =
-            (pic.hw_frames_ctx() != null && !pic.hw_frames_ctx().isNull) ||
-                isHardwareFormat(pic.format())
-
-        val sourceFrame =
-            if (isHardwareFrame) {
-                if (hardware_picture == null) {
-                    hardware_picture = av_frame_alloc()
-                } else {
-                    av_frame_unref(hardware_picture)
-                }
-                val hwPic = hardware_picture ?: return false
-                val ret = av_hwframe_transfer_data(hwPic, pic, 0)
-                if (ret < 0) return false
-                av_frame_copy_props(hwPic, pic)
-                hwPic
-            } else {
-                pic
-            }
+        val sourceFrame = softwarePicture() ?: return false
 
         val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
         val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
@@ -1235,28 +1218,7 @@ class FFmpegFrameGrabber : FrameGrabber {
         destinationHeight: Int,
     ): PlanarFrameInfo? {
         if (yAddress == 0L || yStride <= 0) return null
-        val pic = picture ?: return null
-        if (pic.isNull) return null
-
-        val isHardwareFrame =
-            (pic.hw_frames_ctx() != null && !pic.hw_frames_ctx().isNull) ||
-                isHardwareFormat(pic.format())
-
-        val sourceFrame =
-            if (isHardwareFrame) {
-                if (hardware_picture == null) {
-                    hardware_picture = av_frame_alloc()
-                } else {
-                    av_frame_unref(hardware_picture)
-                }
-                val hwPic = hardware_picture ?: return null
-                val ret = av_hwframe_transfer_data(hwPic, pic, 0)
-                if (ret < 0) return null
-                av_frame_copy_props(hwPic, pic)
-                hwPic
-            } else {
-                pic
-            }
+        val sourceFrame = softwarePicture() ?: return null
 
         val srcW = if (sourceFrame.width() > 0) sourceFrame.width() else video_c?.takeUnless { it.isNull }?.width() ?: 0
         val srcH = if (sourceFrame.height() > 0) sourceFrame.height() else video_c?.takeUnless { it.isNull }?.height() ?: 0
@@ -1548,7 +1510,7 @@ class FFmpegFrameGrabber : FrameGrabber {
             if ((!doVideo || video_st == null) && (!doAudio || audio_st == null) && !doData) return null
             if (!started) throw Exception("start() was not called successfully!")
 
-            val videoFrameGrabbed = frameGrabbed && frame!!.image != null
+            val videoFrameGrabbed = frameGrabbed && frame!!.type == Frame.Type.VIDEO
             val audioFrameGrabbed = frameGrabbed && frame!!.samples != null
             val dataFrameGrabbed = frameGrabbed && frame!!.data != null
             frameGrabbed = false
@@ -1621,6 +1583,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                     }
 
                     while (!done) {
+                        hardwarePictureValid = false
                         var ret = avcodec_receive_frame(video_c, picture)
                         if (ret == AVERROR_EAGAIN() || ret == AVERROR_EOF()) {
                             if (pkt!!.data() == null && pkt!!.size() == 0) {
@@ -1728,6 +1691,8 @@ class FFmpegFrameGrabber : FrameGrabber {
         timestamp: Long,
         checkFrame: Boolean,
     ) {
+        hardwarePictureValid = false
+        frameGrabbed = false
         var ts = timestamp
         if (oc == null || oc!!.isNull) {
             _timestamp = ts
@@ -1751,7 +1716,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                     if (ret < 0 && (timestamp == 0L || early_ts == 0L)) {
                         ret = av_seek_frame(oc, -1, 0L, AVSEEK_FLAG_BACKWARD)
                     }
-                    if (ret < 0 && timestamp != 0L) {
+                    if (ret < 0) {
                         throw Exception("avformat_seek_file() error $ret: Could not seek file to timestamp $timestamp.")
                     }
                     video_c?.let { avcodec_flush_buffers(it) }
@@ -1772,7 +1737,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 } while (initialSeekPosition > ts)
 
                 var frameDuration = 0.0
-                if (seekFrame.image != null && frameRate > 0) {
+                if (seekFrame.type == Frame.Type.VIDEO && frameRate > 0) {
                     frameDuration = AV_TIME_BASE / frameRate
                 } else if (seekFrame.samples != null && samples_frame != null && sampleRate > 0) {
                     frameDuration = AV_TIME_BASE * samples_frame!!.nb_samples() / sampleRate.toDouble()
@@ -1793,7 +1758,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                     count++
                     var currentTs = seekFrame.timestamp.toDouble()
                     frameDuration = 0.0
-                    if (seekFrame.image != null && frameRate > 0) {
+                    if (seekFrame.type == Frame.Type.VIDEO && frameRate > 0) {
                         frameDuration = AV_TIME_BASE / frameRate
                     } else if (seekFrame.samples != null && samples_frame != null && sampleRate > 0) {
                         frameDuration = AV_TIME_BASE * samples_frame!!.nb_samples() / sampleRate.toDouble()
@@ -1813,9 +1778,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 if (ret < 0 && timestamp == 0L) {
                     ret = av_seek_frame(oc, -1, 0L, AVSEEK_FLAG_BACKWARD)
                 }
-                if (ret < 0 &&
-                    timestamp != 0L
-                ) {
+                if (ret < 0) {
                     throw Exception("avformat_seek_file() error $ret: Could not seek file to timestamp $timestamp.")
                 }
                 video_c?.let { avcodec_flush_buffers(it) }

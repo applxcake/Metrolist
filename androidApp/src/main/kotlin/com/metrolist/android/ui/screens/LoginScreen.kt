@@ -89,10 +89,12 @@ import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
@@ -105,12 +107,34 @@ private enum class LoginStage {
     Completing,
 }
 
-private data class AuthData(
+internal data class AuthData(
     val cookie: String,
     val visitorData: String,
     val dataSyncId: String,
     val authUser: String,
 )
+
+internal suspend fun awaitLoginAuthData(
+    cookie: String?,
+    visitorData: Deferred<String?>,
+    dataSyncId: Deferred<String?>,
+    authUser: Deferred<String?>,
+): AuthData? =
+    withTimeoutOrNull(5_000) {
+        fun String?.configValue() = this?.takeUnless { it.isBlank() || it == "null" || it == "undefined" }
+        val visitor = visitorData.await().configValue()
+        if (cookie.isNullOrEmpty() || visitor == null) return@withTimeoutOrNull null
+        AuthData(
+            cookie,
+            visitor,
+            dataSyncId
+                .await()
+                .configValue()
+                ?.substringBefore("||")
+                .orEmpty(),
+            authUser.await().configValue().orEmpty(),
+        )
+    }
 
 internal enum class LoginNavigationAction {
     LOAD_IN_CURRENT_WEBVIEW,
@@ -217,18 +241,15 @@ fun LoginScreen(
             if (!authUserDeferred.isCompleted) authUserDeferred.complete(authUser)
         }
 
-        view.loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
-        view.loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
-        view.loadUrl("javascript:Android.onRetrieveAuthUser(window.yt.config_.SESSION_INDEX)")
-
-        val visitorData = visitorDataDeferred.await()
-        val dataSyncId = dataSyncIdDeferred.await()?.substringBefore("||")
-        val authUser = authUserDeferred.await()
-
-        return if (cookie.isNullOrEmpty() || visitorData.isNullOrEmpty()) {
-            null
-        } else {
-            AuthData(cookie, visitorData, dataSyncId.orEmpty(), authUser.orEmpty())
+        return try {
+            view.loadUrl("javascript:Android.onRetrieveVisitorData(window.yt && window.yt.config_ ? window.yt.config_.VISITOR_DATA : null)")
+            view.loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt && window.yt.config_ ? window.yt.config_.DATASYNC_ID : null)")
+            view.loadUrl("javascript:Android.onRetrieveAuthUser(window.yt && window.yt.config_ ? window.yt.config_.SESSION_INDEX : null)")
+            awaitLoginAuthData(cookie, visitorDataDeferred, dataSyncIdDeferred, authUserDeferred)
+        } finally {
+            jsInterface.onVisitorDataReceived = null
+            jsInterface.onDataSyncIdReceived = null
+            jsInterface.onAuthUserReceived = null
         }
     }
 

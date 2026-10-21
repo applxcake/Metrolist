@@ -203,6 +203,8 @@ def source_revision(source_root: Path) -> str:
 
 
 def target_values_directory(source_directory: str) -> str:
+    if source_directory == "values-hin":
+        return "values-b+hi+Latn"
     if not source_directory.startswith("values-b+"):
         return source_directory
     qualifiers = source_directory.removeprefix("values-b+").split("+")

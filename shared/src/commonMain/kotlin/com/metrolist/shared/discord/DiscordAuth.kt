@@ -9,6 +9,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.parameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -151,6 +152,8 @@ class DiscordAuth(
             }
             throw DiscordAuthException.NetworkFailure(Exception("HTTP ${response.status.value}: $body"))
         } catch (e: DiscordAuthException) {
+            throw e
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             throw DiscordAuthException.NetworkFailure(e)

@@ -11,7 +11,7 @@ internal class AppStartup {
 
     suspend fun initialize(
         restore: suspend () -> Unit,
-        start: () -> Unit,
+        start: suspend () -> Unit,
     ) {
         try {
             restore()

@@ -25,7 +25,10 @@ class PlaylistWidgetReceiver :
     private val playlistWidgetManager: PlaylistWidgetManager by inject()
 
     override fun onEnabled(context: Context) {
-        playlistWidgetManager.updateObservation()
+        CoroutineScope(Dispatchers.Main).launch {
+            (context.applicationContext as App).startup.await()
+            playlistWidgetManager.updateObservation()
+        }
     }
 
     override fun onDisabled(context: Context) {
@@ -50,19 +53,12 @@ class PlaylistWidgetReceiver :
         requestWidgetRefresh(context)
     }
 
-    override fun onReceive(
-        context: Context,
-        intent: Intent,
-    ) {
-        if (!(context.applicationContext as App).startup.isReady) return
-        super.onReceive(context, intent)
-    }
-
     private fun requestWidgetRefresh(context: Context) {
-        playlistWidgetManager.updateObservation()
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
+                (context.applicationContext as App).startup.await()
+                playlistWidgetManager.updateObservation()
                 if (MusicService.isRunning) {
                     requestServiceSnapshot(context)
                 } else {

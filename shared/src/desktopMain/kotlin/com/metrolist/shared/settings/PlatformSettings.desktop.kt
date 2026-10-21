@@ -26,6 +26,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.prefs.Preferences
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -172,14 +173,26 @@ internal class DesktopFileSettings(
     private val settingsFile: File,
     private val publicProperties: Properties,
     private val secretStore: SecretStore,
-) : KmpSettings {
+) : KmpSettings,
+    BatchSettings,
+    FlushableSettings {
     private var pendingWrite: ScheduledFuture<*>? = null
     private var publicRevision = 0L
     private var persistedPublicRevision = 0L
     private val secretWriteLock = Any()
     private val secretValues = secretStore.keys().associateWith { requireNotNull(secretStore.get(it)) }.toMutableMap()
 
-    private val blobFiles = largeSettingKeys.associateWith { File(settingsFile.parentFile, "settings-blobs/$it") }
+    private val pendingBlobs = linkedMapOf<String, String?>()
+    private val blobFiles =
+        (
+            largeSettingKeys +
+                setOf(
+                    "likedSongsJson",
+                    "animatedCoverCacheJson",
+                    "musicVideoCacheJson",
+                    "appleMusicArtistCacheJson",
+                )
+        ).associateWith { File(settingsFile.parentFile, "settings-blobs/$it") }
 
     init {
         var migrated = false
@@ -202,7 +215,9 @@ internal class DesktopFileSettings(
 
     @get:Synchronized
     override val keys: Set<String>
-        get() = (publicProperties.stringPropertyNames() + secretValues.keys + blobFiles.filterValues(File::exists).keys).toSet()
+        get() =
+            (publicProperties.stringPropertyNames() + secretValues.keys + blobFiles.filterValues(File::exists).keys + pendingBlobs.keys)
+                .filterTo(mutableSetOf()) { it !in pendingBlobs || pendingBlobs[it] != null }
 
     @get:Synchronized
     override val size: Int
@@ -211,7 +226,7 @@ internal class DesktopFileSettings(
     override fun clear() {
         updateSecrets { clear() }
         synchronized(this) {
-            blobFiles.values.forEach { Files.deleteIfExists(it.toPath()) }
+            blobFiles.keys.forEach { pendingBlobs[it] = null }
             publicProperties.clear()
             flushPublic()
         }
@@ -222,14 +237,15 @@ internal class DesktopFileSettings(
             updateSecrets { remove(key) }
         } else {
             synchronized(this) {
-                blobFiles[key]?.let { Files.deleteIfExists(it.toPath()) }
+                if (key in blobFiles) pendingBlobs[key] = null
                 publicProperties.remove(key)
                 flushPublic()
             }
         }
     }
 
-    @Synchronized override fun hasKey(key: String): Boolean = blobFiles[key]?.exists() == true || targetProperties(key).containsKey(key)
+    @Synchronized override fun hasKey(key: String): Boolean =
+        if (key in pendingBlobs) pendingBlobs[key] != null else blobFiles[key]?.exists() == true || targetProperties(key).containsKey(key)
 
     override fun putInt(
         key: String,
@@ -263,12 +279,14 @@ internal class DesktopFileSettings(
             updateSecrets { put(key, value) }
         } else {
             synchronized(this) {
-                blobFiles[key]?.let { file ->
-                    check(file.parentFile.mkdirs() || file.parentFile.isDirectory)
-                    atomicWrite(file, value.toByteArray(StandardCharsets.UTF_8))
-                    if (publicProperties.remove(key) != null) flushPublic()
+                if (key in blobFiles) {
+                    if (key in pendingBlobs && pendingBlobs[key] == value) return
+                    pendingBlobs[key] = value
+                    if (publicProperties.remove(key) != null) publicRevision++
+                    scheduleWrite()
                     return
                 }
+                if (publicProperties[key] == value) return
                 publicProperties[key] = value
                 flushPublic()
             }
@@ -281,6 +299,7 @@ internal class DesktopFileSettings(
             val previous = synchronized(this) { secretValues.toMap() }
             try {
                 target.change()
+                if (target.toMap() == previous) return
                 secretStore.flush()
             } catch (error: Throwable) {
                 target.clear()
@@ -299,14 +318,28 @@ internal class DesktopFileSettings(
         defaultValue: String,
     ): String = getStringOrNull(key) ?: defaultValue
 
-    @Synchronized override fun getStringOrNull(key: String): String? {
-        val file = blobFiles[key] ?: return targetProperties(key)[key]
-        return if (!file.exists() && publicProperties.containsKey(key)) {
-            publicProperties.getProperty(key)
-        } else if (Files.notExists(file.toPath())) {
-            null
-        } else {
-            file.readText(StandardCharsets.UTF_8)
+    override fun getStringOrNull(key: String): String? {
+        val file =
+            synchronized(this) {
+                if (key in pendingBlobs) return pendingBlobs[key]
+                val file = blobFiles[key] ?: return targetProperties(key)[key]
+                if (!file.exists() && publicProperties.containsKey(key)) return publicProperties.getProperty(key)
+                file
+            }
+        return if (Files.notExists(file.toPath())) null else file.readText(StandardCharsets.UTF_8)
+    }
+
+    override fun applyBatch(
+        entries: List<PortableSetting>,
+        removedKeys: Set<String>,
+    ) {
+        updateSecrets {
+            removedKeys.filter { it in secretKeys }.forEach(::remove)
+            entries.filter { it.key in secretKeys }.forEach { put(it.key, it.value) }
+        }
+        synchronized(this) {
+            removedKeys.filterNot { it in secretKeys }.forEach(::remove)
+            entries.filterNot { it.key in secretKeys }.forEach { putString(it.key, it.value) }
         }
     }
 
@@ -348,28 +381,45 @@ internal class DesktopFileSettings(
 
     private fun flushPublic() {
         publicRevision++
+        scheduleWrite()
+    }
+
+    private fun scheduleWrite() {
         if (pendingWrite != null) return
         pendingWrite =
             settingsWriter.schedule({
                 synchronized(this) { pendingWrite = null }
                 try {
-                    persistPublic()
+                    persistPending()
                 } catch (e: Exception) {
                     System.err.println("Failed to persist desktop settings: ${e.message}")
                 }
             }, 250, TimeUnit.MILLISECONDS)
     }
 
-    fun flush() {
+    override fun flush() {
         synchronized(secretWriteLock) {
             val write =
                 synchronized(this) {
                     pendingWrite?.cancel(false)
                     pendingWrite = null
-                    settingsWriter.submit { persistPublic() }
+                    settingsWriter.submit { persistPending() }
                 }
             write.get()
         }
+    }
+
+    private fun persistPending() {
+        // Queue must reach disk before a checkpoint referring to it; both replacements are atomic.
+        val blobs = synchronized(this) { pendingBlobs.toMap() }
+        for ((key, value) in blobs.entries.sortedBy { if (it.key == "persistentPlaybackPosition") 1 else 0 }) {
+            val file = blobFiles.getValue(key)
+            if (value == null) Files.deleteIfExists(file.toPath()) else atomicWrite(file, value.toByteArray(StandardCharsets.UTF_8))
+            synchronized(this) {
+                if (pendingBlobs.containsKey(key) && pendingBlobs[key] == value) pendingBlobs.remove(key)
+            }
+        }
+        persistPublic()
     }
 
     private fun persistPublic() {
@@ -493,7 +543,9 @@ internal class UnavailableSecretStore(
     private val properties = if (encryptedFilePresent) Properties() else loadProperties(legacyFile)
 
     init {
-        System.err.println("Metrolist secure credential storage is unavailable; using an owner-only local fallback: ${cause.message}")
+        System.err.println(
+            "Metrolist secure credential storage is unavailable; using an owner-only local fallback: ${cause.javaClass.simpleName}",
+        )
     }
 
     override fun get(key: String): String? = properties.getProperty(key)
@@ -649,8 +701,9 @@ private class LinuxSecretServiceStore(
     }
 }
 
-private class MacOsKeychainSecretStore(
+internal class MacOsKeychainSecretStore(
     private val file: File,
+    private val runCommand: (List<String>) -> CredentialCommandResult = { runCredentialCommand(it) },
 ) : SecretStore {
     private val properties = Properties()
     private val encryptionKey = loadOrCreateEncryptionKey()
@@ -660,7 +713,11 @@ private class MacOsKeychainSecretStore(
         if (file.exists() && file.length() > 0L) {
             val bytes = file.readBytes()
             if (bytes.startsWith(MAC_ENCRYPTED_FILE_MAGIC)) {
-                decrypt(bytes).inputStream().use { properties.load(it) }
+                try {
+                    decrypt(bytes).inputStream().use { properties.load(it) }
+                } catch (error: AEADBadTagException) {
+                    preserveUnreadableSecrets(file, error, "macOS")
+                }
             } else {
                 bytes.inputStream().use { properties.load(it) }
                 shouldMigrate = true
@@ -803,10 +860,10 @@ private class MacOsKeychainSecretStore(
         vararg args: String,
         allowMissing: Boolean = false,
     ): String? {
-        val (exit, output, error) = runCredentialCommand(listOf("security") + args)
+        val (exit, output) = runCommand(listOf("security") + args)
         if (exit == 0) return output.trimEnd()
         if (allowMissing && exit == 44) return null
-        throw IllegalStateException("macOS Keychain command failed ($exit): ${error.trim()}")
+        throw IllegalStateException("macOS Keychain command failed ($exit)")
     }
 }
 
@@ -825,16 +882,8 @@ internal class WindowsEncryptedSecretStore(
             try {
                 decrypt(file.readBytes()).inputStream().use { properties.load(it) }
             } catch (error: Exception) {
-                val backup = Files.createTempFile(file.toPath().toAbsolutePath().parent, "${file.name}.", ".bak")
-                try {
-                    Files.move(file.toPath(), backup, StandardCopyOption.REPLACE_EXISTING)
-                    restrictToOwner(backup.toFile(), false)
-                } catch (backupError: Exception) {
-                    backupError.addSuppressed(error)
-                    throw backupError
-                }
+                preserveUnreadableSecrets(file, error, "Windows")
                 properties.clear()
-                System.err.println("Preserved unreadable Windows secrets at $backup: ${error.javaClass.simpleName}")
             }
         }
     }
@@ -870,6 +919,22 @@ internal class WindowsEncryptedSecretStore(
     }
 
     override fun asMutableMap(): MutableMap<String, String> = properties.asMutableStringMap()
+}
+
+private fun preserveUnreadableSecrets(
+    file: File,
+    error: Exception,
+    platform: String,
+) {
+    val backup = Files.createTempFile(file.toPath().toAbsolutePath().parent, "${file.name}.", ".bak")
+    try {
+        Files.move(file.toPath(), backup, StandardCopyOption.REPLACE_EXISTING)
+        restrictToOwner(backup.toFile(), false)
+    } catch (backupError: Exception) {
+        backupError.addSuppressed(error)
+        throw backupError
+    }
+    System.err.println("Preserved unreadable $platform secrets at $backup: ${error.javaClass.simpleName}")
 }
 
 private fun encryptWindowsSecrets(input: ByteArray): ByteArray =
@@ -1008,7 +1073,8 @@ private fun atomicWrite(
     val temp = Files.createTempFile(file.parentFile.toPath(), ".${file.name}.", ".tmp")
     try {
         restrictToOwner(temp.toFile(), false)
-        Files.newOutputStream(temp).use { it.write(bytes) }
+        // Bound native write buffers instead of allocating one as large as the settings payload.
+        temp.toFile().outputStream().use { bytes.inputStream().copyTo(it) }
         // Stage a complete public snapshot so a denied replacement can be recovered on the next launch.
         val staged = if (deferAccessDenied) pendingFile(file).toPath() else file.toPath()
         moveReplacing(temp, staged)

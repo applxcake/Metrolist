@@ -253,6 +253,9 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             PlaylistImportManager(database, GlobalYouTubeRepository.instance)
         }
     val spotifyImportManager = androidSpotifyImportManager
+    LaunchedEffect(spotifyImportManager) {
+        withContext(Dispatchers.IO) { spotifyImportManager.restorePersistedSession() }
+    }
 
     var isRestoring by remember { mutableStateOf(false) }
     var playlists by remember { mutableStateOf(emptyList<PlaylistEntity>()) }
@@ -568,6 +571,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                 )
                             },
                         source = youtubeSource,
+                        sourceYouTubePlaylistId = PlaylistImportManager.parsePlaylistId(trimmed),
                     )
                 } else {
                     UnifiedPlaylistImporter

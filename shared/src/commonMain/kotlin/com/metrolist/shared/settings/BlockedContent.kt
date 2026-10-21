@@ -12,6 +12,8 @@ import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isPodcastBrowseId
 import com.metrolist.shared.model.isVideoSong
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,51 +36,64 @@ object BlockedContent {
             .filter { it.isNotEmpty() }
             .toSet()
 
-    private fun storedSongs(): List<BlockedSong> =
-        try {
-            json.decodeFromString<List<BlockedSong>>(Settings.shared.blockedSongsJson)
-        } catch (_: Exception) {
-            emptyList()
-        }
+    private data class BlockSources(
+        val songs: String,
+        val artists: String,
+        val songIds: String,
+        val dislikedIds: String,
+        val artistIds: String,
+    )
 
-    private fun storedArtists(): List<BlockedArtist> =
-        try {
-            json.decodeFromString<List<BlockedArtist>>(Settings.shared.blockedArtistsJson)
-        } catch (_: Exception) {
-            emptyList()
-        }
-
-    fun songs(): List<BlockedSong> {
-        val stored = storedSongs()
-        val knownIds = stored.mapTo(mutableSetOf()) { it.id }
-        val legacy =
-            (Settings.shared.getBlockedSongIdSet() + csvSet(Settings.shared.dislikedSongIds))
-                .filterNot { it in knownIds }
-                .map { id -> BlockedSong(id = id, title = id) }
-        return stored + legacy
+    private class BlockLists(
+        val sources: BlockSources,
+    ) {
+        val storedSongs =
+            try {
+                json.decodeFromString<List<BlockedSong>>(sources.songs)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        val storedArtists =
+            try {
+                json.decodeFromString<List<BlockedArtist>>(sources.artists)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        val songIds = csvSet(sources.songIds) + csvSet(sources.dislikedIds) + storedSongs.map { it.id }
+        val artistIds = csvSet(sources.artistIds) + storedArtists.map { it.id }
+        val songs = storedSongs + (songIds - storedSongs.mapTo(mutableSetOf()) { it.id }).map { BlockedSong(it, it) }
+        val artists = storedArtists + (artistIds - storedArtists.mapTo(mutableSetOf()) { it.id }).map { BlockedArtist(it, it) }
+        val artistNames = artists.map { it.name.normalizedArtistName() }.filter(String::isNotBlank).toSet()
     }
 
-    fun artists(): List<BlockedArtist> {
-        val stored = storedArtists()
-        val knownIds = stored.mapTo(mutableSetOf()) { it.id }
-        val legacy =
-            csvSet(Settings.shared.blockedArtistIds)
-                .filterNot { it in knownIds }
-                .map { id -> BlockedArtist(id = id, name = id) }
-        return stored + legacy
+    private val cacheLock = SynchronizedObject()
+    private var cachedLists: BlockLists? = null
+
+    private fun lists(): BlockLists {
+        val settings = Settings.shared
+        // Read the sources on every call so Compose observes edits, restores and account changes.
+        val sources =
+            BlockSources(
+                settings.blockedSongsJson,
+                settings.blockedArtistsJson,
+                settings.blockedSongIds,
+                settings.dislikedSongIds,
+                settings.blockedArtistIds,
+            )
+        return synchronized(cacheLock) {
+            cachedLists?.takeIf { it.sources == sources } ?: BlockLists(sources).also { cachedLists = it }
+        }
     }
 
-    fun songIds(): Set<String> =
-        Settings.shared.getBlockedSongIdSet() + csvSet(Settings.shared.dislikedSongIds) + storedSongs().map { it.id }
+    private fun storedSongs(): List<BlockedSong> = lists().storedSongs
 
-    fun artistIds(): Set<String> = csvSet(Settings.shared.blockedArtistIds) + storedArtists().map { it.id }
+    fun songs(): List<BlockedSong> = lists().songs
 
-    private fun artistNames(): Set<String> =
-        artists()
-            .map(BlockedArtist::name)
-            .map(String::normalizedArtistName)
-            .filter(String::isNotBlank)
-            .toSet()
+    fun artists(): List<BlockedArtist> = lists().artists
+
+    fun songIds(): Set<String> = lists().songIds
+
+    fun artistIds(): Set<String> = lists().artistIds
 
     fun isSongBlocked(songId: String?): Boolean = !songId.isNullOrBlank() && songId in songIds()
 
@@ -88,8 +103,7 @@ object BlockedContent {
 
     fun isBlocked(item: YTItem): Boolean = isBlocked(item, snapshot())
 
-    // The snapshot decodes the stored block lists; build it once per list, not once per item.
-    private fun isBlocked(
+    fun isBlocked(
         item: YTItem,
         snapshot: SongBlockSnapshot,
     ): Boolean =
@@ -114,10 +128,10 @@ object BlockedContent {
             }
         }
 
-    fun filterSongs(songs: List<SongItem>): List<SongItem> {
-        val snapshot = snapshot()
-        return songs.filterNot(snapshot::isBlocked)
-    }
+    fun filterSongs(
+        songs: List<SongItem>,
+        snapshot: SongBlockSnapshot = snapshot(),
+    ): List<SongItem> = songs.filterNot(snapshot::isBlocked)
 
     fun filterItems(
         items: List<YTItem>,
@@ -150,7 +164,7 @@ object BlockedContent {
             .mapNotNull { section ->
                 if (Settings.shared.hidePodcasts && section.browseId.isPodcastBrowseId()) return@mapNotNull null
                 val items = filterItems(section.items, snapshot)
-                if (items.isEmpty()) null else section.copy(items = items)
+                if (items.isEmpty() && section.continuation == null) null else section.copy(items = items)
             }
 
     fun filterAlbumPage(page: AlbumPage): AlbumPage =
@@ -223,11 +237,12 @@ object BlockedContent {
         _version.value += 1
     }
 
-    fun snapshot(): SongBlockSnapshot =
-        SongBlockSnapshot(
-            songIds = songIds(),
-            artistIds = artistIds(),
-            artistNames = artistNames(),
+    fun snapshot(): SongBlockSnapshot {
+        val lists = lists()
+        return SongBlockSnapshot(
+            songIds = lists.songIds,
+            artistIds = lists.artistIds,
+            artistNames = lists.artistNames,
             explicitOnly = Settings.shared.explicitOnly,
             hideExplicit = Settings.shared.hideExplicit,
             hideVideoSongs = Settings.shared.hideVideoSongs,
@@ -237,6 +252,7 @@ object BlockedContent {
             minimumSongDurationSeconds = Settings.shared.minimumSongDurationSeconds.toLong(),
             aiSlopBlocklist = AiSlopBlocklist.snapshot(),
         )
+    }
 }
 
 class SongBlockSnapshot internal constructor(

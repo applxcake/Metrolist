@@ -436,7 +436,8 @@ fun PlayerSlider(
     valueProvider: () -> Float = { value },
 ) {
     PlaybackProgressSlider(
-        value = valueProvider(),
+        value = value,
+        valueProvider = valueProvider,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
         style = style,
@@ -451,6 +452,7 @@ fun PlayerSlider(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StandardPlayerProgress(colorScheme: ColorScheme) {
+    if (UiState.videoFullscreenObscuresPlayer) return
     val playerPosition by PlayerState.playbackPosition.collectAsState()
     val playerBufferedPosition by PlayerState.playbackBufferedPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
@@ -664,7 +666,14 @@ fun StandardBottomPlayer(
                                     Modifier
                                         .wrapContentWidth(Alignment.Start)
                                         .basicMarquee(
-                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                            iterations =
+                                                if (UiState.videoFullscreenObscuresPlayer) {
+                                                    0
+                                                } else if (PlayerState.isPlaying) {
+                                                    Int.MAX_VALUE
+                                                } else {
+                                                    1
+                                                },
                                             initialDelayMillis = 10000,
                                             velocity = 30.dp,
                                         ).clickable(
@@ -677,7 +686,14 @@ fun StandardBottomPlayer(
                             Row(
                                 modifier =
                                     Modifier.basicMarquee(
-                                        iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                        iterations =
+                                            if (UiState.videoFullscreenObscuresPlayer) {
+                                                0
+                                            } else if (PlayerState.isPlaying) {
+                                                Int.MAX_VALUE
+                                            } else {
+                                                1
+                                            },
                                         initialDelayMillis = 10000,
                                         velocity = 30.dp,
                                     ),
@@ -899,7 +915,14 @@ fun StandardBottomPlayer(
                                         Modifier
                                             .wrapContentWidth(Alignment.Start)
                                             .basicMarquee(
-                                                iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                                iterations =
+                                                    if (UiState.videoFullscreenObscuresPlayer) {
+                                                        0
+                                                    } else if (PlayerState.isPlaying) {
+                                                        Int.MAX_VALUE
+                                                    } else {
+                                                        1
+                                                    },
                                                 initialDelayMillis = 10000,
                                                 velocity = 30.dp,
                                             ).clickable(
@@ -912,7 +935,14 @@ fun StandardBottomPlayer(
                                 Row(
                                     modifier =
                                         Modifier.basicMarquee(
-                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                            iterations =
+                                                if (UiState.videoFullscreenObscuresPlayer) {
+                                                    0
+                                                } else if (PlayerState.isPlaying) {
+                                                    Int.MAX_VALUE
+                                                } else {
+                                                    1
+                                                },
                                             initialDelayMillis = 10000,
                                             velocity = 30.dp,
                                         ),

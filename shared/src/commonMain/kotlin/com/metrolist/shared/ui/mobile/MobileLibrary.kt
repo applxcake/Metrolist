@@ -67,8 +67,7 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.toSongItem
-import com.metrolist.shared.db.historySongStats
-import com.metrolist.shared.db.visibleHistoryEvents
+import com.metrolist.shared.db.mostPlayedHistorySongs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cached_playlist
@@ -112,6 +111,7 @@ import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.LibraryItemContainer
@@ -124,6 +124,7 @@ import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
+import com.metrolist.shared.ui.playback.listState
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.PlaylistContent
@@ -138,6 +139,7 @@ import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.pluralStringResource
@@ -384,7 +386,13 @@ internal fun MobileSongCollectionScreen(
             },
         )
     }
-    val playCounts by remember(database) { database.collectionPlayCounts() }.collectAsState(emptyMap())
+    val countIds =
+        remember(isStoredCollection, collectionSort, collectionEntries) {
+            if (isStoredCollection && collectionSort == CollectionSort.MOST_PLAYED) collectionEntries.map { it.songId } else emptyList()
+        }
+    val playCounts by remember(database, countIds) {
+        if (countIds.isEmpty()) flowOf(emptyMap()) else database.collectionPlayCounts(countIds)
+    }.collectAsState(emptyMap())
     val metadata =
         remember(collectionEntries, playCounts) {
             collectionEntries.associate {
@@ -405,7 +413,9 @@ internal fun MobileSongCollectionScreen(
     val selection = rememberSelectionState(localPlaylistId ?: type)
     var selectionQuery by remember(localPlaylistId ?: type) { mutableStateOf("") }
     var confirmRemoveSelected by remember(type) { mutableStateOf(false) }
-    val playbackState by playbackController.state.collectAsState()
+    val playbackState by remember(playbackController) {
+        playbackController.listState
+    }.collectAsState(playbackController.state.value.listState())
     val blockedVersion by BlockedContent.version.collectAsState()
     val blocked = remember(blockedVersion) { BlockedContent.snapshot() }
 
@@ -459,8 +469,8 @@ internal fun MobileSongCollectionScreen(
                             }
 
                             "top100" -> {
-                                database.dao().events().visibleHistoryEvents().collect { events ->
-                                    loadedSongs = historySongStats(events).take(100).map { it.first.toSongItem() }
+                                database.mostPlayedHistorySongs().collect { songs ->
+                                    loadedSongs = songs
                                     isLoading = false
                                 }
                                 return@LaunchedEffect
@@ -632,11 +642,22 @@ internal fun MobileSongCollectionScreen(
                     else -> MetrolistIcons.AutoMirrored.Rounded.QueueMusic
                 }
 
-            val displayedSongs = songs.filterForPlaylistSearch(selectionQuery)
+            val metadataRevision by SongMetadataState.revision.collectAsState()
+            val displayedSongs = remember(songs, selectionQuery, metadataRevision) { songs.filterForPlaylistSearch(selectionQuery) }
 
             fun key(song: SongItem) = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
-            val selectedSongs = displayedSongs.filter { selection.isSelected(key(it)) }
-            val displayedKeys = displayedSongs.mapTo(mutableSetOf(), ::key)
+            val displayedRows =
+                remember(songs, displayedSongs) {
+                    val visible = displayedSongs.toSet()
+                    songs.mapIndexedNotNull { index, song ->
+                        if (song in visible) song to song.playlistOccurrenceKey(index) else null
+                    }
+                }
+            val selectedSongs =
+                remember(displayedRows, selection.active, selection.selectedIds) {
+                    if (selection.active) displayedRows.filter { selection.isSelected(it.second) }.map { it.first } else emptyList()
+                }
+            val displayedKeys = remember(displayedRows) { displayedRows.mapTo(mutableSetOf()) { it.second } }
 
             fun openSongMenu(song: SongItem) {
                 val mapping = playlistEntries.firstOrNull { it.first === song }?.second
@@ -682,9 +703,9 @@ internal fun MobileSongCollectionScreen(
                             null
                         }
                     },
-                onTrackClick = { song, index ->
+                onTrackClick = { _, index ->
                     if (selection.active) {
-                        selection.toggle(key(song))
+                        selection.toggle(displayedRows[index].second)
                     } else {
                         playbackController.playQueue(displayedSongs, index)
                     }
@@ -707,7 +728,7 @@ internal fun MobileSongCollectionScreen(
                             onRemove =
                                 when {
                                     isLikedCollection -> {
-                                        { selectedSongs.forEach { SongLikeState.removeLike(it.id) } }
+                                        { SongLikeState.removeLikes(selectedSongs.map { it.id }) }
                                     }
 
                                     localPlaylistId != null -> {
@@ -743,10 +764,11 @@ internal fun MobileSongCollectionScreen(
                         )
                     }
                 },
-                trackTrailingContent = { song, _ ->
+                trackTrailingContent = { song, index ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (selection.active) {
-                            Checkbox(checked = selection.isSelected(key(song)), onCheckedChange = { selection.toggle(key(song)) })
+                            val occurrenceKey = displayedRows[index].second
+                            Checkbox(checked = selection.isSelected(occurrenceKey), onCheckedChange = { selection.toggle(occurrenceKey) })
                         } else {
                             IconButton(onClick = { openSongMenu(song) }) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
@@ -815,7 +837,7 @@ internal fun MobileSongCollectionScreen(
                     },
                 onBackClick = onBack,
                 fallbackIcon = fallbackIcon,
-                currentSongId = playbackState.currentSong?.id,
+                currentSongId = playbackState.currentSongId,
                 isPlaying = playbackState.isPlaying,
                 modifier = modifier.fillMaxSize(),
             )

@@ -63,6 +63,8 @@ internal fun parseXml(xml: String): XmlElement {
     return parser.parseDocument()
 }
 
+private val xmlEntityRegex = Regex("&(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);")
+
 private class SimpleXmlParser(
     private val input: String,
 ) {
@@ -123,6 +125,7 @@ private class SimpleXmlParser(
             skipSpaces()
             if (pos < input.length && input[pos] == '=') {
                 pos++
+                skipSpaces()
                 val value = readQuotedValue()
                 attrs[attrName] = value
             }
@@ -230,44 +233,48 @@ private class SimpleXmlParser(
     }
 
     private fun decodeXmlEntities(text: String): String =
-        Regex("&(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);").replace(text) { match ->
-            val entity = match.value.substring(1, match.value.lastIndex)
-            when (entity) {
-                "amp" -> {
-                    "&"
-                }
+        if ('&' !in text) {
+            text
+        } else {
+            xmlEntityRegex.replace(text) { match ->
+                val entity = match.value.substring(1, match.value.lastIndex)
+                when (entity) {
+                    "amp" -> {
+                        "&"
+                    }
 
-                "lt" -> {
-                    "<"
-                }
+                    "lt" -> {
+                        "<"
+                    }
 
-                "gt" -> {
-                    ">"
-                }
+                    "gt" -> {
+                        ">"
+                    }
 
-                "quot" -> {
-                    "\""
-                }
+                    "quot" -> {
+                        "\""
+                    }
 
-                "apos" -> {
-                    "'"
-                }
+                    "apos" -> {
+                        "'"
+                    }
 
-                else -> {
-                    val code = if (entity.startsWith("#x")) entity.drop(2).toIntOrNull(16) else entity.drop(1).toIntOrNull()
-                    when {
-                        code == null || code !in 1..0x10FFFF || code in 0xD800..0xDFFF -> {
-                            match.value
-                        }
+                    else -> {
+                        val code = if (entity.startsWith("#x")) entity.drop(2).toIntOrNull(16) else entity.drop(1).toIntOrNull()
+                        when {
+                            code == null || code !in 1..0x10FFFF || code in 0xD800..0xDFFF -> {
+                                match.value
+                            }
 
-                        code <= 0xFFFF -> {
-                            code.toChar().toString()
-                        }
+                            code <= 0xFFFF -> {
+                                code.toChar().toString()
+                            }
 
-                        else -> {
-                            buildString {
-                                append((0xD800 + ((code - 0x10000) shr 10)).toChar())
-                                append((0xDC00 + ((code - 0x10000) and 0x3FF)).toChar())
+                            else -> {
+                                buildString {
+                                    append((0xD800 + ((code - 0x10000) shr 10)).toChar())
+                                    append((0xDC00 + ((code - 0x10000) and 0x3FF)).toChar())
+                                }
                             }
                         }
                     }

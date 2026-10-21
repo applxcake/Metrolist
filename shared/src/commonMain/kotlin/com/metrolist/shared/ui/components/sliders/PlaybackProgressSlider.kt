@@ -24,10 +24,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.WavyProgressIndicatorDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -59,6 +63,7 @@ fun PlaybackProgressSlider(
     colors: SliderColors = SliderDefaults.colors(),
     bufferedFraction: Float = 0f,
     animate: Boolean = true,
+    valueProvider: () -> Float = { value },
 ) {
     val trackThickness =
         Settings.shared.sliderTrackThicknessDp
@@ -73,10 +78,27 @@ fun PlaybackProgressSlider(
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     val motionEnabled = animate && motionScale > 0f
 
+    val latestValueProvider by rememberUpdatedState(valueProvider)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
+    val sliderState =
+        rememberSliderState(
+            value =
+                value
+                    .takeIf {
+                        it.isFinite()
+                    }?.coerceIn(0f, 1f) ?: 0f,
+            onValueChangeFinished = { latestOnValueChangeFinished() },
+        )
+    sliderState.onValueChange = { latestOnValueChange(it) }
+    LaunchedEffect(sliderState) {
+        snapshotFlow { latestValueProvider() }.collect { position ->
+            sliderState.value = position.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+        }
+    }
+
     Slider(
-        value = value.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
-        onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
+        state = sliderState,
         modifier = modifier.fillMaxWidth().height(48.dp).then(if (focused) Modifier.border(1.dp, activeColor) else Modifier),
         enabled = enabled,
         colors = colors,
@@ -125,23 +147,17 @@ fun PlaybackProgressSlider(
                         Modifier.fillMaxWidth().height(maxOf(WavyProgressIndicatorDefaults.LinearContainerHeight, 16.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        BufferedProgressTrack(
-                            { state.value },
-                            bufferedFraction,
-                            activeColor,
-                            inactiveColor,
-                        ) { trackModifier, trackColor, isBuffer ->
-                            WavyProgress(
-                                progress = { state.value },
-                                amplitude = amplitude,
-                                color = activeColor,
-                                trackColor = trackColor,
-                                stroke = stroke,
-                                gapSize = 12.dp,
-                                moving = motionEnabled && isPlaying && !dragging && !isBuffer,
-                                modifier = trackModifier,
-                            )
-                        }
+                        WavyProgress(
+                            progress = { state.value },
+                            bufferedFraction = bufferedFraction,
+                            amplitude = amplitude,
+                            color = activeColor,
+                            trackColor = inactiveColor,
+                            stroke = stroke,
+                            gapSize = 12.dp,
+                            moving = motionEnabled && isPlaying && !dragging,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         Canvas(Modifier.fillMaxWidth().height(16.dp)) {
                             val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - state.value else state.value
                             drawCircle(
@@ -189,7 +205,7 @@ private fun BufferedProgressTrack(
 ) {
     Box(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
         content(Modifier.fillMaxWidth(), trackColor, false)
-        if (bufferedFraction.isFinite() && bufferedFraction > progress()) {
+        if (bufferedFraction.isFinite() && bufferedFraction > 0f) {
             // Reuse the native track geometry so buffering never fills its gap or changes its size.
             content(
                 Modifier.fillMaxWidth().drawWithContent {

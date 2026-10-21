@@ -35,6 +35,7 @@ class PlaybackControllerTest {
             controller.state.value = PlaybackUiState(currentSong = song, queue = listOf(song), currentQueueIndex = 0, durationMs = 10_000)
             val session = PlaybackControllerPlayerSession(controller, backgroundScope)
             runCurrent()
+            assertEquals(1, controller.state.subscriptionCount.value)
             val entries = session.queueState.value.entries
             controller.state.value = controller.state.value.copy(positionMs = 1_000, bufferedPositionMs = 8_000)
             runCurrent()

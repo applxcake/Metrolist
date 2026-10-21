@@ -56,7 +56,10 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -476,13 +479,15 @@ fun TokenLoginScreen(
                                                     authManager.accountThumbnail,
                                                 ),
                                         )
-                                    authManager.saveCredentials(
-                                        cookie = credentials.cookie,
-                                        visitorData = credentials.visitorData,
-                                        dataSyncId = credentials.dataSyncId,
-                                        accountInfo = credentials.accountInfo,
-                                        authUser = credentials.authUser,
-                                    )
+                                    withContext(Dispatchers.IO) {
+                                        authManager.saveCredentials(
+                                            cookie = credentials.cookie,
+                                            visitorData = credentials.visitorData,
+                                            dataSyncId = credentials.dataSyncId,
+                                            accountInfo = credentials.accountInfo,
+                                            authUser = credentials.authUser,
+                                        )
+                                    }
 
                                     withTimeoutOrNull(10_000L.milliseconds) {
                                         authManager.fetchAndSaveAccountInfo()

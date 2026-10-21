@@ -8,6 +8,10 @@ Every user-facing string lives in `shared/src/commonMain/composeResources/values
 - Android does **not** compile the whole catalog as Android resources. `:androidApp:generateAndroidStrings` scans `androidApp/src` (excluding tests) and `shared/src/androidMain` for `R.string.x`, `R.plurals.x`, `@string/x` and `@plurals/x`. It then writes only those keys, for every locale, into a generated resource directory. A referenced key missing from the base catalog fails the build.
 - Android's bundled language list (`BuildConfig.BUNDLED_LANGUAGE_TAGS`) is derived from the `values-*` directories at configuration time. Adding a locale directory is enough. Never hardcode a language list.
 
+Hinglish uses `values-b+hi+Latn` (`hi-Latn`), so Compose selects Hindi plural rules and Latin-script translations. The former `hin` app-language selection is read as `hi-Latn`, including restored settings; Android also migrates its cached locale tag before wrapping a context. Translation imports map the upstream `values-hin` directory to this script-qualified catalog.
+
+`:shared:prepareComposeResourceAliases` copies the catalog for Compose and generates `values-id` from `values-in` (Indonesian) and `values-he` from `values-iw` (Hebrew). Compose matches locale qualifiers literally: desktop, iOS and newer Android versions use the modern codes, while older Android versions use the legacy codes. Both aliases are bundled from the same source translations; keep editing and importing only the original catalog directories.
+
 ## Escapes
 
 Compose desktop renders Android-only escapes literally. Use a plain `'` instead of `\'`, and a single `%` where Android would want `%%`. `scripts/check_compose_resource_escapes.py` enforces this in every CI workflow. A small set of percent-format keys is handled specially by the import script (`CROSS_PLATFORM_PERCENT_RESOURCES`).

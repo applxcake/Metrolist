@@ -66,7 +66,6 @@ fun IntegrationsScreen(
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
-    val position by playerConnection?.currentPosition?.collectAsState(initial = 0L) ?: remember { mutableLongStateOf(0L) }
     val duration by playerConnection?.duration?.collectAsState(initial = 0L) ?: remember { mutableLongStateOf(0L) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
     var discordLoginInProgress by remember { mutableStateOf(false) }
@@ -85,13 +84,14 @@ fun IntegrationsScreen(
                 bottomContentPadding = LocalMiniPlayerBottomInset.current,
                 initialPage = initialPage,
                 discordLoginInProgress = discordLoginInProgress,
+                playbackPosition = playerConnection?.currentPosition,
+                currentPositionMs = { playerConnection?.currentPositionMs() ?: 0L },
                 playback =
                     currentSong?.let { song ->
                         IntegrationPlaybackState(
                             song = song,
                             artworkUrl = song.thumbnail,
                             artistArtworkUrl = song.artists.firstOrNull()?.thumbnail,
-                            positionMs = position,
                             durationMs = duration,
                             isPlaying = isPlaying,
                         )

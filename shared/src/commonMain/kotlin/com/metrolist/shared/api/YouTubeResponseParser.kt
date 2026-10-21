@@ -510,7 +510,7 @@ internal object YouTubeResponseParser {
             .flatMap { root ->
                 root.findAllObjects("musicShelfRenderer") +
                     root.findAllObjects("musicPlaylistShelfRenderer")
-            }.distinctBy { it.toString() }
+            }.distinct()
     }
 
     internal fun processShelfToSections(

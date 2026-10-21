@@ -5,14 +5,18 @@ import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.findSabrProtocolException
+import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
+import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.AudioPlayerFailureSource
+import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
+import com.metrolist.shared.playback.ffmpeg.directMediaHttpClient
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -30,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,18 +44,24 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalSabrApi::class)
-class MusicPlayer constructor() {
+class MusicPlayer(
+    private val playbackCacheCapture: (PlaybackResource) -> DirectPlaybackCache.Capture? = { null },
+    private val mediaHttpClient: OkHttpClient = directMediaHttpClient,
+) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val playbackReporters = linkedSetOf<YouTubePlaybackReporter>()
     private var playbackReporter =
@@ -59,6 +70,10 @@ class MusicPlayer constructor() {
     @Volatile
     var isCrossfading = false
 
+    private val _playbackStateChanges = MutableStateFlow(0L)
+    val playbackStateChanges: StateFlow<Long> = _playbackStateChanges.asStateFlow()
+
+    private val sampleChanges = Channel<Unit>(Channel.CONFLATED)
     private val playerLock = Any()
     private var audioPlayer: AudioPlayer
     private var nextPlayer: AudioPlayer? = null
@@ -111,6 +126,8 @@ class MusicPlayer constructor() {
     val nextPlayerFailed: Boolean
         get() = synchronized(playerLock) { reportedNextPlayerFailure || nextPlayer == null || nextPlayer?.hasFailed == true }
 
+    @Volatile private var controllerClock: DeviceConnectControllerClock? = null
+
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
 
@@ -118,7 +135,7 @@ class MusicPlayer constructor() {
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
     val wantsPlayback: Boolean
-        get() = synchronized(playerLock) { audioPlayer.wantsPlayback }
+        get() = controllerClock?.playback?.playing ?: synchronized(playerLock) { audioPlayer.wantsPlayback }
 
     fun setExternalReportingEnabled(enabled: Boolean) {
         playbackReporter.setReportingEnabled(enabled)
@@ -181,8 +198,9 @@ class MusicPlayer constructor() {
 
     init {
         audioPlayer = createAudioPlayer()
+        val settings = Settings.shared
         scope.launch {
-            snapshotFlow { Settings.shared.audioNormalization to Settings.shared.loudnessLevel }
+            snapshotFlow { settings.audioNormalization to settings.loudnessLevel }
                 .collectLatest { synchronized(playerLock) { applyPlaybackGains() } }
         }
 
@@ -192,6 +210,12 @@ class MusicPlayer constructor() {
             val progressWatchdog = PlaybackProgressWatchdog()
             while (isActive) {
                 currentSong.first { it != null }
+                sampleChanges.tryReceive()
+                val (expectedSampleInstanceId, needsSampling) =
+                    synchronized(playerLock) {
+                        currentPlaybackInstanceId to (audioPlayer.needsProgressSampling || nextPlayer?.needsProgressSampling == true)
+                    }
+                if (needsSampling) delay(50.milliseconds)
                 var healthyPlayback: Pair<PlaybackResource, SongItem>? = null
                 var stalledPlayer: AudioPlayer? = null
                 var stalledPlaybackInstanceId = 0L
@@ -200,6 +224,7 @@ class MusicPlayer constructor() {
                 var bufferedPosition = 0L
                 val (playing, position, duration) =
                     synchronized(playerLock) {
+                        if (currentPlaybackInstanceId != expectedSampleInstanceId) return@synchronized null
                         sampledSong = _currentSong.value
                         sampledInstanceId = currentPlaybackInstanceId
                         val preloadPlayer = nextPlayer
@@ -220,7 +245,9 @@ class MusicPlayer constructor() {
                                 playbackSpeed = _playbackSpeed.value,
                             )
                         }
-                        if (currentPlaybackInstanceId == 0L) {
+                        if (controllerClock != null) {
+                            Triple(_isPlaying.value, _currentPosition.value, _duration.value)
+                        } else if (currentPlaybackInstanceId == 0L) {
                             Triple(false, _currentPosition.value, _duration.value)
                         } else {
                             val playbackPlayer = audioPlayer
@@ -260,7 +287,7 @@ class MusicPlayer constructor() {
                             }
                             Triple(playing, position, duration)
                         }
-                    }
+                    } ?: continue
                 healthyPlayback?.let { (resource, song) ->
                     scope.launch(Dispatchers.IO) {
                         GlobalYouTubeRepository.streamResolver?.reportPlaybackSuccess(
@@ -293,19 +320,22 @@ class MusicPlayer constructor() {
                     )
                 }
                 synchronized(playerLock) {
-                    if (sampledInstanceId == currentPlaybackInstanceId) {
+                    if (sampledInstanceId == currentPlaybackInstanceId && controllerClock == null) {
                         _isPlaying.value = playing
                         _currentPosition.value = position
                         _bufferedPosition.value = boundedBufferedPosition(position, bufferedPosition, duration)
                         _duration.value = duration
                     }
                 }
-                if (duration > 0L) {
-                    queue.updateCurrentDuration((duration + 999L) / 1000L, sampledSong)?.let { updatedSong ->
-                        if (_currentSong.value?.id == updatedSong.id) _currentSong.value = updatedSong
+                synchronized(playerLock) {
+                    if (duration > 0L && sampledInstanceId == currentPlaybackInstanceId) {
+                        queue.updateCurrentDuration((duration + 999L) / 1000L, sampledSong)?.let { updatedSong ->
+                            if (_currentSong.value?.id == updatedSong.id) _currentSong.value = updatedSong
+                        }
                     }
                 }
-                delay(50.milliseconds)
+                val sampling = synchronized(playerLock) { audioPlayer.needsProgressSampling || nextPlayer?.needsProgressSampling == true }
+                if (!sampling) sampleChanges.receive()
             }
         }
     }
@@ -383,25 +413,7 @@ class MusicPlayer constructor() {
             profileId = resource.profileId,
             details = song.toPlaybackLogDetails() + resource.toPlaybackLogDetails(),
         )
-        val prepared =
-            playbackPlayer.prepareResource(resource, startPaused = true) { statusCode ->
-                scope.launch {
-                    _streamFailure.emit(
-                        PlaybackFailure(
-                            stage = "audio_stream",
-                            message = "Audio stream expired",
-                            cause = IOException("HTTP $statusCode"),
-                            videoId = resource.videoId,
-                            playbackInstanceId = playbackInstanceId,
-                            playbackPositionMs = playbackPlayer.getCurrentPosition(),
-                            shouldExcludePlaybackProfile = true,
-                            category =
-                                statusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
-                                    ?: PlaybackFailureCategory.UNKNOWN,
-                        ),
-                    )
-                }
-            }
+        val prepared = playbackPlayer.prepareResource(resource, startPaused = true)
         return finishPreparingPlayback(playbackPlayer, playbackInstanceId, resource.videoId, prepared, startPaused, shouldCommit)
     }
 
@@ -425,7 +437,7 @@ class MusicPlayer constructor() {
                     _currentPlaybackResource.value = null
                     false
                 } else if (!prepared) {
-                    reportPrepareFailure(videoId, playbackInstanceId, playbackPlayer.prepareFailure)
+                    reportPrepareFailure(videoId, playbackInstanceId, playbackPlayer.prepareFailure, resumePlayback = !startPaused)
                     false
                 } else {
                     if (!startPaused) playbackPlayer.resume()
@@ -492,35 +504,7 @@ class MusicPlayer constructor() {
             profileId = preparedResource.profileId,
             details = song.toPlaybackLogDetails() + preparedResource.toPlaybackLogDetails(),
         )
-        var committedPlaybackInstanceId = 0L
-        if (
-            !candidate.prepareResource(preparedResource, startPaused = true) { statusCode ->
-                scope.launch {
-                    if (
-                        committedPlaybackInstanceId == 0L ||
-                        synchronized(playerLock) {
-                            audioPlayer !== candidate || currentPlaybackInstanceId != committedPlaybackInstanceId
-                        }
-                    ) {
-                        return@launch
-                    }
-                    _streamFailure.emit(
-                        PlaybackFailure(
-                            stage = "audio_stream",
-                            message = "Audio stream expired",
-                            cause = IOException("HTTP $statusCode"),
-                            videoId = preparedResource.videoId,
-                            playbackInstanceId = committedPlaybackInstanceId,
-                            playbackPositionMs = candidate.getCurrentPosition(),
-                            shouldExcludePlaybackProfile = true,
-                            category =
-                                statusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
-                                    ?: PlaybackFailureCategory.UNKNOWN,
-                        ),
-                    )
-                }
-            }
-        ) {
+        if (!candidate.prepareResource(preparedResource, startPaused = true)) {
             onPrepareFailure(candidate.prepareFailure)
             PlaybackEventLog.debug(
                 PlaybackEventKind.PLAYER,
@@ -610,7 +594,6 @@ class MusicPlayer constructor() {
                 _currentPlaybackResource.value = preparedResource
                 applyPlaybackGains()
                 val nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
-                committedPlaybackInstanceId = nextPlaybackInstanceId
                 currentPlaybackInstanceId = nextPlaybackInstanceId
                 primaryVideoId = preparedResource.videoId
                 currentPendingTransitionId = 0L
@@ -639,7 +622,7 @@ class MusicPlayer constructor() {
             resumeInterruptedSource()
             return false
         }
-        previous?.close()
+        previous?.closeAsync()
         stoppedPlayback?.let { (instanceId, stoppedPositionMs) ->
             playbackReporter.onPlaybackStopped(instanceId, stoppedPositionMs)
         }
@@ -678,6 +661,28 @@ class MusicPlayer constructor() {
             )
         }
 
+    fun setControllerPlayback(playback: DcLocalPlaybackState?) {
+        if (playback == null) {
+            synchronized(playerLock) {
+                if (controllerClock == null) return
+                _currentPosition.value = currentPlaybackPositionMs()
+                controllerClock = null
+                _isPlaying.value = false
+            }
+            return
+        }
+        if (controllerClock == null) stop()
+        synchronized(playerLock) {
+            controllerClock = DeviceConnectControllerClock(playback)
+            _currentSong.value = playback.queue.displayedItems.getOrNull(playback.queue.currentIndex)
+            _currentPosition.value = playback.positionMs
+            _duration.value = playback.durationMs
+            _bufferedPosition.value = playback.positionMs
+            _playbackSpeed.value = playback.speed
+            _isPlaying.value = playback.playing && playback.ready
+        }
+    }
+
     fun pause() {
         PlaybackEventLog.info(
             PlaybackEventKind.PLAYER,
@@ -713,6 +718,7 @@ class MusicPlayer constructor() {
     fun beginPendingPlayback(song: SongItem): Long = stopPlayback(replacementSong = song)
 
     private fun stopPlayback(replacementSong: SongItem?): Long {
+        controllerClock = null
         cancelNext()
         var stoppedPlayback: Pair<Long, Long>? = null
         val stoppedPlayer: AudioPlayer
@@ -859,32 +865,38 @@ class MusicPlayer constructor() {
         startIndex: Int = 0,
         startPlaying: Boolean = false,
     ) {
-        cancelNext()
-        queue.setQueue(songs, startIndex)
-        if (startPlaying) queue.currentSong()?.let(::requestQueuePlayback)
+        synchronized(playerLock) {
+            cancelNext()
+            queue.setQueue(songs, startIndex)
+            if (startPlaying) queue.currentSong()?.let(::requestQueuePlayback)
+        }
     }
 
     fun addToQueue(
         song: SongItem,
         playNext: Boolean = false,
     ) {
-        cancelNext()
-        if (playNext) queue.playNext(song) else queue.addToQueue(song)
+        synchronized(playerLock) {
+            cancelNext()
+            if (playNext) queue.playNext(song) else queue.addToQueue(song)
+        }
     }
 
     fun removeQueueItem(index: Int) {
-        cancelNext()
-        val removal = queue.removeAt(setOf(index)) ?: return
-        val current = queue.currentSong()
-        if (current == null) {
-            if (removal.items.any { it.index == removal.previousCurrentIndex }) stop()
-            return
-        }
+        synchronized(playerLock) {
+            cancelNext()
+            val removal = queue.removeAt(setOf(index)) ?: return
+            val current = queue.currentSong()
+            if (current == null) {
+                if (removal.items.any { it.index == removal.previousCurrentIndex }) stop()
+                return
+            }
 
-        val pending = _queuePlaybackRequests.replayCache.lastOrNull()
-        val requestAlreadyMatches = pending?.song === current
-        if (_currentSong.value !== current && !requestAlreadyMatches) {
-            requestQueuePlayback(current)
+            val pending = _queuePlaybackRequests.replayCache.lastOrNull()
+            val requestAlreadyMatches = pending?.song === current
+            if (_currentSong.value !== current && !requestAlreadyMatches) {
+                requestQueuePlayback(current)
+            }
         }
     }
 
@@ -892,46 +904,62 @@ class MusicPlayer constructor() {
         from: Int,
         to: Int,
     ) {
-        cancelNext()
-        queue.move(from, to)
+        synchronized(playerLock) {
+            cancelNext()
+            queue.move(from, to)
+        }
     }
 
     fun replaceUpcomingQueue(songs: List<SongItem>) {
-        cancelNext()
-        queue.replaceUpcomingQueue(songs)
+        synchronized(playerLock) {
+            cancelNext()
+            queue.replaceUpcomingQueue(songs)
+        }
     }
 
     fun skipToNext() {
-        queue.next()?.let(::requestQueuePlayback)
+        synchronized(playerLock) {
+            queue.next()?.let(::requestQueuePlayback)
+        }
     }
 
     fun skipToPrevious() {
-        queue.previous()?.let(::requestQueuePlayback)
+        synchronized(playerLock) {
+            queue.previous()?.let(::requestQueuePlayback)
+        }
     }
 
     fun skipToQueueItem(index: Int) {
-        queue.skipTo(index)?.let(::requestQueuePlayback)
+        synchronized(playerLock) {
+            queue.skipTo(index)?.let(::requestQueuePlayback)
+        }
     }
 
     fun toggleShuffle(): Boolean {
-        cancelNext()
-        queue.toggleShuffle()
-        return queue.isShuffled
+        synchronized(playerLock) {
+            cancelNext()
+            queue.toggleShuffle()
+            return queue.isShuffled
+        }
     }
 
     fun restoreShuffleMode(enabled: Boolean) {
-        queue.restoreShuffleMode(enabled)
+        synchronized(playerLock) {
+            queue.restoreShuffleMode(enabled)
+        }
     }
 
     val isShuffleEnabled: Boolean
         get() = queue.isShuffled
 
     fun retryPendingQueuePlayback(): Boolean {
-        if (!shouldRetryPlayback(playbackReady, _loadFailure.value != null)) return false
-        val pending = _currentSong.value ?: return false
-        val current = queue.currentSong()?.takeIf { it === pending } ?: return false
-        requestQueuePlayback(current)
-        return true
+        synchronized(playerLock) {
+            if (!shouldRetryPlayback(playbackReady, _loadFailure.value != null)) return false
+            val pending = _currentSong.value ?: return false
+            val current = queue.currentSong()?.takeIf { it === pending } ?: return false
+            requestQueuePlayback(current)
+            return true
+        }
     }
 
     private fun requestQueuePlayback(song: SongItem) {
@@ -1111,7 +1139,6 @@ class MusicPlayer constructor() {
         var stoppedPlayback: Pair<Long, Long>? = null
         var previousPlayer: AudioPlayer? = null
         var previousReporter: YouTubePlaybackReporter? = null
-        var promotedPlayer: AudioPlayer? = null
         var resumePromotedPlayer = false
         synchronized(playerLock) {
             val next = nextPlayer ?: return false
@@ -1132,7 +1159,6 @@ class MusicPlayer constructor() {
             next.setAudioOutputEnabled(audioOutputEnabled)
             audioPlayer = next
             playbackReporter = promotedReporter
-            promotedPlayer = next
             resumePromotedPlayer = nextStartsPaused
             _currentPlaybackResource.value = activeResource
             nextPlayer = null
@@ -1154,10 +1180,10 @@ class MusicPlayer constructor() {
             _currentPosition.value = next.getCurrentPosition()
             _bufferedPosition.value = next.getBufferedPositionMs()
             _duration.value = next.getDuration()
-            // A paused gapless preload resumes right after this block; publish the resumed state now.
+            previousPlayer?.closeAsync()
+            if (resumePromotedPlayer) next.resume()
             _isPlaying.value = resumePromotedPlayer || next.isPlaying()
         }
-        previousPlayer?.closeAsync()
         isCrossfading = false
         stoppedPlayback?.let { (instanceId, positionMs) ->
             previousReporter?.let { reporter ->
@@ -1165,7 +1191,6 @@ class MusicPlayer constructor() {
                 retirePlaybackReporter(reporter)
             }
         }
-        if (resumePromotedPlayer) promotedPlayer?.resume()
         return true
     }
 
@@ -1260,7 +1285,7 @@ class MusicPlayer constructor() {
                     category = PlaybackFailureCategory.NETWORK,
                 )
             }
-        _streamFailure.tryEmit(failure)
+        scope.launch { _streamFailure.emit(failure) }
     }
 
     suspend fun refreshPlaybackResource(wantVideo: Boolean): Boolean {
@@ -1293,12 +1318,13 @@ class MusicPlayer constructor() {
         }
     }
 
-    fun currentPlaybackPositionMs(): Long = audioPlayer.getCurrentPosition()
+    fun currentPlaybackPositionMs(): Long = controllerClock?.positionMs() ?: audioPlayer.getCurrentPosition()
 
     private fun reportPrepareFailure(
         videoId: String,
         playbackInstanceId: Long,
         cause: Throwable?,
+        resumePlayback: Boolean,
     ) {
         val failure =
             PlaybackFailure(
@@ -1307,6 +1333,7 @@ class MusicPlayer constructor() {
                 cause = cause,
                 videoId = videoId,
                 playbackInstanceId = playbackInstanceId,
+                resumePlayback = resumePlayback,
                 shouldExcludePlaybackProfile = cause?.isMediaTransportFailure() == true,
                 category = PlaybackFailureClassifier.fromThrowable(cause),
             )
@@ -1357,6 +1384,10 @@ class MusicPlayer constructor() {
 
     private fun createAudioPlayer(): AudioPlayer =
         AudioPlayer(
+            onStateChanged = {
+                sampleChanges.trySend(Unit)
+                _playbackStateChanges.update { it + 1L }
+            },
             onPlaybackCompleted = { completedPlayer ->
                 scope.launch {
                     val completed =
@@ -1370,6 +1401,7 @@ class MusicPlayer constructor() {
 
                                 nextPlayer -> {
                                     reportedNextPlayerFailure = true
+                                    _playbackStateChanges.update { it + 1L }
                                     nextPlaybackReporter?.let { Triple(nextPlaybackInstanceId, it, false) }
                                 }
 
@@ -1421,6 +1453,7 @@ class MusicPlayer constructor() {
                                     nextStartsPaused = false
                                     nextPlaybackInstanceId = 0L
                                     reportedNextPlayerFailure = true
+                                    _playbackStateChanges.update { it + 1L }
                                     null
                                 }
 
@@ -1557,20 +1590,20 @@ class MusicPlayer constructor() {
     private fun AudioPlayer.prepareResource(
         resource: PlaybackResource,
         startPaused: Boolean,
-        onStreamExpired: ((Int?) -> Unit)? = null,
     ): Boolean =
         resource.sabrInputStream()?.let { input ->
             prepareStream(input, resource.maximumSabrInputSize(), startPaused)
-        } ?: resource.httpRangeInputStream(onStreamExpired)?.let { input ->
+        } ?: resource.httpRangeInputStream()?.let { input ->
             prepareStream(input, resource.maximumDirectInputSize(), startPaused)
         } ?: prepareFile(resource.url, resource.headers, startPaused)
 
-    private fun PlaybackResource.httpRangeInputStream(onStreamExpired: ((Int?) -> Unit)? = null): HttpRangeInputStream? {
+    private fun PlaybackResource.httpRangeInputStream(): HttpRangeInputStream? {
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return null
         val mediaSize = contentLengthBytes?.takeIf { it > 0L } ?: return null
         // Native FFmpeg URL opening has no reliable cancellation boundary. Keep remote
         // direct media on the bounded stream even when the extractor did not require ranges.
         return HttpRangeInputStream(
+            httpClient = mediaHttpClient,
             url = url,
             requestHeaders = headers,
             mediaSize = mediaSize,
@@ -1580,7 +1613,7 @@ class MusicPlayer constructor() {
                         .takeIf { it > 0L }
                         ?: DEFAULT_HTTP_RANGE_CHUNK_BYTES
                 ).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt(),
-            onStreamExpired = onStreamExpired,
+            cacheCapture = playbackCacheCapture(this),
         )
     }
 

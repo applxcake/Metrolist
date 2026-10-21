@@ -22,7 +22,6 @@ class MediaDownloadActionTest {
             val removed =
                 removeMediaDownloads(
                     songIds = setOf("one", "two"),
-                    downloadedIds = setOf("one", "two", "unrelated"),
                 ) { songId ->
                     removedIds += songId
                     true
@@ -33,9 +32,9 @@ class MediaDownloadActionTest {
             removedIds.clear()
             assertEquals(
                 1,
-                removeMediaDownloads(setOf("one", "two"), setOf("two", "unrelated")) { id ->
-                    removedIds += id
-                    true
+                removeMediaDownloads(setOf("one", "two")) { id ->
+                    if (id == "two") removedIds += id
+                    id == "two"
                 },
             )
             assertEquals(setOf("two"), removedIds)

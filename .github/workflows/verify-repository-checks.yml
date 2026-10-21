@@ -6,6 +6,9 @@ on:
     paths:
       - '.githooks/**'
       - '.github/workflows/**'
+      - '.github/actions/upload-desktop-sentry/**'
+      - '.github/tests/test_desktop_launcher.py'
+      - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
       - 'scripts/test_hooks.py'
@@ -18,6 +21,9 @@ on:
     paths:
       - '.githooks/**'
       - '.github/workflows/**'
+      - '.github/actions/upload-desktop-sentry/**'
+      - '.github/tests/test_desktop_launcher.py'
+      - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
       - 'scripts/test_hooks.py'
@@ -49,3 +55,5 @@ jobs:
           python3 scripts/test_hooks.py
           python3 scripts/test_build_ios.py
           python3 scripts/test_build_appimage.py
+          python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
+          python3 .github/tests/test_desktop_launcher.py

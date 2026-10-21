@@ -436,7 +436,11 @@ tasks.named<ProcessResources>("desktopProcessResources") {
     }
 }
 
+val reflectionFreeTestSuites =
+    listOf("*LocalDeviceServerTest", "*DeviceConnectManagerIntegrationTest", "*ListenTogetherManagerLifecycleTest")
+
 tasks.named<Test>("desktopTest") {
+    filter { reflectionFreeTestSuites.forEach(::excludeTestsMatching) }
     systemProperty("metrolist.test.withoutReflection", "true")
     systemProperty("io.ktor.development", "true")
     environment(
@@ -448,9 +452,21 @@ tasks.named<Test>("desktopTest") {
     )
 }
 
+val prepareComposeResourceAliases =
+    tasks.register<Sync>("prepareComposeResourceAliases") {
+        val catalog = layout.projectDirectory.dir("src/commonMain/composeResources")
+        from(catalog)
+        // Older Android locales expose legacy codes; desktop and iOS expose their modern aliases.
+        mapOf("in" to "id", "iw" to "he").forEach { (legacy, modern) ->
+            from(catalog.dir("values-$legacy")) { into("values-$modern") }
+        }
+        into(layout.buildDirectory.dir("generated/composeResourceAliases"))
+    }
+
 compose.resources {
     packageOfResClass = "com.metrolist.shared.generated.resources"
     publicResClass = true
+    customDirectory("commonMain", layout.dir(prepareComposeResourceAliases.map { it.destinationDir }))
 }
 
 val localPropertiesFile = rootProject.file("local.properties")
@@ -896,9 +912,7 @@ val testServerWithoutReflection =
         // LocalDeviceServer must override this even when a launcher enables Ktor development mode.
         systemProperty("io.ktor.development", "true")
         filter {
-            includeTestsMatching("*LocalDeviceServerTest")
-            includeTestsMatching("*DeviceConnectManagerIntegrationTest")
-            includeTestsMatching("*ListenTogetherManagerLifecycleTest")
+            reflectionFreeTestSuites.forEach(::includeTestsMatching)
         }
     }
 tasks.named("desktopTest") { dependsOn(testServerWithoutReflection) }

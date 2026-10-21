@@ -1,18 +1,24 @@
 package com.metrolist.android.playback
 
 import android.content.pm.ProviderInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.media3.common.Timeline
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.asImage
+import coil3.decode.DataSource
 import coil3.disk.DiskCache
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
+import coil3.request.SuccessResult
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.russhwolf.settings.MapSettings
 import okio.Path.Companion.toOkioPath
@@ -29,6 +35,51 @@ import java.nio.file.Files
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
 class MediaArtworkProviderTest {
+    @Test
+    fun fetchedArtworkRemainsReadableWhenDiskCachingIsDisabledOrAbsent() {
+        val context = RuntimeEnvironment.getApplication()
+        val directory = Files.createTempDirectory("media-artwork-disabled").toFile()
+        val disabledCache = ResizableImageDiskCache(directory.toOkioPath(), 0)
+        try {
+            for (cache in listOf(disabledCache, null)) {
+                val loader =
+                    ImageLoader
+                        .Builder(context)
+                        .diskCache(cache)
+                        .components {
+                            add(
+                                object : Interceptor {
+                                    override suspend fun intercept(chain: Interceptor.Chain): ImageResult =
+                                        SuccessResult(
+                                            image = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).asImage(),
+                                            request = chain.request,
+                                            dataSource = DataSource.NETWORK,
+                                        )
+                                },
+                            )
+                        }.build()
+                SingletonImageLoader.setUnsafe(loader)
+                try {
+                    val uri = mediaArtworkUri(context, "https://lh3.googleusercontent.com/uncached=s512")!!
+                    val provider = MediaArtworkProvider()
+                    provider.attachInfo(context, ProviderInfo().apply { authority = "${context.packageName}.media-artwork" })
+                    val bytes = ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(uri, "r")).use { it.readBytes() }
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    assertEquals(8, bitmap.width)
+                    assertEquals(8, bitmap.height)
+                    assertEquals(null, cache?.openSnapshot(uri.getQueryParameter("key")!!))
+                    assertEquals(0, context.cacheDir.listFiles()!!.count { it.name.startsWith("media-artwork-") })
+                } finally {
+                    SingletonImageLoader.reset()
+                    loader.shutdown()
+                }
+            }
+        } finally {
+            disabledCache.shutdown()
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun cachedSizeVariantIsReadableThroughProviderAndSessionMetadata() {
         val context = RuntimeEnvironment.getApplication()

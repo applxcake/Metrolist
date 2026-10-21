@@ -590,7 +590,6 @@ class PlayerViewModel(
                                 mvPositionMap = result.positionMap?.reversed(),
                                 currentSong =
                                     _uiState.value.currentSong?.copy(
-                                        thumbnail = track.thumbnail ?: _uiState.value.currentSong?.thumbnail,
                                         album = track.album?.name ?: _uiState.value.currentSong?.album,
                                         albumId = track.album?.id ?: _uiState.value.currentSong?.albumId,
                                     ),
@@ -1085,7 +1084,7 @@ class PlayerViewModel(
 
     private fun likeQueueSongs(songs: List<SongItem>) {
         val uniqueSongs = songs.distinctBy { it.id }
-        uniqueSongs.forEach(SongLikeState::addLike)
+        SongLikeState.addLikes(uniqueSongs)
         val likedIds = uniqueSongs.mapTo(mutableSetOf()) { it.id }
         _uiState.value =
             _uiState.value.copy(
@@ -1350,6 +1349,7 @@ class PlayerViewModel(
                             rawLyrics = rawLyrics,
                             lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
                             lyricsOffsetMs = lyricsOffsetMs,
+                            isLyricsLoading = false,
                             manualAiTranslationEnabled = forceAiTranslation,
                             mvLyricsRetimed = false,
                         )

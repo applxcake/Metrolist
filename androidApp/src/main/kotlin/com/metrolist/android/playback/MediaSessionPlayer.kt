@@ -333,6 +333,7 @@ class MediaSessionPlayer(
     private val isAutomotiveSongBlocked: (SongItem) -> Boolean = BlockedContent::isBlocked,
     private val deviceConnectInterceptor: (DcPlaybackCommand, MusicQueueSnapshot?) -> Boolean = { _, _ -> false },
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
+    private val awaitLikes: suspend () -> Unit = {},
 ) : Player {
     companion object {
         const val TAG = "MediaSessionPlayer"
@@ -450,6 +451,7 @@ class MediaSessionPlayer(
             }
         }
         scope.launch {
+            awaitLikes()
             combine(musicPlayer.currentSong, SongLikeState.likedSongsFlow) { song, songs ->
                 songs.any { it.id == song?.id }
             }.distinctUntilChanged()
@@ -863,7 +865,7 @@ class MediaSessionPlayer(
     }
 
     override fun setVolume(volume: Float) {
-        musicPlayer.setVolume((volume * 100).toInt())
+        musicPlayer.setVolume(volume)
     }
 
     override fun getVolume(): Float = musicPlayer.volume.value

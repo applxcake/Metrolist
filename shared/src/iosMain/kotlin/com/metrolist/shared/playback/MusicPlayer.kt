@@ -20,6 +20,8 @@ import com.metrolist.shared.youtube.playback.withFreshClientPlaybackNonce
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.readValue
+import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,9 +40,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.impl.use
 import platform.AVFAudio.AVAudioSession
@@ -60,15 +65,20 @@ import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.AVPlayerItemFailedToPlayToEndTimeErrorKey
 import platform.AVFoundation.AVPlayerItemFailedToPlayToEndTimeNotification
+import platform.AVFoundation.AVPlayerItemNewAccessLogEntryNotification
+import platform.AVFoundation.AVPlayerItemNewErrorLogEntryNotification
 import platform.AVFoundation.AVPlayerItemStatusFailed
 import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
+import platform.AVFoundation.AVPlayerItemTimeJumpedNotification
 import platform.AVFoundation.AVPlayerTimeControlStatusPlaying
 import platform.AVFoundation.AVURLAsset
+import platform.AVFoundation.CMTimeRangeValue
 import platform.AVFoundation.automaticallyWaitsToMinimizeStalling
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentTime
 import platform.AVFoundation.duration
 import platform.AVFoundation.error
+import platform.AVFoundation.loadedTimeRanges
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.rate
@@ -80,6 +90,7 @@ import platform.AVFoundation.volume
 import platform.CoreGraphics.CGSizeMake
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
+import platform.CoreMedia.CMTimeRangeGetEnd
 import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSNotificationCenter
@@ -87,6 +98,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 import platform.Foundation.NSUnderlyingErrorKey
+import platform.Foundation.NSValue
 import platform.Foundation.create
 import platform.MediaPlayer.MPChangePlaybackPositionCommandEvent
 import platform.MediaPlayer.MPMediaItemArtwork
@@ -160,10 +172,16 @@ class MusicPlayer internal constructor(
     private var lastSilenceSkipEndMs = 0L
     private var nextPlaybackInstanceId = 0L
     private var playbackInstanceId = 0L
+    private val sampleChanges = Channel<Unit>(Channel.CONFLATED)
     private var wantsPlayback = false
+        set(value) {
+            field = value
+            sampleChanges.trySend(Unit)
+        }
     private var wasPlayingBeforeInterruption = false
     private var wasPlayingBeforeVolumeMute = false
     private val isPausedByVolumeMute = MutableStateFlow(false)
+    private val itemStateObserverTokens = mutableListOf<NSObjectProtocol>()
     private var endObserverToken: NSObjectProtocol? = null
     private var failObserverToken: NSObjectProtocol? = null
     private var interruptionObserverToken: NSObjectProtocol? = null
@@ -328,6 +346,8 @@ class MusicPlayer internal constructor(
         scope.launch {
             var lastPublishedRendering: Boolean? = null
             while (isActive) {
+                currentSong.first { it != null }
+                sampleChanges.tryReceive()
                 val activePlayer = player
                 val isRendering = activePlayer.timeControlStatus == AVPlayerTimeControlStatusPlaying
                 val rawCurrentSec = CMTimeGetSeconds(activePlayer.currentTime())
@@ -350,6 +370,18 @@ class MusicPlayer internal constructor(
                         val actualDurMs = if (!durSec.isNaN() && durSec > 0) (durSec * 1000).toLong() else 0L
                         val durationMs = updatePlaybackDuration(actualDurMs)
                         val currentMs = currentSec?.let { (it * 1000).toLong() } ?: 0L
+                        val loadedRanges =
+                            currentItem.loadedTimeRanges.mapNotNull { value ->
+                                val range = (value as? NSValue)?.CMTimeRangeValue ?: return@mapNotNull null
+                                val start = range.useContents { CMTimeGetSeconds(start.readValue()) }
+                                val end = CMTimeGetSeconds(CMTimeRangeGetEnd(range))
+                                if (start.isFinite() && end.isFinite() && start >= 0.0 && end >= start) {
+                                    (start * 1000).toLong() to (end * 1000).toLong()
+                                } else {
+                                    null
+                                }
+                            }
+                        _bufferedPosition.value = loadedPlaybackBufferEndMs(currentMs, durationMs, loadedRanges)
                         if (currentSec != null && !isResourceReloadSeekPending) {
                             _currentPosition.value = currentMs.coerceAtMost(_duration.value.takeIf { it > 0L } ?: Long.MAX_VALUE)
                             skipDetectedSilence(currentMs)
@@ -399,7 +431,11 @@ class MusicPlayer internal constructor(
                         playbackSpeed = _playbackSpeed.value,
                     )
                 }
-                delay((if (crossfadeStartMs != null) 20L else 100L).milliseconds)
+                if (wantsPlayback || readinessFlow.value == PlaybackReadiness.BUFFERING || isResourceReloadSeekPending) {
+                    withTimeoutOrNull(if (crossfadeStartMs != null) 20L else 100L) { sampleChanges.receive() }
+                } else {
+                    sampleChanges.receive()
+                }
             }
         }
     }
@@ -413,7 +449,6 @@ class MusicPlayer internal constructor(
         val durationMs = preferredPlaybackDurationMs(metadataDurationSeconds, nativeDurationMs)
         if (durationMs <= 0L) return durationMs
         _duration.value = durationMs
-        _bufferedPosition.value = durationMs
         if (publishedDurationMs != durationMs) updateNowPlayingInfo()
         if (metadataDurationSeconds == null && nativeDurationMs > 0L && !isQueueTransitionPending &&
             queue.currentItem()?.id == _currentSong.value?.id
@@ -689,7 +724,7 @@ class MusicPlayer internal constructor(
 
     fun resume() {
         if (isQueueTransitionPending) return
-        if (_currentPlaybackResource.value == null) {
+        if (_currentPlaybackResource.value == null || _loadError.value != null) {
             _currentSong.value?.let { emitQueuePlayback(it) }
             return
         }
@@ -756,6 +791,7 @@ class MusicPlayer internal constructor(
     }
 
     fun seekTo(position: Long) {
+        sampleChanges.trySend(Unit)
         cancelActiveCrossfade()
         lastSilenceSkipEndMs = 0L
         val resumeAfterReloadSeek = isResourceReloadSeekPending && wantsPlayback
@@ -779,6 +815,7 @@ class MusicPlayer internal constructor(
             toleranceAfter = zeroCMTime,
         ) { _ ->
             if (seekGeneration == resourceReloadGeneration && seekPlaybackInstanceId == playbackInstanceId) {
+                sampleChanges.trySend(Unit)
                 if (resumeAfterReloadSeek && wantsPlayback) {
                     configureAudioSession()
                     player.play()
@@ -1184,7 +1221,6 @@ class MusicPlayer internal constructor(
             metadataDurationSeconds = song.duration?.takeIf { it > 0L }
             val durationMs = preferredPlaybackDurationMs(metadataDurationSeconds, nativeDurationMs = 0L)
             _duration.value = durationMs
-            _bufferedPosition.value = durationMs
             loadNowPlayingArtwork(song)
             updateNowPlayingInfo()
         }
@@ -1330,6 +1366,19 @@ class MusicPlayer internal constructor(
     }
 
     private fun observePlayerItem(playerItem: AVPlayerItem) {
+        listOf(
+            AVPlayerItemNewAccessLogEntryNotification,
+            AVPlayerItemNewErrorLogEntryNotification,
+            AVPlayerItemTimeJumpedNotification,
+        ).forEach { name ->
+            itemStateObserverTokens +=
+                NSNotificationCenter.defaultCenter.addObserverForName(
+                    name = name,
+                    `object` = playerItem,
+                    queue = NSOperationQueue.mainQueue,
+                ) { if (player.currentItem === playerItem) sampleChanges.trySend(Unit) }
+        }
+        sampleChanges.trySend(Unit)
         endObserverToken =
             NSNotificationCenter.defaultCenter.addObserverForName(
                 name = AVPlayerItemDidPlayToEndTimeNotification,
@@ -1551,6 +1600,8 @@ class MusicPlayer internal constructor(
     }
 
     private fun cleanupItemObservers() {
+        itemStateObserverTokens.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }
+        itemStateObserverTokens.clear()
         endObserverToken?.let {
             NSNotificationCenter.defaultCenter.removeObserver(it)
             endObserverToken = null

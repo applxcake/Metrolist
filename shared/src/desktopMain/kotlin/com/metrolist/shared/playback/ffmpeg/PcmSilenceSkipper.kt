@@ -11,6 +11,7 @@ internal class PcmSilenceSkipper(
 ) {
     private val frameBytes = channels * 2
     private val pending = ByteArray((sampleRate / 10).coerceAtLeast(1) * frameBytes)
+    private val output = ByteArrayOutputStream()
     private var pendingBytes = 0
     private var retainedFrames = 0
     var outputFrames = 0L
@@ -33,13 +34,16 @@ internal class PcmSilenceSkipper(
             return output
         }
         require(data.size % frameBytes == 0)
-        val output = ByteArrayOutputStream(data.size + pendingBytes)
+        output.reset()
+        var audibleStart = -1
 
         fun emit(
             bytes: ByteArray,
             length: Int,
+            offset: Int = 0,
         ) {
-            output.write(bytes, 0, length)
+            if (length == 0) return
+            output.write(bytes, offset, length)
             outputFrames += length / frameBytes
         }
         for (offset in data.indices step frameBytes) {
@@ -51,6 +55,10 @@ internal class PcmSilenceSkipper(
             }
             if (instant) instantDetector.frame(peak) else instantDetector.reset()
             if (peak <= 1024) {
+                if (audibleStart >= 0) {
+                    emit(data, offset - audibleStart, audibleStart)
+                    audibleStart = -1
+                }
                 data.copyInto(pending, pendingBytes, offset, offset + frameBytes)
                 pendingBytes += frameBytes
                 if (pendingBytes == pending.size) {
@@ -65,10 +73,10 @@ internal class PcmSilenceSkipper(
                 emit(pending, pendingBytes)
                 pendingBytes = 0
                 retainedFrames = 0
-                output.write(data, offset, frameBytes)
-                outputFrames++
+                if (audibleStart < 0) audibleStart = offset
             }
         }
+        if (audibleStart >= 0) emit(data, data.size - audibleStart, audibleStart)
         return output.toByteArray()
     }
 

@@ -8,6 +8,24 @@ import kotlin.test.assertEquals
 
 class SystemContentLocaleTest {
     @Test
+    fun macroregionSystemLocalesResolveToACountryWhenRestoringInvalidSettings() {
+        for ((tag, country) in listOf("nl-150" to "NL", "fr-001" to "FR")) {
+            val settings = Settings(MapSettings()).apply { contentCountry = "150" }
+
+            GlobalYouTube.applyContentRegion(
+                contentCountry = settings.contentCountry,
+                contentLanguage = GlobalYouTube.SYSTEM,
+                systemLocale = Locale.forLanguageTag(tag),
+                settings = settings,
+            )
+
+            assertEquals(GlobalYouTube.SYSTEM, settings.contentCountry, tag)
+            assertEquals(country, GlobalYouTube.innerTube.locale.gl, tag)
+            assertEquals(Locale.forLanguageTag(tag).language, GlobalYouTube.innerTube.locale.hl, tag)
+        }
+    }
+
+    @Test
     fun regionlessSystemLocalesUseTheirLikelyCountryWithoutChangingLanguage() {
         for ((tag, country) in listOf(
             "pl" to "PL",

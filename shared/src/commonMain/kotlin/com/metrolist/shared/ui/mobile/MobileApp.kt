@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.mobile
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -12,6 +13,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +56,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -192,6 +196,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
+import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.navigationEnterTransition
@@ -569,8 +574,6 @@ fun MobileApp(
         playbackController.setPlaybackPitch(Settings.shared.playbackPitch)
         GlobalYouTubeRepository.streamResolver?.prewarm()
         runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
-        homeViewModel.refresh {}
-        libraryViewModel.refresh()
     }
 
     LaunchedEffect(homeState.isLoading, homeState.sections.isEmpty()) {
@@ -634,6 +637,9 @@ fun MobileApp(
             ),
         ).filter { it.key in visibleTabRoutes }
 
+    val playerVisibility = remember { MutableTransitionState(false) }
+    playerVisibility.targetState = showPlayer && playerState.currentSong != null
+    var playerSheetSettled by remember { mutableStateOf(false) }
     val playbackState = playerState
     val artworkSeedColor =
         rememberArtworkSeedColor(
@@ -646,7 +652,11 @@ fun MobileApp(
         darkTheme = darkTheme,
         pureBlack = pureBlack,
     ) {
-        CompositionLocalProvider(LocalPlaybackController provides playbackController) {
+        CompositionLocalProvider(
+            LocalPlaybackController provides playbackController,
+            LocalContentObscured provides
+                (playerVisibility.currentState && playerVisibility.targetState && playerVisibility.isIdle && playerSheetSettled),
+        ) {
             val isTopLevelRoute =
                 routeStack.isEmpty() &&
                     (
@@ -1533,12 +1543,7 @@ fun MobileApp(
                     SwipeBackLayout(
                         enabled = routeStack.isNotEmpty(),
                         onBack = ::back,
-                        previousContent =
-                            previousRoute?.let { prev ->
-                                {
-                                    RenderRoute(prev)
-                                }
-                            },
+                        previousContent = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) },
                     ) {
                         AnimatedContent(
                             targetState = currentRoute,
@@ -1661,7 +1666,7 @@ fun MobileApp(
             }
 
             AnimatedVisibility(
-                visible = showPlayer && playerState.currentSong != null,
+                visibleState = playerVisibility,
                 enter = slideInVertically(tween(260)) { it },
                 exit = slideOutVertically(tween(220)) { it },
             ) {
@@ -1679,7 +1684,10 @@ fun MobileApp(
                 BoxWithConstraints {
                     val sheetState =
                         rememberBottomSheetState(dismissedBound = 0.dp, expandedBound = maxHeight, initialAnchor = EXPANDED_ANCHOR)
+                    SideEffect { playerSheetSettled = sheetState.isSettledExpanded }
+                    DisposableEffect(Unit) { onDispose { playerSheetSettled = false } }
                     CompositionLocalProvider(
+                        LocalContentObscured provides false,
                         LocalPlayerSession provides playerSession,
                         LocalPlayerPlatform provides playerPlatform,
                     ) {

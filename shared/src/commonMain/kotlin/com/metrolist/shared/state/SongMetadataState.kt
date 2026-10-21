@@ -11,9 +11,12 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal data class SongDisplayMetadata(
@@ -53,14 +56,21 @@ object SongMetadataState {
             }
         collectionJob =
             scope.launch {
-                database.dao().allSongsWithCustomMetadata().collect { rows ->
-                    synchronized(snapshotLock) {
-                        if (generation != bindingGeneration || this@SongMetadataState.database !== database) return@synchronized
-                        val reset = snapshot.values.mapValues { (_, value) -> value.copy(customTitle = null, customArtist = null) }
-                        snapshot = MetadataSnapshot(loaded = true, values = reset + rows.associate { it.id to it.displayMetadata() })
-                        _revision.value++
+                database
+                    .dao()
+                    .allSongsWithCustomMetadata()
+                    .displayMetadataChanges()
+                    .collect { metadata ->
+                        synchronized(snapshotLock) {
+                            if (generation != bindingGeneration || this@SongMetadataState.database !== database) return@synchronized
+                            val reset = snapshot.values.mapValues { (_, value) -> value.copy(customTitle = null, customArtist = null) }
+                            val updated = MetadataSnapshot(loaded = true, values = reset + metadata)
+                            if (snapshot != updated) {
+                                snapshot = updated
+                                _revision.value++
+                            }
+                        }
                     }
-                }
             }
     }
 
@@ -103,6 +113,9 @@ object SongMetadataState {
         return song.withStoredMetadata(metadata)
     }
 }
+
+internal fun Flow<List<Song>>.displayMetadataChanges(): Flow<Map<String, SongDisplayMetadata>> =
+    map { rows -> rows.associate { it.id to it.displayMetadata() } }.distinctUntilChanged()
 
 private fun Song.displayMetadata(): SongDisplayMetadata =
     SongDisplayMetadata(

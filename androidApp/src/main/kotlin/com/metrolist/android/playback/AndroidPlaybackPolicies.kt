@@ -197,6 +197,12 @@ internal data class AutoLoadMoreTrigger(
     val shouldLoadMore: Boolean,
 )
 
+internal fun shouldBootstrapQueueRecommendations(
+    finiteQueue: Boolean,
+    autoLoadMore: Boolean,
+    hasMorePlaylistPages: Boolean,
+): Boolean = !hasMorePlaylistPages && (!finiteQueue || autoLoadMore)
+
 internal fun hasUpcomingQueuedTracks(
     queue: List<SongItem>,
     currentIndex: Int,
@@ -751,7 +757,8 @@ internal fun PersistPlayerState.restoredPlaybackState(
     val blockedIndices = displayed.indices.filterTo(mutableSetOf()) { isBlocked(displayed[it]) }
     val currentSurvives = persistedQueue.currentIndex in displayed.indices && persistedQueue.currentIndex !in blockedIndices
     queue.removeAt(blockedIndices)
-    val restoredQueue = queue.snapshot().forRestore(restoredShuffleMode(queue.isShuffled, rememberShuffleAndRepeat))
+    if (!rememberShuffleAndRepeat && queue.isShuffled) queue.toggleShuffle()
+    val restoredQueue = queue.snapshot()
     return copy(currentPosition = currentPosition.takeIf { currentSurvives } ?: 0L) to restoredQueue
 }
 

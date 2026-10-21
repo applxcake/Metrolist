@@ -142,6 +142,7 @@ import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.supportsNativeBlur
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -184,13 +185,22 @@ fun MiniPlayer(
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = false)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
-    val crossfadeState by playerConnection.crossfadeState.collectAsState()
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val miniPlayerActive = bottomSheetState?.isCollapsed != false && lifecycleState == Lifecycle.State.RESUMED
+    val crossfadeState = if (miniPlayerActive) playerConnection.crossfadeState.collectAsState() else remember { mutableStateOf(null) }
     val isVideoModeActive by playerConnection.isVideoModeActive.collectAsState()
     val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()
 
     if (currentSong == null) return
     val song = SongMetadataState.apply(currentSong!!)
-    val artworkCrossfade = crossfadeState?.takeUnless { it.progress >= 1f && it.nextSong.id == song.id }
+    val nextArtworkUrl by remember(crossfadeState, song.id) {
+        derivedStateOf {
+            crossfadeState.value
+                ?.takeUnless { it.progress >= 1f && it.nextSong.id == song.id }
+                ?.nextSong
+                ?.thumbnail
+        }
+    }
 
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
@@ -219,8 +229,6 @@ fun MiniPlayer(
     val sensitivityFactor = (173f - Settings.shared.swipeSensitivity) / 100f
     val swipeThreshold = 100f * sensitivityFactor
 
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val miniPlayerActive = bottomSheetState?.isCollapsed != false && lifecycleState == Lifecycle.State.RESUMED
     val marqueeModifier = rememberTrackMarquee(song.id, miniPlayerActive, 10_000L)
     val arcAlpha =
         animateFloatAsState(
@@ -260,8 +268,9 @@ fun MiniPlayer(
         MiniPlayerCard(
             currentSong = song,
             marqueeModifier = marqueeModifier,
-            nextArtworkUrl = artworkCrossfade?.nextSong?.thumbnail,
-            artworkCrossfadeProgress = artworkCrossfade?.progress ?: 0f,
+            nextArtworkUrl = nextArtworkUrl,
+            active = miniPlayerActive,
+            artworkCrossfadeProgress = { crossfadeState.value?.progress ?: 0f },
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading && miniPlayerActive,
             progress = { progress.value },
@@ -393,7 +402,8 @@ internal fun MiniPlayerCard(
     currentSong: SongItem,
     marqueeModifier: Modifier,
     nextArtworkUrl: String? = null,
-    artworkCrossfadeProgress: Float = 0f,
+    artworkCrossfadeProgress: () -> Float = { 0f },
+    active: Boolean = true,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: () -> Float,
@@ -420,33 +430,19 @@ internal fun MiniPlayerCard(
     val useSolidBlackMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "SOLID_BLACK"
     val nativeBlur = supportsNativeBlur()
     val context = LocalContext.current
-    var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
-    val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
-
-    LaunchedEffect(currentSong.id, useGradientMiniPlayer) {
-        gradientColors = emptyList()
-        if (useGradientMiniPlayer) {
-            val cached = gradientColorsCache[currentSong.id]
-            if (cached != null) {
-                gradientColors = cached
-            } else {
-                withContext(Dispatchers.IO) {
-                    val request =
-                        ImageRequest
-                            .Builder(context)
-                            .data(artworkUrl)
-                            .size(100, 100)
-                            .allowHardware(false)
-                            .build()
-                    val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
-                    val bitmap = (result as? SuccessResult)?.image?.toBitmap()
-                    if (bitmap != null) {
-                        val extracted = PlayerColorExtractor.extractColors(bitmap, Color.Black).gradient
-                        gradientColorsCache[currentSong.id] = extracted
-                        withContext(Dispatchers.Main) { gradientColors = extracted }
-                    }
+    var gradientColors by remember(artworkUrl) { mutableStateOf<List<Color>>(emptyList()) }
+    LaunchedEffect(artworkUrl, useGradientMiniPlayer, active) {
+        if (!useGradientMiniPlayer) {
+            gradientColors = emptyList()
+        } else if (active && artworkUrl != null) {
+            gradientColors =
+                try {
+                    PlayerColorExtractor.extractColors(context, context.imageLoader, artworkUrl, Color.Black)?.gradient.orEmpty()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    emptyList()
                 }
-            }
         }
     }
     val backgroundColor = if (useSolidBlackMiniPlayer) Color.Black else MaterialTheme.colorScheme.surfaceContainer
@@ -558,7 +554,14 @@ internal fun MiniPlayerCard(
             val subscribeDatabase: MusicDatabase = koinInject()
             val subscribeArtist = currentSong.artists.firstOrNull { !it.id.isNullOrBlank() }
             val subscribeArtistId = subscribeArtist?.id
-            val isArtistSubscribed = rememberArtistSubscription(subscribeDatabase, subscribeArtistId)
+            val isArtistSubscribed =
+                if (active && isModern &&
+                    Settings.shared.showMiniPlayerSubscribeButton
+                ) {
+                    rememberArtistSubscription(subscribeDatabase, subscribeArtistId)
+                } else {
+                    false
+                }
             val subscribeScope = rememberCoroutineScope()
             val subscribeHaptics = rememberHapticManager()
             val subscribedMessage = stringResource(Res.string.subscribed_to_artist, subscribeArtist?.displayName.orEmpty())
@@ -647,7 +650,7 @@ private fun MiniPlayerContent(
     marqueeModifier: Modifier,
     artworkUrl: String?,
     nextArtworkUrl: String?,
-    artworkCrossfadeProgress: Float,
+    artworkCrossfadeProgress: () -> Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: () -> Float,
@@ -722,7 +725,7 @@ private fun ModernMiniPlayerContent(
     marqueeModifier: Modifier,
     artworkUrl: String?,
     nextArtworkUrl: String?,
-    artworkCrossfadeProgress: Float,
+    artworkCrossfadeProgress: () -> Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: () -> Float,
@@ -818,7 +821,7 @@ private fun VintageMiniPlayerContent(
     marqueeModifier: Modifier,
     artworkUrl: String?,
     nextArtworkUrl: String?,
-    artworkCrossfadeProgress: Float,
+    artworkCrossfadeProgress: () -> Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     contentColor: Color,
@@ -948,7 +951,7 @@ private fun PlayButtonWithProgress(
     progress: () -> Float,
     thumbnailUrl: String?,
     nextThumbnailUrl: String?,
-    artworkCrossfadeProgress: Float,
+    artworkCrossfadeProgress: () -> Float,
     primaryColor: Color,
     outlineColor: Color,
     onClick: () -> Unit,

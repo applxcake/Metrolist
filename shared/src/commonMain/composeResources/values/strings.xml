@@ -5093,4 +5093,8 @@
         <item quantity="one">Importing %1$s from one playlist. The import will run in the background and notify you when finished.</item>
         <item quantity="other">Importing %1$s from %2$d playlists. The import will run in the background and notify you when finished.</item>
     </plurals>
+    <string name="settings_storage_summary">%1$s used • %2$s free</string>
+    <string name="new_badge">NEW</string>
+    <string name="playback_event_log_raw_description">Always-on playback diagnostics. Copy or export this raw log when playback breaks.</string>
+    <string name="playback_event_log_raw_empty">No playback events recorded yet. Play a track to capture diagnostics.</string>
 </resources>

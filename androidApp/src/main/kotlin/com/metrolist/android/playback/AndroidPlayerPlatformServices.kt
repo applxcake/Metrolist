@@ -64,17 +64,7 @@ class AndroidPlayerPlatformServices(
     override suspend fun extractArtworkColors(
         songId: String,
         thumbnailUrl: String,
-    ): PlayerArtworkColors? {
-        val request =
-            ImageRequest
-                .Builder(context)
-                .data(canonicalArtworkUrl(thumbnailUrl))
-                .size(128, 128)
-                .allowHardware(false)
-                .build()
-        val result = imageLoader.execute(request) as? SuccessResult ?: return null
-        return withContext(Dispatchers.Default) { PlayerColorExtractor.extractColors(result.image.toBitmap(), DefaultThemeColor) }
-    }
+    ): PlayerArtworkColors? = PlayerColorExtractor.extractColors(context, imageLoader, thumbnailUrl, DefaultThemeColor)
 
     override fun shareText(text: String) {
         val intent =

@@ -16,6 +16,7 @@ Packaging files live in `flatpak/`. The app ID is `com.metrolist.desktop`, which
 - The source is the local checkout (`path: ..`), so whatever is in your working tree is what gets built. Submodules must already be initialized.
 - `./gradlew clean :desktopApp:verifyReleaseDistributableJars --no-build-cache --no-configuration-cache` builds and verifies the image under `desktopApp/build/compose/binaries/main-release/app/Metrolist`, which is then copied into `/app`.
 - The launcher `/app/bin/com.metrolist.desktop` finds an X11 `DISPLAY` if none is set and defaults Skiko to OpenGL on Wayland. It also sets `GDK_BACKEND=wayland`, `MALLOC_ARENA_MAX=4` and `LC_NUMERIC=C`. Unlike the other Linux packages (see [linux-desktop.md](linux-desktop.md)), it **forces** `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` for the sandboxed WebView.
+- The packaged launcher places its optional CDS archive under the sandbox-provided `$XDG_CACHE_HOME/metrolist`, outside read-only `/app`; see [desktop class-data sharing](development.md#desktop-class-data-sharing).
 - `appVersion` from `gradle.properties` is written into the AppStream release, so the metainfo never goes stale.
 
 The build uses `--share=network` so Gradle can download the wrapper, plugins and dependencies.

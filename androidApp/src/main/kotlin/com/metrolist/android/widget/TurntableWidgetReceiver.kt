@@ -31,14 +31,6 @@ class TurntableWidgetReceiver :
         requestWidgetRefresh(context, appWidgetIds)
     }
 
-    override fun onReceive(
-        context: Context,
-        intent: Intent,
-    ) {
-        if (!(context.applicationContext as App).startup.isReady) return
-        super.onReceive(context, intent)
-    }
-
     private fun requestWidgetRefresh(
         context: Context,
         appWidgetIds: IntArray,
@@ -46,6 +38,7 @@ class TurntableWidgetReceiver :
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
+                (context.applicationContext as App).startup.await()
                 if (MusicService.isRunning) {
                     requestServiceSnapshot(context)
                 } else {

@@ -188,6 +188,36 @@ class PlaylistLibraryStatsTest {
         }
 
     @Test
+    fun largeLibrariesKeepPlaylistStatisticsWithinSqliteParameterLimits() =
+        runBlocking {
+            val directory = Files.createTempDirectory("playlist-stats-bind-limit")
+            // Apply older Android SQLite's bind limit to the JDBC connection.
+            val database = getDesktopDatabaseBuilder(directory.resolve("music.db?limit_variable_number=999").toFile()).build()
+            try {
+                val dao = database.dao()
+                val ids = (0..1000).map { "playlist-$it" }
+                database.withDatabaseTransaction {
+                    dao.upsert(SongEntity(id = "song", title = "Song", totalPlayTime = 123))
+                    ids.forEach { id ->
+                        dao.upsert(PlaylistEntity(id = id, name = id, isLocal = true))
+                        dao.insert(PlaylistSongMap(playlistId = id, songId = "song"))
+                    }
+                }
+                val stats = dao.playlistLibraryStats(ids + ids.first() + "missing")
+                assertEquals(ids.toSet(), stats.map { it.playlistId }.toSet())
+                assertEquals(ids.size, stats.size)
+                stats.forEach {
+                    assertEquals(1, it.songCount)
+                    assertEquals(123L, it.playtime)
+                }
+                assertEquals(emptyList(), dao.playlistLibraryStats(emptyList()))
+            } finally {
+                database.close()
+                directory.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
     fun loadsCountsAndPlaytimeForAllPlaylistsInOneAggregate() =
         runBlocking {
             val path = Files.createTempFile("metrolist-playlist-library-stats", ".db")

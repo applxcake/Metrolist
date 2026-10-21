@@ -67,10 +67,14 @@ fun StatsScreen() {
     LaunchedEffect(period, refreshKey) {
         isLoading = true
         val (sinceMs, untilMs) = period.range()
-        val songs = withContext(Dispatchers.IO) { HistoryRepository.getMostPlayed(500, sinceMs, untilMs) }
-        val artists = withContext(Dispatchers.IO) { HistoryRepository.getArtistStats(Int.MAX_VALUE, sinceMs, untilMs) }
-        val albums = withContext(Dispatchers.IO) { HistoryRepository.getAlbumStats(Int.MAX_VALUE, sinceMs, untilMs) }
-        val totals = withContext(Dispatchers.IO) { HistoryRepository.getHistoryTotals(sinceMs, untilMs) }
+        val snapshot = withContext(Dispatchers.IO) { HistoryRepository.getStatisticsSnapshot(sinceMs, untilMs) }
+        val songs =
+            snapshot.songs.take(500).map {
+                HistoryStat(it.songId, it.title, it.artists, it.album, it.thumbnailUrl, it.playCount, it.lastPlayedAt)
+            }
+        val artists = snapshot.artists.map { ArtistStat(it.name, it.playCount) }
+        val albums = snapshot.albums.map { AlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount) }
+        val totals = snapshot.totals
         topSongs = songs
         topArtists = artists.take(500)
         topAlbums = albums.take(500)
@@ -78,8 +82,8 @@ fun StatsScreen() {
         albumCount = albums.size
         totalScrobbles = totals.playCount
         totalTimeMs = totals.playTimeMs
-        dailyStats = withContext(Dispatchers.IO) { HistoryRepository.getScrobblesPerDay(sinceMs, untilMs) }
-        hourlyStats = withContext(Dispatchers.IO) { HistoryRepository.getScrobblesPerHour(sinceMs, untilMs) }
+        dailyStats = snapshot.daily.associate { it.bucket to it.playCount }
+        hourlyStats = snapshot.hourly.associate { it.bucket.toInt() to it.playCount }
         isLoading = false
     }
 

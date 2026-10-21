@@ -2,6 +2,7 @@ package com.metrolist.desktop.state.playback
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcPlaybackSnapshot
@@ -68,9 +69,14 @@ internal class DesktopDeviceConnectSession(
 
     fun apply(snapshot: DcPlaybackSnapshot) {
         acknowledge(snapshot)
-        desiredPlaying = snapshot.playback.playing
-        title = snapshot.playback.title
-        finite = snapshot.playback.finite
+        applyPlayback(snapshot.playback)
+    }
+
+    fun applyPlayback(playback: DcLocalPlaybackState) {
+        desiredPlaying = playback.playing
+        title = playback.title
+        finite = playback.finite
+        baseSpeed = playback.speed
     }
 
     fun resetQueueMetadata() {

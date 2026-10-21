@@ -260,7 +260,11 @@ fun FullscreenPlayerView(
                     }
 
                     PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
-                        PlayerGradientBackground(getGradientColors(seedColor), animate = true) {
+                        PlayerGradientBackground(
+                            getGradientColors(seedColor),
+                            animate =
+                                PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
+                        ) {
                             content()
                             if (!OsUtil.isWindows) {
                                 if (PlayerState.isFullscreen) {
@@ -294,7 +298,11 @@ fun FullscreenPlayerView(
                     }
 
                     PlayerBackgroundStyle.LIQUID -> {
-                        LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl)
+                        LiquidBackground(
+                            artworkUrl = PlayerState.currentArtworkUrl,
+                            animate =
+                                PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
+                        )
                         content()
                         if (!OsUtil.isWindows) {
                             if (PlayerState.isFullscreen) {

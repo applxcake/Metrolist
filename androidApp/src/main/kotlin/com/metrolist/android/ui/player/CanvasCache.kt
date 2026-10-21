@@ -299,8 +299,7 @@ class CanvasCache(
 
         private fun hash(value: String): String = hash(value.toByteArray())
 
-        private fun hash(value: ByteArray): String =
-            MessageDigest.getInstance("SHA-256").digest(value).joinToString("") { "%02x".format(it) }
+        private fun hash(value: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(value).toHexString()
 
         fun isCachedUrl(url: String) = url.startsWith("canvas-cache:///")
     }

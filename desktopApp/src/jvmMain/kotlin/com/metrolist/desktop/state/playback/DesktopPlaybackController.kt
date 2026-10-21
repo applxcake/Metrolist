@@ -6,25 +6,31 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
+import com.metrolist.shared.ui.playback.PlaybackListState
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 
 class DesktopPlaybackController(
     scope: CoroutineScope,
 ) : PlaybackController {
+    override val listState =
+        combine(PlayerState.player.currentSong, PlayerState.player.isPlaying) { song, playing ->
+            PlaybackListState(song?.id, playing)
+        }.distinctUntilChanged()
+
     private val baseState =
         combine(
             PlayerState.player.currentSong,
             PlayerState.player.isPlaying,
-            PlayerState.player.currentPosition,
             PlayerState.player.duration,
             PlayerState.queue.items,
-        ) { song, isPlaying, position, duration, queue ->
-            PlaybackUiState(song, isPlaying, position, duration, queue)
+        ) { song, isPlaying, duration, queue ->
+            PlaybackUiState(currentSong = song, isPlaying = isPlaying, durationMs = duration, queue = queue)
         }
 
     override val state: StateFlow<PlaybackUiState> =
@@ -45,6 +51,8 @@ class DesktopPlaybackController(
             )
         }.combine(snapshotFlow { PlayerState.isPlaybackLoading }) { state, isLoading ->
             state.copy(isLoading = isLoading)
+        }.combine(PlayerState.player.currentPosition) { state, position ->
+            state.copy(positionMs = position)
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
 
     override fun play(

@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -45,6 +46,54 @@ class ScrobbleManagerTest {
             Settings.replaceSharedForTest(null)
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun emptyRetryQueueParksAndNewWorkUsesItsDeadline() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "account", "token")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
+            var clockReads = 0
+            var sends = 0
+            ScrobbleManager(
+                backgroundScope,
+                {
+                    clockReads++
+                    testScheduler.currentTime
+                },
+                startRetryLoop = true,
+                accountsOverride = { listOf(account) },
+                submitOverride = { _, _, _, _, _, _, _ ->
+                    sends++
+                    Result.success(Unit)
+                },
+            )
+            advanceTimeBy(5_001)
+            runCurrent()
+            val reads = clockReads
+            advanceTimeBy(3_600_000)
+            runCurrent()
+            assertEquals(reads, clockReads)
+            PendingScrobbleStore.enqueue(
+                PendingScrobble(
+                    "pending",
+                    account.provider,
+                    account.account,
+                    "Track",
+                    "Artist",
+                    timestamp = 1,
+                    nextAttemptAtMs = testScheduler.currentTime + 5_000,
+                ),
+            )
+            runCurrent()
+            advanceTimeBy(4_999)
+            runCurrent()
+            assertEquals(0, sends)
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals(1, sends)
+            assertTrue(PendingScrobbleStore.all().isEmpty())
+        }
 
     @Test
     fun pausedTimeIsNotCountedWhenSongStops() {

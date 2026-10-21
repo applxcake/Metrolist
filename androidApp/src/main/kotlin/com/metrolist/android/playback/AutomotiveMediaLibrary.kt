@@ -201,9 +201,15 @@ internal data class AutomotivePinnedPlaylistQueue(
     val playlistPage: PlaylistPage? = null,
 )
 
+internal data class AutomotiveVoiceQueue(
+    val songs: List<SongItem>,
+    val playlistPage: PlaylistPage? = null,
+)
+
 internal data class AutomotiveSongQueue(
     val songs: List<SongItem>,
     val startIndex: Int,
+    val playlistPage: PlaylistPage? = null,
 )
 
 internal suspend fun automotiveLikedSongs(
@@ -249,6 +255,7 @@ internal class AutomotiveMediaLibrary(
     private val songsByMediaId = ConcurrentHashMap<String, SongItem>()
     private val songsByVideoId = ConcurrentHashMap<String, SongItem>()
     private val songQueuesByMediaId = ConcurrentHashMap<String, AutomotiveSongQueue>()
+    private val remoteQueueParents = ConcurrentHashMap<String, AutomotiveSongQueue>()
     private val songQueueParents = ConcurrentHashMap<String, String>()
     private val likedQueueContexts = mutableMapOf<String, AutomotiveSongQueue>()
     private val signedOutLocalLibrary: Boolean
@@ -268,6 +275,7 @@ internal class AutomotiveMediaLibrary(
         if (cachedIdentity != identity) {
             cachedIdentity = identity
             remotePlaylists.clear()
+            remoteQueueParents.clear()
             songQueuesByMediaId.clear()
             songQueueParents.clear()
             likedQueueContexts.clear()
@@ -667,7 +675,7 @@ internal class AutomotiveMediaLibrary(
         return resolveSong(mediaItem.mediaId)
     }
 
-    suspend fun resolveVoiceSearch(request: VoiceSearchRequest): List<SongItem> {
+    suspend fun resolveVoiceSearch(request: VoiceSearchRequest): AutomotiveVoiceQueue {
         if (request.matchQuery.isBlank()) {
             return database
                 .dao()
@@ -676,11 +684,16 @@ internal class AutomotiveMediaLibrary(
                 .map { it.toSongItem() }
                 .let(::filterSongs)
                 .shuffled()
+                .let(::AutomotiveVoiceQueue)
         }
         if (request.focus == VoiceSearchFocus.ANY || request.focus == VoiceSearchFocus.PLAYLIST) {
             val playlists = database.dao().playlistsByNameAsc().first()
             val local = playlists.firstOrNull { it.title.equals(request.matchQuery, ignoreCase = true) }
             if (local != null) {
+                if (!local.playlist.isLocal && local.playlist.browseId != null) {
+                    val queue = remoteVoicePlaylist(local.playlist.browseId!!)
+                    if (queue.songs.isNotEmpty()) return queue
+                }
                 val songs =
                     if (local.playlist.isLocal || local.playlist.browseId == null) {
                         database
@@ -689,9 +702,9 @@ internal class AutomotiveMediaLibrary(
                             .first()
                             .map { it.song.toSongItem() }
                     } else {
-                        remoteVoicePlaylist(local.playlist.browseId!!)
+                        emptyList()
                     }.let(::filterSongs)
-                if (songs.isNotEmpty()) return songs
+                if (songs.isNotEmpty()) return AutomotiveVoiceQueue(songs)
             }
         }
         if (request.focus == VoiceSearchFocus.ARTIST) {
@@ -711,7 +724,7 @@ internal class AutomotiveMediaLibrary(
                         .first()
                         .map { it.toSongItem() }
                         .let(::filterSongs)
-                if (songs.isNotEmpty()) return songs
+                if (songs.isNotEmpty()) return AutomotiveVoiceQueue(songs)
             }
         }
         if (request.focus == VoiceSearchFocus.ALBUM) {
@@ -729,7 +742,7 @@ internal class AutomotiveMediaLibrary(
                         .first()
                         .map { it.toSongItem() }
                         .let(::filterSongs)
-                if (songs.isNotEmpty()) return songs
+                if (songs.isNotEmpty()) return AutomotiveVoiceQueue(songs)
             }
         }
         if (request.focus == VoiceSearchFocus.SONG || request.focus == VoiceSearchFocus.ANY) {
@@ -741,10 +754,10 @@ internal class AutomotiveMediaLibrary(
                     .map { it.toSongItem() }
                     .let(::filterSongs)
             val candidates = filterSongs(localSongs + searchSongs(request.searchQuery)).distinctBy { it.id }
-            request.bestMatch(candidates)?.let { return listOf(it) }
-            if (request.focus == VoiceSearchFocus.SONG) return emptyList()
+            request.bestMatch(candidates)?.let { return AutomotiveVoiceQueue(listOf(it)) }
+            if (request.focus == VoiceSearchFocus.SONG) return AutomotiveVoiceQueue(emptyList())
         }
-        if (!isNetworkConnected()) return emptyList()
+        if (!isNetworkConnected()) return AutomotiveVoiceQueue(emptyList())
         val filters =
             when (request.focus) {
                 VoiceSearchFocus.ARTIST -> listOf(SearchFilter.ARTIST)
@@ -756,19 +769,15 @@ internal class AutomotiveMediaLibrary(
         return when (val match = request.bestMatch(candidates)) {
             is ArtistItem -> repository.startArtistRadio(match.id).ifEmpty { repository.getArtistSongs(match.id) }
             is AlbumItem -> repository.getAlbum(match.id)?.songs.orEmpty()
-            is PlaylistItem -> remoteVoicePlaylist(match.id)
+            is PlaylistItem -> return remoteVoicePlaylist(match.id)
             else -> emptyList()
-        }.let(::filterSongs)
+        }.let(::filterSongs).let(::AutomotiveVoiceQueue)
     }
 
-    private suspend fun remoteVoicePlaylist(id: String): List<SongItem> {
-        if (!isNetworkConnected()) return playlistSongs(id, null)
-        return repository
-            .getPlaylist(id)
-            .values
-            .flatten()
-            .filterIsInstance<SongItem>()
-            .distinctBy { it.id }
+    private suspend fun remoteVoicePlaylist(id: String): AutomotiveVoiceQueue {
+        if (!isNetworkConnected()) return AutomotiveVoiceQueue(playlistSongs(id, null).let(::filterSongs))
+        val page = repository.getPlaylistPages(id).first { it.songs.isNotEmpty() || !it.hasMore }
+        return AutomotiveVoiceQueue(page.songs, page)
     }
 
     suspend fun resolvePinnedPlaylist(mediaItem: MediaItem): AutomotivePinnedPlaylistQueue? {
@@ -854,6 +863,14 @@ internal class AutomotiveMediaLibrary(
                         ?.takeIf { songs.getOrNull(it)?.id == selectedId }
                         ?: songs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
                 return AutomotiveSongQueue(songs, selectedIndex)
+            }
+        }
+        songQueueParents[mediaItem.mediaId]?.let { parent ->
+            remoteQueueParents[parent]?.let { queue ->
+                val selection = AutomotiveMediaIds.browseSong(mediaItem.mediaId) ?: return null
+                return queue
+                    .takeIf { it.songs.getOrNull(selection.index)?.id == AutomotiveMediaIds.songId(mediaItem.mediaId) }
+                    ?.copy(startIndex = selection.index)
             }
         }
         return songQueuesByMediaId[mediaItem.mediaId]
@@ -1042,8 +1059,21 @@ internal class AutomotiveMediaLibrary(
     ): List<MediaItem> {
         if (page < 0 || pageSize <= 0) return emptyList()
         val requiredCount = ((page.toLong() + 1L) * pageSize.toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val items = filterSongs(playlistSongs(playlistId, requiredCount, refresh = page == 0)).map(::song)
-        return AutomotivePaging.page(cacheSongQueue(items, AutomotiveMediaIds.youtubePlaylist(playlistId)), page, pageSize)
+        val songs = filterSongs(playlistSongs(playlistId, requiredCount, refresh = page == 0))
+        val parent = AutomotiveMediaIds.youtubePlaylist(playlistId)
+        val cursor = remotePlaylists[playlistId.removePrefix("VL")]?.page
+        remoteQueueParents[parent] = AutomotiveSongQueue(songs, 0, cursor)
+        val offset = (page.toLong() * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        return AutomotivePaging.page(songs, page, pageSize).mapIndexed { index, track ->
+            val mediaId = AutomotiveMediaIds.browseSong(parent, offset + index, track.id)
+            songQueueParents[mediaId] = parent
+            songsByMediaId[mediaId] = track
+            song(track)
+                .buildUpon()
+                .setMediaId(mediaId)
+                .build()
+                .also { mediaItems[mediaId] = it }
+        }
     }
 
     private suspend fun playlistSongs(

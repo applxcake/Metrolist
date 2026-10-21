@@ -23,7 +23,7 @@
 
 package com.metrolist.shared.ui.components.sliders
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,12 +36,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
@@ -58,7 +60,7 @@ private const val WAVE_IDLE_DELAY_MS = 18L
 
 /** Looping wave phase in 0..1, advanced at about 30 fps while [running]. */
 @Composable
-internal fun rememberWavePhase(
+fun rememberWavePhase(
     running: Boolean,
     cycleMillis: Long,
 ): State<Float> {
@@ -94,6 +96,7 @@ internal fun WavyProgress(
     stroke: Stroke,
     gapSize: Dp,
     moving: Boolean,
+    bufferedFraction: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     val wavelength = WavyProgressIndicatorDefaults.LinearDeterminateWavelength
@@ -102,56 +105,75 @@ internal fun WavyProgress(
     val fullPath = remember { Path() }
     val progressPath = remember { Path() }
     val pathMeasure = remember { PathMeasure() }
-    Canvas(modifier.fillMaxWidth().height(WavyProgressIndicatorDefaults.LinearContainerHeight)) {
-        val width = size.width
-        val centerY = size.height / 2f
-        val wavelengthPx = wavelength.toPx()
-        val capWidth = stroke.width / 2f
-        val played = progress().coerceIn(0f, 1f)
-        val head = played * width
-        val headX = head.coerceIn(capWidth, width - capWidth)
-        val activeVisible = head >= capWidth
-        val gap = if (activeVisible) min(head - capWidth, gapSize.toPx()) else 0f
-
-        scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f) {
-            if (played > 0f) {
-                // Measure along a pre-shifted wave and slide it back, so the head stays put while the wave travels.
-                val waveAmplitude = (size.height - stroke.width) * amplitude.coerceIn(0f, 1f)
-                fullPath.rewind()
-                fullPath.moveTo(0f, centerY)
-                if (waveAmplitude == 0f) {
-                    fullPath.lineTo(width, centerY)
-                } else {
-                    val halfWavelength = wavelengthPx / 2f
-                    var anchorX = halfWavelength
-                    var controlY = waveAmplitude
-                    while (anchorX <= width + wavelengthPx * 2) {
-                        fullPath.quadraticTo(anchorX - halfWavelength / 2f, centerY + controlY, anchorX, centerY)
-                        anchorX += halfWavelength
-                        controlY = -controlY
-                    }
+    Spacer(
+        modifier.fillMaxWidth().height(WavyProgressIndicatorDefaults.LinearContainerHeight).drawWithCache {
+            val width = size.width
+            val centerY = size.height / 2f
+            val wavelengthPx = wavelength.toPx()
+            val waveAmplitude = (size.height - stroke.width) * amplitude.coerceIn(0f, 1f)
+            fullPath.rewind()
+            fullPath.moveTo(0f, centerY)
+            if (waveAmplitude == 0f) {
+                fullPath.lineTo(width, centerY)
+            } else {
+                val halfWavelength = wavelengthPx / 2f
+                var anchorX = halfWavelength
+                var controlY = waveAmplitude
+                while (anchorX <= width + wavelengthPx * 2) {
+                    fullPath.quadraticTo(anchorX - halfWavelength / 2f, centerY + controlY, anchorX, centerY)
+                    anchorX += halfWavelength
+                    controlY = -controlY
                 }
-                pathMeasure.setPath(fullPath, false)
-                val lengthScale = pathMeasure.length / (fullPath.getBounds().width + 0.00000001f)
-                val shift = if (waveAmplitude > 0f) phase * wavelengthPx else 0f
-                progressPath.rewind()
-                pathMeasure.getSegment((capWidth + shift) * lengthScale, (headX + shift) * lengthScale, progressPath, true)
-                translate(left = -shift) { drawPath(progressPath, color, style = stroke) }
             }
+            pathMeasure.setPath(fullPath, false)
+            val lengthScale = pathMeasure.length / (fullPath.getBounds().width + 0.00000001f)
 
-            val trackStart = max(capWidth, headX + if (activeVisible) gap + capWidth * 2 else gap)
-            if (width - capWidth > trackStart) {
-                drawLine(trackColor, Offset(trackStart, centerY), Offset(width - capWidth, centerY), stroke.width, StrokeCap.Round)
-            }
+            onDrawBehind {
+                val width = size.width
+                val centerY = size.height / 2f
+                val wavelengthPx = wavelength.toPx()
+                val capWidth = stroke.width / 2f
+                val played = progress().coerceIn(0f, 1f)
+                val head = played * width
+                val headX = head.coerceIn(capWidth, width - capWidth)
+                val activeVisible = head >= capWidth
+                val gap = if (activeVisible) min(head - capWidth, gapSize.toPx()) else 0f
 
-            var stopSize = min(stroke.width, WavyProgressIndicatorDefaults.LinearTrackStopIndicatorSize.toPx())
-            var stopX = width - stopSize - if (stopSize == stroke.width) 0f else stroke.width / 4f
-            val progressX = head + capWidth
-            if (stopX <= progressX) {
-                stopSize = max(0f, stopSize - (progressX - stopX))
-                stopX = progressX
+                scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f) {
+                    if (played > 0f) {
+                        val shift = if (waveAmplitude > 0f) phase * wavelengthPx else 0f
+                        progressPath.rewind()
+                        pathMeasure.getSegment((capWidth + shift) * lengthScale, (headX + shift) * lengthScale, progressPath, true)
+                        translate(left = -shift) { drawPath(progressPath, color, style = stroke) }
+                    }
+
+                    val trackStart = max(capWidth, headX + if (activeVisible) gap + capWidth * 2 else gap)
+                    if (width - capWidth > trackStart) {
+                        drawLine(trackColor, Offset(trackStart, centerY), Offset(width - capWidth, centerY), stroke.width, StrokeCap.Round)
+                        val bufferedX = if (bufferedFraction.isFinite()) bufferedFraction.coerceIn(played, 1f) * width else head
+                        if (bufferedX > head) {
+                            clipRect(left = head, right = bufferedX) {
+                                drawLine(
+                                    color.copy(alpha = color.alpha * 0.38f),
+                                    Offset(trackStart, centerY),
+                                    Offset(width - capWidth, centerY),
+                                    stroke.width,
+                                    StrokeCap.Round,
+                                )
+                            }
+                        }
+                    }
+
+                    var stopSize = min(stroke.width, WavyProgressIndicatorDefaults.LinearTrackStopIndicatorSize.toPx())
+                    var stopX = width - stopSize - if (stopSize == stroke.width) 0f else stroke.width / 4f
+                    val progressX = head + capWidth
+                    if (stopX <= progressX) {
+                        stopSize = max(0f, stopSize - (progressX - stopX))
+                        stopX = progressX
+                    }
+                    if (stopSize > 0f) drawCircle(color, stopSize / 2f, Offset(stopX + stopSize / 2f, centerY))
+                }
             }
-            if (stopSize > 0f) drawCircle(color, stopSize / 2f, Offset(stopX + stopSize / 2f, centerY))
-        }
-    }
+        },
+    )
 }

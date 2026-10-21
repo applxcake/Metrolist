@@ -12,6 +12,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.utils.monthlyListenersCount
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -19,13 +20,19 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 internal object YouTubeArtistParser {
-    fun parseArtist(
-        response: BrowseResponse,
-        channelId: String,
-    ): ArtistPageResult {
-        val sectionBrowseIds = mutableMapOf<String, Pair<String?, String?>>()
-        val parsed = parseBrowseResponse(response, sectionBrowseIds)
+    fun parseArtistRadioEndpoint(response: BrowseResponse): JsonObject? {
+        val button =
+            artistHeader(response)
+                ?.get("startRadioButton")
+                ?.jsonObject
+                ?.get("buttonRenderer")
+                ?.jsonObject ?: return null
+        if (button["isDisabled"]?.jsonPrimitive?.booleanOrNull == true) return null
+        val navigation = button["navigationEndpoint"]?.jsonObject ?: return null
+        return (navigation["watchEndpoint"] ?: navigation["watchPlaylistEndpoint"])?.jsonObject
+    }
 
+    private fun artistHeader(response: BrowseResponse): JsonObject? {
         val header = response.header
         val responsiveHeader =
             response.contents
@@ -45,13 +52,22 @@ internal object YouTubeArtistParser {
                 ?.firstNotNullOfOrNull { section ->
                     section.jsonObject["musicResponsiveHeaderRenderer"]?.jsonObject
                 }
-        val h =
-            header?.musicImmersiveHeaderRenderer
-                ?: header?.musicVisualHeaderRenderer
-                ?: header?.musicHeaderRenderer
-                ?: header?.musicDetailHeaderRenderer
-                ?: header?.musicResponsiveHeaderRenderer
-                ?: responsiveHeader
+        return header?.musicImmersiveHeaderRenderer
+            ?: header?.musicVisualHeaderRenderer
+            ?: header?.musicHeaderRenderer
+            ?: header?.musicDetailHeaderRenderer
+            ?: header?.musicResponsiveHeaderRenderer
+            ?: responsiveHeader
+    }
+
+    fun parseArtist(
+        response: BrowseResponse,
+        channelId: String,
+    ): ArtistPageResult {
+        val sectionBrowseIds = mutableMapOf<String, Pair<String?, String?>>()
+        val parsed = parseBrowseResponse(response, sectionBrowseIds)
+
+        val h = artistHeader(response)
 
         val banner =
             h

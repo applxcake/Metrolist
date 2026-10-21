@@ -19,6 +19,8 @@ import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.JdbcSQLiteDriver
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.backup_create_failed
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.PortableSettings
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.getString
 import org.sqlite.SQLiteConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -60,6 +63,14 @@ object DesktopBackupRestoreManager {
 
     fun backup(destination: File): Result<Unit> =
         runCatching {
+            val protectedPaths =
+                listOf(
+                    databaseFile,
+                    File(databaseFile.path + "-wal"),
+                    File(databaseFile.path + "-shm"),
+                    File(databaseFile.path + "-journal"),
+                ).map { it.canonicalFile }
+            check(destination.canonicalFile !in protectedPaths) { runBlocking { getString(Res.string.backup_create_failed) } }
             ensureCurrentDatabaseExists()
             if (databaseFileOverride == null) HistoryRepository.initialize()
             check(
@@ -247,7 +258,7 @@ object DesktopBackupRestoreManager {
                     restoreDatabaseFiles(previousDatabase, previousWal, previousShm, hadDatabase, hadWal, hadShm, databasePromoted)
                 }.onFailure(error::addSuppressed)
             }
-            runCatching { settings.importBackupSettings(previousSettings) }.onFailure(error::addSuppressed)
+            runCatching { settings.restoreBackupSettingsSnapshot(previousSettings) }.onFailure(error::addSuppressed)
             File(databaseFile.path + ".restore-staged").delete()
             restoreDir.deleteRecursively()
             throw error

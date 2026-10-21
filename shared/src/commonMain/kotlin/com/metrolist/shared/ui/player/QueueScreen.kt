@@ -118,6 +118,7 @@ import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.pendingQueueReorder
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.NowPlayingBars
@@ -416,90 +417,89 @@ fun QueueScreen(
                             val queueIndex = track.queueIndex
                             val isSelected = track.entryKey in state.selectedEntryKeys
 
-                            Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                                ReorderableItem(
-                                    state = reorderableState,
-                                    key = track.uniqueKey,
-                                ) {
-                                    // The handle stays composed while a committed move awaits the player;
-                                    // only the gesture is disabled, so the row layout never shifts.
-                                    val dragModifier =
-                                        if (canControlPlayback && track.canRemove) {
-                                            Modifier
-                                                .longPressDraggableHandle(
-                                                    enabled = reorderEnabled,
-                                                    onDragStarted = {
-                                                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                                    },
-                                                ).consumeReorderHandleTouches()
-                                        } else {
-                                            Modifier
+                            ReorderableItem(
+                                state = reorderableState,
+                                key = track.uniqueKey,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            ) {
+                                // The handle stays composed while a committed move awaits the player;
+                                // only the gesture is disabled, so the row layout never shifts.
+                                val dragModifier =
+                                    if (canControlPlayback && track.canRemove) {
+                                        Modifier
+                                            .longPressDraggableHandle(
+                                                enabled = reorderEnabled,
+                                                onDragStarted = {
+                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                },
+                                            ).consumeReorderHandleTouches()
+                                    } else {
+                                        Modifier
+                                    }
+                                QueueTrackSwipeToDismissBox(
+                                    trackKey = track.uniqueKey,
+                                    enabled = track.canRemove && !hasSelection && canControlPlayback && !isDragging,
+                                    onDismiss = {
+                                        if (canControlPlayback) {
+                                            onEvent(QueueEvent.RemoveTrack(track.entryKey))
                                         }
-                                    QueueTrackSwipeToDismissBox(
-                                        trackKey = track.uniqueKey,
-                                        enabled = track.canRemove && !hasSelection && canControlPlayback && !isDragging,
-                                        onDismiss = {
-                                            if (canControlPlayback) {
-                                                onEvent(QueueEvent.RemoveTrack(track.entryKey))
+                                    },
+                                ) {
+                                    TrackItem(
+                                        track = track,
+                                        trackIndex = queueIndex,
+                                        isSelected = isSelected,
+                                        showSelectionCheckbox = hasSelection,
+                                        isReorderable = canControlPlayback && track.canRemove,
+                                        onMoveUp =
+                                            if (reorderEnabled && index > 0) {
+                                                {
+                                                    onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index - 1].entryKey))
+                                                    onEvent(QueueEvent.CommitReorder)
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        onMoveDown =
+                                            if (reorderEnabled && index < state.tracks.lastIndex) {
+                                                {
+                                                    onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index + 1].entryKey))
+                                                    onEvent(QueueEvent.CommitReorder)
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        onEvent = onEvent,
+                                        onClick = {
+                                            if (hasSelection) {
+                                                onEvent(
+                                                    if (isSelected) {
+                                                        QueueEvent.DeselectTrack(track.entryKey)
+                                                    } else {
+                                                        QueueEvent.SelectTrack(track.entryKey)
+                                                    },
+                                                )
+                                            } else {
+                                                onEvent(
+                                                    if (track.isActive) {
+                                                        QueueEvent.TogglePlayPause
+                                                    } else {
+                                                        QueueEvent.PlayTrack(track.entryKey)
+                                                    },
+                                                )
                                             }
                                         },
-                                    ) {
-                                        TrackItem(
-                                            track = track,
-                                            trackIndex = queueIndex,
-                                            isSelected = isSelected,
-                                            showSelectionCheckbox = hasSelection,
-                                            isReorderable = canControlPlayback && track.canRemove,
-                                            onMoveUp =
-                                                if (reorderEnabled && index > 0) {
-                                                    {
-                                                        onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index - 1].entryKey))
-                                                        onEvent(QueueEvent.CommitReorder)
-                                                    }
-                                                } else {
-                                                    null
-                                                },
-                                            onMoveDown =
-                                                if (reorderEnabled && index < state.tracks.lastIndex) {
-                                                    {
-                                                        onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index + 1].entryKey))
-                                                        onEvent(QueueEvent.CommitReorder)
-                                                    }
-                                                } else {
-                                                    null
-                                                },
-                                            onEvent = onEvent,
-                                            onClick = {
-                                                if (hasSelection) {
-                                                    onEvent(
-                                                        if (isSelected) {
-                                                            QueueEvent.DeselectTrack(track.entryKey)
-                                                        } else {
-                                                            QueueEvent.SelectTrack(track.entryKey)
-                                                        },
-                                                    )
-                                                } else {
-                                                    onEvent(
-                                                        if (track.isActive) {
-                                                            QueueEvent.TogglePlayPause
-                                                        } else {
-                                                            QueueEvent.PlayTrack(track.entryKey)
-                                                        },
-                                                    )
+                                        onLongClick =
+                                            if (hasSelection) {
+                                                null
+                                            } else {
+                                                {
+                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                    onEvent(QueueEvent.SelectTrack(track.entryKey))
                                                 }
                                             },
-                                            onLongClick =
-                                                if (hasSelection) {
-                                                    null
-                                                } else {
-                                                    {
-                                                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                                        onEvent(QueueEvent.SelectTrack(track.entryKey))
-                                                    }
-                                                },
-                                            dragHandleModifier = dragModifier,
-                                        )
-                                    }
+                                        dragHandleModifier = dragModifier,
+                                    )
                                 }
                             }
                         }
@@ -988,7 +988,7 @@ private fun TrackItem(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(60.dp)
+                .heightIn(min = 60.dp)
                 .tvFocusHighlight(shape)
                 .cursorContextMenu(contextMenu)
                 .combinedClickable(
@@ -1002,7 +1002,7 @@ private fun TrackItem(
                 },
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isReorderable) {
@@ -1119,6 +1119,15 @@ private fun TrackItem(
                                 letterSpacing = 0.1.sp,
                             ),
                         color = MaterialTheme.colorScheme.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!track.sourceTitle.isNullOrBlank()) {
+                    Text(
+                        text = track.sourceTitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1465,7 +1474,12 @@ fun QueueScreen(
                         mutable.add(to, item)
                         reorderableTracks = mutable.mapIndexed { index, track -> track.copy(queueIndex = index) }
                         awaitingReorder = false
-                        pendingReorder = (pendingReorder?.first ?: event.fromEntryKey) to event.toEntryKey
+                        pendingReorder =
+                            pendingQueueReorder(
+                                tracks.map(QueueTrack::entryKey),
+                                reorderableTracks.map(QueueTrack::entryKey),
+                                event.fromEntryKey,
+                            )
                     }
                 }
 

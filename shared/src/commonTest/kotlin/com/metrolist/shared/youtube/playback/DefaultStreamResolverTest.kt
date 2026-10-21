@@ -15,6 +15,7 @@ import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
 import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.settings.Settings
@@ -650,7 +651,10 @@ class DefaultStreamResolverTest {
                     innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
                     musicVideoResolver =
                         MusicVideoResolver(
+                            search = { _, _ -> SearchResultPage(emptyList(), null) },
                             counterpartLookup = { null },
+                            albumLookup = { null },
+                            songLookup = { null },
                         ),
                     networkStateFlow = null,
                 )

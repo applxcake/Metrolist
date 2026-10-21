@@ -382,6 +382,7 @@ internal fun SliderStylePreview(
         style = style,
         colors = colors,
         isPlaying = true,
+        animate = false,
         enabled = false,
     )
 }

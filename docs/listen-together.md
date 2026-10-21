@@ -15,12 +15,19 @@ The schema is the `metroproto` submodule, which is shared with the server. **Do 
 
 `./gradlew :shared:desktopTest` regenerates the classes and runs `MessageCodecTest`, and `PortableMessageCodecTest` runs in `commonTest`. Import the models from `com.metrolist.shared.listentogether.network.*` and the JVM codec from `com.metrolist.listentogether.codec.MessageCodec`. Do not mix in generated types.
 
+Android creates the full Listen Together manager only for its screens, invitations, or a persisted session. The guest-lock facade remains available without creating its network client. Playback commands bind the Android service on demand; see [Android startup](android-startup.md).
+
+Android room synchronization reads the current playback position directly from `PlayerConnection` when needed; the adapter does not forward the UI position clock while idle or in a room.
+
 ## Guest playback rules
 
 - Failed or cancelled room-track resolution keeps the previously committed queue and its station metadata.
 - Failed loads stay paused while room recovery retries, even if the host sends play.
 - Host queue, position and skip commands cannot change the retained local playback until the guest has the room track. Updates to an in-flight matching room queue stay isolated from the committed local queue.
 - Leaving the room unlocks local playback.
+- Empty sync snapshots cancel pending room-track loads and pause playback while preserving the committed queue.
+
+When a host reconnects with the same current track, it resumes publishing position, queue and volume without starting a new track barrier. Queue and volume changes made while disconnected are compared with the server snapshot and published again.
 
 ## Entry points (Android and iOS)
 

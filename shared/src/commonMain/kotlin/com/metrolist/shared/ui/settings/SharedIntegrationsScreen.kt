@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +64,7 @@ import com.metrolist.shared.discord.DiscordErrorInfo
 import com.metrolist.shared.discord.DiscordPlaybackUpdate
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordUser
+import com.metrolist.shared.discord.discordSettingsVisible
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.SongItem
@@ -73,8 +75,10 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.playback.wholeSecondPosition
 import com.metrolist.shared.utils.MetrolistClock
 import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -88,6 +92,8 @@ data class SharedIntegrationsHost(
     val initialPage: SettingsPageId? = null,
     val discordLoginInProgress: Boolean = false,
     val playback: IntegrationPlaybackState? = null,
+    val playbackPosition: StateFlow<Long>? = null,
+    val currentPositionMs: () -> Long = { playback?.positionMs ?: 0L },
     val onStartDiscordLogin: (DiscordAuthSession) -> Unit,
     val onDiscordSettingsChanged: () -> Unit = {},
     val onOpenDeviceConnect: (() -> Unit)? = null,
@@ -116,6 +122,10 @@ fun SharedIntegrationsScreen(
     host: SharedIntegrationsHost,
     modifier: Modifier = Modifier,
 ) {
+    DisposableEffect(host.platform) {
+        if (host.platform == SettingsPlatform.IOS) discordSettingsVisible = true
+        onDispose { if (host.platform == SettingsPlatform.IOS) discordSettingsVisible = false }
+    }
     val scope = rememberCoroutineScope()
     val accessToken by DiscordRpcManager.accessTokenFlow.collectAsState()
     val connectionStatus by DiscordRpcManager.connectionStatus.collectAsState()
@@ -289,17 +299,22 @@ private fun buildIntegrationsRegistry(
             }
             host.playback?.let { playback ->
                 custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
+                    val position =
+                        host.playbackPosition?.let { source ->
+                            remember(source) { source.wholeSecondPosition() }.collectAsState(source.value).value
+                        } ?: playback.positionMs
+                    val previewPlayback = playback.copy(positionMs = position)
                     DiscordPresencePreview(
                         activity =
                             buildDiscordActivity(
-                                playback,
+                                previewPlayback,
                                 settings,
                                 unknownArtist = stringResource(Res.string.unknown_artist),
                                 unknownAlbum = stringResource(Res.string.discord_unknown_album),
                                 button1Default = stringResource(Res.string.discord_button1_text_default),
                                 button2Default = stringResource(Res.string.discord_button2_text_default),
                             ),
-                        playback = playback,
+                        playback = previewPlayback,
                         onOpenUrl = host.onOpenUrl,
                     )
                 }
@@ -314,7 +329,7 @@ private fun buildIntegrationsRegistry(
                 description = stringResource(Res.string.discord_refresh_rpc_description),
                 enabled = discordLoggedIn && settings.enableDiscordIntegration && host.playback != null,
             ) {
-                val playback = host.playback
+                val playback = host.playback?.copy(positionMs = host.currentPositionMs())
                 val result =
                     if (playback == null) {
                         DiscordRpcManager.RefreshResult.NotReady
@@ -497,12 +512,6 @@ private fun buildIntegrationsRegistry(
                     description = stringResource(Res.string.lastfm_show_on_home_description),
                     checked = settings.lastFmShowOnHome,
                 ) { settings.lastFmShowOnHome = it }
-                switch(
-                    id = "lastFmShowFriends",
-                    title = stringResource(Res.string.lastfm_friends_title),
-                    description = stringResource(Res.string.lastfm_friends_description),
-                    checked = settings.lastFmShowFriends,
-                ) { settings.lastFmShowFriends = it }
             }
             group("lastFmSensitivity", stringResource(Res.string.scrobble_sensitivity)) {
                 slider(
@@ -638,9 +647,11 @@ internal fun buildMobileDiscordPlaybackUpdate(
     button1Default: String,
     button2Default: String,
     now: Long = MetrolistClock.nowMs(),
+    settingsVisible: Boolean = false,
 ): DiscordPlaybackUpdate =
     DiscordPlaybackUpdate(
-        keepConnected = foreground || (settings.enableDiscordIntegration && playback?.isPlaying == true),
+        keepConnected =
+            (foreground && settingsVisible) || (settings.enableDiscordIntegration && (foreground || playback?.isPlaying == true)),
         songId = playback?.song?.id,
         activity =
             if (settings.enableDiscordIntegration && playback?.isPlaying == true) {

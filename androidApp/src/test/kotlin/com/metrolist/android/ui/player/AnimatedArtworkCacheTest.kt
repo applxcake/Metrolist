@@ -25,6 +25,18 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
 class AnimatedArtworkCacheTest {
+    @Test
+    fun canvasKeyEncodingRetainsExistingDiskEntries() {
+        assertEquals(
+            "canvas-cache:///e68da079a9917bb20469a2f62b1e76045206ac4d8b4a59443b2a2bce67e8b131",
+            CanvasCache.key("song", "SPOTIFY_CANVAS"),
+        )
+        assertEquals(
+            "canvas-cache:///dafb4729f9af71a833ad7950021a67008726dad594bcd5cd9dbde66bebab8c14",
+            CanvasCache.key("song", "APPLE_MUSIC", "1080"),
+        )
+    }
+
     private val context: Context get() = RuntimeEnvironment.getApplication()
 
     @Test

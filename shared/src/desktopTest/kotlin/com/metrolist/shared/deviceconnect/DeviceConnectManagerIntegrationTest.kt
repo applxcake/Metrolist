@@ -36,7 +36,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class DeviceConnectManagerIntegrationTest {
     @Test
-    fun playbackSendStillPropagatesCancellationOfItsOwnCaller() =
+    fun playbackSendReturnsWhilePeerWorkerIsBlockedAndShutdownCancelsWorker() =
         runBlocking {
             val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
             val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
@@ -63,20 +63,18 @@ class DeviceConnectManagerIntegrationTest {
                     }
                 }
                 rightChannel.beforePlaybackSend = {
-                    if (currentCoroutineContext()[CoroutineName]?.name == "cancelled-playback-caller") {
-                        started.complete(Unit)
-                        gate.await()
-                    }
+                    started.complete(Unit)
+                    gate.await()
                 }
                 val sending =
                     launch(CoroutineName("cancelled-playback-caller")) {
                         returned.complete(right.sendPlayback(LEFT_ID, message))
                     }
                 withTimeout(TEST_TIMEOUT_MS.milliseconds) { started.await() }
-                sending.cancelAndJoin()
-                assertTrue(sending.isCancelled)
-                assertFalse(returned.isCompleted)
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) { sending.join() }
+                assertTrue(returned.await())
                 assertTrue(currentCoroutineContext().isActive)
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) { right.release() }
                 link.awaitClosed()
             } finally {
                 gate.complete(Unit)
@@ -117,7 +115,10 @@ class DeviceConnectManagerIntegrationTest {
                 val secondSend = async { left.sendPlayback(RIGHT_ID, largeMessage) }
                 assertTrue(firstSend.await())
                 assertTrue(secondSend.await())
-                // Device info follows the batches on the same ordered transport.
+                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
+                    while (link.sentFrames.count { it.type == DcMessageTypes.PLAYBACK } < 11) delay(10.milliseconds)
+                }
+                // Device info may run between playback batches, but cannot split a chunk batch.
                 leftInfo = LEFT_INFO.copy(deviceName = "After playback batches")
                 left.updateDeviceName(leftInfo.deviceName)
                 right.awaitState { state ->
@@ -140,9 +141,38 @@ class DeviceConnectManagerIntegrationTest {
 
                 link.left.close()
                 link.awaitClosed()
+                left.awaitState { !it.isConnectedTo(RIGHT_ID) }
                 assertFalse(left.sendPlayback(RIGHT_ID, message))
             } finally {
                 release(left, right)
+            }
+        }
+
+    @Test
+    fun legacyAndClockCapablePeersFollowTrackChangesInBothDirections() =
+        runBlocking {
+            for (legacyTarget in listOf(true, false)) {
+                val songs = listOf("first", "second").map { SongItem(it, it, null, emptyList(), null, duration = 300) }
+                val initial = playingState().copy(queue = MusicQueueSnapshot(songs, songs, 0, originalIndices = listOf(0, 1)))
+                val targetPort = MemoryPlaybackPort(initial)
+                val controllerPort = MemoryPlaybackPort(DcLocalPlaybackState()).apply { failApplies = 1 }
+                val target = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO, supportsPlaybackClock = !legacyTarget)
+                val controller = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO, supportsPlaybackClock = legacyTarget)
+                try {
+                    target.remote.attach(targetPort)
+                    controller.remote.attach(controllerPort)
+                    pairAndAwaitPlaybackLink(target, controller)
+                    controller.remote.discoverPlayback()
+                    withTimeout(TEST_TIMEOUT_MS.milliseconds) { controllerPort.state.first { it.queue == initial.queue } }
+                    assertTrue(controller.remote.intercept(DcPlaybackCommand(DcPlaybackAction.NEXT)))
+                    withTimeout(TEST_TIMEOUT_MS.milliseconds) { controllerPort.state.first { it.queue.currentIndex == 1 } }
+                    assertEquals(initial.queue.displayedItems, controllerPort.state.value.queue.displayedItems)
+                    assertEquals(1, controllerPort.failApplies)
+                    assertTrue(target.isConnectedTo(RIGHT_ID))
+                    assertTrue(controller.isConnectedTo(LEFT_ID))
+                } finally {
+                    release(target, controller)
+                }
             }
         }
 
@@ -1186,7 +1216,7 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
-    fun mirrorRetriesATrackLoadThatFailed() =
+    fun controllerDoesNotAttemptMediaLoads() =
         runBlocking<Unit> {
             val initial = playingState()
             val leftPort = MemoryPlaybackPort(initial)
@@ -1202,7 +1232,7 @@ class DeviceConnectManagerIntegrationTest {
                 withTimeout(TEST_TIMEOUT_MS.milliseconds) {
                     rightPort.state.first { it.queue == initial.queue }
                 }
-                assertEquals(0, rightPort.failApplies)
+                assertEquals(1, rightPort.failApplies)
             } finally {
                 release(left, right)
             }
@@ -1332,12 +1362,14 @@ private fun manager(
     identityProvider: () -> AccountIdentitySnapshot,
     info: DeviceInfoPayload,
     supportsCodePairing: Boolean = true,
+    supportsPlaybackClock: Boolean = true,
 ): DeviceConnectManager =
     DeviceConnectManager(
         settings = settings,
         identityProvider = identityProvider,
         localInfoProvider = { info },
         supportsCodePairing = supportsCodePairing,
+        supportsPlaybackClock = supportsPlaybackClock,
     )
 
 private suspend fun connect(
@@ -1547,6 +1579,13 @@ private class MemoryPlaybackPort(
             throw IOException("load failed")
         }
         if (shouldCommit()) state.value = snapshot.playback.copy(positionMs = positionMs)
+    }
+
+    private var controlling = false
+
+    override suspend fun setControllerPlayback(playback: DcLocalPlaybackState?) {
+        if (playback != null || controlling) state.value = playback ?: state.value.copy(playing = false)
+        controlling = playback != null
     }
 
     override suspend fun setPlaying(playing: Boolean) {

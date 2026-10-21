@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.db.entities.toSongItem as storedSongToSongItem
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
-private suspend fun loadPlaylistSongsForDownload(
+private suspend fun loadPlaylistMenuSongs(
     item: PlaylistItem,
     database: MusicDatabase,
 ): List<SongItem> {
@@ -69,7 +69,7 @@ private suspend fun loadPlaylistSongsForDownload(
         } else {
             loadMediaItemSongs(item)
         }
-    return songs.filterNot(SongItem::isLocal)
+    return songs
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -191,37 +191,23 @@ internal fun MobileItemMenu(
         is PlaylistItem -> {
             val pin = rememberSpeedDialToggle(item, database)
             var playlistSongs by remember(item, database) { mutableStateOf<List<SongItem>?>(null) }
-            LaunchedEffect(item, database) {
-                playlistSongs =
-                    try {
-                        loadPlaylistSongsForDownload(item, database)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        null
-                    }
-            }
             val playlistId = item.id.removePrefix("VL")
-            val availableSongs = playlistSongs.orEmpty()
+
+            suspend fun resolveSongs(): List<SongItem> = playlistSongs ?: loadPlaylistMenuSongs(item, database).also { playlistSongs = it }
             val playlistIsDownloaded =
-                availableSongs.isNotEmpty() && availableSongs.all { it.id in downloadedSongIds }
-            val playlistDownloadState =
-                if (playlistIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
-            val downloadPlaylistAction: (() -> Unit)? =
-                playlistSongs?.takeIf { it.isNotEmpty() }?.let { songs ->
-                    {
-                        onDismiss()
-                        scope.launch {
-                            if (playlistIsDownloaded) {
-                                onRemovePlaylistDownloads(item.id, songs.map(SongItem::id))
-                            } else if (!item.isLocal && (playlistId.startsWith("PL") || playlistId == "LM")) {
-                                onDownloadPlaylist(item.id)
-                            } else {
-                                onDownloadSongs(songs)
-                            }
-                        }
+                playlistSongs?.let { songs -> songs.isNotEmpty() && songs.all { it.id in downloadedSongIds } } ?: item.isDownloaded
+            val playlistDownloadState = if (playlistIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
+            val downloadPlaylistAction: () -> Unit = {
+                onDismiss()
+                scope.launch {
+                    if (!playlistIsDownloaded && !item.isLocal && (playlistId.startsWith("PL") || playlistId == "LM")) {
+                        onDownloadPlaylist(item.id)
+                    } else {
+                        val songs = resolveSongs().filterNot(SongItem::isLocal)
+                        if (playlistIsDownloaded) onRemovePlaylistDownloads(item.id, songs.map(SongItem::id)) else onDownloadSongs(songs)
                     }
                 }
+            }
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
@@ -249,7 +235,7 @@ internal fun MobileItemMenu(
                             onShuffle = {
                                 onDismiss()
                                 scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
                                     if (songs.isNotEmpty()) {
                                         val shuffled = songs.shuffled()
                                         playbackController.play(shuffled.first(), shuffled)
@@ -259,14 +245,14 @@ internal fun MobileItemMenu(
                             onPlayNext = {
                                 onDismiss()
                                 scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
                                     if (songs.isNotEmpty()) playbackController.playNext(songs)
                                 }
                             },
                             onAddToQueue = {
                                 onDismiss()
                                 scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
                                     if (songs.isNotEmpty()) playbackController.addToQueue(songs)
                                 }
                             },
@@ -284,25 +270,17 @@ internal fun MobileItemMenu(
         is AlbumItem -> {
             val pin = rememberSpeedDialToggle(item, database)
             var albumSongs by remember(item) { mutableStateOf<List<SongItem>?>(null) }
-            LaunchedEffect(item) {
-                albumSongs =
-                    try {
-                        loadMediaItemSongs(item).filterNot(SongItem::isLocal)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        null
-                    }
-            }
+
+            suspend fun resolveSongs(): List<SongItem> = albumSongs ?: loadMediaItemSongs(item).also { albumSongs = it }
             val albumIsDownloaded =
-                !albumSongs.isNullOrEmpty() && albumSongs.orEmpty().all { it.id in downloadedSongIds }
-            val downloadAlbumAction: (() -> Unit)? =
-                albumSongs?.takeIf { it.isNotEmpty() }?.let { songs ->
-                    {
-                        onDismiss()
-                        if (albumIsDownloaded) onRemoveDownloads(songs.map(SongItem::id)) else onDownloadSongs(songs)
-                    }
+                albumSongs?.let { songs -> songs.isNotEmpty() && songs.all { it.id in downloadedSongIds } } ?: item.isDownloaded
+            val downloadAlbumAction: () -> Unit = {
+                onDismiss()
+                scope.launch {
+                    val songs = resolveSongs().filterNot(SongItem::isLocal)
+                    if (albumIsDownloaded) onRemoveDownloads(songs.map(SongItem::id)) else onDownloadSongs(songs)
                 }
+            }
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
@@ -331,7 +309,7 @@ internal fun MobileItemMenu(
                             onShuffle = {
                                 onDismiss()
                                 scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
                                     if (songs.isNotEmpty()) {
                                         val shuffled = songs.shuffled()
                                         playbackController.play(shuffled.first(), shuffled)
@@ -341,14 +319,14 @@ internal fun MobileItemMenu(
                             onPlayNext = {
                                 onDismiss()
                                 scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
                                     if (songs.isNotEmpty()) playbackController.playNext(songs)
                                 }
                             },
                             onAddToQueue = {
                                 onDismiss()
                                 scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
+                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
                                     if (songs.isNotEmpty()) playbackController.addToQueue(songs)
                                 }
                             },

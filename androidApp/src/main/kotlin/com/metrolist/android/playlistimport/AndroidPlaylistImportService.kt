@@ -143,6 +143,7 @@ object AndroidPlaylistImportTransfer {
                     destination = destination,
                     onStateUpdate = update,
                     provider = data.provider,
+                    sourceYouTubePlaylistId = data.sourceYouTubePlaylistId,
                 ).getOrThrow()
         }
 

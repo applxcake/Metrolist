@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.core.net.toUri
@@ -13,11 +14,14 @@ import coil3.disk.DiskCache
 import coil3.imageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.toBitmap
 import com.metrolist.shared.utils.artworkCacheCandidates
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -91,29 +95,46 @@ class MediaArtworkProvider : ContentProvider() {
         val key = uri.getQueryParameter("key") ?: throw FileNotFoundException()
         val appContext = context ?: throw FileNotFoundException()
         val loader = appContext.imageLoader
-        val cache = loader.diskCache ?: throw FileNotFoundException()
+        val cache = loader.diskCache
         try {
             return openMediaArtwork(cache, key)
         } catch (_: FileNotFoundException) {
             val url = synchronized(approvedArtwork) { approvedArtwork[key] } ?: throw FileNotFoundException()
-            try {
+            return try {
                 runBlocking(Dispatchers.IO) {
                     withTimeout(30_000) {
-                        loader.execute(
-                            ImageRequest
-                                .Builder(appContext)
-                                .data(url)
-                                .size(512)
-                                .diskCacheKey(key)
-                                .memoryCachePolicy(CachePolicy.DISABLED)
-                                .build(),
-                        )
+                        val result =
+                            loader.execute(
+                                ImageRequest
+                                    .Builder(appContext)
+                                    .data(url)
+                                    .size(512)
+                                    .diskCacheKey(key)
+                                    .memoryCachePolicy(CachePolicy.DISABLED)
+                                    .build(),
+                            )
+                        try {
+                            openMediaArtwork(cache, key)
+                        } catch (_: FileNotFoundException) {
+                            val image = (result as? SuccessResult)?.image ?: throw FileNotFoundException()
+                            val file = File.createTempFile("media-artwork-", ".png", appContext.cacheDir)
+                            try {
+                                file.outputStream().use { output ->
+                                    if (!image.toBitmap().compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                                        throw FileNotFoundException()
+                                    }
+                                }
+                                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                            } finally {
+                                // The descriptor stays readable without retaining another artwork cache.
+                                file.delete()
+                            }
+                        }
                     }
                 }
             } catch (error: Exception) {
                 throw FileNotFoundException().apply { initCause(error) }
             }
-            return openMediaArtwork(cache, key)
         }
     }
 
@@ -151,10 +172,10 @@ class MediaArtworkProvider : ContentProvider() {
 }
 
 internal fun openMediaArtwork(
-    cache: DiskCache,
+    cache: DiskCache?,
     key: String,
 ): ParcelFileDescriptor =
-    cache.openSnapshot(key)?.use {
+    cache?.openSnapshot(key)?.use {
         // Open the descriptor before releasing the snapshot so eviction cannot race the open.
         ParcelFileDescriptor.open(it.data.toFile(), ParcelFileDescriptor.MODE_READ_ONLY)
     } ?: throw FileNotFoundException()

@@ -36,6 +36,7 @@ fun ExpandableText(
     linkColor: Color = MaterialTheme.colorScheme.primary,
     bodyColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onExpandedChange: ((Boolean) -> Unit)? = null,
+    onExpansionFinished: (() -> Unit)? = null,
 ) {
     var isExpanded by remember(text, initiallyExpanded) { mutableStateOf(initiallyExpanded) }
     var hasOverflow by remember(text) { mutableStateOf(false) }
@@ -80,7 +81,7 @@ fun ExpandableText(
                 .fillMaxWidth()
                 .clickable(enabled = hasOverflow, onClickLabel = if (isExpanded) showLessText else showMoreText, onClick = toggleExpanded)
                 .then(modifier)
-                .animateContentSize(),
+                .animateContentSize(finishedListener = { _, _ -> if (isExpanded) onExpansionFinished?.invoke() }),
     ) {
         Text(
             text = annotatedText,

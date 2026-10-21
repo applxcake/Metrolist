@@ -41,7 +41,7 @@ private const val DEFAULT_ESTIMATED_MEDIA_SIZE = 100_000_000L
 private const val MAX_CONCURRENT_CHUNK_REQUESTS = 3
 private const val MAX_CACHED_CHUNKS = 4
 
-private val directMediaHttpClient =
+internal val directMediaHttpClient =
     sharedOkHttpClient
         .newBuilder()
         .followRedirects(false)
@@ -61,6 +61,7 @@ class HttpRangeInputStream(
     private val prefetchAhead: Boolean = false,
     private val onResponseStatus: (Int) -> Unit = {},
     private val onStreamExpired: ((Int?) -> Unit)? = null,
+    private val cacheCapture: DirectPlaybackCache.Capture? = null,
 ) : InputStream(),
     SeekableMediaInput,
     PlaybackPositionInput {
@@ -250,6 +251,7 @@ class HttpRangeInputStream(
 
     override fun close() {
         closed = true
+        cacheCapture?.close()
         prefetchScope.cancel()
         synchronized(activeCalls) { activeCalls.toList() }.forEach(Call::cancel)
         synchronized(inFlightChunks) {
@@ -464,7 +466,9 @@ class HttpRangeInputStream(
                                     if (bytes.isEmpty() || (responseSize >= 0L && bytes.size.toLong() != responseSize)) {
                                         throw IOException("Direct media response is truncated")
                                     }
-                                    (total ?: bytes.size.toLong().takeIf { response.code == 200 })?.let { mediaSize = it }
+                                    val verifiedTotal = total ?: bytes.size.toLong().takeIf { response.code == 200 }
+                                    verifiedTotal?.let { mediaSize = it }
+                                    cacheCapture?.record(start, bytes, verifiedTotal ?: -1L)
                                     bytes
                                 }
                             } finally {

@@ -18,7 +18,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -220,7 +219,7 @@ internal fun SharedSettingsRegistryScreen(
                 }
             }
         SideEffect { latestBackProgress = gestureBackProgress }
-        val backProgress = if (isBackSettling) backSettleAnimation.value else gestureBackProgress
+        val backProgress = { if (isBackSettling) backSettleAnimation.value else gestureBackProgress }
         LaunchedEffect(selectedPageId) {
             if (suppressNextTransition) suppressNextTransition = false
         }
@@ -330,19 +329,19 @@ internal fun SharedSettingsRegistryScreen(
                     null
                 }
             val previousContent: @Composable () -> Unit = {
-                compactStateHolder.SaveableStateProvider(previousPageId?.name ?: "settingsRoot") {
-                    compactContent(previousPageId, null)
-                }
+                // The outgoing AnimatedContent may still own this page's saved-state key.
+                compactContent(previousPageId, null)
             }
             Box(Modifier.fillMaxSize()) {
-                if (backProgress > 0f && selectedPageId != null) {
+                if ((isBackSettling || gestureBackProgress > 0f) && selectedPageId != null) {
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    alpha = backProgress
-                                    val scale = 0.9f + (0.1f * backProgress)
+                                    val progress = backProgress()
+                                    alpha = progress
+                                    val scale = 0.9f + (0.1f * progress)
                                     scaleX = scale
                                     scaleY = scale
                                 },
@@ -364,12 +363,11 @@ internal fun SharedSettingsRegistryScreen(
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                if (backProgress > 0f) {
-                                    alpha = 1f - backProgress
-                                    val scale = 1f - (0.1f * backProgress)
-                                    scaleX = scale
-                                    scaleY = scale
-                                }
+                                val progress = backProgress()
+                                alpha = 1f - progress
+                                val scale = 1f - (0.1f * progress)
+                                scaleX = scale
+                                scaleY = scale
                             },
                 ) { pageId ->
                     compactStateHolder.SaveableStateProvider(pageId?.name ?: "settingsRoot") {
@@ -570,6 +568,7 @@ private fun SettingsHomeList(
     contentPadding: PaddingValues,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    val searchResults = rememberSettingsSearchResults(registry, query)
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -587,6 +586,12 @@ private fun SettingsHomeList(
             registry.rootGroups.filter { it.pages.isNotEmpty() }.forEach { group ->
                 item(group.title) {
                     SettingsRootGroup(group, registry, customPageIcons, showIconContainers, onPageSelected)
+                }
+            }
+        } else if (searchResults.isNotEmpty()) {
+            items(searchResults.size, key = { "${searchResults[it].page.id}:${searchResults[it].item?.id}" }) { index ->
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    SearchResultRow(searchResults[index], query, index == 0, index == searchResults.lastIndex, onSearchResultSelected)
                 }
             }
         } else {
@@ -636,14 +641,23 @@ private fun SettingsPageList(
 ) {
     var dialogItem by remember { mutableStateOf<SettingsItemRegistration?>(null) }
     val groups = page.groups.filter { it.items.isNotEmpty() }
-    val highlightedGroupIndex = groups.indexOfFirst { group -> group.items.any { it.id == highlightedItemId } }
+    val highlightedGroupIndex =
+        groups.indexOfFirst { group -> group.items.any { it.id == highlightedItemId } }.let { index ->
+            if (index <
+                0
+            ) {
+                -1
+            } else {
+                groups.take(index).sumOf { it.items.size + 1 } + 1 + groups[index].items.indexOfFirst { it.id == highlightedItemId }
+            }
+        }
     LaunchedEffect(page.id, highlightedItemId, highlightedGroupIndex) {
         if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex)
     }
     val hasPreview = page.id == SettingsPageId.LYRICS
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (hasPreview) contentPadding.calculateTopPadding() else 0.dp)) {
         val previewHeight = minOf(300.dp, maxHeight * 0.4f)
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (hasPreview) 16.dp else 0.dp)) {
             if (hasPreview) {
                 LyricsSettingsPreview(Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 16.dp))
             }
@@ -653,52 +667,63 @@ private fun SettingsPageList(
                 contentPadding =
                     if (hasPreview) {
                         PaddingValues(
-                            top = 16.dp,
                             bottom = contentPadding.calculateBottomPadding(),
                         )
                     } else {
                         contentPadding
                     },
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 groups.forEach { group ->
-                    item(group.id) {
-                        SettingsItemGroup(
-                            group = group,
-                            highlightedItemId = highlightedItemId,
-                            onSettingValueChanged = onSettingValueChanged,
-                            onItemClick = { item ->
-                                when (item.control) {
-                                    SettingsControl.SWITCH -> {
-                                        item.onCheckedChange?.invoke(item.checked != true)
-                                        onSettingValueChanged()
-                                    }
-
-                                    SettingsControl.SLIDER, SettingsControl.TEXT -> {
-                                        dialogItem = item
-                                    }
-
-                                    SettingsControl.CHOICE -> {
-                                    }
-
-                                    SettingsControl.NAVIGATION -> {
-                                        item.destination?.let(onNavigate)
-                                    }
-
-                                    SettingsControl.ACTION -> {
-                                        if (item.confirmationMessage == null) {
-                                            item.onClick?.invoke()
+                    item("heading_${group.id}", contentType = "heading") {
+                        SettingsItemGroup(group.copy(items = emptyList()), highlightedItemId, onSettingValueChanged, {})
+                    }
+                    items(
+                        group.items.size,
+                        key = { "${group.id}:${group.items[it].id}" },
+                        contentType = { group.items[it].control },
+                    ) { index ->
+                        val item = group.items[index]
+                        Box(Modifier.padding(horizontal = 16.dp)) {
+                            SettingsItemRow(
+                                item = if (group.enabled) item else item.copy(enabled = false),
+                                first = index == 0,
+                                last = index == group.items.lastIndex,
+                                highlighted = item.id == highlightedItemId,
+                                onSettingValueChanged = onSettingValueChanged,
+                                onClick = {
+                                    when (item.control) {
+                                        SettingsControl.SWITCH -> {
+                                            item.onCheckedChange?.invoke(item.checked != true)
                                             onSettingValueChanged()
-                                        } else {
+                                        }
+
+                                        SettingsControl.SLIDER, SettingsControl.TEXT -> {
                                             dialogItem = item
                                         }
-                                    }
 
-                                    SettingsControl.CUSTOM -> {
+                                        SettingsControl.CHOICE -> {
+                                        }
+
+                                        SettingsControl.NAVIGATION -> {
+                                            item.destination?.let(onNavigate)
+                                        }
+
+                                        SettingsControl.ACTION -> {
+                                            if (item.confirmationMessage == null) {
+                                                item.onClick?.invoke()
+                                                onSettingValueChanged()
+                                            } else {
+                                                dialogItem = item
+                                            }
+                                        }
+
+                                        SettingsControl.CUSTOM -> {
+                                        }
                                     }
-                                }
-                            },
-                        )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -959,7 +984,7 @@ private fun SettingsItemRow(
                                 enabled = interactive,
                                 role = Role.Switch,
                                 interactionSource = interactionSource,
-                                indication = LocalIndication.current,
+                                indication = ripple(),
                                 onValueChange = {
                                     item.onCheckedChange?.invoke(it)
                                     onSettingValueChanged()
@@ -969,7 +994,7 @@ private fun SettingsItemRow(
                             Modifier.clickable(
                                 enabled = interactive,
                                 interactionSource = interactionSource,
-                                indication = LocalIndication.current,
+                                indication = ripple(),
                                 onClick =
                                     if (item.control == SettingsControl.CHOICE) {
                                         { choiceMenuExpanded = true }

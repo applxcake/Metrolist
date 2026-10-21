@@ -1,11 +1,17 @@
 package com.metrolist.desktop.storage
 
+import com.metrolist.shared.api.lyrics.LyricsFetcher
+import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.db.searchOfflineMedia
 import com.metrolist.shared.db.upsertHistorySong
+import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.russhwolf.settings.PropertiesSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.Job
@@ -13,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
+import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -22,6 +29,38 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class DownloadStorageTest {
+    @Test
+    fun downloadLyricsUseMillisecondsAndPreserveUnknownDuration() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+            val durations = mutableListOf<Long?>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        durations += duration
+                        return null
+                    }
+                }
+            val client = HttpClient(CIO)
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                val song = SongItem("download", "Song", null, emptyList(), null, duration = 123)
+                repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB))
+                repository.prefetchDownloadLyrics(song.copy(duration = null), listOf(LyricsProvider.LRCLIB))
+                assertEquals(listOf(123_000L, null), durations)
+            } finally {
+                client.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun offlineAvailabilityKeepsBothSourcesAndDropsDeletedFiles() =
         runBlocking {

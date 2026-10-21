@@ -38,7 +38,7 @@ fun AlbumMenu(
     val addToPlaylist = LocalPlaylistAdder.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val download = rememberMediaDownloadAction(album, onDownload)
+    val download = rememberMediaDownloadAction(album, onDownload, loadSongs)
     val pin = rememberSpeedDialToggle(album)
     val model =
         albumMediaMenuModel(

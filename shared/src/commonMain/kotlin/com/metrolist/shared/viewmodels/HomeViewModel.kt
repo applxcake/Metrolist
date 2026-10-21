@@ -1,11 +1,11 @@
 package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.LastFmObsession
-import com.metrolist.shared.api.lastfm.LastFmTopArtist
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Song
@@ -30,13 +30,13 @@ import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.filterPodcastChips
 import com.metrolist.shared.model.isLibrarySection
-import com.metrolist.shared.model.isLikedMusicPlaylist
 import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isPodcastChip
 import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.withoutRegionalCharts
+import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -51,13 +51,15 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -74,6 +76,8 @@ private const val MAX_LASTFM_AVATAR_CACHE_CHARS = 256 * 1024
 private const val MAX_LASTFM_AVATAR_ENTRIES = 256
 private const val MAX_LASTFM_AVATAR_KEY_CHARS = 256
 private const val MAX_LASTFM_AVATAR_URL_CHARS = 2048
+private const val HOME_CHIP_FRESHNESS_MS = 120_000L
+private const val HOME_CHIP_CACHE_SIZE = 6
 private const val HOME_LOG_TAG = "HomeViewModel"
 
 private const val HOME_SNAPSHOT_SECTIONS = 8
@@ -213,9 +217,12 @@ class HomeViewModel(
     @Volatile private var cachedSelectedChipContent: HomeUiState? = null
 
     // Last loaded page per genre/mood chip, so reopening one shows instantly while it refreshes silently.
-    @Volatile private var chipContentCache: Map<String, HomeUiState> = emptyMap()
-    private var cachedLastFmMatches: List<LastFmArtistMatch>? = null
-    private var cachedLastFmObsession: LastFmObsession? = null
+    @Volatile private var chipContentCache: Map<HomeChipKey, HomeUiState> = emptyMap()
+    private var lastFmJob: Job? = null
+    private var lastFmUser: String? = null
+    private var lastFmUpdatedAt = 0L
+    private var lastFmGeneration = 0L
+    private var chipUpdatedAt: Map<HomeChipKey, Long> = emptyMap()
 
     @Volatile private var lastKnownLocaleSignature: String =
         GlobalYouTube.innerTube.locale.let { "${it.hl}:${it.gl}" }
@@ -341,23 +348,72 @@ class HomeViewModel(
                 }
             }
 
-            scope.launch {
-                initialSpeedDialPins.await()
-                database.refreshSpeedDialArtwork { id ->
-                    GlobalYouTubeRepository.instance
-                        .getPlaylistPageData(id)
-                        .sections["header"]
-                        ?.filterIsInstance<PlaylistItem>()
-                        ?.firstOrNull()
+            scope.launch(Dispatchers.Default) {
+                val attemptedArtwork = mutableSetOf<String>()
+                val artworkRefreshTimes =
+                    runCatching { Json.decodeFromString<Map<String, Long>>(Settings.shared.speedDialArtworkRefreshTimes) }
+                        .getOrDefault(emptyMap())
+                        .toMutableMap()
+                combine(
+                    database.dao().allPlaylists(),
+                    snapshotFlow { Settings.shared.lastLibraryRefreshAccount },
+                ) { _, _ -> Unit }.collect {
+                    val playlists = fetchUserPlaylists()
+
+                    fun HomeUiState.withLibrarySnapshot(): HomeUiState {
+                        val ids = playlists.mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
+                        return copy(
+                            userPlaylists = playlists,
+                            speedDialItems =
+                                speedDialItems.filterNot {
+                                    it is PlaylistItem && it.id !in speedDialPinnedIds && canonicalHomeItemId(it) in ids
+                                },
+                        )
+                    }
+                    val ids = playlists.mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
+                    speedDialRecommendationItems =
+                        speedDialRecommendationItems.filterNot { it is PlaylistItem && canonicalHomeItemId(it) in ids }
+                    _uiState.update { it.withLibrarySnapshot() }
+                    cachedAllContent = cachedAllContent?.withLibrarySnapshot()
+                    cachedSelectedChipContent = cachedSelectedChipContent?.withLibrarySnapshot()
+                    chipContentCache = chipContentCache.mapValues { it.value.withLibrarySnapshot() }
+                    val known =
+                        playlists
+                            .mapNotNull { playlist ->
+                                playlist.thumbnailUrl?.let { playlist.id.removePrefix("VL") to it }
+                            }.toMap()
+                    initialSpeedDialPins.await()
+                    database.refreshSpeedDialArtwork(known, artworkRefreshTimes) { id ->
+                        if (attemptedArtwork.add(id)) {
+                            GlobalYouTubeRepository.instance
+                                .getPlaylistPages(id)
+                                .first()
+                                .sections["header"]
+                                ?.filterIsInstance<PlaylistItem>()
+                                ?.firstOrNull()
+                        } else {
+                            null
+                        }
+                    }
+                    Settings.shared.speedDialArtworkRefreshTimes = Json.encodeToString(artworkRefreshTimes)
                 }
             }
 
             scope.launch {
-                BlockedContent.version.drop(1).collect {
+                var filtersNeedRefresh = false
+                var previousBlocks = homeFilterIdentity()
+                BlockedContent.version.drop(1).collectLatest {
+                    val blocks = homeFilterIdentity()
+                    filtersNeedRefresh = filtersNeedRefresh || blocks.requiresRefreshAfter(previousBlocks)
+                    previousBlocks = blocks
                     val currentState = _uiState.value
                     val selectedChip = currentState.selectedChip
                     val visibleSelectedChip = selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
                     if (selectedChip != visibleSelectedChip) {
+                        contentLoadGeneration++
+                        cancelPagination()
+                        loadJob?.cancel()
+                        filtersNeedRefresh = filtersNeedRefresh || cachedAllContent == null
                         cachedSelectedChipContent = null
                         chipContentCache = emptyMap()
                         _uiState.value =
@@ -372,6 +428,11 @@ class HomeViewModel(
                                 cachedSelectedChipContent = cachedSelectedChipContent,
                             )
                     }
+                    if (!filtersNeedRefresh) return@collectLatest
+                    chipContentCache = emptyMap()
+                    chipUpdatedAt = emptyMap()
+                    delay(150)
+                    filtersNeedRefresh = false
                     loadHomeData(
                         params = visibleSelectedChip?.params,
                         browseId = visibleSelectedChip?.browseId ?: "FEmusic_home",
@@ -381,10 +442,18 @@ class HomeViewModel(
             }
 
             scope.launch {
+                var previousSession: HomeSessionIdentity? = null
                 GlobalYouTube.innerTube.sessionFlow
                     .map(InnerTube.SessionSnapshot::homeSessionIdentity)
                     .distinctUntilChanged()
-                    .collect {
+                    .collect { session ->
+                        if (previousSession != null) {
+                            chipContentCache = emptyMap()
+                            chipUpdatedAt = emptyMap()
+                            cachedAllContent = null
+                            cachedSelectedChipContent = null
+                        }
+                        previousSession = session
                         val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
                         loadHomeData(
                             params = selectedChip?.params,
@@ -435,6 +504,7 @@ class HomeViewModel(
         isRefresh: Boolean = false,
         onComplete: () -> Unit = {},
     ) {
+        refreshLastFm()
         val generation = ++contentLoadGeneration
         cancelPagination()
         loadJob?.cancel()
@@ -455,57 +525,6 @@ class HomeViewModel(
                 }
 
                 supervisorScope {
-                    // Last.fm config and deferred (declared before try so finally can access them)
-                    val lastFmEnabled = Settings.shared.lastFmShowOnHome
-                    val lastFmUser = Settings.shared.lastFmUsername
-                    val lastFmConfigured = lastFmEnabled && lastFmUser.isNotBlank() && LastFM.apiKeyConfigured()
-                    val lastFmDeferred: Deferred<Pair<List<LastFmArtistMatch>, LastFmObsession?>> =
-                        async {
-                            if (!lastFmConfigured) {
-                                Pair(emptyList(), null)
-                            } else if (!isRefresh && cachedLastFmMatches != null) {
-                                Pair(cachedLastFmMatches!!, cachedLastFmObsession)
-                            } else {
-                                val topArtists =
-                                    LastFM
-                                        .getTopArtists(httpClient, lastFmUser, "7day", 10)
-                                        .getOrDefault(emptyList())
-                                // Resolve YTM thumbnails in parallel for all artists
-                                val thumbnailResults =
-                                    topArtists.map { artist ->
-                                        async {
-                                            cachedLastFmAvatars[artist.name]
-                                                ?: runCatching {
-                                                    GlobalYouTubeRepository.instance
-                                                        .searchFiltered(artist.name, SearchFilter.ARTIST, recordSearchHistory = false)
-                                                        .items
-                                                        .firstOrNull()
-                                                        ?.let { (it as? ArtistItem)?.thumbnail }
-                                                }.getOrNull()
-                                        }
-                                    }
-                                val matched =
-                                    topArtists.mapIndexed { index, artist ->
-                                        val thumbnail = thumbnailResults[index].await()
-                                        if (thumbnail != null) {
-                                            cachedLastFmAvatars[artist.name] = thumbnail
-                                            Settings.shared.lastFmArtistAvatarsJson =
-                                                Json.encodeToString(cachedLastFmAvatars)
-                                        }
-                                        LastFmArtistMatch(
-                                            name = artist.name,
-                                            playcount = artist.playcount,
-                                            lastFmImageUrl = thumbnail,
-                                        )
-                                    }
-                                val obsession =
-                                    LastFM.getObsession(httpClient, lastFmUser)
-                                cachedLastFmMatches = matched
-                                cachedLastFmObsession = obsession
-                                Pair(matched, obsession)
-                            }
-                        }
-
                     try {
                         val isFiltered = isFilteredHome(params, browseId)
                         // Fetch home page data and playlists in parallel
@@ -534,15 +553,6 @@ class HomeViewModel(
                                     }
                                 }
                             }
-                        val userPlaylistsDeferred =
-                            async {
-                                if (isFiltered && _uiState.value.userPlaylists.isNotEmpty()) {
-                                    _uiState.value.userPlaylists
-                                } else {
-                                    fetchUserPlaylists()
-                                }
-                            }
-
                         // Fetch local data for personalized sections
                         val quickPicksDeferred = async { if (isFiltered) emptyList() else database.dao().quickPicks().first() }
                         val forgottenFavoritesDeferred =
@@ -571,7 +581,7 @@ class HomeViewModel(
                                             .flatMap { it.items.filterIsInstance<PlaylistItem>() }
                                     }
                             ).distinctBy { it.id }
-                        val userPlaylists = userPlaylistsDeferred.await()
+                        val userPlaylists = fetchUserPlaylists()
                         val localQuickPicks = quickPicksDeferred.await().map { it.toSongItem() }
                         val localForgottenFavorites = forgottenFavoritesDeferred.await().map { it.toSongItem() }
                         val localKeepListening = keepListeningDeferred.await().map { it.toSongItem() }
@@ -650,9 +660,6 @@ class HomeViewModel(
                         if (generation != contentLoadGeneration) return@supervisorScope
                         if (!isFiltered) speedDialRecommendationItems = speedDialRecommendations
 
-                        if (!isFiltered) lastFmDeferred.await()
-                        if (generation != contentLoadGeneration) return@supervisorScope
-
                         val loadedState =
                             _uiState.value.copy(
                                 contentLocaleSignature = currentContentLocaleSignature(),
@@ -701,7 +708,7 @@ class HomeViewModel(
                         if (isFiltered) {
                             cachedSelectedChipContent = loadedState
                             loadedState.selectedChip?.let { chip ->
-                                chipContentCache = chipContentCache + (chipCacheKey(chip) to loadedState)
+                                cacheChipContent(chip, loadedState)
                             }
                         } else {
                             // Cache the unfiltered "All" state so local filter changes are reversible offline.
@@ -732,37 +739,6 @@ class HomeViewModel(
                                 )
                             }
                         }
-                        // Always apply last.fm state, even when main YTM fetch fails
-                        if (lastFmConfigured) {
-                            val (lfmMatches, lfmObsession) =
-                                try {
-                                    lastFmDeferred.await()
-                                } catch (_: Exception) {
-                                    Pair(cachedLastFmMatches ?: emptyList(), cachedLastFmObsession)
-                                }
-                            _uiState.update {
-                                it.copy(
-                                    lastFmArtistMatches = lfmMatches,
-                                    lastFmObsession = lfmObsession,
-                                    lastFmEnabled = true,
-                                )
-                            }
-                            cachedAllContent =
-                                cachedAllContent?.copy(
-                                    lastFmArtistMatches = lfmMatches,
-                                    lastFmObsession = lfmObsession,
-                                    lastFmEnabled = true,
-                                )
-                            cachedSelectedChipContent =
-                                cachedSelectedChipContent?.copy(
-                                    lastFmArtistMatches = lfmMatches,
-                                    lastFmObsession = lfmObsession,
-                                    lastFmEnabled = true,
-                                )
-                            saveLastHomePage(
-                                homeContentForCurrentSelection(_uiState.value, cachedAllContent, cachedSelectedChipContent),
-                            )
-                        }
                         scope.launch { onComplete() }
                     }
                 }
@@ -790,6 +766,10 @@ class HomeViewModel(
                             (cachedSelectedChipContent?.takeIf { it.selectedChip == currentState.selectedChip } ?: currentState)
                                 .withMergedSections(hydratedNewSections, nextContinuation)
                         cachedSelectedChipContent = merged
+                        merged.selectedChip?.let { chip ->
+                            chipContentCache =
+                                boundedHomeChipCache(chipContentCache, chipCacheKey(chip), merged)
+                        }
                         _uiState.value = merged.withoutBlockedContent()
                     } else {
                         val merged = (cachedAllContent ?: _uiState.value).withMergedSections(hydratedNewSections, nextContinuation)
@@ -961,18 +941,6 @@ class HomeViewModel(
     private suspend fun fetchUserPlaylists(): List<UserPlaylist> {
         val playlists = mutableListOf<UserPlaylist>()
         val likedSongsCount = database.dao().likedSongsCount().first()
-        val canManageRemote = runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)
-        val ytPlaylists =
-            if (canManageRemote) {
-                try {
-                    GlobalYouTubeRepository.instance.getUserPlaylists()
-                } catch (_: Exception) {
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
-
         val localPlaylists =
             try {
                 database.dao().allPlaylists().first()
@@ -980,37 +948,29 @@ class HomeViewModel(
                 emptyList()
             }
 
-        val ytLikedMusic = if (canManageRemote) ytPlaylists.firstOrNull { it.isLikedMusicPlaylist() } else null
         playlists.add(
-            ytLikedMusic?.toUserPlaylist(isAutoPlaylist = true)?.withLikedThumbnailFallback()
-                ?: UserPlaylist(
-                    id = "liked",
-                    name = likedSongsName,
-                    thumbnailUrl = AUTO_PLAYLIST_ICON_LIKED,
-                    songCount = likedSongsCount,
-                    isAutoPlaylist = true,
-                ),
+            UserPlaylist(
+                id = "liked",
+                name = likedSongsName,
+                thumbnailUrl = AUTO_PLAYLIST_ICON_LIKED,
+                songCount = likedSongsCount,
+                isAutoPlaylist = true,
+            ),
         )
-
-        // Keep YouTube Music's complete server order ahead of local-only playlists.
-        ytPlaylists.forEach { ytPlaylist ->
-            if (playlists.none { it.id.canonicalPlaylistId() == ytPlaylist.id.canonicalPlaylistId() } &&
-                !ytPlaylist.isLikedMusicPlaylist()
-            ) {
-                playlists.add(ytPlaylist.toUserPlaylist(isAutoPlaylist = false))
-            }
-        }
-
+        val ids = mutableSetOf("liked")
+        val currentAccount = libraryAccountKey(Settings.shared.dataSyncId, Settings.shared.accountEmail, Settings.shared.innerTubeAuthUser)
+        val snapshotMatchesAccount = Settings.shared.lastLibraryRefreshAccount == currentAccount
         localPlaylists
+            .filter { it.isLocal || (snapshotMatchesAccount && it.bookmarkedAt != null) }
             .filter {
                 it.id != "LM" &&
                     it.browseId?.canonicalPlaylistId() != "LM"
             }.forEach { playlist ->
                 val remoteId = playlist.browseId ?: playlist.id
-                if (playlists.none { it.id.canonicalPlaylistId() == remoteId.canonicalPlaylistId() }) {
+                if (ids.add(remoteId.canonicalPlaylistId())) {
                     playlists.add(
                         UserPlaylist(
-                            id = playlist.id,
+                            id = remoteId,
                             name = playlist.name,
                             thumbnailUrl = playlist.thumbnailUrl,
                             songCount = playlist.remoteSongCount,
@@ -1025,25 +985,6 @@ class HomeViewModel(
     }
 
     private fun String.canonicalPlaylistId(): String = removePrefix("VL")
-
-    private fun PlaylistItem.toUserPlaylist(isAutoPlaylist: Boolean): UserPlaylist =
-        UserPlaylist(
-            id = id,
-            name = title,
-            thumbnailUrl = thumbnail,
-            songCount = songCount.toSongCount(),
-            author = author,
-            isAutoPlaylist = isAutoPlaylist,
-        )
-
-    private fun UserPlaylist.withLikedThumbnailFallback(): UserPlaylist =
-        if (thumbnailUrl.isNullOrBlank()) {
-            copy(thumbnailUrl = AUTO_PLAYLIST_ICON_LIKED)
-        } else {
-            this
-        }
-
-    private fun String?.toSongCount(): Int? = this?.toIntOrNull()
 
     fun refresh(onComplete: () -> Unit) {
         chipContentCache = emptyMap()
@@ -1131,7 +1072,11 @@ class HomeViewModel(
             cacheAllContentState()
         }
 
-        val cachedChipContent = chipContentCache[chipCacheKey(chip)]
+        contentLoadGeneration++
+        cancelPagination()
+        loadJob?.cancel()
+        val chipKey = chipCacheKey(chip)
+        val cachedChipContent = chipContentCache[chipKey]
         if (cachedChipContent != null) {
             cachedSelectedChipContent = cachedChipContent
             _uiState.value =
@@ -1145,6 +1090,8 @@ class HomeViewModel(
                         isLoadingMore = false,
                         error = null,
                     ).withoutBlockedContent()
+            chipContentCache = (chipContentCache - chipKey) + (chipKey to cachedChipContent)
+            if (isFreshHomeChip(chipUpdatedAt[chipKey], getCurrentTimeMillis())) return
         } else {
             cachedSelectedChipContent = null
             _uiState.update { it.copy(selectedChip = chip, isContentLoading = true, error = null) }
@@ -1155,7 +1102,89 @@ class HomeViewModel(
         )
     }
 
-    private fun chipCacheKey(chip: Chip): String = "${chip.browseId.orEmpty()}|${chip.params.orEmpty()}"
+    private fun cacheChipContent(
+        chip: Chip,
+        state: HomeUiState,
+    ) {
+        val key = chipCacheKey(chip)
+        chipContentCache = boundedHomeChipCache(chipContentCache, key, state)
+        chipUpdatedAt = chipUpdatedAt.filterKeys { it in chipContentCache } + (key to getCurrentTimeMillis())
+    }
+
+    private fun refreshLastFm() {
+        val user = Settings.shared.lastFmUsername
+        val enabled = Settings.shared.lastFmShowOnHome && user.isNotBlank() && LastFM.apiKeyConfigured()
+        if (enabled && lastFmUser == user && (lastFmJob?.isActive == true || getCurrentTimeMillis() - lastFmUpdatedAt < 300_000L)) return
+        lastFmJob?.cancel()
+        val generation = ++lastFmGeneration
+        if (lastFmUser != user || !enabled) {
+            fun HomeUiState.withoutLastFm() = copy(lastFmArtistMatches = emptyList(), lastFmObsession = null, lastFmEnabled = enabled)
+            _uiState.update { it.withoutLastFm() }
+            cachedAllContent = cachedAllContent?.withoutLastFm()
+            cachedSelectedChipContent = cachedSelectedChipContent?.withoutLastFm()
+            chipContentCache = chipContentCache.mapValues { it.value.withoutLastFm() }
+            lastFmUpdatedAt = 0L
+        }
+        lastFmUser = user
+        if (!enabled) return
+        lastFmJob =
+            scope.launch(Dispatchers.Default) {
+                try {
+                    supervisorScope {
+                        val obsession = async { LastFM.getObsession(httpClient, user) }
+                        val artists = LastFM.getTopArtists(httpClient, user, "7day", 10).getOrDefault(emptyList())
+                        val thumbnails =
+                            artists.map { artist ->
+                                async {
+                                    cachedLastFmAvatars[artist.name] ?: homeRequestResult {
+                                        (
+                                            GlobalYouTubeRepository.instance
+                                                .searchFiltered(
+                                                    artist.name,
+                                                    SearchFilter.ARTIST,
+                                                    recordSearchHistory = false,
+                                                ).items
+                                                .firstOrNull() as? ArtistItem
+                                        )?.thumbnail
+                                    }.getOrNull()
+                                }
+                            }
+                        val matches =
+                            artists.mapIndexed { index, artist ->
+                                LastFmArtistMatch(artist.name, artist.playcount, thumbnails[index].await())
+                            }
+                        val currentObsession = obsession.await()
+                        if (generation != lastFmGeneration || Settings.shared.lastFmUsername != user ||
+                            !Settings.shared.lastFmShowOnHome
+                        ) {
+                            return@supervisorScope
+                        }
+                        matches.forEach { match -> match.lastFmImageUrl?.let { cachedLastFmAvatars[match.name] = it } }
+                        Settings.shared.lastFmArtistAvatarsJson = Json.encodeToString(cachedLastFmAvatars)
+                        lastFmUpdatedAt = getCurrentTimeMillis()
+
+                        fun HomeUiState.withLastFm() =
+                            copy(lastFmArtistMatches = matches, lastFmObsession = currentObsession, lastFmEnabled = true)
+                        _uiState.update { it.withLastFm() }
+                        cachedAllContent = cachedAllContent?.withLastFm()
+                        cachedSelectedChipContent = cachedSelectedChipContent?.withLastFm()
+                        chipContentCache = chipContentCache.mapValues { it.value.withLastFm() }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Logger.d(HOME_LOG_TAG, "Last.fm refresh failed: ${error.message}")
+                }
+            }
+    }
+
+    private fun chipCacheKey(chip: Chip): HomeChipKey =
+        HomeChipKey(
+            currentContentLocaleSignature(),
+            GlobalYouTube.innerTube.sessionSnapshot().homeSessionIdentity(),
+            chip.browseId,
+            chip.params,
+        )
 
     fun pinSpeedDialItem(item: YTItem) {
         latestSpeedDialItemMetadata += item.id to item
@@ -1189,6 +1218,7 @@ class HomeViewModel(
         _uiState.update { it.withUpdatedSongMetadata(updated) }
         cachedAllContent = cachedAllContent?.withUpdatedSongMetadata(updated)
         cachedSelectedChipContent = cachedSelectedChipContent?.withUpdatedSongMetadata(updated)
+        chipContentCache = chipContentCache.mapValues { it.value.withUpdatedSongMetadata(updated) }
         saveLastHomePage(homeContentForCurrentSelection(_uiState.value, cachedAllContent, cachedSelectedChipContent))
     }
 
@@ -1481,32 +1511,34 @@ internal fun homeContentAfterBlockedContentChange(
 ): HomeViewModel.HomeUiState =
     homeContentForCurrentSelection(currentState, cachedAllContent, cachedSelectedChipContent).withoutBlockedContent()
 
-internal fun HomeViewModel.HomeUiState.withoutBlockedContent(): HomeViewModel.HomeUiState =
-    copy(
-        data = data?.let(BlockedContent::filterSections),
-        discoverySections = BlockedContent.filterSections(discoverySections),
+internal fun HomeViewModel.HomeUiState.withoutBlockedContent(): HomeViewModel.HomeUiState {
+    val snapshot = BlockedContent.snapshot()
+    return copy(
+        data = data?.let { BlockedContent.filterSections(it, snapshot) },
+        discoverySections = BlockedContent.filterSections(discoverySections, snapshot),
         chips = chips.filterPodcastChips(Settings.shared.hidePodcasts),
-        trending = BlockedContent.filterSongs(trending),
-        albumCharts = BlockedContent.filterItems(albumCharts).filterIsInstance<AlbumItem>(),
-        quickPicks = BlockedContent.filterSongs(quickPicks),
-        speedDialItems = BlockedContent.filterItems(speedDialItems),
-        newReleases = BlockedContent.filterItems(newReleases).filterIsInstance<AlbumItem>(),
-        keepListening = BlockedContent.filterSongs(keepListening),
-        forgottenFavorites = BlockedContent.filterSongs(forgottenFavorites),
-        communityPlaylist = BlockedContent.filterItems(communityPlaylist).filterIsInstance<PlaylistItem>(),
-        recapPlaylists = BlockedContent.filterItems(recapPlaylists).filterIsInstance<PlaylistItem>(),
-        podcasts = BlockedContent.filterItems(podcasts).filterIsInstance<PodcastItem>(),
+        trending = BlockedContent.filterSongs(trending, snapshot),
+        albumCharts = BlockedContent.filterItems(albumCharts, snapshot).filterIsInstance<AlbumItem>(),
+        quickPicks = BlockedContent.filterSongs(quickPicks, snapshot),
+        speedDialItems = BlockedContent.filterItems(speedDialItems, snapshot),
+        newReleases = BlockedContent.filterItems(newReleases, snapshot).filterIsInstance<AlbumItem>(),
+        keepListening = BlockedContent.filterSongs(keepListening, snapshot),
+        forgottenFavorites = BlockedContent.filterSongs(forgottenFavorites, snapshot),
+        communityPlaylist = BlockedContent.filterItems(communityPlaylist, snapshot).filterIsInstance<PlaylistItem>(),
+        recapPlaylists = BlockedContent.filterItems(recapPlaylists, snapshot).filterIsInstance<PlaylistItem>(),
+        podcasts = BlockedContent.filterItems(podcasts, snapshot).filterIsInstance<PodcastItem>(),
         similarRecommendations =
             similarRecommendations.mapNotNull { recommendation ->
-                val items = BlockedContent.filterItems(recommendation.items)
-                if (BlockedContent.isBlocked(recommendation.artist) || items.isEmpty()) {
+                val items = BlockedContent.filterItems(recommendation.items, snapshot)
+                if (BlockedContent.isBlocked(recommendation.artist, snapshot) || items.isEmpty()) {
                     null
                 } else {
                     recommendation.copy(items = items)
                 }
             },
-        sections = BlockedContent.filterSections(sections),
+        sections = BlockedContent.filterSections(sections, snapshot),
     )
+}
 
 private fun SongItem.withUpdatedMetadata(updated: SongItem): SongItem =
     if (id != updated.id) {
@@ -1544,6 +1576,7 @@ private fun List<HomeSection>.withUpdatedSongSections(updated: SongItem): List<H
 internal fun HomeViewModel.HomeUiState.withUpdatedSongMetadata(updated: SongItem): HomeViewModel.HomeUiState =
     copy(
         data = data?.withUpdatedSongSections(updated),
+        discoverySections = discoverySections.withUpdatedSongSections(updated),
         trending = trending.map { it.withUpdatedMetadata(updated) },
         quickPicks = quickPicks.map { it.withUpdatedMetadata(updated) },
         speedDialItems = speedDialItems.withUpdatedSongItems(updated),
@@ -1638,3 +1671,51 @@ fun uncategorizedHomeSections(sections: List<HomeSection>): List<HomeSection> =
         val uniqueItems = remainingItems.distinctBy(::canonicalHomeItemId)
         section.copy(items = uniqueItems).takeIf { uniqueItems.isNotEmpty() }
     }
+
+internal data class HomeFilterIdentity(
+    val songs: Set<String>,
+    val artists: Set<String>,
+    val settings: List<Boolean>,
+    val minimumDuration: Long = 0L,
+    val aiArtists: Set<String> = emptySet(),
+) {
+    fun requiresRefreshAfter(previous: HomeFilterIdentity): Boolean =
+        !songs.containsAll(previous.songs) || !artists.containsAll(previous.artists) ||
+            settings.zip(previous.settings).any { (current, old) -> old && !current } ||
+            minimumDuration < previous.minimumDuration || !aiArtists.containsAll(previous.aiArtists)
+}
+
+private fun homeFilterIdentity() =
+    HomeFilterIdentity(
+        songs = BlockedContent.songIds(),
+        artists = BlockedContent.artists().mapTo(mutableSetOf()) { "${it.id}:${it.name}" },
+        settings =
+            Settings.shared.run {
+                listOf(explicitOnly, hideExplicit && !explicitOnly, hideVideoSongs, hideNonMusicalVideos, hidePodcasts)
+            },
+        minimumDuration = Settings.shared.run { if (hideShortSongs) minimumSongDurationSeconds.toLong() else 0L },
+        aiArtists = Settings.shared.run { if (blockAiSlopArtists) AiSlopBlocklist.parse(aiSlopBlocklistCache) else emptySet() },
+    )
+
+internal fun <K, T> boundedHomeChipCache(
+    cache: Map<K, T>,
+    key: K,
+    value: T,
+): Map<K, T> =
+    ((cache - key) + (key to value))
+        .entries
+        .toList()
+        .takeLast(HOME_CHIP_CACHE_SIZE)
+        .associate { it.toPair() }
+
+internal fun isFreshHomeChip(
+    updatedAt: Long?,
+    now: Long,
+): Boolean = updatedAt != null && now - updatedAt in 0 until HOME_CHIP_FRESHNESS_MS
+
+private data class HomeChipKey(
+    val locale: String,
+    val session: HomeSessionIdentity,
+    val browseId: String?,
+    val params: String?,
+)

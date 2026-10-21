@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.settings
 
+import androidx.compose.runtime.SnapshotMutationPolicy
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,11 +18,15 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
+import com.metrolist.shared.constants.AndroidLastStorageAuditKey
+import com.metrolist.shared.constants.AndroidLastTrackedPlaylistSyncKey
+import com.metrolist.shared.constants.AndroidStorageAuditLocationKey
 import com.metrolist.shared.constants.AnimatedArtworkCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverCacheJsonKey
 import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverResolutionKey
 import com.metrolist.shared.constants.AppIconKey
+import com.metrolist.shared.constants.AppLanguageKey
 import com.metrolist.shared.constants.AppleMusicArtistCacheJsonKey
 import com.metrolist.shared.constants.AppleMusicArtistImagesKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
@@ -107,6 +112,7 @@ import com.metrolist.shared.constants.ShowPlayerCastButtonKey
 import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
+import com.metrolist.shared.constants.SpeedDialArtworkRefreshTimesKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
@@ -120,6 +126,8 @@ import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.get
 import com.russhwolf.settings.set
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -141,7 +149,7 @@ class Settings(
     private val settings: KmpSettings,
 ) {
     private val settingTypes = mutableMapOf<String, SettingType>()
-    private val preferenceRefreshers = mutableListOf<() -> Unit>()
+    private val preferenceRefreshers = mutableMapOf<String, () -> Unit>()
 
     init {
         migrateLegacySettings(settings)
@@ -182,7 +190,12 @@ class Settings(
     var spotifySession by preference("")
 
     // --- Localization & Content ---
-    var appLanguage by preference("SYSTEM")
+    private var storedAppLanguage by preference(AppLanguageKey, "SYSTEM")
+    var appLanguage: String
+        get() = canonicalAppLanguageTag(storedAppLanguage)
+        set(value) {
+            storedAppLanguage = canonicalAppLanguageTag(value)
+        }
     var contentLanguage by preference("SYSTEM")
     var contentCountry by preference("SYSTEM")
     var lastResolvedContentCountry by preference("")
@@ -399,6 +412,7 @@ class Settings(
     var showBottomNavHome by preference(ShowBottomNavHomeKey, true)
     var showBottomNavSearch by preference(ShowBottomNavSearchKey, true)
     var showBottomNavLibrary by preference(ShowBottomNavLibraryKey, true)
+    var speedDialArtworkRefreshTimes by blobPreference(SpeedDialArtworkRefreshTimesKey)
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey, false)
 
     // --- Visibility Toggles ---
@@ -419,6 +433,9 @@ class Settings(
     var customDownloadPath by preference("")
     var autoDownloadOnLike by preference(false)
     var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey, "")
+    var androidLastStorageAudit by preference(AndroidLastStorageAuditKey, 0L)
+    var androidStorageAuditLocation by preference(AndroidStorageAuditLocationKey, "")
+    var androidLastTrackedPlaylistSync by preference(AndroidLastTrackedPlaylistSyncKey, 0L)
 
     // --- System & Integrations ---
     var checkForUpdates by preference(true)
@@ -722,8 +739,8 @@ class Settings(
     ) = PropertyDelegateProvider<Settings, Preference<T>> { _, property ->
         val name = key ?: property.name
         settingTypes[name] = type
-        Preference(name, defaultValue, getter(name, defaultValue), getter, setter).also {
-            preferenceRefreshers += it::refresh
+        Preference(name, defaultValue, getter, setter).also {
+            preferenceRefreshers[name] = it::refresh
         }
     }
 
@@ -732,29 +749,47 @@ class Settings(
     private class Preference<T>(
         private val key: String,
         private val defaultValue: T,
-        initialValue: T,
         private val getter: (String, T) -> T,
         private val setter: (String, T) -> Unit,
     ) {
-        private var value by mutableStateOf(initialValue)
+        private val lock = SynchronizedObject()
+
+        // Create the observable holder before first observation; only its stored value is lazy.
+        private var value by mutableStateOf(
+            lazy(LazyThreadSafetyMode.NONE) { getter(key, defaultValue) },
+            object : SnapshotMutationPolicy<Lazy<T>> {
+                override fun equivalent(
+                    a: Lazy<T>,
+                    b: Lazy<T>,
+                ): Boolean = a === b || (a.isInitialized() && b.isInitialized() && a.value == b.value)
+            },
+        )
 
         fun refresh() {
-            value = getter(key, defaultValue)
+            synchronized(lock) {
+                // Unread preferences load the restored value on their first access.
+                if (value.isInitialized()) {
+                    val restored = getter(key, defaultValue)
+                    if (value.value != restored) value = lazyOf(restored)
+                }
+            }
         }
 
         operator fun getValue(
             thisRef: Settings,
             property: KProperty<*>,
-        ): T = value
+        ): T = synchronized(lock) { value.value }
 
         operator fun setValue(
             thisRef: Settings,
             property: KProperty<*>,
             value: T,
         ) {
-            if (this.value == value) return
-            setter(key, value)
-            this.value = value
+            synchronized(lock) {
+                if (this.value.value == value) return
+                setter(key, value)
+                this.value = lazyOf(value)
+            }
         }
     }
 
@@ -837,7 +872,12 @@ class Settings(
         }
         settings.applyBatch(entries.values.toList(), removedKeys)
         (settings as? FlushableSettings)?.flush()
-        preferenceRefreshers.forEach { it() }
+        preferenceRefreshers.values.forEach { it() }
+    }
+
+    internal fun applyStringBatch(values: Map<String, String>) {
+        settings.applyBatch(values.map { (key, value) -> PortableSetting(key, SettingType.STRING, value) }, emptySet())
+        values.keys.forEach { preferenceRefreshers[it]?.invoke() }
     }
 
     fun validatePortableSettings(backup: PortableSettings) {
@@ -996,6 +1036,7 @@ class Settings(
                 setOf(
                     "aiSlopBlocklistCache",
                     "aiSlopBlocklistUpdatedAt",
+                    SpeedDialArtworkRefreshTimesKey,
                     "knownUploadIdsJson",
                     "hasNewUploads",
                     "desktopOnboardingComplete",

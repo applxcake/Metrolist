@@ -5,6 +5,7 @@ import com.metrolist.shared.playback.assumeAudioOutputAvailable
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -25,9 +26,69 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class AudioRendererTest {
+    @Test
+    fun deviceWriteFailureStopsPlaybackAndReportsTheRendererFailure() {
+        val failure = IllegalStateException("Audio device disconnected")
+        val audioLine = TestSourceDataLine(writeFailure = failure).apply { availableBytes = 4_096 }
+        val failed = CountDownLatch(1)
+        var reported: Throwable? = null
+        val player =
+            AudioPlayer(onPlaybackFailed = { _, error ->
+                reported = error
+                failed.countDown()
+            })
+        try {
+            val fixture = assertNotNull(javaClass.getResource("/ffmpeg/opus-251.webm"))
+            assertTrue(player.prepareFile(File(fixture.toURI()).path, startPaused = false))
+            AudioPlayer::class.java
+                .getDeclaredField("renderer")
+                .apply { isAccessible = true }
+                .set(player, AudioRenderer(48_000, 2, audioLine.line))
+            player.play()
+            assertTrue(failed.await(5, TimeUnit.SECONDS), "Device failure must reach the playback handler")
+            assertSame(failure, reported)
+            assertEquals(AudioPlayerFailureSource.RENDERER, player.failureSource)
+            assertFalse(player.isPlaying())
+            assertTrue(audioLine.writtenBytes().isEmpty())
+        } finally {
+            player.close()
+        }
+    }
+
+    @Test
+    fun returningToUnityDrainsTempoThenWritesPcmDirectly() {
+        val line = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, line.line)
+        val filteredInput = ByteArray(48_000 * 2)
+        val directInput = byteArrayOf(1, 2, 3, 4)
+        val expected = ByteArrayOutputStream()
+        try {
+            renderer.setPlaybackSpeed(1.25f)
+            renderer.writePcmData(filteredInput)
+            renderer.setPlaybackSpeed(1f)
+            renderer.writePcmData(directInput)
+            AudioTempoProcessor(48_000, 1, 1.25f, 1f).use {
+                it.process(filteredInput, expected::write)
+                it.setSpeed(1f)
+                it.process(null, expected::write)
+            }
+            expected.write(directInput)
+            assertContentEquals(expected.toByteArray(), line.writtenBytes())
+            renderer.writePcmData(directInput)
+            expected.write(directInput)
+            assertContentEquals(expected.toByteArray(), line.writtenBytes())
+            assertTrue(renderer.drain { true })
+            assertContentEquals(expected.toByteArray(), line.writtenBytes())
+        } finally {
+            renderer.close()
+        }
+    }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -335,6 +396,7 @@ class AudioRendererTest {
 
 private class TestSourceDataLine(
     private val masterGain: FloatControl? = null,
+    private val writeFailure: RuntimeException? = null,
 ) {
     val availabilityChecks = AtomicInteger()
     val availabilityChecked = CountDownLatch(1)
@@ -413,6 +475,7 @@ private class TestSourceDataLine(
                 }
 
                 "write" -> {
+                    writeFailure?.let { throw it }
                     val data = arguments!![0] as ByteArray
                     val offset = arguments[1] as Int
                     val length = arguments[2] as Int

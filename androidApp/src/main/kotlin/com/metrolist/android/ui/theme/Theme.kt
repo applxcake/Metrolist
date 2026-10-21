@@ -68,12 +68,18 @@ fun MetrolistTheme(
             }
             // Keep the current palette during artwork changes, but never mix light and dark roles.
             key(darkTheme) {
+                val initial = remember { (themeColor to paletteStyle) to generateScheme() }
                 val scheme by produceState(
-                    initialValue = remember { generateScheme() },
+                    initialValue = initial.second,
                     key1 = themeColor,
                     key2 = paletteStyle,
                 ) {
-                    value = withContext(Dispatchers.Default) { generateScheme() }
+                    value =
+                        if (initial.first == (themeColor to paletteStyle)) {
+                            initial.second
+                        } else {
+                            withContext(Dispatchers.Default) { generateScheme() }
+                        }
                 }
                 scheme
             }

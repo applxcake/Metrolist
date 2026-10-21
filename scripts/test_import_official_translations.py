@@ -14,10 +14,14 @@ from import_official_translations import (
     render_locale,
     resource_map,
     SOURCE_TRANSLATION_CORRECTIONS,
+    target_values_directory,
 )
 
 
 def main() -> None:
+    assert target_values_directory("values-hin") == "values-b+hi+Latn"
+    assert "values-b+hi+Latn" in KMP_TRANSLATIONS["translations"]
+    assert "values-hin" not in KMP_TRANSLATIONS["translations"]
     assert normalize_android_escapes(r"You're \"quoted\" \\still") == 'You\'re "quoted" \\still'
     assert normalize_android_escapes("Progress: %1$d%%") == "Progress: %1$d%"
     assert encode_android_compose_escapes("Jump to 10%") == r"Jump to 10\u0025"

@@ -24,10 +24,13 @@ import com.metrolist.shared.db.entities.SongAlbumMap
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylist
 import com.metrolist.shared.settings.AutomotivePlaylistSource
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.setAutomotivePinnedPlaylists
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -44,6 +47,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path.Companion.toOkioPath
 import org.junit.After
@@ -366,6 +370,36 @@ class AutomotiveBrowseTest {
         }
 
     @Test
+    fun offlineLikedSelectionKeepsSongsBeyondTheBrowsePageAndSkipsOnlyMissingAudio() =
+        runBlocking {
+            val liked =
+                listOf("first", "missing", "second", "third", "fourth", "fifth").map {
+                    SongItem(it, it, null, emptyList(), null)
+                }
+            Settings.shared.likedSongsJson = Json.encodeToString(liked)
+            SongLikeState.refreshFromSettings()
+            try {
+                val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { false })
+                val firstPage = library.children(AutomotiveMediaIds.LIKED, 0, 2)
+                val secondPage = library.children(AutomotiveMediaIds.LIKED, 1, 2)
+                library.children(AutomotiveMediaIds.DOWNLOADS, 0, 2)
+
+                for ((item, expectedIndex) in listOf(firstPage.first() to 0, secondPage.first() to 1)) {
+                    val context = library.resolveSongQueue(item)!!
+                    val playable =
+                        offlineAutomotiveQueue(AutomotiveSongResolution(context.songs, context.startIndex), false) {
+                            it != "missing"
+                        }!!
+                    assertEquals(listOf("first", "second", "third", "fourth", "fifth"), playable.songs.map { it.id })
+                    assertEquals(expectedIndex, playable.startIndex)
+                }
+            } finally {
+                Settings.shared.likedSongsJson = "[]"
+                SongLikeState.refreshFromSettings()
+            }
+        }
+
+    @Test
     fun browseArtworkRefreshesWhenASizeVariantBecomesCached() =
         runBlocking {
             val directory = Files.createTempDirectory("automotive-artwork").toFile()
@@ -541,15 +575,151 @@ class AutomotiveBrowseTest {
             )
         }
 
+    @Test
+    fun voicePlaylistReturnsFirstPageAndPreservesOccurrences() =
+        runBlocking {
+            client.close()
+            var requests = 0
+            client =
+                HttpClient(
+                    MockEngine { request ->
+                        requests++
+                        val continued = (request.body as TextContent).text.contains("continuation")
+                        respond(
+                            if (continued) {
+                                playlistResponse(listOf("last"), continuationPage = true)
+                            } else {
+                                playlistResponse(listOf("same", "same"), continuation = "next")
+                            },
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client))
+            val result = library().resolveVoiceSearch(VoiceSearchRequest("Remote", VoiceSearchFocus.PLAYLIST))
+            assertEquals(1, requests)
+            assertEquals(listOf("same", "same"), result.songs.map { it.id })
+            assertTrue(result.playlistPage!!.hasMore)
+            val completed = repository.continuePlaylistPage(result.playlistPage!!, applyContentFilters = false)
+            assertEquals(listOf("same", "same", "last"), completed.songs.map { it.id })
+        }
+
+    @Test
+    fun remotePagesKeepAbsoluteOccurrenceIndicesAndRefreshEarlierQueueContexts() =
+        runBlocking {
+            client.close()
+            client =
+                HttpClient(
+                    MockEngine { request ->
+                        val continued = (request.body as TextContent).text.contains("continuation")
+                        respond(
+                            if (continued) {
+                                playlistResponse(listOf("same", "last"), continuationPage = true)
+                            } else {
+                                playlistResponse(listOf("first", "same"), continuation = "next")
+                            },
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client))
+            val library = library()
+            val parent = AutomotiveMediaIds.youtubePlaylist("PLremote")
+            val first = library.children(parent, 0, 2)
+            assertTrue(library.resolveSongQueue(first[1])!!.playlistPage!!.hasMore)
+            val second = library.children(parent, 1, 2)
+            assertEquals(listOf("same", "last"), second.map { AutomotiveMediaIds.songId(it.mediaId) })
+            val queue = library.resolveSongQueue(second[0])!!
+            assertEquals(2, queue.startIndex)
+            assertEquals(listOf("first", "same", "same", "last"), queue.songs.map { it.id })
+            assertEquals(1, library.resolveSongQueue(first[1])!!.startIndex)
+            assertEquals(queue.songs, library.resolveSongQueue(first[1])!!.songs)
+            assertFalse(queue.playlistPage!!.hasMore)
+        }
+
+    @Test
+    fun downloadStatusUsesTargetSongAndRequiresCompleteCollectionMembership() =
+        runBlocking {
+            val dao = database.dao()
+            assertTrue(dao.isSongDownloaded(KIND_DOWNLOAD).first())
+            assertFalse(dao.isSongDownloaded("song").first())
+            dao.insert(SongEntity(KIND_DOWNLOAD, KIND_DOWNLOAD))
+            dao.insert(PlaylistEntity("partial", "Partial", browseId = "PLpartial", remoteSongCount = 2))
+            dao.insert(PlaylistSongMap(playlistId = "partial", songId = KIND_DOWNLOAD, position = 0))
+            assertFalse(dao.isPlaylistDownloaded("PLpartial").first())
+            assertEquals(listOf(KIND_DOWNLOAD), dao.playlistDownloadIds("PLpartial"))
+            dao.insert(PlaylistEntity("complete", "Complete", browseId = "VLPLcomplete", remoteSongCount = 1))
+            dao.insert(PlaylistSongMap(playlistId = "complete", songId = KIND_DOWNLOAD, position = 0))
+            assertTrue(dao.isPlaylistDownloaded("PLcomplete").first())
+            assertEquals(listOf(KIND_DOWNLOAD), dao.playlistDownloadIds("PLcomplete"))
+            assertFalse(dao.isAlbumDownloaded("album").first())
+            dao.insert(PlaylistSongMap(playlistId = "local", songId = KIND_DOWNLOAD, position = 1))
+            assertFalse(dao.isPlaylistDownloaded("local").first())
+        }
+
+    @Test
+    fun removingLoadedRemoteOccurrenceDoesNotFetchOrDeleteDifferentCachedOccurrence() =
+        runBlocking {
+            client.close()
+            var edits = 0
+            client =
+                HttpClient(
+                    MockEngine { request ->
+                        check(request.url.encodedPath.endsWith("/browse/edit_playlist"))
+                        edits++
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository =
+                YouTubeRepository(
+                    InnerTube(client).apply {
+                        cookie = "SAPISID=session"
+                        visitorData = "visitor"
+                        dataSyncId = "channel"
+                        authUser = "0"
+                        useLoginForBrowse = true
+                    },
+                )
+            database.dao().insert(PlaylistSongMap(playlistId = "stored", songId = "song", position = 0, setVideoId = "cached"))
+            val song =
+                database
+                    .dao()
+                    .getSongById("song")!!
+                    .toSongItem()
+                    .copy(playlistSetVideoId = "loaded")
+            removeSongsFromStoredPlaylist(database, repository, "stored", listOf(song)).getOrThrow()
+            assertEquals(1, edits)
+            assertEquals(
+                "cached",
+                database
+                    .dao()
+                    .playlistSongs("stored")
+                    .first()
+                    .single()
+                    .map.setVideoId,
+            )
+            assertEquals(null, database.dao().findPlaylistEntity("stored")!!.remoteSongCount)
+            removeSongsFromStoredPlaylist(database, repository, "local", listOf(song)).getOrThrow()
+            assertTrue(
+                database
+                    .dao()
+                    .playlistSongs("local")
+                    .first()
+                    .isEmpty(),
+            )
+            assertEquals(1, edits)
+        }
+
     private fun playlistResponse(
         ids: List<String>,
         continuation: String? = null,
         continuationPage: Boolean = false,
     ): String {
         val items =
-            ids.joinToString(",") { id ->
-                """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$id"}]}}}],"playlistItemData":{"videoId":"$id"}}}"""
-            }
+            ids
+                .mapIndexed { index, id ->
+                    """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$id"}]}}}],"playlistItemData":{"videoId":"$id","playlistSetVideoId":"$continuationPage-$index"}}}"""
+                }.joinToString(",")
         val next = continuation?.let { """, "continuations":[{"nextContinuationData":{"continuation":"$it"}}]""" }.orEmpty()
         return if (continuationPage) {
             """{"continuationContents":{"musicPlaylistShelfContinuation":{"contents":[$items]$next}}}"""

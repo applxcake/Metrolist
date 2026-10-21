@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.BrowseState
 import com.metrolist.desktop.state.content.HomeState
@@ -146,7 +147,16 @@ fun ArtistScreenHost() {
         headerVideoLayer =
             ArtistState.appleMusicVideoUrl
                 ?.takeIf { Settings.shared.enableAppleMusicArtistVideos }
-                ?.let { url -> { modifier -> AnimatedCover(url, modifier) } },
+                ?.let { url ->
+                    { modifier ->
+                        AnimatedCover(
+                            url,
+                            modifier,
+                            active =
+                                !UiState.videoFullscreenObscuresPlayer && !PlayerState.isExpanded,
+                        )
+                    }
+                },
         overlay = {
             if (displayArtist != null) {
                 ArtistContextMenu(

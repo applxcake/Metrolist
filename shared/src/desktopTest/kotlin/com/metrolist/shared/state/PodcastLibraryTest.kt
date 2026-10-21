@@ -1,0 +1,123 @@
+package com.metrolist.shared.state
+
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.getDesktopDatabaseBuilder
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.PodcastItem
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class PodcastLibraryTest {
+    @Test
+    fun savePublishesMutationTokenWithoutFetchingSavedCollection() =
+        runBlocking {
+            val path = Files.createTempDirectory("podcast-save").resolve("music.db")
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        requests++
+                        check(request.url.encodedPath.endsWith("/browse/edit_playlist")) { request.url.encodedPath }
+                        respond(
+                            if (requests ==
+                                3
+                            ) {
+                                "{}"
+                            } else {
+                                """{"playlistEditResults":[{"playlistEditVideoAddedResultData":{"videoId":"episode","setVideoId":"entry"}}]}"""
+                            },
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client))
+                val episode = EpisodeItem("episode", "Episode", null, podcastId = "show")
+                val saved = PodcastLibrary.setEpisodeSaved(database, episode, true, repository).getOrThrow()
+                assertEquals(1, requests)
+                assertEquals("entry", saved.playlistSetVideoId)
+                assertEquals("show", saved.podcastId)
+                assertNotNull(
+                    database
+                        .dao()
+                        .getSongById(episode.id)
+                        ?.song
+                        ?.inLibrary,
+                )
+                val removed = PodcastLibrary.setEpisodeSaved(database, saved, false, repository).getOrThrow()
+                assertEquals(2, requests)
+                assertNull(removed.playlistSetVideoId)
+                assertNull(
+                    database
+                        .dao()
+                        .getSongById(episode.id)
+                        ?.song
+                        ?.inLibrary,
+                )
+            } finally {
+                client.close()
+                database.close()
+                path.parent.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
+    fun batchedSyncPreservesProgressCustomMetadataAndLibraryDatesAcrossRefreshes() =
+        runBlocking {
+            val path = Files.createTempDirectory("podcast-sync").resolve("music.db")
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val original = SongEntity(id = "episode-0", title = "Old title", playbackPosition = 1234L, customTitle = "My title")
+                database.dao().upsert(original)
+                val author = ArtistTiny("channel", "Channel", "channel.jpg")
+                val episodes =
+                    (0 until 205).map {
+                        EpisodeItem(
+                            "episode-$it",
+                            "Episode $it",
+                            "episode.jpg",
+                            author,
+                            podcastId = "show",
+                            playlistSetVideoId = "entry-$it",
+                        )
+                    }
+                val podcasts = listOf(PodcastItem("show", "Show", "show.jpg", "Channel", channelId = "channel"))
+                PodcastLibrary.synchronize(database, podcasts, episodes)
+                val first = database.dao().getSongsByIds(episodes.map { it.id }).associateBy { it.id }
+                assertEquals(205, first.size)
+                assertEquals(1234L, first.getValue("episode-0").song.playbackPosition)
+                assertEquals("My title", first.getValue("episode-0").song.customTitle)
+                assertEquals(
+                    "Channel",
+                    first
+                        .getValue("episode-204")
+                        .artists
+                        .single()
+                        .name,
+                )
+                val podcast = database.dao().podcast("show").first()
+                PodcastLibrary.synchronize(database, podcasts, episodes)
+                assertEquals(first, database.dao().getSongsByIds(episodes.map { it.id }).associateBy { it.id })
+                assertEquals(podcast, database.dao().podcast("show").first())
+            } finally {
+                database.close()
+                path.parent.toFile().deleteRecursively()
+            }
+        }
+}

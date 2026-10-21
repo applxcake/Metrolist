@@ -75,6 +75,31 @@ class MediaSessionPlayerTest {
     }
 
     @Test
+    fun volumeChangesPreserveSubPercentPrecisionWithoutChangingPlaybackIntent() {
+        val backend = RecordingPlaybackPlayer(listOf(song("volume")))
+        backend.wantsPlayback = true
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            for (requested in listOf(0.651f, 0.655f, 0.659f, 0f, 1f)) {
+                adapter.volume = requested
+                assertEquals(requested, backend.volume.value, 0f)
+                assertEquals(requested, adapter.volume, 0f)
+                assertTrue(backend.wantsPlayback)
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun terminalErrorsNotifyControllersAndClearWhenPlaybackIsRetried() {
         val backend = RecordingPlaybackPlayer(listOf(song("failed")))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
@@ -419,6 +444,7 @@ class MediaSessionPlayerTest {
             }
         }
 
+        assertEquals(0, backend.currentPosition.subscriptionCount.value)
         backend.currentPlaybackInstanceId = 1L
         backend.isPlaying.value = true
         backend.currentPlaybackInstanceId = 2L // Same-song stream recovery.
@@ -445,6 +471,10 @@ class MediaSessionPlayerTest {
         val transitionEvents = events.size
         backend.currentPosition.value = 4L
         assertEquals(transitionEvents, events.size)
+        backend.skipTo(0, 0L)
+        assertEquals(false, events.last().third)
+        backend.currentPlaybackInstanceId = 6L
+        assertEquals(true, events.last().third) // Queue publication can precede the new playback instance.
         scope.cancel()
     }
 
@@ -1710,7 +1740,12 @@ private class RecordingPlaybackPlayer(
     var lastSetQueueStartPlaying: Boolean? = null
     var lastSetQueuePreparePlayback: Boolean? = null
     var latestQueuePlaybackRequestId = 0L
-    var currentPlaybackInstanceId = 0L
+    val playbackInstanceId = MutableStateFlow(0L)
+    var currentPlaybackInstanceId: Long
+        get() = playbackInstanceId.value
+        set(value) {
+            playbackInstanceId.value = value
+        }
 
     val coreCurrentMediaItemIndex: Int get() = coreQueue.currentIndex.value
     val coreCurrentSong: SongItem? get() = coreQueue.currentSong()
@@ -1759,6 +1794,10 @@ private class RecordingPlaybackPlayer(
 
             "getVolume" -> {
                 volume
+            }
+
+            "setVolume" -> {
+                volume.value = args!![0] as Float
             }
 
             "getPlaybackPitch" -> {
@@ -1827,6 +1866,10 @@ private class RecordingPlaybackPlayer(
 
             "getLatestQueuePlaybackRequestId" -> {
                 latestQueuePlaybackRequestId
+            }
+
+            "getPlaybackInstanceId" -> {
+                playbackInstanceId
             }
 
             "getCurrentPlaybackInstanceId" -> {

@@ -52,6 +52,37 @@ class AppStartupTest {
         }
 
     @Test
+    fun asynchronousHydrationKeepsReadersWaitingAfterInfrastructureInitialization() =
+        runTest {
+            val startup = AppStartup()
+            val hydrated = CompletableDeferred<Unit>()
+            var infrastructureReady = false
+            var published = false
+            val initialization =
+                launch {
+                    startup.initialize(restore = {}, start = {
+                        infrastructureReady = true
+                        hydrated.await()
+                        published = true
+                    })
+                }
+            yield()
+            assertTrue(infrastructureReady)
+            assertFalse(startup.isReady)
+            val reader =
+                async {
+                    startup.await()
+                    published
+                }
+            yield()
+            assertFalse(reader.isCompleted)
+            hydrated.complete(Unit)
+            initialization.join()
+            assertTrue(reader.await())
+            assertTrue(startup.isReady)
+        }
+
+    @Test
     fun cancellationKeepsTheStartupGateClosed() =
         runTest {
             val startup = AppStartup()

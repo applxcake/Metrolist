@@ -11,12 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.knownPlayTimeMs
-import com.metrolist.shared.db.entities.toSongItem
-import com.metrolist.shared.db.historyAlbumStats
-import com.metrolist.shared.db.historyArtistStats
-import com.metrolist.shared.db.historySongStats
-import com.metrolist.shared.db.visibleHistoryEvents
+import com.metrolist.shared.db.historyChanges
+import com.metrolist.shared.db.mobileHistoryStatisticsSnapshot
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listening_times
 import com.metrolist.shared.model.SongItem
@@ -25,11 +21,10 @@ import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
-import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import kotlin.time.Clock
 
@@ -47,51 +42,31 @@ internal fun MobileStatisticsScreen(
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
     var refreshKey by remember { mutableIntStateOf(0) }
     val range = remember(period, refreshKey) { period.epochRange() }
-    val events by remember(database) { database.dao().events().visibleHistoryEvents() }.collectAsState(emptyList())
-    val rows =
-        remember(events, range) {
-            events.filter {
-                val timestamp =
-                    it.event.timestamp
-                        .toInstant(TimeZone.UTC)
-                        .toEpochMilliseconds()
-                timestamp > range.first && timestamp <= range.second
-            }
+    val snapshot by remember(database, range) {
+        database.historyChanges().mapLatest {
+            database.mobileHistoryStatisticsSnapshot(range.first + 1, range.second)
         }
-    val topSongs = remember(rows) { historySongStats(rows).take(100) }
-    val topArtists = remember(rows) { historyArtistStats(rows).take(100) }
-    val topAlbums = remember(rows) { historyAlbumStats(rows) }
-    val zone = TimeZone.currentSystemDefault()
+    }.collectAsState(null)
+    val topSongs = snapshot?.songs.orEmpty().take(100)
+    val topArtists = snapshot?.artists.orEmpty().take(100)
+    val topAlbums = snapshot?.albums.orEmpty()
 
     StatisticsScreen(
         state =
             StatisticsUiState(
                 period = period,
-                totalTracks = rows.size,
-                totalTimeMs = rows.sumOf { it.event.knownPlayTimeMs },
-                artistCount = rows.flatMap { it.song.artists }.distinctBy { it.id }.size,
+                isLoading = snapshot == null,
+                totalTracks = snapshot?.totals?.playCount ?: 0,
+                totalTimeMs = snapshot?.totals?.playTimeMs ?: 0L,
+                artistCount = snapshot?.artists?.size ?: 0,
                 albumCount = topAlbums.size,
-                dailyStats =
-                    rows
-                        .groupingBy {
-                            it.event.timestamp
-                                .toInstant(TimeZone.UTC)
-                                .toLocalDateTime(zone)
-                                .date
-                                .toString()
-                        }.eachCount(),
-                hourlyStats =
-                    rows
-                        .groupingBy {
-                            it.event.timestamp
-                                .toInstant(TimeZone.UTC)
-                                .toLocalDateTime(zone)
-                                .hour
-                        }.eachCount(),
+                dailyStats = snapshot?.daily.orEmpty().associate { it.bucket to it.playCount },
+                hourlyStats = snapshot?.hourly.orEmpty().associate { it.bucket.toInt() to it.playCount },
                 tracks =
-                    topSongs.mapIndexed { index, (song, count) ->
+                    topSongs.mapIndexed { index, song ->
+                        val count = song.playCount
                         StatisticsItem(
-                            id = "track:${song.id}",
+                            id = "track:${song.songId}",
                             title = "${index + 1}. ${song.title}",
                             subtitle = pluralStringResource(Res.plurals.listening_times, count, count),
                             thumbnailUrl = song.thumbnailUrl,
@@ -102,8 +77,8 @@ internal fun MobileStatisticsScreen(
                         val count = album.playCount
                         StatisticsItem(
                             id = "album:${album.id}",
-                            title = "${index + 1}. ${album.title}",
-                            subtitle = "${album.artists.joinToString(", ") { it.name }} · ${pluralStringResource(
+                            title = "${index + 1}. ${album.name}",
+                            subtitle = "${album.artists} · ${pluralStringResource(
                                 Res.plurals.listening_times,
                                 count,
                                 count,
@@ -112,7 +87,8 @@ internal fun MobileStatisticsScreen(
                         )
                     },
                 artists =
-                    topArtists.mapIndexed { index, (artist, count) ->
+                    topArtists.mapIndexed { index, artist ->
+                        val count = artist.playCount
                         StatisticsItem(
                             id = "artist:${artist.id}",
                             title = "${index + 1}. ${artist.name}",
@@ -136,18 +112,16 @@ internal fun MobileStatisticsScreen(
             }
         },
         onSongMenu = { item ->
-            topSongs
-                .firstOrNull { it.first.id == item.id.removePrefix("track:") }
-                ?.first
-                ?.toSongItem()
+            snapshot
+                ?.songItems
+                ?.firstOrNull { it.id == item.id.removePrefix("track:") }
                 ?.let(onSongMenu)
         },
         onPlayItem = { item ->
             val id = item.id.removePrefix("track:")
-            topSongs
-                .firstOrNull { it.first.id == id }
-                ?.first
-                ?.toSongItem()
+            snapshot
+                ?.songItems
+                ?.firstOrNull { it.id == id }
                 ?.let(playbackController::play)
         },
         onNavigateBack = onBack,

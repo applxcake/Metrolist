@@ -20,6 +20,8 @@ ffmpeg -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -ac 2 -c:a 
 ffmpeg -i aac-140.m4a -c:a copy -f hls -hls_time 1 -hls_playlist_type vod -hls_segment_filename 'hls-%d.ts' hls.m3u8
 ```
 
+The desktop `ffmpeg/canvas-source.mp4` fixture is a copy of the synthesized Android canvas clip below. `VideoGrabberTest` uses its muxed audio/video tracks to verify that audio-only decoding never opens a video codec. Regenerate the Android MP4 with the command below and copy it to `shared/src/desktopTest/resources/ffmpeg/canvas-source.mp4`.
+
 ## Android canvas clips (`androidApp/src/androidTest/assets/`)
 
 `canvas-source.mp4` (H.264/AAC) and `canvas-source.webm` (VP9/Opus) each hold 32 seconds of 64x48 video at 10 fps, with a keyframe every second and an audio track. Together they are about 135 KiB. They are packaged only in the instrumentation test APK, never in the app.

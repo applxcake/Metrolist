@@ -6,7 +6,11 @@ import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
+import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.db.entities.LyricsEntity
+import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsWithProvider
@@ -23,19 +27,103 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class PlayerLyricsRetryTest {
+    @Test
+    fun cachedLyricsBecomeReadyWhileOfflineSongwriterLookupIsPending() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.enableAnimatedCovers = false
+            Settings.shared.lyricsRomanizationEnabled = false
+            Settings.shared.lyricsAiTranslationEnabled = false
+            val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+            val scope = CoroutineScope(SupervisorJob() + dispatcher)
+            val client = HttpClient(MockEngine { error("Unexpected network request") })
+            val imageLoader = ImageLoader.Builder(PlatformContext.INSTANCE).build()
+            val path = Files.createTempFile("metrolist-offline-lyrics", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val songwriterRequested = CompletableDeferred<Unit>()
+            val api =
+                object : YouTubeLyricsApi {
+                    override suspend fun browse(browseId: String): JsonObject {
+                        songwriterRequested.complete(Unit)
+                        awaitCancellation()
+                    }
+
+                    override suspend fun watchNext(videoId: String): JsonObject = error("Unexpected request")
+
+                    override suspend fun player(videoId: String): JsonObject = error("Unexpected request")
+
+                    override suspend fun transcript(videoId: String): List<YouTubeTranscriptCue> = error("Unexpected request")
+
+                    override suspend fun getText(url: String): String = error("Unexpected request")
+                }
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider = error("Cached lyrics must not require a provider request")
+                }
+            try {
+                val song = SongItem("song", "Song", null, emptyList(), AlbumTiny("album", "Album"))
+                database.dao().saveLyrics(LyricsEntity(song.id, "[00:01.00]Cached lyrics", "LRCLIB"))
+                val vm =
+                    withContext(dispatcher) {
+                        PlayerViewModel(
+                            PlaybackControllerPlayerSession(TestController(song), scope),
+                            imageLoader,
+                            PlatformContext.INSTANCE,
+                            TestPlatform,
+                            LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao(), api),
+                            AnimatedArtworkService(client),
+                            MusicVideoResolver(),
+                            scope,
+                        )
+                    }
+                withTimeout(5_000L) { vm.uiState.first { it.currentSong?.id == song.id } }
+                withContext(dispatcher) { vm.loadLyrics(song.id, song.title) }
+                withTimeout(5_000L) { songwriterRequested.await() }
+                withContext(dispatcher) {
+                    assertEquals(
+                        "Cached lyrics",
+                        vm.uiState.value.lyrics
+                            .single()
+                            .text,
+                    )
+                    assertFalse(vm.uiState.value.isLyricsLoading)
+                }
+            } finally {
+                scope.cancel()
+                imageLoader.shutdown()
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+                dispatcher.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun failedRequestCanRetryAndSuccessfulRequestStaysDeduplicated() =
         runBlocking {

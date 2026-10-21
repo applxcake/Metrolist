@@ -9,6 +9,7 @@ import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,6 +19,36 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class AudioPlayerTest {
+    @Test
+    fun workerParksUntilResumeAndRechecksStateAfterNotification() {
+        val signal = PlaybackWorkerSignal()
+        val paused = AtomicBoolean(true)
+        val waiting = CountDownLatch(1)
+        val resumed = CountDownLatch(1)
+        val worker =
+            thread(isDaemon = true) {
+                signal.awaitWhile {
+                    waiting.countDown()
+                    paused.get()
+                }
+                resumed.countDown()
+            }
+        try {
+            assertTrue(waiting.await(5, TimeUnit.SECONDS))
+            signal.signal()
+            assertFalse(resumed.await(100, TimeUnit.MILLISECONDS))
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (worker.state != Thread.State.WAITING && System.nanoTime() < deadline) Thread.yield()
+            assertEquals(Thread.State.WAITING, worker.state, "Pause must use an untimed wait")
+            paused.set(false)
+            signal.signal()
+            assertTrue(resumed.await(5, TimeUnit.SECONDS))
+        } finally {
+            worker.interrupt()
+            worker.join(5_000)
+        }
+    }
+
     @Test
     fun pendingDecodedFrameSurvivesPauseAtFullQueue() {
         val frame = byteArrayOf(1, 2, 3, 4)

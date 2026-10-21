@@ -2,6 +2,7 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.YouTubeDataPage
 import com.metrolist.innertubex.models.response.BrowseResponse
 import com.metrolist.shared.api.YouTubeResponseParser.browseId
 import com.metrolist.shared.api.YouTubeResponseParser.browseParams
@@ -24,6 +25,7 @@ import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.request.get
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -41,93 +43,10 @@ internal class YouTubeBrowseOperations(
         params: String? = null,
         browseId: String = "FEmusic_home",
         setLogin: Boolean = innerTube.useLoginForBrowse,
-    ): HomePageData {
-        val session = innerTube.sessionSnapshot()
-        val revision = SongLikeState.voteObservationRevision()
-        val httpResponse =
-            innerTube.browse(
-                YouTubeClient.WEB_REMIX,
-                browseId = browseId,
-                params = params,
-                setLogin = setLogin,
-            )
-        check(httpResponse.status.isSuccess()) { "Home browse failed with HTTP ${httpResponse.status.value}" }
-        val response = httpResponse.browseResponseWithVotes(innerTube, session, revision, setLogin || session.useLoginForBrowse)
-        val sectionList = response.sectionListRenderer()
-
-        val chips = mutableListOf<Chip>()
-        sectionList
-            ?.get("header")
-            ?.jsonObject
-            ?.get("chipCloudRenderer")
-            ?.jsonObject
-            ?.get("chips")
-            ?.jsonArray
-            ?.forEach { chipElement ->
-                val chipRenderer = chipElement.jsonObject["chipCloudChipRenderer"]?.jsonObject
-                val text =
-                    chipRenderer
-                        ?.get(
-                            "text",
-                        )?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("text")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                val endpoint =
-                    chipRenderer
-                        ?.get("navigationEndpoint")
-                        ?.jsonObject
-                        ?.get("browseEndpoint")
-                        ?.jsonObject
-                val p =
-                    endpoint
-                        ?.get("params")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                val chipBrowseId = endpoint?.get("browseId")?.jsonPrimitive?.contentOrNull
-                if (text != null) {
-                    chips.add(Chip(text, p, chipBrowseId))
-                }
-            }
-
-        val sections = mutableListOf<HomeSection>()
-        sectionList?.get("contents")?.jsonArray?.forEach { sectionElement ->
-            val shelfObj = sectionElement.jsonObject
-            processShelfToSections(shelfObj, sections, isPersonal = browseId == "FEmusic_home")
-        }
-
-        val continuationToken = sectionList?.continuationToken()
-
-        val categoryChips =
-            sections
-                .filter { it.isCategoryComponent }
-                .flatMap { it.items }
-                .filterIsInstance<BrowseItem>()
-                .mapNotNull { item ->
-                    if (item.params == null && item.id.isBlank()) null else Chip(item.title, item.params, item.id)
-                }
-        return HomePageData(
-            chips = (chips + categoryChips).distinctBy { it.title to it.params },
-            sections = BlockedContent.filterSections(sections.filterNot { it.isCategoryComponent }),
-            continuation = continuationToken,
-        )
-    }
-
-    suspend fun getBrowsePageData(
-        browseId: String,
-        params: String? = null,
-        title: String? = null,
-    ): BrowsePageData =
-        try {
+    ): HomePageData =
+        withContext(responseDecodeDispatcher) {
             val session = innerTube.sessionSnapshot()
             val revision = SongLikeState.voteObservationRevision()
-            val setLogin =
-                browseId.startsWith("FEmusic_library") || browseId.startsWith("FEmusic_moods_and_genres") || browseId == "VLSE" ||
-                    browseId == "VLRDPN"
             val httpResponse =
                 innerTube.browse(
                     YouTubeClient.WEB_REMIX,
@@ -135,23 +54,100 @@ internal class YouTubeBrowseOperations(
                     params = params,
                     setLogin = setLogin,
                 )
-            check(httpResponse.status.isSuccess()) { "Browse failed with HTTP ${httpResponse.status.value}" }
+            check(httpResponse.status.isSuccess()) { "Home browse failed with HTTP ${httpResponse.status.value}" }
             val response = httpResponse.browseResponseWithVotes(innerTube, session, revision, setLogin || session.useLoginForBrowse)
+            val sectionList = response.sectionListRenderer()
+
+            val chips = mutableListOf<Chip>()
+            sectionList
+                ?.get("header")
+                ?.jsonObject
+                ?.get("chipCloudRenderer")
+                ?.jsonObject
+                ?.get("chips")
+                ?.jsonArray
+                ?.forEach { chipElement ->
+                    val chipRenderer = chipElement.jsonObject["chipCloudChipRenderer"]?.jsonObject
+                    val text =
+                        chipRenderer
+                            ?.get(
+                                "text",
+                            )?.jsonObject
+                            ?.get("runs")
+                            ?.jsonArray
+                            ?.getOrNull(0)
+                            ?.jsonObject
+                            ?.get("text")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    val endpoint =
+                        chipRenderer
+                            ?.get("navigationEndpoint")
+                            ?.jsonObject
+                            ?.get("browseEndpoint")
+                            ?.jsonObject
+                    val p =
+                        endpoint
+                            ?.get("params")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    val chipBrowseId = endpoint?.get("browseId")?.jsonPrimitive?.contentOrNull
+                    if (text != null) {
+                        chips.add(Chip(text, p, chipBrowseId))
+                    }
+                }
 
             val sections = mutableListOf<HomeSection>()
-            val contents = response.contents
-            val primarySectionList =
-                contents
-                    ?.singleColumnBrowseResultsRenderer
-                    ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
-                    ?.get("tabRenderer")
-                    ?.jsonObject
-                    ?.get("content")
-                    ?.jsonObject
-                    ?.get("sectionListRenderer")
-                    ?.jsonObject
-                    ?: contents
-                        ?.twoColumnBrowseResultsRenderer
+            sectionList?.get("contents")?.jsonArray?.forEach { sectionElement ->
+                val shelfObj = sectionElement.jsonObject
+                processShelfToSections(shelfObj, sections, isPersonal = browseId == "FEmusic_home")
+            }
+
+            val continuationToken = sectionList?.continuationToken()
+
+            val categoryChips =
+                sections
+                    .filter { it.isCategoryComponent }
+                    .flatMap { it.items }
+                    .filterIsInstance<BrowseItem>()
+                    .mapNotNull { item ->
+                        if (item.params == null && item.id.isBlank()) null else Chip(item.title, item.params, item.id)
+                    }
+            return@withContext HomePageData(
+                chips = (chips + categoryChips).distinctBy { it.title to it.params },
+                sections = BlockedContent.filterSections(sections.filterNot { it.isCategoryComponent }),
+                continuation = continuationToken,
+            )
+        }
+
+    suspend fun getBrowsePageData(
+        browseId: String,
+        params: String? = null,
+        title: String? = null,
+        loadAllPages: Boolean = true,
+    ): BrowsePageData =
+        withContext(responseDecodeDispatcher) {
+            try {
+                val session = innerTube.sessionSnapshot()
+                val revision = SongLikeState.voteObservationRevision()
+                val setLogin =
+                    browseId.startsWith("FEmusic_library") || browseId.startsWith("FEmusic_moods_and_genres") || browseId == "VLSE" ||
+                        browseId == "VLRDPN"
+                val httpResponse =
+                    innerTube.browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = browseId,
+                        params = params,
+                        setLogin = setLogin,
+                    )
+                check(httpResponse.status.isSuccess()) { "Browse failed with HTTP ${httpResponse.status.value}" }
+                val response = httpResponse.browseResponseWithVotes(innerTube, session, revision, setLogin || session.useLoginForBrowse)
+
+                val sections = mutableListOf<HomeSection>()
+                val contents = response.contents
+                val primarySectionList =
+                    contents
+                        ?.singleColumnBrowseResultsRenderer
                         ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
                         ?.get("tabRenderer")
                         ?.jsonObject
@@ -159,37 +155,48 @@ internal class YouTubeBrowseOperations(
                         ?.jsonObject
                         ?.get("sectionListRenderer")
                         ?.jsonObject
-                    ?: contents?.sectionListRenderer
-            val secondarySectionList =
-                contents
-                    ?.twoColumnBrowseResultsRenderer
-                    ?.get("secondaryContents")
-                    ?.jsonObject
-                    ?.get("sectionListRenderer")
-                    ?.jsonObject
-            listOfNotNull(primarySectionList, secondarySectionList)
-                .distinct()
-                .forEach { sectionList ->
-                    sectionList["contents"]?.jsonArray?.forEach {
-                        processBrowseSection(
-                            it.jsonObject,
-                            sections,
-                            isPersonal = true,
-                            setLogin = setLogin,
-                        )
+                        ?: contents
+                            ?.twoColumnBrowseResultsRenderer
+                            ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
+                            ?.get("tabRenderer")
+                            ?.jsonObject
+                            ?.get("content")
+                            ?.jsonObject
+                            ?.get("sectionListRenderer")
+                            ?.jsonObject
+                        ?: contents?.sectionListRenderer
+                val secondarySectionList =
+                    contents
+                        ?.twoColumnBrowseResultsRenderer
+                        ?.get("secondaryContents")
+                        ?.jsonObject
+                        ?.get("sectionListRenderer")
+                        ?.jsonObject
+                listOfNotNull(primarySectionList, secondarySectionList)
+                    .distinct()
+                    .forEach { sectionList ->
+                        sectionList["contents"]?.jsonArray?.forEach {
+                            processBrowseSection(
+                                it.jsonObject,
+                                sections,
+                                isPersonal = true,
+                                setLogin = setLogin,
+                                loadAllPages = loadAllPages,
+                            )
+                        }
                     }
-                }
 
-            BrowsePageData(
-                title = title ?: response.pageTitle(),
-                sections = BlockedContent.filterSections(sections),
-                continuation = primarySectionList?.continuationToken() ?: secondarySectionList?.continuationToken(),
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            YtLogger.e(TAG, "getBrowsePageData failed type=${e::class.simpleName ?: "unknown"}")
-            throw e
+                BrowsePageData(
+                    title = title ?: response.pageTitle(),
+                    sections = BlockedContent.filterSections(sections),
+                    continuation = primarySectionList?.continuationToken() ?: secondarySectionList?.continuationToken(),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                YtLogger.e(TAG, "getBrowsePageData failed type=${e::class.simpleName ?: "unknown"}")
+                throw e
+            }
         }
 
     /**
@@ -201,11 +208,12 @@ internal class YouTubeBrowseOperations(
         sections: MutableList<HomeSection>,
         isPersonal: Boolean = false,
         setLogin: Boolean = false,
+        loadAllPages: Boolean = true,
     ) {
         val itemSection = sectionElement["itemSectionRenderer"]?.jsonObject
         if (itemSection != null) {
             itemSection["contents"]?.jsonArray?.forEach {
-                processBrowseSection(it.jsonObject, sections, isPersonal, setLogin)
+                processBrowseSection(it.jsonObject, sections, isPersonal, setLogin, loadAllPages)
             }
             return
         }
@@ -234,38 +242,46 @@ internal class YouTubeBrowseOperations(
         val browseId = endpoint.browseId()
         val sectionParams = endpoint.browseParams()
 
-        val items = mutableListOf<YTItem>()
-        (shelf["contents"]?.jsonArray ?: shelf["items"]?.jsonArray)?.forEach { element ->
-            val itemObj = element.jsonObject
-            parseItem(
-                itemObj["musicResponsiveListItemRenderer"]?.jsonObject
-                    ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
-                    ?: itemObj["musicNavigationButtonRenderer"]?.jsonObject
-                    ?: itemObj,
-            )?.let(items::add)
-        }
-        items +=
-            BrowseContinuationPager(
-                pageSource =
-                    BrowseContinuationPageSource { token, setLogin -> browseContinuation(token, setLogin) },
-                itemParser = ::parseItem,
-            ).collect(shelf.continuationToken(), maxPages = 50, setLogin = setLogin)
+        val initialSections = mutableListOf<HomeSection>()
+        processShelfToSections(sectionElement, initialSections, isPersonal)
+        val initialSection = initialSections.singleOrNull()
+        val token = shelf.continuationToken() ?: (shelf["contents"] ?: shelf["items"]).findContinuationToken()
+        val rest = shelfPager().collectPage(token, maxPages = if (loadAllPages) 50 else 0, setLogin = setLogin)
+        val items = initialSection?.items.orEmpty() + rest.items
 
-        if (items.isNotEmpty()) {
+        if (items.isNotEmpty() || rest.continuation != null) {
             sections.add(
-                HomeSection(
-                    title.orEmpty(),
-                    items,
-                    subtitle,
-                    browseId,
-                    sectionParams,
-                    isListStyle = true,
-                    hasTitle = title != null,
-                    isPersonal = isPersonal,
-                ),
+                (
+                    initialSection ?: HomeSection(
+                        title.orEmpty(),
+                        items,
+                        subtitle,
+                        browseId,
+                        sectionParams,
+                        isListStyle = true,
+                        hasTitle = title != null,
+                        isPersonal = isPersonal,
+                        continuation = rest.continuation,
+                    )
+                ).copy(items = items, continuation = rest.continuation),
             )
         }
     }
+
+    private fun shelfPager() =
+        BrowseContinuationPager(
+            pageSource = BrowseContinuationPageSource { token, setLogin -> browseContinuation(token, setLogin) },
+            itemParser = ::parseItem,
+        )
+
+    suspend fun getBrowseShelfContinuation(
+        token: String,
+        setLogin: Boolean,
+    ): YouTubeDataPage<YTItem> =
+        withContext(responseDecodeDispatcher) {
+            val page = shelfPager().loadPage(token, setLogin)
+            return@withContext YouTubeDataPage(BlockedContent.filterItems(page.items), page.continuation)
+        }
 
     private suspend fun browseContinuation(
         token: String,
@@ -285,51 +301,43 @@ internal class YouTubeBrowseOperations(
     suspend fun getHomeSectionsContinuation(
         token: String,
         isPersonal: Boolean = false,
-    ): Pair<List<HomeSection>, String?> {
-        val setLogin = isPersonal || innerTube.useLoginForBrowse
-        val response = browseContinuation(token, setLogin)
-        val sections = mutableListOf<HomeSection>()
-        val cont = response.continuationContents?.sectionListContinuation
-        cont?.get("contents")?.jsonArray?.forEach {
-            processShelfToSections(it.jsonObject, sections, isPersonal)
-        }
-        val next =
-            cont
-                ?.get("continuations")
-                ?.jsonArray
-                ?.getOrNull(0)
-                ?.jsonObject
-                ?.get("nextContinuationData")
-                ?.jsonObject
-                ?.get("continuation")
-                ?.jsonPrimitive
-                ?.contentOrNull
-
-        return sections
-            .map { section ->
-                if (section.continuation != null) {
-                    val extraItems =
-                        try {
-                            BrowseContinuationPager(
-                                pageSource =
-                                    BrowseContinuationPageSource { token, setLogin -> browseContinuation(token, setLogin) },
-                                itemParser = ::parseItem,
-                            ).collect(section.continuation, maxPages = 4, setLogin = setLogin)
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
-                    if (extraItems.isNotEmpty()) {
-                        section.copy(items = section.items + extraItems, continuation = null)
-                    } else {
-                        section.copy(continuation = null)
-                    }
-                } else {
-                    section
-                }
-            }.let { filledSections ->
-                BlockedContent.filterSections(filledSections) to next
+        loadAllPages: Boolean = true,
+    ): Pair<List<HomeSection>, String?> =
+        withContext(responseDecodeDispatcher) {
+            val setLogin = isPersonal || innerTube.useLoginForBrowse
+            val response = browseContinuation(token, setLogin)
+            val sections = mutableListOf<HomeSection>()
+            val cont = response.continuationContents?.sectionListContinuation
+            cont?.get("contents")?.jsonArray?.forEach {
+                processBrowseSection(it.jsonObject, sections, isPersonal, setLogin, loadAllPages = false)
             }
-    }
+            val next =
+                cont
+                    ?.get("continuations")
+                    ?.jsonArray
+                    ?.getOrNull(0)
+                    ?.jsonObject
+                    ?.get("nextContinuationData")
+                    ?.jsonObject
+                    ?.get("continuation")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+
+            return@withContext sections
+                .map { section ->
+                    if (section.continuation != null) {
+                        val extra =
+                            shelfPager().collectPage(
+                                section.continuation,
+                                maxPages = if (loadAllPages) 4 else 0,
+                                setLogin = setLogin,
+                            )
+                        section.copy(items = section.items + extra.items, continuation = extra.continuation)
+                    } else {
+                        section
+                    }
+                }.let { filledSections ->
+                    BlockedContent.filterSections(filledSections) to next
+                }
+        }
 }

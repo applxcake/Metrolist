@@ -143,14 +143,9 @@ tasks.register("patchLinuxLauncher") {
             logger.warn("patchLinuxLauncher: ${launcher.absolutePath} not found, skipping.")
             return@doLast
         }
-        if (realBinary.exists()) {
-            listOf(cfgFile, newCfgFile, libAppDir.resolve("Metrolist.bin.cfg")).forEach { patchCfgFile(it) }
-            logger.info("patchLinuxLauncher: already patched, skipping.")
-            return@doLast
+        if (!realBinary.exists()) {
+            check(launcher.renameTo(realBinary)) { "Could not rename the Linux launcher" }
         }
-
-        // Rename the real binary
-        launcher.renameTo(realBinary)
 
         // Patch config file to use wildcard classpath (JDK-8380085 fix) and copy for launcher
         if (cfgFile.exists()) {
@@ -208,12 +203,17 @@ export WEBKIT_DISABLE_DMABUF_RENDERER=1
 export WEBKIT_DISABLE_COMPOSITING_MODE=1
 
 # ── Cursor theme / size detection ────────────────────────────────────────────
+# Skip discovery if coreutils timeout is unavailable; never block startup indefinitely.
+probe_cursor() {
+    command -v timeout >/dev/null 2>&1 || return 1
+    timeout --kill-after=1s 2s "$@" 2>/dev/null
+}
 if [ -z "$XCURSOR_THEME" ]; then
     # Try Hyprland
-    CURSOR_THEME="$(hyprctl getoption cursor:theme 2>/dev/null | sed -n 's/.*string: *//p')"
+    CURSOR_THEME="$(probe_cursor hyprctl getoption cursor:theme | sed -n 's/.*string: *//p')"
     if [ -z "$CURSOR_THEME" ]; then
         # Try GNOME / gsettings
-        CURSOR_THEME="$(gsettings get org.gnome.desktop.interface cursor-theme 2>/dev/null | tr -d "'")"
+        CURSOR_THEME="$(probe_cursor gsettings get org.gnome.desktop.interface cursor-theme | tr -d "'")"
     fi
     if [ -n "$CURSOR_THEME" ]; then
         export XCURSOR_THEME="$CURSOR_THEME"
@@ -223,15 +223,24 @@ fi
 
 if [ -z "$XCURSOR_SIZE" ]; then
     # Try Hyprland
-    CURSOR_SIZE="$(hyprctl getoption cursor:size 2>/dev/null | sed -n 's/.*int: *//p')"
+    CURSOR_SIZE="$(probe_cursor hyprctl getoption cursor:size | sed -n 's/.*int: *//p')"
     if [ -z "$CURSOR_SIZE" ]; then
         # Try GNOME / gsettings
-        CURSOR_SIZE="$(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null)"
+        CURSOR_SIZE="$(probe_cursor gsettings get org.gnome.desktop.interface cursor-size)"
     fi
     if [ -n "$CURSOR_SIZE" ] && [ "$CURSOR_SIZE" -eq "$CURSOR_SIZE" ] 2>/dev/null; then
         export XCURSOR_SIZE="$CURSOR_SIZE"
     fi
 fi
+
+export METROLIST_CURSOR_CONFIGURED=1
+
+# Keep archives outside read-only installations, including AppImage mounts and Flatpak's /app.
+case "$XDG_CACHE_HOME" in
+    /*) METROLIST_CDS_CACHE="$XDG_CACHE_HOME/metrolist" ;;
+    *) METROLIST_CDS_CACHE="$HOME/.cache/metrolist" ;;
+esac
+export METROLIST_CDS_CACHE
 
 # ── Launch ───────────────────────────────────────────────────────────────────
 DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -259,6 +268,7 @@ fun registerWindowsPortableArchive(
     val manifestVersion = appVersion
     val generateManifest =
         tasks.register("generate${buildType}WindowsInstallManifest") {
+            inputs.property("version", manifestVersion)
             outputs.file(manifestFile)
             doLast {
                 val output = manifestFile.get().asFile

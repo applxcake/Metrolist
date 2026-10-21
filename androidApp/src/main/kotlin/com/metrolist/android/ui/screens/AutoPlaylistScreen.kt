@@ -167,7 +167,10 @@ import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
@@ -266,13 +269,23 @@ fun AutoPlaylistScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var collectionEntries by remember { mutableStateOf<List<CachedAudioEntity>>(emptyList()) }
     var collectionQuery by remember { mutableStateOf("") }
-    val playCounts by remember(database) { database.collectionPlayCounts() }.collectAsState(emptyMap())
     var collectionDirection by remember(currentType) {
         mutableStateOf(if (currentType == "downloaded") Settings.shared.downloadedCollectionSortDirection else SortDirection.DESCENDING)
     }
     var collectionSort by remember(currentType) {
         mutableStateOf(if (currentType == "downloaded") Settings.shared.downloadedCollectionSort else CollectionSort.NEWEST)
     }
+    val countIds =
+        remember(currentType, collectionSort, collectionEntries) {
+            if (currentType in setOf("downloaded", "cached") && collectionSort == CollectionSort.MOST_PLAYED) {
+                collectionEntries.map { it.songId }
+            } else {
+                emptyList()
+            }
+        }
+    val playCounts by remember(database, countIds) {
+        if (countIds.isEmpty()) flowOf(emptyMap()) else database.collectionPlayCounts(countIds)
+    }.collectAsState(emptyMap())
     var playlistSort by remember(currentType) {
         mutableStateOf(if (currentType == "liked") Settings.shared.likedSongSort else Settings.shared.playlistSongSort)
     }
@@ -287,9 +300,15 @@ fun AutoPlaylistScreen(
     val selection = rememberSelectionState(currentType)
     var showSelectedRemovalConfirmation by remember { mutableStateOf(false) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
-    val downloadedEntries by remember(database) { database.dao().cachedAudioByKind(KIND_DOWNLOAD) }
-        .collectAsState(initial = emptyList())
-    val downloadedSongIds = remember(downloadedEntries) { downloadedEntries.mapTo(mutableSetOf()) { it.songId } }
+    val downloadedSongIds by remember(
+        database,
+    ) {
+        database
+            .dao()
+            .cachedAudioIdsByKind(KIND_DOWNLOAD)
+            .map { it.toSet() }
+            .distinctUntilChanged()
+    }.collectAsState(initial = emptySet())
 
     LaunchedEffect(currentType) {
         if (currentType == "liked") {
@@ -417,25 +436,27 @@ fun AutoPlaylistScreen(
                 database.dao().cachedAudioByKind(KIND_DOWNLOAD).collectLatest { downloadedSongs ->
                     collectionEntries = downloadedSongs
                     songs =
-                        BlockedContent.filterSongs(
-                            downloadedSongs.map { entry ->
-                                SongItem(
-                                    id = entry.songId,
-                                    title = entry.title,
-                                    thumbnail = entry.thumbnailUrl,
-                                    artists =
-                                        entry.artist.split(",").mapNotNull { name ->
-                                            name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let {
-                                                ArtistTiny(
-                                                    id = null,
-                                                    name = it,
-                                                )
-                                            }
-                                        },
-                                    album = entry.album?.let { AlbumTiny(id = null, name = it) },
-                                )
-                            },
-                        )
+                        withContext(Dispatchers.Default) {
+                            BlockedContent.filterSongs(
+                                downloadedSongs.map { entry ->
+                                    SongItem(
+                                        id = entry.songId,
+                                        title = entry.title,
+                                        thumbnail = entry.thumbnailUrl,
+                                        artists =
+                                            entry.artist.split(",").mapNotNull { name ->
+                                                name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let {
+                                                    ArtistTiny(
+                                                        id = null,
+                                                        name = it,
+                                                    )
+                                                }
+                                            },
+                                        album = entry.album?.let { AlbumTiny(id = null, name = it) },
+                                    )
+                                },
+                            )
+                        }
                     isLoading = false
                 }
                 return@LaunchedEffect
@@ -445,25 +466,27 @@ fun AutoPlaylistScreen(
                 database.dao().cachedAudioByKind(KIND_CACHE).collectLatest { cachedSongs ->
                     collectionEntries = cachedSongs
                     songs =
-                        BlockedContent.filterSongs(
-                            cachedSongs.map { entry ->
-                                SongItem(
-                                    id = entry.songId,
-                                    title = entry.title,
-                                    thumbnail = entry.thumbnailUrl,
-                                    artists =
-                                        entry.artist.split(",").mapNotNull { name ->
-                                            name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let {
-                                                ArtistTiny(
-                                                    id = null,
-                                                    name = it,
-                                                )
-                                            }
-                                        },
-                                    album = entry.album?.let { AlbumTiny(id = null, name = it) },
-                                )
-                            },
-                        )
+                        withContext(Dispatchers.Default) {
+                            BlockedContent.filterSongs(
+                                cachedSongs.map { entry ->
+                                    SongItem(
+                                        id = entry.songId,
+                                        title = entry.title,
+                                        thumbnail = entry.thumbnailUrl,
+                                        artists =
+                                            entry.artist.split(",").mapNotNull { name ->
+                                                name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let {
+                                                    ArtistTiny(
+                                                        id = null,
+                                                        name = it,
+                                                    )
+                                                }
+                                            },
+                                        album = entry.album?.let { AlbumTiny(id = null, name = it) },
+                                    )
+                                },
+                            )
+                        }
                     isLoading = false
                 }
                 return@LaunchedEffect
@@ -548,7 +571,7 @@ fun AutoPlaylistScreen(
             onRemove =
                 when {
                     isLikedCollection -> {
-                        { selectedSongs.forEach { SongLikeState.removeLike(it.id) } }
+                        { SongLikeState.removeLikes(selectedSongs.map { it.id }) }
                     }
 
                     currentType == "downloaded" || currentType == "cached" -> {

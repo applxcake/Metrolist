@@ -294,19 +294,7 @@ fun HomeScreen(
             onLibraryClick = onNavigateToLibrary,
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
             onPlayAlbum = { album ->
-                scope.launch {
-                    val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getAlbum(album.id) }
-                    val albumSongs = page?.songs.orEmpty()
-                    if (albumSongs.isNotEmpty()) {
-                        playerConnection?.playQueue(
-                            albumSongs,
-                            0,
-                            page?.album?.title,
-                            finite = true,
-                            playlistPage = page?.playlistPage,
-                        )
-                    }
-                }
+                playerConnection?.playAlbum(album.id, album.title)
             },
             isItemEnabled = isHomeItemEnabled,
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
@@ -553,11 +541,9 @@ fun HomeScreen(
                 PlaylistMenu(
                     playlist = item,
                     onDismiss = { selectedMenuItem = null },
-                    onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                    onPlay = { playerConnection?.playPlaylist(item.id, item.title) },
                     onShuffle = {
-                        withCollectionSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
-                        }
+                        playerConnection?.playPlaylist(item.id, item.title, shuffle = true)
                     },
                     onShare = {
                         share(
@@ -575,11 +561,9 @@ fun HomeScreen(
                 AlbumMenu(
                     album = item,
                     onDismiss = { selectedMenuItem = null },
-                    onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                    onPlay = { playerConnection?.playAlbum(item.id, item.title) },
                     onShuffle = {
-                        withCollectionSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
-                        }
+                        playerConnection?.playAlbum(item.id, item.title, shuffle = true)
                     },
                     onShare = {
                         share(

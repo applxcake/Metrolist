@@ -22,7 +22,10 @@ import com.metrolist.shared.ui.settings.IosAppearanceProvider
 import com.metrolist.shared.ui.settings.buildMobileDiscordPlaybackUpdate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
@@ -62,29 +65,40 @@ internal fun IosDiscordPresenceEffect(playback: StateFlow<PlaybackUiState>) {
             maintainDiscordPlaybackSession(
                 // Collect native playback directly: Compose frames stop while background audio continues.
                 updates =
-                    snapshotFlow { latestPlayback.value }.flatMapLatest { it }.flatMapLatest { state ->
-                        snapshotFlow {
-                            val settings = Settings.shared
-                            val song = state.currentSong
-                            buildMobileDiscordPlaybackUpdate(
-                                playback =
-                                    song?.let {
-                                        IntegrationPlaybackState(
-                                            song = it,
-                                            positionMs = state.positionMs,
-                                            durationMs = state.durationMs,
-                                            isPlaying = state.isPlaying,
-                                        )
-                                    },
-                                foreground = foreground,
-                                settings = settings,
-                                unknownArtist = unknownArtist.value,
-                                unknownAlbum = unknownAlbum.value,
-                                button1Default = button1.value,
-                                button2Default = button2.value,
-                            )
-                        }
-                    },
+                    snapshotFlow { Triple(Settings.shared.enableDiscordIntegration, discordSettingsVisible, foreground) }
+                        .flatMapLatest { (enabled, settingsVisible, _) ->
+                            if (!enabled && !settingsVisible) {
+                                flowOf(DiscordPlaybackUpdate(false, null, null))
+                            } else {
+                                snapshotFlow { latestPlayback.value }
+                                    .flatMapLatest { it }
+                                    .map { state ->
+                                        state.currentSong?.let { song ->
+                                            IntegrationPlaybackState(
+                                                song = song,
+                                                positionMs = state.positionMs / 1_000L * 1_000L,
+                                                durationMs = state.durationMs,
+                                                isPlaying = state.isPlaying,
+                                            )
+                                        }
+                                    }.distinctUntilChanged()
+                                    .flatMapLatest { playbackState ->
+                                        snapshotFlow {
+                                            val settings = Settings.shared
+                                            buildMobileDiscordPlaybackUpdate(
+                                                playback = playbackState,
+                                                settingsVisible = settingsVisible,
+                                                foreground = foreground,
+                                                settings = settings,
+                                                unknownArtist = unknownArtist.value,
+                                                unknownAlbum = unknownAlbum.value,
+                                                button1Default = button1.value,
+                                                button2Default = button2.value,
+                                            )
+                                        }
+                                    }
+                            }
+                        },
                 connect = { DiscordRpcManager.init(GlobalYouTube.client) },
                 disconnect = { DiscordRpcManager.destroy() },
                 publish = { update ->

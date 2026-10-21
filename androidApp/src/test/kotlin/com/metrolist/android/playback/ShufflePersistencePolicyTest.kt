@@ -92,7 +92,7 @@ class ShufflePersistencePolicyTest {
                 radioQueue = true,
             )
         var stored = ""
-        PlaybackPersistenceWriter { stored = it }.let { writer -> writer.write(writer.request(saved)) }
+        PlaybackPersistenceWriter(writePosition = {}) { stored = it }.let { writer -> writer.write(writer.request(saved)) }
 
         val persisted = playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored)
         assertTrue(persisted.playWhenReady)
@@ -153,7 +153,7 @@ class ShufflePersistencePolicyTest {
                 queueSnapshot = queue,
             )
         var stored = ""
-        PlaybackPersistenceWriter { stored = it }.let { writer -> writer.write(writer.request(saved)) }
+        PlaybackPersistenceWriter(writePosition = {}) { stored = it }.let { writer -> writer.write(writer.request(saved)) }
 
         val persisted = playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored)
         val (restoredState, restoredQueue) =

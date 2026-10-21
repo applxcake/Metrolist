@@ -430,6 +430,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             tracks = data.tracks,
                             destination = destination,
                             provider = data.provider,
+                            sourceYouTubePlaylistId = data.sourceYouTubePlaylistId,
                         ) { state ->
                             liveProgressState = state
                             PlaylistImportStatusManager.updateProgress(statusId, state)
@@ -510,6 +511,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                     title = title,
                                     tracks = tracks,
                                     source = getString(Res.string.youtube_music),
+                                    sourceYouTubePlaylistId = ytId,
                                 )
                             showDestinationPicker = true
                             PlaylistImportStatusManager.clear(statusId)

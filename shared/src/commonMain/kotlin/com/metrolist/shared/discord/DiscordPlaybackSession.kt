@@ -1,8 +1,13 @@
 package com.metrolist.shared.discord
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+
+internal var discordSettingsVisible by mutableStateOf(false)
 
 internal data class DiscordPlaybackUpdate(
     val keepConnected: Boolean,

@@ -69,7 +69,26 @@ class DiscordPlaybackSessionTest {
         assertNull(changed.smallImage)
         settings.enableDiscordIntegration = false
         assertNull(update().activity)
+        assertFalse(update().keepConnected)
         assertFalse(update(foreground = false).keepConnected)
+    }
+
+    @Test
+    fun disabledIntegrationConnectsOnlyForExplicitForegroundSettings() {
+        settings.enableDiscordIntegration = false
+        val update =
+            buildMobileDiscordPlaybackUpdate(
+                playing,
+                foreground = true,
+                settings = settings,
+                unknownArtist = "Unknown artist",
+                unknownAlbum = "Unknown album",
+                button1Default = "Listen",
+                button2Default = "Visit",
+                settingsVisible = true,
+            )
+        assertTrue(update.keepConnected)
+        assertNull(update.activity)
     }
 
     @Test

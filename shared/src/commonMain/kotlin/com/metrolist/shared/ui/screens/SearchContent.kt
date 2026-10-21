@@ -1000,12 +1000,22 @@ private fun SearchResultsList(
         }
 
         if (showingFilteredResults) {
-            item(key = "filtered_results") {
+            itemsIndexed(filteredItems, key = {
+                index,
+                item,
+                ->
+                "filtered_${item::class.simpleName}_${item.id}_$index"
+            }, contentType = {
+                _,
+                item,
+                ->
+                item::class.simpleName
+            }) { _, item ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
                         SearchEnterMotion {
                             SearchResultGroup(
-                                items = filteredItems,
+                                items = listOf(item),
                                 onItemClick = onItemClick,
                                 onItemLongClick = onItemLongClick,
                                 currentSongId = currentSongId,

@@ -215,6 +215,21 @@ val verifyReleaseDistributableJars =
             check(Runtime.Version.parse(runtimeProperties.getProperty("JAVA_VERSION").trim('"')).feature() == 25) {
                 "Release distributable must bundle Java 25"
             }
+            val baseArchive = runtimeRelease.parentFile.resolve("lib/server/classes_coh.jsa")
+            val windowsBaseArchive = runtimeRelease.parentFile.resolve("bin/server/classes_coh.jsa")
+            check(listOf(baseArchive, windowsBaseArchive).any { it.isFile && it.length() > 0 }) {
+                "Release distributable must contain a base CDS archive"
+            }
+            val launcherConfig = root.walkTopDown().single { it.name == "Metrolist.cfg" }.readText()
+            listOf(
+                "-Xshare:auto",
+                "-XX:+VerifySharedSpaces",
+                "-XX:+AutoCreateSharedArchive",
+                "-XX:SharedArchiveFile=",
+                "-Dmetrolist.cds.cache=",
+            ).forEach { option ->
+                check(launcherConfig.contains("java-options=$option")) { "Release launcher is missing $option" }
+            }
             val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
             if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
 

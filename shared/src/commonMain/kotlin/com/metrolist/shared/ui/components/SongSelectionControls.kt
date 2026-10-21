@@ -67,8 +67,10 @@ fun SongSelectionControls(
                     removeLabel = removeLabel,
                     onLikeAll = {
                         val allLiked = selectedSongs.all { SongLikeState.isLiked(it.id) }
-                        selectedSongs.forEach { song ->
-                            if (allLiked) SongLikeState.removeLike(song.id) else SongLikeState.addLike(song)
+                        if (allLiked) {
+                            SongLikeState.removeLikes(selectedSongs.map { it.id })
+                        } else {
+                            SongLikeState.addLikes(selectedSongs)
                         }
                     },
                 ),

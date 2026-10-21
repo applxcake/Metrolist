@@ -51,6 +51,7 @@ import com.metrolist.shared.playback.IosPlayerPlatformServices
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.storage.IosStorageUsage
 import com.metrolist.shared.storage.ResizableImageDiskCache
@@ -103,7 +104,6 @@ import platform.Foundation.NSLocaleIdentifier
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
-import platform.Foundation.availableLocaleIdentifiers
 import platform.Foundation.countryCode
 import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
@@ -455,11 +455,8 @@ private fun iosContentLocaleChoices(): Pair<List<SettingsChoice>, List<SettingsC
             .map { code -> SettingsChoice(code, NSLocale(code).displayNameForKey(NSLocaleIdentifier, code) ?: code) }
             .sortedBy(SettingsChoice::label)
     val countries =
-        NSLocale.availableLocaleIdentifiers
+        contentCountryCodes
             .asSequence()
-            .filterIsInstance<String>()
-            .mapNotNull { identifier -> NSLocale(identifier).countryCode }
-            .distinct()
             .map { code -> SettingsChoice(code, locale.displayNameForKey(NSLocaleCountryCode, code) ?: code) }
             .sortedBy(SettingsChoice::label)
             .toList()

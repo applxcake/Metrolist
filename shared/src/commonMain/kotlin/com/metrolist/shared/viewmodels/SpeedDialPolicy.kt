@@ -8,7 +8,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 
-internal const val SPEED_DIAL_ITEM_LIMIT = 27
+// Reserve the 27th tile for Surprise.
+internal const val SPEED_DIAL_ITEM_LIMIT = 26
 
 fun shouldShowSpeedDialSurprise(
     mediaItemCount: Int,

@@ -1,17 +1,22 @@
 package com.metrolist.shared.deviceconnect
 
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackNetworkState
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -19,6 +24,34 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
 class DeviceConnectManagerShutdownTest {
+    @Test
+    fun enabledManagerWithNoPeersDoesNotRepeatNetworkMaintenance() =
+        runBlocking {
+            val addresses = AtomicInteger()
+            val manager =
+                DeviceConnectManager(
+                    settings = Settings(MapSettings()),
+                    identityProvider = ::testIdentity,
+                    localInfoProvider = { DeviceInfoPayload("idle-device", "Idle", "Test") },
+                    localAddressProvider = {
+                        addresses.incrementAndGet()
+                        emptySet()
+                    },
+                )
+            try {
+                manager.enable(Unit)
+                val initial = addresses.get()
+                delay(5_250)
+                assertTrue(
+                    manager.state.value.peers
+                        .isEmpty(),
+                )
+                assertEquals(initial, addresses.get())
+            } finally {
+                manager.release()
+            }
+        }
+
     @Test
     fun releasesEnabledDesktopManagerPromptly() =
         runBlocking {
@@ -161,6 +194,7 @@ class DeviceConnectManagerShutdownTest {
                 assertTrue(manager.state.value.localAddress in addresses.get())
 
                 addresses.set(setOf("192.168.1.20", "192.168.2.20"))
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("changed-addresses"))
                 withTimeout(12.seconds) {
                     manager.state.first { state ->
                         state.localAddress in addresses.get() &&
@@ -285,6 +319,13 @@ private class ShutdownPlaybackPort : DeviceConnectPlaybackPort {
         shouldCommit: () -> Boolean,
     ) {
         if (shouldCommit()) state = snapshot.playback.copy(positionMs = positionMs)
+    }
+
+    private var controlling = false
+
+    override suspend fun setControllerPlayback(playback: DcLocalPlaybackState?) {
+        if (playback != null || controlling) state = playback ?: state.copy(playing = false)
+        controlling = playback != null
     }
 
     override suspend fun setPlaying(playing: Boolean) {

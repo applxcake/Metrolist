@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -152,42 +154,7 @@ internal fun ActivityHeatmap(dailyStats: Map<String, Int>) {
                                     if (day == null) {
                                         Spacer(Modifier.size(cellSize))
                                     } else {
-                                        val selected = day.date == selectedDate
-                                        val description = chartDescription(formatter.date(day.date), day.count, formatter)
-                                        val corner by animateDpAsState(
-                                            cellSize * if (selected) 0.4f else 0.12f,
-                                            MaterialTheme.motionScheme.fastSpatialSpec(),
-                                        )
-                                        val inset by animateDpAsState(
-                                            if (selected) 2.dp else 4.dp,
-                                            MaterialTheme.motionScheme.fastSpatialSpec(),
-                                        )
-                                        val bucket = buckets.indexOfFirst { day.count in it }
-                                        Box(
-                                            Modifier.size(cellSize).chartSelection(description, selected) {
-                                                selectedDate = day.date
-                                            },
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Box(
-                                                Modifier
-                                                    .fillMaxSize()
-                                                    .padding(inset)
-                                                    .clip(RoundedCornerShape(corner))
-                                                    .background(activityColor(bucket, buckets.lastIndex))
-                                                    .then(
-                                                        if (selected) {
-                                                            Modifier.border(
-                                                                2.dp,
-                                                                MaterialTheme.colorScheme.onSurface,
-                                                                RoundedCornerShape(corner),
-                                                            )
-                                                        } else {
-                                                            Modifier
-                                                        },
-                                                    ),
-                                            )
-                                        }
+                                        HeatmapCell(day, cellSize, day.date == selectedDate, buckets, formatter) { selectedDate = day.date }
                                     }
                                 }
                             }
@@ -225,6 +192,32 @@ internal fun ActivityHeatmap(dailyStats: Map<String, Int>) {
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HeatmapCell(
+    day: StatisticsDay,
+    cellSize: Dp,
+    selected: Boolean,
+    buckets: List<IntRange>,
+    formatter: StatisticsFormatter,
+    onSelect: () -> Unit,
+) {
+    val label = remember(day.date, formatter) { formatter.date(day.date) }
+    val description = chartDescription(label, day.count, formatter)
+    val corner = animateDpAsState(cellSize * if (selected) 0.4f else 0.12f, MaterialTheme.motionScheme.fastSpatialSpec())
+    val inset = animateDpAsState(if (selected) 2.dp else 4.dp, MaterialTheme.motionScheme.fastSpatialSpec())
+    val bucket = buckets.indexOfFirst { day.count in it }
+    val color = activityColor(bucket, buckets.lastIndex)
+    val outline = MaterialTheme.colorScheme.onSurface
+    Canvas(Modifier.size(cellSize).chartSelection(description, selected, onSelect)) {
+        val padding = inset.value.toPx()
+        val bounds = Size((size.width - padding * 2).coerceAtLeast(0f), (size.height - padding * 2).coerceAtLeast(0f))
+        val radius = CornerRadius(corner.value.toPx())
+        drawRoundRect(color, Offset(padding, padding), bounds, radius)
+        if (selected) drawRoundRect(outline, Offset(padding, padding), bounds, radius, style = Stroke(2.dp.toPx()))
     }
 }
 
@@ -299,55 +292,15 @@ internal fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
                         }
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                             counts.forEachIndexed { hour, count ->
-                                val selected = hour == selectedHour
-                                val fraction by animateFloatAsState(
-                                    listeningBarFraction(count, ticks.last(), 4.dp / chartHeight),
-                                    MaterialTheme.motionScheme.defaultSpatialSpec(),
-                                )
-                                val color by animateColorAsState(
-                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                                    MaterialTheme.motionScheme.fastEffectsSpec(),
-                                )
-                                val widthFraction by animateFloatAsState(
-                                    if (selected) 0.7f else 0.55f,
-                                    MaterialTheme.motionScheme.fastSpatialSpec(),
-                                )
-                                Box(
-                                    Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .chartSelection(chartDescription(formatter.hour(hour), count, formatter), selected) {
-                                            selectedHour =
-                                                hour
-                                        },
-                                    contentAlignment = Alignment.BottomCenter,
-                                ) {
-                                    if (count > 0) {
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth(widthFraction.coerceIn(0f, 1f))
-                                                .fillMaxHeight(fraction.coerceIn(0f, 1f))
-                                                .clip(
-                                                    RoundedCornerShape(
-                                                        topStart = 3.dp,
-                                                        topEnd = 3.dp,
-                                                        bottomStart = 0.dp,
-                                                        bottomEnd = 0.dp,
-                                                    ),
-                                                ).background(color),
-                                        )
-                                    } else {
-                                        Box(
-                                            Modifier
-                                                .width(10.dp)
-                                                .height(2.dp)
-                                                .clip(MaterialTheme.shapes.extraSmall)
-                                                .background(
-                                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                                ),
-                                        )
-                                    }
-                                }
+                                HourlyBar(
+                                    hour,
+                                    count,
+                                    hour == selectedHour,
+                                    ticks.last(),
+                                    chartHeight,
+                                    formatter,
+                                    Modifier.weight(1f).fillMaxHeight(),
+                                ) { selectedHour = hour }
                             }
                         }
                     }
@@ -426,6 +379,49 @@ private fun ChartDetail(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HourlyBar(
+    hour: Int,
+    count: Int,
+    selected: Boolean,
+    maximum: Long,
+    chartHeight: Dp,
+    formatter: StatisticsFormatter,
+    modifier: Modifier,
+    onSelect: () -> Unit,
+) {
+    val label = remember(hour, formatter) { formatter.hour(hour) }
+    val description = chartDescription(label, count, formatter)
+    val fraction =
+        animateFloatAsState(listeningBarFraction(count, maximum, 4.dp / chartHeight), MaterialTheme.motionScheme.defaultSpatialSpec())
+    val color =
+        animateColorAsState(
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+            MaterialTheme.motionScheme.fastEffectsSpec(),
+        )
+    val width = animateFloatAsState(if (selected) 0.7f else 0.55f, MaterialTheme.motionScheme.fastSpatialSpec())
+    val emptyColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    Canvas(modifier.chartSelection(description, selected, onSelect)) {
+        if (count > 0) {
+            val barWidth = size.width * width.value.coerceIn(0f, 1f)
+            val barHeight = size.height * fraction.value.coerceIn(0f, 1f)
+            val x = (size.width - barWidth) / 2f
+            val y = size.height - barHeight
+            val radius = minOf(3.dp.toPx(), barHeight / 2f)
+            drawRoundRect(color.value, Offset(x, y), Size(barWidth, barHeight), CornerRadius(radius))
+            drawRect(color.value, Offset(x, y + barHeight / 2f), Size(barWidth, barHeight / 2f))
+        } else {
+            drawRoundRect(
+                emptyColor,
+                Offset((size.width - 10.dp.toPx()) / 2f, size.height - 2.dp.toPx()),
+                Size(10.dp.toPx(), 2.dp.toPx()),
+                CornerRadius(1.dp.toPx()),
+            )
+        }
     }
 }
 

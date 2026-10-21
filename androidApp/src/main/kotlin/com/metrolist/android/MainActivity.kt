@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val app = application as App
-        val waitingForRestore = !app.startup.isReady
+        val waitingForRestore = app.restoringBackup
         installSplashScreen().setKeepOnScreenCondition { !app.startup.isReady }
         super.onCreate(savedInstanceState)
         incomingIntentState.value = intent

@@ -315,6 +315,43 @@ fun MediaContextMenu(
 }
 
 @Composable
+fun MediaContextMenu(
+    expanded: Boolean,
+    offset: DpOffset,
+    onDismiss: () -> Unit,
+    model: @Composable () -> MediaMenuModel,
+) {
+    CursorDropdownMenu(expanded, offset, onDismiss) {
+        val menu = model()
+        val topActions = menu.headerActions + menu.primaryActions
+        val groups =
+            (
+                if (topActions.size <=
+                    3
+                ) {
+                    menu.actionGroups
+                } else {
+                    listOf(menu.headerActions) + menu.actionGroups
+                }
+            ).filter { it.isNotEmpty() }
+        Column(Modifier.width(360.dp).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MediaContextMenuHeader(
+                menu.title,
+                menu.subtitle,
+                menu.thumbnail,
+                menu.fallbackIcon,
+                Modifier.size(52.dp),
+                menu.isExplicit,
+                menu.subtitleLinks,
+                menu.thumbnailAspectRatio,
+            )
+            ExpressiveMenuPrimaryActions(if (topActions.size <= 3) topActions else menu.primaryActions)
+            groups.forEachIndexed { index, actions -> ExpressiveMenuActionGroup(actions, index, groups.size) }
+        }
+    }
+}
+
+@Composable
 private fun MediaContextMenuHeader(
     title: String,
     subtitle: String?,

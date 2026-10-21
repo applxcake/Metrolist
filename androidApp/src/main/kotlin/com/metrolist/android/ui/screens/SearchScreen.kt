@@ -687,9 +687,12 @@ fun SearchScreen(
             onAddToQueue = {
                 showAlbumMenu = null
                 scope.launch {
-                    GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs.orEmpty().forEach {
-                        playerConnection?.addToQueue(it)
-                    }
+                    playerConnection?.addToQueue(
+                        GlobalYouTubeRepository.instance
+                            .getAlbum(album.id)
+                            ?.songs
+                            .orEmpty(),
+                    )
                 }
             },
             onShare = {

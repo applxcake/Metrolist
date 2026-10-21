@@ -2,6 +2,7 @@ package com.metrolist.desktop.backup
 
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
+import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
 import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
@@ -16,6 +17,9 @@ import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.PortableSetting
+import com.metrolist.shared.settings.PortableSettings
+import com.metrolist.shared.settings.SettingType
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.PropertiesSettings
 import kotlinx.coroutines.runBlocking
@@ -35,6 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.russhwolf.settings.Settings as KmpSettings
 
 class DesktopBackupRestoreManagerTest {
     private lateinit var root: File
@@ -88,9 +93,9 @@ class DesktopBackupRestoreManagerTest {
     @Test
     fun buildsDesktopRestartCommandForPackagedAndDevelopmentApps() {
         assertEquals(
-            listOf("/tmp/Metrolist.AppImage"),
+            listOf("/home/listener/.local/bin/metrolist"),
             desktopRestartCommand(
-                appImage = "/tmp/Metrolist.AppImage",
+                appImage = "/home/listener/.local/bin/metrolist",
                 command = "/usr/bin/java",
                 processArguments = listOf("-cp", "old", "Main"),
                 jvmArguments = emptyList(),
@@ -104,6 +109,17 @@ class DesktopBackupRestoreManagerTest {
                 appImage = null,
                 command = "/usr/bin/java",
                 processArguments = listOf("-Xmx8g"),
+                jvmArguments = listOf("-Xmx2g"),
+                classPath = "app libs",
+                mainClass = "Main",
+            ),
+        )
+        assertEquals(
+            listOf("/usr/bin/java", "-Xmx2g", "-cp", "app libs", "Main"),
+            desktopRestartCommand(
+                appImage = null,
+                command = "/usr/bin/java",
+                processArguments = null,
                 jvmArguments = listOf("-Xmx2g"),
                 classPath = "app libs",
                 mainClass = "Main",
@@ -504,6 +520,76 @@ class DesktopBackupRestoreManagerTest {
         assertEquals(originalSettings, settings.exportBackupSettings())
         assertTrue(archive.isFile)
     }
+
+    @Test
+    fun failedSettingsImportRemovesNewPreferencesWhenRollingBack() {
+        val properties = Properties()
+        val backing = PropertiesSettings(properties)
+        var failImport = true
+        val settings =
+            Settings(
+                object : KmpSettings by backing {
+                    override fun putBoolean(
+                        key: String,
+                        value: Boolean,
+                    ) {
+                        if (key == "hideExplicit" && failImport) {
+                            failImport = false
+                            error("forced settings failure")
+                        }
+                        backing.putBoolean(key, value)
+                    }
+                },
+            )
+        settings.innerTubeCookie = "current-cookie"
+        assertEquals("SYSTEM", settings.contentLanguage)
+        val previousSettings = settings.exportBackupSettings()
+        restore.mkdirs()
+        File(restore, "ready").writeText("1")
+        File(restore, BACKUP_SETTINGS_ENTRY).writeText(
+            Json.encodeToString(
+                PortableSettings(
+                    entries =
+                        listOf(
+                            PortableSetting("contentLanguage", SettingType.STRING, "fr"),
+                            PortableSetting("hideExplicit", SettingType.BOOLEAN, "true"),
+                        ),
+                ),
+            ),
+        )
+
+        assertFailsWith<IllegalStateException> {
+            DesktopBackupRestoreManager.applyPendingRestore(settings) { emptyList() }
+        }
+
+        assertEquals(previousSettings, settings.exportBackupSettings())
+        assertEquals("SYSTEM", settings.contentLanguage)
+        assertEquals("current-cookie", settings.innerTubeCookie)
+        assertFalse(backing.hasKey("contentLanguage"))
+        assertFalse(backing.hasKey("hideExplicit"))
+    }
+
+    @Test
+    fun backupRejectsLiveDatabaseAndSidecarDestinationsWithoutChangingThem() =
+        runBlocking {
+            val initial = getDatabaseBuilder(database).build()
+            try {
+                initial.dao().upsert(SongEntity(id = "kept", title = "Keep this song"))
+            } finally {
+                initial.close()
+            }
+            val originalDatabase = database.readBytes().toList()
+            for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+                val destination = File(database.path + suffix)
+                if (suffix.isNotEmpty()) destination.writeText("preserve $suffix")
+                val originalDestination = destination.readBytes().toList()
+
+                assertTrue(DesktopBackupRestoreManager.backup(destination).isFailure, "Must reject $suffix")
+                assertEquals(originalDestination, destination.readBytes().toList())
+                assertEquals(originalDatabase, database.readBytes().toList())
+                if (suffix.isNotEmpty()) destination.delete()
+            }
+        }
 
     private fun androidV1Database(): File =
         File(root, "android-v1-${System.nanoTime()}.db").also { file ->

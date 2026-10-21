@@ -14,9 +14,11 @@ class NormalizationAudioProcessorTest {
     @Test
     fun playersUseTheirOwnMetadataAndLivePreferencesWithoutApplyingAttenuationTwice() {
         var enabled = true
+        var calculations = 0
 
         fun processor(lufs: Double) =
             NormalizationAudioProcessor {
+                calculations++
                 playbackNormalizationGain(it?.loudnessDb, enabled, perceptualLoudnessDb = it?.perceptualLoudnessDb)
             }.apply {
                 resource = PlaybackResource("song", "file:///song", emptyMap(), 0.0, null, perceptualLoudnessDb = lufs)
@@ -37,7 +39,10 @@ class NormalizationAudioProcessorTest {
         assertEquals(1412.toShort(), process(incoming, 1000))
         assertTrue(process(incoming, Short.MAX_VALUE) in 30_000..Short.MAX_VALUE)
         assertTrue(process(incoming, 30_000) < process(incoming, Short.MAX_VALUE))
+        incoming.resource = incoming.resource
+        assertEquals(2, calculations)
         enabled = false
+        incoming.refreshGain()
         assertEquals(1000.toShort(), process(incoming, 1000))
         enabled = true
         incoming.resource = incoming.resource?.copy(perceptualLoudnessDb = -16.0)

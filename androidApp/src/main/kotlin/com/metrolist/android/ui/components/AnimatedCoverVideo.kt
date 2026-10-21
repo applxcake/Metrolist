@@ -62,6 +62,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
@@ -307,6 +308,7 @@ private class ArtworkVideoSession {
                         cachedAvailable = !CanvasCache.isCachedUrl(url) || CanvasCache.get(context).find(url) != null,
                     )
                 var fallback = sources.second
+                val clockPlaying = MutableStateFlow(videoPlayer.playWhenReady)
                 var clockJob: Job? = null
                 var watchdogJob: Job? = null
 
@@ -345,7 +347,7 @@ private class ArtworkVideoSession {
                                     clips = source.clips,
                                     currentPositionMs = { videoPlayer.currentPosition },
                                     isPlaying = { videoPlayer.isPlaying },
-                                    playWhenReady = { videoPlayer.playWhenReady },
+                                    playWhenReady = clockPlaying,
                                     isEnded = { videoPlayer.playbackState == Player.STATE_ENDED },
                                     updatePlaybackPosition = { position -> openSources.forEach { it.updatePlaybackPosition(position) } },
                                     seekTo = videoPlayer::seekTo,
@@ -355,6 +357,13 @@ private class ArtworkVideoSession {
                 }
                 videoPlayer.addListener(
                     object : Player.Listener {
+                        override fun onPlayWhenReadyChanged(
+                            playWhenReady: Boolean,
+                            reason: Int,
+                        ) {
+                            clockPlaying.value = playWhenReady
+                        }
+
                         override fun onRenderedFirstFrame() {
                             if (!failed) notify(onReady)
                         }

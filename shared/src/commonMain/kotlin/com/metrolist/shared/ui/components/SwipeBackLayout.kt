@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -184,23 +186,16 @@ fun SwipeBackLayout(
                 },
     ) {
         val widthPx = constraints.maxWidth.toFloat()
-        val isSwiping = isDragging || dragOffset != 0f
-        val progress = if (widthPx > 0f) (abs(dragOffset) / widthPx).coerceIn(0f, 1f) else 0f
+        val isSwiping by remember { derivedStateOf { isDragging || dragOffset != 0f } }
+        val progress = { if (widthPx > 0f) (abs(dragOffset) / widthPx).coerceIn(0f, 1f) else 0f }
 
         // Underlay: Render previous screen with parallax + scrim
         if (isSwiping && previousContent != null) {
-            val parallaxOffsetX =
-                if (!isRtl) {
-                    (-widthPx * 0.25f * (1f - progress)).roundToInt()
-                } else {
-                    (widthPx * 0.25f * (1f - progress)).roundToInt()
-                }
-
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .offset { IntOffset(parallaxOffsetX, 0) },
+                        .offset { IntOffset(((if (isRtl) 1f else -1f) * widthPx * 0.25f * (1f - progress())).roundToInt(), 0) },
             ) {
                 previousContent()
                 // Scrim overlay fading out as progress approaches 1
@@ -208,7 +203,7 @@ fun SwipeBackLayout(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.25f * (1f - progress))),
+                            .drawBehind { drawRect(Color.Black.copy(alpha = 0.25f * (1f - progress()))) },
                 )
             }
         }
@@ -217,40 +212,43 @@ fun SwipeBackLayout(
         if (isSwiping) {
             val shadowWidth = 16.dp
             val shadowWidthPx = with(density) { shadowWidth.toPx() }
-            val shadowAlpha = 0.22f * (1f - progress * 0.5f)
-            if (!isRtl && dragOffset > 0f) {
+            if (!isRtl) {
                 Box(
                     modifier =
                         Modifier
                             .fillMaxHeight()
                             .width(shadowWidth)
                             .offset { IntOffset((dragOffset - shadowWidthPx).roundToInt(), 0) }
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors =
-                                        listOf(
-                                            Color.Transparent,
-                                            Color.Black.copy(alpha = shadowAlpha),
-                                        ),
-                                ),
-                            ),
+                            .drawBehind {
+                                drawRect(
+                                    Brush.horizontalGradient(
+                                        colors =
+                                            listOf(
+                                                Color.Transparent,
+                                                Color.Black.copy(alpha = 0.22f * (1f - progress() * 0.5f)),
+                                            ),
+                                    ),
+                                )
+                            },
                 )
-            } else if (isRtl && dragOffset < 0f) {
+            } else {
                 Box(
                     modifier =
                         Modifier
                             .fillMaxHeight()
                             .width(shadowWidth)
                             .offset { IntOffset((widthPx + dragOffset).roundToInt(), 0) }
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors =
-                                        listOf(
-                                            Color.Black.copy(alpha = shadowAlpha),
-                                            Color.Transparent,
-                                        ),
-                                ),
-                            ),
+                            .drawBehind {
+                                drawRect(
+                                    Brush.horizontalGradient(
+                                        colors =
+                                            listOf(
+                                                Color.Black.copy(alpha = 0.22f * (1f - progress() * 0.5f)),
+                                                Color.Transparent,
+                                            ),
+                                    ),
+                                )
+                            },
                 )
             }
         }

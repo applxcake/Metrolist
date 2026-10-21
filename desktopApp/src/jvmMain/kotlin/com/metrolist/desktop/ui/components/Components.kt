@@ -111,9 +111,10 @@ fun AsyncImage(
             }
         }
     var hasError by remember(canonicalUrl) { mutableStateOf(false) }
+    val artworkColorsEnabled = Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme
 
-    LaunchedEffect(canonicalUrl, extractColor) {
-        if (!extractColor || !Settings.shared.dynamicTheme) return@LaunchedEffect
+    LaunchedEffect(canonicalUrl, extractColor, artworkColorsEnabled) {
+        if (!extractColor || !artworkColorsEnabled) return@LaunchedEffect
         val requestMutex = artworkThemeRequestMutexes.computeIfAbsent(canonicalUrl) { Mutex() }
         val themeData =
             try {
@@ -128,7 +129,7 @@ fun AsyncImage(
             } finally {
                 artworkThemeRequestMutexes.remove(canonicalUrl, requestMutex)
             } ?: return@LaunchedEffect
-        if (Settings.shared.dynamicTheme) {
+        if (Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme) {
             UiState.seedColor = themeData.seedColor
         }
     }

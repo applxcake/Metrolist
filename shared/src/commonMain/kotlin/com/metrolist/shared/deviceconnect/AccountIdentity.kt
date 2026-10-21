@@ -15,8 +15,17 @@ package com.metrolist.shared.deviceconnect
 import com.metrolist.shared.auth.supportedYouTubeAuthCredential
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.sanitizeDataSyncId
+import kotlin.concurrent.Volatile
 
 object AccountIdentity {
+    private data class CachedIdentity(
+        val cookie: String,
+        val dataSyncId: String,
+        val identity: AccountIdentitySnapshot,
+    )
+
+    @Volatile private var cached: CachedIdentity? = null
+
     /**
      * Credential-bound material used only for legacy account proofs. The credential and account identifier
      * never leave this device. When signed out this is empty; anonymous authorization is handled
@@ -26,9 +35,19 @@ object AccountIdentity {
 
     /** Immutable account material used by a single Device Connect handshake. */
     fun snapshot(): AccountIdentitySnapshot {
-        val dataSyncId = sanitizeDataSyncId(Settings.shared.dataSyncId).trim()
+        val cookie = Settings.shared.innerTubeCookie
+        val rawDataSyncId = Settings.shared.dataSyncId
+        cached?.let { if (it.cookie == cookie && it.dataSyncId == rawDataSyncId) return it.identity }
+        return derive(cookie, rawDataSyncId).also { cached = CachedIdentity(cookie, rawDataSyncId, it) }
+    }
+
+    private fun derive(
+        cookie: String,
+        rawDataSyncId: String,
+    ): AccountIdentitySnapshot {
+        val dataSyncId = sanitizeDataSyncId(rawDataSyncId).trim()
         val credential =
-            supportedYouTubeAuthCredential(Settings.shared.innerTubeCookie.trim())
+            supportedYouTubeAuthCredential(cookie.trim())
                 ?: return AccountIdentitySnapshot(
                     secret = "",
                     fingerprint = "",

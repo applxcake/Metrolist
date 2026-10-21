@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.HistoryViewModel
@@ -40,11 +39,12 @@ fun HistoryScreen(
     var menuEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var editEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var deleteEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
-    val entries = uiState.entries.map(HistoryEntry::toUi)
-    val displayedEntries = uiState.displayedEntries.map(HistoryEntry::toUi)
+    val entries = uiState.uiEntries
+    val displayedEntries = uiState.uiDisplayedEntries
 
     HistoryContent(
         entries = entries,
+        onLoadMore = if (uiState.hasMore) viewModel::loadMore else null,
         displayedEntries = displayedEntries,
         query = uiState.query,
         sortMode = uiState.sortMode,
@@ -124,19 +124,6 @@ fun HistoryScreen(
         )
     }
 }
-
-private fun HistoryEntry.toUi() =
-    HistoryEntryUi(
-        id = id.toString(),
-        songId = songId,
-        title = title,
-        artists = artists,
-        album = album,
-        thumbnailUrl = thumbnailUrl,
-        playedAt = playedAt,
-        remoteFeedbackToken = remoteFeedbackToken,
-        playTimeMs = playTimeMs,
-    )
 
 private fun formatHistoryMonth(playedAt: Long): String =
     DateTimeFormatter

@@ -10,6 +10,9 @@ import com.metrolist.shared.model.parseMusicVideoType
 import kotlin.math.abs
 
 object MusicVideoMatcher {
+    private val TITLE_SUFFIX_PATTERN = Regex("""^(?:19|20)\d{2}|pt\s*\d+|part\s*\d+|vol\s*\d+$""", RegexOption.IGNORE_CASE)
+    private val ARTIST_SEPARATOR_PATTERN = Regex("""^(?:\s*:\s*|\s+[-–—~|/•]\s*|\s*[/|•]\s*)""")
+
     fun findBestTrackMatch(
         video: SongItem,
         candidates: List<YTItem>,
@@ -152,7 +155,7 @@ object MusicVideoMatcher {
             val normArtist = normalizeName(artist)
             if (normTitle.startsWith(normArtist)) {
                 val after = title.drop(artist.length).trimStart()
-                val sepPattern = Regex("""^(?:\s*:\s*|\s+[-–—~|/•]\s*|\s*[/|•]\s*)""")
+                val sepPattern = ARTIST_SEPARATOR_PATTERN
                 val sepMatch = sepPattern.find(after)
                 if (sepMatch != null) {
                     return after.substring(sepMatch.range.last + 1).trim()
@@ -184,7 +187,7 @@ object MusicVideoMatcher {
                 val remainder = coreVideo.removePrefix(coreTrack).trim()
                 if (remainder.isBlank() ||
                     remainder.all { it.isDigit() || it.isWhitespace() } ||
-                    remainder.matches(Regex("""^(?:19|20)\d{2}|pt\s*\d+|part\s*\d+|vol\s*\d+$""", RegexOption.IGNORE_CASE))
+                    remainder.matches(TITLE_SUFFIX_PATTERN)
                 ) {
                     return true
                 }
@@ -205,7 +208,7 @@ object MusicVideoMatcher {
                         val remainder = coreSegment.removePrefix(coreTrack).trim()
                         if (remainder.isBlank() ||
                             remainder.all { it.isDigit() || it.isWhitespace() } ||
-                            remainder.matches(Regex("""^(?:19|20)\d{2}|pt\s*\d+|part\s*\d+|vol\s*\d+$""", RegexOption.IGNORE_CASE))
+                            remainder.matches(TITLE_SUFFIX_PATTERN)
                         ) {
                             return true
                         }
@@ -235,19 +238,10 @@ object MusicVideoMatcher {
     ): Boolean {
         val normTrack = normalizeTitle(trackTitle)
         val normCandidate = normalizeTitle(candidateTitle)
-        for (variant in DISQUALIFYING_VARIANTS) {
-            val variantNorm = normalizeTitle(variant)
-            if (!normTrack.containsWord(variantNorm) && normCandidate.containsWord(variantNorm)) {
-                return true
-            }
+        for (pattern in DISQUALIFYING_VARIANT_PATTERNS) {
+            if (!pattern.containsMatchIn(normTrack) && pattern.containsMatchIn(normCandidate)) return true
         }
         return false
-    }
-
-    private fun String.containsWord(word: String): Boolean {
-        if (word.isBlank() || this.isBlank()) return false
-        val regex = Regex("""(?:\b|\s|^)${Regex.escape(word)}(?:\b|\s|$)""", RegexOption.IGNORE_CASE)
-        return regex.containsMatchIn(this)
     }
 
     private fun nameMatching(
@@ -485,6 +479,12 @@ object MusicVideoMatcher {
             "behind the scenes",
             "synthesia",
         )
+
+    private val DISQUALIFYING_VARIANT_PATTERNS =
+        DISQUALIFYING_VARIANTS.map { variant ->
+            val word = normalizeTitle(variant)
+            Regex("""(?:\b|\s|^)${Regex.escape(word)}(?:\b|\s|$)""", RegexOption.IGNORE_CASE)
+        }
 
     private val NON_OFFICIAL_VARIANT_PATTERN =
         Regex(

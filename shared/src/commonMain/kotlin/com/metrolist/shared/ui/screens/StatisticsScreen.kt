@@ -457,7 +457,6 @@ fun StatisticsDetailScreen(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(uiEnhanced(6.dp, 12.dp)))
                         .combinedClickable(
                             onClick = { onItemClick(item) },
                             onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null,
@@ -576,19 +575,10 @@ private fun StatisticsCarousel(
             ) {
                 items(items, key = { it.id }) { item ->
                     val thumbnailSize = currentGridThumbnailHeight()
-                    val containerShape =
-                        if (item.circularArtwork) {
-                            RoundedCornerShape(
-                                uiEnhanced(12.dp, 16.dp),
-                            )
-                        } else {
-                            RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
-                        }
                     val isTrack = item.id.startsWith("track:")
                     Column(
                         Modifier
                             .width(thumbnailSize)
-                            .clip(containerShape)
                             .combinedClickable(role = Role.Button, onClick = {
                                 onItemClick(item)
                             }, onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null)

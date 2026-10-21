@@ -21,7 +21,14 @@ class MusicQueue {
     private class Entry(
         val key: Long,
         var song: SongItem,
-    )
+    ) {
+        var published = MusicQueueEntry(key, song)
+
+        fun publish(): MusicQueueEntry {
+            if (published.song !== song) published = MusicQueueEntry(key, song)
+            return published
+        }
+    }
 
     var recommendationsSongsOnly: Boolean = false
         private set
@@ -52,37 +59,15 @@ class MusicQueue {
             _shuffleEnabled.value = value
         }
 
-    fun snapshot(): MusicQueueSnapshot {
-        val originalIndices = originalEntries.withIndex().associate { it.value to it.index }
-        return MusicQueueSnapshot(
-            recommendationsSongsOnly = recommendationsSongsOnly,
-            displayedItems = _items.value,
-            originalItems = originalEntries.map { it.song },
-            currentIndex = _currentIndex.value,
-            isShuffled = isShuffled,
-            originalIndices = displayedEntries.map(originalIndices::getValue),
-        )
-    }
+    fun snapshot(): MusicQueueSnapshot = _snapshots.value
 
     fun restore(snapshot: MusicQueueSnapshot) {
-        recommendationsSongsOnly = snapshot.recommendationsSongsOnly
-        val displayed = snapshot.displayedItems
-        val canonical = snapshot.originalItems.takeIf { it.hasSameOccurrencesAs(displayed) } ?: displayed
-        val originalIndices =
-            snapshot.originalIndices.takeIf { indices ->
-                canonical === snapshot.originalItems &&
-                    indices.size == displayed.size &&
-                    indices.toSet().size == canonical.size &&
-                    indices.indices.all { canonical.getOrNull(indices[it]) == displayed[it] }
-            } ?: run {
-                // ponytail: legacy snapshots cannot identify equal occurrences; new snapshots persist their canonical indices.
-                val occurrences = canonical.withIndex().groupBy({ it.value }, { it.index }).mapValues { ArrayDeque(it.value) }
-                displayed.map { occurrences.getValue(it).removeFirst() }
-            }
-        originalEntries = canonical.map { Entry(nextEntryKey++, it) }
-        displayedEntries = originalIndices.map(originalEntries::get)
-        isShuffled = snapshot.isShuffled && displayed.isNotEmpty()
-        publishItems(snapshot.currentIndex.coerceIn(-1, displayed.lastIndex))
+        val normalized = snapshot.forRestore(true)
+        recommendationsSongsOnly = normalized.recommendationsSongsOnly
+        originalEntries = normalized.originalItems.map { Entry(nextEntryKey++, it) }
+        displayedEntries = normalized.originalIndices.map(originalEntries::get)
+        isShuffled = normalized.isShuffled
+        publishItems(normalized.currentIndex)
     }
 
     fun setQueue(
@@ -157,17 +142,31 @@ class MusicQueue {
         return song
     }
 
+    /** Continuations retain occurrences and canonical order even while shuffled. */
+    fun appendPage(songs: List<SongItem>) {
+        if (songs.isEmpty()) return
+        val entries = songs.map { Entry(nextEntryKey++, it) }
+        originalEntries = originalEntries + entries
+        displayedEntries = displayedEntries + if (isShuffled) entries.shuffled() else entries
+        publishItems()
+    }
+
     fun addToQueue(
         songs: List<SongItem>,
         preventDuplicates: Boolean = false,
         insertIndex: Int? = null,
     ) {
-        if (preventDuplicates) removeSongs(songs.mapTo(mutableSetOf()) { it.id }, keepCurrent = true)
+        var insertAt = (insertIndex ?: displayedEntries.size).coerceIn(0, displayedEntries.size)
+        if (preventDuplicates) {
+            val songIds = songs.mapTo(mutableSetOf()) { it.id }
+            val current = displayedEntries.getOrNull(_currentIndex.value)
+            insertAt -= displayedEntries.take(insertAt).count { it !== current && it.song.id in songIds }
+            removeSongs(songIds, keepCurrent = true)
+        }
         val currentId = currentItem()?.id
         val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == currentId } else songs
         if (newSongs.isEmpty()) return
         val entries = newSongs.map { Entry(nextEntryKey++, it) }
-        val insertAt = (insertIndex ?: displayedEntries.size).coerceIn(0, displayedEntries.size)
         displayedEntries = displayedEntries.toMutableList().apply { addAll(insertAt, entries) }
         originalEntries = originalEntries.toMutableList().apply { addAll(if (isShuffled) size else insertAt, entries) }
         publishItems(_currentIndex.value + if (insertAt <= _currentIndex.value) entries.size else 0)
@@ -316,15 +315,24 @@ class MusicQueue {
     }
 
     private fun publishItems(index: Int = _currentIndex.value) {
-        val entries = displayedEntries.map { MusicQueueEntry(it.key, it.song) }
+        val entries = displayedEntries.map { it.publish() }
         _items.value = entries.map { it.song }
         _currentIndex.value = index
         _state.value = MusicQueueState(entries, index)
-        publishSnapshot()
+        val originalIndices = originalEntries.withIndex().associate { it.value to it.index }
+        _snapshots.value =
+            MusicQueueSnapshot(
+                displayedItems = _items.value,
+                originalItems = originalEntries.map { it.song },
+                originalIndices = displayedEntries.map(originalIndices::getValue),
+                currentIndex = index,
+                isShuffled = isShuffled,
+                recommendationsSongsOnly = recommendationsSongsOnly,
+            )
     }
 
     private fun publishSnapshot() {
-        _snapshots.value = snapshot()
+        _snapshots.value = _snapshots.value.copy(currentIndex = _currentIndex.value, isShuffled = isShuffled)
     }
 }
 
@@ -340,12 +348,36 @@ data class MusicQueueSnapshot(
     val originalIndices: List<Int> = emptyList(),
     val recommendationsSongsOnly: Boolean = false,
 ) {
-    fun forRestore(rememberShuffle: Boolean): MusicQueueSnapshot =
-        MusicQueue()
-            .also { queue ->
-                queue.restore(this)
-                if (!rememberShuffle && queue.isShuffled) queue.toggleShuffle()
-            }.snapshot()
+    fun forRestore(rememberShuffle: Boolean): MusicQueueSnapshot {
+        val canonical = originalItems.takeIf { it.hasSameOccurrencesAs(displayedItems) } ?: displayedItems
+        val indices =
+            originalIndices.takeIf { indices ->
+                canonical === originalItems && indices.size == displayedItems.size &&
+                    indices.toSet().size == canonical.size &&
+                    indices.indices.all { canonical.getOrNull(indices[it]) == displayedItems[it] }
+            } ?: run {
+                // Legacy snapshots cannot distinguish equal occurrences without the canonical permutation.
+                val occurrences = canonical.withIndex().groupBy({ it.value }, { it.index }).mapValues { ArrayDeque(it.value) }
+                displayedItems.map { occurrences.getValue(it).removeFirst() }
+            }
+        val index = currentIndex.coerceIn(-1, displayedItems.lastIndex)
+        if (!rememberShuffle && isShuffled && displayedItems.isNotEmpty()) {
+            return copy(
+                displayedItems = canonical,
+                originalItems = canonical,
+                originalIndices = canonical.indices.toList(),
+                currentIndex = indices.getOrNull(index) ?: -1,
+                isShuffled = false,
+            )
+        }
+        return copy(
+            originalItems = canonical,
+            originalIndices = indices,
+            currentIndex = index,
+            isShuffled =
+                isShuffled && displayedItems.isNotEmpty(),
+        )
+    }
 }
 
 data class IndexedQueueItem(

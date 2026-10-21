@@ -145,6 +145,7 @@ fun HistoryContent(
     canRefresh: Boolean = true,
     onSongMenu: ((HistoryEntryUi) -> Unit)? = null,
     showInlineEntryMenu: Boolean = true,
+    onLoadMore: (() -> Unit)? = null,
 ) {
     var editingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
@@ -340,6 +341,14 @@ fun HistoryContent(
                                         editText = stringResource(Res.string.edit),
                                         deleteText = stringResource(Res.string.delete),
                                     )
+                                }
+                            }
+                            if (onLoadMore != null) {
+                                item(key = "history_load_more") {
+                                    LaunchedEffect(displayedEntries.size) { onLoadMore() }
+                                    Box(Modifier.fillMaxWidth().padding(MdSpacing.sm), contentAlignment = Alignment.Center) {
+                                        ContainedLoadingIndicator()
+                                    }
                                 }
                             }
                         }

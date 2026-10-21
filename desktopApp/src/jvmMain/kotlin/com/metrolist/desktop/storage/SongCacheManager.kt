@@ -5,6 +5,7 @@
 package com.metrolist.desktop.storage
 
 import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.withDatabaseTransaction
@@ -14,7 +15,9 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.network.sharedHttpEngine
+import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.downloadSabrAudio
+import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.XdgUtils
@@ -40,6 +43,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.getString
@@ -62,6 +66,9 @@ data class CachedSongEntry(
     val explicitness: Boolean? = null,
     val loudnessDb: Double? = null,
     val perceptualLoudnessDb: Double? = null,
+    val itag: Int? = null,
+    val mimeType: String? = null,
+    val codecs: String? = null,
 ) {
     fun toPlaybackResource(): PlaybackResource =
         PlaybackResource(
@@ -73,6 +80,10 @@ data class CachedSongEntry(
             expiresAt = null,
             clientName = "local",
             profileId = "cached-audio",
+            contentLengthBytes = fileSize,
+            itag = itag,
+            mimeType = mimeType,
+            codecs = codecs,
         )
 
     fun toSongItem(): SongItem =
@@ -225,6 +236,7 @@ object SongCacheManager {
 
     fun setMaxCacheSizeMB(sizeMB: Long) {
         cacheSettingsFile.writeText(sizeMB.toString())
+        DirectPlaybackCache.clear()
     }
 
     fun isSongCached(songId: String): Boolean = songId in _cachedSongIds.value
@@ -290,6 +302,7 @@ object SongCacheManager {
                     val pendingFile = cacheFile("$baseName.${System.nanoTime()}.tmp")
                     temp = pendingFile
                     var total = 0L
+                    var spaceRemaining = 0L
                     response.bodyAsChannel().toInputStream().use { input ->
                         pendingFile.outputStream().use { output ->
                             val buffer = ByteArray(8192)
@@ -297,11 +310,11 @@ object SongCacheManager {
                                 val count = input.read(buffer)
                                 if (count < 0) break
                                 total += count
-                                if (total > limit ||
-                                    cacheDir.usableSpace < count + 1024 * 1024L
-                                ) {
+                                if (spaceRemaining < count) spaceRemaining = minOf(8L * 1024 * 1024, cacheDir.usableSpace - 1024 * 1024)
+                                if (total > limit || spaceRemaining < count) {
                                     throw IOException("Download limit or disk space exceeded")
                                 }
+                                spaceRemaining -= count
                                 output.write(buffer, 0, count)
                             }
                             output.flush()
@@ -320,6 +333,50 @@ object SongCacheManager {
             throw e
         } finally {
             temp?.delete()
+        }
+    }
+
+    suspend fun copyCachedAudio(
+        resource: PlaybackResource,
+        destination: File,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            synchronized(indexLock) {
+                val entry = _cachedSongs.value.find { it.songId == resource.videoId } ?: return@synchronized false
+                if (!canReuseCachedAudio(resource, entry.itag, entry.mimeType, entry.codecs, entry.fileSize)) return@synchronized false
+                val source = safeFile(entry.filePath)?.takeIf { it.isFile && it.length() == entry.fileSize } ?: return@synchronized false
+                try {
+                    source.copyTo(destination, overwrite = true)
+                    true
+                } catch (_: IOException) {
+                    destination.delete()
+                    false
+                }
+            }
+        }
+
+    fun capturePlayback(resource: PlaybackResource): DirectPlaybackCache.Capture? {
+        if (!Settings.shared.songCacheEnabled || Settings.shared.devtoolsPlaybackClient != PlaybackClientCatalog.AUTOMATIC_ID) return null
+        val maxMb = getMaxCacheSizeMB()
+        val budget = if (maxMb < 0) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, maxMb * 1024 * 1024)
+        return DirectPlaybackCache.begin(resource, File(cacheDir, "playback-tee"), budget)
+    }
+
+    private suspend fun importPlaybackCapture(
+        resource: PlaybackResource,
+        songId: String,
+        budget: Long,
+    ): File? {
+        val size = resource.contentLengthBytes ?: return null
+        if (size > budget) return null
+        val pending = cacheFile("$songId.${System.nanoTime()}.tmp")
+        val destination = cacheFile(songId + extension(resource.mimeType, false))
+        try {
+            if (!DirectPlaybackCache.copyComplete(resource, pending)) return null
+            if (reserveCacheBytes(size) < size || !DownloadManager.promoteTempFile(pending, destination, 1024L)) return null
+            return destination
+        } finally {
+            pending.delete()
         }
     }
 
@@ -363,93 +420,101 @@ object SongCacheManager {
         if (!DownloadManager.isValidSongId(targetSong.id) || getCachedPlaybackResource(targetSong.id) != null) return
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
-                downloadMutex.withLock {
-                    var audio: File? = null
-                    var thumbnail: File? = null
-                    try {
-                        awaitReady()
-                        val cacheResource =
-                            resource?.takeIf { candidate ->
-                                candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false
-                            }
-                                ?: runCatching {
-                                    val quality =
-                                        try {
-                                            AudioQuality.valueOf(Settings.shared.audioQuality)
-                                        } catch (_: Exception) {
-                                            AudioQuality.AUTO
-                                        }
-                                    val hints = targetSong.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-                                    GlobalYouTubeRepository.streamResolver?.resolveRemote(
-                                        targetSong.id,
-                                        hints,
-                                        quality,
-                                        sourceSong = targetSong,
-                                        refresh = true,
-                                    )
-                                }.getOrNull()
-                                ?: throw IOException("Failed to get stream URL")
-                        if (!cacheResource.isDirectFile && !cacheResource.isSabr) {
-                            return@withLock
-                        }
-                        val maximumCacheBytes = getMaxCacheSizeMB() * 1024 * 1024
-                        val cacheBudget = if (maximumCacheBytes < 0L) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, maximumCacheBytes)
-                        audio =
-                            if (cacheResource.isSabr) {
-                                fetchSabr(cacheResource, targetSong.id, cacheBudget, awaitReady)
-                            } else {
-                                fetch(cacheResource.url, targetSong.id, false, cacheResource.headers, cacheBudget)
-                                    ?: throw IOException("Audio download failed")
-                            }
-                        val thumbnailBudget =
-                            if (maximumCacheBytes < 0L) {
-                                MAX_THUMBNAIL_BYTES
-                            } else {
-                                (maximumCacheBytes - getCacheSizeBytes() - audio.length()).coerceAtLeast(0L)
-                            }
-                        thumbnail =
-                            targetSong.thumbnail?.takeIf { it.isNotBlank() }?.let {
-                                try {
-                                    fetch(it, "${targetSong.id}-thumb", true, maxBytes = thumbnailBudget)
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (_: Exception) {
-                                    null
+                try {
+                    resource?.let { DirectPlaybackCache.awaitCompletion(it) }
+                    downloadMutex.withLock {
+                        var audio: File? = null
+                        var thumbnail: File? = null
+                        try {
+                            awaitReady()
+                            val cacheResource =
+                                resource?.takeIf { candidate ->
+                                    candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false
                                 }
+                                    ?: runCatching {
+                                        val quality =
+                                            try {
+                                                AudioQuality.valueOf(Settings.shared.audioQuality)
+                                            } catch (_: Exception) {
+                                                AudioQuality.AUTO
+                                            }
+                                        val hints = targetSong.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
+                                        GlobalYouTubeRepository.streamResolver?.resolveRemote(
+                                            targetSong.id,
+                                            hints,
+                                            quality,
+                                            sourceSong = targetSong,
+                                            refresh = true,
+                                        )
+                                    }.getOrNull()
+                                    ?: throw IOException("Failed to get stream URL")
+                            if (!cacheResource.isDirectFile && !cacheResource.isSabr) {
+                                return@withLock
                             }
-                        database?.let { db -> db.withDatabaseTransaction { db.dao().upsertHistorySong(targetSong) } }
-                        val unknownArtistLabel = getString(Res.string.unknown_artist)
-                        synchronized(indexLock) {
-                            if (jobs[targetSong.id] !== coroutineContext[Job]) throw CancellationException("Cache entry removed")
-                            mutateIndex { entries ->
-                                entries.removeAll { it.songId == targetSong.id }
-                                entries.add(
-                                    CachedSongEntry(
-                                        targetSong.id,
-                                        targetSong.title,
-                                        targetSong.artists.firstOrNull()?.name ?: unknownArtistLabel,
-                                        audio.absolutePath,
-                                        thumbnail?.absolutePath,
-                                        audio.length(),
-                                        System.currentTimeMillis(),
-                                        targetSong.artworkExplicitness,
-                                        loudnessDb = cacheResource.loudnessDb,
-                                        perceptualLoudnessDb = cacheResource.perceptualLoudnessDb,
-                                    ),
-                                )
+                            val maximumCacheBytes = getMaxCacheSizeMB() * 1024 * 1024
+                            val cacheBudget = if (maximumCacheBytes < 0L) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, maximumCacheBytes)
+                            audio =
+                                if (importPlaybackCapture(cacheResource, targetSong.id, cacheBudget) != null) {
+                                    cacheFile(targetSong.id + extension(cacheResource.mimeType, false))
+                                } else if (cacheResource.isSabr) {
+                                    fetchSabr(cacheResource, targetSong.id, cacheBudget, awaitReady)
+                                } else {
+                                    fetch(cacheResource.url, targetSong.id, false, cacheResource.headers, cacheBudget)
+                                        ?: throw IOException("Audio download failed")
+                                }
+                            val thumbnailBudget =
+                                if (maximumCacheBytes < 0L) {
+                                    MAX_THUMBNAIL_BYTES
+                                } else {
+                                    (maximumCacheBytes - getCacheSizeBytes() - audio.length()).coerceAtLeast(0L)
+                                }
+                            thumbnail =
+                                targetSong.thumbnail?.takeIf { it.isNotBlank() }?.let {
+                                    try {
+                                        fetch(it, "${targetSong.id}-thumb", true, maxBytes = thumbnailBudget)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                }
+                            database?.let { db -> db.withDatabaseTransaction { db.dao().upsertHistorySong(targetSong) } }
+                            val unknownArtistLabel = getString(Res.string.unknown_artist)
+                            synchronized(indexLock) {
+                                if (jobs[targetSong.id] !== coroutineContext[Job]) throw CancellationException("Cache entry removed")
+                                mutateIndex { entries ->
+                                    entries.removeAll { it.songId == targetSong.id }
+                                    entries.add(
+                                        CachedSongEntry(
+                                            targetSong.id,
+                                            targetSong.title,
+                                            targetSong.artists.firstOrNull()?.name ?: unknownArtistLabel,
+                                            audio.absolutePath,
+                                            thumbnail?.absolutePath,
+                                            audio.length(),
+                                            System.currentTimeMillis(),
+                                            targetSong.artworkExplicitness,
+                                            loudnessDb = cacheResource.loudnessDb,
+                                            perceptualLoudnessDb = cacheResource.perceptualLoudnessDb,
+                                            itag = cacheResource.itag,
+                                            mimeType = cacheResource.mimeType,
+                                            codecs = cacheResource.codecs,
+                                        ),
+                                    )
+                                }
+                                evictIfNeeded()
                             }
-                            evictIfNeeded()
+                        } catch (e: CancellationException) {
+                            audio?.delete()
+                            thumbnail?.delete()
+                            throw e
+                        } catch (e: Exception) {
+                            audio?.delete()
+                            thumbnail?.delete()
                         }
-                    } catch (e: CancellationException) {
-                        audio?.delete()
-                        thumbnail?.delete()
-                        throw e
-                    } catch (e: Exception) {
-                        audio?.delete()
-                        thumbnail?.delete()
-                    } finally {
-                        jobs.remove(targetSong.id, coroutineContext[Job])
                     }
+                } finally {
+                    jobs.remove(targetSong.id, coroutineContext[Job])
                 }
             }
         if (jobs.putIfAbsent(targetSong.id, job) == null) job.start() else job.cancel()
@@ -466,8 +531,17 @@ object SongCacheManager {
         }
     }
 
+    fun cancelPendingCache() {
+        synchronized(indexLock) {
+            jobs.values.forEach { it.cancel() }
+            jobs.clear()
+            DirectPlaybackCache.clear()
+        }
+    }
+
     fun clearCache() {
         synchronized(indexLock) {
+            DirectPlaybackCache.clear()
             jobs.values.forEach { it.cancel() }
             jobs.clear()
             _cachedSongs.value.forEach { entry ->

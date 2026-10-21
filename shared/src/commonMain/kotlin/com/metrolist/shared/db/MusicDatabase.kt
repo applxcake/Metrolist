@@ -41,7 +41,14 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 55
+const val DATABASE_VERSION = 56
+
+// Add indexes in place: Room's table rebuild would cascade-delete playlist membership.
+internal val MIGRATION_55_56_SQL =
+    listOf(
+        "CREATE INDEX IF NOT EXISTS index_playlist_browseId ON playlist(browseId)",
+        "CREATE INDEX IF NOT EXISTS index_history_provenance_legacyId_songId ON history_provenance(legacyId, songId)",
+    )
 
 // Adds the index in place; a Room-generated rebuild of event would cascade-delete its children.
 internal val MIGRATION_54_55_SQL =

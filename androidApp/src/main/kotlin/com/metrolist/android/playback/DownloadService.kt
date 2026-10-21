@@ -30,7 +30,7 @@ class DownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!(application as App).startup.isReady) {
+        if (!(application as App).infrastructureReady) {
             stopSelf()
             return
         }
@@ -86,6 +86,7 @@ class DownloadService : Service() {
             drainRequested = false
             drainJob =
                 serviceScope.launch {
+                    (application as App).startup.await()
                     var completedStartId = 0
                     do {
                         while (isActive && manager.processNext()) {

@@ -197,6 +197,39 @@ class HomePageParsingTest {
         }
 
     @Test
+    fun ordinaryPlaylistHeaderDoesNotClaimEditability() =
+        runBlocking {
+            val engine =
+                MockEngine { request ->
+                    val browseId =
+                        Json
+                            .parseToJsonElement(
+                                (request.body as TextContent).text,
+                            ).jsonObject["browseId"]
+                            ?.jsonPrimitive
+                            ?.content
+                    respond(
+                        if (browseId == "FEmusic_liked_playlists") {
+                            PLAYLIST_LIBRARY_RESPONSE
+                        } else {
+                            """{"header":{"musicDetailHeaderRenderer":{"title":{"runs":[{"text":"Shared playlist"}]}}}}"""
+                        },
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
+                val result = repository.getUserPlaylistsResult()
+                assertTrue(result.complete)
+                assertFalse(assertIs<PlaylistItem>(result.items.single()).isEditable)
+                assertEquals(2, engine.requestHistory.size)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun homeAndLibraryShareRequestsAndCacheConfirmedOwnership() =
         runBlocking {
             val playlistStarted = CompletableDeferred<Unit>()

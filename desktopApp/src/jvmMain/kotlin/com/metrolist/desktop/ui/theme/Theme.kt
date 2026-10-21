@@ -11,7 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
@@ -21,6 +22,9 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistTypography
 import com.metrolist.shared.ui.theme.currentAppLocaleList
+import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.metrolist.shared.ui.theme.MetrolistTheme as SharedMetrolistTheme
 
 @Composable
@@ -30,18 +34,20 @@ private fun appFontFamily(
 ): FontFamily {
     val option = Settings.shared.appFont
     val revision = DesktopFontManager.revision
-    return remember(option, revision, systemFamily, languageTag) {
-        if (option == FontOption.SYSTEM) {
-            systemFamily
-        } else {
-            // Compose 1.11 does not pass TextStyle locales to Skia, so a Latin-only
-            // downloaded font must not override the locale-matched system family.
-            DesktopFontManager
-                .loadFontFamily(option)
-                ?.takeIf { DesktopFontManager.supportsLanguage(option, languageTag) }
-                ?: systemFamily
+    val family by produceState(systemFamily, option, revision, systemFamily to languageTag) {
+        value = systemFamily
+        if (option != FontOption.SYSTEM) {
+            value =
+                withContext(Dispatchers.IO) {
+                    // Compose does not pass TextStyle locales to Skia; keep the locale-matched system font as the fallback.
+                    DesktopFontManager
+                        .loadFontFamily(option)
+                        ?.takeIf { DesktopFontManager.supportsLanguage(option, languageTag) }
+                        ?: systemFamily
+                }
         }
     }
+    return family
 }
 
 @Composable
@@ -79,7 +85,13 @@ fun MetrolistTheme(
     val isDark = Settings.shared.getCurrentThemeIsDark()
 
     SharedMetrolistTheme(
-        seedColor = seedColor,
+        seedColor =
+            resolveDesktopThemeSeedColor(
+                materialYouEnabled = Settings.shared.materialYouEnabled,
+                songArtworkColorsEnabled = Settings.shared.dynamicTheme,
+                selectedThemeColor = Settings.shared.selectedThemeColor,
+                artworkSeedColor = seedColor,
+            ),
         darkTheme = isDark,
         pureBlack = pureBlack,
     ) {
@@ -92,3 +104,15 @@ fun MetrolistTheme(
         )
     }
 }
+
+internal fun resolveDesktopThemeSeedColor(
+    materialYouEnabled: Boolean,
+    songArtworkColorsEnabled: Boolean,
+    selectedThemeColor: Long,
+    artworkSeedColor: Color,
+): Color =
+    if (materialYouEnabled && songArtworkColorsEnabled) {
+        artworkSeedColor
+    } else {
+        parseThemeSeedColor(selectedThemeColor)
+    }

@@ -141,8 +141,9 @@ class SongDownloadManager(
         }
     }
 
-    suspend fun syncTrackedPlaylists() =
+    suspend fun syncTrackedPlaylists(): Boolean =
         withContext(Dispatchers.IO) {
+            var success = true
             val revision = synchronized(queueLock) { cancellationRevision }
             readTrackedPlaylistIds().forEach { playlistId ->
                 try {
@@ -150,8 +151,10 @@ class SongDownloadManager(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
+                    success = false
                 }
             }
+            success
         }
 
     private suspend fun enqueueMissingTracked(

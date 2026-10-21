@@ -5,6 +5,8 @@ import com.metrolist.innertubex.extraction.PlaybackTrackingData
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackNetworkState
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -21,9 +23,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -43,12 +48,77 @@ class YouTubePlaybackReporterTest {
         Settings.replaceSharedForTest(Settings(MapSettings()))
         Settings.shared.pauseListenHistory = false
         Settings.shared.queueYouTubeHistoryWhenOffline = true
+        PlaybackNetworkStateStore.publish(PlaybackNetworkState("report-test"))
     }
 
     @AfterTest
     fun restoreSettings() {
+        PlaybackNetworkStateStore.publish(PlaybackNetworkState(""))
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun pendingRetryWaitsForItsExactDeadline() =
+        runBlocking {
+            val client = HttpClient(MockEngine { error("Retry is not due yet") })
+            val job = SupervisorJob()
+            val delayRequested = CompletableDeferred<Long>()
+            try {
+                val innerTube = InnerTube(client).apply { replaceSession("SAPISID=session", "visitor", "account", "0", true) }
+                val repository = YouTubeRepository(innerTube)
+                PendingYouTubePlaybackReportStore.upsert(
+                    PendingYouTubePlaybackReport(
+                        id = "deadline",
+                        accountKey = requireNotNull(repository.playbackReportingAccountKey()),
+                        videoId = "track",
+                        clientPlaybackNonce = "nonce",
+                        format = null,
+                        pings = listOf(PendingYouTubePlaybackPing.Start(0L, 0L)),
+                        nextAttemptAtMs = 6_000L,
+                    ),
+                )
+                YouTubePlaybackReporter(
+                    CoroutineScope(coroutineContext + job),
+                    repository,
+                    epochTimeMs = { 1_000L },
+                    retryDelay = {
+                        delayRequested.complete(it)
+                        awaitCancellation()
+                    },
+                )
+                assertEquals(5_000L, withTimeout(5_000) { delayRequested.await() })
+            } finally {
+                job.cancelAndJoin()
+                PendingYouTubePlaybackReportStore.clear()
+                client.close()
+            }
+        }
+
+    @Test
+    fun emptyOfflineQueueDoesNotScheduleRetries() =
+        runBlocking {
+            var retries = 0
+            val client = HttpClient(MockEngine { error("Empty queue must not contact YouTube") })
+            val job = SupervisorJob()
+            try {
+                val innerTube = InnerTube(client).apply { replaceSession("SAPISID=session", "visitor", "account", "0", true) }
+                val reporter =
+                    YouTubePlaybackReporter(
+                        CoroutineScope(coroutineContext + job),
+                        YouTubeRepository(innerTube),
+                        retryDelay = {
+                            retries++
+                            delay(it)
+                        },
+                    )
+                withTimeout(5_000) { reporter.awaitPendingPings() }
+                delay(100)
+                assertEquals(0, retries)
+            } finally {
+                job.cancelAndJoin()
+                client.close()
+            }
+        }
 
     @Test
     fun productionReporterDrainsInOrderWithoutDispatchingWorkToUiScope() =
@@ -487,8 +557,7 @@ class YouTubePlaybackReporterTest {
             var online = false
             val requests = mutableListOf<Url>()
             val replayDelays = mutableListOf<Long>()
-            val retryWaits = Channel<Long>(Channel.UNLIMITED)
-            val retryGate = Channel<Unit>()
+            PlaybackNetworkStateStore.publish(PlaybackNetworkState("report-offline", connected = false))
             val firstDeferredWatchtime = CompletableDeferred<Unit>()
             val resumedDeferredWatchtime = CompletableDeferred<Unit>()
             val firstReplayedWatchtime = CompletableDeferred<Unit>()
@@ -547,10 +616,6 @@ class YouTubePlaybackReporterTest {
                         monotonicTimeMs = { nowMs },
                         epochTimeMs = { nowMs },
                         replayDelay = { replayDelays += it },
-                        retryDelay = {
-                            retryWaits.send(it)
-                            retryGate.receive()
-                        },
                         onPingResult = { result ->
                             if (!result.success && result is PlaybackReporterPingResult.Watchtime) {
                                 deferredWatchtimeCount++
@@ -561,7 +626,7 @@ class YouTubePlaybackReporterTest {
                             }
                         },
                     )
-                withTimeout(5.seconds) { retryWaits.receive() }
+                withTimeout(5.seconds) { reporter.awaitPendingPings() }
                 val cachedResource =
                     PlaybackResource(
                         videoId = "cached-video",
@@ -583,14 +648,17 @@ class YouTubePlaybackReporterTest {
                 assertTrue(deferred.pings.last() is PendingYouTubePlaybackPing.Watchtime)
 
                 online = true
-                retryGate.send(Unit)
-                withTimeout(5.seconds) { firstReplayedWatchtime.await() }
-                withTimeout(5.seconds) { retryWaits.receive() }
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("report-online"))
+                withTimeout(5.seconds) {
+                    firstReplayedWatchtime.await()
+                    PendingYouTubePlaybackReportStore.changes.first { PendingYouTubePlaybackReportStore.all().all { it.pings.isEmpty() } }
+                }
 
                 val acknowledged = PendingYouTubePlaybackReportStore.all().single()
                 assertTrue(acknowledged.pings.isEmpty())
                 assertEquals(60_000L, acknowledged.lastAcknowledgedOffsetMs)
 
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("report-offline", connected = false))
                 nowMs = 70_000L
                 reporter.onPlaybackSample(1L, cachedResource, 60_000L, true, true, 1f)
                 nowMs = 100_000L
@@ -604,9 +672,11 @@ class YouTubePlaybackReporterTest {
                     (resumed.pings.single() as PendingYouTubePlaybackPing.Watchtime).segments,
                 )
 
-                retryGate.send(Unit)
-                withTimeout(5.seconds) { resumedReplayedWatchtime.await() }
-                withTimeout(5.seconds) { retryWaits.receive() }
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("report-online"))
+                withTimeout(5.seconds) {
+                    resumedReplayedWatchtime.await()
+                    PendingYouTubePlaybackReportStore.changes.first { PendingYouTubePlaybackReportStore.all().all { it.pings.isEmpty() } }
+                }
 
                 val afterResume = PendingYouTubePlaybackReportStore.all().single()
                 assertTrue(afterResume.pings.isEmpty())
@@ -884,8 +954,7 @@ class YouTubePlaybackReporterTest {
             val repository = YouTubeRepository(innerTube)
             val job = SupervisorJob()
             val results = Channel<PlaybackReporterPingResult>(Channel.UNLIMITED)
-            val retry = Channel<Unit>()
-            val replayed = CompletableDeferred<Unit>()
+            PlaybackNetworkStateStore.publish(PlaybackNetworkState("report-offline", connected = false))
             val waits = mutableListOf<Long>()
             var nowMs = 0L
             try {
@@ -895,10 +964,6 @@ class YouTubePlaybackReporterTest {
                         repository,
                         monotonicTimeMs = { nowMs },
                         replayDelay = { waits += it },
-                        retryDelay = {
-                            if (!rejectWatchtime && PendingYouTubePlaybackReportStore.all().isEmpty()) replayed.complete(Unit)
-                            retry.receive()
-                        },
                         onPingResult = { results.trySend(it) },
                     )
                 val resource = trackedResource("credential-refresh")
@@ -926,8 +991,8 @@ class YouTubePlaybackReporterTest {
                 val requestsBeforeReplay = requests.size
                 rejectWatchtime = false
                 withTimeout(5_000) {
-                    retry.send(Unit)
-                    replayed.await()
+                    PlaybackNetworkStateStore.publish(PlaybackNetworkState("report-online"))
+                    PendingYouTubePlaybackReportStore.changes.first { PendingYouTubePlaybackReportStore.all().isEmpty() }
                 }
                 assertTrue(PendingYouTubePlaybackReportStore.all().isEmpty())
                 assertEquals(1, requests.count { it.first.encodedPath.endsWith("playback") })

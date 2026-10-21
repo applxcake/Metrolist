@@ -63,6 +63,7 @@ import androidx.compose.runtime.HostDefaultKey
 import androidx.compose.runtime.HostDefaultProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LocalHostDefaultProvider
+import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -89,6 +90,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -102,6 +104,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
 import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.Lifecycle
@@ -190,7 +193,7 @@ import com.metrolist.android.update.GitHubRelease
 import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.utils.startActivitySafely
-import com.metrolist.android.viewmodels.FriendsViewModel
+import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
@@ -294,7 +297,6 @@ import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.parseYouTubeUrl
-import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
@@ -369,28 +371,11 @@ fun MetrolistApp(
     )
 
     val playbackViewModel: PlaybackViewModel = koinViewModel()
-    val friendsViewModel: FriendsViewModel = koinViewModel()
-
-    // Keep the friends feed warm while the app is visible, stop polling in the background.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer =
-            LifecycleEventObserver { _, event ->
-                when (event) {
-                    Lifecycle.Event.ON_START -> {
-                        friendsViewModel.startPolling(FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS)
-                    }
-
-                    Lifecycle.Event.ON_STOP -> {
-                        friendsViewModel.stopPolling()
-                    }
-
-                    else -> {}
-                }
-            }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    val libraryViewModel: LibraryViewModel = koinViewModel()
+    LaunchedEffect(Settings.shared.dataSyncId, Settings.shared.accountEmail, Settings.shared.innerTubeAuthUser) {
+        libraryViewModel.refresh(force = false)
     }
+    val lifecycleOwner = LocalLifecycleOwner.current
     if (Settings.shared.blockScreenshots) {
         BlockScreenshots()
     }
@@ -434,6 +419,7 @@ fun MetrolistApp(
                 topLevelRoutes = topLevelRoutes,
             )
 
+        val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val navigator = remember(navigationState) { Navigator(navigationState) }
         val homeScrollToTopEvents =
             remember {
@@ -579,11 +565,23 @@ fun MetrolistApp(
 
         val playerConnection = playbackViewModel.playerConnection
         val playbackController = remember(playerConnection) { AndroidPlaybackController(playerConnection, coroutineScope) }
-        val listenTogetherManager =
-            remember(playerConnection) {
-                AndroidListenTogetherManager
-                    .initialize(context, playerConnection)
+        var listenTogetherManager by remember(playerConnection) {
+            mutableStateOf(AndroidListenTogetherManager.currentManager)
+        }
+        LaunchedEffect(playerConnection, currentRoute) {
+            if (listenTogetherManager != null || Settings.shared.listenTogetherDesktopSession.isNotBlank() ||
+                currentRoute in
+                setOf(
+                    Screen.ListenTogether,
+                    Screen.ListenTogetherSettings,
+                    Screen.ListenTogetherServer,
+                    Screen.ListenTogetherBlockedUsers,
+                    Screen.ListenTogetherLogs,
+                )
+            ) {
+                listenTogetherManager = AndroidListenTogetherManager.initialize(context, playerConnection)
             }
+        }
         val playerPlatform =
             remember(context, playerConnection, listenTogetherManager) {
                 AndroidPlayerPlatform(context.findActivity(), playerConnection, listenTogetherManager)
@@ -628,7 +626,6 @@ fun MetrolistApp(
             }
         }
 
-        val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         var searchResultsVisible by rememberSaveable { mutableStateOf(false) }
         val shouldShowNavigationBar =
             currentRoute in topLevelRoutes &&
@@ -699,10 +696,9 @@ fun MetrolistApp(
                 WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding(),
                 WindowInsets.mandatorySystemGestures.asPaddingValues().calculateBottomPadding(),
             )
-        val navigationVisibilityProgress by
+        val navigationVisibilityProgress =
             animateFloatAsState(
                 targetValue = if (shouldShowNavigationBar) 1f else 0f,
-                // Read in composition at the app root, so animating it recomposes every screen per frame.
                 animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
                 label = "navigationVisibility",
             )
@@ -731,30 +727,33 @@ fun MetrolistApp(
                 navigationBarBottomPadding
             }
         val visibleMiniPlayerContentInset = if (shouldShowMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp
-        val miniPlayerContentInset =
+        val miniPlayerContentInset = {
             if (hasBottomNavigation) {
                 hiddenMiniPlayerContentInset +
-                    (visibleMiniPlayerContentInset - hiddenMiniPlayerContentInset) * navigationVisibilityProgress
+                    (visibleMiniPlayerContentInset - hiddenMiniPlayerContentInset) * navigationVisibilityProgress.value
             } else {
                 hiddenMiniPlayerContentInset
             }
-        val miniPlayerRailPadding =
+        }
+        val miniPlayerRailPadding = {
             if (
                 adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
                 isLandscape &&
                 useNavigationRail
             ) {
-                WideNavigationRailCollapsedWidth * navigationVisibilityProgress
+                WideNavigationRailCollapsedWidth * navigationVisibilityProgress.value
             } else {
                 0.dp
             }
+        }
         val menuState = remember { MenuState() }
         val navigationEnter = navigationEnterTransition()
         val navigationExit = navigationExitTransition()
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
 
-        CompositionLocalProvider(
+        NavigationContentProvider(
+            miniPlayerContentInset,
             LocalOverscrollFactory provides overscrollFactory,
             LocalNavigator provides navigator,
             LocalPlaybackController provides playbackController,
@@ -762,7 +761,6 @@ fun MetrolistApp(
             LocalPlayerSession provides playerConnection,
             LocalPlayerPlatform provides playerPlatform,
             LocalListenTogetherManager provides listenTogetherManager,
-            LocalMiniPlayerBottomInset provides miniPlayerContentInset,
             LocalIsTv provides isAndroidTv,
             LocalShowIconContainer provides !themeColorPolicy.useSongArtworkColors,
             LocalMenuState provides menuState,
@@ -795,12 +793,12 @@ fun MetrolistApp(
                         )
                     val calculateFloatingActionsBottomInset by rememberUpdatedState {
                         if (shouldShowMiniPlayer) {
-                            (miniPlayerContentInset - (miniPlayerCollapsedBound - playerBottomSheetState.value).coerceAtLeast(0.dp))
+                            (miniPlayerContentInset() - (miniPlayerCollapsedBound - playerBottomSheetState.value).coerceAtLeast(0.dp))
                                 .coerceAtLeast(
                                     if (hasBottomNavigation && shouldShowNavigationBar) 0.dp else hiddenMiniPlayerBottomOffset,
                                 )
                         } else {
-                            miniPlayerContentInset
+                            miniPlayerContentInset()
                         }
                     }
                     // Nav entries retain this State; keep its identity stable while updating the inputs.
@@ -844,6 +842,7 @@ fun MetrolistApp(
                     }
                     LaunchedEffect(isPlayerExpanded) {
                         if (isPlayerExpanded) {
+                            playerConnection.ensureConnected()
                             focusManager.clearFocus(force = true)
                             keyboardController?.hide()
                         }
@@ -868,7 +867,6 @@ fun MetrolistApp(
                     LaunchedEffect(incomingIntent) {
                         val intent = incomingIntent ?: return@LaunchedEffect
                         if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
-                            playerConnection.isConnected.first { it }
                             playerConnection.playFromSearch(
                                 voiceSearchRequest(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent.extras),
                             )
@@ -928,9 +926,6 @@ fun MetrolistApp(
                             }
 
                             is IncomingDestination.PlaySearch -> {
-                                if (!playerConnection.isConnected.value) {
-                                    playerConnection.isConnected.first { it }
-                                }
                                 val songs =
                                     runCatching {
                                         GlobalYouTubeRepository.instance
@@ -967,14 +962,14 @@ fun MetrolistApp(
                             }
 
                             is IncomingDestination.ListenTogether -> {
-                                listenTogetherManager.joinRoom(destination.roomCode)
+                                val manager = AndroidListenTogetherManager.initialize(context, playerConnection)
+                                listenTogetherManager = manager
+                                playerConnection.ensureConnected()
+                                manager.joinRoom(destination.roomCode)
                                 navigator.navigate(Screen.ListenTogether)
                             }
 
                             is IncomingDestination.PlayVideo -> {
-                                if (!playerConnection.isConnected.value) {
-                                    playerConnection.isConnected.first { it }
-                                }
                                 val song =
                                     resolveIncomingPlaybackSong(
                                         videoId = destination.videoId,
@@ -1308,6 +1303,7 @@ fun MetrolistApp(
                                                             floatingActionsBottomInset,
                                                             homeScrollToTopEvents,
                                                             libraryScrollToTopEvents,
+                                                            libraryViewModel,
                                                         ) {
                                                             getEntryProvider(
                                                                 navigator,
@@ -1318,6 +1314,7 @@ fun MetrolistApp(
                                                                 floatingActionsBottomInset,
                                                                 homeScrollToTopEvents,
                                                                 libraryScrollToTopEvents,
+                                                                libraryViewModel,
                                                                 onSearchResultsVisible = { searchResultsVisible = it },
                                                             )
                                                         }
@@ -1419,7 +1416,12 @@ fun MetrolistApp(
                                         },
                                         bottomSheetState = playerBottomSheetState,
                                         cardFocusRequester = miniPlayerFocusRequester,
-                                        modifier = Modifier.padding(start = miniPlayerRailPadding),
+                                        modifier =
+                                            Modifier.layout { measurable, constraints ->
+                                                val start = miniPlayerRailPadding().roundToPx()
+                                                val child = measurable.measure(constraints.offset(horizontal = -start))
+                                                layout(child.width + start, child.height) { child.placeRelative(start, 0) }
+                                            },
                                     )
                                 }
                             },
@@ -1860,6 +1862,7 @@ fun getEntryProvider(
     floatingActionsBottomInset: State<Dp>,
     homeScrollToTopEvents: SharedFlow<Long>,
     libraryScrollToTopEvents: SharedFlow<Long>,
+    libraryViewModel: LibraryViewModel,
     onSearchResultsVisible: (Boolean) -> Unit = {},
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider {
@@ -1918,6 +1921,7 @@ fun getEntryProvider(
 
         entry<Screen.Library>(metadata = navTabMetadata) {
             LibraryScreen(
+                viewModel = libraryViewModel,
                 floatingActionsBottomInset = floatingActionsBottomInset,
                 scrollToTopEvents = libraryScrollToTopEvents,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
@@ -2195,3 +2199,12 @@ fun getEntryProvider(
             )
         }
     }
+
+@Composable
+private fun NavigationContentProvider(
+    miniPlayerInset: () -> Dp,
+    vararg values: ProvidedValue<*>,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalMiniPlayerBottomInset provides miniPlayerInset(), *values, content = content)
+}

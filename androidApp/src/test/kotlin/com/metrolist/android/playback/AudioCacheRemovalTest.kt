@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
@@ -29,7 +30,12 @@ class AudioCacheRemovalTest {
     fun bulkDownloadedIdsValidateOnlyDownloadCandidatesAndMatchSingleChecks() =
         runBlocking {
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val reads = AtomicInteger()
+            val database =
+                Room
+                    .inMemoryDatabaseBuilder(context, MusicDatabase::class.java)
+                    .setQueryCallback({ sql, _ -> if (sql.startsWith("SELECT * FROM cached_audio")) reads.incrementAndGet() }, { it.run() })
+                    .build()
             val file = File(context.cacheDir, "batch-audio").apply { writeBytes(ByteArray(2048)) }
             val empty = File(context.cacheDir, "batch-empty").apply { writeBytes(byteArrayOf()) }
             try {
@@ -59,6 +65,11 @@ class AudioCacheRemovalTest {
                 assertEquals(setOf("valid"), manager.downloadedIds(candidates))
                 assertTrue(manager.downloadedIds(emptyList()).isEmpty())
                 for (id in candidates.take(5)) assertEquals(manager.isDownloaded(id), id in manager.downloadedIds(candidates))
+                reads.set(0)
+                assertEquals(setOf("valid", "cache"), manager.cachedSongIds(candidates.toSet()))
+                assertEquals(1, reads.get())
+                assertEquals(1L, database.dao().cachedAudio("valid")?.lastAccessedAt)
+                assertEquals(setOf("valid", "cache", "unselected"), manager.cachedSongIds())
             } finally {
                 database.close()
                 file.delete()

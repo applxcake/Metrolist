@@ -44,6 +44,9 @@ internal class MobilePlaylistWorkflow(
     var completion by mutableStateOf<PlaylistAddCompletion?>(null)
         private set
 
+    private var added = 0
+    private var destinationId: String? = null
+
     fun consumeCompletion() {
         completion = null
     }
@@ -53,6 +56,8 @@ internal class MobilePlaylistWorkflow(
     fun select(songs: List<SongItem>) {
         if (busy) return
         this.songs = songs.toList()
+        added = 0
+        destinationId = null
         failed = false
         duplicate = null
         completion = null
@@ -126,7 +131,10 @@ internal class MobilePlaylistWorkflow(
         playlist: PlaylistEntity,
         allowDuplicate: Boolean,
     ) {
-        var added = 0
+        if (destinationId != playlist.id) {
+            added = 0
+            destinationId = playlist.id
+        }
         while (songs.isNotEmpty()) {
             val result = add(playlist, songs.first(), allowDuplicate)
             when {

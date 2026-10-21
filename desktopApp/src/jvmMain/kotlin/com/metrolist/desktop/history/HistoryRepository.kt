@@ -1,5 +1,6 @@
 package com.metrolist.desktop.history
 
+import com.metrolist.shared.db.HistoryCursor
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.StoredHistoryPlay
 import com.metrolist.shared.db.StoredHistoryRow
@@ -7,6 +8,7 @@ import com.metrolist.shared.db.estimateHistoryPlayedAtMs
 import com.metrolist.shared.db.historyAlbumStatistics
 import com.metrolist.shared.db.historyArtistStatistics
 import com.metrolist.shared.db.historySongStatistics
+import com.metrolist.shared.db.historyStatisticsSnapshot
 import com.metrolist.shared.db.historyStatisticsTotals
 import com.metrolist.shared.db.historyTimeBuckets
 import com.metrolist.shared.db.importHistorySources
@@ -201,7 +203,13 @@ object HistoryRepository {
         database.recordHistoryPlay(song, playedAt, source, remoteFeedbackToken, remoteSynced, playTimeMs)
     }
 
-    suspend fun getRecentHistory(limit: Int = 50): List<HistoryEntry> = getRecentHistorySince(Long.MIN_VALUE, limit = limit)
+    suspend fun getRecentHistory(
+        limit: Int = 50,
+        before: HistoryCursor? = null,
+    ): List<HistoryEntry> {
+        initialize()
+        return database.recentVisibleHistory(limit, before = before).map(StoredHistoryRow::toHistoryEntry)
+    }
 
     suspend fun getRecentHistorySince(
         sinceMs: Long,
@@ -210,6 +218,14 @@ object HistoryRepository {
     ): List<HistoryEntry> {
         initialize()
         return database.recentVisibleHistory(limit, sinceMs, untilMs).map(StoredHistoryRow::toHistoryEntry)
+    }
+
+    suspend fun getStatisticsSnapshot(
+        sinceMs: Long,
+        untilMs: Long,
+    ) = run {
+        initialize()
+        database.historyStatisticsSnapshot(sinceMs, untilMs)
     }
 
     suspend fun getHistoryTotals(
@@ -311,9 +327,9 @@ object HistoryRepository {
         }
     }
 
-    suspend fun syncFromYouTubeHistory() {
+    suspend fun syncFromYouTubeHistory(): Boolean {
         initialize()
-        database.syncYouTubeHistory { text, index -> estimateHistoryPlayedAtMs(text, index, System.currentTimeMillis()) }
+        return database.syncYouTubeHistory { text, index -> estimateHistoryPlayedAtMs(text, index, System.currentTimeMillis()) }
     }
 
     @Synchronized fun clearQueuedScrobbles() {

@@ -54,6 +54,14 @@ object PlaylistAlbumState {
     var selectedPlaylistId by mutableStateOf<String?>(null)
     var playlistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
     private var unfilteredPlaylistData: Map<String, List<YTItem>> = emptyMap()
+
+    private data class PendingPlaylistReorder(
+        val playlistId: String,
+        val move: PlaylistSongReorder,
+        val previousData: Map<String, List<YTItem>>,
+    )
+
+    private var pendingPlaylistReorder: PendingPlaylistReorder? = null
     var playlistTrackCount by mutableStateOf(0)
         private set
     var isPlaylistBookmarked by mutableStateOf(false)
@@ -96,6 +104,7 @@ object PlaylistAlbumState {
         thumbnailHint: String? = null,
         addToHistory: Boolean = true,
     ) {
+        pendingPlaylistReorder = null
         PodcastState.clear()
         if (addToHistory) DesktopNavigation.navigate(Screen.Playlist(id, thumbnailHint = thumbnailHint))
         PlayerState.exitExpanded()
@@ -418,7 +427,6 @@ object PlaylistAlbumState {
         song: SongItem,
         offset: Int,
     ) {
-        val playlistId = selectedPlaylistId ?: return
         val songs = playlistData.playlistSongs()
         val from =
             songs.indexOfFirst {
@@ -426,26 +434,47 @@ object PlaylistAlbumState {
             }
         if (from < 0) return
         val to = (from + offset).coerceIn(0, songs.lastIndex)
+        moveDisplayedSong(from, to)
+        commitPendingReorder()
+    }
+
+    fun moveDisplayedSong(
+        from: Int,
+        to: Int,
+    ) {
+        val playlistId = selectedPlaylistId ?: return
+        val songs = playlistData.playlistSongs()
         if (from == to) return
-        val setVideoId = song.playlistSetVideoId ?: return
-        val targetSetVideoId = songs[to].playlistSetVideoId ?: return
-        val rawSongs = unfilteredPlaylistData.playlistSongs()
-        val rawFrom = rawSongs.indexOfFirst { it.playlistSetVideoId == setVideoId }
-        val rawTarget = rawSongs.indexOfFirst { it.playlistSetVideoId == targetSetVideoId }
-        if (rawFrom < 0 || rawTarget < 0) return
-        val reorderedRaw = rawSongs.toMutableList()
-        val moving = reorderedRaw.removeAt(rawFrom)
-        val adjustedTarget = reorderedRaw.indexOfFirst { it.playlistSetVideoId == targetSetVideoId }
-        val insertionIndex = if (offset < 0) adjustedTarget else adjustedTarget + 1
-        reorderedRaw.add(insertionIndex.coerceIn(0, reorderedRaw.size), moving)
-        val successor = reorderedRaw.getOrNull(reorderedRaw.indexOf(moving) + 1)?.playlistSetVideoId
+        val song = songs.getOrNull(from) ?: return
+        val target = songs.getOrNull(to) ?: return
+        val move = unfilteredPlaylistData.reorderPlaylistSong(song, target, afterTarget = from < to) ?: return
+        val previousData = pendingPlaylistReorder?.takeIf { it.playlistId == playlistId }?.previousData ?: unfilteredPlaylistData
+        pendingPlaylistReorder = PendingPlaylistReorder(playlistId, move, previousData)
+        unfilteredPlaylistData = move.sections
+        playlistData = unfilteredPlaylistData.withoutBlockedContent()
+    }
+
+    fun commitPendingReorder() {
+        val pending = pendingPlaylistReorder ?: return
+        pendingPlaylistReorder = null
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.movePlaylistSong(playlistId, setVideoId, successor)
+                    GlobalYouTubeRepository.instance.movePlaylistSong(
+                        pending.playlistId,
+                        pending.move.setVideoId,
+                        pending.move.successorSetVideoId,
+                    )
                 }
-            if (result.isSuccess && selectedPlaylistId == playlistId) {
-                fetchPlaylistData(playlistId, pendingPlaylistThumbnail, addToHistory = false)
+            if (selectedPlaylistId != pending.playlistId) return@launch
+            if (result.isFailure) {
+                if (unfilteredPlaylistData === pending.move.sections) {
+                    unfilteredPlaylistData = pending.previousData
+                    playlistData = unfilteredPlaylistData.withoutBlockedContent()
+                }
+                playlistLoadError = result.exceptionOrNull() as? Exception
+            } else if (unfilteredPlaylistData === pending.move.sections) {
+                fetchPlaylistData(pending.playlistId, pendingPlaylistThumbnail, addToHistory = false)
             }
         }
     }

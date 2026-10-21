@@ -392,8 +392,10 @@ fun PlaylistScreen(
         clearStagedCover()
         showRenameDialog = false
     }
+    // Observe options during composition so control changes also schedule this effect.
+    val presentationOptions = PlaylistPresentationOptions(sortType, sortDirection, reorderMode, searchQuery)
     SideEffect {
-        viewModel.presentationOptions.value = PlaylistPresentationOptions(sortType, sortDirection, reorderMode, searchQuery)
+        viewModel.presentationOptions.value = presentationOptions
     }
     val presentation by viewModel.presentation
     val displayedSongs = presentation.songs

@@ -22,7 +22,7 @@ class PersistPlayerStateTest {
             val releaseWrite = CountDownLatch(1)
             var stored = ""
             val writer =
-                PlaybackPersistenceWriter {
+                PlaybackPersistenceWriter(writePosition = {}) {
                     writeStarted.countDown()
                     check(releaseWrite.await(5, TimeUnit.SECONDS))
                     stored = it
@@ -40,7 +40,10 @@ class PersistPlayerStateTest {
             }
             checkpoint.join()
             writer.write(older)
-            assertEquals(finalState, playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored))
+            assertEquals(
+                finalState,
+                playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored).copy(revision = null),
+            )
         }
 
     @Test
@@ -49,7 +52,7 @@ class PersistPlayerStateTest {
         val releaseWrite = CountDownLatch(1)
         var stored = ""
         val writer =
-            PlaybackPersistenceWriter {
+            PlaybackPersistenceWriter(writePosition = {}) {
                 writeStarted.countDown()
                 releaseWrite.await(5, TimeUnit.SECONDS)
                 stored = it
@@ -71,7 +74,10 @@ class PersistPlayerStateTest {
             writing.join()
         }
         writer.write(nextRequest.get())
-        assertEquals(persistedState("new"), playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored))
+        assertEquals(
+            persistedState("new"),
+            playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored).copy(revision = null),
+        )
     }
 
     @Test
@@ -108,7 +114,7 @@ class PersistPlayerStateTest {
     fun clearThenShutdownLeavesNoStateForRelaunchDespiteQueuedWrites() {
         val oldState = persistedState("old")
         var stored = playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), oldState)
-        val writer = PlaybackPersistenceWriter { stored = it }
+        val writer = PlaybackPersistenceWriter(writePosition = {}) { stored = it }
         val pendingOldState = writer.request(oldState)
         val pendingClear = writer.request(null)
 
@@ -122,7 +128,7 @@ class PersistPlayerStateTest {
     @Test
     fun latestLifecycleRequestWinsPendingStateAndAllowsLaterWrites() {
         var stored = ""
-        val writer = PlaybackPersistenceWriter { stored = it }
+        val writer = PlaybackPersistenceWriter(writePosition = {}) { stored = it }
         val pendingOldState = writer.request(persistedState("old"))
         val currentState = persistedState("current")
 
@@ -131,14 +137,14 @@ class PersistPlayerStateTest {
 
         assertEquals(
             currentState,
-            playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored),
+            playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored).copy(revision = null),
         )
 
         val laterState = persistedState("later")
         writer.write(writer.request(laterState))
         assertEquals(
             laterState,
-            playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored),
+            playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored).copy(revision = null),
         )
     }
 
@@ -170,6 +176,32 @@ class PersistPlayerStateTest {
         assertEquals(1, restored.currentMediaItemIndex)
         assertEquals(45_000L, restored.currentPosition)
         assertEquals(listOf("s1", "s2"), restored.queueSongs.map { it.id })
+    }
+
+    @Test
+    fun indexCheckpointsRetainQueueAcrossInterruptedWritesAndReadLegacy() {
+        var stored = ""
+        var position = ""
+        var writes = 0
+        val writer =
+            PlaybackPersistenceWriter(writePosition = { position = it }) {
+                stored = it
+                writes++
+            }
+        val old = persistedState("first").copy(queueSongs = persistedState("first").queueSongs + persistedState("second").queueSongs)
+        val legacy = playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), old)
+        assertEquals(old, decodePersistPlayerState(legacy, ""))
+        writer.write(writer.request(old))
+        writer.write(writer.request(old.copy(currentMediaItemIndex = 1, currentPosition = 5000, repeatMode = 2)))
+        assertEquals(1, writes)
+        assertEquals(1, decodePersistPlayerState(stored, position).currentMediaItemIndex)
+        assertEquals(5000L, decodePersistPlayerState(stored, position).currentPosition)
+        val stale = position
+        val interrupted = PlaybackPersistenceWriter(writePosition = { error("killed before checkpoint") }) { stored = it }
+        runCatching { interrupted.write(interrupted.request(persistedState("new"))) }
+        val restored = decodePersistPlayerState(stored, stale)
+        assertEquals("new", restored.queueSongs.single().id)
+        assertEquals(0L, restored.currentPosition)
     }
 
     private fun persistedState(songId: String): PersistPlayerState =
