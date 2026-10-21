@@ -57,7 +57,6 @@ internal fun MobileBrowseScreen(
     destination: MobileBrowseDestination,
     onBack: () -> Unit,
     onItemClick: (YTItem, List<SongItem>) -> Unit,
-    onOpenDestination: (MobileBrowseDestination) -> Unit,
     modifier: Modifier = Modifier,
     onSongMenu: ((YTItem) -> Unit)? = null,
 ) {
@@ -119,11 +118,6 @@ internal fun MobileBrowseScreen(
         onBackClick = onBack,
         onItemClick = onItemClick,
         onItemLongClick = onSongMenu,
-        onSectionClick = { section ->
-            section.browseId?.takeIf(String::isNotBlank)?.let { id ->
-                onOpenDestination(MobileBrowseDestination(id, section.params, section.title))
-            }
-        },
         onLoadMore = ::loadMore,
         modifier = modifier,
         hasMore = page.continuation != null,

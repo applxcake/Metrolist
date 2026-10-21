@@ -1423,7 +1423,6 @@ fun MobileApp(
                                             else -> openItem(item)
                                         }
                                     },
-                                    onOpenDestination = { open(MobileRoute.Browse(it)) },
                                     onSongMenu = { menuItem = it to null },
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )

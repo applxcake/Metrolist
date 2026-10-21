@@ -54,9 +54,6 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                     menu.open()
                 }
             },
-            onSectionClick = { section ->
-                section.browseId?.let { BrowseState.fetchBrowseData(it, section.params, section.title) }
-            },
             onLoadMore = BrowseState::loadMore,
             loadMoreError = if (BrowseState.loadMoreFailed) stringResource(Res.string.error) else null,
             hasMore = BrowseState.hasMore,

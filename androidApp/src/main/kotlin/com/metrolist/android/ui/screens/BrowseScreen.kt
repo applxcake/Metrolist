@@ -128,9 +128,6 @@ fun BrowseScreen(
             if (it is ArtistItem) selectedMenuArtist = it
             if (it is PlaylistItem) selectedMenuPlaylist = it
         },
-        onSectionClick = { section ->
-            section.browseId?.let { onNavigateToBrowse(it, section.params, section.title) }
-        },
         loadMoreError = stringResource(Res.string.error).takeIf { loadMoreFailed },
         onLoadMore = loadMore,
         onLoadMoreRetry = loadMore,

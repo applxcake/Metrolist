@@ -672,11 +672,12 @@ private fun SettingsPageList(
                     } else {
                         contentPadding
                     },
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                groups.forEach { group ->
+                groups.forEachIndexed { groupIndex, group ->
                     item("heading_${group.id}", contentType = "heading") {
-                        SettingsItemGroup(group.copy(items = emptyList()), highlightedItemId, onSettingValueChanged, {})
+                        Box(Modifier.padding(top = if (groupIndex == 0) 8.dp else 24.dp)) {
+                            SettingsItemGroup(group.copy(items = emptyList()), highlightedItemId, onSettingValueChanged, {})
+                        }
                     }
                     items(
                         group.items.size,
@@ -684,7 +685,11 @@ private fun SettingsPageList(
                         contentType = { group.items[it].control },
                     ) { index ->
                         val item = group.items[index]
-                        Box(Modifier.padding(horizontal = 16.dp)) {
+                        Box(
+                            Modifier
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = if (index == group.items.lastIndex) 0.dp else 4.dp),
+                        ) {
                             SettingsItemRow(
                                 item = if (group.enabled) item else item.copy(enabled = false),
                                 first = index == 0,
