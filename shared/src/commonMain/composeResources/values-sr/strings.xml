@@ -154,7 +154,7 @@
     <string name="settings">Podešavanja</string>
     <string name="theme_mode">Mod teme</string>
     <string name="pure_black">Čisto crna</string>
-    <string name="lyrics_provided_by">Tekst dobijen od %1$s-a</string>
+    <string name="lyrics_provided_by">Tekst dobijen od: %1$s</string>
     <string name="lyrics_written_by">Napisao/la: %1$s</string>
     <string name="lyrics_auto_scroll_btn">Automatsko pomeranje linija</string>
     <string name="squiggly">Talasasto</string>
@@ -181,7 +181,7 @@
     <string name="storage">Memorija</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kvalitet spota</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Podrazumevana rezolucija korišćena za spotove</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatski (Preporučeno)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatski</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezolucija videa</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Promeni rezoluciju ovog spota</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Trenutno se pušta</string>
