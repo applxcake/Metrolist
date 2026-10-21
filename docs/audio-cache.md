@@ -81,6 +81,13 @@ rejects a replaced/removed source row, and clearing the cache invalidates pendin
 cache writes. Reconciliation and clearing skip registered in-flight temporary
 files; completion/cancellation removes them.
 
+YouTube's direct m4a files are fragmented MP4, yet their empty `moov` declares the
+full duration. AVFoundation adds the fragment durations on top, so a saved file
+played at double length with trailing silence. iOS zeroes the `mvhd`, `tkhd` and
+`mdhd` durations of such files after each transfer, and again when an older
+stored file is opened. This matches what ffmpeg writes for fragmented output.
+Files whose `moov` describes samples are left unchanged.
+
 ## Verification
 
 Backend regression suites cover capture coverage and identity, cancelled blocking

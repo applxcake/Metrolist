@@ -31,6 +31,7 @@ import io.ktor.client.plugins.HttpTimeout
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -69,6 +70,7 @@ import platform.Foundation.NSUUID
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.closeFile
 import platform.Foundation.create
+import platform.Foundation.fileHandleForUpdatingAtPath
 import platform.Foundation.fileHandleForWritingAtPath
 import platform.Foundation.seekToFileOffset
 import kotlin.time.Clock
@@ -359,6 +361,8 @@ class IosAudioDownloadManager(
                     removeStoredAudio(entry)
                     return@withLock null
                 }
+                // Repairs downloads saved before durations were fixed at download time.
+                clearFragmentedMp4Durations(entry.filePath)
                 val dao = database.dao()
                 val size = audioSize(entry.filePath)
                 val format = dao.format(song.id).first()
@@ -625,6 +629,7 @@ class IosAudioDownloadManager(
             var finalPath: String? = null
             try {
                 val (mimeType, size) = transfer(resource, temporaryPath)
+                clearFragmentedMp4Durations(temporaryPath)
                 currentCoroutineContext().ensureActive()
                 storageMutex.withLock {
                     if (!hasSameStoredAudio(previous, database.dao().cachedAudio(song.id)) ||
@@ -762,6 +767,19 @@ class IosAudioDownloadManager(
                 file.seekToFileOffset(offset.toULong())
                 writeChunk(file, bytes, length)
             }
+        } finally {
+            file.closeFile()
+        }
+    }
+
+    private fun clearFragmentedMp4Durations(path: String) {
+        val file = NSFileHandle.fileHandleForUpdatingAtPath(path) ?: return
+        try {
+            val data = file.readDataUpToLength(FRAGMENTED_MP4_HEADER_BYTES.toULong(), error = null) ?: return
+            val header = data.bytes?.readBytes(data.length.toInt()) ?: return
+            if (!clearFragmentedMp4MovieDurations(header)) return
+            file.seekToFileOffset(0u)
+            writeChunk(file, header, header.size)
         } finally {
             file.closeFile()
         }
