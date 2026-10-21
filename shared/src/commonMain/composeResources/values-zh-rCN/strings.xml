@@ -231,7 +231,6 @@
     <string name="credits_license_name">许可</string>
     <string name="credits_license_desc">Metrolist 采用 GPL-3.0 许可证授权。</string>
     <string name="yeah">耶！</string>
-    <string name="credits_collaborators_section">贡献者</string>
     <string name="devmode_already_active" translatable="true">开发模式已激活</string>
     <string name="discord_listen_to_metrolist">收听 Metrolist</string>
     <string name="discord_login_description">连接您的 Discord 账号</string>

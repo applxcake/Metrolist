@@ -97,4 +97,7 @@
     <string name="upload_empty_file">The selected file is empty or its size is unavailable.</string>
     <string name="upload_too_large">YouTube Music uploads must be smaller than 300 MB.</string>
     <string name="upload_http_error">Upload failed (%1$d).</string>
+    <string name="credits_collaborators_section">Collaborators</string>
+    <string name="credits_leads_section">Leads</string>
+    <string name="credits_creator_section">Creator</string>
 </resources>

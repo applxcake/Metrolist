@@ -258,7 +258,6 @@
     <string name="credits_license_name">Lisenssi</string>
     <string name="credits_license_desc">Metrolist on GPL-3.0-lisenssin alainen.</string>
     <string name="yeah">Toki!</string>
-    <string name="credits_collaborators_section">Kehittäjät</string>
     <string name="devmode_already_active" translatable="true">Devmode already active (Kehittäjätila)</string>
     <string name="discord_enable_rich_presence">Ota Discord Rich Presence käyttöön</string>
     <string name="discord_listen_to_metrolist">Kuuntele Metrolistillä</string>

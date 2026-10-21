@@ -260,7 +260,6 @@
     <string name="credits_license_name">Licencia</string>
     <string name="credits_license_desc">Metrolist je licencovaný pod licenciou GPL-3.0.</string>
     <string name="yeah">Hej!</string>
-    <string name="credits_collaborators_section">Prispievatelia</string>
     <string name="devmode_already_active" translatable="true">Režim vývojára je už aktívny</string>
     <string name="discord_enable_rich_presence">Zapnuť Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Vypočujte si Metrolist</string>

@@ -258,7 +258,6 @@
     <string name="credits_license_name">Licens</string>
     <string name="credits_license_desc">Metrolist är licensierad under GPL-3.0-licensen.</string>
     <string name="yeah">Ja!</string>
-    <string name="credits_collaborators_section">Medarbetare</string>
     <string name="devmode_already_active" translatable="true">Utvecklarläget är redan aktiverat</string>
     <string name="discord_enable_rich_presence">Aktivera Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Lyssna på Metrolist</string>

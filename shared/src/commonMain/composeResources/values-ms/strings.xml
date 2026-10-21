@@ -245,7 +245,6 @@
     <string name="credits_license_name">Lesen</string>
     <string name="credits_license_desc">Metrolist dilesenkan di bawah lesen GPL-3.0.</string>
     <string name="yeah">Ya!</string>
-    <string name="credits_collaborators_section">Penyumbang</string>
     <string name="devmode_already_active" translatable="true">Mod Pembangun sudah aktif</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Dengar Metrolist</string>

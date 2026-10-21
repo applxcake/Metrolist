@@ -266,7 +266,6 @@
     <string name="credits_license_name">Licență</string>
     <string name="credits_license_desc">Metrolist este licențiat sub licența GPL-3.0</string>
     <string name="yeah">Da!</string>
-    <string name="credits_collaborators_section">Contribuitori</string>
     <string name="devmode_already_active" translatable="true">Modul dezvoltator este deja activat</string>
     <string name="discord_enable_rich_presence">Activează Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Ascultă pe Metrolist</string>

@@ -265,7 +265,6 @@
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist est distribué sous la licence GPL-3.0</string>
     <string name="yeah">Ouais!</string>
-    <string name="credits_collaborators_section">Contributeur·rice·s</string>
     <string name="devmode_already_active" translatable="true">Mode développement déjà actif</string>
     <string name="discord_enable_rich_presence">Activer Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Écoute Metrolist</string>

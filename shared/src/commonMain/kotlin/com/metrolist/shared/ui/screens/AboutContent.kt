@@ -42,12 +42,15 @@ import com.metrolist.shared.generated.resources.credits_android_developer
 import com.metrolist.shared.generated.resources.credits_android_lead
 import com.metrolist.shared.generated.resources.credits_collaborators_section
 import com.metrolist.shared.generated.resources.credits_creator
+import com.metrolist.shared.generated.resources.credits_creator_section
 import com.metrolist.shared.generated.resources.credits_desktop_developer
 import com.metrolist.shared.generated.resources.credits_desktop_lead
+import com.metrolist.shared.generated.resources.credits_leads_section
 import com.metrolist.shared.generated.resources.credits_license_desc
 import com.metrolist.shared.generated.resources.credits_license_name
 import com.metrolist.shared.generated.resources.credits_lyrics_ui_services
 import com.metrolist.shared.generated.resources.credits_macos_developer
+import com.metrolist.shared.generated.resources.credits_multiplatform_developer
 import com.metrolist.shared.generated.resources.credits_wearos_designer
 import com.metrolist.shared.generated.resources.credits_windows_developer
 import com.metrolist.shared.generated.resources.discord_rpc_title
@@ -66,13 +69,16 @@ import org.jetbrains.compose.resources.stringResource as sharedStringResource
 fun rememberAboutScreenText(): AboutScreenText =
     AboutScreenText(
         title = sharedStringResource(Res.string.about),
-        contributors = sharedStringResource(Res.string.credits_collaborators_section),
+        creatorSection = sharedStringResource(Res.string.credits_creator_section),
+        leadsSection = sharedStringResource(Res.string.credits_leads_section),
+        collaborators = sharedStringResource(Res.string.credits_collaborators_section),
         creatorRole = sharedStringResource(Res.string.credits_creator),
         androidLeadRole = sharedStringResource(Res.string.credits_android_lead),
         desktopLeadRole = sharedStringResource(Res.string.credits_desktop_lead),
         discordRichPresenceRole = sharedStringResource(Res.string.discord_rpc_title),
         androidDevelopmentRole = sharedStringResource(Res.string.credits_android_developer),
         desktopDevelopmentRole = sharedStringResource(Res.string.credits_desktop_developer),
+        multiplatformDevelopmentRole = sharedStringResource(Res.string.credits_multiplatform_developer),
         macosDevelopmentRole = sharedStringResource(Res.string.credits_macos_developer),
         windowsDevelopmentRole = sharedStringResource(Res.string.credits_windows_developer),
         lyricsUiServicesRole = sharedStringResource(Res.string.credits_lyrics_ui_services),
@@ -92,6 +98,7 @@ enum class AboutContributorRole {
     DISCORD_RICH_PRESENCE,
     ANDROID_DEVELOPMENT,
     DESKTOP_DEVELOPMENT,
+    MULTIPLATFORM_DEVELOPMENT,
     MACOS_DEVELOPMENT,
     WINDOWS_DEVELOPMENT,
     LYRICS_UI_SERVICES,
@@ -137,16 +144,8 @@ object AboutContributors {
             favoriteSongVideoId = "Mh2JWGWvy_Y",
         )
 
-    val collaborators: List<AboutContributor> =
+    val leads: List<AboutContributor> =
         listOf(
-            AboutContributor(
-                name = "Nyx",
-                role = AboutContributorRole.ANDROID_LEAD,
-                githubHandle = "nyxiereal",
-                websiteUrl = "https://nyx.meowery.eu",
-                sponsorUrl = "https://github.com/sponsors/nyxiereal",
-                avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
-            ),
             AboutContributor(
                 name = "Lamp",
                 role = AboutContributorRole.DESKTOP_LEAD,
@@ -155,6 +154,18 @@ object AboutContributors {
                 sponsorUrl = "https://github.com/sponsors/l6t9",
                 avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
             ),
+            AboutContributor(
+                name = "Nyx",
+                role = AboutContributorRole.ANDROID_LEAD,
+                githubHandle = "nyxiereal",
+                websiteUrl = "https://nyx.meowery.eu",
+                sponsorUrl = "https://github.com/sponsors/nyxiereal",
+                avatarShape = AboutAvatarShape.COOKIE_9_SIDED,
+            ),
+        ).sortedBy { it.name.lowercase() }
+
+    val collaborators: List<AboutContributor> =
+        listOf(
             AboutContributor(
                 name = "Adriel O'Connel",
                 role = AboutContributorRole.DISCORD_RICH_PRESENCE,
@@ -177,22 +188,22 @@ object AboutContributors {
                 avatarShape = AboutAvatarShape.SUNNY,
             ),
             AboutContributor(
-                name = "İsot", // For the gods sake pls do not change this.
-                role = AboutContributorRole.DESKTOP_DEVELOPMENT,
+                name = "Ismail Tiryaki",
+                role = AboutContributorRole.MULTIPLATFORM_DEVELOPMENT,
                 githubHandle = "isotjs",
                 websiteUrl = "https://ismailtiryaki.dev",
                 avatarShape = AboutAvatarShape.GEM,
             ),
             AboutContributor(
                 name = "Alessio Attilio",
-                role = AboutContributorRole.DESKTOP_DEVELOPMENT,
+                role = AboutContributorRole.MULTIPLATFORM_DEVELOPMENT,
                 githubHandle = "kairosci",
-                websiteUrl = "https://web.kairosci.dev",
+                websiteUrl = "https://kairosci.vercel.app",
                 sponsorUrl = "https://github.com/sponsors/kairosci",
                 avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
             ),
             AboutContributor(
-                name = "applxcake",
+                name = "Applxcake",
                 role = AboutContributorRole.MACOS_DEVELOPMENT,
                 githubHandle = "applxcake",
                 sponsorUrl = "https://github.com/sponsors/applxcake",
@@ -200,7 +211,7 @@ object AboutContributors {
             ),
             AboutContributor(
                 name = "AlexxBytes",
-                role = AboutContributorRole.WINDOWS_DEVELOPMENT,
+                role = AboutContributorRole.DESKTOP_DEVELOPMENT,
                 githubHandle = "alexxbytes",
                 sponsorUrl = "https://github.com/sponsors/alexxbytes",
                 avatarShape = AboutAvatarShape.COOKIE_4_SIDED,
@@ -211,9 +222,9 @@ object AboutContributors {
                 githubHandle = "Tryflle",
                 avatarShape = AboutAvatarShape.BURST,
             ),
-        )
+        ).sortedBy { it.name.lowercase() }
 
-    val all: List<AboutContributor> = listOf(lead) + collaborators
+    val all: List<AboutContributor> = listOf(lead) + leads + collaborators
 }
 
 enum class AboutCommunityLinkKind {
@@ -240,13 +251,16 @@ val aboutLicenseLink: AboutCommunityLink =
 
 data class AboutScreenText(
     val title: String,
-    val contributors: String,
+    val creatorSection: String,
+    val leadsSection: String,
+    val collaborators: String,
     val creatorRole: String,
     val androidLeadRole: String,
     val desktopLeadRole: String,
     val discordRichPresenceRole: String,
     val androidDevelopmentRole: String,
     val desktopDevelopmentRole: String,
+    val multiplatformDevelopmentRole: String,
     val macosDevelopmentRole: String,
     val windowsDevelopmentRole: String,
     val lyricsUiServicesRole: String,
@@ -266,6 +280,7 @@ data class AboutScreenText(
             AboutContributorRole.DISCORD_RICH_PRESENCE -> discordRichPresenceRole
             AboutContributorRole.ANDROID_DEVELOPMENT -> androidDevelopmentRole
             AboutContributorRole.DESKTOP_DEVELOPMENT -> desktopDevelopmentRole
+            AboutContributorRole.MULTIPLATFORM_DEVELOPMENT -> multiplatformDevelopmentRole
             AboutContributorRole.MACOS_DEVELOPMENT -> macosDevelopmentRole
             AboutContributorRole.WINDOWS_DEVELOPMENT -> windowsDevelopmentRole
             AboutContributorRole.LYRICS_UI_SERVICES -> lyricsUiServicesRole
@@ -323,6 +338,7 @@ fun AuthorInfoSheet(
             AboutContributorRole.DISCORD_RICH_PRESENCE -> sharedStringResource(Res.string.discord_rpc_title)
             AboutContributorRole.ANDROID_DEVELOPMENT -> sharedStringResource(Res.string.credits_android_developer)
             AboutContributorRole.DESKTOP_DEVELOPMENT -> sharedStringResource(Res.string.credits_desktop_developer)
+            AboutContributorRole.MULTIPLATFORM_DEVELOPMENT -> sharedStringResource(Res.string.credits_multiplatform_developer)
             AboutContributorRole.MACOS_DEVELOPMENT -> sharedStringResource(Res.string.credits_macos_developer)
             AboutContributorRole.WINDOWS_DEVELOPMENT -> sharedStringResource(Res.string.credits_windows_developer)
             AboutContributorRole.LYRICS_UI_SERVICES -> sharedStringResource(Res.string.credits_lyrics_ui_services)

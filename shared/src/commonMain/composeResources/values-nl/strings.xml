@@ -258,7 +258,6 @@
     <string name="credits_license_name">Licensie</string>
     <string name="credits_license_desc">Metrolist valt onder de GPL-3.0-licentie.</string>
     <string name="yeah">Ja!</string>
-    <string name="credits_collaborators_section">Bijdragers</string>
     <string name="devmode_already_active" translatable="true">Devmode is al actief</string>
     <string name="discord_enable_rich_presence">Zet Discord Rich Presence aan</string>
     <string name="discord_listen_to_metrolist">Luister naar Metrolist</string>

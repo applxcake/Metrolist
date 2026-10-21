@@ -698,6 +698,7 @@
     <string name="credits_android_developer">Android developer</string>
     <!-- Translators: Label for credits desktop developer in the About screen. -->
     <string name="credits_desktop_developer">Desktop developer</string>
+    <string name="credits_multiplatform_developer">Multiplatform developer</string>
     <!-- Translators: Label for credits macOS developer in the About screen. -->
     <string name="credits_macos_developer">macOS developer</string>
     <!-- Translators: Label for credits windows developer in the About screen. -->
@@ -731,7 +732,9 @@
     <!-- Translators: Message explaining yeah; retained for translation compatibility but not currently referenced by app code. -->
     <string name="yeah">Yeah!</string>
     <!-- Translators: Label for credits collaborators section in the About screen. -->
-    <string name="credits_collaborators_section">Metrolist Heroes Team</string>
+    <string name="credits_collaborators_section">Collaborators</string>
+    <string name="credits_leads_section">Leads</string>
+    <string name="credits_creator_section">Creator</string>
     <!-- Translators: Label for community and info in the About screen. -->
     <!-- Translators: Label for buy mo a coffee; retained for translation compatibility but not currently referenced by app code. -->
 

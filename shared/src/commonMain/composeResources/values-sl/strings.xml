@@ -273,7 +273,6 @@
     <string name="credits_license_name">Licenca</string>
     <string name="credits_license_desc">Metrolist je licenciran pod licenco GPL-3.0.</string>
     <string name="yeah">Veš da!</string>
-    <string name="credits_collaborators_section">Prispevali k projektu</string>
     <string name="devmode_already_active" translatable="true">Način za razvijalce (devmode) je že aktiviran</string>
     <string name="discord_enable_rich_presence">Omogoči Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslušajte Metrolist</string>

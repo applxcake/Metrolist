@@ -262,7 +262,6 @@
     <string name="credits_license_name">Lisans</string>
     <string name="credits_license_desc">Metrolist, GPL-3.0 lisansı altında lisanslanmıştır.</string>
     <string name="yeah">Evet!</string>
-    <string name="credits_collaborators_section">Katkıda Bulunanlar</string>
     <string name="devmode_already_active">Geliştirici modu zaten etkin</string>
     <string name="discord_enable_rich_presence">Discord Zengin Durumunu Etkinleştir</string>
     <string name="discord_listen_to_metrolist">Metrolist Dinliyor</string>

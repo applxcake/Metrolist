@@ -284,6 +284,8 @@ def render_locale(
     # Null entries deliberately add no English fallback to a foreign catalog.
     if translations is not None:
         for name, translation in zip(names, translations, strict=True):
+            if translation is None:
+                continue
             if not isinstance(translation, str) or not translation.strip():
                 raise ValueError(f"Invalid KMP translation {locale_directory}/{name}")
             base = target_root.find(f"./string[@name='{name}']")
