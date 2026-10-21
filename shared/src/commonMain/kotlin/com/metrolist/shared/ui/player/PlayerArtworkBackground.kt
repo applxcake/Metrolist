@@ -415,6 +415,20 @@ internal fun FullscreenThumbnailBackground(
                             },
                     )
                 }
+            } else {
+                AsyncImage(
+                    url = currentUrl,
+                    contentDescription = null,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(brush = artworkFadeMask, blendMode = BlendMode.DstIn)
+                            },
+                    contentScale = ContentScale.Crop,
+                )
             }
         }
 
