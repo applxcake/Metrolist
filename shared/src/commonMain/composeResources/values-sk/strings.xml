@@ -822,4 +822,5 @@
     <string name="import_profile">Importovať profil</string>
     <string name="system_equalizer">Systémový ekvalizér</string>
     <string name="import_from_file">Import zo súboru</string>
+    <string name="foreign_import_success">Importovaných %1$d skladieb, %2$d označení „páči sa mi“, %3$d zoznamov skladieb a %4$d prehratí</string>
 </resources>
