@@ -196,8 +196,6 @@ fun HistoryContent(
                 },
                 onSelectAll = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
                 onMore = { showSelectionMenu = true },
-                moreEnabled = displayedIds.isNotEmpty(),
-                showSelectAll = false,
             )
         } else if (onNavigateBack != null) {
             Row(
@@ -422,14 +420,7 @@ fun HistoryContent(
                     historySelectionMenuModel(
                         count = selectedIds.size,
                         deleteLabel = deleteLabel,
-                        allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
                         onDismiss = { showSelectionMenu = false },
-                        onToggleDisplayedSelection = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
-                        onCancel = {
-                            showSelectionMenu = false
-                            isSelectMode = false
-                            onSelectAll(emptySet())
-                        },
                         onDelete = { showBulkDelete = true },
                     ),
                 onDismiss = { showSelectionMenu = false },

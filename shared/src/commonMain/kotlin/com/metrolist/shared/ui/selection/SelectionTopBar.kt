@@ -11,7 +11,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.menu
 import com.metrolist.shared.generated.resources.n_selected
 import com.metrolist.shared.generated.resources.select_all
@@ -33,23 +33,20 @@ fun SelectionTopBar(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     moreEnabled: Boolean = count > 0,
-    showSelectAll: Boolean = true,
 ) {
     TopAppBar(
         modifier = modifier,
         title = { Text(pluralStringResource(Res.plurals.n_selected, count, count)) },
         navigationIcon = {
             IconButton(onClick = onClose) {
-                Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(Res.string.cancel))
+                Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(Res.string.done))
             }
         },
         actions = {
-            if (showSelectAll) {
-                Checkbox(
-                    checked = allSelected && count > 0,
-                    onCheckedChange = { onSelectAll() },
-                )
-            }
+            Checkbox(
+                checked = allSelected && count > 0,
+                onCheckedChange = { onSelectAll() },
+            )
             IconButton(onClick = onMore, enabled = moreEnabled) {
                 Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.menu))
             }
