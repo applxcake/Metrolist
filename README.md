@@ -65,7 +65,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 
 - Blazingly fast interruption-free YouTube Music playback
 - YouTube Music login support, logged-out users can also fully enjoy the app
-- **Cross-platform support** for Android 9+, iOS 17+, Windows 10+, macOS something+, and Linux
+- **Cross-platform support** for Android 9+, iOS 17+, Windows 10+, macOS 15+, and Linux
 - **Material 3 Expressive** design
 - **Discord Rich Presence**, Scrobbling thru **Last.fm and Listenbrainz**
 - **No ads**, ever
@@ -112,7 +112,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
     </td>
     <td align="center" valign="top" width="33%">
       <h2>macOS</h2>
-      <p>macOS 12+ · pick your chip</p>
+      <p>macOS 15+ · pick your chip</p>
       <p>
         <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-macOS-arm.dmg">
           <img alt="Download Metrolist for macOS on Apple silicon (.dmg)" src="assets/badges/platform/macos-apple-silicon.svg">
