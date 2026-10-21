@@ -612,7 +612,8 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
-            player.onEOF.collect {
+            player.onEOF.collect { endedPlaybackInstanceId ->
+                if (!player.consumePendingEof(endedPlaybackInstanceId)) return@collect
                 if (guestLocked) return@collect
                 if (sleepTimerController.isStopAfterCurrentSong) {
                     sleepTimerController.onEndOfMediaItem()
@@ -622,6 +623,31 @@ internal class IosPlaybackController(
                 if (repeatMode.value == RepeatMode.ONE) {
                     playQueueIndex(activeIndex)
                 } else {
+                    if (activeIndex == activeQueue.lastIndex && repeatMode.value != RepeatMode.ALL && canAutoLoadMore &&
+                        suggestedTracks.value.isEmpty()
+                    ) {
+                        val generation = requestGeneration
+                        val song = player.currentSong.value
+                        val index = player.currentMediaItemIndex.value
+
+                        fun completionIsCurrent(): Boolean =
+                            generation == requestGeneration && pendingPlayback.value == null && player.playbackInstance.value == null &&
+                                player.currentSong.value == song && player.currentMediaItemIndex.value == index
+
+                        radioJob?.join()
+                        if (!completionIsCurrent()) return@collect
+                        if (suggestedTracks.value.isEmpty() && canAutoLoadMore) {
+                            currentRadioSeedId?.let { seedId ->
+                                if (radioContinuation != null) {
+                                    continueRadioIfNeeded(seedId)
+                                } else {
+                                    bootstrapRecommendations(seedId, currentRadioPlaylistId ?: "RDAMVM$seedId", currentRadioParams)
+                                }
+                                radioJob?.join()
+                            }
+                        }
+                        if (!completionIsCurrent()) return@collect
+                    }
                     skipToNext()
                 }
             }

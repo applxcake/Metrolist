@@ -192,6 +192,7 @@ class MusicPlayer internal constructor(
     private var artworkJob: Job? = null
     private var nowPlayingArtwork: MPMediaItemArtwork? = null
     private var didEmitEof = false
+    private var pendingEofPlaybackInstanceId: Long? = null
     private var isQueueTransitionPending = false
     private var resourceReloadGeneration = 0L
     private var isResourceReloadSeekPending = false
@@ -269,12 +270,12 @@ class MusicPlayer internal constructor(
         get() = _latestQueuePlaybackRequestId
 
     private val _onEOF =
-        MutableSharedFlow<Unit>(
+        MutableSharedFlow<Long>(
             replay = 0,
             extraBufferCapacity = 1,
             onBufferOverflow = BufferOverflow.DROP_OLDEST,
         )
-    val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
+    val onEOF: SharedFlow<Long> = _onEOF.asSharedFlow()
 
     internal var isListenTogetherGuest: () -> Boolean = { false }
     internal var isListenTogetherActive: () -> Boolean = { false }
@@ -385,7 +386,7 @@ class MusicPlayer internal constructor(
                         if (currentSec != null && !isResourceReloadSeekPending) {
                             _currentPosition.value = currentMs.coerceAtMost(_duration.value.takeIf { it > 0L } ?: Long.MAX_VALUE)
                             skipDetectedSilence(currentMs)
-                            updatePreparedPlayback(currentMs, durationMs)
+                            updatePreparedPlayback(currentMs, actualDurMs.takeIf { it > 0L } ?: durationMs)
                         }
                     }
                 }
@@ -599,6 +600,7 @@ class MusicPlayer internal constructor(
         _bufferedPosition.value = 0L
         publishedDurationMs = -1L
         didEmitEof = false
+        pendingEofPlaybackInstanceId = null
         if (!preservePlaybackInstance) {
             wasPlayingBeforeInterruption = false
             loadNowPlayingArtwork(song)
@@ -714,6 +716,7 @@ class MusicPlayer internal constructor(
     }
 
     internal fun suspendForQueueTransition() {
+        pendingEofPlaybackInstanceId = null
         isQueueTransitionPending = true
         pause()
     }
@@ -763,6 +766,8 @@ class MusicPlayer internal constructor(
     }
 
     fun stop() {
+        pendingEofPlaybackInstanceId = null
+        didEmitEof = false
         wasPlayingBeforeVolumeMute = false
         isPausedByVolumeMute.value = false
         readinessFlow.value = PlaybackReadiness.IDLE
@@ -799,6 +804,7 @@ class MusicPlayer internal constructor(
         val seekPlaybackInstanceId = playbackInstanceId
         isResourceReloadSeekPending = false
         didEmitEof = false
+        pendingEofPlaybackInstanceId = null
         playbackReporter.onSeek(
             playbackInstanceId = playbackInstanceId,
             fromPositionMs = _currentPosition.value,
@@ -835,13 +841,13 @@ class MusicPlayer internal constructor(
         applyPlaybackVolume()
     }
 
-    private fun applyPlaybackVolume() {
+    private fun applyPlaybackVolume(positionMs: Long = _currentPosition.value) {
         val normalizationEnabled = Settings.shared.audioNormalization
         val currentNormalizationGain = playbackNormalizationGain(_currentPlaybackResource.value?.loudnessDb, normalizationEnabled)
         val nextNormalizationGain = playbackNormalizationGain(preparedPlayback?.resource?.loudnessDb, normalizationEnabled)
         val progress =
             if (crossfadeStartMs != null && crossfadeEndMs != null) {
-                playbackCrossfadeProgress(crossfadeStartMs!!, crossfadeEndMs!!, _currentPosition.value)
+                playbackCrossfadeProgress(crossfadeStartMs!!, crossfadeEndMs!!, positionMs)
             } else {
                 0f
             }
@@ -1034,7 +1040,7 @@ class MusicPlayer internal constructor(
         val endMs = crossfadeEndMs
         if (startMs != null && endMs != null) {
             val progress = playbackCrossfadeProgress(startMs, endMs, positionMs)
-            applyPlaybackVolume()
+            applyPlaybackVolume(positionMs)
             if (progress > 0f && prepared.player.timeControlStatus == AVPlayerTimeControlStatusPlaying) {
                 beginCrossfadeReporting(prepared)
             }
@@ -1114,6 +1120,7 @@ class MusicPlayer internal constructor(
         _bufferedPosition.value = _duration.value
         publishedDurationMs = -1L
         didEmitEof = false
+        pendingEofPlaybackInstanceId = null
         _loadError.value = null
         wasPlayingBeforeInterruption = false
         resourceReloadGeneration++
@@ -1331,6 +1338,7 @@ class MusicPlayer internal constructor(
         _bufferedPosition.value = fallback.durationMs
         _currentPosition.value = positionMs
         didEmitEof = false
+        pendingEofPlaybackInstanceId = null
         val instanceId = playbackInstanceId
         val generation = ++resourceReloadGeneration
         if (positionMs > 0L) {
@@ -1439,6 +1447,8 @@ class MusicPlayer internal constructor(
         if (crossfadeWasPending) cancelPreparedPlayback()
         resourceReloadFallback = null
         didEmitEof = true
+        val endedPlaybackInstanceId = playbackInstanceId
+        pendingEofPlaybackInstanceId = endedPlaybackInstanceId
         readinessFlow.value = PlaybackReadiness.IDLE
         playbackReporter.onPlaybackEnded(playbackInstanceId, _currentPosition.value)
         playbackInstanceId = 0L
@@ -1446,7 +1456,13 @@ class MusicPlayer internal constructor(
         wantsPlayback = false
         _isPlaying.value = false
         updateNowPlayingInfo()
-        _onEOF.tryEmit(Unit)
+        _onEOF.tryEmit(endedPlaybackInstanceId)
+    }
+
+    internal fun consumePendingEof(playbackInstanceId: Long): Boolean {
+        if (pendingEofPlaybackInstanceId != playbackInstanceId) return false
+        pendingEofPlaybackInstanceId = null
+        return true
     }
 
     private fun configureRemoteCommands() {

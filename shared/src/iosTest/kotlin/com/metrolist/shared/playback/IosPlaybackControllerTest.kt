@@ -2090,6 +2090,63 @@ class IosPlaybackControllerTest {
         }
 
     @Test
+    fun eofWaitsForPendingRadioRecommendations() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            responseDecodeDispatcher = dispatcher
+            Settings.shared.autoLoadMore = true
+            val radioStarted = CompletableDeferred<Unit>()
+            val radioReply = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine.create {
+                        this.dispatcher = dispatcher
+                        addHandler {
+                            radioStarted.complete(Unit)
+                            radioReply.await()
+                            respond(
+                                radioResponse(listOf("seed", "next"), continuation = null),
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val repository = YouTubeRepository(InnerTube(client))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = dispatcher,
+                    ) { repository }
+                controller.startRadio(song("seed"))
+                runCurrent()
+                assertTrue(radioStarted.isCompleted)
+                assertEquals("seed", player.currentSong.value?.id)
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertEquals("seed", player.currentSong.value?.id)
+                radioReply.complete(Unit)
+                runCurrent()
+                assertEquals("next", player.currentSong.value?.id)
+                assertEquals(listOf("seed", "next"), player.songQueue.value.map { it.id })
+            } finally {
+                radioReply.complete(Unit)
+                backgroundScope.cancel()
+                player.release()
+                client.close()
+                database.close()
+            }
+        }
+
+    @Test
     fun radioRetriesAndStationChangesRespectAutoLoadPreferences() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)

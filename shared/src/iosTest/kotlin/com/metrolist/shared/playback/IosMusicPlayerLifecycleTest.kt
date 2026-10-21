@@ -164,5 +164,30 @@ class IosMusicPlayerLifecycleTest {
             }
         }
 
+    @Test
+    fun queuedCompletionCannotAdvanceReplacementPlayback() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val player = MusicPlayer()
+            val completions = mutableListOf<Long>()
+            backgroundScope.launch { player.onEOF.collect { completions += it } }
+            try {
+                player.play(song, "https://example.invalid/first")
+                runCurrent()
+                player.notifyPlaybackEnded()
+                player.play(song.copy(id = "replacement"), "https://example.invalid/replacement")
+                runCurrent()
+                assertEquals(1, completions.size)
+                assertFalse(player.consumePendingEof(completions.single()))
+
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertTrue(player.consumePendingEof(completions.last()))
+                assertFalse(player.consumePendingEof(completions.last()))
+            } finally {
+                player.release()
+            }
+        }
+
     private val song = SongItem("test", "test", null, emptyList(), null, duration = 180L)
 }
