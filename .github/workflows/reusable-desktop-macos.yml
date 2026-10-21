@@ -54,6 +54,9 @@ jobs:
           - arch: arm64
             runner: blacksmith-6vcpu-macos-15
             native_arch: arm64
+          - arch: x64
+            runner: macos-15-intel
+            native_arch: x86_64
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -64,7 +67,7 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
-          cache-scope: desktop-macos
+          cache-scope: desktop-macos-${{ matrix.arch }}
           persist-configuration-cache: 'false'
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
