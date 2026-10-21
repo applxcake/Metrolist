@@ -1751,7 +1751,7 @@
     <string name="restore_replaces_data">Isso substitui suas configurações atuais, credenciais, contas e dados da biblioteca. O Metrolist será reiniciado automaticamente.</string>
     <string name="playlist_imports_description">Importe playlists do Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube e arquivos</string>
     <string name="settings_history_playlists_desc">Cria playlists semanais e mensais usando seu histórico de reprodução. Elas atualizam automaticamente e aparecem na sua biblioteca.</string>
-    <string name="import_large_playlist_notice">Playlist grande detectada (%1$d músicas). A importação está em execução assíncrona e notificará você quando terminar.</string>
+    <string name="import_large_playlist_notice">Playlist grande detectada (%1$d músicas). A importação está em execução assíncrona e irá lhe notificar quando terminar.</string>
     <string name="check_for_updates">Verificar atualizações</string>
     <string name="check_for_updates_desc">Busca automaticamente por novas versões do aplicativo</string>
     <string name="blocked_users">Usuários bloqueados</string>
@@ -2026,7 +2026,7 @@
     <string name="launching_external_login">Abrindo janela de login externa…</string>
     <string name="login_helper_not_found">Erro: Auxiliar não encontrado. Procurado em recursos e caminhos de fallback.</string>
     <string name="login_helper_failed">Falha no auxiliar: %1$s</string>
-    <string name="import_notification_partial">Importadas %1$d músicas para “%2$s” (%3$d não foram encontrados)</string>
+    <string name="import_notification_partial">Foram importadas %1$d músicas para “%2$s” (%3$d não foram encontrados)</string>
     <string name="import_notification_failed">Falha ao importar “%1$s”: %2$s</string>
     <string name="import_error_unsupported_link">Este link não é reconhecido ou não suportado.</string>
     <string name="import_error_empty_playlist">A playlist não possui músicas importáveis.</string>
