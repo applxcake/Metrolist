@@ -4,6 +4,7 @@ import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.PlaylistPageLoader
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -156,6 +157,14 @@ class IncrementalPlaylistTest {
                 BlockedContent.rememberDislikedSong(initial.songs.single())
                 assertTrue(repository.completePlaylistPage(initial).songs.isEmpty())
                 assertTrue(repository.continuePlaylistPage(initial).songs.isEmpty())
+                val loader = PlaylistPageLoader(repository, "PLsource")
+                loader.loadFirst()
+                assertEquals(
+                    1,
+                    loader.page.value!!
+                        .songs.size,
+                )
+                assertEquals(2, loader.complete().songs.size)
                 assertEquals(1, initial.songs.size)
             } finally {
                 BlockedContent.unblockSong("song")

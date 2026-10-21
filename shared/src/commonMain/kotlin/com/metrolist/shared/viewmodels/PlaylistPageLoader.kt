@@ -14,8 +14,8 @@ internal class PlaylistPageLoader(
     private val nextPage: suspend (PlaylistPage) -> PlaylistPage,
 ) {
     constructor(repository: YouTubeRepository, playlistId: String) : this(
-        { repository.getPlaylistPages(playlistId).first() },
-        { repository.continuePlaylistPage(it) },
+        { repository.getPlaylistPages(playlistId, applyContentFilters = false).first() },
+        { repository.continuePlaylistPage(it, applyContentFilters = false) },
     )
 
     private val mutex = Mutex()

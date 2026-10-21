@@ -28,8 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.cacheRemotePlaylist
+import com.metrolist.shared.db.cachedRemotePlaylistSections
+import com.metrolist.shared.db.loadAndCachePlaylistPage
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.more_options
@@ -75,6 +79,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.TimeSource
 
 @Composable
 internal fun MobileAlbumScreen(
@@ -366,7 +371,10 @@ internal fun MobilePlaylistScreen(
     val loader = remember(playlistId, reloadKey) { PlaylistPageLoader(GlobalYouTubeRepository.instance, playlistId) }
     val page by loader.page.collectAsState()
     var pageFailed by remember(loader) { mutableStateOf(false) }
-    val playlistData = page?.sections
+    var cachedSections by remember(loader) { mutableStateOf<Map<String, List<YTItem>>?>(null) }
+    var syncedPage by remember(loader) { mutableStateOf<PlaylistPage?>(null) }
+    var storedRemote by remember(loader) { mutableStateOf(false) }
+    val playlistData = syncedPage?.sections ?: page?.sections ?: cachedSections
     val selection = rememberSelectionState(playlistId)
     var selectionQuery by remember(playlistId) { mutableStateOf("") }
     val playbackState by remember(playbackController) {
@@ -385,22 +393,74 @@ internal fun MobilePlaylistScreen(
         isLoading = true
         loadError = null
         try {
-            withContext(Dispatchers.Default) { loader.loadFirst() }
+            val started = TimeSource.Monotonic.markNow()
+            cachedSections = withContext(Dispatchers.Default) { database.cachedRemotePlaylistSections(playlistId) }
+            Logger.d("MobilePlaylist", "cached lookup ms=${started.elapsedNow().inWholeMilliseconds} hit=${cachedSections != null}")
+            if (cachedSections != null) {
+                isLoading = false
+                val refreshStarted = TimeSource.Monotonic.markNow()
+                val refreshed =
+                    withContext(Dispatchers.Default) {
+                        database.loadAndCachePlaylistPage(GlobalYouTubeRepository.instance, playlistId)
+                    }
+                Logger.d(
+                    "MobilePlaylist",
+                    "full refresh ms=${refreshStarted.elapsedNow().inWholeMilliseconds} songs=${refreshed.songs.size}",
+                )
+                if (!refreshed.isOffline) syncedPage = refreshed
+            } else {
+                val fetchStarted = TimeSource.Monotonic.markNow()
+                withContext(Dispatchers.Default) { loader.loadFirst() }
+                Logger.d(
+                    "MobilePlaylist",
+                    "first page ms=${fetchStarted.elapsedNow().inWholeMilliseconds} songs=${loader.page.value?.songs?.size}",
+                )
+                isLoading = false
+                storedRemote = withContext(Dispatchers.Default) { database.dao().findPlaylistEntity(playlistId)?.browseId != null }
+                if (storedRemote && loader.page.value?.hasMore == true) {
+                    try {
+                        val syncStarted = TimeSource.Monotonic.markNow()
+                        val complete = withContext(Dispatchers.Default) { loader.complete() }
+                        Logger.d(
+                            "MobilePlaylist",
+                            "initial sync ms=${syncStarted.elapsedNow().inWholeMilliseconds} songs=${complete.songs.size}",
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        pageFailed = true
+                    }
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            loadError = errorText
+            if (cachedSections == null) loadError = errorText
         } finally {
             isLoading = false
+        }
+    }
+
+    LaunchedEffect(page, storedRemote) {
+        val complete = page?.takeIf { storedRemote && !it.hasMore && !it.isOffline } ?: return@LaunchedEffect
+        val header = complete.sections["header"]?.firstOrNull() as? PlaylistItem ?: return@LaunchedEffect
+        try {
+            withContext(Dispatchers.Default) { database.cacheRemotePlaylist(playlistId, header, complete.songs) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w("MobilePlaylist", "cache write failed", e)
         }
     }
 
     fun loadRemaining(action: (List<SongItem>) -> Unit = {}) {
         scope.launch {
             try {
-                val complete = withContext(Dispatchers.Default) { loader.complete() }
+                val complete =
+                    syncedPage?.songs ?: cachedSections?.playlistSongs()
+                        ?: withContext(Dispatchers.Default) { loader.complete().songs }
                 pageFailed = false
-                action(BlockedContent.filterSongs(complete.songs))
+                action(BlockedContent.filterSongs(complete))
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

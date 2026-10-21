@@ -90,6 +90,11 @@ Opening a stored YouTube Music playlist on Android keeps its local songs visible
 while the shared playlist loader fetches every continuation. Only a successful,
 complete remote result replaces the stored membership; scrolling is not required
 to finish syncing. Playlists opened before they are stored still load incrementally.
+The iOS mobile playlist screen also shows complete stored membership before its
+background refresh and keeps it visible if that refresh fails or returns an offline
+subset. A stored playlist without cached songs shows its first page, then finishes
+and saves the remaining pages in the background. Playlists that are not stored still
+load continuations as the user scrolls.
 
 `PlaylistPage.isOffline` identifies a local snapshot, including fallback after a
 network failure. These snapshots contain only locally available songs and must

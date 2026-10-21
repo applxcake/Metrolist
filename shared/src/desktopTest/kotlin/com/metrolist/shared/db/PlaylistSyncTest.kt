@@ -4,6 +4,7 @@ import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.shared.api.LibraryItemsResult
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -33,6 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PlaylistSyncTest {
@@ -80,13 +82,18 @@ class PlaylistSyncTest {
                 ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             try {
                 database.dao().insert(PlaylistEntity(id = "LPsaved", name = "Saved", browseId = "PLsaved", isEditable = true))
+                assertNull(database.cachedRemotePlaylistSections("VLPLsaved"))
                 database.cacheRemotePlaylist(
                     "LPsaved",
                     PlaylistItem("PLsaved", "Saved", null),
                     listOf(SongItem("cached", "Cached", null, emptyList(), null)),
                 )
+                val cached = database.cachedRemotePlaylistSections("VLPLsaved")!!
+                assertEquals("PLsaved", (cached["header"]!!.single() as PlaylistItem).id)
+                assertEquals(listOf("cached"), cached.playlistSongs().map { it.id })
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
                 assertFailsWith<InnerTubeHttpException> { database.loadAndCachePlaylistPage(repository, "VLPLsaved") }
+                assertEquals(cached, database.cachedRemotePlaylistSections("LPsaved"))
                 assertEquals(
                     listOf("cached"),
                     database
