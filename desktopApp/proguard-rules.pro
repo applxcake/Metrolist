@@ -7,7 +7,6 @@
 }
 
 # JNI and reflection-backed libraries.
--keep class com.dokar.quickjs.** { *; }
 -keep class com.sun.jna.** { *; }
 -keep interface com.sun.jna.** { *; }
 #noinspection ShrinkerUnresolvedReference

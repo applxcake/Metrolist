@@ -30,12 +30,6 @@ val jnaPlatform =
         "mac" -> if (isArm64) "darwin-aarch64" else "darwin-x86-64"
         else -> if (isArm64) "linux-aarch64" else "linux-x86-64"
     }
-val quickJsPlatform =
-    when (platform) {
-        "win" -> "windows_x64"
-        "mac" -> if (isArm64) "macos_aarch64" else "macos_x64"
-        else -> if (isArm64) "linux_aarch64" else "linux_x64"
-    }
 val sqliteNativePath =
     when (platform) {
         "win" -> "Windows/${if (isArm64) "aarch64" else "x86_64"}"
@@ -188,7 +182,7 @@ val verifyReleaseDistributableJars =
         inputs.dir(sharedClasses)
 
         val expectedSqlitePrefix = "org/sqlite/native/$sqliteNativePath/"
-        val keptNativePrefixes = listOf("com/sun/jna/$jnaPlatform/", "jni/$quickJsPlatform/", "$jnaPlatform/")
+        val keptNativePrefixes = listOf("com/sun/jna/$jnaPlatform/", "$jnaPlatform/")
         val ffmpegPlatform =
             when (platform) {
                 "win" -> "windows-x86_64"
@@ -233,6 +227,9 @@ val verifyReleaseDistributableJars =
             val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
             if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
 
+            check(jars.none { it.name.contains("quickjs", ignoreCase = true) }) {
+                "Release distributable must not contain QuickJS JARs"
+            }
             check(jars.none { it.name.startsWith("kotlin-reflect-") }) {
                 "Release distributable must not contain kotlin-reflect"
             }
@@ -260,6 +257,9 @@ val verifyReleaseDistributableJars =
                         archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
                     }
                 }
+            }
+            check(packagedEntries.none { it.contains("quickjs", ignoreCase = true) }) {
+                "Release distributable must not contain QuickJS classes or natives"
             }
             check("kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class" !in packagedEntries) {
                 "Release distributable must not contain repackaged kotlin-reflect classes"

@@ -135,7 +135,6 @@ import com.metrolist.desktop.window.ObserveHyprlandRenderVisibility
 import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
-import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
@@ -174,12 +173,10 @@ import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.di.sharedModule
-import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -760,11 +757,6 @@ private fun runDesktopApp() {
         )
     }
     SongMetadataState.bind(GlobalContext.get().get<MusicDatabase>(), applicationScope)
-
-    applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-        val cache = PreprocessedPlayerCache(File(XdgUtils.getXdgCacheHome(), "metrolist/ejs"))
-        GlobalContext.get().get<YouTubeCipherService>().setPreprocessedPlayerCache(cache::read, cache::write)
-    }
 
     SystemMediaManager.onQuit = {
         AppLogger.info("Main", "Media controls requested quit, shutting down")

@@ -2,6 +2,23 @@
 
 InnerTubeX, the YouTube streaming engine, lives in its own repository and is pinned with `innerTubeXVersion` in `gradle.properties`. This page covers how Metrolist uses it and how to test it against live YouTube.
 
+## Player transforms
+
+The default hosted dependency is `com.github.MetrolistGroup.innertubex:innertubex:v0.11.0`,
+which uses `com.github.MetrolistGroup.quackjs:quackjs:0.1.0` for player signature and
+throttling transforms. It no longer bundles QuickJS natives or the EJS runtime.
+Unsupported transforms fail closed rather than returning an unchanged cipher value.
+
+Metrolist no longer installs persistent preprocessed-player cache callbacks or warms
+EJS at startup; those library APIs are compatibility no-ops. Existing EJS cache files
+are left on disk untouched. Other playback caches and WebView/PO-token/BotGuard
+attestation are unchanged: QuackJS replaces player transforms only.
+
+The default build resolves hosted artifacts from JitPack. For library development,
+`-PuseLocalInnerTubeX` still substitutes the sibling `../innertubex` composite build;
+`-PuseMavenLocalInnerTubeX -PinnerTubeXVersion=<local-version>` enables Maven local.
+These opt-ins are mutually exclusive and are not required for normal builds.
+
 ## Content countries
 
 Country choices come from the platform ISO country catalog, rather than available

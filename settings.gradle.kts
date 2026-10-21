@@ -36,7 +36,10 @@ dependencyResolutionManagement {
         mavenCentral()
         maven {
             setUrl("https://jitpack.io")
-            content { includeGroup("com.github.MetrolistGroup.innertubex") }
+            content {
+                includeGroup("com.github.MetrolistGroup.innertubex")
+                includeGroup("com.github.MetrolistGroup.quackjs")
+            }
         }
         maven { setUrl("https://maven.aliyun.com/repository/public") }
         maven("https://jogamp.org/deployment/maven")

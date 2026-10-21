@@ -127,7 +127,7 @@ val platformSqliteJdbc =
         }
     }
 
-// JNA, QuickJS and WRY bundle natives for every OS. Release jars keep only this platform's, whatever
+// JNA and WRY bundle natives for every OS. Release jars keep only this platform's, whatever
 // library versions resolved; ProGuard output feeds every release package.
 val jnaPlatform =
     when (platform) {
@@ -135,18 +135,11 @@ val jnaPlatform =
         "mac" -> if (isArm64) "darwin-aarch64" else "darwin-x86-64"
         else -> if (isArm64) "linux-aarch64" else "linux-x86-64"
     }
-val quickJsPlatform =
-    when (platform) {
-        "win" -> "windows_x64"
-        "mac" -> if (isArm64) "macos_aarch64" else "macos_x64"
-        else -> if (isArm64) "linux_aarch64" else "linux_x64"
-    }
 tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
     // Jar name prefix -> the only native directory to keep. JNA and WRY share platform names.
     val keptNatives =
         mapOf(
             "jna-5" to "com/sun/jna/$jnaPlatform/",
-            "quickjs-jvm-" to "jni/$quickJsPlatform/",
             "wrywebview-" to "$jnaPlatform/",
         )
     val outputFiles = outputs.files

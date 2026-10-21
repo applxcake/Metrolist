@@ -42,7 +42,6 @@ import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgetReceiver
 import com.metrolist.android.widget.TurntableWidgetReceiver
-import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
@@ -58,7 +57,6 @@ import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
-import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -208,10 +206,6 @@ class App :
             modules(coreModule, sharedModule, appModule)
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
-        get<CoroutineScope>().launch {
-            val cache = PreprocessedPlayerCache(cacheDir.resolve("ejs"))
-            get<YouTubeCipherService>().setPreprocessedPlayerCache(cache::read, cache::write)
-        }
 
         IconUtils.setIcon(this, AppIcon.fromPreference(Settings.shared.appIcon))
 

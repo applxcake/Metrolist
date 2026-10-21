@@ -1,6 +1,6 @@
 # Android APK size
 
-Measured at `f0bd6469c` on 2026-09-27, using decimal bytes and the ZIP `compress_size` of each entry, which is the actual payload inside the APK.
+Historical measurements at `f0bd6469c` on 2026-09-27, using decimal bytes and the ZIP `compress_size` of each entry, which is the actual payload inside the APK. These predate the QuackJS-backed InnerTubeX v0.11.0 migration, which removes QuickJS; no post-migration APK size has been measured here.
 
 ## Debug is not the shipped size
 
@@ -17,7 +17,7 @@ The 86.7 MB gap is almost entirely unshrunk DEX. Release already sets `isMinifyE
 
 DEX class counts can show which namespaces dominate (Compose, Media3, Ktor, Guava, InnerTubeX, app code). They are **not** per-library byte totals. Each DEX mixes namespaces and shared strings, so attributing a whole DEX file to one library is wrong.
 
-## Where release bytes go
+## Where release bytes went in that build
 
 - **Native code.** All four ABIs ship, about 640 to 760 KB each. `libquickjs.so` (InnerTubeX's JS runtime) is 1,642,033 bytes across ABIs. Sentry NDK, which is release-only, is 1,150,802. Native payload is larger in release than debug for that reason. Desktop FFmpeg is not in either APK.
 - **Strings.** The shared catalog appears twice. Android compiles the referenced subset as resources (see [strings.md](strings.md)), and Compose packages the full catalog as `.cvr` assets, about 1.08 MB. `bundle.language.enableSplit = false`, so the APK carries every language.
@@ -27,7 +27,7 @@ DEX class counts can show which namespaces dominate (Compose, Media3, Ktor, Guav
 ## What would and would not help
 
 - ABI-specific delivery is the only meaningful remaining lever. Removing the three non-arm64 ABIs saves at most 2,115,467 compressed bytes. Releases intentionally ship one universal APK, so this would mean publishing and testing per-ABI artifacts.
-- Removing QuickJS or Sentry is not supported. Their native sizes are upper bounds, not real savings once the features are gone.
+- QuickJS has since been replaced by QuackJS. The historical native payload is not a measurement of the migration's APK savings. Sentry remains part of the release runtime.
 - Deleting translations or images to chase size is not warranted.
 - Installed footprint is not APK size. A device extracts only its own ABI's natives (about 1.76 MB raw on arm64 with legacy packaging), and ART data, caches and downloads vary.
 
