@@ -887,7 +887,6 @@
     <string name="see_all">Tingnan lahat</string>
     <string name="select_all">Piliin lahat</string>
     <string name="select">Piliin</string>
-    <string name="unselect">Alisin ang pagpili</string>
     <string name="queue_selected">Napili</string>
     <string name="select_track_by_artist">Piliin ang %1$s ayon sa %2$s</string>
     <string name="settings_storage_used">%1$s ginamit</string>

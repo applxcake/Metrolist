@@ -2451,8 +2451,6 @@
     <string name="select_all">Select all</string>
     <!-- Translators: Imperative action label for select in the listening history. -->
     <string name="select">Select</string>
-    <!-- Translators: Label for unselect in the listening history. -->
-    <string name="unselect">Unselect</string>
     <!-- Translators: Label for selected in the playback queue. -->
     <string name="queue_selected">Selected</string>
     <!-- Translators: Imperative action label for select track by artist in the playback queue. %1$s is the track title; %2$s is the artist name. -->

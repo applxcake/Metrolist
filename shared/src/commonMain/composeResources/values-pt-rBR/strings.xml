@@ -904,7 +904,6 @@
     <string name="see_all">Ver tudo</string>
     <string name="select_all">Selecionar tudo</string>
     <string name="select">Selecionar</string>
-    <string name="unselect">Deselecionar</string>
     <string name="queue_selected">Selecionado</string>
     <string name="select_track_by_artist">Selecionar %1$s por %2$s</string>
     <string name="settings_storage_used">%1$s utilizados</string>

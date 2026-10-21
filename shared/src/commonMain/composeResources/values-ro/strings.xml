@@ -911,7 +911,6 @@
     <string name="see_all">Vezi toate</string>
     <string name="select_all">Selectează tot</string>
     <string name="select">Selectează</string>
-    <string name="unselect">Deselectează</string>
     <string name="queue_selected">Selectată</string>
     <string name="select_track_by_artist">Selectează %1$s de %2$s</string>
     <string name="settings_storage_used">%1$s utilizat</string>

@@ -552,7 +552,6 @@
     <string name="see_all">Prikaži sve</string>
     <string name="select_all">Izaberi sve</string>
     <string name="select">Izaberi</string>
-    <string name="unselect">Poništi izbor</string>
     <string name="queue_selected">Izabrano</string>
     <string name="settings_storage_used">%1$s korišćeno</string>
     <string name="share_album">Deli album</string>

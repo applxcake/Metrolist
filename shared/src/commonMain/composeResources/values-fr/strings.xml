@@ -944,7 +944,6 @@
     <string name="switch_youtube_channel">Changer de compte YouTube</string>
     <string name="select_all">Tout sélectionner</string>
     <string name="select">Sélectionner</string>
-    <string name="unselect">Annuler</string>
     <string name="deselect_all">Tout déséléctionner</string>
     <string name="song_mix_title">Mix de %1$s</string>
     <string name="title">Titre</string>

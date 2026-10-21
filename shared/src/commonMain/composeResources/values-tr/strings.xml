@@ -901,7 +901,6 @@
     <string name="see_all">Tümünü gör</string>
     <string name="select_all">Tümünü seç</string>
     <string name="select">Seç</string>
-    <string name="unselect">Seçimi kaldır</string>
     <string name="queue_selected">Seçildi</string>
     <string name="select_track_by_artist">%2$s sanatçısından %1$s parçasını seç</string>
     <string name="settings_storage_used">%1$s kullanıldı</string>

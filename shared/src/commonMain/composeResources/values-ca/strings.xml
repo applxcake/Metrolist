@@ -900,7 +900,6 @@
     <string name="see_all">Mostra-ho tot</string>
     <string name="select_all">Selecciona tot</string>
     <string name="select">Selecciona</string>
-    <string name="unselect">Desselecciona</string>
     <string name="queue_selected">Seleccionat</string>
     <string name="select_track_by_artist">Selecciona %1$s per %2$s</string>
     <string name="settings_storage_used">%1$s utilitzat</string>

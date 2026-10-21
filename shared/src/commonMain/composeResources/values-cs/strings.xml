@@ -918,7 +918,6 @@
     <string name="see_all">Zobrazit vše</string>
     <string name="select_all">Vybrat vše</string>
     <string name="select">Vybrat</string>
-    <string name="unselect">Zrušit výběr</string>
     <string name="queue_selected">Vybráno</string>
     <string name="select_track_by_artist">Vybrat %1$s od %2$s</string>
     <string name="settings_storage_used">Využito %1$s</string>

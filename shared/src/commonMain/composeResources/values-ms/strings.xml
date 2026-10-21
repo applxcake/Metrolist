@@ -858,7 +858,6 @@
     <string name="see_all">Lihat semua</string>
     <string name="select_all">Pilih semua</string>
     <string name="select">Pilih</string>
-    <string name="unselect">Nyahpilih</string>
     <string name="queue_selected">Dipilih</string>
     <string name="select_track_by_artist">Pilih %1$s oleh %2$s</string>
     <string name="settings_storage_used">%1$s digunakan</string>

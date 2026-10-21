@@ -890,7 +890,6 @@
     <string name="see_all">Näytä kaikki</string>
     <string name="select_all">Valitse kaikki</string>
     <string name="select">Valitse</string>
-    <string name="unselect">Poista valinta</string>
     <string name="queue_selected">Valittu</string>
     <string name="select_track_by_artist">Valitse %1$s ● %2$s</string>
     <string name="settings_storage_used">%1$s käytetty</string>

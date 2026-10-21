@@ -924,7 +924,6 @@
     <string name="see_all">Vedi tutto</string>
     <string name="select_all">Seleziona tutto</string>
     <string name="select">Seleziona</string>
-    <string name="unselect">Deseleziona</string>
     <string name="queue_selected">Selezionato</string>
     <string name="select_track_by_artist">Seleziona %1$s di %2$s</string>
     <string name="share_playlist">Condividi playlist</string>

@@ -924,7 +924,6 @@
     <string name="see_all">Pokaż wszystko</string>
     <string name="select_all">Zaznacz wszystko</string>
     <string name="select">Zaznacz</string>
-    <string name="unselect">Odznacz</string>
     <string name="queue_selected">Zaznaczone</string>
     <string name="select_track_by_artist">Zaznacz %1$s — %2$s</string>
     <string name="settings_storage_used">%1$s w użyciu</string>

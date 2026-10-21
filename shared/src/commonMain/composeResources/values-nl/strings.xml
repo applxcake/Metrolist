@@ -657,7 +657,6 @@
     <string name="see_all">Bekijk alles</string>
     <string name="select_all">Selecteer alles</string>
     <string name="select">Selecteer</string>
-    <string name="unselect">Deselecteer</string>
     <string name="queue_selected">Geselecteerd</string>
     <string name="select_track_by_artist">Selecteer %1$s van %2$s</string>
     <string name="settings_storage_used">%1$s gebruikt</string>
