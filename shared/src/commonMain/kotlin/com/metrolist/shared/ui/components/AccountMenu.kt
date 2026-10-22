@@ -179,7 +179,7 @@ fun AccountMenu(
                         .heightIn(max = maxMenuHeight)
                         .then(if (modal) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             ) {
                 AccountMenuContent(

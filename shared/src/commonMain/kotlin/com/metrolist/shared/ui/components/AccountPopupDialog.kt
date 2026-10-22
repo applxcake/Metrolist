@@ -102,8 +102,10 @@ fun AccountPopupDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(28.dp)),
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 8.dp,
+                // Same background as the settings screen (colorScheme.surface). Rows inside
+                // already use surfaceContainer, matching the settings containers.
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
             ) {
                 AccountMenuContent(
                     isSignedIn = isSignedIn,

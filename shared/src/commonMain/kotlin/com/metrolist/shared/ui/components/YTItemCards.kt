@@ -920,7 +920,8 @@ fun GridCard(
                 cover = cover,
                 localArtwork = localArtwork,
                 iconSize = 56.dp,
-                cornerRadius = ThumbnailCornerRadius,
+                // Match the rest of the app's grid cells (4.dp, or 12.dp with UI enhancements).
+                cornerRadius = uiEnhanced(ThumbnailCornerRadius, 12.dp),
                 iconModifier = iconModifier,
                 overlay = artworkOverlay,
             )

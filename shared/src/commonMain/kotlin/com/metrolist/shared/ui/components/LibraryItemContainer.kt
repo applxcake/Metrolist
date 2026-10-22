@@ -20,6 +20,7 @@ import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.gridCellInset
+import com.metrolist.shared.ui.theme.gridCellShape
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -31,7 +32,8 @@ fun LibraryItemContainer(
 ) {
     // Clip before the caller's click handling so the press ripple follows the cell's rounded corners.
     // Larger row corners would also clip the leading corners of artwork flush with the row edge.
-    val shape = RoundedCornerShape(ThumbnailCornerRadius)
+    // Grid cells follow the UI enhancements corner radius like every other grid in the app.
+    val shape = if (isGridView) gridCellShape() else RoundedCornerShape(ThumbnailCornerRadius)
     Row(
         Modifier
             .clip(shape)
