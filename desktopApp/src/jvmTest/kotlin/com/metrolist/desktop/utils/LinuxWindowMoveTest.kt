@@ -1,9 +1,12 @@
 package com.metrolist.desktop.utils
 
 import com.sun.jna.NativeLong
+import com.sun.jna.Platform
 import com.sun.jna.Pointer
 import com.sun.jna.platform.unix.X11
 import com.sun.jna.ptr.IntByReference
+import org.junit.Assume.assumeTrue
+import org.junit.Before
 import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,6 +15,11 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class LinuxWindowMoveTest {
+    @Before
+    fun requireLinux() {
+        assumeTrue(Platform.isLinux())
+    }
+
     @Test
     fun nativeMoveUsesRootPixelsAndReleasesAwtGrabsBeforeSending() {
         val backend = Backend()
