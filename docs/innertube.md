@@ -4,7 +4,7 @@ InnerTubeX, the YouTube streaming engine, lives in its own repository and is pin
 
 ## Player transforms
 
-The default hosted dependency is `com.github.MetrolistGroup.innertubex:innertubex:v0.11.0`,
+The default hosted dependency is `com.github.MetrolistGroup.innertubex:innertubex:v0.11.1`,
 which uses `com.github.MetrolistGroup.quackjs:quackjs:0.1.0` for player signature and
 throttling transforms. It no longer bundles QuickJS natives or the EJS runtime.
 Unsupported transforms fail closed rather than returning an unchanged cipher value.
@@ -18,6 +18,10 @@ The default build resolves hosted artifacts from JitPack. For library developmen
 `-PuseLocalInnerTubeX` still substitutes the sibling `../innertubex` composite build;
 `-PuseMavenLocalInnerTubeX -PinnerTubeXVersion=<local-version>` enables Maven local.
 These opt-ins are mutually exclusive and are not required for normal builds.
+
+To test the full source dependency chain, add `-PuseLocalQuackJS` alongside
+`-PuseLocalInnerTubeX`. InnerTubeX then substitutes its QuackJS dependency with
+the sibling `../quackjs` checkout; hosted dependency pins remain unchanged.
 
 ## Content countries
 
@@ -129,6 +133,8 @@ The retained SABR catalog has six end-to-end validated automatic fallbacks: `AND
 - The other Web SABR profiles need compatible webpage attestation before they can be picked automatically.
 
 The 2026-08-13 Android playback benchmark disabled every profile that passed none of its normal, made-for-kids and age-restricted cases: `TVHTML5`, `WEB_SAFARI`, `VISIONOS_SABR`, `TVHTML5_SABR`, `ANDROID`, `ANDROID_SABR`, `IOS`, `IOS_SABR`, `IPADOS`, `TVHTML5_SIMPLY_EMBEDDED_PLAYER`, `ANDROID_MUSIC` and `ANDROID_CREATOR`. Re-run the playback matrix below before re-enabling one.
+
+iOS playback requests audio for every track, including music videos and video episodes. Its controller does not render video; passing the source item's video flag to extraction unnecessarily excludes audio clients such as `VISIONOS_0_1`. The shared content-hints mapper accepts an explicit video requirement while preserving content metadata. iOS downloads already request audio separately.
 
 ## PO tokens and attestation
 
@@ -330,3 +336,7 @@ benefit must be established on actual formats and devices before changing this.
 The crossfade envelope continues following outgoing rendered position; evaluating
 it in the existing processor before silence skipping and Sonic would count decoded
 rather than rendered samples, with independently queued output in each player.
+Android applies that envelope through each ExoPlayer's output volume, including
+before starting the incoming player. The normalization processor only applies the
+static loudness boost: baking the fade into PCM leaves preloaded audio unfaded and
+delays later gain changes until the queued audio has drained.
