@@ -69,6 +69,7 @@ import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.utils.ArtworkSizingInterceptor
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatHistoryMonth
 import com.metrolist.shared.youtube.playback.IosPageBoundTokenHost
@@ -465,14 +466,18 @@ private fun iosContentLocaleChoices(): Pair<List<SettingsChoice>, List<SettingsC
 
 fun MainViewController(): UIViewController {
     SingletonImageLoader.setSafe { context ->
-        ImageLoader
-            .Builder(context)
-            .diskCache {
-                ResizableImageDiskCache(
-                    FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_disk_cache",
-                    Settings.shared.maxImageCacheSize * 1024L * 1024L,
-                )
-            }.build()
+        lateinit var imageLoader: ImageLoader
+        imageLoader =
+            ImageLoader
+                .Builder(context)
+                .components { add(ArtworkSizingInterceptor { imageLoader }) }
+                .diskCache {
+                    ResizableImageDiskCache(
+                        FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_disk_cache",
+                        Settings.shared.maxImageCacheSize * 1024L * 1024L,
+                    )
+                }.build()
+        imageLoader
     }
     return ComposeUIViewController { MetrolistIOSApp() }
 }

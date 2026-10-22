@@ -67,6 +67,9 @@ import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
 import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
 import platform.AVFAudio.AVAudioSessionInterruptionTypeEnded
 import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
+import platform.AVFoundation.AVPlayer
+import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.currentItem
 import platform.Foundation.NSError
 import platform.Foundation.NSLocalizedDescriptionKey
 import platform.Foundation.NSNotificationCenter
@@ -1022,6 +1025,9 @@ class IosPlaybackControllerTest {
                         audioQuality: AudioQuality,
                         sourceSong: SongItem?,
                     ): PlaybackResource {
+                        assertFalse(hints.wantVideo)
+                        assertFalse(hints.allowSabr)
+                        assertFalse(hints.allowBoundedRange)
                         requestedQualities += audioQuality
                         check(audioQuality != rejectedQuality) { "Test stream unavailable" }
                         return PlaybackResource(
@@ -1051,7 +1057,7 @@ class IosPlaybackControllerTest {
                         backgroundScope,
                         persistenceDispatcher = StandardTestDispatcher(testScheduler),
                     )
-                val song = song("quality")
+                val song = song("quality").copy(musicVideoType = "MUSIC_VIDEO_TYPE_UGC")
                 controller.play(song)
                 runCurrent()
                 assertEquals(listOf(AudioQuality.MP4), requestedQualities)
@@ -2090,61 +2096,72 @@ class IosPlaybackControllerTest {
         }
 
     @Test
-    fun eofWaitsForPendingRadioRecommendations() =
-        runTest {
-            val dispatcher = StandardTestDispatcher(testScheduler)
-            Dispatchers.setMain(dispatcher)
-            responseDecodeDispatcher = dispatcher
-            Settings.shared.autoLoadMore = true
-            val radioStarted = CompletableDeferred<Unit>()
-            val radioReply = CompletableDeferred<Unit>()
-            val client =
-                HttpClient(
-                    MockEngine.create {
-                        this.dispatcher = dispatcher
-                        addHandler {
-                            radioStarted.complete(Unit)
-                            radioReply.await()
-                            respond(
-                                radioResponse(listOf("seed", "next"), continuation = null),
-                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
-                            )
-                        }
-                    },
-                ) {
-                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+    fun nativeCompletionAdvancesWithReadyOrPendingRadioRecommendationsWithoutUiSubscribers() {
+        for (recommendationsPending in listOf(false, true)) {
+            runTest {
+                val dispatcher = StandardTestDispatcher(testScheduler)
+                Dispatchers.setMain(dispatcher)
+                responseDecodeDispatcher = dispatcher
+                Settings.shared.autoLoadMore = true
+                val radioStarted = CompletableDeferred<Unit>()
+                val radioReply = CompletableDeferred<Unit>()
+                val client =
+                    HttpClient(
+                        MockEngine.create {
+                            this.dispatcher = dispatcher
+                            addHandler {
+                                radioStarted.complete(Unit)
+                                radioReply.await()
+                                respond(
+                                    radioResponse(listOf("seed", "next"), continuation = null),
+                                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                                )
+                            }
+                        },
+                    ) {
+                        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                    }
+                val repository = YouTubeRepository(InnerTube(client))
+                val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+                val nativePlayer = AVPlayer()
+                val player = MusicPlayer(initialPlayer = nativePlayer) { 1f }
+                try {
+                    val controller =
+                        IosPlaybackController(
+                            player,
+                            fileResolver,
+                            database,
+                            backgroundScope,
+                            persistenceDispatcher = dispatcher,
+                        ) { repository }
+                    controller.startRadio(song("seed"))
+                    runCurrent()
+                    assertTrue(radioStarted.isCompleted)
+                    assertEquals("seed", player.currentSong.value?.id)
+                    if (!recommendationsPending) {
+                        radioReply.complete(Unit)
+                        runCurrent()
+                    }
+                    NSNotificationCenter.defaultCenter.postNotificationName(
+                        AVPlayerItemDidPlayToEndTimeNotification,
+                        nativePlayer.currentItem,
+                    )
+                    runCurrent()
+                    if (recommendationsPending) assertEquals("seed", player.currentSong.value?.id)
+                    radioReply.complete(Unit)
+                    runCurrent()
+                    assertEquals("next", player.currentSong.value?.id)
+                    assertEquals(listOf("seed", "next"), player.songQueue.value.map { it.id })
+                } finally {
+                    radioReply.complete(Unit)
+                    backgroundScope.cancel()
+                    player.release()
+                    client.close()
+                    database.close()
                 }
-            val repository = YouTubeRepository(InnerTube(client))
-            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
-            val player = MusicPlayer()
-            try {
-                val controller =
-                    IosPlaybackController(
-                        player,
-                        fileResolver,
-                        database,
-                        backgroundScope,
-                        persistenceDispatcher = dispatcher,
-                    ) { repository }
-                controller.startRadio(song("seed"))
-                runCurrent()
-                assertTrue(radioStarted.isCompleted)
-                assertEquals("seed", player.currentSong.value?.id)
-                player.notifyPlaybackEnded()
-                runCurrent()
-                assertEquals("seed", player.currentSong.value?.id)
-                radioReply.complete(Unit)
-                runCurrent()
-                assertEquals("next", player.currentSong.value?.id)
-                assertEquals(listOf("seed", "next"), player.songQueue.value.map { it.id })
-            } finally {
-                radioReply.complete(Unit)
-                backgroundScope.cancel()
-                player.release()
-                client.close()
-                database.close()
             }
         }
+    }
 
     @Test
     fun radioRetriesAndStationChangesRespectAutoLoadPreferences() =

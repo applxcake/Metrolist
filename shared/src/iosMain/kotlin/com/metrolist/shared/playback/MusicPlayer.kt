@@ -144,14 +144,15 @@ internal sealed interface IosPlaybackOverlapEvent {
 
 @OptIn(ExperimentalForeignApi::class)
 class MusicPlayer internal constructor(
+    initialPlayer: AVPlayer? = null,
     private val outputVolume: () -> Float,
 ) {
-    constructor() : this({ AVAudioSession.sharedInstance().outputVolume })
+    constructor() : this(outputVolume = { AVAudioSession.sharedInstance().outputVolume })
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var playbackReporter = YouTubePlaybackReporter(scope, GlobalYouTubeRepository.instance)
 
-    private var player: AVPlayer = newPlayer()
+    private var player: AVPlayer = initialPlayer ?: newPlayer()
     private var preparedPlayback: PreparedPlayback? = null
     private var crossfadeStartMs: Long? = null
     private var crossfadeEndMs: Long? = null
@@ -392,7 +393,7 @@ class MusicPlayer internal constructor(
                 }
 
                 val currentlyRendering =
-                    if (player === activePlayer) isRendering else player.timeControlStatus == AVPlayerTimeControlStatusPlaying
+                    if (player == activePlayer) isRendering else player.timeControlStatus == AVPlayerTimeControlStatusPlaying
                 if (lastPublishedRendering != currentlyRendering) {
                     lastPublishedRendering = currentlyRendering
                     if (wantsPlayback || !currentlyRendering) updateNowPlayingInfo()
@@ -1374,6 +1375,7 @@ class MusicPlayer internal constructor(
     }
 
     private fun observePlayerItem(playerItem: AVPlayerItem) {
+        // Objective-C getters can return different Kotlin wrappers for the same native item.
         listOf(
             AVPlayerItemNewAccessLogEntryNotification,
             AVPlayerItemNewErrorLogEntryNotification,
@@ -1384,7 +1386,7 @@ class MusicPlayer internal constructor(
                     name = name,
                     `object` = playerItem,
                     queue = NSOperationQueue.mainQueue,
-                ) { if (player.currentItem === playerItem) sampleChanges.trySend(Unit) }
+                ) { if (player.currentItem == playerItem) sampleChanges.trySend(Unit) }
         }
         sampleChanges.trySend(Unit)
         endObserverToken =
@@ -1393,7 +1395,7 @@ class MusicPlayer internal constructor(
                 `object` = playerItem,
                 queue = NSOperationQueue.mainQueue,
             ) { _ ->
-                if (player.currentItem === playerItem) notifyPlaybackEnded()
+                if (player.currentItem == playerItem) notifyPlaybackEnded()
             }
         failObserverToken =
             NSNotificationCenter.defaultCenter.addObserverForName(
@@ -1401,7 +1403,7 @@ class MusicPlayer internal constructor(
                 `object` = playerItem,
                 queue = NSOperationQueue.mainQueue,
             ) { notification ->
-                if (player.currentItem === playerItem) {
+                if (player.currentItem == playerItem) {
                     handlePlaybackFailed(
                         notification?.userInfo?.get(AVPlayerItemFailedToPlayToEndTimeErrorKey) as? NSError ?: playerItem.error,
                     )

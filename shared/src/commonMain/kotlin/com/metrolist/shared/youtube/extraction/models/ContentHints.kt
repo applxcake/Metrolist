@@ -12,7 +12,7 @@ import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 
-fun SongItem.toContentHints(): ContentHints {
+fun SongItem.toContentHints(wantVideo: Boolean? = null): ContentHints {
     val normalizedType = musicVideoType?.uppercase()
     val devtoolsPlaybackSelection = Settings.shared.devtoolsPlaybackClient
 
@@ -42,7 +42,7 @@ fun SongItem.toContentHints(): ContentHints {
                 .takeUnless { it == PlaybackClientCatalog.AUTOMATIC_ID || it == PlaybackClientCatalog.SABR_FIRST_ID }
                 ?.takeIf { PlaybackClientCatalog.findDevtoolsOverride(it) != null },
         sabrFirst = devtoolsPlaybackSelection == PlaybackClientCatalog.SABR_FIRST_ID,
-        wantVideo = isVideoSong || liveHint == true,
+        wantVideo = wantVideo ?: (isVideoSong || liveHint == true),
         maxVideoHeight =
             when (quality) {
                 MusicVideoQuality.AUTO -> automaticVideoMaxHeight()

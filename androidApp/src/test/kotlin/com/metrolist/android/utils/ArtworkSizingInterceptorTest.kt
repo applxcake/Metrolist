@@ -14,6 +14,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.size.Precision
+import com.metrolist.shared.utils.ArtworkSizingInterceptor
 import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.runBlocking
@@ -40,6 +41,23 @@ import java.nio.file.Files
 class ArtworkSizingInterceptorTest {
     private val context = RuntimeEnvironment.getApplication()
     private val url = "https://lh3.googleusercontent.com/artwork=s1200"
+
+    @Test
+    fun expandedPlayerFetchesLargerArtworkAfterAListThumbnailWasCached() =
+        runBlocking {
+            val requests = mutableListOf<String>()
+            val loader = loader(requests)
+            val thumbnail = url.replace("s1200", "s100")
+            try {
+                assertTrue(loader.execute(request(96).newBuilder().data(thumbnail).build()) is SuccessResult)
+                val expanded = loader.execute(request(600).newBuilder().data(thumbnail).build())
+                assertTrue(expanded.toString(), expanded is SuccessResult)
+                assertEquals(600, (expanded as SuccessResult).image.width)
+                assertEquals(listOf(bucketedArtworkUrl(thumbnail, 96), bucketedArtworkUrl(thumbnail, 600)), requests)
+            } finally {
+                loader.shutdown()
+            }
+        }
 
     @Test
     fun smallCachedCoverServesExpandedPlayerOfflineWithoutAnotherNetworkRequest() =
