@@ -5,7 +5,6 @@
 
 @file:OptIn(
     ExperimentalMaterial3Api::class,
-    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
 )
 
 package com.metrolist.android.ui.screens
@@ -39,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -50,6 +50,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -146,10 +148,10 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.DetailArtGallery
 import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.TopPlaylistOrderControls
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -426,6 +428,8 @@ fun AutoPlaylistScreen(
         when (currentType) {
             "liked" -> {
                 songs = BlockedContent.filterSongs(SongLikeState.likedSongs)
+                // Local data is ready immediately; remote reconciliation must stay silent.
+                isLoading = false
 
                 if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
                     SongLikeState.refreshLikesFromRemote()
@@ -591,6 +595,9 @@ fun AutoPlaylistScreen(
         )
     }
 
+    var userRefreshing by remember { mutableStateOf(false) }
+    val pullToRefreshState = rememberPullToRefreshState()
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -639,7 +646,31 @@ fun AutoPlaylistScreen(
             }
         },
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = userRefreshing,
+            onRefresh = {
+                if (isLikedCollection && !userRefreshing) {
+                    userRefreshing = true
+                    scope.launch {
+                        try {
+                            SongLikeState.refreshLikesFromRemote()
+                        } finally {
+                            userRefreshing = false
+                        }
+                    }
+                }
+            },
+            state = pullToRefreshState,
+            indicator = {
+                RefreshIndicator(
+                    state = pullToRefreshState,
+                    isRefreshing = userRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             PlaylistContent(
                 playlist =
                     PlaylistItem(
@@ -797,15 +828,16 @@ fun AutoPlaylistScreen(
                 },
             )
 
-            if (isLoading || (isLikedCollection && SongLikeState.isRefreshing)) {
+            if (isLoading) {
                 Box(
                     modifier =
                         Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = paddingValues.calculateTopPadding()),
                 ) {
-                    ContainedLoadingIndicator()
+                    CircularProgressIndicator()
                 }
+            }
             }
         }
     }
