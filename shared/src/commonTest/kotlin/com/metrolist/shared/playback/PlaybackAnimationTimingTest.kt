@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.ui.components.lyrics.advanceSmoothPlaybackPosition
 import com.metrolist.shared.ui.components.lyrics.correctSmoothEstimate
 import com.metrolist.shared.ui.components.lyrics.isPlaybackPositionDiscontinuity
@@ -27,12 +28,34 @@ class PlaybackAnimationTimingTest {
 
     @Test
     fun smoothEstimateSnapsOnPersistentDrift() {
-        assertEquals(1200.0, correctSmoothEstimate(1000.0, 1200L, 5000L))
-        assertEquals(1000.0, correctSmoothEstimate(1200.0, 1000L, 5000L))
-        val partial = correctSmoothEstimate(1000.0, 1100L, 5000L)
+        assertEquals(1200.0, correctSmoothEstimate(1000.0, 1200L, 5000L, 0L, 1f))
+        assertEquals(1000.0, correctSmoothEstimate(1200.0, 1000L, 5000L, 0L, 1f))
+        val partial = correctSmoothEstimate(1000.0, 1100L, 5000L, 0L, 1f)
         assertTrue(partial > 1000.0 && partial < 1100.0)
-        assertEquals(0.0, correctSmoothEstimate(-50.0, -100L, 5000L))
-        assertEquals(5000.0, correctSmoothEstimate(4900.0, 6000L, 5000L))
+        assertEquals(0.0, correctSmoothEstimate(-50.0, -100L, 5000L, 0L, 1f))
+        assertEquals(5000.0, correctSmoothEstimate(4900.0, 6000L, 5000L, 0L, 1f))
+    }
+
+    @Test
+    fun delayedSampleCorrectionDoesNotPullTheClockBackwards() {
+        for (speed in listOf(0.5f, 1f, 2f)) {
+            for (sampleAge in listOf(16L, 32L, 100L)) {
+                val nowPosition = 1000.0 + sampleAge * speed
+                assertEquals(nowPosition, correctSmoothEstimate(nowPosition, 1000L, 5000L, sampleAge, speed))
+            }
+        }
+        assertEquals(5000.0, correctSmoothEstimate(5000.0, 4990L, 5000L, 100L, 2f))
+        assertEquals(1000.0, correctSmoothEstimate(1000.0, 1000L, 5000L, -10L, 1f))
+    }
+
+    @Test
+    fun zeroOffsetWordBoundaryIsReachedBetweenPositionPolls() {
+        // The supplied LYPRIO payload starts its first word at 447 ms, between 400/500 ms polls.
+        val beforeStart = advanceSmoothPlaybackPosition(400.0, 46L, 1f, 5000L)
+        val atStart = advanceSmoothPlaybackPosition(400.0, 47L, 1f, 5000L)
+        assertEquals(446L, lyricsPositionForOffset(beforeStart.toLong(), 0))
+        assertEquals(447L, lyricsPositionForOffset(atStart.toLong(), 0))
+        assertEquals(atStart, correctSmoothEstimate(atStart, 400L, 5000L, 47L, 1f))
     }
 
     @Test

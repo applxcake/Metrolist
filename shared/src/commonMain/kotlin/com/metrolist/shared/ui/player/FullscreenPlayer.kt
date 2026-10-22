@@ -100,12 +100,14 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -248,8 +250,9 @@ fun FullscreenPlayerContent(
         if (uiState.isSubtitleActive && !uiState.isLyricsVisible) {
             SubtitleOverlay(
                 uiState = uiState,
-                currentPosition = currentPosition,
+                currentPositionFlow = viewModel.currentPosition,
                 isPlaying = isPlaying,
+                isCasting = isCasting,
                 offset = subtitleOffset,
                 onOffsetChange = { subtitleOffset = it },
             )
@@ -582,8 +585,9 @@ private fun FullscreenControlsOverlay(
 @Composable
 private fun SubtitleOverlay(
     uiState: PlayerViewModel.PlayerUiState,
-    currentPosition: Long,
+    currentPositionFlow: StateFlow<Long>,
     isPlaying: Boolean,
+    isCasting: Boolean,
     offset: IntOffset,
     onOffsetChange: (IntOffset) -> Unit,
 ) {
@@ -591,7 +595,16 @@ private fun SubtitleOverlay(
     val latestOnOffsetChange by rememberUpdatedState(onOffsetChange)
     val lyrics = uiState.lyrics
     val lyricsOffsetMs = uiState.lyricsOffsetMs
-    val lyricsPosition = lyricsPositionForOffset(currentPosition, lyricsOffsetMs)
+    val lyricsPosition =
+        lyricsPositionForOffset(
+            rememberSmoothLyricsPosition(
+                positionFlow = currentPositionFlow,
+                isPlaying = isPlaying && LocalPlayerContentActive.current,
+                songId = uiState.currentSong?.id,
+                isCasting = isCasting,
+            ),
+            lyricsOffsetMs,
+        )
 
     val currentLineIndex = LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
     val currentLine = lyrics.getOrNull(currentLineIndex)

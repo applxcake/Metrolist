@@ -898,6 +898,13 @@ internal fun DrawScope.drawWipeText(
     }
 }
 
+internal fun wordEmphasisFraction(
+    isActiveLine: Boolean,
+    positionMs: Long,
+    wordStartMs: Long,
+    animatedFraction: Float,
+): Float = if (isActiveLine && positionMs >= wordStartMs) animatedFraction else 0f
+
 internal class LyricAnimationState {
     val globalX = Animatable(0f)
     val colorState = Animatable(0f)

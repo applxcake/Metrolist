@@ -474,7 +474,7 @@ fun LyricsView(
             }
         }
     val lazyListState =
-        key(currentSongKey) { rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex) }
+        key(currentSongKey, isLrcSynced) { rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex) }
 
     val scrollInCode = remember(currentSongKey) { mutableStateOf(false) }
     val isDragged = key(currentSongKey) { lazyListState.interactionSource.collectIsDraggedAsState() }
@@ -711,7 +711,7 @@ fun LyricsView(
 
                         val wasUnmeasured = items.none { it.index == targetIndex }
                         if (wasUnmeasured) {
-                            if (items.isEmpty()) {
+                            if (isFirstPass || items.isEmpty()) {
                                 scrollShifter.suppress(0L)
                                 lazyListState.scrollToItem(targetIndex, 0)
                             } else {
@@ -750,7 +750,12 @@ fun LyricsView(
                         if (isAutoScrollEnabled && !isDragged.value && scrollOffset != null && abs(scrollOffset) > 1) {
                             val offsetPx = scrollOffset.toFloat()
                             when {
-                                isFirstPass || positionJumped || wasUnmeasured ||
+                                isFirstPass -> {
+                                    scrollShifter.suppress(0L)
+                                    lazyListState.scrollBy(offsetPx)
+                                }
+
+                                positionJumped || wasUnmeasured ||
                                     abs(offsetPx) > latestViewportHeightPx * LYRICS_FAR_JUMP_VIEWPORTS -> {
                                     scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
                                     lazyListState.animateScrollBy(

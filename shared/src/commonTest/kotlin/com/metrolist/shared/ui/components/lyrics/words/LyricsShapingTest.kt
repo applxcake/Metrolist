@@ -8,6 +8,16 @@ import kotlin.test.assertTrue
 
 class LyricsShapingTest {
     @Test
+    fun wordEmphasisRequiresTheActiveLineEvenWithOverlappingTimestampsOrRetainedAnimation() {
+        val midWord = 0.45f
+        assertEquals(midWord, wordEmphasisFraction(true, 15_000L, 14_000L, midWord))
+        assertEquals(0f, wordEmphasisFraction(false, 15_000L, 14_000L, midWord))
+        assertEquals(0f, wordEmphasisFraction(false, 15_000L, 18_000L, midWord))
+        assertEquals(0f, wordEmphasisFraction(true, 12_000L, 14_000L, midWord))
+        assertEquals(0f, wordEmphasisFraction(false, 12_000L, 14_000L, midWord))
+    }
+
+    @Test
     fun devanagariConjunctAndVowelSignsKeepTheirShapingContextAndTiming() {
         val words =
             listOf(

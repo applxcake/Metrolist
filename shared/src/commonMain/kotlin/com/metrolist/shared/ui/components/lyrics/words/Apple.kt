@@ -883,6 +883,10 @@ internal fun AppleWordAnimation(
                 val growAnim = animState.growAnimFor(idx)
 
                 LaunchedEffect(wordActive, isActiveLine, seekGeneration.value, isPlaying, playbackSpeed) {
+                    if (!isActiveLine) {
+                        growAnim.snapTo(0f)
+                        return@LaunchedEffect
+                    }
                     val currentPosition = currentPositionProvider()
                     if (!isPlaying) {
                         growAnim.stop()
@@ -891,8 +895,8 @@ internal fun AppleWordAnimation(
                     withContext(FixedMotionDurationScale) {
                         val started = currentPosition >= vc.wordStartMs
                         if (!started) {
-                            if (isActiveLine) growAnim.snapTo(0f)
-                        } else if (isActiveLine || growAnim.value < 1f) {
+                            growAnim.snapTo(0f)
+                        } else {
                             val elapsedSinceOwnStart = currentPosition - vc.wordStartMs - charDelayMs
                             if (elapsedSinceOwnStart < 0L) {
                                 growAnim.snapTo(0f)
@@ -1146,8 +1150,7 @@ internal fun AppleWordAnimation(
                 var rise = 0f
 
                 val disableGlowAndGrow = clusterMotionOff[idx]
-                val notStartedYet = isActiveLine && currentPosition < vc.wordStartMs
-                val growFraction = if (notStartedYet) 0f else clusterGrowStates[idx].value
+                val growFraction = wordEmphasisFraction(isActiveLine, currentPosition, vc.wordStartMs, clusterGrowStates[idx].value)
                 var isEmphasised = false
 
                 if (vc.isHeavy) {

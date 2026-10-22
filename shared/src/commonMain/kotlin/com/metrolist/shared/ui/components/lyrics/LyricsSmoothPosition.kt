@@ -129,7 +129,14 @@ fun rememberSmoothLyricsPositionState(
 
                         if (sampleUpdated) {
                             sampleUpdated = false
-                            estimate = correctSmoothEstimate(estimate, lastSamplePosition, boundedMaxPosition)
+                            estimate =
+                                correctSmoothEstimate(
+                                    estimate,
+                                    lastSamplePosition,
+                                    boundedMaxPosition,
+                                    lastSampleMark.elapsedNow().inWholeMilliseconds,
+                                    currentPlaybackSpeed,
+                                )
                         }
 
                         smoothPosition.longValue = estimate.toLong()
@@ -180,8 +187,12 @@ internal fun correctSmoothEstimate(
     estimate: Double,
     samplePosition: Long,
     maxPosition: Long,
+    sampleAgeMillis: Long,
+    playbackSpeed: Float,
 ): Double {
-    val error = samplePosition.toDouble() - estimate
+    // Compare both positions at this frame, not the estimate now against the sample's past time.
+    val sampleNow = advanceSmoothPlaybackPosition(samplePosition.toDouble(), sampleAgeMillis, playbackSpeed, Long.MAX_VALUE)
+    val error = sampleNow - estimate
     val absError = abs(error)
     val corrected =
         estimate +
