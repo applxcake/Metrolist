@@ -587,7 +587,7 @@
     <string name="listen_together_guest_queue">Adicionar à fila da sala</string>
     <string name="listen_together_guest_solo">Sair e ouvir sozinho</string>
     <string name="listen_together_waiting_for_approval">Aguardando que o anfitrião aprove sua solicitação…</string>
-    <string name="listen_together_host">Anfitrião</string>
+    <string name="listen_together_host">Hospedar</string>
     <string name="player_type">Tipo do reprodutor</string>
     <string name="player_type_modern">Moderno</string>
     <string name="player_type_vintage">Retrô</string>
