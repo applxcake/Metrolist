@@ -2117,4 +2117,27 @@
     <string name="listen_together_now_playing">Nyt kaikille soitetaan</string>
     <string name="together">Together</string>
     <string name="updates_installing_title">Asennetaan päivitystä</string>
+    <string name="updates_installing_description">Ladataan ja asennetaan päivitys</string>
+    <string name="ai_provider_group_gateways">Reittitimet</string>
+    <string name="ai_provider_group_direct">Suorat tarjoajat</string>
+    <string name="ai_provider_group_custom">Mukautetut päätepisteet</string>
+    <string name="ai_provider_group_services">Käännöspalvelut</string>
+    <string name="ai_models">Mallit</string>
+    <string name="ai_openrouter_oauth_active">Kirjauduttiin sisään Openrouteriin. Alla olevaa API-avainta ei käytetä sisäänkirjautuneena.</string>
+    <string name="ai_connection">Yhteys</string>
+    <string name="ai_model_same_as_translation">Sama kuin käännösmalli</string>
+    <string name="ai_model_search">Hae malleja</string>
+    <string name="ai_model_custom_id">Käytä mukautettua mallin tunnusta (ID)</string>
+    <string name="ai_model_price">%1$s sisään / %2$s ulos per 1M tokenia</string>
+    <string name="ai_model_free">Ilmainen</string>
+    <string name="ai_model_speed">~%1$s tokenia/s</string>
+    <string name="ai_model_load_failed">Mallien lataaminen epäonnistui</string>
+    <string name="ai_model_api_key_needed">Anna API-avain ladataksesi listan malleista</string>
+    <string name="ai_model_none_found">Vastaavia malleja ei löytynyt</string>
+    <string name="openrouter_sign_in_title">Selaimessa kirjautuminen</string>
+    <string name="openrouter_sign_in_description">Kirjaudu sisään selaimessa tai syötä alle API-avain</string>
+    <string name="ai_test_connection">Testaa yhteyttä</string>
+    <string name="ai_test_connection_running">Testataan…</string>
+    <string name="ai_test_connection_description">Lähetä esimerkkisanoitukset nykyisillä asetuksillasi</string>
+    <string name="ai_test_connection_success">Yhteys toimii.</string>
 </resources>
