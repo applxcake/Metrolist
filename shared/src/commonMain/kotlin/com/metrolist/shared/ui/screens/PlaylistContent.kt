@@ -158,7 +158,7 @@ fun PlaylistContent(
     val displayedSongs = remember(songs, displayedIndices) { displayedIndices?.map(songs::get) ?: songs }
     val songKeys = preparedSongKeys ?: remember(displayedSongs) { displayedSongs.playlistLazyItemKeys() }
     val effectiveSuggestions = suggestions.takeIf { effectiveQuery.isBlank() }.orEmpty()
-    val onAddToLibrary = onFavorite.takeUnless { isFavorite || playlist?.isEditable == true || playlist?.isLocal == true }
+    val onAddToLibrary = onFavorite.takeUnless { playlist?.isEditable == true || playlist?.isLocal == true }
 
     val moveAndCommit: (Int, Int) -> Unit = { from, to ->
         onReorder(from, to)

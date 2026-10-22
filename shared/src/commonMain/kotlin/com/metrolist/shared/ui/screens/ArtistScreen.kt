@@ -737,13 +737,13 @@ private fun ArtistHeaderDetails(
                     26.sp
                 },
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         val monthlyAudience =
             artist.monthlyListeners
                 ?.let { monthlyAudienceText(it, stringResource(Res.string.monthly_audience_short)) }
         if (showMonthlyListeners && monthlyAudience != null) {
-            Text(monthlyAudience, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f))
+            Text(monthlyAudience, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(16.dp))
         val subscriberCount = artist.subscribers?.takeIf { showSubscriberCount && it.isNotBlank() }

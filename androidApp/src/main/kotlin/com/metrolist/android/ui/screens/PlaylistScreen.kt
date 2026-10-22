@@ -6,7 +6,6 @@
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,17 +18,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -75,7 +71,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,7 +89,6 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
-import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.db.isHistoryPlaylistId
@@ -497,8 +491,7 @@ fun PlaylistScreen(
         }
     }
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val scrollBehavior = if (isLandscape) appBarScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val isTopBarCollapsed by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > 0.5f } }
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
@@ -558,13 +551,11 @@ fun PlaylistScreen(
                         }
                     },
                     navigationIcon = {
-                        if (!isLandscape) {
-                            IconButton(onClick = onBackClick) {
-                                Icon(
-                                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(Res.string.back),
-                                )
-                            }
+                        IconButton(onClick = onBackClick) {
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.back),
+                            )
                         }
                     },
                     actions = {
@@ -584,7 +575,7 @@ fun PlaylistScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
             if (playlistInfo == null && (isLoading || errorMessage == null)) {
-                CollectionLoadingPlaceholder(thumbnailHint, Modifier.padding(top = paddingValues.calculateTopPadding()))
+                CollectionLoadingPlaceholder(Modifier.padding(top = paddingValues.calculateTopPadding()))
             } else if (playlistInfo == null && !isLoading && errorMessage != null) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(errorMessage ?: stringResource(Res.string.error_unknown))
@@ -595,7 +586,7 @@ fun PlaylistScreen(
                     playlist = playlistInfo,
                     loadingHeader =
                         if (playlistInfo == null) {
-                            { CollectionLoadingPlaceholder(thumbnailHint) }
+                            { CollectionLoadingPlaceholder() }
                         } else {
                             null
                         },
@@ -796,22 +787,6 @@ fun PlaylistScreen(
                             .fillMaxWidth()
                             .padding(top = paddingValues.calculateTopPadding()),
                 )
-            }
-
-            if (isLandscape) {
-                IconButton(
-                    onClick = onBackClick,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-                            .padding(start = 8.dp, top = 12.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(Res.string.back),
-                    )
-                }
             }
         }
 

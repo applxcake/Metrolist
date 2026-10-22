@@ -1288,7 +1288,8 @@ fun ExpressiveDownloadIndicatorPill(
                     }
 
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp),
+                        // DropdownMenu queries intrinsic height while measuring width; lazy lists require an explicit height.
+                        modifier = Modifier.fillMaxWidth().height(200.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         items(activeDownloadEntries, key = { it.key }) { entry ->

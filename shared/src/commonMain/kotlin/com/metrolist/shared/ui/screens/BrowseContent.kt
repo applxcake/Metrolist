@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -139,22 +139,29 @@ fun BrowseContent(
 
             isLoading && page.sections.isEmpty() -> {
                 val loadingLabel = stringResource(Res.string.loading)
-                LazyColumn(
-                    Modifier.fillMaxSize().semantics { contentDescription = loadingLabel },
-                    contentPadding = padding,
+                LazyVerticalGrid(
+                    columns = currentGridCells(),
+                    modifier = Modifier.fillMaxSize().semantics { contentDescription = loadingLabel },
+                    contentPadding =
+                        PaddingValues(
+                            start = padding.calculateLeftPadding(layoutDirection) + 16.dp,
+                            top = padding.calculateTopPadding(),
+                            end = padding.calculateRightPadding(layoutDirection) + 16.dp,
+                            bottom = padding.calculateBottomPadding(),
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
+                    verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
                     userScrollEnabled = false,
                 ) {
-                    items(3) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.55f).height(28.dp).clip(RoundedCornerShape(4.dp)))
-                            repeat(4) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    ImageLoadingPlaceholder(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)))
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
-                                        ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(12.dp))
-                                    }
-                                }
+                    repeat(3) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            ImageLoadingPlaceholder(Modifier.padding(vertical = 8.dp).fillMaxWidth(0.55f).height(28.dp))
+                        }
+                        items(12) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ImageLoadingPlaceholder(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)))
+                                ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
+                                ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(12.dp))
                             }
                         }
                     }

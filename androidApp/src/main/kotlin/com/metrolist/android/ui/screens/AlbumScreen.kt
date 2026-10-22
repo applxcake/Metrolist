@@ -80,7 +80,6 @@ import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
 import com.metrolist.shared.ui.selection.rememberSelectionState
@@ -99,7 +98,6 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun AlbumScreen(
     albumId: String,
-    initialGallery: List<AlbumSeed> = emptyList(),
     viewModel: AlbumViewModel =
         koinViewModel(
             key = albumId,
@@ -275,7 +273,6 @@ fun AlbumScreen(
             when {
                 isLoading && albumInfo == null -> {
                     CollectionLoadingPlaceholder(
-                        thumbnail = initialGallery.firstOrNull { it.id == albumId }?.thumbnail,
                         modifier = Modifier.padding(top = paddingValues.calculateTopPadding()),
                     )
                 }

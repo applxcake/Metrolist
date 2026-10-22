@@ -33,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -56,8 +57,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
+import com.metrolist.shared.generated.resources.add_to_favorites
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.edit_playlist
+import com.metrolist.shared.generated.resources.remove_from_favorites
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -198,17 +201,21 @@ fun MediaHeaderActions(
             }
 
             if (onFavorite != null) {
-                FilledTonalIconButton(
-                    onClick = onFavorite,
+                FilledTonalIconToggleButton(
+                    checked = isFavorite,
+                    onCheckedChange = { onFavorite() },
                     modifier = Modifier.size(buttonHeight),
                     colors =
-                        IconButtonDefaults.filledTonalIconButtonColors(
+                        IconButtonDefaults.filledTonalIconToggleButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                         ),
                 ) {
                     Icon(
                         imageVector = if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                        contentDescription = null,
+                        contentDescription =
+                            stringResource(
+                                if (isFavorite) Res.string.remove_from_favorites else Res.string.add_to_favorites,
+                            ),
                     )
                 }
             }
