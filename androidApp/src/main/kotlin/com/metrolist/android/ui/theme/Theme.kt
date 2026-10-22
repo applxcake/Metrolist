@@ -5,18 +5,24 @@
 
 package com.metrolist.android.ui.theme
 
+import android.app.UiModeManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -54,9 +60,9 @@ fun MetrolistTheme(
     // Select the appropriate color scheme generation method
     val baseColorScheme =
         if (useSystemDynamicColor) {
-            // Exact system roles on Android 14+; re-read when the wallpaper palette changes the configuration.
             val configuration = LocalConfiguration.current
-            remember(context, configuration, darkTheme) { systemDynamicColorScheme(context, darkTheme) }
+            val contrast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) rememberSystemContrast(context) else 0f
+            remember(context, configuration, darkTheme, contrast) { systemDynamicColorScheme(context, darkTheme) }
         } else {
             val generateScheme = {
                 dynamicColorScheme(
@@ -106,6 +112,20 @@ fun MetrolistTheme(
             FocusOutlineProvider(enabled = isTv, content = content)
         }
     }
+}
+
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+@Composable
+private fun rememberSystemContrast(context: Context): Float {
+    val modeManager = remember(context) { context.getSystemService(UiModeManager::class.java) }
+    var contrast by remember(modeManager) { mutableFloatStateOf(modeManager.contrast) }
+    DisposableEffect(modeManager) {
+        val listener = UiModeManager.ContrastChangeListener { contrast = it }
+        modeManager.addContrastChangeListener(context.mainExecutor, listener)
+        contrast = modeManager.contrast
+        onDispose { modeManager.removeContrastChangeListener(listener) }
+    }
+    return contrast
 }
 
 private fun ThemePaletteStyle.toMaterialKolorStyle(): PaletteStyle =

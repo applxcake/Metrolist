@@ -21,6 +21,7 @@ These docs cover what is not obvious from the code: repository behavior, checks,
 | [device-connect.md](device-connect.md) | Controller clocks, queue revisions, compatibility and per-peer transport |
 | [listen-together.md](listen-together.md) | Protocol pipeline, guest playback rules, invitation links |
 | [artwork-backgrounds.md](artwork-backgrounds.md) | Cached artwork textures, shared background shader, fallbacks, and verification |
+| [android-theming.md](android-theming.md) | System color roles, Samsung wallpaper palettes, and accessibility contrast |
 | [direct-artwork.md](direct-artwork.md) | On-device animated artwork from Spotify, Apple Music and YouTube |
 | [japanese-romanization.md](japanese-romanization.md) | Pinned Kuromoji dictionary download and verification on every platform |
 | [desktop-mandarin.md](desktop-mandarin.md) | In-tree Mandarin table, its provenance and binary format |
