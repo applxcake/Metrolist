@@ -340,7 +340,7 @@ internal fun sliderStyleChoices(): List<SettingsChoice> =
     listOf(
         SettingsChoice(
             SliderStyle.DEFAULT.name,
-            stringResource(Res.string.settings_default),
+            stringResource(Res.string.slider_standard),
             preview = { SliderStylePreview(SliderStyle.DEFAULT) },
         ),
         SettingsChoice(

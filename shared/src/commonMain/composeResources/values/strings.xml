@@ -1566,6 +1566,8 @@
     <string name="themed">Themed</string>
     <!-- Translators: Option or section label for slider style in the settings. -->
     <string name="slider_style">Slider style</string>
+    <!-- Translators: Slider style using the stock Material 3 component. -->
+    <string name="slider_standard">Standard</string>
     <!-- Translators: Option or section label for wavy in the settings. -->
     <string name="wavy">Wavy</string>
     <!-- Translators: Option or section label for slim in the settings. -->

@@ -102,6 +102,24 @@ For desktop memory, `scripts/metromem` launches an AppImage, attaches to a PID, 
 - Strings: see [strings.md](strings.md). There is one shared catalog, and Android gets a generated subset of it.
 - Listen Together protocol changes span three places. See [listen-together.md](listen-together.md#protocol).
 
+### Pointer input in large Android windows
+
+Android observes connected mouse/trackpad input devices. An expanded or wider window (840 dp and up) with a precise pointer uses `AdaptiveFormFactor.DESKTOP` and provides `LocalUseDesktopUi`; phones, touch-only tablets, TV and automotive keep their existing conventions. This selects shared cursor menus and anchored account menus without changing the Android playback engine. The Android rail reads the existing sidebar destination configuration and stays visible on detail routes. Route content is centered with `DesktopContentMaxWidth` (1200 dp), and navigation uses fades instead of the mobile scale transition.
+
+The app root records menu coordinates in window space. Secondary-button gestures are consumed before primary-click handlers, and speed-dial items use their normal menu action if no separate secondary action is installed. Android supplies the system's horizontal/vertical wheel factors; shared carousels accept horizontal trackpad motion or Shift+wheel, leaving ordinary vertical wheel input to the page. Modal sheets handle wheel input when a child has not consumed it, including over non-scrollable sheet content.
+
+The native desktop player bar and caption chrome still live in `desktopApp`; selecting desktop interaction conventions does not port those components to Android. Android caption customization requires its own caption-inset and system-button handling.
+
+
+### Collection loading and lyrics entry
+
+Collection loading placeholders contain no real artwork. Their cover dimensions follow the compact, medium (160.dp) and wide (360.dp) collection headers, so opening a collection cannot briefly display a window-sized image. Browse placeholders use the loaded media grid's adaptive columns and spacing.
+
+Remote playlist save actions stay visible after a successful save and expose their checked state; editable and local playlists retain their existing edit controls. Artist details use theme foreground colors over the header gradient's theme surface.
+
+Desktop lyrics read the playback StateFlow's current value on entry. The shared list initializes again when timed lyrics first arrive, and its first alignment is immediate; subsequent playback scrolling retains its animation.
+
+
 ## Troubleshooting
 
 - "Resource not found" on desktop usually means the file is under `jvmMain/resources` instead of `desktopMain/resources`, or the path's case does not match.
@@ -117,7 +135,11 @@ For desktop memory, `scripts/metromem` launches an AppImage, attaches to a PID, 
 
 ## Playback observation
 
+The Standard seek-slider style retains the stored `SliderStyle.DEFAULT` value. It calls Material 3 `Slider` without thumb, track, color or size overrides. Track thickness and custom buffer overlays apply only to the other styles: the stock Slider has no buffered-progress API. Playback buffering and seek state are unchanged.
+
 Keep lyrics and seek controls on the precise position streams. List screens use `PlaybackController.listState` (song ID and playing state); timer displays can use `Flow<Long>.wholeSecondPosition()` (milliseconds rounded down to the displayed second, with no sampling delay). Integrations settings pass the position source to the Discord preview and read precise position on explicit refresh, so other settings pages do not subscribe to ticks.
+
+Lyrics, including fullscreen subtitles, use the shared frame clock between position samples. Drift correction projects a sample to the current frame using its measured age and playback speed before comparing positions. Paused and cast playback follow the supplied positions without extrapolation; no fixed latency compensation is added. Positive per-song lyrics offsets advance highlighting, and seeking subtracts the same offset.
 
 `PlaybackControllerPlayerSession` uses one upstream collector to maintain all field snapshots, even without UI subscribers. Android scrobbling observes `AndroidPlaybackPlayer.playbackInstanceId` and queue requests instead of position ticks; queue and instance updates can arrive in either order.
 

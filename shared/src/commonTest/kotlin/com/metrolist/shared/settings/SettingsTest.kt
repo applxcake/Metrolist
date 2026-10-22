@@ -128,7 +128,19 @@ class SettingsTest {
     }
 
     @Test
-    fun playbackStylesRoundTripWithoutChangingLegacyThickness() {
+    fun playbackStylesKeepDefaultStorageAndRoundTripWithoutChangingLegacyThickness() {
+        val existing = Settings(MapSettings("sliderStyle" to 0, SliderTrackThicknessDpKey to 10f))
+        assertEquals(SliderStyle.DEFAULT, existing.sliderStyle)
+        assertEquals("DEFAULT", existing.sliderStyle.name)
+        assertEquals(
+            "0",
+            existing
+                .exportBackupSettings()
+                .entries
+                .single { it.key == "sliderStyle" }
+                .value,
+        )
+
         for (style in SliderStyle.entries) {
             val source = Settings(MapSettings(SliderTrackThicknessDpKey to 10f))
             source.sliderStyle = style

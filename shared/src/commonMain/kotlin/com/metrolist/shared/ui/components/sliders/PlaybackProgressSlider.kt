@@ -35,15 +35,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.Settings
@@ -65,18 +61,7 @@ fun PlaybackProgressSlider(
     animate: Boolean = true,
     valueProvider: () -> Float = { value },
 ) {
-    val trackThickness =
-        Settings.shared.sliderTrackThicknessDp
-            .coerceIn(2f, 10f)
-            .dp
     val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
-    val dragging by interactionSource.collectIsDraggedAsState()
-    val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
-    val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
-
-    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    val motionEnabled = animate && motionScale > 0f
 
     val latestValueProvider by rememberUpdatedState(valueProvider)
     val latestOnValueChange by rememberUpdatedState(onValueChange)
@@ -97,32 +82,36 @@ fun PlaybackProgressSlider(
         }
     }
 
+    if (style == SliderStyle.DEFAULT) {
+        Slider(
+            state = sliderState,
+            modifier = modifier.fillMaxWidth(),
+            enabled = enabled,
+            interactionSource = interactionSource,
+        )
+        return
+    }
+
+    val trackThickness =
+        Settings.shared.sliderTrackThicknessDp
+            .coerceIn(2f, 10f)
+            .dp
+    val focused by interactionSource.collectIsFocusedAsState()
+    val dragging by interactionSource.collectIsDraggedAsState()
+    val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
+    val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
+    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val motionEnabled = animate && motionScale > 0f
+
     Slider(
         state = sliderState,
         modifier = modifier.fillMaxWidth().height(48.dp).then(if (focused) Modifier.border(1.dp, activeColor) else Modifier),
         enabled = enabled,
         colors = colors,
         interactionSource = interactionSource,
-        thumb = {
-            if (style == SliderStyle.DEFAULT) {
-                SliderDefaults.Thumb(interactionSource = interactionSource, colors = colors, enabled = enabled)
-            } else {
-                Spacer(Modifier.size(0.dp))
-            }
-        },
+        thumb = { Spacer(Modifier.size(0.dp)) },
         track = { state ->
             when (style) {
-                SliderStyle.DEFAULT -> {
-                    BufferedProgressTrack({ state.value }, bufferedFraction, activeColor, inactiveColor) { trackModifier, trackColor, _ ->
-                        SliderDefaults.Track(
-                            sliderState = state,
-                            modifier = trackModifier.height(trackThickness),
-                            enabled = enabled,
-                            colors = colors.copy(inactiveTrackColor = trackColor, disabledInactiveTrackColor = trackColor),
-                        )
-                    }
-                }
-
                 SliderStyle.SQUIGGLY -> {
                     SquigglyProgress(
                         progress = { state.value },
@@ -193,34 +182,4 @@ fun PlaybackProgressSlider(
             }
         },
     )
-}
-
-@Composable
-private fun BufferedProgressTrack(
-    progress: () -> Float,
-    bufferedFraction: Float,
-    color: Color,
-    trackColor: Color,
-    content: @Composable (Modifier, Color, Boolean) -> Unit,
-) {
-    Box(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-        content(Modifier.fillMaxWidth(), trackColor, false)
-        if (bufferedFraction.isFinite() && bufferedFraction > 0f) {
-            // Reuse the native track geometry so buffering never fills its gap or changes its size.
-            content(
-                Modifier.fillMaxWidth().drawWithContent {
-                    val start = progress().coerceIn(0f, 1f) * size.width
-                    val end = bufferedFraction.coerceIn(0f, 1f) * size.width
-                    if (end > start) {
-                        val rtl = layoutDirection == LayoutDirection.Rtl
-                        clipRect(left = if (rtl) size.width - end else start, right = if (rtl) size.width - start else end) {
-                            this@drawWithContent.drawContent()
-                        }
-                    }
-                },
-                color.copy(alpha = color.alpha * 0.38f),
-                true,
-            )
-        }
-    }
 }
