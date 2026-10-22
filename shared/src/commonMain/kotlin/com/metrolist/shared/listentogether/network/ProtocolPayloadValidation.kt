@@ -40,6 +40,9 @@ internal fun payloadMatchesMessageType(
         MessageTypes.SUGGESTION_APPROVED -> payload is SuggestionApprovedPayload
         MessageTypes.SUGGESTION_REJECTED -> payload is SuggestionRejectedPayload
         MessageTypes.SERVER_CAPABILITIES -> payload is ServerCapabilities
+        MessageTypes.ACK -> payload == null
+        MessageTypes.SERVER_RESTARTING -> payload is ServerRestartingPayload
+        MessageTypes.SUGGESTION_SUBMITTED -> payload is SuggestionSubmittedPayload
         else -> false
     }
 
@@ -82,4 +85,10 @@ internal val knownMessageTypes =
         MessageTypes.SUGGESTION_REJECTED,
         MessageTypes.CLIENT_CAPABILITIES,
         MessageTypes.SERVER_CAPABILITIES,
+        MessageTypes.ACK,
+        MessageTypes.SERVER_RESTARTING,
+        MessageTypes.SUGGESTION_SUBMITTED,
     )
+
+/** Message types whose payload may be empty. */
+internal val payloadlessMessageTypes = setOf(MessageTypes.LEAVE_ROOM, MessageTypes.REQUEST_SYNC, MessageTypes.ACK)

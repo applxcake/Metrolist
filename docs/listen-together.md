@@ -15,6 +15,18 @@ The schema is the `metroproto` submodule, which is shared with the server. **Do 
 
 `./gradlew :shared:desktopTest` regenerates the classes and runs `MessageCodecTest`, and `PortableMessageCodecTest` runs in `commonTest`. Import the models from `com.metrolist.shared.listentogether.network.*` and the JVM codec from `com.metrolist.listentogether.codec.MessageCodec`. Do not mix in generated types.
 
+### Negotiated features
+
+The client lists `ProtocolFeatures.supported` in `client_capabilities.features`, and the server answers with the subset it enabled for the connection. Older servers answer with none, and the client then behaves as before. The enabled features change behavior as follows:
+
+- `request_id`: every message carries a request ID. Errors that answer automatic traffic (playback publication, `buffer_ready`, `request_sync`, pings) are only logged, not shown to the user or used to clear the room, and `sync_rate_limited` retries the sync after a second. `queue_too_large` is still reported.
+- `origin_tag`: the host ignores queue broadcasts that echo its own edits, so an in-flight echo cannot undo a newer local edit.
+- `drift_report`: while settled and playing, a guest's ping reports its position. The pong returns the drift from the room timeline, which feeds the same speed-or-seek correction as `driftCorrection`.
+- `desync_canary`: a guest's ping carries `roomStateHash` of its current track and queue. On mismatch, the server pushes a `sync_state`.
+- `server_restarting`: before a graceful server restart, the client keeps playing and reconnects once after the announced delay plus jitter, without counting a failed attempt.
+- `host_sequence`: play, pause and seek carry a sequence taken when the position was sampled, so the server drops observations older than a seek sent meanwhile.
+- `replace_queue`, `track_revision`, `suggestion_ack`: `change_track` always replaces the queue (even when it is empty), `buffer_ready` names the track change it acknowledges, and guests receive the IDs of their own suggestions.
+
 Android creates the full Listen Together manager only for its screens, invitations, or a persisted session. The guest-lock facade remains available without creating its network client. Playback commands bind the Android service on demand; see [Android startup](android-startup.md).
 
 Android room synchronization reads the current playback position directly from `PlayerConnection` when needed; the adapter does not forward the UI position clock while idle or in a room.
