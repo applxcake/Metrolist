@@ -162,7 +162,7 @@ fun StoredPlaylistContent(
                 author = subtitle,
             ),
         songs = displayedSongs,
-        text = playlistContentText(),
+        text = playlistContentText(useTrackCount = id.removePrefix("local:") in setOf("podcasts", "SE")),
         onPlayAll = { displayedSongs.firstOrNull()?.let { playback.play(it, displayedSongs) } },
         onShuffle = {
             displayedSongs.shuffled().let { shuffled -> shuffled.firstOrNull()?.let { playback.play(it, shuffled) } }

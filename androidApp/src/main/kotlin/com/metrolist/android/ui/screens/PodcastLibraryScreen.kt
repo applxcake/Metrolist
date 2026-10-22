@@ -4,6 +4,7 @@
  */
 package com.metrolist.android.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +52,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PodcastEntity
 import com.metrolist.shared.db.entities.Song
@@ -80,10 +83,11 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
+import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -191,6 +195,7 @@ fun PodcastLibraryScreen(
             if (showEpisodes) {
                 item(key = "rdpn_playlist") {
                     AutoPlaylistCard(
+                        type = "podcasts",
                         title = stringResource(Res.string.new_episodes),
                         subtitle = stringResource(Res.string.auto_playlist),
                         icon = MetrolistIcons.Outlined.Podcasts,
@@ -199,6 +204,7 @@ fun PodcastLibraryScreen(
                 }
                 item(key = "se_playlist") {
                     AutoPlaylistCard(
+                        type = "SE",
                         title = stringResource(Res.string.episodes_for_later),
                         subtitle = stringResource(Res.string.auto_playlist),
                         icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
@@ -327,9 +333,10 @@ private fun PodcastFilterChips(
 
 @Composable
 private fun AutoPlaylistCard(
+    type: String,
     title: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     onClick: () -> Unit,
 ) {
     Card(
@@ -348,10 +355,30 @@ private fun AutoPlaylistCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
-                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                modifier =
+                    Modifier
+                        .size(
+                            56.dp,
+                        ).clip(RoundedCornerShape(ThumbnailCornerRadius))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
+                val cover = libraryCover(type)
+                if (cover != null) {
+                    Image(
+                        painterResource(cover),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -391,7 +418,7 @@ private fun PodcastShowRow(
                 model = podcast.thumbnailUrl,
                 contentDescription = podcast.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(ThumbnailCornerRadius)),
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -433,7 +460,7 @@ private fun PodcastLibraryChannelRow(
                 model = channel.thumbnail,
                 contentDescription = channel.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(50.dp)),
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(ThumbnailCornerRadius)),
             )
             Text(
                 channel.title,
@@ -523,7 +550,7 @@ private fun PodcastLibraryEpisodeRow(
         shape = RoundedCornerShape(18.dp),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(72.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 14.dp)))) {
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(ThumbnailCornerRadius))) {
                 AsyncImage(
                     model = song.song.thumbnailUrl,
                     contentDescription = song.song.title,
@@ -533,7 +560,7 @@ private fun PodcastLibraryEpisodeRow(
                 SongThumbnailPlayingIndicator(
                     isActive = isActive && !Settings.shared.uiEnhancements,
                     isPlaying = isPlaying,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(ThumbnailCornerRadius),
                 )
             }
             Column(Modifier.weight(1f)) {

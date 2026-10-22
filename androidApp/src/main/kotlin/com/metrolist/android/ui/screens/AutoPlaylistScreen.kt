@@ -649,7 +649,7 @@ fun AutoPlaylistScreen(
                     ),
                 songs = displayedSongs,
                 downloadedSongIds = downloadedSongIds,
-                text = playlistContentText(),
+                text = playlistContentText(useTrackCount = currentType in setOf("podcasts", "SE")),
                 onPlayAll = {
                     if (displayedSongs.isNotEmpty()) {
                         playerConnection?.playQueue(

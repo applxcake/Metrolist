@@ -55,6 +55,7 @@ import com.metrolist.shared.generated.resources.most_viewed_videos
 import com.metrolist.shared.generated.resources.move_down
 import com.metrolist.shared.generated.resources.move_up
 import com.metrolist.shared.generated.resources.my_top_100
+import com.metrolist.shared.generated.resources.n_track
 import com.metrolist.shared.generated.resources.new_label
 import com.metrolist.shared.generated.resources.new_releases
 import com.metrolist.shared.generated.resources.other_versions
@@ -267,11 +268,13 @@ fun collectionFilterBarText(includeClear: Boolean = false) =
     )
 
 @Composable
-fun playlistContentText() =
+fun playlistContentText(useTrackCount: Boolean = false) =
     PlaylistContentText(
         play = stringResource(Res.string.play),
         shuffle = stringResource(Res.string.shuffle),
-        songCount = { count -> pluralStringResource(Res.plurals.song_count, count, count) },
+        songCount = { count ->
+            pluralStringResource(if (useTrackCount) Res.plurals.n_track else Res.plurals.song_count, count, count)
+        },
         suggestions = stringResource(Res.string.suggestions),
     )
 

@@ -105,7 +105,6 @@ import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.playlist.removeSongFromLocalPlaylist
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
@@ -121,6 +120,7 @@ import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.SongSwipeActions
+import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -308,7 +308,6 @@ internal fun MobileLibrary(
                             LibraryItemContainer(
                                 isGridView = isGridView,
                                 onMenuClick = onMenuClick,
-                                useLargeCorners = hiddenItem.type == HiddenLibraryItemType.AUTO,
                                 modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
                                 content = content,
                             )
@@ -679,7 +678,7 @@ internal fun MobileSongCollectionScreen(
                 songs = displayedSongs,
                 searchQuery = selectionQuery,
                 onSearchQueryChange = { selectionQuery = it },
-                text = playlistContentText(),
+                text = playlistContentText(useTrackCount = localPlaylistId == null && type in setOf("podcasts", "SE")),
                 onPlayAll = {
                     if (songs.isNotEmpty()) playbackController.play(songs.first(), songs)
                 },
@@ -837,6 +836,7 @@ internal fun MobileSongCollectionScreen(
                     },
                 onBackClick = onBack,
                 fallbackIcon = fallbackIcon,
+                cover = if (localPlaylistId == null) libraryCover(type) else null,
                 currentSongId = playbackState.currentSongId,
                 isPlaying = playbackState.isPlaying,
                 modifier = modifier.fillMaxSize(),

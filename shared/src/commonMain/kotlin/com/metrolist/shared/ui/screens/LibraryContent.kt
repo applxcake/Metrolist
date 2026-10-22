@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -122,7 +121,8 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
-import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.player.staticConnectedLeadingButtonShapes
+import com.metrolist.shared.ui.player.staticConnectedTrailingButtonShapes
 import com.metrolist.shared.viewmodels.LibraryPresentation
 import com.metrolist.shared.viewmodels.LibraryPresentationInput
 import org.jetbrains.compose.resources.stringResource
@@ -622,9 +622,9 @@ private fun LibraryHeader(
                                     if (index ==
                                         0
                                     ) {
-                                        ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                        staticConnectedLeadingButtonShapes()
                                     } else {
-                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                        staticConnectedTrailingButtonShapes()
                                     },
                                 contentPadding = PaddingValues(0.dp),
                             ) {
@@ -717,7 +717,6 @@ private fun AutoPlaylistItem(
     isGridView: Boolean,
     sharedTransitionScope: SharedTransitionScope?,
 ) {
-    val artworkRadius = if (isGridView) uiEnhanced(6.dp, 12.dp) else 4.dp
     val prefix = "library_auto_"
     val artworkState = sharedTransitionScope.rememberKey("${prefix}artwork_${playlist.type}")
     val iconState = sharedTransitionScope.rememberKey("${prefix}icon_${playlist.type}")
@@ -757,7 +756,6 @@ private fun AutoPlaylistItem(
                     thumbnail = null,
                     icon = playlist.icon,
                     artworkModifier = artworkModifier,
-                    artworkShape = RoundedCornerShape(artworkRadius),
                     titleModifier = titleModifier,
                     subtitleModifier = subtitleModifier,
                     iconModifier = iconModifier,
@@ -773,7 +771,6 @@ private fun AutoPlaylistItem(
                     thumbnail = null,
                     icon = playlist.icon,
                     artworkModifier = artworkModifier,
-                    artworkShape = RoundedCornerShape(artworkRadius),
                     titleModifier = titleModifier,
                     subtitleModifier = subtitleModifier,
                     iconModifier = iconModifier,
@@ -829,7 +826,6 @@ private fun LibraryItem(
         }
     val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
     val isArtist = item is ArtistItem
-    val artworkRadius = if (isGridView) uiEnhanced(6.dp, 12.dp) else 4.dp
     val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
 
     LibraryCardLayout(
@@ -853,7 +849,6 @@ private fun LibraryItem(
                 animatedVisibilityScope = this@LibraryCardLayout,
             )
 
-        val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(artworkRadius)
         val defaultLogoCover =
             (item as? PlaylistItem)
                 ?.takeIf { it.isLocal && it.customThumbnail.isNullOrBlank() }
@@ -870,7 +865,6 @@ private fun LibraryItem(
                         icon = null,
                         isArtist = isArtist,
                         artworkModifier = artworkModifier,
-                        artworkShape = artworkShape,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
                         artworkOverlay = albumPlayOverlay(onAlbumPlay),
@@ -890,9 +884,7 @@ private fun LibraryItem(
                         localArtwork = null,
                         cover = defaultLogoCover,
                         icon = null,
-                        isArtist = isArtist,
                         artworkModifier = artworkModifier,
-                        artworkShape = artworkShape,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
                         artworkOverlay = albumPlayOverlay(onAlbumPlay),

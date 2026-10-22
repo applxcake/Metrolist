@@ -14,32 +14,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.gridCellInset
-import com.metrolist.shared.ui.theme.gridCellShape
-import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun LibraryItemContainer(
     isGridView: Boolean,
     onMenuClick: (() -> Unit)?,
-    useLargeCorners: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     // Clip before the caller's click handling so the press ripple follows the cell's rounded corners.
-    val shape =
-        if (useLargeCorners) {
-            RoundedCornerShape(20.dp)
-        } else if (isGridView) {
-            gridCellShape()
-        } else {
-            RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
-        }
-    Row(Modifier.clip(shape).then(modifier).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // Larger row corners would also clip the leading corners of artwork flush with the row edge.
+    val shape = RoundedCornerShape(ThumbnailCornerRadius)
+    Row(
+        Modifier
+            .clip(shape)
+            .onSecondaryClick(onMenuClick)
+            .then(modifier)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         // Grid captions sit flush with the cell bottom; keep them clear of the rounded clip.
         Box(Modifier.weight(1f).then(if (isGridView) Modifier.padding(gridCellInset()) else Modifier)) { content() }
         if (!isGridView && onMenuClick != null) {
