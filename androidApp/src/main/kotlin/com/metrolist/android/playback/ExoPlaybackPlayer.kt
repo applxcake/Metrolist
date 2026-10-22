@@ -1381,19 +1381,18 @@ class ExoPlaybackPlayer(
     private fun applyPlaybackGains() {
         normalizationProcessors[exo]?.let {
             it.resource = currentResource
-            it.transitionGain = transitionGain
         }
         nextPlayer?.let { player ->
             normalizationProcessors[player]?.let {
                 it.resource = nextResource
-                it.transitionGain = nextTransitionGain
             }
         }
+        // Output gain also covers PCM already buffered by a paused preload.
         exo.volume =
             playbackOutputGain(
                 effectivePlaybackVolume(_volume.value, audioOutputEnabled),
                 sleepTimerGain,
-                if (normalizationProcessors[exo]?.processesPcm16 == true) 1f else transitionGain,
+                transitionGain,
                 (normalizationProcessors[exo]?.normalizationGain ?: 1f).coerceAtMost(1f),
             )
         nextPlayer?.let { player ->
@@ -1401,7 +1400,7 @@ class ExoPlaybackPlayer(
                 playbackOutputGain(
                     effectivePlaybackVolume(_volume.value, audioOutputEnabled),
                     sleepTimerGain,
-                    if (normalizationProcessors[player]?.processesPcm16 == true) 1f else nextTransitionGain,
+                    nextTransitionGain,
                     (normalizationProcessors[player]?.normalizationGain ?: 1f).coerceAtMost(1f),
                 )
         }
@@ -1419,6 +1418,7 @@ class ExoPlaybackPlayer(
         val candidate = nextPlayer ?: return false
         if (nextFailed || candidate.playerError != null || candidate.playbackState == Player.STATE_ENDED) return false
         nextStarted = true
+        applyPlaybackGains()
         candidate.playWhenReady = exo.playWhenReady
         return true
     }

@@ -2,7 +2,10 @@ package com.metrolist.android.playback
 
 import android.app.Application
 import android.os.Looper
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.ExoPlayer
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.model.SongItem
@@ -24,6 +27,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -104,6 +109,69 @@ class ExoPlaybackPlayerTest {
         assertEquals(1.25f, exo.playbackParameters.pitch, 0f)
         assertEquals(24_000L, player.getRealtimePositionMs())
         assertFalse(player.isPlaying.value)
+    }
+
+    @Test
+    fun crossfadeControlsTheOutputOfAlreadyBufferedPcmWithoutBakingInTheEnvelope() {
+        val exo = underlyingPlayer()
+        val processor = normalizationProcessors().getValue(exo)
+        processor.configure(AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val bufferedSample = processSample(processor)
+
+        player.setTransitionVolume(0f)
+        assertEquals(0f, exo.volume, 0f)
+        assertEquals(bufferedSample, processSample(processor))
+
+        player.setTransitionVolume(50f)
+        assertEquals(0.5f, exo.volume, 0f)
+        assertEquals(bufferedSample, processSample(processor))
+    }
+
+    @Test
+    fun incomingPlayerIsMutedBeforePlaybackStartsEvenWithPreconfiguredPcm() {
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        val processor = NormalizationAudioProcessor { 1f }
+        processor.configure(AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        normalizationProcessors()[incoming] = processor
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        underlyingPlayer().playWhenReady = true
+        player.setNextVolume(0f)
+        incoming.volume = 1f
+        val startingVolumes = mutableListOf<Float>()
+        incoming.addListener(
+            object : Player.Listener {
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
+                    if (playWhenReady) startingVolumes += incoming.volume
+                }
+            },
+        )
+
+        assertTrue(player.startNextPlayback())
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(0f), startingVolumes)
+        player.setNextVolume(50f)
+        assertEquals(0.5f, incoming.volume, 0f)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun normalizationProcessors(): MutableMap<ExoPlayer, NormalizationAudioProcessor> =
+        ExoPlaybackPlayer::class.java.getDeclaredField("normalizationProcessors").let {
+            it.isAccessible = true
+            it.get(player) as MutableMap<ExoPlayer, NormalizationAudioProcessor>
+        }
+
+    private fun processSample(processor: NormalizationAudioProcessor): Short {
+        processor.queueInput(ByteBuffer.allocateDirect(2).order(ByteOrder.nativeOrder()).putShort(0, 10_000))
+        return processor.output.getShort(0)
     }
 
     private fun underlyingPlayer(): ExoPlayer =

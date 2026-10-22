@@ -694,7 +694,7 @@ class MusicService :
             MediaLibrarySession
                 .Builder(this, media3Player!!, AutomotiveSessionCallback())
                 .setSessionActivity(sessionActivityPendingIntent)
-                .setMediaButtonPreferences(ImmutableList.of(createShuffleButton(), createRepeatButton(), createLikeButton()))
+                .setMediaButtonPreferences(ImmutableList.of(createLikeButton(), createShuffleButton(), createRepeatButton()))
                 .build()
                 .also(::addSession)
 
@@ -706,9 +706,9 @@ class MusicService :
             }.distinctUntilChanged().collect {
                 mediaSession?.setMediaButtonPreferences(
                     ImmutableList.of(
+                        createLikeButton(),
                         createShuffleButton(),
                         createRepeatButton(),
-                        createLikeButton(),
                         createRadioButton(startRadioLabel),
                     ),
                 )
@@ -2038,10 +2038,15 @@ class MusicService :
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): ListenableFuture<MediaSession.ConnectionResult> =
-            serviceScope.future {
-                (application as App).startup.await()
-                playbackRestoreJob.join()
-                connectionResult(session, controller)
+            if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+                // Legacy browsers block main until this future completes; startup and restore also need main.
+                Futures.immediateFuture(connectionResult(session, controller))
+            } else {
+                serviceScope.future {
+                    (application as App).startup.await()
+                    playbackRestoreJob.join()
+                    connectionResult(session, controller)
+                }
             }
 
         private fun connectionResult(

@@ -25,6 +25,7 @@ import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylist
 import com.metrolist.shared.settings.AutomotivePlaylistSource
@@ -367,6 +368,34 @@ class AutomotiveBrowseTest {
             assertEquals(1, library.resolveSongQueue(item)!!.startIndex)
             val pin = MediaItem.Builder().setMediaId(AutomotiveMediaIds.pinnedYoutubePlaylist("PLremote")).build()
             assertEquals(listOf("song", "episode"), library.resolvePinnedPlaylist(pin)!!.songs.map { it.id })
+        }
+
+    @Test
+    fun browsingHistoryDoesNotReplaceTheSelectedFavouritesQueue() =
+        runBlocking {
+            val liked =
+                listOf(
+                    SongItem("song", "First", null, emptyList(), null),
+                    SongItem("next-favourite", "Second", null, emptyList(), null),
+                    SongItem("last-favourite", "Third", null, emptyList(), null),
+                )
+            Settings.shared.likedSongsJson = Json.encodeToString(liked)
+            SongLikeState.refreshFromSettings()
+            try {
+                val library = library()
+                val favourites = library.children(AutomotiveMediaIds.LIKED, 0, 20)
+                val history = library.children(AutomotiveMediaIds.HISTORY, 0, 20)
+                assertEquals("song", AutomotiveMediaIds.songId(history.first().mediaId))
+                val selection = library.resolveSongQueue(favourites.first())!!
+                val queue = MusicQueue().apply { setQueue(selection.songs, selection.startIndex) }
+
+                assertEquals(liked.map { it.id }, selection.songs.map { it.id })
+                assertEquals("song", queue.currentItem()?.id)
+                assertEquals("next-favourite", queue.next()?.id)
+            } finally {
+                Settings.shared.likedSongsJson = "[]"
+                SongLikeState.refreshFromSettings()
+            }
         }
 
     @Test
