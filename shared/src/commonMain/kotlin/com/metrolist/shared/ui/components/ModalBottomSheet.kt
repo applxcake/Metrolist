@@ -55,6 +55,7 @@ import com.metrolist.shared.generated.resources.bottom_sheet_pane_title
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.mouseWheelScroll
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -159,6 +160,7 @@ fun ModalBottomSheet(
                                     .widthIn(max = sheetMaxWidth)
                                     .fillMaxWidth()
                                     .nestedScroll(nestedScrollConnection)
+                                    .mouseWheelScroll(horizontal = false, onScroll = sheetState::scrollBy)
                                     .draggable(
                                         state = sheetState,
                                         orientation = Orientation.Vertical,

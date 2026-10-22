@@ -11,6 +11,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -57,6 +60,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -112,45 +116,54 @@ class CursorContextMenuState {
 @Composable
 fun rememberCursorContextMenuState(): CursorContextMenuState = remember { CursorContextMenuState() }
 
-fun Modifier.cursorContextMenu(
-    state: CursorContextMenuState,
-    openOnSecondaryClick: Boolean = true,
-): Modifier =
+val LocalContextMenuAnchor = staticCompositionLocalOf { CursorContextMenuState() }
+
+fun Modifier.contextMenuAnchor(state: CursorContextMenuState): Modifier =
     composed {
         val density = LocalDensity.current
-        var windowOrigin by remember(state) { mutableStateOf(Offset.Zero) }
-        onGloballyPositioned { coordinates -> windowOrigin = coordinates.localToWindow(Offset.Zero) }
-            .onPreviewKeyEvent { event ->
-                val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
-                if (event.type == KeyEventType.KeyDown && opensMenu) {
-                    state.openAnchored()
-                    true
-                } else {
-                    false
-                }
-            }.pointerInput(state, density, windowOrigin) {
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        onGloballyPositioned { origin = it.localToWindow(Offset.Zero) }
+            .pointerInput(state, density, origin) {
                 awaitPointerEventScope {
                     while (true) {
-                        val event = awaitPointerEvent()
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type == PointerEventType.Press) {
-                            event.changes.firstOrNull()?.let { state.updateCursor(windowOrigin + it.position, density) }
-                            if (openOnSecondaryClick && event.buttons.isSecondaryPressed) state.open()
+                            event.changes.firstOrNull()?.let { state.updateCursor(origin + it.position, density) }
                         }
                     }
                 }
             }
     }
 
+fun Modifier.cursorContextMenu(
+    state: CursorContextMenuState,
+    openOnSecondaryClick: Boolean = true,
+): Modifier =
+    onPreviewKeyEvent { event ->
+        val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
+        if (event.type == KeyEventType.KeyDown && opensMenu) {
+            state.openAnchored()
+            true
+        } else {
+            false
+        }
+    }.contextMenuAnchor(state)
+        .onSecondaryClick(if (openOnSecondaryClick) state::open else null)
+
 fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier =
     if (onClick == null) {
         this
     } else {
         pointerInput(onClick) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) onClick()
-                }
+            awaitEachGesture {
+                val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                if (!currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
+                down.consume()
+                onClick()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
             }
         }
     }

@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
@@ -275,11 +276,16 @@ import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
+import com.metrolist.shared.ui.menu.contextMenuAnchor
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AlbumSeed
+import com.metrolist.shared.ui.navigation.DesktopContentMaxWidth
 import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
@@ -288,6 +294,7 @@ import com.metrolist.shared.ui.navigation.navigationEnterTransition
 import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
+import com.metrolist.shared.ui.navigation.withPointerInput
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.player.LocalPlayerPlatform
 import com.metrolist.shared.ui.player.PlayerScreen
@@ -295,6 +302,7 @@ import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -627,9 +635,6 @@ fun MetrolistApp(
         }
 
         var searchResultsVisible by rememberSaveable { mutableStateOf(false) }
-        val shouldShowNavigationBar =
-            currentRoute in topLevelRoutes &&
-                !(currentRoute == Screen.Search && searchResultsVisible)
         val isAndroidTv = remember(context) { context.isAndroidTv() }
         val isAutomotive = remember(context) { context.isAndroidAutomotive() }
         val adaptiveFormFactor =
@@ -638,7 +643,15 @@ fun MetrolistApp(
                 isAndroidTv -> AdaptiveFormFactor.TELEVISION
                 else -> AdaptiveFormFactor.TOUCH
             }
-        val adaptiveLayout = currentAdaptiveLayout(adaptiveFormFactor, Settings.shared.forceBottomNavBar)
+        val adaptiveLayout =
+            currentAdaptiveLayout(
+                adaptiveFormFactor,
+                Settings.shared.forceBottomNavBar,
+            ).withPointerInput(rememberHasPointerDevice())
+        val useDesktopUi = adaptiveLayout.formFactor == AdaptiveFormFactor.DESKTOP
+        val shouldShowNavigationBar =
+            (useDesktopUi || currentRoute in topLevelRoutes) &&
+                !(currentRoute == Screen.Search && searchResultsVisible)
         val usesDirectionalNavigation = isAndroidTv || isAutomotive
         val navigationSuiteType =
             when {
@@ -747,8 +760,9 @@ fun MetrolistApp(
             }
         }
         val menuState = remember { MenuState() }
-        val navigationEnter = navigationEnterTransition()
-        val navigationExit = navigationExitTransition()
+        val menuAnchor = rememberCursorContextMenuState()
+        val navigationEnter = if (useDesktopUi) fadeIn() else navigationEnterTransition()
+        val navigationExit = if (useDesktopUi) fadeOut() else navigationExitTransition()
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
 
@@ -764,10 +778,13 @@ fun MetrolistApp(
             LocalIsTv provides isAndroidTv,
             LocalShowIconContainer provides !themeColorPolicy.useSongArtworkColors,
             LocalMenuState provides menuState,
+            LocalUseDesktopUi provides useDesktopUi,
+            LocalContextMenuAnchor provides menuAnchor,
+            LocalMouseScrollFactors provides rememberMouseScrollFactors(),
             LocalPlaylistAdder provides addToPlaylist,
         ) {
             Column(
-                Modifier.fillMaxSize().drawBehind {
+                Modifier.fillMaxSize().contextMenuAnchor(menuAnchor).drawBehind {
                     // The navigation/player roots paint the content; only side system-bar gutters remain here.
                     val left = horizontalSystemBars.getLeft(this, layoutDirection).toFloat()
                     val right = horizontalSystemBars.getRight(this, layoutDirection).toFloat()
@@ -1320,27 +1337,38 @@ fun MetrolistApp(
                                                         }
                                                     // Scope the host default so dialogs can still resolve their own back dispatcher.
                                                     CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
-                                                        NavDisplay(
-                                                            entries =
-                                                                navigationState.toEntries(
-                                                                    navEntryProvider,
-                                                                ),
-                                                            onBack = {
-                                                                if (!navigator.goBack()) {
-                                                                    onExitApp()
-                                                                } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
-                                                                    val target = resolveAndPersistStartupScreen()
-                                                                    navigationState.startRoute = target
-                                                                    navigator.navigate(target)
-                                                                }
-                                                            },
-                                                            sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                            transitionSpec = { navigationEnter togetherWith navigationExit },
-                                                            popTransitionSpec = { navigationEnter togetherWith navigationExit },
-                                                            predictivePopTransitionSpec = {
-                                                                navigationEnter togetherWith navigationExit
-                                                            },
-                                                        )
+                                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                                                            NavDisplay(
+                                                                modifier =
+                                                                    if (useDesktopUi) {
+                                                                        Modifier
+                                                                            .widthIn(
+                                                                                max = DesktopContentMaxWidth,
+                                                                            ).fillMaxSize()
+                                                                    } else {
+                                                                        Modifier
+                                                                    },
+                                                                entries =
+                                                                    navigationState.toEntries(
+                                                                        navEntryProvider,
+                                                                    ),
+                                                                onBack = {
+                                                                    if (!navigator.goBack()) {
+                                                                        onExitApp()
+                                                                    } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                                        val target = resolveAndPersistStartupScreen()
+                                                                        navigationState.startRoute = target
+                                                                        navigator.navigate(target)
+                                                                    }
+                                                                },
+                                                                sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                                                transitionSpec = { navigationEnter togetherWith navigationExit },
+                                                                popTransitionSpec = { navigationEnter togetherWith navigationExit },
+                                                                predictivePopTransitionSpec = {
+                                                                    navigationEnter togetherWith navigationExit
+                                                                },
+                                                            )
+                                                        }
                                                     }
                                                 }
 
@@ -2004,7 +2032,6 @@ fun getEntryProvider(
         entry<Screen.Album>(metadata = navTabMetadata) { album ->
             AlbumScreen(
                 albumId = album.id,
-                initialGallery = album.gallery,
                 onBackClick = { navigator.goBack() },
                 onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onAlbumClick = { newAlbumId -> navigator.navigate(Screen.Album(newAlbumId)) },

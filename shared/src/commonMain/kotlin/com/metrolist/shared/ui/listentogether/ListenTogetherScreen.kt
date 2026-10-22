@@ -1142,7 +1142,7 @@ private fun ExpressiveTab(
                 checkedContainerColor = MaterialTheme.colorScheme.primary,
                 checkedContentColor = MaterialTheme.colorScheme.onPrimary,
             ),
-        modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight),
+        modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight).clip(ToggleButtonDefaults.roundShape),
     ) {
         Text(
             text = text,

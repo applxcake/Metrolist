@@ -31,6 +31,10 @@ When a host reconnects with the same current track, it resumes publishing positi
 
 ## Entry points (Android and iOS)
 
+On expanded Android windows with a mouse or trackpad, Listen Together remains inside the persistent navigation rail and the app's centered, width-limited content pane. This is a presentation change only; room synchronization and the protocol are unchanged.
+
+The Host/Join toggle clips both selected and unselected ripple effects to each button's rounded outline.
+
 Open **Listen Together** from the home app bar to create or join a room without loading a song. **Settings > Appearance > Home actions** chooses whether Listen Together, history and statistics appear in the app bar, the account menu or nowhere. Listen Together defaults to the app bar, and history and statistics default to the account menu. These placement preferences do not apply to desktop.
 
 The player and **Integrations > Listen Together** also expose room controls. Hiding a home shortcut does not leave an active room or disable synchronization.

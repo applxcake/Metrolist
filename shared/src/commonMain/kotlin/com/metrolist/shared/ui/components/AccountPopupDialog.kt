@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 
 private val AccountPopupMaxWidth = 480.dp
 
@@ -50,6 +51,31 @@ fun AccountPopupDialog(
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    if (LocalUseDesktopUi.current) {
+        AccountMenu(
+            onDismiss = onDismiss,
+            isSignedIn = isSignedIn,
+            accountName = accountName,
+            accountSubtitle = accountSubtitle,
+            accountImageUrl = accountImageUrl,
+            onSignIn = onSignIn,
+            onTokenLogin = onTokenLogin,
+            onSwitchChannel = onSwitchChannel,
+            onNavigateToStatistics = onNavigateToStatistics,
+            onNavigateToIntegrations = onNavigateToIntegrations,
+            onNavigateToSettings = onNavigateToSettings,
+            onLogout = onLogout,
+            onNavigateToHistory = onNavigateToHistory,
+            isLoggingOut = isLoggingOut,
+            showStatistics = showStatistics,
+            showIntegrations = showIntegrations,
+            initialFocusRequester = initialFocusRequester,
+            focusModifier = focusModifier,
+            afterMenuContent = afterMenuContent,
+            alignToAnchorEnd = true,
+        )
+        return
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties =

@@ -321,7 +321,7 @@ fun SpeedDialGridItem(
                     enabled = enabled,
                     onClick = onClick,
                     onLongClick = onShowMenu,
-                ).onSecondaryClick(onShowSecondaryMenu),
+                ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),
     ) {
         if (item.thumbnail != null) {
             val aspectRatio = item.thumbnailAspectRatio
@@ -477,7 +477,7 @@ fun Dice(
                         if (!currentRootActive || isRolling) return@onClick
                         pendingItem = items.randomOrNull()
                     },
-                ).onSecondaryClick(onShowSecondaryMenu),
+                ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),
         contentAlignment = Alignment.Center,
     ) {
         if (isPinned) {
