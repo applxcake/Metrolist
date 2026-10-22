@@ -21,6 +21,24 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class MobileWorkflowsTest {
     @Test
+    fun failedBrowserLaunchClearsOnlyTheSessionThatAttemptedIt() {
+        val errors = mutableListOf<String>()
+        val workflow = MobileAccountWorkflow(error = { errors += it })
+        val first = DiscordAuthSession("https://discord.com/oauth2/authorize", "metrolist-auth://discord/callback", "verifier", "first")
+        val second = first.copy(state = "second")
+        workflow.startDiscordLogin(first)
+        workflow.startDiscordLogin(second)
+        workflow.failDiscordLogin(first)
+        assertEquals(second, workflow.pendingSession)
+        assertTrue(workflow.loginInProgress)
+        assertTrue(errors.isEmpty())
+        workflow.failDiscordLogin(second)
+        assertNull(workflow.pendingSession)
+        assertFalse(workflow.loginInProgress)
+        assertEquals(listOf("discord_error_no_browser"), errors)
+    }
+
+    @Test
     fun discordRejectsWrongStateAndStaleExchange() =
         runTest {
             val pending = CompletableDeferred<DiscordAuthResult>()

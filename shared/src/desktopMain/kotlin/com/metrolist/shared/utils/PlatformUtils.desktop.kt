@@ -25,15 +25,19 @@ actual fun openUrl(url: String) {
     ProcessBuilder(*command).start()
 }
 
-actual fun tryOpenUrl(url: String): Boolean {
+actual fun tryOpenUrl(
+    url: String,
+    onResult: (Boolean) -> Unit,
+) {
     if (runCatching {
             check(Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
             Desktop.getDesktop().browse(URI(url))
         }.isSuccess
     ) {
-        return true
+        onResult(true)
+        return
     }
-    return (OsUtil.isLinux || OsUtil.isMac) && runCatching { openUrl(url) }.isSuccess
+    onResult((OsUtil.isLinux || OsUtil.isMac) && runCatching { openUrl(url) }.isSuccess)
 }
 
 actual fun getDeviceDisplayMaxVideoHeight(): Int =

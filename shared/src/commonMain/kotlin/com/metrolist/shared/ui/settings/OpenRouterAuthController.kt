@@ -20,7 +20,7 @@ internal class OpenRouterAuthController(
     private val settings: Settings,
     private val client: HttpClient,
     private val scope: CoroutineScope,
-    private val openUrl: (String) -> Boolean,
+    private val openUrl: (String, (Boolean) -> Unit) -> Unit,
 ) {
     constructor(settings: Settings) : this(
         settings,
@@ -47,20 +47,25 @@ internal class OpenRouterAuthController(
 
     fun start() {
         if (disposed || busy) return
+        busy = true
         try {
             val url = auth.start()
             settings.lyricsOpenRouterOAuthSession = checkNotNull(auth.pendingSession())
-            if (openUrl(url)) {
-                awaitingCode = true
-                failed = false
-                return
-            }
+            openUrl(url, ::finishBrowserLaunch)
         } catch (_: Exception) {
-            // A failed browser launch must not leave a reusable verifier behind.
+            finishBrowserLaunch(false)
         }
-        auth.cancel()
-        settings.lyricsOpenRouterOAuthSession = ""
-        failed = true
+    }
+
+    private fun finishBrowserLaunch(opened: Boolean) {
+        busy = false
+        awaitingCode = opened
+        failed = !opened
+        if (!opened) {
+            auth.cancel()
+            settings.lyricsOpenRouterOAuthSession = ""
+        }
+        if (disposed) close()
     }
 
     fun exchange(code: String) {

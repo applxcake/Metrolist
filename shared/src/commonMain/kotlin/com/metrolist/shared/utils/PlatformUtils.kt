@@ -12,8 +12,11 @@ expect val isDesktop: Boolean
 
 expect fun openUrl(url: String)
 
-/** Returns false if the platform cannot hand the URL to a browser. */
-expect fun tryOpenUrl(url: String): Boolean
+/** Reports whether the platform handed the URL to another application. */
+expect fun tryOpenUrl(
+    url: String,
+    onResult: (Boolean) -> Unit,
+)
 
 expect fun getSystemLanguage(): String
 

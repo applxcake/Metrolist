@@ -237,6 +237,7 @@ import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.openUrl
 import com.metrolist.shared.utils.parseYouTubeUrl
+import com.metrolist.shared.utils.tryOpenUrl
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import com.metrolist.shared.viewmodels.PlayerPlatformServices
@@ -1158,7 +1159,9 @@ fun MobileApp(
                                             onOpenListenTogether = { open(MobileRoute.ListenTogether()) },
                                             onStartDiscordLogin = { session ->
                                                 account.startDiscordLogin(session)
-                                                openUrl(session.authorizeUrl)
+                                                tryOpenUrl(session.authorizeUrl) { opened ->
+                                                    if (!opened) account.failDiscordLogin(session)
+                                                }
                                             },
                                             onOpenUrl = ::openUrl,
                                         ),

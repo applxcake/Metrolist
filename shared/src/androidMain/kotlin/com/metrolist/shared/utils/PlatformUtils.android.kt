@@ -63,16 +63,22 @@ actual val isPullToRefreshSupported: Boolean = true
 actual val isDesktop: Boolean = false
 
 actual fun openUrl(url: String) {
-    tryOpenUrl(url)
+    tryOpenUrl(url) {}
 }
 
-actual fun tryOpenUrl(url: String): Boolean =
-    runCatching {
-        val context = AndroidContextProvider.applicationContext
-        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        true
-    }.getOrDefault(false)
+actual fun tryOpenUrl(
+    url: String,
+    onResult: (Boolean) -> Unit,
+) {
+    val opened =
+        runCatching {
+            val context = AndroidContextProvider.applicationContext
+            val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    onResult(opened)
+}
 
 actual fun getSystemLanguage(): String =
     java.util.Locale
