@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -88,6 +87,7 @@ import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ModalBottomSheet

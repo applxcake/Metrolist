@@ -293,7 +293,7 @@ class CastProtocolTest {
                 server.accept().use { socket ->
                     val body = xml.toByteArray()
                     socket.getInputStream().bufferedReader().let { reader ->
-                        while (!reader.readLine().isNullOrEmpty()) Unit
+                        while (!reader.readLine().isNullOrEmpty()) { }
                     }
                     socket.getOutputStream().write(
                         "HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray() + body,

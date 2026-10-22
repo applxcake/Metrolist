@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,8 +43,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -53,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -141,6 +141,7 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistOrderControls
@@ -1105,6 +1106,7 @@ private fun AddSongSheet(
                 fontWeight = FontWeight.Bold,
             )
             val textFieldState = rememberTextFieldState(initialText = query)
+            val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
             val latestQuery by rememberUpdatedState(query)
             val scopeForSearch = rememberCoroutineScope()
 
@@ -1129,10 +1131,13 @@ private fun AddSongSheet(
                 )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SearchBar(
-                    inputField = {
+                // Keep inline search editable; the collapsed SearchBar disables the keyboard.
+                Surface(
+                    shape = SearchBarDefaults.inputFieldShape,
+                    content = {
                         SearchBarDefaults.InputField(
-                            state = textFieldState,
+                            textFieldState = textFieldState,
+                            searchBarState = searchBarState,
                             onSearch = {
                                 scopeForSearch.launch {
                                     isSearching = true
@@ -1147,8 +1152,6 @@ private fun AddSongSheet(
                                     isSearching = false
                                 }
                             },
-                            expanded = true,
-                            onExpandedChange = {},
                             modifier = Modifier.weight(1f),
                             placeholder = { Text(stringResource(Res.string.search_songs)) },
                             leadingIcon = {
@@ -1170,14 +1173,10 @@ private fun AddSongSheet(
                             colors = searchBarColors.inputFieldColors,
                         )
                     },
-                    expanded = false,
-                    onExpandedChange = {},
                     modifier = Modifier.weight(1f),
-                    colors = searchBarColors,
+                    color = searchBarColors.containerColor,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
-                    windowInsets = WindowInsets(0),
-                    content = {},
                 )
                 Button(
                     onClick = {

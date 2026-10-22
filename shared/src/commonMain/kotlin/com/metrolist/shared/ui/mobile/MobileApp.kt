@@ -35,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -182,6 +181,7 @@ import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.AccountPopupDialog
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
@@ -482,9 +482,8 @@ fun MobileApp(
     LaunchedEffect(oauthCallbackUrls) {
         oauthCallbackUrls.collect { callback ->
             val link = resolveMobileDeepLink(callback)
-            if (account.handleDiscordCallback(callback)) {
-                Unit
-            } else if (link != null) {
+            if (account.handleDiscordCallback(callback)) return@collect
+            if (link != null) {
                 when (link) {
                     is MobileDeepLink.Tab -> {
                         selectTab(link.route)
@@ -1288,7 +1287,6 @@ fun MobileApp(
                                                 }
 
                                                 else -> {
-                                                    Unit
                                                 }
                                             }
                                         },

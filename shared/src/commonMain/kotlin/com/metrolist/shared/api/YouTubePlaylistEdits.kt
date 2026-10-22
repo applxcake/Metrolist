@@ -226,7 +226,6 @@ internal class YouTubePlaylistEdits(
                 }
 
                 else -> {
-                    Unit
                 }
             }
         }

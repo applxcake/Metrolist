@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -21,6 +20,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +42,7 @@ import com.metrolist.shared.generated.resources.sleep_timer_minutes
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.sleep_timer_start
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
@@ -85,11 +86,11 @@ fun SleepTimerDialog(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    val sliderState = rememberSliderState(value = minutes.toFloat(), trackRange = 5f..120f, steps = 22)
+                    sliderState.value = minutes.toFloat()
                     Slider(
-                        value = minutes.toFloat(),
+                        state = sliderState,
                         onValueChange = { minutes = it.roundToInt() },
-                        valueRange = 5f..120f,
-                        steps = 22,
                     )
                     OutlinedButton(
                         onClick = {

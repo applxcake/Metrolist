@@ -21,6 +21,7 @@ import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
@@ -29,6 +30,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import kotlin.time.Clock
 
 @Composable
+@OptIn(ExperimentalCoroutinesApi::class)
 internal fun MobileStatisticsScreen(
     database: MusicDatabase,
     playbackController: PlaybackController,

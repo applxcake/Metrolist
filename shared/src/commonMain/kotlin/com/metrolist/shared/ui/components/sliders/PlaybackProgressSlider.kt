@@ -64,8 +64,6 @@ fun PlaybackProgressSlider(
     val interactionSource = remember { MutableInteractionSource() }
 
     val latestValueProvider by rememberUpdatedState(valueProvider)
-    val latestOnValueChange by rememberUpdatedState(onValueChange)
-    val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
     val sliderState =
         rememberSliderState(
             value =
@@ -73,9 +71,7 @@ fun PlaybackProgressSlider(
                     .takeIf {
                         it.isFinite()
                     }?.coerceIn(0f, 1f) ?: 0f,
-            onValueChangeFinished = { latestOnValueChangeFinished() },
         )
-    sliderState.onValueChange = { latestOnValueChange(it) }
     LaunchedEffect(sliderState) {
         snapshotFlow { latestValueProvider() }.collect { position ->
             sliderState.value = position.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
@@ -87,6 +83,8 @@ fun PlaybackProgressSlider(
             state = sliderState,
             modifier = modifier.fillMaxWidth(),
             enabled = enabled,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
             interactionSource = interactionSource,
         )
         return
@@ -107,6 +105,8 @@ fun PlaybackProgressSlider(
         state = sliderState,
         modifier = modifier.fillMaxWidth().height(48.dp).then(if (focused) Modifier.border(1.dp, activeColor) else Modifier),
         enabled = enabled,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
         colors = colors,
         interactionSource = interactionSource,
         thumb = { Spacer(Modifier.size(0.dp)) },

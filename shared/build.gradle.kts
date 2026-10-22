@@ -247,7 +247,9 @@ kotlin {
     // Standard KMP configuration for Android
     android {
         namespace = "com.metrolist.shared"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 28
         androidResources.enable = true
         withHostTest {}

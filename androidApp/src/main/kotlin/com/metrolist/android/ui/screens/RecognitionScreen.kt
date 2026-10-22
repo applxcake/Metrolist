@@ -63,12 +63,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -390,6 +392,7 @@ fun RecognitionHistoryContent(
     onDelete: (RecognitionHistory) -> Unit,
 ) {
     val textFieldState = rememberTextFieldState(initialText = query)
+    val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val latestQuery by rememberUpdatedState(query)
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
 
@@ -449,10 +452,9 @@ fun RecognitionHistoryContent(
                 tonalElevation = 0.dp,
             ) {
                 SearchBarDefaults.InputField(
-                    state = textFieldState,
+                    textFieldState = textFieldState,
+                    searchBarState = searchBarState,
                     onSearch = {},
-                    expanded = false,
-                    onExpandedChange = {},
                     modifier = Modifier.fillMaxSize(),
                     placeholder = {
                         Text(stringResource(Res.string.search_recognized_songs))
@@ -1123,7 +1125,7 @@ private fun connectedShapes(
     count: Int,
 ): ToggleButtonShapes =
     when {
-        count == 1 -> ToggleButtonDefaults.shapes()
+        count == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size)
         index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
         index == count - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
@@ -1190,14 +1192,14 @@ private fun RecognitionResultActions(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val primaryColors =
-        ToggleButtonDefaults.toggleButtonColors(
+        ToggleButtonDefaults.colors(
             containerColor = colorScheme.primary,
             contentColor = colorScheme.onPrimary,
             checkedContainerColor = colorScheme.primary,
             checkedContentColor = colorScheme.onPrimary,
         )
     val tonalColors =
-        ToggleButtonDefaults.toggleButtonColors(
+        ToggleButtonDefaults.colors(
             containerColor = colorScheme.secondaryContainer,
             contentColor = colorScheme.onSecondaryContainer,
             checkedContainerColor = colorScheme.primary,

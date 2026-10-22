@@ -564,7 +564,7 @@ class LyricsTranslationClient(
                         delay((1000L * (attempt + 1)).milliseconds)
                         return@repeat
                     }
-                    return Result.failure(lastError ?: IllegalStateException("AI request failed"))
+                    return Result.failure(lastError)
                 }
                 val content = parse(responseText)
                 if (content != null) return Result.success(content)

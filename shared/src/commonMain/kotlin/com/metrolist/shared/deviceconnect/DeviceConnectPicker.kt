@@ -2,7 +2,6 @@ package com.metrolist.shared.deviceconnect
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +28,7 @@ import com.metrolist.shared.generated.resources.listen_together_connected
 import com.metrolist.shared.generated.resources.listen_together_disconnected
 import com.metrolist.shared.generated.resources.reject
 import com.metrolist.shared.generated.resources.scrobble_connecting
+import com.metrolist.shared.ui.components.AlertDialog
 import org.jetbrains.compose.resources.stringResource
 
 /** Shows incoming pairing approvals wherever the user currently is, since the other device starts them. */

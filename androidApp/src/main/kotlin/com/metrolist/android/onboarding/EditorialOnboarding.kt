@@ -128,7 +128,6 @@ private fun EditorialFeature(
         OnboardingPage.CRASH_REPORTS,
         OnboardingPage.NOTIFICATIONS,
         -> {
-            Unit
         }
     }
 }

@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -120,6 +120,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -656,7 +657,6 @@ fun LibraryScreen(
                 AdaptiveModalBottomSheet(onDismissRequest = { menuItem = null }) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
                         ListItem(
-                            headlineContent = { Text(stringResource(Res.string.hide_from_library)) },
                             leadingContent = { Icon(MetrolistIcons.Filled.VisibilityOff, contentDescription = null) },
                             modifier =
                                 Modifier
@@ -665,8 +665,8 @@ fun LibraryScreen(
                                         hideFromLibrary()
                                         menuItem = null
                                     }.padding(horizontal = 4.dp),
-                            tonalElevation = 0.dp,
-                        )
+                            elevation = ListItemDefaults.elevation(elevation = 0.dp),
+                        ) { Text(stringResource(Res.string.hide_from_library)) }
                     }
                 }
             }

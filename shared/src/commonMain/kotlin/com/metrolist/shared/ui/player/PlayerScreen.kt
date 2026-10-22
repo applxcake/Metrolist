@@ -1182,7 +1182,7 @@ fun PlayerScreen(
                                                                         shapes = staticConnectedLeadingButtonShapes(),
                                                                         contentPadding = PaddingValues(0.dp),
                                                                         colors =
-                                                                            ToggleButtonDefaults.toggleButtonColors(
+                                                                            ToggleButtonDefaults.colors(
                                                                                 containerColor =
                                                                                     MaterialTheme.colorScheme.surfaceVariant.copy(
                                                                                         alpha = 0.5f,
@@ -1264,7 +1264,7 @@ fun PlayerScreen(
                                                                         shapes = staticConnectedTrailingButtonShapes(),
                                                                         contentPadding = PaddingValues(0.dp),
                                                                         colors =
-                                                                            ToggleButtonDefaults.toggleButtonColors(
+                                                                            ToggleButtonDefaults.colors(
                                                                                 containerColor =
                                                                                     MaterialTheme.colorScheme.surfaceVariant.copy(
                                                                                         alpha = 0.5f,

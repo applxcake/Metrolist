@@ -84,6 +84,8 @@ internal data class VoiceSearchRequest(
             ?.first
 }
 
+// Assistants still send the legacy playlist focus and extra; Android provides no replacement.
+@Suppress("DEPRECATION")
 internal fun voiceSearchRequest(
     query: String,
     extras: Bundle?,

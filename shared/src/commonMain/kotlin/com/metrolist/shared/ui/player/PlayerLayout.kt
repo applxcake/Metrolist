@@ -55,6 +55,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -612,7 +613,7 @@ private fun LandscapePlayerModeSwitcher(
     val videoText =
         stringResource(Res.string.video)
     val colors =
-        ToggleButtonDefaults.toggleButtonColors(
+        ToggleButtonDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
             contentColor = textColor.copy(alpha = 0.7f),
             checkedContainerColor = MaterialTheme.colorScheme.primary,
@@ -1483,7 +1484,7 @@ internal fun PlayerActionRow(
                         onCheckedChange = { onToggleLyricsExpanded() },
                         shapes = staticConnectedLeadingButtonShapes(),
                         contentPadding = PaddingValues(0.dp),
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        colors = FilledTonalToggleButtonDefaults.colors(),
                         interactionSource = expandInteractionSource,
                         modifier =
                             Modifier
@@ -1522,7 +1523,7 @@ internal fun PlayerActionRow(
                         onCheckedChange = { onShowLyricsMenu() },
                         shapes = staticConnectedTrailingButtonShapes(),
                         contentPadding = PaddingValues(0.dp),
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        colors = FilledTonalToggleButtonDefaults.colors(),
                         interactionSource = menuInteractionSource,
                         modifier =
                             Modifier

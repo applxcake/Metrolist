@@ -163,7 +163,6 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                     }
 
                     else -> {
-                        Unit
                     }
                 }
             },

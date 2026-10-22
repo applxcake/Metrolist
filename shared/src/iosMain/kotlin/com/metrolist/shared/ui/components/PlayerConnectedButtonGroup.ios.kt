@@ -15,6 +15,7 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -194,7 +195,7 @@ actual fun PlayerConnectedButtonGroup(
                             } else {
                                 PaddingValues(0.dp)
                             },
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        colors = FilledTonalToggleButtonDefaults.colors(),
                         modifier =
                             if (action.text != null) {
                                 Modifier.widthIn(min = buttonWidth)

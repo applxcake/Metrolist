@@ -2,6 +2,7 @@ package com.metrolist.android.viewmodels
 
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.PodcastPage
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -12,6 +13,7 @@ import org.junit.Test
 
 class PodcastPagingTest {
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun firstPageIsPublishedBeforeDemandAndCancellationStopsFurtherRequests() =
         runTest {
             val demand = Channel<Unit>()

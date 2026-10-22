@@ -2611,6 +2611,7 @@ internal fun buildVideoMediaSource(
     return buildStreamingMediaSource(cacheDataSource?.invoke(factory) ?: factory, videoUri, mimeType)
 }
 
+@OptIn(ExperimentalSabrApi::class)
 internal fun buildVideoDataSourceFactory(
     context: Context,
     resource: PlaybackResource,

@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.room.Room
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import coil3.disk.DiskCache
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.PlaylistPage
@@ -429,6 +430,7 @@ class AutomotiveBrowseTest {
         }
 
     @Test
+    @OptIn(DelicateCoilApi::class)
     fun browseArtworkRefreshesWhenASizeVariantBecomesCached() =
         runBlocking {
             val directory = Files.createTempDirectory("automotive-artwork").toFile()
@@ -629,7 +631,7 @@ class AutomotiveBrowseTest {
             assertEquals(1, requests)
             assertEquals(listOf("same", "same"), result.songs.map { it.id })
             assertTrue(result.playlistPage!!.hasMore)
-            val completed = repository.continuePlaylistPage(result.playlistPage!!, applyContentFilters = false)
+            val completed = repository.continuePlaylistPage(result.playlistPage, applyContentFilters = false)
             assertEquals(listOf("same", "same", "last"), completed.songs.map { it.id })
         }
 

@@ -120,7 +120,6 @@ private class YouTubeJsonReader(
                     if (cursor == text.length) throw UnsupportedJson()
                     when (text[cursor++]) {
                         '"', '\\', '/', 'b', 'f', 'n', 'r', 't' -> {
-                            Unit
                         }
 
                         'u' -> {

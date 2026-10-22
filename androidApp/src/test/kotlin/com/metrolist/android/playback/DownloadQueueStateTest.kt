@@ -8,6 +8,7 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -40,6 +41,7 @@ class DownloadQueueStateTest {
     }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun pauseResumeAndCancellationWakeWaitersWithoutTimers() =
         runTest {
             val control = AudioDownloadControl()

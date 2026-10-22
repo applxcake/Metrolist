@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +25,7 @@ import com.metrolist.shared.generated.resources.search_lyrics
 import com.metrolist.shared.generated.resources.search_online
 import com.metrolist.shared.generated.resources.song_artists
 import com.metrolist.shared.generated.resources.song_title
+import com.metrolist.shared.ui.components.AlertDialog
 import io.ktor.http.URLBuilder
 import org.jetbrains.compose.resources.stringResource
 

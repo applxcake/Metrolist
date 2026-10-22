@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -112,6 +111,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.storage.isAvailableDownload
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -665,7 +665,6 @@ internal fun MobileSongCollectionScreen(
                     mapping?.let { selected ->
                         {
                             scope.launch { removeSongFromLocalPlaylist(database, selected).onFailure { loadError = true } }
-                            Unit
                         }
                     },
                 )
@@ -793,7 +792,7 @@ internal fun MobileSongCollectionScreen(
                                 onSortChange = {
                                     collectionSort = it
                                     collectionDirection = it.defaultDirection
-                                    if (localPlaylistId == null && type == "downloaded") {
+                                    if (type == "downloaded") {
                                         Settings.shared.downloadedCollectionSort = it
                                         Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
                                     }
@@ -801,7 +800,7 @@ internal fun MobileSongCollectionScreen(
                                 sortDirection = collectionDirection,
                                 onSortDirectionChange = {
                                     collectionDirection = it
-                                    if (localPlaylistId == null && type == "downloaded") {
+                                    if (type == "downloaded") {
                                         Settings.shared.downloadedCollectionSortDirection = it
                                     }
                                 },

@@ -5,6 +5,7 @@ import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.playbackPersistenceJson
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -16,6 +17,7 @@ import org.junit.Test
 
 class PlaybackPersistencePolicyTest {
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun destructionWaitIsBoundedWithoutCancellingTheFinalWriter() =
         runTest {
             val release = CompletableDeferred<Unit>()

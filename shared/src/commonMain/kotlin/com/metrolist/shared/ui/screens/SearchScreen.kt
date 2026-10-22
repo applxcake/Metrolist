@@ -35,7 +35,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +67,6 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.viewmodels.SearchViewModel
-import androidx.compose.material3.SearchBar as MaterialSearchBar
 
 data class SearchScreenText(
     val contentText: SearchContentText,
@@ -213,6 +215,7 @@ fun SearchBar(
     onRemoveHistoryItem: (String) -> Unit = {},
 ) {
     val textFieldState = rememberTextFieldState(initialText = query)
+    val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val currentQuery by rememberUpdatedState(query)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -248,13 +251,14 @@ fun SearchBar(
                 SearchBarDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 )
-            MaterialSearchBar(
-                inputField = {
+            // Keep inline search editable; the collapsed SearchBar disables the keyboard.
+            Surface(
+                shape = SearchBarDefaults.inputFieldShape,
+                content = {
                     SearchBarDefaults.InputField(
-                        state = textFieldState,
+                        textFieldState = textFieldState,
+                        searchBarState = searchBarState,
                         onSearch = submitSearch,
-                        expanded = true,
-                        onExpandedChange = {},
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -295,14 +299,10 @@ fun SearchBar(
                         colors = searchBarColors.inputFieldColors,
                     )
                 },
-                expanded = false,
-                onExpandedChange = {},
                 modifier = Modifier.fillMaxWidth(),
-                colors = searchBarColors,
+                color = searchBarColors.containerColor,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
-                windowInsets = WindowInsets(0),
-                content = {},
             )
         } else {
             val barHeight = 40.dp

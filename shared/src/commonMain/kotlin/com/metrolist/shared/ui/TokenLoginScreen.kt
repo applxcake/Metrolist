@@ -15,12 +15,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -29,11 +34,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -44,8 +50,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.innertubex.models.AccountInfo
@@ -529,6 +533,20 @@ fun TokenLoginBody(
     isSaving: Boolean = false,
     onSave: () -> Unit,
 ) {
+    val textFieldState = rememberTextFieldState(initialText = rawToken)
+    val latestValue by rememberUpdatedState(rawToken)
+    val latestOnValueChange by rememberUpdatedState(onRawTokenChange)
+    LaunchedEffect(rawToken) {
+        if (textFieldState.text.toString() != rawToken) {
+            textFieldState.setTextAndPlaceCursorAtEnd(rawToken)
+        }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { text ->
+            if (text != latestValue) latestOnValueChange(text)
+        }
+    }
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -581,10 +599,9 @@ fun TokenLoginBody(
             }
         }
 
-        key(showToken) {
+        if (showToken) {
             OutlinedTextField(
-                value = rawToken,
-                onValueChange = onRawTokenChange,
+                state = textFieldState,
                 label = { Text(text.tokenLabel) },
                 placeholder = { Text(text.tokenPlaceholder) },
                 trailingIcon = {
@@ -600,7 +617,6 @@ fun TokenLoginBody(
                         )
                     }
                 },
-                visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 isError = errorMessage != null,
                 supportingText =
@@ -616,9 +632,43 @@ fun TokenLoginBody(
                             contentType = ContentType.Password
                             errorMessage?.let { error(it) }
                         },
-                singleLine = !showToken,
-                minLines = if (showToken) 6 else 1,
-                maxLines = if (showToken) 10 else 1,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 6, maxHeightInLines = 10),
+                shape = RoundedCornerShape(16.dp),
+            )
+        } else {
+            OutlinedSecureTextField(
+                state = textFieldState,
+                label = { Text(text.tokenLabel) },
+                placeholder = { Text(text.tokenPlaceholder) },
+                trailingIcon = {
+                    IconButton(onClick = { onShowTokenChange(!showToken) }) {
+                        Icon(
+                            imageVector =
+                                if (showToken) {
+                                    MetrolistIcons.Filled.VisibilityOff
+                                } else {
+                                    MetrolistIcons.Filled.Visibility
+                                },
+                            contentDescription = if (showToken) text.hideToken else text.showToken,
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                isError = errorMessage != null,
+                supportingText =
+                    errorMessage?.let { message ->
+                        { Text(message) }
+                    },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
+                        .semantics {
+                            contentType = ContentType.Password
+                            errorMessage?.let { error(it) }
+                        },
+                textObfuscationMode = TextObfuscationMode.Hidden,
                 shape = RoundedCornerShape(16.dp),
             )
         }

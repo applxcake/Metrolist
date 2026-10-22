@@ -659,16 +659,15 @@ private fun HomeSpeedDialSurpriseMenu(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
             ListItem(
-                headlineContent = {
-                    Text(stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial))
-                },
                 leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
                 modifier =
                     Modifier.clickable {
                         onSetPinned(!isPinned)
                         onDismiss()
                     },
-            )
+            ) {
+                Text(stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial))
+            }
         }
     }
 }

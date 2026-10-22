@@ -183,6 +183,7 @@ class SongLikeStateTest {
     }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun testIsLikedTogglesCorrectly() =
         runTest {
             val changes = mutableListOf<List<String>>()

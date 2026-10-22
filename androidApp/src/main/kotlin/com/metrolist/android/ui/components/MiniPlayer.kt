@@ -434,7 +434,7 @@ internal fun MiniPlayerCard(
     LaunchedEffect(artworkUrl, useGradientMiniPlayer, active) {
         if (!useGradientMiniPlayer) {
             gradientColors = emptyList()
-        } else if (active && artworkUrl != null) {
+        } else if (active) {
             gradientColors =
                 try {
                     PlayerColorExtractor.extractColors(context, context.imageLoader, artworkUrl, Color.Black)?.gradient.orEmpty()

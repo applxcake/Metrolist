@@ -177,7 +177,9 @@ sentry {
 
 android {
     namespace = "com.metrolist.android"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     ndkVersion = libs.versions.androidNdk.get()
 
     bundle {

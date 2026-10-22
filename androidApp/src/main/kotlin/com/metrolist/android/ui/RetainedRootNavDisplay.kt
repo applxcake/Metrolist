@@ -82,10 +82,13 @@ internal fun RetainedRootNavDisplay(
                     visited = listOfNotNull(currentVisibleRoot?.toString())
                 }
 
+                // API 28-33 still deliver running-low events; UI_HIDDEN alone would miss them.
+                @Suppress("DEPRECATION")
                 override fun onTrimMemory(level: Int) {
                     if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) evictHiddenRoots()
                 }
 
+                @Deprecated("Required by ComponentCallbacks on Android versions before API 34")
                 override fun onLowMemory() = evictHiddenRoots()
 
                 override fun onConfigurationChanged(newConfig: Configuration) = Unit

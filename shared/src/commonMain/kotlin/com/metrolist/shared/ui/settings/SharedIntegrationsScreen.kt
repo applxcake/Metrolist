@@ -21,13 +21,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,7 +52,6 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,6 +73,7 @@ import com.metrolist.shared.scrobble.ScrobbleProvider
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
@@ -821,7 +823,8 @@ private fun ScrobbleLoginDialog(
 ) {
     val scope = rememberCoroutineScope()
     var username by remember(provider) { mutableStateOf("") }
-    var credential by remember(provider) { mutableStateOf("") }
+    val credentialState = remember(provider) { TextFieldState("") }
+    val credential = credentialState.text.toString()
     var connecting by remember(provider) { mutableStateOf(false) }
     var error by remember(provider) { mutableStateOf<String?>(null) }
     val isLastFm = provider == ScrobbleLoginProvider.LAST_FM
@@ -851,11 +854,10 @@ private fun ScrobbleLoginDialog(
                         enabled = !connecting,
                     )
                 }
-                OutlinedTextField(
-                    value = credential,
+                OutlinedSecureTextField(
+                    state = credentialState,
                     modifier = Modifier.semantics { contentType = ContentType.Password },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    onValueChange = { credential = it },
                     label = {
                         Text(
                             stringResource(
@@ -863,9 +865,8 @@ private fun ScrobbleLoginDialog(
                             ),
                         )
                     },
-                    singleLine = true,
                     enabled = !connecting,
-                    visualTransformation = PasswordVisualTransformation(),
+                    textObfuscationMode = TextObfuscationMode.Hidden,
                 )
                 if (!isLastFm) {
                     TextButton(onClick = { onOpenUrl("https://listenbrainz.org/settings/") }) {

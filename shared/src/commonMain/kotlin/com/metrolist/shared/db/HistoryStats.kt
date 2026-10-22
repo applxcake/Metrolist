@@ -378,7 +378,7 @@ fun MusicDatabase.historyChanges(includeSongMetadata: Boolean = true): Flow<Unit
                 .toTypedArray(),
         ),
         BlockedContent.version,
-    ) { _, _ -> Unit }
+    ) { _, _ -> }
 
 fun MusicDatabase.collectionPlayCounts(songIds: List<String>? = null): Flow<Map<String, Int>> =
     historyChanges(includeSongMetadata = false)

@@ -1,7 +1,6 @@
 package com.metrolist.shared.ui.menu
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,6 +18,7 @@ import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayTitle
+import com.metrolist.shared.ui.components.AlertDialog
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

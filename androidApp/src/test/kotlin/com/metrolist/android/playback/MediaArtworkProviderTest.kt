@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import androidx.media3.common.Timeline
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import coil3.asImage
 import coil3.decode.DataSource
 import coil3.disk.DiskCache
@@ -36,6 +37,7 @@ import java.nio.file.Files
 @Config(manifest = Config.NONE, sdk = [33])
 class MediaArtworkProviderTest {
     @Test
+    @OptIn(DelicateCoilApi::class)
     fun fetchedArtworkRemainsReadableWhenDiskCachingIsDisabledOrAbsent() {
         val context = RuntimeEnvironment.getApplication()
         val directory = Files.createTempDirectory("media-artwork-disabled").toFile()
@@ -81,6 +83,7 @@ class MediaArtworkProviderTest {
     }
 
     @Test
+    @OptIn(DelicateCoilApi::class)
     fun cachedSizeVariantIsReadableThroughProviderAndSessionMetadata() {
         val context = RuntimeEnvironment.getApplication()
         val directory = Files.createTempDirectory("media-artwork").toFile()

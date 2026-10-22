@@ -55,7 +55,7 @@ class PlaybackLoadErrorHandlingPolicyTest {
     ): Long =
         policy.getRetryDelayMsFor(
             LoadErrorHandlingPolicy.LoadErrorInfo(
-                LoadEventInfo(1, dataSpec, 0),
+                LoadEventInfo.Builder(1, dataSpec, 0).build(),
                 MediaLoadData(C.DATA_TYPE_MEDIA),
                 error,
                 count,

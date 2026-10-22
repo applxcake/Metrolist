@@ -321,7 +321,7 @@ internal fun FullscreenThumbnailBackground(
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl)
             val backdropBitmap = artworkBitmap
             if (artworkBitmap != null) {
-                if ((hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) && backdropBitmap != null) {
+                if (hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                     FullscreenBlurredBackdropCanvas(
                         artwork = backdropBitmap,
                         scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
@@ -358,7 +358,7 @@ internal fun FullscreenThumbnailBackground(
                     )
                 }
 
-                if (!hasVideo && backdropBitmap != null && (
+                if (!hasVideo && (
                         playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
                             playerBackground == PlayerBackgroundStyle.GRADIENT ||
                             playerBackground == PlayerBackgroundStyle.LIQUID

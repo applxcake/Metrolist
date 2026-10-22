@@ -235,6 +235,7 @@ class ScrobbleManagerTest {
         }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun scrobblesCreditOnlyThePrimaryArtist() =
         runTest {
             val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")

@@ -35,6 +35,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -301,8 +302,10 @@ fun PlayerMenu(
                                             .size.width
                                             .toDp()
                                     }
+                                val sliderState = rememberSliderState(value = volume)
+                                sliderState.value = volume
                                 Slider(
-                                    value = volume,
+                                    state = sliderState,
                                     onValueChange = onVolumeChange,
                                     modifier = Modifier.weight(1f),
                                     colors =

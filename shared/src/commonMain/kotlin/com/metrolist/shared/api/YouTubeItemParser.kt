@@ -79,7 +79,7 @@ internal object YouTubeItemParser {
             item["musicCategoryListItemRenderer"]?.jsonObject?.let(::parseCategoryItem)
                 ?: item["musicNavigationButtonRenderer"]?.jsonObject?.let(::parseCategoryItem)
                 ?: item["musicMultiRowListItemRenderer"]?.jsonObject?.let(::parseMultiRow)
-                ?: unwrapRenderer(item)?.let(::parseRenderer)
+                ?: parseRenderer(unwrapRenderer(item))
         } catch (_: Exception) {
             null
         }

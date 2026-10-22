@@ -4,7 +4,7 @@ InnerTubeX, the YouTube streaming engine, lives in its own repository and is pin
 
 ## Player transforms
 
-The default hosted dependency is `com.github.MetrolistGroup.innertubex:innertubex:v0.11.1`,
+The default hosted dependency is `com.github.MetrolistGroup.innertubex:innertubex:v0.11.2`,
 which uses `com.github.MetrolistGroup.quackjs:quackjs:0.1.0` for player signature and
 throttling transforms. It no longer bundles QuickJS natives or the EJS runtime.
 Unsupported transforms fail closed rather than returning an unchanged cipher value.

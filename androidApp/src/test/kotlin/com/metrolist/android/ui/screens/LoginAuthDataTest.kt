@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.screens
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -12,6 +13,7 @@ import org.junit.Test
 
 class LoginAuthDataTest {
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun absentJavascriptCallbacksTimeOut() =
         runTest {
             val result = async { awaitLoginAuthData("cookie", CompletableDeferred(), CompletableDeferred(), CompletableDeferred()) }
@@ -23,6 +25,7 @@ class LoginAuthDataTest {
         }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun missingConfigRejectsAuthWithoutWaitingForOtherCallbacks() =
         runTest {
             for (value in listOf(null, "null", "undefined", "")) {
@@ -32,6 +35,7 @@ class LoginAuthDataTest {
         }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun configPreservesAccountAndParentCancellation() =
         runTest {
             assertEquals(

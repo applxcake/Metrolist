@@ -1180,7 +1180,7 @@ class MusicPlayer(
             _currentPosition.value = next.getCurrentPosition()
             _bufferedPosition.value = next.getBufferedPositionMs()
             _duration.value = next.getDuration()
-            previousPlayer?.closeAsync()
+            previousPlayer.closeAsync()
             if (resumePromotedPlayer) next.resume()
             _isPlaying.value = resumePromotedPlayer || next.isPlaying()
         }

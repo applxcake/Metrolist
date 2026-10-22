@@ -439,7 +439,7 @@ class PlayerConnection(
                 val song = snapshot.displayedItems.getOrNull(snapshot.currentIndex)
                 _queueTitle.value = state.queueTitle
                 _currentPosition.value = state.currentPosition
-                _duration.value = (song?.duration ?: 0).toLong() * 1000L
+                _duration.value = (song?.duration ?: 0) * 1000L
                 _shuffleModeEnabled.value = snapshot.isShuffled
                 _repeatMode.value = if (Settings.shared.rememberShuffleAndRepeat) state.repeatMode else Player.REPEAT_MODE_OFF
                 _volume.value = state.volume

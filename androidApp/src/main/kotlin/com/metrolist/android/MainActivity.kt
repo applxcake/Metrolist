@@ -11,8 +11,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.ExperimentalMaterial3ComponentOverrideApi
-import androidx.compose.material3.LocalBasicAlertDialogOverride
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +24,6 @@ import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.ui.MetrolistApp
-import com.metrolist.android.ui.component.DensityAwareAlertDialogOverride
 import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.utils.isAndroidTv
@@ -84,7 +81,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @OptIn(ExperimentalMaterial3ComponentOverrideApi::class)
     private fun showContent() {
         setContent {
             val systemDensity = LocalDensity.current
@@ -99,7 +95,6 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalIsInPipMode provides isInPipModeState.value,
                 LocalDensity provides density,
-                LocalBasicAlertDialogOverride provides DensityAwareAlertDialogOverride,
             ) {
                 val app = application as App
                 var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
