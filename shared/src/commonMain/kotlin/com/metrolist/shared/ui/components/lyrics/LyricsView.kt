@@ -352,7 +352,6 @@ fun LyricsView(
                         primaryLineIndex = -1,
                         lastActiveGroupEndListIndex = 0,
                         activeLineIndices = emptyList(),
-                        activeGapListIndices = emptySet(),
                         scrollLookAheadMs = -DEFAULT_SUGGESTED_LINE_OFFSET_MS,
                         scrollDurationMs = calculateScrollDuration(calculateAppleScrollDuration(DEFAULT_APPLE_SCROLL_DURATION_MS)),
                         scrollGapT = null,
@@ -608,7 +607,6 @@ fun LyricsView(
                                     linesBefore = latestLinesBefore,
                                     zeta = zeta,
                                 ),
-                                offset.toFloat(),
                             )
                         }
                         lazyListState.scrollBy(offset.toFloat())
@@ -640,7 +638,7 @@ fun LyricsView(
                 if (isSelectionMode || snapshot == null || !isAutoScrollEnabled || isManualScrolling.value) return@collect
                 var target = snapshot.target
                 var targetIndex = target.playbackListIndex
-                if (!isAutoScrollEnabled || targetIndex < 0 || lyrics.isEmpty()) return@collect
+                if (targetIndex < 0 || lyrics.isEmpty()) return@collect
                 var viewportChanged =
                     snapshot.viewportHeight != lastViewportH ||
                         snapshot.viewportWidth != lastViewportW ||
@@ -774,7 +772,7 @@ fun LyricsView(
                                             linesBefore = latestLinesBefore,
                                             zeta = zeta,
                                         )
-                                    scrollShifter.arm(stagger, offsetPx)
+                                    scrollShifter.arm(stagger)
                                     val consumed =
                                         if (resizeOnly) {
                                             lazyListState.animateScrollBy(offsetPx, tween(160))
@@ -1044,13 +1042,9 @@ fun LyricsView(
                                             is LyricsListItem.Line -> {
                                                 val entry = listItem.entry
                                                 val idx = listItem.index
-                                                val isActive = if (!isLrcSynced) true else activeLineIndices.contains(idx)
+                                                val isActive = activeLineIndices.contains(idx)
                                                 val signedDistance =
-                                                    if (!isLrcSynced) {
-                                                        0
-                                                    } else if (predictiveLineIndex >=
-                                                        0
-                                                    ) {
+                                                    if (predictiveLineIndex >= 0) {
                                                         idx - predictiveLineIndex
                                                     } else {
                                                         idx - lastActiveLineIndex
@@ -1102,11 +1096,11 @@ fun LyricsView(
                                                         distance = lineDistance,
                                                         staggerDelayMs = staggerDelayMs,
                                                         currentPosition = {
-                                                            if (isLrcSynced && lineDistance <= 2) lyricsPositionState.value else 0L
+                                                            if (lineDistance <= 2) lyricsPositionState.value else 0L
                                                         },
                                                         adjustedEndTimeMs = adjustedEndTimeMs,
                                                         isAutoScrollEnabled = isAutoScrollEnabled,
-                                                        isLrcSynced = isLrcSynced,
+                                                        isLrcSynced = true,
                                                         onSeek = seekLine,
                                                         onLongClick =
                                                             if (onShareSelection != null &&

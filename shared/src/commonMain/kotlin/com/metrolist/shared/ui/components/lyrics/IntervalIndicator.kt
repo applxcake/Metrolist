@@ -93,7 +93,6 @@ internal fun IntervalIndicator(
         }
     }
 
-    val targetHeightDp = IntervalIndicatorHeight
     LaunchedEffect(delayedClose) {
         if (!delayedClose && !visible) open = false
     }
@@ -124,7 +123,7 @@ internal fun IntervalIndicator(
                     }
                     lastLayoutH[0] = layoutH
                     layout(placeable.width, layoutH) { placeable.place(0, 0) }
-                }.height(targetHeightDp)
+                }.height(IntervalIndicatorHeight)
                 .padding(bottom = 16.dp)
                 .graphicsLayer {
                     this.alpha = animAlpha.value

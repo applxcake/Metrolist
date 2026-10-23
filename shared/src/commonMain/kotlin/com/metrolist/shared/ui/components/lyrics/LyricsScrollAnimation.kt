@@ -224,7 +224,6 @@ internal class LyricsScrollShifter {
     private var stagger: LyricsScrollStagger? = null
     private var txStartMs = 0f
     private var txEndMs = 0f
-    private var txDeltaPx = 0f
     private var lastDurationMs = DEFAULT_FLIP_DURATION_MS
     private var lastZeta = SPRING_ZETA_DEFAULT
 
@@ -243,17 +242,13 @@ internal class LyricsScrollShifter {
 
     fun translationFor(flip: LyricsItemFlip): Float = flip.translation()
 
-    fun arm(
-        stagger: LyricsScrollStagger,
-        deltaPx: Float = 0f,
-    ) {
+    fun arm(stagger: LyricsScrollStagger) {
         lastDurationMs = stagger.durationMs
         lastZeta = stagger.zeta
         val now = nowMs()
         if (now < suppressedUntilMs) return
         this.stagger = stagger
         txStartMs = now
-        txDeltaPx = deltaPx
         txEndMs = now + MAX_STAGGER_STEPS * stagger.delayIncrementMs + lyPlusSpringFor(stagger.durationMs, stagger.zeta).totalMs
     }
 
@@ -301,7 +296,6 @@ internal class LyricsScrollShifter {
     fun suppress(forMs: Long) {
         suppressedUntilMs = nowMs() + forMs + SUPPRESS_TAIL_MS
         stagger = null
-        txDeltaPx = 0f
     }
 
     fun onPlaced(

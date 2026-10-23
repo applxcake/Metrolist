@@ -7,21 +7,13 @@
 
 package com.metrolist.shared.ui.components.lyrics
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -56,10 +48,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -74,7 +64,7 @@ import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
-import com.metrolist.shared.ui.components.lyrics.words.containsJoiningScript
+import com.metrolist.shared.ui.components.lyrics.words.isJoiningScript
 import com.metrolist.shared.ui.components.lyrics.words.isRtlText
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -82,7 +72,7 @@ import kotlin.math.roundToInt
 
 private fun TextStyle.forDisplayedText(text: String): TextStyle =
     copy(
-        letterSpacing = if (containsJoiningScript(text)) 0.sp else letterSpacing,
+        letterSpacing = if (isJoiningScript(text)) 0.sp else letterSpacing,
         textDirection = if (isRtlText(text)) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
     )
 
@@ -210,9 +200,6 @@ fun ActiveLyricsLineContent(
                 syllableRomanizationSetting = syllableRomanizationSetting,
             )
         }
-    val romanized = prep.romanized
-    val romanizeAsMain = prep.romanizeAsMain
-    val mainText = prep.mainText
     val mainWords = prep.mainWords
     val secondaryWords = prep.secondaryWords
     val animationStyle = prep.animationStyle
@@ -292,7 +279,7 @@ fun ActiveLyricsLineContent(
                 isPlaying = isPlaying,
                 animationStyle = animationStyle,
                 romanizedWords = secondaryWords,
-                romanizedText = prep.romanizedForChild,
+                romanizedText = secondaryText,
                 showSyllableRomanization = showSyllableRomanization,
             )
         } else {
@@ -390,9 +377,6 @@ fun ActiveLyricsLineContent(
 
 /** Everything ActiveLyricsLineContent derives from the entry, computed once instead of on every recomposition. */
 private class ActiveLinePrep(
-    val romanized: String?,
-    val romanizeAsMain: Boolean,
-    val mainText: String?,
     val mainWords: List<WordTimestamp>?,
     val secondaryWords: List<WordTimestamp>?,
     val animationStyle: LyricsAnimationStyle,
@@ -406,7 +390,6 @@ private class ActiveLinePrep(
     val displayedSecondary: String?,
     val displayedSecondaryStyle: TextStyle?,
     val translationStyle: TextStyle?,
-    val romanizedForChild: String?,
 ) {
     val secondaryLineCount: Int = (if (displayedSecondary != null) 1 else 0) + (if (translation != null) 1 else 0)
 
@@ -444,9 +427,6 @@ private class ActiveLinePrep(
                     !isRtlText(displayText)
             val displayedSecondary = secondaryText?.takeUnless { showSyllableRomanization }
             return ActiveLinePrep(
-                romanized = romanized,
-                romanizeAsMain = romanizeAsMain,
-                mainText = mainText,
                 mainWords = mainWords,
                 secondaryWords = secondaryWords,
                 animationStyle = animationStyle,
@@ -460,7 +440,6 @@ private class ActiveLinePrep(
                 displayedSecondary = displayedSecondary,
                 displayedSecondaryStyle = displayedSecondary?.let { secondaryStyle.forDisplayedText(it) },
                 translationStyle = translation?.let { secondaryStyle.forDisplayedText(it) },
-                romanizedForChild = if (romanizeAsMain) entry.text else romanized,
             )
         }
     }
@@ -670,7 +649,7 @@ internal fun InlineLyricsLine(
 
     val displayedMainText = mainText.orEmpty()
     val isRtlContent = remember(displayedMainText) { isRtlText(displayedMainText) }
-    val hasJoiningScript = remember(displayedMainText) { containsJoiningScript(displayedMainText) }
+    val hasJoiningScript = remember(displayedMainText) { isJoiningScript(displayedMainText) }
 
     val bodyFontFamily = MaterialTheme.typography.bodyLarge.fontFamily
     val mainStyle =
@@ -873,7 +852,7 @@ internal fun InlineLyricsLine(
                                         clip = false
                                     },
                         ) {
-                            if (isWordAnimEnabled && distance <= 2 && bgWords.isNotEmpty()) {
+                            if (isWordAnimEnabled && distance <= 2) {
                                 WordLevelLyrics(
                                     mainText = bgText,
                                     words = bgWords,
@@ -890,7 +869,7 @@ internal fun InlineLyricsLine(
                                     isPlaying = isPlaying,
                                     animationStyle = animStyle,
                                 )
-                            } else if (bgText.isNotBlank()) {
+                            } else {
                                 Text(
                                     text = bgText,
                                     style = bgDisplayStyle.copy(color = textColor),
