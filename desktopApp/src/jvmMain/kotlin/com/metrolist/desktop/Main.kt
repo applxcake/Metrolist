@@ -154,6 +154,7 @@ import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.flushDesktopSettings
@@ -256,7 +257,15 @@ private fun WindowScope.AppContent(
                 UiState.seedColor
             },
     ) {
-        checkDarkMode(!MaterialTheme.colorScheme.background.isLight())
+        val colorScheme = MaterialTheme.colorScheme
+        val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
+        checkDarkMode(
+            if (isExpandedPlayerVisible && !UiState.showSettings && !UiState.isRefreshingApp) {
+                Settings.shared.playerBackgroundStyle != PlayerBackgroundStyle.SOLID || !colorScheme.surfaceContainer.isLight()
+            } else {
+                !colorScheme.background.isLight()
+            },
+        )
         var onboardingComplete by remember { mutableStateOf(Settings.shared.desktopOnboardingComplete) }
         if (!onboardingComplete) {
             DesktopOnboarding { sendCrashReports, openLogin ->
@@ -273,11 +282,9 @@ private fun WindowScope.AppContent(
             }
             return@MetrolistTheme
         }
-        val colorScheme = MaterialTheme.colorScheme
         val rootFocusRequester = remember { FocusRequester() }
         var isRootFocused by remember { mutableStateOf(false) }
         var isPlayerBackgroundFocused by remember { mutableStateOf(false) }
-        val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
         setSingletonImageLoaderFactory { context ->
             DesktopImageLoader.create(context)
         }

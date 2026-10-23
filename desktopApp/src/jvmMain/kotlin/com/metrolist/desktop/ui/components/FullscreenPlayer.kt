@@ -127,15 +127,20 @@ fun FullscreenPlayerView(
     val isSolid = playerBackgroundStyle == PlayerBackgroundStyle.SOLID
     val baseBackgroundColor = if (isSolid) colorScheme.surfaceContainer else Color.Black
     val iconTint = if (isSolid) colorScheme.onSurface.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.8f)
+    val captionInsets =
+        when {
+            PlayerState.isFullscreen || UiState.isNativeFullscreen -> WindowInsets(0)
+            OsUtil.isWindows -> LocalCaptionBarInsets.current.only(WindowInsetsSides.Top)
+            !Settings.shared.enableSystemWindowFrame -> WindowInsets(top = 32.dp)
+            else -> WindowInsets(0)
+        }
 
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
                 .background(baseBackgroundColor)
-                .windowInsetsPadding(
-                    if (PlayerState.isFullscreen) WindowInsets(0) else LocalCaptionBarInsets.current.only(WindowInsetsSides.Top),
-                ).focusRequester(fullscreenFocusRequester)
+                .focusRequester(fullscreenFocusRequester)
                 .onFocusChanged { onBackgroundFocusChanged(it.isFocused) }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -143,7 +148,45 @@ fun FullscreenPlayerView(
                     onClick = {},
                 ),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Paint one continuous background behind the caption area and the inset player content.
+        when (playerBackgroundStyle) {
+            PlayerBackgroundStyle.GRADIENT,
+            PlayerBackgroundStyle.ANIMATED_GRADIENT,
+            -> {
+                PlayerGradientBackground(
+                    getGradientColors(seedColor),
+                    animate =
+                        playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT &&
+                            PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
+                )
+            }
+
+            PlayerBackgroundStyle.BLURRED_ARTWORK -> {
+                Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(80.dp)) {
+                    AsyncImage(
+                        url = PlayerState.currentArtworkUrl ?: "",
+                        modifier = Modifier.fillMaxSize(),
+                        extractColor = true,
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+            }
+
+            PlayerBackgroundStyle.LIQUID -> {
+                LiquidBackground(
+                    artworkUrl = PlayerState.currentArtworkUrl,
+                    animate = PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
+                )
+            }
+
+            PlayerBackgroundStyle.SOLID -> {
+                Unit
+            }
+        }
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(captionInsets),
+        ) {
             val availableWidth = maxWidth
             val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
             val preferredWidth =
@@ -245,85 +288,12 @@ fun FullscreenPlayerView(
                     }
                 }
 
-                when (playerBackgroundStyle) {
-                    PlayerBackgroundStyle.GRADIENT -> {
-                        PlayerGradientBackground(getGradientColors(seedColor), animate = false) {
-                            content()
-                            if (!OsUtil.isWindows) {
-                                if (PlayerState.isFullscreen) {
-                                    closeButton()
-                                } else {
-                                    backButton()
-                                }
-                            }
-                        }
-                    }
-
-                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
-                        PlayerGradientBackground(
-                            getGradientColors(seedColor),
-                            animate =
-                                PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
-                        ) {
-                            content()
-                            if (!OsUtil.isWindows) {
-                                if (PlayerState.isFullscreen) {
-                                    closeButton()
-                                } else {
-                                    backButton()
-                                }
-                            }
-                        }
-                    }
-
-                    PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-                        Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(80.dp)) {
-                            AsyncImage(
-                                url = PlayerState.currentArtworkUrl ?: "",
-                                modifier = Modifier.fillMaxSize(),
-                                extractColor = true,
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
-                        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-                        content()
-                        if (!OsUtil.isWindows) {
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
-                            }
-                        }
-                    }
-
-                    PlayerBackgroundStyle.LIQUID -> {
-                        LiquidBackground(
-                            artworkUrl = PlayerState.currentArtworkUrl,
-                            animate =
-                                PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
-                        )
-                        content()
-                        if (!OsUtil.isWindows) {
-                            if (PlayerState.isFullscreen) {
-                                closeButton()
-                            } else {
-                                backButton()
-                            }
-                        }
-                    }
-
-                    PlayerBackgroundStyle.SOLID -> {
-                        Box(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer)) {
-                            content()
-                            if (!OsUtil.isWindows) {
-                                if (PlayerState.isFullscreen) {
-                                    closeButton()
-                                } else {
-                                    backButton()
-                                }
-                            }
-                        }
+                content()
+                if (!OsUtil.isWindows) {
+                    if (PlayerState.isFullscreen) {
+                        closeButton()
+                    } else {
+                        backButton()
                     }
                 }
             }
