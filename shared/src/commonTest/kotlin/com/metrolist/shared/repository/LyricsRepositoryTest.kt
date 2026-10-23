@@ -1,6 +1,5 @@
 package com.metrolist.shared.repository
 
-import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -25,12 +24,15 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -600,7 +602,7 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun configuredSearchReturnsUsableAlternateWhenLyprioStalls() =
+    fun automaticSearchStartsFallbackAfterLyprioGracePeriod() =
         runTest {
             val lyrics = MlxBuilder().meta("Alternate").line(1_000, "Alternate").build()
             val lyprioCancelled = CompletableDeferred<Unit>()
@@ -645,13 +647,57 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals("Alternate", result?.provider)
-                assertEquals(LyprioLyricsProvider.SEARCH_TIMEOUT_MS, testScheduler.currentTime)
+                assertEquals(3_000L, testScheduler.currentTime)
                 assertTrue(lyprioCancelled.isCompleted)
             }
         }
 
     @Test
-    fun configuredSearchAllowsSlowLyprioFallbackWhenAlternateMisses() =
+    fun cancellingAutomaticSearchCancelsLyprioAndItsFallback() =
+        runTest {
+            val cancelled = mutableSetOf<LyricsProvider>()
+            val fallbackStarted = CompletableDeferred<Unit>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        if (provider == LyricsProvider.LYRICSPLUS) fallbackStarted.complete(Unit)
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            cancelled += provider
+                        }
+                    }
+                }
+            HttpClient(MockEngine { error("Translation client must not be called") }).use { client ->
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                val job =
+                    launch {
+                        repository.getLyrics(
+                            "video",
+                            "Title",
+                            "Artist",
+                            null,
+                            preferredProviders = listOf(LyricsProvider.LYPRIO, LyricsProvider.LYRICSPLUS),
+                        )
+                    }
+                fallbackStarted.await()
+                job.cancel()
+                job.join()
+                assertTrue(job.isCancelled)
+                assertEquals(setOf(LyricsProvider.LYPRIO, LyricsProvider.LYRICSPLUS), cancelled)
+                assertEquals(3_000L, testScheduler.currentTime)
+            }
+        }
+
+    @Test
+    fun automaticSearchKeepsSlowLyprioRunningWhenAlternateMisses() =
         runTest {
             val lyrics = MlxBuilder().meta("Lyprio").line(1_000, "Fallback").build()
             val fetcher =
@@ -666,12 +712,12 @@ class LyricsRepositoryTest {
                     ): LyricsWithProvider? =
                         when (provider) {
                             LyricsProvider.LYPRIO -> {
-                                delay(20_000.milliseconds) // Automatic lookup returns a clean miss.
-                                delay(15_000.milliseconds) // The all-sources fallback returns valid lyrics.
+                                delay(35_000.milliseconds)
                                 LyricsWithProvider(lyrics, "Lyprio")
                             }
 
                             LyricsProvider.LYRICSPLUS -> {
+                                assertEquals(3_000L, testScheduler.currentTime)
                                 null
                             }
 
@@ -689,11 +735,43 @@ class LyricsRepositoryTest {
                         title = "Title",
                         artist = "Artist",
                         duration = 180_000,
-                        preferredProviders = listOf(LyricsProvider.LYRICSPLUS, LyricsProvider.LYPRIO),
+                        preferredProviders = listOf(LyricsProvider.LYPRIO, LyricsProvider.LYRICSPLUS),
                     )
 
                 assertEquals("Lyprio", result?.provider)
                 assertEquals(35_000L, testScheduler.currentTime)
+            }
+        }
+
+    @Test
+    fun explicitSourceSearchRunsOnDefaultAndKeepsItsLongerBudget() =
+        runBlocking {
+            val lyrics = "[00:01.00]Explicit search lyrics"
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider {
+                        assertEquals(Dispatchers.Default, currentCoroutineContext()[ContinuationInterceptor])
+                        delay(3_100.milliseconds)
+                        return LyricsWithProvider(lyrics, "Lyprio")
+                    }
+                }
+            HttpClient(MockEngine { error("Translation client must not be called") }).use { client ->
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getProviderResults(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = null,
+                        preferredProviders = listOf(LyricsProvider.LYPRIO),
+                    )
+                assertEquals(lyrics, result.single().lyrics)
             }
         }
 

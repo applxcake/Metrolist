@@ -462,13 +462,14 @@ class LyricsPersistenceTest {
         }
 
     @Test
-    fun missingLyricsAreCachedUntilExplicitRefresh() =
+    fun missingLyricsExpireAndExplicitRefreshBypassesTheCache() =
         runBlocking {
             val path = Files.createTempFile("metrolist-lyrics-missing", ".db")
             Files.deleteIfExists(path)
             val database = getDesktopDatabaseBuilder(path.toFile()).build()
             val client = HttpClient(MockEngine { error("Translation client must not be called") })
             var calls = 0
+            var nowMs = 0L
             val fetcher =
                 object : LyricsFetcher {
                     override suspend fun getLyrics(
@@ -484,7 +485,7 @@ class LyricsPersistenceTest {
                     }
                 }
             try {
-                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao(), nowMs = { nowMs })
                 repeat(2) {
                     repository.getLyrics(
                         videoId = "video",
@@ -495,6 +496,12 @@ class LyricsPersistenceTest {
                     )
                 }
                 assertEquals(1, calls)
+                nowMs = 5 * 60_000L - 1
+                assertNull(repository.getLyrics("video", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.YOUTUBE)))
+                assertEquals(1, calls)
+                nowMs++
+                assertNull(repository.getLyrics("video", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.YOUTUBE)))
+                assertEquals(2, calls)
                 assertEquals(
                     LyricsEntity.LYRICS_NOT_FOUND,
                     database
@@ -512,7 +519,74 @@ class LyricsPersistenceTest {
                     preferredProviders = listOf(LyricsProvider.YOUTUBE),
                     skipCache = true,
                 )
-                assertEquals(2, calls)
+                assertEquals(3, calls)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun missingLyricsAreRetriedWhenProvidersOrLookupMetadataChange() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-missing-config", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            val calls = mutableListOf<LyricsProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        return null
+                    }
+                }
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                val providers = listOf(LyricsProvider.LYPRIO, LyricsProvider.YOUTUBE)
+                assertNull(repository.getLyrics("video", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.YOUTUBE)))
+                assertEquals(listOf(LyricsProvider.YOUTUBE), calls)
+
+                data class LookupMetadata(
+                    val title: String,
+                    val artist: String,
+                    val duration: Long?,
+                    val album: String?,
+                )
+                val metadata =
+                    listOf(
+                        LookupMetadata("Song", "Artist", null, null),
+                        LookupMetadata("Corrected title", "Artist", null, null),
+                        LookupMetadata("Corrected title", "Corrected artist", null, null),
+                        LookupMetadata("Corrected title", "Corrected artist", 180_000L, null),
+                        LookupMetadata("Corrected title", "Corrected artist", 180_000L, "Album"),
+                    )
+                for ((index, values) in metadata.withIndex()) {
+                    repeat(2) {
+                        assertNull(
+                            repository.getLyrics(
+                                "video",
+                                values.title,
+                                values.artist,
+                                values.duration,
+                                values.album,
+                                preferredProviders = providers,
+                            ),
+                        )
+                    }
+                    assertEquals(listOf(LyricsProvider.YOUTUBE) + List(index + 1) { providers }.flatten(), calls)
+                }
+                val restarted = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                assertNull(restarted.getLyrics("video", "Corrected title", "Corrected artist", 180_000L, "Album", providers))
+                assertEquals(listOf(LyricsProvider.YOUTUBE) + List(metadata.size + 1) { providers }.flatten(), calls)
             } finally {
                 client.close()
                 database.close()
