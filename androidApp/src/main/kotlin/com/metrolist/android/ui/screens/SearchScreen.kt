@@ -391,13 +391,8 @@ fun SearchScreen(
 
     LaunchedEffect(isQuerySubmitted) {
         if (isQuerySubmitted) {
-            if (isTv) {
-                focusRequester.requestFocus()
-                keyboardController?.hide()
-            } else {
-                keyboardController?.hide()
-                focusManager.clearFocus(force = true)
-            }
+            keyboardController?.hide()
+            focusManager.clearFocus(force = true)
         } else {
             predictiveBackProgress = 0f
             predictiveBackInProgress = false
@@ -638,7 +633,7 @@ fun SearchScreen(
             }
 
             AnimatedVisibility(
-                visible = showFloatingAction && !isImeVisible,
+                visible = (LocalIsTv.current || showFloatingAction) && !isImeVisible,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =

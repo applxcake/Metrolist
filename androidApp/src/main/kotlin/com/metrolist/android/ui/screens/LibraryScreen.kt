@@ -30,7 +30,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,12 +61,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -120,6 +131,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.RefreshIndicator
@@ -743,7 +755,7 @@ fun LibraryScreen(
         }
 
         AnimatedVisibility(
-            visible = showFloatingActions,
+            visible = (LocalIsTv.current || showFloatingActions),
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 },
             modifier =
@@ -756,6 +768,7 @@ fun LibraryScreen(
                     onClick = { showNewPlaylistMenu = true },
                     icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
                     text = { Text(stringResource(Res.string.new_playlist)) },
+                    modifier = Modifier.tvFocusHighlight(CircleShape),
                 )
                 DropdownMenu(
                     expanded = rootActive && showNewPlaylistMenu,
@@ -852,12 +865,65 @@ private fun PlaylistNameDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val isTv = LocalIsTv.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value, onValueChange, label = { Text(stringResource(Res.string.playlist_name)) }, singleLine = true) },
-        confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        text = {
+            val focusManager = LocalFocusManager.current
+            val keyboardController = LocalSoftwareKeyboardController.current
+            var tvKeyboardRequested by remember { mutableStateOf(false) }
+            OutlinedTextField(
+                value,
+                onValueChange,
+                label = { Text(stringResource(Res.string.playlist_name)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(showKeyboardOnFocus = !isTv || tvKeyboardRequested),
+                modifier =
+                    Modifier.onFocusChanged { if (!it.isFocused) tvKeyboardRequested = false }.onPreviewKeyEvent { event ->
+                        if (!isTv) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionCenter, Key.Enter -> {
+                                if (event.type == KeyEventType.KeyUp) {
+                                    tvKeyboardRequested = true
+                                    keyboardController?.show()
+                                }
+                                true
+                            }
+
+                            Key.DirectionDown, Key.DirectionRight, Key.DirectionUp, Key.DirectionLeft -> {
+                                if (event.type == KeyEventType.KeyDown) {
+                                    keyboardController?.hide()
+                                    focusManager.moveFocus(
+                                        if (event.key == Key.DirectionDown ||
+                                            event.key == Key.DirectionRight
+                                        ) {
+                                            FocusDirection.Next
+                                        } else {
+                                            FocusDirection.Previous
+                                        },
+                                    )
+                                }
+                                true
+                            }
+
+                            else -> {
+                                false
+                            }
+                        }
+                    },
+            )
+        },
+        confirmButton = {
+            TextButton(
+                enabled = value.isNotBlank(),
+                onClick = onConfirm,
+                modifier = Modifier.tvFocusHighlight(CircleShape),
+            ) { Text(confirmLabel) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) { Text(stringResource(Res.string.cancel)) }
+        },
     )
 }
 

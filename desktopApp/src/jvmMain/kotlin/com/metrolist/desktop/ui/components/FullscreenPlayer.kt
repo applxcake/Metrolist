@@ -176,9 +176,9 @@ fun FullscreenPlayerView(
                 val targetArtworkSize =
                     remember(maxW, maxH, isWide, UiState.showLyricsDrawer) {
                         if (UiState.showLyricsDrawer && isWide) {
-                            (minOf(maxW / 2, maxH) * 0.48f).coerceIn(300.dp, 480.dp)
+                            (minOf(maxW / 2, maxH) * 0.48f).coerceAtMost(480.dp)
                         } else {
-                            (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 560.dp)
+                            (minOf(maxW, maxH) * 0.45f).coerceAtMost(560.dp)
                         }
                     }
                 val animatedArtworkSize by animateDpAsState(

@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatPlaybackPitch
@@ -50,14 +49,6 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 ),
             )
         }
-    val musicVideoQualityChoices =
-        listOf(
-            SettingsChoice(MusicVideoQuality.AUTO.name, stringResource(Res.string.audio_quality_auto)),
-            SettingsChoice(MusicVideoQuality.P2160.name, "4K (2160p)"),
-            SettingsChoice(MusicVideoQuality.P1080.name, "1080p"),
-            SettingsChoice(MusicVideoQuality.P720.name, "720p"),
-            SettingsChoice(MusicVideoQuality.P480.name, "480p"),
-        )
     page(
         id = SettingsPageId.PLAYER,
         title = stringResource(Res.string.player_settings_title),
@@ -216,32 +207,6 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 }
             }
         }
-        if (host.platform != SettingsPlatform.IOS) {
-            group("video", stringResource(Res.string.video)) {
-                switch(
-                    id = "musicVideoPlaybackEnabled",
-                    title = stringResource(Res.string.play_music_videos),
-                    description = stringResource(Res.string.play_music_videos_description),
-                    checked = settings.musicVideoPlaybackEnabled,
-                ) { enabled ->
-                    settings.musicVideoPlaybackEnabled = enabled
-                    host.onSettingChanged(SettingsChangeEffect.VIDEO_PLAYBACK, enabled)
-                }
-                choice(
-                    id = "musicVideoQuality",
-                    title = stringResource(Res.string.music_video_quality),
-                    description = stringResource(Res.string.music_video_quality_desc),
-                    valueLabel = musicVideoQualityChoices.firstOrNull { it.id == settings.musicVideoQuality.name }?.label,
-                    choices = musicVideoQualityChoices,
-                    selectedChoiceId = settings.musicVideoQuality.name,
-                    enabled = settings.musicVideoPlaybackEnabled,
-                ) { choiceId ->
-                    runCatching { MusicVideoQuality.valueOf(choiceId) }.getOrNull()?.let {
-                        settings.musicVideoQuality = it
-                    }
-                }
-            }
-        }
         group("crossfade", stringResource(Res.string.crossfade)) {
             switch(
                 id = "crossfadeEnabled",
@@ -287,7 +252,6 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 switch(
                     id = "promptContinuePlayback",
                     title = stringResource(Res.string.prompt_continue_playback),
-                    description = stringResource(Res.string.prompt_continue_playback_desc),
                     checked = settings.promptContinuePlayback,
                 ) { settings.promptContinuePlayback = it }
             }

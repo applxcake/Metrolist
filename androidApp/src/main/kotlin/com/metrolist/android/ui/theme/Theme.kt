@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -57,23 +58,19 @@ fun MetrolistTheme(
     // Determine if system dynamic colors should be used (Android S+ and dynamicColor enabled)
     val useSystemDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+    val contrast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) rememberSystemContrast(context) else 0f
+
     // Select the appropriate color scheme generation method
     val baseColorScheme =
         if (useSystemDynamicColor) {
             val configuration = LocalConfiguration.current
-            val contrast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) rememberSystemContrast(context) else 0f
             remember(context, configuration, darkTheme, contrast) { systemDynamicColorScheme(context, darkTheme) }
         } else {
             val generateScheme = {
-                dynamicColorScheme(
-                    seedColor = themeColor,
-                    isDark = darkTheme,
-                    specVersion = ColorSpec.SpecVersion.SPEC_2025,
-                    style = paletteStyle,
-                )
+                artworkColorScheme(themeColor, darkTheme, paletteStyle, contrast)
             }
             // Keep the current palette during artwork changes, but never mix light and dark roles.
-            key(darkTheme) {
+            key(darkTheme, contrast) {
                 val initial = remember { (themeColor to paletteStyle) to generateScheme() }
                 val scheme by produceState(
                     initialValue = initial.second,
@@ -140,3 +137,17 @@ private fun ThemePaletteStyle.toMaterialKolorStyle(): PaletteStyle =
     }
 
 fun Bitmap.extractThemeColor(): Color = ThemeColorExtractor().extractSeedColor(this)
+
+internal fun artworkColorScheme(
+    seedColor: Color,
+    darkTheme: Boolean,
+    paletteStyle: PaletteStyle,
+    contrast: Float,
+): ColorScheme =
+    dynamicColorScheme(
+        seedColor = seedColor,
+        isDark = darkTheme,
+        style = paletteStyle,
+        contrastLevel = contrast.toDouble(),
+        specVersion = ColorSpec.SpecVersion.SPEC_2025,
+    )

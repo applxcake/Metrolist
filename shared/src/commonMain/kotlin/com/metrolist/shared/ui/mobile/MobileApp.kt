@@ -165,6 +165,8 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
@@ -390,6 +392,27 @@ fun MobileApp(
 
     var menuItem by remember { mutableStateOf<Pair<YTItem, (() -> Unit)?>?>(null) }
     val playlistWorkflow = rememberMobilePlaylistWorkflow(database, scope)
+    val playlistEditor =
+        remember(database, scope) {
+            MobilePlaylistEditor(
+                scope = scope,
+                rename = { id, name ->
+                    renameStoredPlaylist(database, GlobalYouTubeRepository.instance, id, name).onSuccess {
+                        routeStack.indices.forEach { index ->
+                            val route = routeStack[index]
+                            if (route is MobileRoute.SongCollection && route.localPlaylistId == id) {
+                                routeStack[index] = route.copy(title = name)
+                            }
+                        }
+                    }
+                },
+                delete = { id ->
+                    deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, id).onSuccess {
+                        routeStack.removeAll { it is MobileRoute.SongCollection && it.localPlaylistId == id }
+                    }
+                },
+            )
+        }
     val playlistCompletion = playlistWorkflow.completion
     LaunchedEffect(playlistCompletion) {
         playlistCompletion?.let { completion ->
@@ -1562,6 +1585,8 @@ fun MobileApp(
                 MobileItemMenu(
                     item = item,
                     removeFromPlaylist = removeFromPlaylist,
+                    onRenamePlaylist = { playlistEditor.show(it, deleting = false) },
+                    onDeletePlaylist = { playlistEditor.show(it, deleting = true) },
                     database = database,
                     playbackController = playbackController,
                     listenTogetherManager = listenTogetherManager,
@@ -1582,6 +1607,8 @@ fun MobileApp(
                     scope = scope,
                 )
             }
+
+            MobilePlaylistEditDialog(playlistEditor)
 
             videoLookup.failedVideoId?.let { videoId ->
                 AlertDialog(

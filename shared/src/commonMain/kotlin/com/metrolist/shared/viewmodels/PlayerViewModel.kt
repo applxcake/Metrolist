@@ -166,7 +166,6 @@ class PlayerViewModel(
 
     private val gradientColorsCache = linkedMapOf<String, PlayerArtworkColors>()
     private var lastProcessedSongId: String? = null
-    private var originalThumbnailUrl: String? = null
     private var lyricsFetchJob: Job? = null
     private var lyricsProviderResultsJob: Job? = null
     private val animatedCoverFetch = CanvasFetchRequest(viewModelScope)
@@ -198,7 +197,6 @@ class PlayerViewModel(
             if (isNewSong) {
                 canvasPlaybackRecovery.reset()
                 lastProcessedSongId = song?.id
-                originalThumbnailUrl = song?.thumbnail
                 lyricsFetchJob?.cancel()
                 lyricsProviderResultsJob?.cancel()
                 animatedCoverFetch.invalidate()
@@ -240,7 +238,7 @@ class PlayerViewModel(
                                 id = it.id,
                                 title = it.title,
                                 artists = it.artists,
-                                thumbnail = originalThumbnailUrl,
+                                thumbnail = it.thumbnail,
                                 duration = it.duration.toDurationMillis(),
                                 albumId = it.album?.id ?: previousAlbumId.takeUnless { isNewSong },
                                 album = it.album?.name ?: previousAlbum.takeUnless { isNewSong },

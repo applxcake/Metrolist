@@ -1681,17 +1681,17 @@ fun PlayerScreen(
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier =
                                                     Modifier
-                                                        .basicMarquee(
-                                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
-                                                            initialDelayMillis = 3000,
-                                                            velocity = 30.dp,
-                                                        ).clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
+                                                        .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
                                                             currentSong
                                                                 ?.artists
                                                                 ?.firstOrNull()
                                                                 ?.id
                                                                 ?.let { onNavigateToArtist(it) }
-                                                        }.then(
+                                                        }.basicMarquee(
+                                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                                            initialDelayMillis = 3000,
+                                                            velocity = 30.dp,
+                                                        ).then(
                                                             if (usesFullscreenThumbnail) {
                                                                 Modifier.onGloballyPositioned { coordinates ->
                                                                     artistBottomPx =

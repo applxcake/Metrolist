@@ -1,6 +1,6 @@
 # Android system colors
 
-`androidApp/.../ui/theme/SystemDynamicColorScheme.kt` supplies the app-wide Material You scheme. Custom seed and song-artwork themes use a separate path; pure-black surfaces are applied after scheme generation.
+`androidApp/.../ui/theme/SystemDynamicColorScheme.kt` supplies the app-wide Material You scheme. Custom seed and song-artwork themes use a separate path, with the same system accessibility contrast on Android 14+. A lifecycle-scoped contrast listener regenerates their roles when contrast changes, even when the seed is unchanged. Android 12–13 use standard contrast. Pure-black surfaces are applied after scheme generation.
 
 On Android 12–13, use Compose's dynamic color scheme. On Android 14+, read the platform's resolved color roles to retain its selected scheme and contrast, except on Samsung.
 

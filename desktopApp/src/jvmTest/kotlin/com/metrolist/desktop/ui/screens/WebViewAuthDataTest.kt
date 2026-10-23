@@ -30,6 +30,16 @@ class WebViewAuthDataTest {
         }
 
     @Test
+    fun personalAccountIdentitySurvivesWebLoginExtraction() =
+        runTest {
+            val result =
+                readWebViewAuthData(WebViewTestCookieManager()) {
+                    config(cookie = "SAPISID=session", dataSyncId = "||account")
+                }
+            assertEquals(AuthData("SAPISID=session", "visitor", "account", "2"), result)
+        }
+
+    @Test
     fun decodesJsonQuotedNativeResultsWithoutLosingEscapes() =
         runTest {
             val snapshot = config(cookie = "__Secure-3PAPISID=session", visitorData = "visitor\"\\value")
@@ -142,11 +152,12 @@ class WebViewAuthDataTest {
     private fun config(
         cookie: String = "",
         visitorData: String = "visitor",
+        dataSyncId: String = "channel||account",
     ): String =
         buildJsonObject {
             put("cookie", cookie)
             put("visitorData", visitorData)
-            put("dataSyncId", "channel||account")
+            put("dataSyncId", dataSyncId)
             put("authUser", "2")
         }.toString()
 

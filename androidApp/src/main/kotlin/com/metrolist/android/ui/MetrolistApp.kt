@@ -82,12 +82,19 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -98,6 +105,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -679,6 +687,7 @@ fun MetrolistApp(
 
         val topAppBarScrollBehavior = appBarScrollBehavior()
         val selectedRailFocusRequester = remember { FocusRequester() }
+        val contentFocusRequester = remember { FocusRequester() }
 
         LaunchedEffect(usesDirectionalNavigation, useNavigationRail) {
             if (usesDirectionalNavigation && useNavigationRail) {
@@ -767,8 +776,10 @@ fun MetrolistApp(
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
 
+        var tvAppHasFocus by remember { mutableStateOf(false) }
         NavigationContentProvider(
             miniPlayerContentInset,
+            LocalTvAppHasFocus provides { tvAppHasFocus },
             LocalOverscrollFactory provides overscrollFactory,
             LocalNavigator provides navigator,
             LocalPlaybackController provides playbackController,
@@ -785,13 +796,17 @@ fun MetrolistApp(
             LocalPlaylistAdder provides addToPlaylist,
         ) {
             Column(
-                Modifier.fillMaxSize().contextMenuAnchor(menuAnchor).drawBehind {
-                    // The navigation/player roots paint the content; only side system-bar gutters remain here.
-                    val left = horizontalSystemBars.getLeft(this, layoutDirection).toFloat()
-                    val right = horizontalSystemBars.getRight(this, layoutDirection).toFloat()
-                    if (left > 0f) drawRect(appBackground, size = Size(left, size.height))
-                    if (right > 0f) drawRect(appBackground, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
-                },
+                Modifier
+                    .fillMaxSize()
+                    .then(if (isAndroidTv) Modifier.onFocusChanged { tvAppHasFocus = it.hasFocus }.focusGroup() else Modifier)
+                    .contextMenuAnchor(menuAnchor)
+                    .drawBehind {
+                        // The navigation/player roots paint the content; only side system-bar gutters remain here.
+                        val left = horizontalSystemBars.getLeft(this, layoutDirection).toFloat()
+                        val right = horizontalSystemBars.getRight(this, layoutDirection).toFloat()
+                        if (left > 0f) drawRect(appBackground, size = Size(left, size.height))
+                        if (right > 0f) drawRect(appBackground, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
+                    },
             ) {
                 ListenTogetherPlaybackRequestHandler(playerConnection)
                 BoxWithConstraints(
@@ -1093,10 +1108,14 @@ fun MetrolistApp(
                                     } else {
                                         FocusRequester.Default
                                     },
+                                contentFocusRequester = contentFocusRequester,
                                 onScrollToTop = ::requestScrollToTop,
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
+                                        .focusProperties {
+                                            onEnter = { if (isPlayerExpandedOrExpanding) cancelFocusChange() }
+                                        }.focusGroup()
                                         .graphicsLayer {
                                             // While the player sheet moves, this static tree is cached as one texture instead of
                                             // re-issuing every draw call per frame.
@@ -1115,7 +1134,7 @@ fun MetrolistApp(
                                                 }
                                         }.then(
                                             if (isPlayerExpandedOrExpanding) {
-                                                Modifier.semantics { hideFromAccessibility() }
+                                                Modifier.clearAndSetSemantics { }
                                             } else {
                                                 Modifier
                                             },
@@ -1298,12 +1317,19 @@ fun MetrolistApp(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxSize()
-                                                            .focusProperties {
-                                                                canFocus = !isPlayerExpanded
-                                                            }.focusGroup()
+                                                            .then(
+                                                                if (!isAndroidTv) {
+                                                                    Modifier
+                                                                        .focusProperties { canFocus = !isPlayerExpanded }
+                                                                        .focusGroup()
+                                                                } else {
+                                                                    // A focusable group captures D-pad focus on an invisible full-page target.
+                                                                    Modifier
+                                                                },
+                                                            ).focusRequester(contentFocusRequester)
                                                             .focusRestorer()
                                                             .then(
-                                                                if (useNavigationRail) {
+                                                                if (useNavigationRail && shouldShowNavigationBar) {
                                                                     Modifier.focusProperties {
                                                                         onExit = {
                                                                             if (requestedFocusDirection == FocusDirection.Left) {
@@ -1314,7 +1340,7 @@ fun MetrolistApp(
                                                                 } else {
                                                                     Modifier
                                                                 },
-                                                            ),
+                                                            ).focusGroup(),
                                                 ) {
                                                     val navEntryProvider =
                                                         remember(
@@ -1451,11 +1477,19 @@ fun MetrolistApp(
                                         bottomSheetState = playerBottomSheetState,
                                         cardFocusRequester = miniPlayerFocusRequester,
                                         modifier =
-                                            Modifier.layout { measurable, constraints ->
-                                                val start = miniPlayerRailPadding().roundToPx()
-                                                val child = measurable.measure(constraints.offset(horizontal = -start))
-                                                layout(child.width + start, child.height) { child.placeRelative(start, 0) }
-                                            },
+                                            Modifier
+                                                .onPreviewKeyEvent { event ->
+                                                    if (isAndroidTv && event.key == Key.DirectionUp) {
+                                                        event.type == KeyEventType.KeyUp ||
+                                                            contentFocusRequester.requestFocus(FocusDirection.Up)
+                                                    } else {
+                                                        false
+                                                    }
+                                                }.layout { measurable, constraints ->
+                                                    val start = miniPlayerRailPadding().roundToPx()
+                                                    val child = measurable.measure(constraints.offset(horizontal = -start))
+                                                    layout(child.width + start, child.height) { child.placeRelative(start, 0) }
+                                                },
                                     )
                                 }
                             },
@@ -1899,7 +1933,7 @@ fun getEntryProvider(
     libraryViewModel: LibraryViewModel,
     onSearchResultsVisible: (Boolean) -> Unit = {},
 ): (NavKey) -> NavEntry<NavKey> =
-    entryProvider {
+    entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
                 floatingActionsBottomInset = floatingActionsBottomInset,
@@ -2230,6 +2264,15 @@ fun getEntryProvider(
                 onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
                 onNavigateToCache = { navigator.navigate(Screen.AutoPlaylist("cached")) },
             )
+        }
+    }.let { provider ->
+        { route ->
+            val entry = provider(route)
+            NavEntry(navEntry = entry) {
+                TvNavigationFocus(requestInitialFocus = !route.isVisibleNavigationScreen()) {
+                    entry.Content()
+                }
+            }
         }
     }
 

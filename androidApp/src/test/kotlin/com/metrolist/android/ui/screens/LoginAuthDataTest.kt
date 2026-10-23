@@ -35,6 +35,20 @@ class LoginAuthDataTest {
         }
 
     @Test
+    fun personalAccountIdentitySurvivesWebLoginExtraction() =
+        runTest {
+            assertEquals(
+                AuthData("cookie", "visitor", "account", "0"),
+                awaitLoginAuthData(
+                    "cookie",
+                    CompletableDeferred("visitor"),
+                    CompletableDeferred("||account"),
+                    CompletableDeferred("0"),
+                ),
+            )
+        }
+
+    @Test
     @OptIn(ExperimentalCoroutinesApi::class)
     fun configPreservesAccountAndParentCancellation() =
         runTest {

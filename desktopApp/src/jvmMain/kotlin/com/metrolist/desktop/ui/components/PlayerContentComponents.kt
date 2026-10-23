@@ -8,16 +8,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -87,8 +91,16 @@ fun PlayerContentColumn(
     modifier: Modifier = Modifier,
     toggleWindowFullscreen: () -> Unit,
 ) {
+    val density = LocalDensity.current
+    var viewportHeight by remember { mutableStateOf(0.dp) }
+    // verticalScroll measures unbounded, so stretch to the viewport to keep Arrangement.Center working.
     Column(
-        modifier = modifier,
+        modifier =
+            modifier
+                .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = viewportHeight)
+                .padding(vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -97,7 +109,6 @@ fun PlayerContentColumn(
             isPlaying = isPlaying,
             artworkSize = artworkSize,
             toggleWindowFullscreen = toggleWindowFullscreen,
-            isExpanded = PlayerState.isExpanded,
         )
     }
 }
@@ -108,7 +119,6 @@ fun PlayerCoreContent(
     isPlaying: Boolean,
     artworkSize: Dp,
     toggleWindowFullscreen: () -> Unit,
-    isExpanded: Boolean = false,
 ) {
     val playerMenu = rememberCursorContextMenuState()
     val castState by PlayerState.castManager.state.collectAsState()
@@ -120,7 +130,6 @@ fun PlayerCoreContent(
     Box(
         modifier =
             Modifier
-                .then(if (isExpanded) Modifier.fillMaxHeight().padding(vertical = 48.dp) else Modifier)
                 .widthIn(max = 700.dp)
                 .padding(horizontal = 24.dp)
                 .cursorContextMenu(playerMenu),

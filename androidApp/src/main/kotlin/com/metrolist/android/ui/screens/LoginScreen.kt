@@ -84,6 +84,7 @@ import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.Logger
@@ -130,7 +131,7 @@ internal suspend fun awaitLoginAuthData(
             dataSyncId
                 .await()
                 .configValue()
-                ?.substringBefore("||")
+                ?.let(::sanitizeDataSyncId)
                 .orEmpty(),
             authUser.await().configValue().orEmpty(),
         )

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
@@ -35,7 +36,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -44,6 +48,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.ui.LocalIsTv
 
 /** Metrolist's slider visuals with native seeking on every platform and in style previews. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -62,6 +67,9 @@ fun PlaybackProgressSlider(
     valueProvider: () -> Float = { value },
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val isTv = LocalIsTv.current
+    val focusColor = MaterialTheme.colorScheme.primary
 
     val latestValueProvider by rememberUpdatedState(valueProvider)
     val sliderState =
@@ -86,6 +94,26 @@ fun PlaybackProgressSlider(
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
             interactionSource = interactionSource,
+            thumb = {
+                SliderDefaults.Thumb(
+                    interactionSource = interactionSource,
+                    colors = colors,
+                    enabled = enabled,
+                    modifier =
+                        Modifier.drawWithContent {
+                            drawContent()
+                            if (isTv && focused) {
+                                drawRoundRect(
+                                    color = focusColor,
+                                    topLeft = Offset(-6.dp.toPx(), -4.dp.toPx()),
+                                    size = Size(size.width + 12.dp.toPx(), size.height + 8.dp.toPx()),
+                                    cornerRadius = CornerRadius(8.dp.toPx()),
+                                    style = Stroke(3.dp.toPx()),
+                                )
+                            }
+                        },
+                )
+            },
         )
         return
     }
@@ -94,7 +122,6 @@ fun PlaybackProgressSlider(
         Settings.shared.sliderTrackThicknessDp
             .coerceIn(2f, 10f)
             .dp
-    val focused by interactionSource.collectIsFocusedAsState()
     val dragging by interactionSource.collectIsDraggedAsState()
     val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
     val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
@@ -103,7 +130,23 @@ fun PlaybackProgressSlider(
 
     Slider(
         state = sliderState,
-        modifier = modifier.fillMaxWidth().height(48.dp).then(if (focused) Modifier.border(1.dp, activeColor) else Modifier),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .then(if (focused && !isTv) Modifier.border(1.dp, activeColor) else Modifier)
+                .drawWithContent {
+                    drawContent()
+                    if (isTv && focused) {
+                        val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - sliderState.value else sliderState.value
+                        drawCircle(
+                            color = focusColor,
+                            radius = 12.dp.toPx(),
+                            center = Offset(size.width * fraction, center.y),
+                            style = Stroke(3.dp.toPx()),
+                        )
+                    }
+                },
         enabled = enabled,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,

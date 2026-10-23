@@ -34,10 +34,14 @@ internal class DesktopQueueRadio(
     private var continuation: String? = null
 
     fun reset() {
-        prefetchJob?.cancel()
-        prefetchJob = null
+        cancelPrefetch()
         recentIds = emptySet()
         continuation = null
+    }
+
+    fun cancelPrefetch() {
+        prefetchJob?.cancel()
+        prefetchJob = null
     }
 
     fun syncQueue() {

@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
@@ -69,10 +70,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -276,6 +286,9 @@ fun QueueScreen(
     val lazyListState = session?.listState ?: rememberLazyListState()
     val hapticManager = rememberHapticManager()
     val hasSelection = state.selectedEntryKeys.isNotEmpty()
+    val isTv = LocalIsTv.current
+    val queueFocusRequester = remember { FocusRequester() }
+    val toolbarFocusRequester = remember { FocusRequester() }
     val canControlPlayback = state.canControlPlayback && !isListenTogetherGuest
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val allTracks = state.tracks + state.suggestedTracks
@@ -397,7 +410,18 @@ fun QueueScreen(
 
                     LazyColumn(
                         state = lazyListState,
-                        modifier = listModifier.focusGroup().focusRestorer(),
+                        modifier =
+                            listModifier
+                                .focusRequester(queueFocusRequester)
+                                .focusRestorer()
+                                .onPreviewKeyEvent { event ->
+                                    if (isTv && !hasSelection && canControlPlayback && event.key == Key.DirectionRight) {
+                                        if (event.type == KeyEventType.KeyDown) toolbarFocusRequester.requestFocus()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }.focusGroup(),
                         verticalArrangement = Arrangement.spacedBy(1.dp),
                         contentPadding =
                             PaddingValues(
@@ -558,7 +582,17 @@ fun QueueScreen(
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = navigationBarBottomPadding + 6.dp),
+                        .padding(bottom = navigationBarBottomPadding + 6.dp)
+                        .focusRequester(toolbarFocusRequester)
+                        .focusProperties {
+                            onExit = {
+                                if (isTv &&
+                                    (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Left)
+                                ) {
+                                    queueFocusRequester.requestFocus()
+                                }
+                            }
+                        }.focusGroup(),
             )
         }
 
@@ -671,7 +705,7 @@ private fun QueueBottomToolbar(
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         onEvent(QueueEvent.ToggleSleepTimer)
                     },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.Bedtime,
@@ -684,7 +718,7 @@ private fun QueueBottomToolbar(
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         onEvent(QueueEvent.ToggleShuffle)
                     },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Rounded.Shuffle,
@@ -697,7 +731,7 @@ private fun QueueBottomToolbar(
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         onEvent(QueueEvent.CycleRepeat)
                     },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
                 ) {
                     Icon(
                         imageVector = if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
@@ -717,7 +751,7 @@ private fun QueueBottomToolbar(
 
         Surface(
             onClick = { onEvent(QueueEvent.Dismiss) },
-            modifier = Modifier.size(56.dp),
+            modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp), scale = 1f),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.tertiaryFixedDim,
             contentColor = MaterialTheme.colorScheme.onTertiaryFixedVariant,
@@ -982,8 +1016,12 @@ private fun TrackItem(
             }
         }
 
+    val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val secondaryContentColor = if (isSelected) contentColor else MaterialTheme.colorScheme.secondary
+
     Surface(
         color = backgroundColor,
+        contentColor = contentColor,
         shape = shape,
         modifier =
             modifier
@@ -1091,7 +1129,7 @@ private fun TrackItem(
                         ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = contentColor,
                 )
                 Row(
                     modifier = Modifier.height(18.dp),
@@ -1118,7 +1156,7 @@ private fun TrackItem(
                                 lineHeight = 18.sp,
                                 letterSpacing = 0.1.sp,
                             ),
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = secondaryContentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1127,7 +1165,7 @@ private fun TrackItem(
                     Text(
                         text = track.sourceTitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (isSelected) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

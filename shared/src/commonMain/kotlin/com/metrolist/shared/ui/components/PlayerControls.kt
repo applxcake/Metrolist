@@ -61,6 +61,7 @@ import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -194,7 +195,8 @@ fun PlayerPrimaryControls(
             modifier =
                 Modifier
                     .height(effectiveSideButtonHeight)
-                    .weight(backButtonWeight),
+                    .weight(backButtonWeight)
+                    .tvFocusHighlight(sideShape, scale = 1f),
         ) {
             Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(iconSize))
         }
@@ -217,6 +219,7 @@ fun PlayerPrimaryControls(
                     .height(buttonHeight)
                     .widthIn(min = minPlayWidth)
                     .weight(playPauseWeight)
+                    .tvFocusHighlight(playShape, scale = 1f)
                     .then(
                         if (playPauseFocusRequester != null) {
                             Modifier.focusRequester(playPauseFocusRequester)
@@ -289,7 +292,8 @@ fun PlayerPrimaryControls(
             modifier =
                 Modifier
                     .height(effectiveSideButtonHeight)
-                    .weight(nextButtonWeight),
+                    .weight(nextButtonWeight)
+                    .tvFocusHighlight(sideShape, scale = 1f),
         ) {
             Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(iconSize))
         }
@@ -372,6 +376,7 @@ fun PlayerLikeShareButtons(
                         modifier =
                             Modifier
                                 .size(width = buttonWidth, height = groupHeight)
+                                .tvFocusHighlight(ButtonGroupDefaults.connectedLeadingButtonShape, scale = 1f)
                                 .clearAndSetSemantics {
                                     contentDescription = if (isCopied) linkCopiedDesc else shareDesc
                                     role = Role.Button
@@ -419,6 +424,7 @@ fun PlayerLikeShareButtons(
                         modifier =
                             Modifier
                                 .size(width = buttonWidth, height = groupHeight)
+                                .tvFocusHighlight(ButtonGroupDefaults.connectedTrailingButtonShape, scale = 1f)
                                 .semantics { contentDescription = likeDesc },
                     ) {
                         Icon(

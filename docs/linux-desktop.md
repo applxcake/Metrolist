@@ -17,7 +17,7 @@ rustup toolchain install 1.97.1 --profile minimal --no-self-update
 
 The AppImage uses the host's GTK3/WebKitGTK 4.1 and GStreamer runtime, as on Linux x64. Other distributions need the equivalent development packages when building and runtime packages when running.
 
-Embedded sign-in probes WebKitGTK and JavaScriptCore by loading them before creating a WebView. A missing transitive system library is treated as an unavailable runtime, even if the WebKitGTK files exist, and displays the existing installation guidance instead of failing during WebView initialization.
+Embedded sign-in probes WebKitGTK and JavaScriptCore by loading them before creating a WebView. A missing transitive system library is treated as an unavailable runtime, even if the WebKitGTK files exist, and displays the existing installation guidance instead of failing during WebView initialization. Successful probe handles remain strongly referenced for the process lifetime: unloading WebKitGTK or JavaScriptCore after their native constructors run can leave background threads executing unmapped code.
 
 ## WebKitGTK buffer transport
 

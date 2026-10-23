@@ -610,6 +610,7 @@ object PlayerState {
     ): Long {
         pendingResumePosition = resumePosition
         val generation = ++playbackTransitionGeneration
+        radio.cancelPrefetch()
         isPlaybackLoading = true
         restoringPersistedPlayback = false
         automaticCacheAllowedForCurrentTrack = allowAutomaticCache

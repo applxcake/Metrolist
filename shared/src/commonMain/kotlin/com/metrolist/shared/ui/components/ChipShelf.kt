@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.carouselScroll
 
 /** M3 XSmall chips with 8.dp breathing room above and below the visible pill. */
@@ -118,7 +119,7 @@ private fun ShelfChip(
             ),
         contentPadding = ButtonDefaults.ExtraSmallContentPadding,
         modifier =
-            Modifier.height(containerHeight).clearAndSetSemantics {
+            Modifier.height(containerHeight).tvFocusHighlight(ToggleButtonDefaults.shape).clearAndSetSemantics {
                 contentDescription = text
                 role = Role.Button
                 this.selected = selected

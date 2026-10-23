@@ -10,15 +10,32 @@ import kotlin.test.assertTrue
 
 class CrossfadeTest {
     @Test
+    fun completedCrossfadeCannotCoverAnotherTrackAfterPreloadedSkip() {
+        val controller = PlaybackCrossfadeController<String>()
+        controller.start("a", "b")
+        controller.update(0.5f)
+        assertEquals("b", controller.state.value?.nextSongFor("a"))
+        assertNull(controller.state.value?.nextSongFor("c"))
+        controller.complete()
+        assertEquals("b", controller.state.value?.nextSongFor("a"))
+        assertNull(controller.state.value?.nextSongFor("b"))
+        assertNull(controller.state.value?.nextSongFor("c"))
+        assertNull(controller.state.value?.nextSongFor(null))
+        controller.start("c", "d")
+        assertEquals("d", controller.state.value?.nextSongFor("c"))
+        assertNull(controller.state.value?.nextSongFor("a"))
+    }
+
+    @Test
     fun completionRemainsAvailableUntilTheNextTransitionOrCancellation() {
         val controller = PlaybackCrossfadeController<Int>()
-        controller.start(1)
+        controller.start("outgoing", 1)
         controller.update(0.75f)
         controller.complete()
         controller.update(0.9f)
-        assertEquals(PlaybackCrossfadeState(1, 1f), controller.state.value)
-        controller.start(2)
-        assertEquals(PlaybackCrossfadeState(2, 0f), controller.state.value)
+        assertEquals(PlaybackCrossfadeState(1, 1f, "outgoing"), controller.state.value)
+        controller.start("incoming", 2)
+        assertEquals(PlaybackCrossfadeState(2, 0f, "incoming"), controller.state.value)
         controller.cancel()
         assertNull(controller.state.value)
         controller.complete()
@@ -28,7 +45,7 @@ class CrossfadeTest {
     @Test
     fun progressCannotRewindOrLeaveTheCrossfadeWindow() {
         val controller = PlaybackCrossfadeController<Int>()
-        controller.start(1)
+        controller.start("outgoing", 1)
         controller.update(-1f)
         assertEquals(0f, controller.state.value?.progress)
         controller.update(0.5f)
@@ -63,14 +80,14 @@ class CrossfadeTest {
     @Test
     fun outgoingEndCompletesTheCrossfadeWhenMediaPositionStopsBeforeTheDeclaredDuration() {
         val controller = PlaybackCrossfadeController<Int>()
-        controller.start(1)
+        controller.start("outgoing", 1)
         val stoppedPosition = 179_984L
         val stalled = playbackCrossfadeProgress(175_000L, 180_000L, stoppedPosition)
         controller.update(stalled)
         assertTrue(controller.state.value!!.progress < 1f)
         val completed = playbackCrossfadeProgress(175_000L, 180_000L, stoppedPosition, outgoingHasEnded = true)
         controller.update(completed)
-        assertEquals(PlaybackCrossfadeState(1, 1f), controller.state.value)
+        assertEquals(PlaybackCrossfadeState(1, 1f, "outgoing"), controller.state.value)
         assertEquals(0f to 1f, playbackCrossfadeGains(completed))
     }
 

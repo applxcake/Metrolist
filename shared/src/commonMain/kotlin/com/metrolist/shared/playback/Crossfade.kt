@@ -9,14 +9,20 @@ import kotlin.math.pow
 data class PlaybackCrossfadeState<T>(
     val nextSong: T,
     val progress: Float,
-)
+    val outgoingSongId: String,
+) {
+    fun nextSongFor(currentSongId: String?): T? = nextSong.takeIf { currentSongId == outgoingSongId }
+}
 
 class PlaybackCrossfadeController<T> {
     private val mutableState = MutableStateFlow<PlaybackCrossfadeState<T>?>(null)
     val state = mutableState.asStateFlow()
 
-    fun start(nextSong: T) {
-        mutableState.value = PlaybackCrossfadeState(nextSong, 0f)
+    fun start(
+        outgoingSongId: String,
+        nextSong: T,
+    ) {
+        mutableState.value = PlaybackCrossfadeState(nextSong, 0f, outgoingSongId)
     }
 
     fun update(progress: Float) {

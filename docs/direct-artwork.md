@@ -2,7 +2,7 @@
 
 Android and desktop resolve animated artwork on the device; playback sends no canvas search to Lyprio. Spotify canvas uses the saved Spotify import session through `DirectCanvasProvider`. Apple Music motion covers use `AnimatedArtworkService`, which searches Apple's public catalog and selects a video variant using the animated-cover quality setting. Apple does not require an Apple account. Artwork URLs and video files have separate caches.
 
-Resolving a song/video counterpart preserves the playing item's static thumbnail. Switching playback to the counterpart uses that item's artwork.
+Resolving a song/video counterpart preserves the playing item's static thumbnail. Switching playback to the counterpart uses that item's artwork. Metadata hydration and artwork edits for the playing item also update the displayed cover; an initially missing thumbnail is not retained for the rest of the track.
 
 Android's Canvas player style can also show short clips or the full video of a matching YouTube music video. Its source-order setting controls whether YouTube video, Spotify canvas, or Apple Music is tried first; the default begins with YouTube. Other Android thumbnail styles use Apple Music motion covers, and desktop overlays Spotify or Apple artwork on the player. If a video fails, Android tries the next available source or returns to static artwork.
 

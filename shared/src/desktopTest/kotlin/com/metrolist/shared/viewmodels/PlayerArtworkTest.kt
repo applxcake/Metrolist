@@ -33,6 +33,7 @@ import kotlinx.coroutines.withTimeout
 import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class PlayerArtworkTest {
     @Test
@@ -98,9 +99,19 @@ class PlayerArtworkTest {
                 assertEquals(video.thumbnail, resolved.currentSong?.displayThumbnail)
                 assertEquals(track.album?.id, resolved.currentSong?.albumId)
 
-                controller.state.value = PlaybackUiState(currentSong = track, queue = listOf(track))
+                val unhydratedTrack = track.copy(thumbnail = null)
+                controller.state.value = PlaybackUiState(currentSong = unhydratedTrack, queue = listOf(unhydratedTrack))
                 val switched = withTimeout(5_000L) { vm.uiState.first { it.currentSong?.id == track.id } }
-                assertEquals(track.thumbnail, switched.currentSong?.displayThumbnail)
+                assertNull(switched.currentSong?.displayThumbnail)
+
+                controller.state.value = PlaybackUiState(currentSong = track, queue = listOf(track))
+                val hydrated = withTimeout(5_000L) { vm.uiState.first { it.currentSong?.displayThumbnail == track.thumbnail } }
+                assertEquals(track.id, hydrated.currentSong?.id)
+
+                val editedTrack = track.copy(thumbnail = "https://lh3.googleusercontent.com/edited=s544")
+                controller.state.value = PlaybackUiState(currentSong = editedTrack, queue = listOf(editedTrack))
+                val edited = withTimeout(5_000L) { vm.uiState.first { it.currentSong?.displayThumbnail == editedTrack.thumbnail } }
+                assertEquals(track.id, edited.currentSong?.id)
             } finally {
                 scope.cancel()
                 imageLoader.shutdown()

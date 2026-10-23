@@ -851,21 +851,48 @@ internal class AutomotiveMediaLibrary(
 
     suspend fun resolveSongQueue(mediaItem: MediaItem): AutomotiveSongQueue? {
         invalidateChangedLikeQueues()
-        if (!isNetworkConnected()) {
-            songQueueParents[mediaItem.mediaId]?.let { parent ->
-                val songs = children(parent, 0, Int.MAX_VALUE).mapNotNull { songsByMediaId[it.mediaId] }
-                if (songs.isEmpty()) return null
+        val selection = AutomotiveMediaIds.browseSong(mediaItem.mediaId)
+        val parent = songQueueParents[mediaItem.mediaId] ?: selection?.parentId?.takeUnless { it.startsWith("auto:search:") }
+        if (!isNetworkConnected() ||
+            (songQueuesByMediaId[mediaItem.mediaId] == null && parent?.let(remoteQueueParents::get) == null)
+        ) {
+            parent?.let { parent ->
+                val remotePlaylist = isNetworkConnected() && AutomotiveMediaIds.youtubePlaylistId(parent) != null
+                val pageSize =
+                    if (remotePlaylist) {
+                        ((selection?.index ?: 0).toLong() + 1)
+                            .coerceAtMost(
+                                Int.MAX_VALUE.toLong(),
+                            ).toInt()
+                    } else {
+                        Int.MAX_VALUE
+                    }
                 val selectedId = AutomotiveMediaIds.songId(mediaItem.mediaId)
+
+                suspend fun load(limit: Int): Pair<AutomotiveSongQueue?, List<SongItem>> {
+                    val items = children(parent, 0, limit)
+                    val remoteQueue = remoteQueueParents[parent].takeIf { remotePlaylist }
+                    return remoteQueue to (remoteQueue?.songs ?: items.mapNotNull { songsByMediaId[it.mediaId] })
+                }
+                var (remoteQueue, songs) = load(pageSize)
+                // The selection index counts filtered songs, but the page size limits raw entries.
+                if (remotePlaylist && songs.none { it.id == selectedId }) {
+                    load(Int.MAX_VALUE).let { (queue, loaded) ->
+                        remoteQueue = queue
+                        songs = loaded
+                    }
+                }
+                if (songs.isEmpty()) return null
                 val selectedIndex =
                     AutomotiveMediaIds
                         .browseSong(mediaItem.mediaId)
                         ?.index
                         ?.takeIf { songs.getOrNull(it)?.id == selectedId }
                         ?: songs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
-                return AutomotiveSongQueue(songs, selectedIndex)
+                return AutomotiveSongQueue(songs, selectedIndex, remoteQueue?.playlistPage)
             }
         }
-        songQueueParents[mediaItem.mediaId]?.let { parent ->
+        parent?.let { parent ->
             remoteQueueParents[parent]?.let { queue ->
                 val selection = AutomotiveMediaIds.browseSong(mediaItem.mediaId) ?: return null
                 return queue

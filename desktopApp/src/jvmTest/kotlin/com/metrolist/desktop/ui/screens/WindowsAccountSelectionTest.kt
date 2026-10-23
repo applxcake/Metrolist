@@ -14,13 +14,14 @@ class WindowsAccountSelectionTest {
         val account = account(dataSyncId = "brand-channel||account-id")
         assertEquals(session.copy(dataSyncId = "brand-channel"), session.forAccount(account))
         assertEquals(session.copy(dataSyncId = "page-id"), session.forAccount(account(dataSyncId = null, pageId = "page-id")))
+        assertEquals(session.copy(dataSyncId = "account-id"), session.forAccount(account(dataSyncId = "||account-id", pageId = "")))
     }
 
     @Test
     fun currentAccountIsUnchangedAndMissingIdentityCannotSilentlySelectIt() {
         assertSame(session, session.forAccount(account(isSelected = true)))
         assertNull(session.forAccount(account()))
-        assertNull(session.forAccount(account(dataSyncId = "||account-id", pageId = "")))
+        assertNull(session.forAccount(account(dataSyncId = "||", pageId = "")))
     }
 
     private fun account(

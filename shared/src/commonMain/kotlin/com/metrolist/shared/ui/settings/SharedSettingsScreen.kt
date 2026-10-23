@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -77,6 +78,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -99,6 +103,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -397,6 +402,8 @@ private fun CompactSettingsHome(
     onPageSelected: (SettingsPageId) -> Unit,
     onSearchResultSelected: (SettingsPageId, String?) -> Unit,
 ) {
+    val isTv = LocalIsTv.current
+    val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -412,7 +419,7 @@ private fun CompactSettingsHome(
                 },
                 navigationIcon = {
                     if (host.platform != SettingsPlatform.DESKTOP) {
-                        IconButton(onClick = host.onClose) {
+                        IconButton(onClick = host.onClose, modifier = Modifier.focusProperties { if (isTv) down = contentFocusRequester }) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
@@ -433,19 +440,21 @@ private fun CompactSettingsHome(
             )
         },
     ) { padding ->
-        SettingsHomeList(
-            registry = registry,
-            listState = listState,
-            customPageIcons = host.customPageIcons,
-            showIconContainers = host.showIconContainers,
-            onPageSelected = onPageSelected,
-            onSearchResultSelected = onSearchResultSelected,
-            contentPadding =
-                PaddingValues(
-                    top = padding.calculateTopPadding() + 12.dp,
-                    bottom = 24.dp + host.bottomContentPadding,
-                ),
-        )
+        Box(if (isTv) Modifier.focusRequester(contentFocusRequester).focusGroup() else Modifier) {
+            SettingsHomeList(
+                registry = registry,
+                listState = listState,
+                customPageIcons = host.customPageIcons,
+                showIconContainers = host.showIconContainers,
+                onPageSelected = onPageSelected,
+                onSearchResultSelected = onSearchResultSelected,
+                contentPadding =
+                    PaddingValues(
+                        top = padding.calculateTopPadding() + 12.dp,
+                        bottom = 24.dp + host.bottomContentPadding,
+                    ),
+            )
+        }
     }
 }
 
@@ -459,6 +468,8 @@ private fun CompactSettingsDetail(
     onNavigate: (SettingsPageId) -> Unit,
     onSettingValueChanged: () -> Unit,
 ) {
+    val isTv = LocalIsTv.current
+    val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -467,7 +478,7 @@ private fun CompactSettingsDetail(
             LargeTopAppBar(
                 title = { Text(page.title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.focusProperties { if (isTv) down = contentFocusRequester }) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                     }
                 },
@@ -480,28 +491,30 @@ private fun CompactSettingsDetail(
             )
         },
     ) { padding ->
-        if (page.custom) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(top = padding.calculateTopPadding(), bottom = host.bottomContentPadding),
-            ) {
-                host.pageContent(page.id)
+        Box(if (isTv) Modifier.focusRequester(contentFocusRequester).focusGroup() else Modifier) {
+            if (page.custom) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = padding.calculateTopPadding(), bottom = host.bottomContentPadding),
+                ) {
+                    host.pageContent(page.id)
+                }
+            } else {
+                SettingsPageList(
+                    page = page,
+                    listState = listState,
+                    highlightedItemId = highlightedItemId,
+                    onNavigate = onNavigate,
+                    onSettingValueChanged = onSettingValueChanged,
+                    contentPadding =
+                        PaddingValues(
+                            top = padding.calculateTopPadding() + 12.dp,
+                            bottom = 24.dp + host.bottomContentPadding,
+                        ),
+                )
             }
-        } else {
-            SettingsPageList(
-                page = page,
-                listState = listState,
-                highlightedItemId = highlightedItemId,
-                onNavigate = onNavigate,
-                onSettingValueChanged = onSettingValueChanged,
-                contentPadding =
-                    PaddingValues(
-                        top = padding.calculateTopPadding() + 12.dp,
-                        bottom = 24.dp + host.bottomContentPadding,
-                    ),
-            )
         }
     }
 }

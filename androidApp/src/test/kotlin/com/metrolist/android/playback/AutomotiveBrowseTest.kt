@@ -400,6 +400,52 @@ class AutomotiveBrowseTest {
         }
 
     @Test
+    fun favouritesSelectionRebuildsInvalidatedQueueAfterLikesChange() =
+        runBlocking {
+            val liked = listOf("first", "selected", "last").map { SongItem(it, it, null, emptyList(), null) }
+            Settings.shared.likedSongsJson = Json.encodeToString(liked)
+            SongLikeState.refreshFromSettings()
+            try {
+                val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { true })
+                val selection = library.children(AutomotiveMediaIds.LIKED, 0, 2)[1]
+                val updated = listOf(SongItem("new", "New", null, emptyList(), null)) + liked
+                Settings.shared.likedSongsJson = Json.encodeToString(updated)
+                SongLikeState.refreshFromSettings()
+
+                val resolved = library.resolveSongQueue(selection)!!
+                val queue = MusicQueue().apply { setQueue(resolved.songs, resolved.startIndex) }
+                assertEquals(updated.map { it.id }, resolved.songs.map { it.id })
+                assertEquals("selected", queue.currentItem()?.id)
+                assertEquals("last", queue.next()?.id)
+            } finally {
+                Settings.shared.likedSongsJson = "[]"
+                SongLikeState.refreshFromSettings()
+            }
+        }
+
+    @Test
+    fun restoredBrowseSelectionReconstructsItsPlaylistOnlineAndOffline() =
+        runBlocking {
+            val liked = listOf("first", "selected", "last").map { SongItem(it, it, null, emptyList(), null) }
+            Settings.shared.likedSongsJson = Json.encodeToString(liked)
+            SongLikeState.refreshFromSettings()
+            try {
+                val selection = library().children(AutomotiveMediaIds.LIKED, 0, 2)[1]
+                for (connected in listOf(true, false)) {
+                    val restored = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { connected })
+                    val resolved = restored.resolveSongQueue(selection)!!
+                    val queue = MusicQueue().apply { setQueue(resolved.songs, resolved.startIndex) }
+                    assertEquals(liked.map { it.id }, resolved.songs.map { it.id })
+                    assertEquals("selected", queue.currentItem()?.id)
+                    assertEquals("last", queue.next()?.id)
+                }
+            } finally {
+                Settings.shared.likedSongsJson = "[]"
+                SongLikeState.refreshFromSettings()
+            }
+        }
+
+    @Test
     fun offlineLikedSelectionKeepsSongsBeyondTheBrowsePageAndSkipsOnlyMissingAudio() =
         runBlocking {
             val liked =
@@ -666,6 +712,11 @@ class AutomotiveBrowseTest {
             assertEquals(1, library.resolveSongQueue(first[1])!!.startIndex)
             assertEquals(queue.songs, library.resolveSongQueue(first[1])!!.songs)
             assertFalse(queue.playlistPage!!.hasMore)
+
+            val restored = library().resolveSongQueue(first[1])!!
+            assertEquals(listOf("first", "same"), restored.songs.map { it.id })
+            assertEquals(1, restored.startIndex)
+            assertTrue(restored.playlistPage!!.hasMore)
         }
 
     @Test

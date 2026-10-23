@@ -95,6 +95,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsSeekPositionForOffset
@@ -219,6 +220,7 @@ fun LyricsView(
     val currentSongKey = songId?.toString()
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     var isAutoScrollEnabled by rememberSaveable(currentSongKey) { mutableStateOf(Settings.shared.lyricsAutoScroll) }
+    var pendingSeekLineIndex by remember(currentSongKey, lyrics) { mutableStateOf<Int?>(null) }
     val shouldFollowPlayback = isAutoScrollEnabled && isLrcSynced && !isSelectionMode
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer(cacheSize = LYRICS_TEXT_MEASURER_CACHE_SIZE)
@@ -367,6 +369,15 @@ fun LyricsView(
             }
         }
     val syncSnapshot by syncSnapshotState
+    // A paused player can keep isSeek from an earlier seek, so only a newer snapshot acknowledges this one.
+    val seekRequestSnapshot = remember(pendingSeekLineIndex) { Snapshot.withoutReadObservation { syncSnapshot } }
+    LaunchedEffect(pendingSeekLineIndex, syncSnapshot) {
+        val requestedLine = pendingSeekLineIndex ?: return@LaunchedEffect
+        if (requestedLine in syncSnapshot.activeLineIndices || (syncSnapshot.isSeek && syncSnapshot != seekRequestSnapshot)) {
+            pendingSeekLineIndex = null
+            isAutoScrollEnabled = Settings.shared.lyricsAutoScroll
+        }
+    }
     val activeIndicesList = syncSnapshot.activeLineIndices
     val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
@@ -451,13 +462,16 @@ fun LyricsView(
         }
 
     val manualScrollConnection =
-        remember(currentSongKey, isSelectionMode) {
+        remember(currentSongKey, lyrics, isSelectionMode) {
             object : NestedScrollConnection {
                 override fun onPreScroll(
                     available: Offset,
                     source: NestedScrollSource,
                 ): Offset {
-                    if (source == NestedScrollSource.UserInput && !isSelectionMode) isAutoScrollEnabled = false
+                    if (source == NestedScrollSource.UserInput && !isSelectionMode) {
+                        pendingSeekLineIndex = null
+                        isAutoScrollEnabled = false
+                    }
                     return Offset.Zero
                 }
             }
@@ -486,6 +500,13 @@ fun LyricsView(
         val viewportHeightPx = constraints.maxHeight.toFloat()
         val anchorY = viewportHeightPx * LYRICS_ANCHOR_RATIO
         val density = LocalDensity.current
+        // Animated glyphs extend beyond their measured text width, inside the clipped viewport.
+        val horizontalPadding =
+            if (isWordByWord) {
+                with(density) { (Settings.shared.lyricsTextSize * textSizeMultiplier).sp.toDp() * 0.4f }
+            } else {
+                0.dp
+            }
         val keepAliveZoneDp =
             (
                 LYRICS_KEEP_ALIVE_ZONE_BASE_DP *
@@ -932,7 +953,13 @@ fun LyricsView(
                                                 )
                                             }
                                         },
-                                contentPadding = PaddingValues(top = topPaddingDp, bottom = bottomPaddingDp),
+                                contentPadding =
+                                    PaddingValues(
+                                        start = horizontalPadding,
+                                        end = horizontalPadding,
+                                        top = topPaddingDp,
+                                        bottom = bottomPaddingDp,
+                                    ),
                                 verticalArrangement = Arrangement.spacedBy(0.dp),
                             ) {
                                 itemsIndexed(
@@ -1071,16 +1098,17 @@ fun LyricsView(
                                                             if (isSelectionMode) {
                                                                 if (entry.text.isNotBlank()) onToggleSelection(idx)
                                                             } else if (Settings.shared.lyricsClickToSeek) {
+                                                                // Resume following only after playback acknowledges the seek.
+                                                                if (Settings.shared.lyricsAutoScroll) {
+                                                                    isAutoScrollEnabled = false
+                                                                    pendingSeekLineIndex = idx
+                                                                }
                                                                 onSeek(
                                                                     lyricsSeekPositionForOffset(
                                                                         entry.time,
                                                                         timingOffsetMs,
                                                                     ),
                                                                 )
-                                                                if (Settings.shared.lyricsAutoScroll) {
-                                                                    isAutoScrollEnabled =
-                                                                        true
-                                                                }
                                                             }
                                                         }
                                                     }
@@ -1219,7 +1247,10 @@ fun LyricsView(
                     .padding(bottom = 32.dp),
         ) {
             FilledTonalButton(
-                onClick = { isAutoScrollEnabled = true },
+                onClick = {
+                    pendingSeekLineIndex = null
+                    isAutoScrollEnabled = true
+                },
                 shape = RoundedCornerShape(24.dp),
             ) {
                 Icon(

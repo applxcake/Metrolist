@@ -12,7 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
@@ -22,12 +24,16 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.SleepTimerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
@@ -135,15 +141,35 @@ internal class MobilePlayerPlatform(
         val uiState by viewModel.uiState.collectAsState()
         val song = uiState.currentSong?.toSongItem() ?: return onDismiss()
         val isDownloaded = song.id in downloadedSongIds()
+        val playerSession = LocalPlayerSession.current
+        val isGuest = isListenTogetherGuest()
+        var showSleepTimer by remember { mutableStateOf(false) }
+        if (showSleepTimer && playerSession != null) {
+            val timerState by playerSession.sleepTimerState.collectAsState()
+            SleepTimerDialog(
+                state = timerState,
+                onDismiss = onDismiss,
+                onStart = playerSession::startSleepTimer,
+                onStopAfterCurrentSong = playerSession::stopAfterCurrentSong,
+                onCancelTimer = playerSession::cancelSleepTimer,
+            )
+            return
+        }
         MenuSheet(onDismiss) {
             MediaMenuSheetContent(
                 songMediaMenuModel(
                     song = song,
                     isLiked = uiState.isLiked,
-                    isGuest = isListenTogetherGuest(),
+                    isDisliked = SongLikeState.isDisliked(song.id),
+                    isGuest = isGuest,
                     onSuggestToHost = { listenTogether.suggestTrack(song) },
                     onDismiss = onDismiss,
                     onLike = viewModel::toggleLike,
+                    onDislike = { SongLikeState.toggleDislike(song) },
+                    onBlockArtist =
+                        song.artists.firstOrNull { it.id != null }?.let { artist ->
+                            { BlockedContent.blockArtist(artist) }
+                        },
                     onStartRadio = { viewModel.startRadio(song) },
                     onAddToPlaylist = { onAddToPlaylist(listOf(song)) },
                     downloadState = downloadState(isDownloaded),
@@ -152,7 +178,14 @@ internal class MobilePlayerPlatform(
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onShare = viewModel::shareSong,
                     additionalActions =
-                        listOf(
+                        listOfNotNull(
+                            playerSession?.takeUnless { isGuest }?.let {
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.Bedtime,
+                                    title = stringResource(Res.string.sleep_timer),
+                                    onClick = { showSleepTimer = true },
+                                )
+                            },
                             PlayerMenuAction(
                                 icon = MetrolistIcons.Outlined.Group,
                                 title = stringResource(Res.string.listen_together),

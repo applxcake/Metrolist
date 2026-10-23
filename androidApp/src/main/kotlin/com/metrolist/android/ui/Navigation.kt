@@ -1,7 +1,6 @@
 package com.metrolist.android.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -43,6 +42,7 @@ import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -115,6 +115,7 @@ fun MetrolistNavigationScaffold(
     modifier: Modifier = Modifier,
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
+    contentFocusRequester: FocusRequester = FocusRequester.Default,
     onScrollToTop: (Screen) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -141,6 +142,8 @@ fun MetrolistNavigationScaffold(
     var suppressSearchClick by remember { mutableStateOf(false) }
     val recognizeNearbyMusic = stringResource(Res.string.recognize_nearby_music)
     val usesNavigationRail = !navigationSuiteType.isNavigationBar
+    val isTv = LocalIsTv.current
+    val itemFocusRequesters = remember(screens) { screens.map { FocusRequester() } }
 
     fun searchLongPressModifier(screen: Screen): Modifier =
         if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
@@ -202,12 +205,20 @@ fun MetrolistNavigationScaffold(
         itemModifier = { screen ->
             val index = screens.indexOf(screen)
             searchLongPressModifier(screen)
+                .focusProperties { canFocus = navigationVisible }
                 .tvFocusHighlight(
                     shape = RoundedCornerShape(16.dp),
                     scale = 1.04f,
                     bringIntoView = false,
                 ).then(
-                    if (usesNavigationRail && index == screens.lastIndex) {
+                    if (usesNavigationRail && isTv) {
+                        Modifier.focusRequester(itemFocusRequesters[index]).focusProperties {
+                            up = itemFocusRequesters.getOrNull(index - 1) ?: FocusRequester.Cancel
+                            down = itemFocusRequesters.getOrNull(index + 1) ?: FocusRequester.Cancel
+                            left = FocusRequester.Cancel
+                            right = contentFocusRequester
+                        }
+                    } else if (usesNavigationRail && index == screens.lastIndex) {
                         Modifier.focusProperties { down = bottomExitFocusRequester }
                     } else {
                         Modifier

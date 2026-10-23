@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.navigation
 
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -17,6 +18,9 @@ class AdaptiveInteractionTest {
             val layout = calculateAdaptiveLayout(form, 1200, 900)
             assertEquals(layout, layout.withPointerInput(true))
             assertEquals(layout, layout.withPointerInput(false))
+            if (form == AdaptiveFormFactor.TELEVISION) {
+                assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, layout.navigationSuiteType)
+            }
         }
     }
 

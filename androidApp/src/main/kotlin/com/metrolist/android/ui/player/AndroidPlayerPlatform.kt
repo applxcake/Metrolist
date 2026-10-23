@@ -117,8 +117,7 @@ class AndroidPlayerPlatform(
         val nextArtwork by remember(crossfade, currentSongId) {
             derivedStateOf {
                 crossfade.value
-                    ?.takeUnless { it.progress >= 1f && it.nextSong.id == currentSongId }
-                    ?.nextSong
+                    ?.nextSongFor(currentSongId)
                     ?.thumbnail
             }
         }

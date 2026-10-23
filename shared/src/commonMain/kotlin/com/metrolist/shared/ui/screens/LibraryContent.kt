@@ -121,6 +121,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
+import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.player.staticConnectedLeadingButtonShapes
 import com.metrolist.shared.ui.player.staticConnectedTrailingButtonShapes
 import com.metrolist.shared.viewmodels.LibraryPresentation
@@ -211,7 +212,8 @@ fun LibraryContent(
     val sortType = LibrarySortType.valueOf(sorting.sort.name)
     val sortDirection = sorting.direction
     val gridColumns = Settings.shared.libraryGridColumns
-    val pinchColumns = if (useGridItemSize) Settings.shared.libraryPinchColumns else 0
+    val useDesktopUi = LocalUseDesktopUi.current
+    val pinchColumns = if (useGridItemSize && !useDesktopUi) Settings.shared.libraryPinchColumns else 0
     val sizedGrid = isGridView && useGridItemSize && pinchColumns == 0
     val gridGap = if (isGridView) (14 - (if (pinchColumns > 0) pinchColumns else gridColumns) * 2).dp else 8.dp
     // Sized grids use the same cell size and spacing as the home carousels and the speed dial.
@@ -291,7 +293,7 @@ fun LibraryContent(
                         GridCells.Adaptive((360f / gridColumns).dp)
                     },
                 state = scrollState,
-                modifier = Modifier.fillMaxSize().libraryGridPinch(isGridView, useGridItemSize),
+                modifier = Modifier.fillMaxSize().libraryGridPinch(isGridView && !useDesktopUi, useGridItemSize),
                 contentPadding =
                     PaddingValues(
                         top = topPadding,

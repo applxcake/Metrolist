@@ -76,7 +76,11 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
                     val focusRequester = remember { FocusRequester() }
                     val initiallyFocused = if (selectedOption == null) index == 0 else option == selectedOption
                     if (initiallyFocused) RequestTvFocus(focusRequester)
-                    val itemModifier = Modifier.focusRequester(focusRequester).tvFocusHighlight(shapes.shape)
+                    val itemModifier =
+                        Modifier.focusRequester(focusRequester).tvFocusHighlight(
+                            shape = if (option == selectedOption) shapes.selectedShape else shapes.shape,
+                            scale = 1f,
+                        )
                     if (selectedOption == null) {
                         DropdownMenuItem(
                             onClick = onClick,

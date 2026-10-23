@@ -13,6 +13,7 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -252,7 +253,10 @@ fun BottomSheet(
                                 if (!state.isCollapsed && !state.isDismissed) placeable.placeRelative(0, 0)
                             }
                         }.fillMaxSize()
-                        .focusProperties { canFocus = state.isExpanded }
+                        .focusProperties {
+                            onEnter = { if (!state.isExpanded) cancelFocusChange() }
+                            onExit = { if (state.isExpanded) cancelFocusChange() }
+                        }.focusGroup()
                         .graphicsLayer {
                             // Mid-motion the content is static: cache it as a texture and only fade/translate that.
                             compositingStrategy =

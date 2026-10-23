@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -128,6 +129,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.rememberArtistSubscription
 import com.metrolist.shared.state.toggleArtistSubscription
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.CrossfadeArtwork
@@ -196,8 +198,7 @@ fun MiniPlayer(
     val nextArtworkUrl by remember(crossfadeState, song.id) {
         derivedStateOf {
             crossfadeState.value
-                ?.takeUnless { it.progress >= 1f && it.nextSong.id == song.id }
-                ?.nextSong
+                ?.nextSongFor(song.id)
                 ?.thumbnail
         }
     }
@@ -422,6 +423,7 @@ internal fun MiniPlayerCard(
     showVideo: Boolean,
     focusRequester: FocusRequester?,
 ) {
+    val isTv = LocalIsTv.current
     val artworkUrl = currentSong.thumbnail
     val useBlurMiniPlayer =
         Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
@@ -476,7 +478,8 @@ internal fun MiniPlayerCard(
                     scaleX = animatedScale.value
                     scaleY = animatedScale.value
                 }.clip(RoundedCornerShape(cornerRadius))
-                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .then(if (!isTv && focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .focusProperties { canFocus = !isTv }
                 .testTag("mini_player_card")
                 .semantics { selected = isFocused }
                 .onPreviewKeyEvent { event ->
@@ -569,6 +572,15 @@ internal fun MiniPlayerCard(
             val addToPlaylist = LocalPlaylistAdder.current
 
             MiniPlayerContent(
+                metadataModifier =
+                    if (isTv) {
+                        Modifier
+                            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                            .tvFocusHighlight(scale = 1f)
+                            .clickable(onClick = onDpadExpand)
+                    } else {
+                        Modifier
+                    },
                 currentSong = currentSong,
                 marqueeModifier = marqueeModifier,
                 artworkUrl = artworkUrl,
@@ -646,6 +658,7 @@ internal fun MiniPlayerCard(
 
 @Composable
 private fun MiniPlayerContent(
+    metadataModifier: Modifier,
     currentSong: SongItem,
     marqueeModifier: Modifier,
     artworkUrl: String?,
@@ -674,6 +687,7 @@ private fun MiniPlayerContent(
 ) {
     if (miniPlayerType == MiniPlayerType.MODERN) {
         ModernMiniPlayerContent(
+            metadataModifier = metadataModifier,
             currentSong = currentSong,
             marqueeModifier = marqueeModifier,
             artworkUrl = artworkUrl,
@@ -699,6 +713,7 @@ private fun MiniPlayerContent(
         )
     } else {
         VintageMiniPlayerContent(
+            metadataModifier = metadataModifier,
             currentSong = currentSong,
             marqueeModifier = marqueeModifier,
             artworkUrl = artworkUrl,
@@ -721,6 +736,7 @@ private fun MiniPlayerContent(
 
 @Composable
 private fun ModernMiniPlayerContent(
+    metadataModifier: Modifier,
     currentSong: SongItem,
     marqueeModifier: Modifier,
     artworkUrl: String?,
@@ -775,7 +791,7 @@ private fun ModernMiniPlayerContent(
         Spacer(modifier = Modifier.width(14.dp))
 
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).then(metadataModifier),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
@@ -817,6 +833,7 @@ private fun ModernMiniPlayerContent(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VintageMiniPlayerContent(
+    metadataModifier: Modifier,
     currentSong: SongItem,
     marqueeModifier: Modifier,
     artworkUrl: String?,
@@ -870,7 +887,7 @@ private fun VintageMiniPlayerContent(
         Spacer(modifier = Modifier.width(12.dp))
 
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).then(metadataModifier),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
@@ -895,7 +912,7 @@ private fun VintageMiniPlayerContent(
         IconButton(
             onClick = onTogglePlayPause,
             enabled = !isPlaybackLoading,
-            modifier = Modifier.testTag("mini_player_play"),
+            modifier = Modifier.testTag("mini_player_play").tvFocusHighlight(CircleShape, scale = 1f),
         ) {
             if (isPlaybackLoading) {
                 val loadingText = stringResource(Res.string.loading)
@@ -930,7 +947,7 @@ private fun VintageMiniPlayerContent(
         IconButton(
             onClick = onSkipNext,
             enabled = canSkipNext,
-            modifier = Modifier.testTag("mini_player_skip_next"),
+            modifier = Modifier.testTag("mini_player_skip_next").tvFocusHighlight(CircleShape, scale = 1f),
         ) {
             Icon(
                 imageVector = MetrolistIcons.Rounded.SkipNext,

@@ -34,6 +34,8 @@ Platform ports read the immutable published queue snapshot. Sanitized queue list
 
 Each peer owns a bounded playback outbox. Adjacent redundant clock samples may be replaced; state, seek and command boundaries retain their ordering. The peer worker assigns encrypted sequence numbers and sends all chunks under the existing send mutex. A full outbox or a five-second send deadline disconnects that peer rather than blocking the playback event processor. Broadcast snapshots share their immutable message and cached encoded bytes across peer workers. Queueing reports local acceptance, not remote delivery; existing transfer timeouts and peer-disconnect handling remain necessary.
 
+Android and desktop web login normalize data-sync IDs with the same helper as token login and Device Connect. A personal-account ID such as `||account-id` retains `account-id`; a channel ID such as `channel-id||account-id` retains `channel-id`. Previously discarded IDs require signing in again to capture the missing identity.
+
 Account material is cached against the exact cookie and data-sync ID. Every existing authorization check still reads those settings, so logout, credential rotation and account changes invalidate the cached identity immediately.
 
 ## Verification

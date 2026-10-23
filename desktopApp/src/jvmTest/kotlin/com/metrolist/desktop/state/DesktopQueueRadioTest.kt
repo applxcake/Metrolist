@@ -6,8 +6,11 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -150,6 +153,40 @@ class DesktopQueueRadioTest {
             radio.reset()
             radio.load(4, next, false) { true }
             assertEquals(2, starts)
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun cancelledPrefetchReleasesTheQueueForTheNewPlaybackRequest() =
+        runTest {
+            val seed = song("seed")
+            val next = song("next")
+            val queue = MusicQueue().apply { setQueue(listOf(seed)) }
+            val pending = CompletableDeferred<RadioQueuePage>()
+            var requests = 0
+            val radio =
+                DesktopQueueRadio(
+                    this,
+                    queue,
+                    {},
+                    {
+                        requests++
+                        if (requests == 1) pending.await() else page(listOf(next))
+                    },
+                    { false },
+                    autoLoadMore = { true },
+                )
+            radio.syncQueue()
+            radio.prefetch(seed) { true }
+            runCurrent()
+            assertEquals(1, requests)
+
+            radio.cancelPrefetch()
+            val replacement = async { radio.load(4, seed, true) { true } }
+            runCurrent()
+            assertEquals(2, requests)
+            assertEquals("next", replacement.await()?.id)
+            assertEquals(listOf("seed", "next"), queue.items.value.map { it.id })
         }
 
     @Test

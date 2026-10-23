@@ -397,7 +397,7 @@ fun HomeScreen(
 
         if (!isTv) {
             AnimatedVisibility(
-                visible = showFloatingActions,
+                visible = (LocalIsTv.current || showFloatingActions),
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =

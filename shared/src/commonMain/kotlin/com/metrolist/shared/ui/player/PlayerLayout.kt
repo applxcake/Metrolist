@@ -71,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -127,6 +128,7 @@ import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -147,6 +149,7 @@ import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -200,6 +203,7 @@ internal fun TabletPlayerContent(
     isVideoModeActive: Boolean,
     isVideoModeResolving: Boolean,
 ) {
+    val isTv = LocalIsTv.current
     val hapticManager = rememberHapticManager()
     val platform = LocalPlayerPlatform.current
     val playerConnection = LocalPlayerSession.current
@@ -238,7 +242,8 @@ internal fun TabletPlayerContent(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = verticalPadding, end = horizontalPadding)
-                    .zIndex(1f),
+                    .zIndex(1f)
+                    .focusProperties { if (isTv && playPauseFocusRequester != null) down = playPauseFocusRequester },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -394,13 +399,13 @@ internal fun TabletPlayerContent(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .basicMarquee(
+                                        .clickable(enabled = currentSong?.albumId != null) {
+                                            currentSong?.albumId?.let(onNavigateToAlbum)
+                                        }.basicMarquee(
                                             iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                             initialDelayMillis = 3000,
                                             velocity = 30.dp,
-                                        ).clickable(enabled = currentSong?.albumId != null) {
-                                            currentSong?.albumId?.let(onNavigateToAlbum)
-                                        },
+                                        ),
                             )
 
                             Spacer(modifier = Modifier.height(6.dp))
@@ -420,17 +425,17 @@ internal fun TabletPlayerContent(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
                                         .focusedPlayerBorder(RoundedCornerShape(10.dp))
-                                        .basicMarquee(
-                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
-                                            initialDelayMillis = 3000,
-                                            velocity = 30.dp,
-                                        ).clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
+                                        .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
                                             currentSong
                                                 ?.artists
                                                 ?.firstOrNull()
                                                 ?.id
                                                 ?.let(onNavigateToArtist)
-                                        }.padding(vertical = 4.dp),
+                                        }.basicMarquee(
+                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                            initialDelayMillis = 3000,
+                                            velocity = 30.dp,
+                                        ).padding(vertical = 4.dp),
                             )
 
                             Spacer(modifier = Modifier.height(sectionGap))
@@ -634,7 +639,11 @@ private fun LandscapePlayerModeSwitcher(
             shapes = staticConnectedLeadingButtonShapes(),
             contentPadding = PaddingValues(0.dp),
             colors = colors,
-            modifier = Modifier.size(width = 46.dp, height = buttonHeight),
+            modifier =
+                Modifier.size(width = 46.dp, height = buttonHeight).tvFocusHighlight(
+                    staticConnectedLeadingButtonShapes().shape,
+                    color = if (songSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                ),
         ) {
             if (isResolving && isVideoActive && LocalPlayerContentActive.current) {
                 CircularProgressIndicator(
@@ -657,7 +666,11 @@ private fun LandscapePlayerModeSwitcher(
             shapes = staticConnectedTrailingButtonShapes(),
             contentPadding = PaddingValues(0.dp),
             colors = colors,
-            modifier = Modifier.size(width = 46.dp, height = buttonHeight),
+            modifier =
+                Modifier.size(width = 46.dp, height = buttonHeight).tvFocusHighlight(
+                    staticConnectedTrailingButtonShapes().shape,
+                    color = if (isVideoActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                ),
         ) {
             if (isResolving && !isVideoActive && LocalPlayerContentActive.current) {
                 CircularProgressIndicator(
@@ -692,7 +705,7 @@ private fun LandscapePlayerCollapseButton(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                 contentColor = textColor.copy(alpha = 0.7f),
             ),
-        modifier = modifier.size(buttonSize),
+        modifier = modifier.size(buttonSize).tvFocusHighlight(CircleShape),
     ) {
         Icon(
             imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
@@ -728,7 +741,11 @@ private fun LandscapePlayerCastButton(
                         textColor.copy(alpha = 0.7f)
                     },
             ),
-        modifier = modifier.size(buttonSize),
+        modifier =
+            modifier.size(buttonSize).tvFocusHighlight(
+                CircleShape,
+                color = if (isCasting) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+            ),
     ) {
         Icon(
             imageVector = if (isCasting) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
@@ -791,6 +808,7 @@ internal fun LandscapePlayerContent(
     isVideoModeActive: Boolean = false,
     isVideoModeResolving: Boolean = false,
 ) {
+    val isTv = LocalIsTv.current
     val hapticManager = rememberHapticManager()
     val platform = LocalPlayerPlatform.current
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
@@ -819,7 +837,8 @@ internal fun LandscapePlayerContent(
                     .align(Alignment.TopEnd)
                     .padding(top = verticalPadding, end = LandscapeRightPaneEndGap)
                     .width(rightPaneWidth)
-                    .zIndex(1f),
+                    .zIndex(1f)
+                    .focusProperties { if (isTv && playPauseFocusRequester != null) down = playPauseFocusRequester },
             contentAlignment = Alignment.TopStart,
         ) {
             LandscapePlayerCollapseButton(
@@ -841,7 +860,8 @@ internal fun LandscapePlayerContent(
                         .width(rightPaneWidth)
                         .heightIn(min = topButtonSize)
                         .padding(horizontal = topButtonSize + 12.dp)
-                        .zIndex(1f),
+                        .zIndex(1f)
+                        .focusProperties { if (isTv && playPauseFocusRequester != null) down = playPauseFocusRequester },
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -876,7 +896,8 @@ internal fun LandscapePlayerContent(
                         .align(Alignment.TopEnd)
                         .padding(top = verticalPadding, end = LandscapeRightPaneEndGap)
                         .width(rightPaneWidth)
-                        .zIndex(1f),
+                        .zIndex(1f)
+                        .focusProperties { if (isTv && playPauseFocusRequester != null) down = playPauseFocusRequester },
                 contentAlignment = Alignment.TopCenter,
             ) {
                 if (isClassic) {
@@ -927,7 +948,8 @@ internal fun LandscapePlayerContent(
                     Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = verticalPadding, end = LandscapeRightPaneEndGap)
-                        .zIndex(1f),
+                        .zIndex(1f)
+                        .focusProperties { if (isTv && playPauseFocusRequester != null) down = playPauseFocusRequester },
             )
         }
 
@@ -1064,13 +1086,13 @@ internal fun LandscapePlayerContent(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
-                                        .basicMarquee(
+                                        .clickable(enabled = currentSong?.albumId != null) {
+                                            currentSong?.albumId?.let(onNavigateToAlbum)
+                                        }.basicMarquee(
                                             iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                             initialDelayMillis = 3000,
                                             velocity = 30.dp,
-                                        ).clickable(enabled = currentSong?.albumId != null) {
-                                            currentSong?.albumId?.let(onNavigateToAlbum)
-                                        },
+                                        ),
                             )
                             Text(
                                 text =
@@ -1092,17 +1114,17 @@ internal fun LandscapePlayerContent(
                                     Modifier
                                         .clip(RoundedCornerShape(10.dp))
                                         .focusedPlayerBorder(RoundedCornerShape(10.dp))
-                                        .basicMarquee(
-                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
-                                            initialDelayMillis = 3000,
-                                            velocity = 30.dp,
-                                        ).clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
+                                        .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
                                             currentSong
                                                 ?.artists
                                                 ?.firstOrNull()
                                                 ?.id
                                                 ?.let(onNavigateToArtist)
-                                        }.padding(vertical = 4.dp),
+                                        }.basicMarquee(
+                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                            initialDelayMillis = 3000,
+                                            velocity = 30.dp,
+                                        ).padding(vertical = 4.dp),
                             )
                         }
 

@@ -77,6 +77,8 @@ private suspend fun loadPlaylistMenuSongs(
 internal fun MobileItemMenu(
     item: YTItem,
     removeFromPlaylist: (() -> Unit)?,
+    onRenamePlaylist: (PlaylistItem) -> Unit,
+    onDeletePlaylist: (PlaylistItem) -> Unit,
     database: MusicDatabase,
     playbackController: PlaybackController,
     listenTogetherManager: ListenTogetherManager,
@@ -224,6 +226,8 @@ internal fun MobileItemMenu(
                     MediaMenuSheetContent(
                         playlistMediaMenuModel(
                             playlist = item,
+                            onRename = if (item.isLocal) ({ onRenamePlaylist(item) }) else null,
+                            onDelete = if (item.isLocal) ({ onDeletePlaylist(item) }) else null,
                             onDismiss = { onDismiss() },
                             isPinned = pin.isPinned,
                             downloadState = playlistDownloadState,

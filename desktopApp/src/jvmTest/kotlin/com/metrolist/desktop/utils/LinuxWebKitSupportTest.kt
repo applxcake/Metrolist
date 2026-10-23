@@ -1,5 +1,9 @@
 package com.metrolist.desktop.utils
 
+import com.sun.jna.NativeLibrary
+import com.sun.jna.Platform
+import org.junit.Assume.assumeNoException
+import org.junit.Assume.assumeTrue
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -151,6 +155,32 @@ class LinuxWebKitSupportTest {
             }
         } finally {
             root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun repeatedAvailabilityProbesKeepExistingNativeHandlesUsable() {
+        assumeTrue(Platform.isLinux())
+        val libraries =
+            try {
+                listOf(
+                    NativeLibrary.getInstance(LINUX_WEBKIT_SONAME),
+                    NativeLibrary.getInstance(LINUX_JAVASCRIPTCORE_SONAME),
+                )
+            } catch (error: UnsatisfiedLinkError) {
+                assumeNoException("WebKitGTK runtime is not installed", error)
+                return
+            }
+        repeat(2) {
+            assertTrue(
+                isLinuxWebKitAvailable(
+                    osName = "Linux",
+                    librarySearchPaths = emptyList(),
+                    ldconfigOutput = { "$LINUX_WEBKIT_SONAME\n$LINUX_JAVASCRIPTCORE_SONAME" },
+                ),
+            )
+            assertTrue(libraries[0].getFunction("webkit_get_major_version").invokeInt(emptyArray()) > 0)
+            libraries[1].getFunction("JSContextGroupCreate")
         }
     }
 

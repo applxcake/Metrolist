@@ -219,7 +219,7 @@ internal fun calculateAdaptiveLayout(
     val navigationSuiteType =
         when (formFactor) {
             AdaptiveFormFactor.TELEVISION -> {
-                NavigationSuiteType.WideNavigationRailExpanded
+                NavigationSuiteType.WideNavigationRailCollapsed
             }
 
             AdaptiveFormFactor.AUTOMOTIVE -> {
@@ -304,7 +304,7 @@ fun <T> AdaptiveNavigationScaffold(
                         )
                     }
                 },
-                label = { Text(item.label) },
+                label = { Text(item.label, fontFamily = MaterialTheme.typography.labelLarge.fontFamily) },
                 modifier = itemModifier(item.key),
                 navigationSuiteType = navigationSuiteType,
             )

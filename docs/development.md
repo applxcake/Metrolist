@@ -106,6 +106,8 @@ For desktop memory, `scripts/metromem` launches an AppImage, attaches to a PID, 
 
 Android observes connected mouse/trackpad input devices. An expanded or wider window (840 dp and up) with a precise pointer uses `AdaptiveFormFactor.DESKTOP` and provides `LocalUseDesktopUi`; phones, touch-only tablets, TV and automotive keep their existing conventions. This selects shared cursor menus and anchored account menus without changing the Android playback engine. The Android rail reads the existing sidebar destination configuration and stays visible on detail routes. Route content is centered with `DesktopContentMaxWidth` (1200 dp), and navigation uses fades instead of the mobile scale transition.
 
+Desktop library grids use adaptive columns even when a phone pinch-column preference is saved. Pinch gestures in desktop interaction mode do not change that phone preference.
+
 The app root records menu coordinates in window space. Secondary-button gestures are consumed before primary-click handlers, and speed-dial items use their normal menu action if no separate secondary action is installed. Android supplies the system's horizontal/vertical wheel factors; shared carousels accept horizontal trackpad motion or Shift+wheel, leaving ordinary vertical wheel input to the page. Modal sheets handle wheel input when a child has not consumed it, including over non-scrollable sheet content.
 
 The native desktop player bar and caption chrome still live in `desktopApp`; selecting desktop interaction conventions does not port those components to Android. Android caption customization requires its own caption-inset and system-button handling.

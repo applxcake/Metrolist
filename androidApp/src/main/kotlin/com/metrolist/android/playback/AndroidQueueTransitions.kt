@@ -339,6 +339,7 @@ internal class AndroidQueueTransitions(
         val token = nextTrackPreloadToken ?: return
         val resource = nextTrackPreloadResource ?: return
         val expectedInstanceId = nextTrackPreloadExpectedInstanceId
+        val outgoingSongId = player.currentSong.value?.id ?: return
         val nextSong = nextTrackPreloadSong ?: player.songQueue.value.firstOrNull { it.id == token.queueSongId } ?: return
         if (expectedInstanceId != player.currentPlaybackInstanceId) return
         isCrossfading = true
@@ -357,7 +358,7 @@ internal class AndroidQueueTransitions(
                 val startPositionMs = player.getRealtimePositionMs()
                 val endPositionMs = player.duration.value
                 var progress = 0f
-                crossfadeController.start(nextSong)
+                crossfadeController.start(outgoingSongId, nextSong)
                 while (isActive) {
                     if (AndroidDeviceConnect.manager.remote.isActive || AndroidListenTogetherManager.isGuestPlaybackLocked) {
                         cancelAndroidCrossfade()
@@ -559,7 +560,7 @@ internal class AndroidQueueTransitions(
         nextTrackPreloadSourceSong = null
         nextTrackPreloadExpectedInstanceId = 0L
         nextTrackPreloadAttempt = null
-        if (!swapped) player.cancelNext()
+        if (swapped) crossfadeController.cancel() else player.cancelNext()
         return swapped
     }
 
