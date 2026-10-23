@@ -356,7 +356,6 @@ private fun LocalPlaylistLayout(
             songs = songs,
             emptyContent = { EmptyState(icon, emptyMessage, emptyHint) },
             listState = HomeState.rememberListState("local_$type"),
-            onBackClick = navigator::goBack,
             onCollectionMenu = {
                 collectionMenu.open()
             },

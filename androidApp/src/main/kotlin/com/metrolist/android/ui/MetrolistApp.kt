@@ -124,6 +124,7 @@ import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalPlayerExpanded
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.MainActivity
@@ -857,7 +858,7 @@ fun MetrolistApp(
                         hostView.keepScreenOn = keepScreenOn
                         onDispose { hostView.keepScreenOn = false }
                     }
-                    LaunchedEffect(isPlayerExpanded) {
+                    LaunchedEffect(isPlayerExpanded, isLandscape) {
                         if (isPlayerExpanded) {
                             playerConnection.ensureConnected()
                             focusManager.clearFocus(force = true)
@@ -1073,7 +1074,10 @@ fun MetrolistApp(
                                     }
                                 }
                             }
-                        CompositionLocalProvider(LocalContentObscured provides (isInPipMode || contentObscured)) {
+                        CompositionLocalProvider(
+                            LocalContentObscured provides (isInPipMode || contentObscured),
+                            LocalPlayerExpanded provides isPlayerExpandedOrExpanding,
+                        ) {
                             MetrolistNavigationScaffold(
                                 navigator = navigator,
                                 navigationState = navigationState,
@@ -1294,7 +1298,9 @@ fun MetrolistApp(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxSize()
-                                                            .focusGroup()
+                                                            .focusProperties {
+                                                                canFocus = !isPlayerExpanded
+                                                            }.focusGroup()
                                                             .focusRestorer()
                                                             .then(
                                                                 if (useNavigationRail) {

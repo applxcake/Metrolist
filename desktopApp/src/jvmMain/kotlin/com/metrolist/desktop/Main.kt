@@ -955,7 +955,17 @@ private fun runDesktopApp() {
                     else -> Screen.Home
                 }
             }
-        val topLevelRoutes = remember(startRoute) { setOf(startRoute) }
+        // All nav-rail destinations are top-level; none of them should show the global back arrow.
+        val topLevelRoutes =
+            remember {
+                setOf(
+                    Screen.Home,
+                    Screen.Library,
+                    Screen.History,
+                    Screen.Statistics,
+                    Screen.ListenTogether,
+                )
+            }
         val navigationState = rememberNavigationState(startRoute, topLevelRoutes)
         val navigator = remember(navigationState) { Navigator(navigationState) }
         DisposableEffect(navigator) {

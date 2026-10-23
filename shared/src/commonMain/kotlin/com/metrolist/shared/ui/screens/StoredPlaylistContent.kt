@@ -70,7 +70,7 @@ fun StoredPlaylistContent(
     songs: List<SongItem>,
     emptyContent: @Composable () -> Unit,
     listState: LazyListState,
-    onBackClick: () -> Unit,
+    onBackClick: (() -> Unit)? = null,
     onCollectionMenu: (List<SongItem>) -> Unit,
     onTrackMenu: (SongItem) -> Unit,
     onArtistClick: ((String) -> Unit)? = null,
