@@ -44,3 +44,44 @@ ffmpeg -hide_banner -loglevel error -y \
   -c:v libvpx-vp9 -b:v 0 -crf 45 -g 10 -c:a libopus -b:a 6k -map_metadata -1 \
   androidApp/src/androidTest/assets/canvas-source.webm
 ```
+
+## Prism backup import (`shared/src/desktopTest/resources/backup/prism.sql`)
+
+This is an authored, synthetic SQLite fixture with invented songs and listening events,
+not a user's backup. `PrismBackupImportTest` creates the database from the SQL at test
+runtime and wraps it with synthetic JSON/XML entries in a ZIP. No binary fixture or
+external generator is needed; edit the SQL and inline companion records to regenerate it.
+
+The format was researched from [Yigder/Prism at 498965a9a3031ac3864051a334a0025334ba6a29](https://github.com/Yigder/Prism/tree/498965a9a3031ac3864051a334a0025334ba6a29)
+(GPL-3.0-or-later): `data/Backup.kt`, `data/db/Database.kt`, the exported Room v8 schema,
+`data/PrismLibrary.kt`, `data/OfflineLibrary.kt`, `data/ArtistPrefs.kt`, and
+`data/model/Models.kt` under `app/src/main/java/com/prism/music/`. The importer was
+implemented independently; no Prism implementation code was copied or executed.
+
+Prism ZIP backups contain `databases/prism.db` and optional SQLite sidecars. The
+foreign importer also reads these exact companion paths after detecting Prism's schema:
+
+- `files/library/prism.json`: local playlists with track order, descriptions and
+  timestamps, plus locally saved albums.
+- `files/offline/library.json`: the last synced artist, album and playlist bookmarks.
+- `files/offline/pages/<id>.json`: cached membership of playlists listed in that
+  library snapshot, preserving track order and editability.
+- `shared_prefs/artist_prefs.xml`: starred artists, from the `favorites` JSON string.
+
+Song metadata, credited artists, likes and their dates, and `play_events` timestamps
+and listening durations map into the existing foreign-library merge. Listening totals
+are summed from events, including events excluded only from Prism's taste profile.
+The `lastPlayed` track-start marker does not supply a listening duration and is not
+turned into a fabricated completed play. Raw database imports cannot recover the
+companion collections. Existing Metrolist metadata is retained, and repeat imports
+reuse the existing playlist and history deduplication behavior.
+
+Settings and credentials, local media, downloads, live stations, mixes, podcast-show
+bookmarks, browsing-only caches, lyrics/romanization caches, recognition records,
+artwork files, and Prism-specific recommendation data are not restored. Video, upload,
+explicit and episode flags are retained where the source records provide them. Saved
+remote playlists without a cached page are imported as bookmarks with no local tracks.
+No network requests are made to fill missing data. Archive extraction remains bounded
+by the existing size limits, with up to 4,096 entries to allow Prism's many companion
+files; unusually large backups should be exported without downloads. Malformed
+recognized companion data fails before any library merge, and external XML entities are rejected.

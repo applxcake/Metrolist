@@ -14,7 +14,9 @@ import java.io.OutputStream
 import java.util.zip.ZipInputStream
 
 private val SQLITE_HEADER = "SQLite format 3\u0000".encodeToByteArray()
-private const val MAX_FOREIGN_ARCHIVE_ENTRIES = 256
+
+// Prism can include hundreds of offline pages, artwork files and downloads.
+private const val MAX_FOREIGN_ARCHIVE_ENTRIES = 4096
 
 /**
  * Imports another app's backup (a ZIP holding its database, or the raw database file) into [this] database.
@@ -34,7 +36,7 @@ suspend fun MusicDatabase.importForeignBackup(
                     connection.takeIf { it.detectForeignLibraryFamily() != null }?.readForeignLibrary()
                 }
             } ?: throw UnsupportedForeignLibraryException()
-        return importForeignLibrary(library)
+        return importForeignLibrary(library.withPrismArchive(stagingDirectory))
     } finally {
         stagingDirectory.deleteRecursively()
     }
@@ -61,6 +63,15 @@ internal fun stageForeignDatabases(
         while (true) {
             val entry = zip.nextEntry ?: break
             check(++entries <= MAX_FOREIGN_ARCHIVE_ENTRIES) { "Backup contains too many entries" }
+            val prismFile = prismArchiveFile(directory, entry.name)
+            if (!entry.isDirectory && prismFile != null) {
+                if (prismFile.exists()) throw UnsupportedForeignLibraryException()
+                val parent = checkNotNull(prismFile.parentFile)
+                check(parent.mkdirs() || parent.isDirectory)
+                total += prismFile.outputStream().buffered().use { zip.copyLimited(it, BackupArchiveLimits.SETTINGS_BYTES) }
+                check(total <= BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
+                continue
+            }
             val name = entry.name.substringAfterLast('/').substringAfterLast('\\')
             val isSidecar = name.endsWith("-wal") || name.endsWith("-shm")
             val target = File(directory, name)
