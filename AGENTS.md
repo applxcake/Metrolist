@@ -1,3 +1,11 @@
+## Mandatory instruction loading and compliance
+
+- Before any repository work, read this entire file and every applicable ancestor and nested `AGENTS.md`. Do not rely on excerpts, summaries, prior-session memory or skill selection. Discover nested instructions before modifying files in their scope.
+- Read all documents required by the applicable instructions in full before the affected action. Follow their relevant references; do not treat linked requirements as optional. After context compaction or an instruction change, reread the applicable instructions before resuming work.
+- These rules apply to every task, including planning, implementation, review, commits and publication. Follow every applicable requirement; do not skip checks, silently invent exceptions, weaken rules or change instructions to justify a prohibited action.
+- If instructions conflict with higher-priority instructions, a required document cannot be read, or a required action cannot be completed, stop the affected action and report the exact conflict or blocker. Ask for clarification when needed. Do not claim compliance or successful verification without evidence.
+- Before publishing, verify the complete change against all applicable requirements. Keep required verification failures visible and do not treat unavailable checks as passing.
+
 ## Modules
 
 | Module                | Purpose                                                                             |
@@ -18,16 +26,29 @@ Non-obvious repository behavior, CI checks, release rules and subsystem notes ar
 ## AI constraints
 
 - Do **not** commit, push, merge, or rewrite git history unless a human explicitly asks
+- Never force push to `main`, including with `--force-with-lease`. There are no exceptions. On other shared or PR branches, use additional commits; force pushes require an extreme case, a concrete reason and explicit human authorization.
+- Prefer a PR over a direct push to the target branch, including when write permissions allow direct pushes. Permission to write is not permission to bypass review.
 - Do **not** bump app version
 - Build before requesting review; ask humans when requirements are unclear
 - Match existing code style; comment only non-obvious logic
 - Do **not** use hardcoded English (`"en"`) or country (`"US"`) defaults. Always derive locale from system locale, user settings, or resource directories. Never silently fall back to English.
 
+## Contribution scope and ownership
+
+- Each PR must solve one problem or implement exactly one feature. Include only implementation, tests, resources and documentation necessary for that outcome. Split unrelated fixes, refactors and cleanup into separate contributions.
+- Before starting work, check the canonical issue's assignees, description, comments, timeline and linked PRs. Apply the same checks to issues in external repositories and follow cross-repository references. An issue number alone does not identify an external issue.
+- Leave an issue alone if anyone is assigned, a PR is associated or pointed to, or discussion identifies an existing implementation effort. Do not claim it, remove assignees, pressure contributors or force a takeover. Inactivity, a draft or a closed linked PR does not by itself authorize taking over.
+- Search existing PRs by issue references, symptoms and intended behavior, not just titles. If a PR already solves exactly the same problem or implements the same feature, leave it to the contributor who opened it first. Do not publish a competing implementation or disguise duplication by changing the title or repository.
+- Related work in the same subsystem is not automatically a duplicate. Establish that outcomes differ before proceeding. If overlap or ownership is unclear, leave the overlapping work untouched and report the relevant links. Failed or incomplete lookups do not establish availability.
+- Respect and credit existing implementation, research and diagnosis. Preserve attribution, provenance and license notices. Do not present another person's work as your own, fabricate co-authorship or rewrite their history.
+- Recheck issue availability and equivalent PRs immediately before publication. If conflicting work appears, preserve local changes and stop publication of the duplicate. Do not close or alter someone else's PR. Posting comments, changing assignments or contributing to their branch requires appropriate authorization.
+- Before publication, inspect the complete diff against the intended remote base and confirm the single outcome. Preserve unrelated work separately without discarding another contributor's changes.
+
 ## Pull requests
 
 - When a PR fixes an issue, always reference it in the PR body with `fixes: #<issue>` or `resolves: #<issue>`. When an issue is associated with the PR but is not resolved by it, use `related to: #<issue>`.
 - Only when pushing without a PR, put the issue reference in the commit message instead, using the same keywords. When there is a PR, keep the reference in the PR body.
-- Keep the PR body to a few lines of plain prose, without lists. Describe concretely what the PR does. Omit filler, boilerplate, generic claims, and unnecessary commentary.
+- Keep the PR body to a few lines of plain prose, without lists. Answer only what was solved and why, plus any required issue reference. Omit emphatic claims, filler, boilerplate, generic claims, and unnecessary commentary. If the user explicitly requests an empty body, leave it empty.
 - Keep both PR bodies and commit messages clean, factual, and accurate to the actual changes. Never invent work performed, test results, or issue resolutions.
 
 ## Code quality constraints
