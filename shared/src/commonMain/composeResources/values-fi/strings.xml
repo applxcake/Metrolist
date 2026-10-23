@@ -2140,4 +2140,32 @@
     <string name="ai_test_connection_running">Testataan…</string>
     <string name="ai_test_connection_description">Lähetä esimerkkisanoitukset nykyisillä asetuksillasi</string>
     <string name="ai_test_connection_success">Yhteys toimii.</string>
+    <string name="ai_test_connection_failed">Yhteys epäonnistui. Tarkista avaimesi ja mallisi.</string>
+    <string name="ai_test_missing_credentials">Lisää avain ennen testaamista.</string>
+    <string name="ai_test_detection_result">Tunnistettu: käännös tarvitaan = %1$s</string>
+    <string name="ai_test_translation_result">Esimerkkikäännös: %1$s</string>
+    <string name="openrouter_signed_in_description">Kirjauduttu sisään: API-avaintasi ei käytetä sisäänkirjautuneena.</string>
+    <string name="lyrics_translation_unavailable">Sanoitusten käännökset eivät ole saatavilla</string>
+    <string name="export_as_format">Vie %1$s-muodossa</string>
+    <string name="exporting_collection">Viedään %1$s</string>
+    <string name="recognition_network_error">Tunnistuspalveluun ei päästy. Tarkista verkkoyhteytesi ja yritä uudestaan.</string>
+    <string name="recognition_service_temporarily_unavailable">Musiikintunnistuspalvelu ei hetkellisesti ole saatavilla</string>
+    <string name="seek_seconds_addup">Asteittaiset hypyt</string>
+    <string name="seek_seconds_addup_desc">Kasvata jokaisen hyppäyksen pituutta</string>
+    <string name="pause_music_when_media_is_muted">Keskeytä mykistettäessä media</string>
+    <string name="pause_music_when_media_is_muted_desc">Keskeytä toisto kun media mykistetään ja jatka toistoa lisätessä äänenvoimakkuutta</string>
+    <string name="no_episode_description">Tälle jaksolle ei löydy kuvausta.</string>
+    <plurals name="episode_duration_hours">
+        <item quantity="one">%1$d h</item>
+        <item quantity="other">%1$d h</item>
+    </plurals>
+    <plurals name="episode_duration_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="database_newer_version">Kirjastosi on luotu uudemmassa Metrolist-versiossa. (versio %1$d; sovelluksen tukema versio on %2$d). Asenna uusi sovellus avataksesi kirjaston. Sitä ei muokattu.</string>
+    <string name="device_connect_pair_hint">Lisätäksesi uuden laitteen, avaa \"Integraatiot\" asetuksista.</string>
+    <string name="varispeed">Ota vaihteleva nopeus käyttöön</string>
+    <string name="varispeed_description">Liitä äänenkorkeus toistonopeuteen, lopputuloksena on kasettityyliset nopeutus- ja hidastustehosteet</string>
+    <string name="audio_track_playback_params">Käytä laitteen audioprosessointia</string>
 </resources>
