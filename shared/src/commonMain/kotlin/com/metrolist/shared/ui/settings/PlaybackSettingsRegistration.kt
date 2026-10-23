@@ -276,6 +276,17 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
         }
+        group("automix", stringResource(Res.string.automix)) {
+            switch(
+                id = "automixEnabled",
+                title = stringResource(Res.string.automix),
+                description = stringResource(Res.string.automix_desc),
+                checked = settings.automixEnabled,
+            ) {
+                settings.automixEnabled = it
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
+        }
         group("queue", stringResource(Res.string.queue)) {
             switch(
                 id = "persistentQueue",

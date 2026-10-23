@@ -2,6 +2,8 @@ package com.metrolist.android.playback
 
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import com.metrolist.android.playback.automix.AutomixEqAudioProcessor
+import com.metrolist.android.playback.automix.AutomixTapAudioProcessor
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.MusicQueueState
@@ -75,6 +77,16 @@ interface AndroidPlaybackPlayer {
     fun setTransitionVolume(level: Float)
 
     fun setNextVolume(level: Float)
+
+    fun setNextPlaybackSpeed(speed: Float) {}
+
+    fun activeAutomixTap(): AutomixTapAudioProcessor? = null
+
+    fun nextAutomixTap(): AutomixTapAudioProcessor? = null
+
+    fun activeAutomixEq(): AutomixEqAudioProcessor? = null
+
+    fun nextAutomixEq(): AutomixEqAudioProcessor? = null
 
     fun startNextPlayback(): Boolean
 

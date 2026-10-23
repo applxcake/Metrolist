@@ -40,6 +40,8 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.util.EventLogger
 import com.metrolist.android.BuildConfig
+import com.metrolist.android.playback.automix.AutomixEqAudioProcessor
+import com.metrolist.android.playback.automix.AutomixTapAudioProcessor
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrVideoStream
@@ -291,6 +293,8 @@ class ExoPlaybackPlayer(
             .build()
     private val silenceSupport = mutableMapOf<ExoPlayer, SilenceSkippingSupport>()
     private val normalizationProcessors = WeakHashMap<ExoPlayer, NormalizationAudioProcessor>()
+    private val automixTaps = WeakHashMap<ExoPlayer, AutomixTapAudioProcessor>()
+    private val automixEqs = WeakHashMap<ExoPlayer, AutomixEqAudioProcessor>()
     private var exo = createPlayer()
     private val _playbackState = MutableStateFlow(exo.playbackState)
     private val tempoPitchLock = Any()
@@ -305,7 +309,9 @@ class ExoPlaybackPlayer(
         role: AndroidPlaybackPlayerRole = AndroidPlaybackPlayerRole.PRIMARY,
     ): ExoPlayer {
         val normalization = NormalizationAudioProcessor { it.normalizationGain() }
-        val silence = SilenceSkippingSupport(context, normalization)
+        val automixEq = AutomixEqAudioProcessor()
+        val automixTap = AutomixTapAudioProcessor()
+        val silence = SilenceSkippingSupport(context, normalization, automixEq, automixTap)
         silence.renderersFactory.setEnableAudioOutputPlaybackParameters(Settings.shared.audioTrackPlaybackParams)
         return ExoPlayer
             .Builder(context)
@@ -319,12 +325,16 @@ class ExoPlaybackPlayer(
             .apply {
                 setHandleAudioBecomingNoisy(true)
                 normalizationProcessors[this] = normalization
+                automixTaps[this] = automixTap
+                automixEqs[this] = automixEq
                 silenceSupport[this] = silence
                 silence.attach(this)
             }
     }
 
     private fun releasePlayer(player: ExoPlayer) {
+        automixTaps.remove(player)
+        automixEqs.remove(player)
         silenceSupport.remove(player)?.close()
         player.release()
     }
@@ -1307,6 +1317,19 @@ class ExoPlaybackPlayer(
         applyPlaybackGains()
     }
 
+    override fun setNextPlaybackSpeed(speed: Float) {
+        val normalized = normalizePlaybackTempo(speed) ?: return
+        nextPlayer?.playbackParameters = PlaybackParameters(normalized, _playbackPitch.value)
+    }
+
+    override fun activeAutomixTap(): AutomixTapAudioProcessor? = automixTaps[exo]
+
+    override fun nextAutomixTap(): AutomixTapAudioProcessor? = nextPlayer?.let { automixTaps[it] }
+
+    override fun activeAutomixEq(): AutomixEqAudioProcessor? = automixEqs[exo]
+
+    override fun nextAutomixEq(): AutomixEqAudioProcessor? = nextPlayer?.let { automixEqs[it] }
+
     private fun applyPlaybackGains() {
         normalizationProcessors[exo]?.let {
             it.resource = currentResource
@@ -1496,6 +1519,8 @@ class ExoPlaybackPlayer(
         applyVideoSurface(candidate, activeVideoSurface)
         transitionGain = 1f
         nextTransitionGain = 0f
+        candidate.playbackParameters = currentTempoPitch()
+        automixEqs[candidate]?.setBypass()
         applyPlaybackGains()
         transferPlaybackAudioFocus(
             retirePrimary = {

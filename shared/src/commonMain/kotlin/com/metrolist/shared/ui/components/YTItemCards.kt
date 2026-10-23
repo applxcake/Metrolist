@@ -585,7 +585,14 @@ fun YTGridItem(
                     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                     if (item is SongItem) {
-                        SongSubtitle(SongMetadataState.apply(item), onArtistClick, clickableMetadata, subtitleStyle, Modifier.weight(1f), stacked = true)
+                        SongSubtitle(
+                            SongMetadataState.apply(item),
+                            onArtistClick,
+                            clickableMetadata,
+                            subtitleStyle,
+                            Modifier.weight(1f),
+                            stacked = true,
+                        )
                     } else if (item is AlbumItem) {
                         // Two lines: artists first, then the album type and track count or year.
                         Column(modifier = Modifier.weight(1f)) {

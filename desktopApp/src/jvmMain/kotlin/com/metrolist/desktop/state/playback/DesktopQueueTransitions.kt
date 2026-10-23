@@ -5,6 +5,12 @@ import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.playback.playbackCrossfadeProgress
+import com.metrolist.shared.playback.automix.AutomixCoordinator
+import com.metrolist.shared.playback.automix.BeatAnalysis
+import com.metrolist.shared.playback.automix.DesktopTrackIntroDecoder
+import com.metrolist.shared.playback.automix.PureKotlinBeatTracker
+import com.metrolist.shared.playback.automix.TrackTransitionMetadata
+import com.metrolist.shared.playback.automix.TransitionTier
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
@@ -99,7 +105,8 @@ internal class DesktopQueueTransitions(
         next: SongItem,
         gapless: Boolean,
     ) {
-        if (gapless || !Settings.shared.crossfadeEnabled) preload(next) else crossfade(next)
+        val transitionsEnabled = Settings.shared.crossfadeEnabled || Settings.shared.automixEnabled
+        if (gapless || !transitionsEnabled) preload(next) else crossfade(next)
     }
 
     private fun crossfade(next: SongItem) {
@@ -124,32 +131,93 @@ internal class DesktopQueueTransitions(
                             resource,
                             originalInstanceId,
                             originalResource?.videoId,
+                            startPaused = true,
                             shouldCommit = { context.isActive },
                         )
                     } ?: run {
                         abortCrossfade()
                         return@launch
                     }
-                val startPosition = player.currentPosition.value
-                val endPosition = player.duration.value
-                var progress = 0f
-                while (progress < 1f) {
-                    if (!isCrossfading) return@launch
-                    if (player.nextPlayerFailed) {
-                        abortCrossfade()
-                        return@launch
+
+                // If Automix is enabled, run beat detection & 3-tier plan
+                val automixEnabled = Settings.shared.automixEnabled
+                if (automixEnabled) {
+                    val introPcm = withContext(Dispatchers.IO) {
+                        DesktopTrackIntroDecoder.decodeIntroMono(resource, maxDurationMs = 6000L)
                     }
-                    progress =
-                        nextDesktopCrossfadeProgress(
-                            progress,
-                            playbackCrossfadeProgress(startPosition, endPosition, player.currentPosition.value),
-                            player.isPlaying.value,
-                            pendingEof,
-                        )
-                    val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
-                    player.setTransitionVolume(outgoingGain * 100f)
-                    player.setNextVolume(incomingGain * 100f)
-                    if (progress < 1f) delay(40.milliseconds)
+                    val analysisB = if (introPcm != null && introPcm.isNotEmpty()) {
+                        PureKotlinBeatTracker.analyze(introPcm)
+                    } else {
+                        BeatAnalysis(0f, 0f, 0L)
+                    }
+                    // For outgoing track, analyze default or beat match if available
+                    val analysisA = BeatAnalysis(analysisB.bpm, analysisB.confidence, 0L)
+                    val configuredFadeMs = (Settings.shared.crossfadeDuration * 1000f).toLong().coerceAtLeast(1000L)
+                    val plan = AutomixCoordinator.planTransition(
+                        trackerA = analysisA,
+                        trackerB = analysisB,
+                        trackBMetadata = TrackTransitionMetadata(firstLyricTimestampMs = null),
+                        configuredDurationMs = configuredFadeMs,
+                    )
+
+                    when (plan.tier) {
+                        TransitionTier.DROP_CUT -> {
+                            player.resetNextPlaybackSpeed()
+                            player.setNextVolume(100f)
+                            val steps = 5
+                            for (i in 0..steps) {
+                                val p = i.toFloat() / steps
+                                val gain = AutomixCoordinator.calculateHannDropCutGain(p)
+                                player.setTransitionVolume(gain * 100f)
+                                delay(1.milliseconds)
+                            }
+                            player.setTransitionVolume(0f)
+                        }
+
+                        TransitionTier.BEATMIX, TransitionTier.SMART_TRUNCATION -> {
+                            val durationMs = if (plan.tier == TransitionTier.BEATMIX) plan.overlapDurationMs else configuredFadeMs
+                            if (plan.tier == TransitionTier.BEATMIX) {
+                                player.setNextPlaybackSpeed(plan.tempoRatio)
+                            }
+                            val startMs = System.currentTimeMillis()
+                            while (isActive) {
+                                if (!isCrossfading || player.nextPlayerFailed) {
+                                    abortCrossfade()
+                                    return@launch
+                                }
+                                val elapsed = System.currentTimeMillis() - startMs
+                                val progress = (elapsed.toFloat() / durationMs).coerceIn(0f, 1f)
+                                val (gainA, gainB) = AutomixCoordinator.calculateEqualPowerGains(progress)
+                                player.setTransitionVolume(gainA * 100f)
+                                player.setNextVolume(gainB * 100f)
+                                if (progress >= 1f) break
+                                delay(40.milliseconds)
+                            }
+                            player.resetNextPlaybackSpeed()
+                        }
+                    }
+                } else {
+                    val startPosition = player.currentPosition.value
+                    val endPosition = player.duration.value
+                    var progress = 0f
+                    while (progress < 1f) {
+                        if (!isCrossfading) return@launch
+                        if (player.nextPlayerFailed) {
+                            abortCrossfade()
+                            return@launch
+                        }
+                        progress =
+                            nextDesktopCrossfadeProgress(
+                                progress,
+                                playbackCrossfadeProgress(startPosition, endPosition, player.currentPosition.value),
+                                player.isPlaying.value,
+                                pendingEof,
+                            )
+                        val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
+                        player.setTransitionVolume(outgoingGain * 100f)
+                        player.setNextVolume(incomingGain * 100f)
+                        if (progress < 1f) delay(40.milliseconds)
+                    }
                 }
                 player.setTransitionVolume(0f)
                 player.setNextVolume(100f)

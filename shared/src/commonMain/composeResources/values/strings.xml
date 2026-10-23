@@ -2954,6 +2954,10 @@
     <string name="crossfade_gapless">Disable for gapless albums</string>
     <!-- Translators: Supporting text beneath the crossfade gapless option in the settings. -->
     <string name="crossfade_gapless_desc">Don\u0027t crossfade if the album is gapless</string>
+    <!-- Translators: Option or section label for automix in the settings. -->
+    <string name="automix">Automix</string>
+    <!-- Translators: Supporting text beneath the automix option in the settings. -->
+    <string name="automix_desc">AI-powered seamless beat-matched transitions, bass swap, and drop cuts</string>
 
     <!-- Romanization Settings -->
     <!-- Translators: Option to show translations included with lyrics. -->

@@ -360,6 +360,7 @@ class MusicService :
                 audioCacheManager = audioCacheManager,
                 musicVideoResolver = musicVideoResolver,
                 queue = queueCoordinator,
+                database = database,
                 fetchPlaybackResource = { song, wantVideo -> fetchPlaybackResource(song, wantVideo).resource },
                 onPreloadFailure = { resource, song, wantVideo, error ->
                     streamResolver.reportPlaybackFailure(

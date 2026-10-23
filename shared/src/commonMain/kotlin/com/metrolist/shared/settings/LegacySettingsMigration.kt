@@ -195,6 +195,7 @@ private val booleanKeys =
         "shuffleEnabled",
         "crossfadeEnabled",
         "crossfadeGapless",
+        "automixEnabled",
         "skipSilence",
         "skipSilenceInstant",
         "autoSkipNextOnError",

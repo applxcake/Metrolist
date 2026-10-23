@@ -1573,8 +1573,9 @@ object PlayerState {
                     val gapless =
                         Settings.shared.crossfadeGapless && currentTrack?.album != null &&
                             next.album != null && currentTrack?.album == next.album
+                    val transitionsEnabled = crossfadeEnabled || Settings.shared.automixEnabled
                     val threshold =
-                        if (crossfadeEnabled) {
+                        if (transitionsEnabled) {
                             playbackCrossfadeDurationMs(
                                 enabled = true,
                                 preserveSameAlbumGapless = Settings.shared.crossfadeGapless,

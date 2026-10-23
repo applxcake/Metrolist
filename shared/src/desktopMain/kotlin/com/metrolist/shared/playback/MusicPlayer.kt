@@ -854,6 +854,19 @@ class MusicPlayer constructor() {
         }
     }
 
+    fun setNextPlaybackSpeed(speed: Float) {
+        require(speed.isFinite() && speed in 0.5f..2f)
+        synchronized(playerLock) {
+            nextPlayer?.setPlaybackSpeed(speed)
+        }
+    }
+
+    fun resetNextPlaybackSpeed() {
+        synchronized(playerLock) {
+            nextPlayer?.setPlaybackSpeed(_playbackSpeed.value)
+        }
+    }
+
     fun setQueue(
         songs: List<SongItem>,
         startIndex: Int = 0,

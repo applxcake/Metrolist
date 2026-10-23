@@ -243,8 +243,10 @@ internal fun shouldStartAndroidCrossfade(
     repeatMode: Int,
     isGapless: Boolean,
     stopAfterCurrentSong: Boolean,
+    automixEnabled: Boolean = false,
 ): Boolean {
-    if (!isPlaying || !crossfadeEnabled || isCrossfading || isGapless || stopAfterCurrentSong || durationMs <= 0L) return false
+    val transitionsActive = crossfadeEnabled || automixEnabled
+    if (!isPlaying || !transitionsActive || isCrossfading || isGapless || stopAfterCurrentSong || durationMs <= 0L) return false
     if (repeatMode == Player.REPEAT_MODE_ONE || playbackPositionMs <= 500L) return false
     val remainingMs = durationMs - playbackPositionMs
     return remainingMs in 1L..crossfadeDurationMs
