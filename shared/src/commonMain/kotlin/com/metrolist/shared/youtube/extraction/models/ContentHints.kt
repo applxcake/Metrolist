@@ -3,6 +3,7 @@ package com.metrolist.shared.youtube.extraction.models
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isUploadedType
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
@@ -13,6 +14,7 @@ import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 
 fun SongItem.toContentHints(wantVideo: Boolean? = null): ContentHints {
+    val uploaded = isUploaded || isUploadedType(musicVideoType)
     val normalizedType = musicVideoType?.uppercase()
     val devtoolsPlaybackSelection = Settings.shared.devtoolsPlaybackClient
 
@@ -34,7 +36,7 @@ fun SongItem.toContentHints(wantVideo: Boolean? = null): ContentHints {
         isExplicit = isExplicit,
         isKidsContent = kidsHint,
         isLive = liveHint,
-        isUploaded = isUploaded,
+        isUploaded = uploaded,
         isLocal = isLocal,
         endpointParams = endpointParams,
         playbackClientOverrideId =
@@ -42,7 +44,7 @@ fun SongItem.toContentHints(wantVideo: Boolean? = null): ContentHints {
                 .takeUnless { it == PlaybackClientCatalog.AUTOMATIC_ID || it == PlaybackClientCatalog.SABR_FIRST_ID }
                 ?.takeIf { PlaybackClientCatalog.findDevtoolsOverride(it) != null },
         sabrFirst = devtoolsPlaybackSelection == PlaybackClientCatalog.SABR_FIRST_ID,
-        wantVideo = wantVideo ?: (isVideoSong || liveHint == true),
+        wantVideo = !uploaded && (wantVideo ?: (isVideoSong || liveHint == true)),
         maxVideoHeight =
             when (quality) {
                 MusicVideoQuality.AUTO -> automaticVideoMaxHeight()

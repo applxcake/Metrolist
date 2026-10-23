@@ -409,6 +409,7 @@ class YouTubeRepository(
         val results =
             coroutineScope {
                 listOf(
+                    UPLOAD_TRACKS_BROWSE_ID,
                     "FEmusic_liked_videos",
                     "FEmusic_liked_albums",
                     "FEmusic_library_corpus_artists",
@@ -419,6 +420,8 @@ class YouTubeRepository(
                             Result.success(
                                 if (browseId == "FEmusic_liked_playlists") {
                                     getPlaylistLibraryResult(requestSession)
+                                } else if (browseId == UPLOAD_TRACKS_BROWSE_ID) {
+                                    LibraryItemsResult(getLibraryUploadSongsResult(limit = null).getOrThrow(), complete = true)
                                 } else {
                                     getAllBrowseItems(browseId, requestSession = requestSession).let {
                                         LibraryItemsResult(it.items, it.complete)
@@ -499,14 +502,23 @@ class YouTubeRepository(
     suspend fun getLibraryUploadSongsResult(limit: Int? = 100): Result<List<SongItem>> =
         try {
             if (!innerTube.hasSapCookieAuth() || limit == 0) return Result.success(emptyList())
-            val songs = mutableListOf<SongItem>()
-            val response =
-                innerTube
-                    .browse(
+            val requestSession = innerTube.sessionSnapshot()
+
+            suspend fun browseUploads(continuation: String? = null): BrowseResponse {
+                requireCurrentSession(requestSession)
+                val response =
+                    innerTube.browse(
                         YouTubeClient.WEB_REMIX,
-                        browseId = UPLOAD_TRACKS_BROWSE_ID,
+                        browseId = UPLOAD_TRACKS_BROWSE_ID.takeIf { continuation == null },
+                        continuation = continuation,
                         setLogin = true,
-                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+                    )
+                requireCurrentSession(requestSession)
+                check(response.status.isSuccess()) { "Upload browse failed with HTTP ${response.status.value}" }
+                return response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT).also { requireCurrentSession(requestSession) }
+            }
+            val songs = mutableListOf<SongItem>()
+            val response = browseUploads()
             val shelves = response.uploadShelfObjects()
             shelves.forEach { shelf ->
                 songs += parseUploadedSongItems(shelf["contents"].asArray())
@@ -529,17 +541,8 @@ class YouTubeRepository(
             val seen = mutableSetOf<String>()
             while (continuation != null && (limit == null || songs.size < limit)) {
                 check(seen.add(continuation)) { "Upload continuation cycle" }
-                val continuationResponse =
-                    innerTube
-                        .browse(
-                            YouTubeClient.WEB_REMIX,
-                            continuation = continuation,
-                            setLogin = true,
-                        ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-                val continuationShelves =
-                    continuationResponse.uploadShelfObjects().ifEmpty {
-                        listOfNotNull(continuationResponse.continuationContents?.musicShelfContinuation)
-                    }
+                val continuationResponse = browseUploads(continuation)
+                val continuationShelves = continuationResponse.uploadShelfObjects()
                 continuationShelves.forEach { shelf ->
                     songs += parseUploadedSongItems(shelf["contents"].asArray())
                 }

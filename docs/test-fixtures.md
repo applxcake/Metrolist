@@ -85,3 +85,18 @@ No network requests are made to fill missing data. Archive extraction remains bo
 by the existing size limits, with up to 4,096 entries to allow Prism's many companion
 files; unusually large backups should be exported without downloads. Malformed
 recognized companion data fails before any library merge, and external XML entities are rejected.
+
+## Uploaded-song response shapes
+
+`shared/src/commonTest/kotlin/com/metrolist/shared/api/UploadedSongsTest.kt` contains
+synthetic JSON with invented titles, IDs and cookies, not captured account responses.
+It combines the existing `HomePageParsingTest` shelf/tab/continuation shapes with the
+upload renderer paths already handled by `YouTubeResponseParser`. The second direct
+continuation shape is declared in the pinned InnerTubeX v0.11.2 `BrowseResponse` model.
+The private-upload video type is also used by Prism's `data/innertube/Parser.kt` and
+its #101 playback fix, reviewed as source only. The fixture checks queue-menu,
+playlist-item, watch and overlay IDs, upload metadata, both shelf continuations,
+authenticated library inclusion, HTTP errors, session changes and queue serialization.
+It does not establish the response currently returned for a particular Google account.
+`DefaultStreamResolverTest` checks upload identity and hints across video-mode requests
+and a rejected-client retry without accessing YouTube.

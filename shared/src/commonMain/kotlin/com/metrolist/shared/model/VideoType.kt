@@ -34,3 +34,5 @@ fun isVideoType(raw: String?): Boolean =
     }
 
 fun isOfficialVideoType(raw: String?): Boolean = parseMusicVideoType(raw) == MusicVideoType.OMV
+
+fun isUploadedType(raw: String?): Boolean = raw?.uppercase()?.trim() == "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"

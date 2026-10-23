@@ -1,5 +1,7 @@
 package com.metrolist.shared.api
 
+import com.metrolist.shared.api.YouTubeResponseParser.findFirstObject
+import com.metrolist.shared.api.YouTubeResponseParser.parseUploadedSongRenderer
 import com.metrolist.shared.api.YouTubeResponseParser.textContent
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumTiny
@@ -12,6 +14,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isUploadedType
 import com.metrolist.shared.model.parseDisplayCount
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -195,6 +198,9 @@ internal object YouTubeItemParser {
     }
 
     private fun parseResponsiveItem(item: JsonObject): YTItem? {
+        if (isUploadedType(item.musicVideoType()) || item.findFirstObject("musicDeletePrivatelyOwnedEntityCommand") != null) {
+            return parseUploadedSongRenderer(item)
+        }
         val flexColumns = item["flexColumns"]?.jsonArray ?: return null
         val title = flexColumns.getOrNull(0).flexColumnRuns().firstText() ?: return null
         val endpoint = item["navigationEndpoint"]?.jsonObject ?: item["onTap"]?.jsonObject

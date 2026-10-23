@@ -598,6 +598,40 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun uploadsKeepTheirIdentityAndAccountHintThroughVideoModeAndClientRetries() =
+        runBlocking {
+            val extractor = RecordingStreamExtractor(listOf("WEB_REMIX" to "first", "WEB" to "second"))
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })).apply { cookie = "SAPISID=test" },
+                    musicVideoResolver = MusicVideoResolver(counterpartLookup = { error("Uploads must not look up a music video") }),
+                    networkStateFlow = null,
+                )
+            val song = SongItem("upload", "Recording", null, emptyList(), null, isUploaded = true)
+            try {
+                val hints = ContentHints(wantVideo = true)
+                val first = resolver.resolve(song.id, hints, sourceSong = song)
+                assertEquals(song.id, extractor.lastVideoId)
+                assertEquals(true, extractor.lastHints?.isUploaded)
+                assertEquals(false, extractor.lastHints?.wantVideo)
+                assertEquals(null, first.musicVideoId)
+                resolver.reportPlaybackFailure(song.id, first.clientName, 403, first.profileId, hints = extractor.lastHints!!)
+                val next = resolver.refresh(song.id, hints, sourceSong = song)
+                assertEquals("second", next.profileId)
+                assertEquals(song.id, extractor.lastVideoId)
+                assertEquals(true, extractor.lastHints?.isUploaded)
+                assertEquals(false, extractor.lastHints?.wantVideo)
+                assertEquals(null, next.musicVideoId)
+                resolver.resolveRemote("upload-without-metadata", ContentHints(isUploaded = true, wantVideo = true), AudioQuality.AUTO)
+                assertEquals(true, extractor.lastHints?.isUploaded)
+                assertEquals(false, extractor.lastHints?.wantVideo)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
     fun videoResolutionUsesExplicitSourceSongForCounterpartLookup() =
         runBlocking {
             val extractor = RecordingStreamExtractor()

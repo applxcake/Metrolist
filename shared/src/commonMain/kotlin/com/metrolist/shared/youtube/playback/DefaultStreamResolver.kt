@@ -16,6 +16,7 @@ import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.model.isUploadedType
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -286,12 +287,14 @@ class DefaultStreamResolver(
 
     private suspend fun resolveInternal(
         videoId: String,
-        hints: ContentHints,
+        requestedHints: ContentHints,
         audioQuality: AudioQuality,
         sourceSong: SongItem?,
         refresh: Boolean,
         preferLocal: Boolean = true,
     ): PlaybackResource {
+        val uploaded = requestedHints.isUploaded == true || sourceSong?.isUploaded == true || isUploadedType(sourceSong?.musicVideoType)
+        val hints = if (uploaded) requestedHints.copy(isUploaded = true, wantVideo = false) else requestedHints
         // Recheck storage before signed URL reuse: a download can finish between plays.
         if (preferLocal && (!hints.wantVideo || !networkState().connected) && hints.playbackClientOverrideId == null) {
             localAudioSource?.resolve(videoId, sourceSong)?.let { return it }

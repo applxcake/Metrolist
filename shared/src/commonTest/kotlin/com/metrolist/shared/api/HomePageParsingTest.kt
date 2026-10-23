@@ -327,7 +327,7 @@ class HomePageParsingTest {
                                 .jsonPrimitive.content
                         mutex.withLock {
                             started += id
-                            if (started.size == 4) allStarted.complete(Unit)
+                            if (started.size == 5) allStarted.complete(Unit)
                         }
                         allStarted.await()
                         respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
@@ -336,7 +336,7 @@ class HomePageParsingTest {
             try {
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
                 withTimeout(5_000) { assertTrue(repository.getCompleteLibraryItemsResult().complete) }
-                assertEquals(4, started.size)
+                assertEquals(5, started.size)
             } finally {
                 client.close()
             }

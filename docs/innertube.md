@@ -124,6 +124,40 @@ accepts the database ID and either form of the YouTube browse ID (`PLâ€¦`/`VLPLâ
 `PlaylistSyncTest` covers full continuation loading, failed-sync cache retention,
 duplicate occurrences, and offline refreshes with both network states.
 
+## Uploaded songs
+
+The complete library load includes `FEmusic_library_privately_owned_tracks`, with
+explicit WEB_REMIX account authentication regardless of the general browse-login
+preference. It drains upload shelf continuations before marking the result complete.
+Both `musicShelfContinuation` and `musicPlaylistShelfContinuation` are supported;
+HTTP failures and account changes must not become successful empty upload lists.
+`LibraryViewModel` persists these tracks for `SongDao.uploadedSongsByNameAsc()` and
+retains known upload flags/entity IDs when another library row omits them.
+
+General search, browse, history and queue parsing recognize
+`MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK`. Responsive upload rows use the upload
+parser, including menu queue-target IDs and deletion entity IDs. `SongItem` carries
+that flag through database/history mapping and serialized queues. The content-hints
+mapper also recognizes the type in older snapshots that explicitly stored a false
+flag. Uploads cannot switch to a catalogue recording or music video; the stream
+resolver enforces audio-only extraction before caching and preserves the upload hint
+through refreshes and client retries, including callers that request video mode.
+
+InnerTubeX v0.11.2 already uses account-first watch configuration for upload hints,
+restricts upload client selection and attaches account cookies to allowed media URLs.
+It skips embedded playback for uploads. These dependency paths are unchanged.
+The Prism #101 diagnosis informed this investigation (GPL-3.0-or-later;
+[Prism source](https://github.com/Yigder/Prism/tree/498965a9a3031ac3864051a334a0025334ba6a29)); no Prism code was copied or executed.
+
+Android and desktop upload screens already fetch uploads again after a successful
+transfer; this is an uncached request. Transfer acknowledgement does not establish
+when YouTube finishes processing a file. No processing poll, brand-account override,
+or speculative header change is added. Real-account confirmation is still required
+for visibility immediately after upload, account selection and CDN playback. In
+particular, files reported absent from music.youtube.com itself are not explained
+by the library-sync/parser fixes. See [test-fixtures.md](test-fixtures.md) for the
+limits of the offline response evidence.
+
 ## Client catalog
 
 The retained SABR catalog has six end-to-end validated automatic fallbacks: `ANDROID_VR_SABR`, `WEB_REMIX_SABR`, `WEB_SABR`, `TVHTML5_SIMPLY_SABR`, `MWEB_SABR` and `WEB_SAFARI_SABR`.

@@ -516,9 +516,9 @@ class LibraryViewModel(
                             inLibrary = existing.inLibrary ?: now,
                             libraryAddToken = item.libraryAddToken,
                             libraryRemoveToken = item.libraryRemoveToken,
-                            isUploaded = item.isUploaded,
+                            isUploaded = existing.isUploaded || item.isUploaded,
                             isLocal = item.isLocal,
-                            uploadEntityId = item.uploadEntityId,
+                            uploadEntityId = item.uploadEntityId ?: existing.uploadEntityId,
                         ) ?: SongEntity(
                             id = item.id,
                             title = item.title,

@@ -28,7 +28,7 @@ data class SongItem(
     val libraryAddToken: String? = null,
     val libraryRemoveToken: String? = null,
     val musicVideoType: String? = null,
-    val isUploaded: Boolean = false,
+    val isUploaded: Boolean = isUploadedType(musicVideoType),
     val isLocal: Boolean = false,
     val uploadEntityId: String? = null,
     val playlistSetVideoId: String? = null,
@@ -351,7 +351,7 @@ const val MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO = "MUSIC_VIDEO_TYPE_UNSPECIFIED_VID
 const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
 
 val SongItem.isVideoSong: Boolean
-    get() = isVideoType(musicVideoType)
+    get() = !isUploaded && isVideoType(musicVideoType)
 
 val SongItem.isOfficialMusicVideo: Boolean
     get() = isOfficialVideoType(musicVideoType)
@@ -367,6 +367,7 @@ val SongItem.canSwitchToMusicVideo: Boolean
     get() =
         !isVideoSong &&
             !isUploaded &&
+            !isUploadedType(musicVideoType) &&
             !isLocal &&
             !id.startsWith("local_") &&
             !isPodcast
@@ -375,6 +376,7 @@ val SongItem.canSwitchToAudioTrack: Boolean
     get() =
         isVideoSong &&
             !isUploaded &&
+            !isUploadedType(musicVideoType) &&
             !isLocal &&
             !id.startsWith("local_") &&
             !isPodcast
