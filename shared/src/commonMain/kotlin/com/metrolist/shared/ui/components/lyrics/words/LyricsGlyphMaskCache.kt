@@ -299,7 +299,8 @@ internal fun computeWipe(
 ) {
     val halfGradientWidth = gradientWidth / 2f
 
-    val isPartOfActiveSyl = vc.syllableIndex != -1 && vc.syllableIndex == activeSylIdx
+    val lastSylIdx = if (vc.lastSyllableIndex != -1) vc.lastSyllableIndex else vc.syllableIndex
+    val isPartOfActiveSyl = vc.syllableIndex != -1 && activeSylIdx in vc.syllableIndex..lastSylIdx
     val effectiveLineIdx = if (isPartOfActiveSyl) vc.lineIdx else activeLineIdx
 
     val rawLocalX = curGX - lineStart

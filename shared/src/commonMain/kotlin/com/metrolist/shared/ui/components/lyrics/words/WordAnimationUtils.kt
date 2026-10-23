@@ -945,6 +945,7 @@ internal class VisualCluster(
     var charTranslateYPeak: Float = 0f,
     var charDelayMs: Long = 0L,
     var syllableIndex: Int = -1,
+    var lastSyllableIndex: Int = syllableIndex,
 )
 
 internal class ClusterMeta(
@@ -959,6 +960,7 @@ internal class ClusterMeta(
     var disableScale: Boolean = false
     var isRtl: Boolean = false
     var isJoiningScript: Boolean = false
+    var wordIndex: Int = -1
     var wordStartMs: Long = 0L
     var wordEndMs: Long = 0L
     var intensity: Float = 0f
@@ -1079,43 +1081,6 @@ internal fun isJoiningScript(text: String): Boolean =
                 it.category == CharCategory.ENCLOSING_MARK ||
                 it == '\u200D' || it == '\u200C'
         }
-
-// Timed syllables may end inside a conjunct. Shape the entire word as one run.
-internal fun shapingWordRanges(words: List<WordTimestamp>): List<IntRange> =
-    buildList {
-        var start = 0
-        while (start < words.size) {
-            var end = start
-            while (end < words.lastIndex && !words[end].hasTrailingSpace &&
-                !words[end].text.lastOrNull().let { it?.isWhitespace() == true } &&
-                !words[end + 1].text.firstOrNull().let { it?.isWhitespace() == true } &&
-                words[end].isBackground == words[end + 1].isBackground
-            ) {
-                end++
-            }
-            if (isJoiningScript(words.subList(start, end + 1).joinToString("") { it.text })) {
-                add(start..end)
-            } else {
-                for (index in start..end) add(index..index)
-            }
-            start = end + 1
-        }
-    }
-
-internal fun mergeShapingWords(
-    words: List<WordTimestamp>,
-    ranges: List<IntRange>,
-): List<WordTimestamp> {
-    if (ranges.size == words.size && ranges.all { it.first == it.last }) return words
-    return ranges.map { range ->
-        val group = words.slice(range)
-        group.first().copy(
-            text = group.joinToString("") { it.text },
-            endTime = group.maxOf { it.endTime },
-            hasTrailingSpace = group.last().hasTrailingSpace,
-        )
-    }
-}
 
 internal fun containsJoiningScript(text: String): Boolean = isJoiningScript(text)
 

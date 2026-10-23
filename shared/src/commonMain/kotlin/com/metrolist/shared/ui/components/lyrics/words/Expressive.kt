@@ -184,7 +184,10 @@ internal fun ExpressiveWordAnimation(
                         val gapStart = prev.endOffset
                         val gapEnd = next.startOffset
                         val hasSpaceBetween =
-                            gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
+                            prev.syllable.hasTrailingSpace ||
+                                prev.syllable.text.lastOrNull()?.isWhitespace() == true ||
+                                next.syllable.text.firstOrNull()?.isWhitespace() == true ||
+                                (gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).any { it.isWhitespace() })
                         if (hasSpaceBetween) break
                         group.add(next)
                         idx++
@@ -368,14 +371,16 @@ internal fun ExpressiveWordAnimation(
                     endIdx: Int,
                 ): List<ClusterMeta> = metaList.subList(metaLowerBound(startIdx), metaLowerBound(endIdx))
 
-                for (word in reconstructedWords) {
+                for ((wordIdx, word) in reconstructedWords.withIndex()) {
+                    val wordText = word.syllables.joinToString("") { it.syllable.text }
+                    val isWordJoining = isJoiningScript(wordText)
                     for (syl in word.syllables) {
                         val sylText = syl.syllable.text
                         val sylLen = sylText.length
                         if (sylLen <= 0) continue
 
                         val isCjk = isCJK(sylText)
-                        val isJoining = isJoiningScript(sylText)
+                        val isJoining = isWordJoining || isJoiningScript(sylText)
 
                         val sylStartMs = (syl.syllable.startTime * 1000).toLong()
                         val sylEndMs = (syl.syllable.endTime * 1000).toLong()
@@ -410,10 +415,13 @@ internal fun ExpressiveWordAnimation(
                         val baseDelayPerChar = (sylEndMs - sylStartMs) * 0.09f
 
                         sylMetas.forEachIndexed { charIdx, m ->
+                            val isWhitespace = formattedMainText[m.start].isWhitespace()
+                            val joiningMeta = !isWhitespace && isJoining
                             m.isHeavy = true
-                            m.isJoiningScript = isJoining
-                            m.wordStartMs = sylStartMs
-                            m.wordEndMs = sylEndMs
+                            m.isJoiningScript = joiningMeta
+                            m.wordIndex = if (!isWhitespace) wordIdx else -1
+                            m.wordStartMs = if (joiningMeta) word.wordStartTimeMs else sylStartMs
+                            m.wordEndMs = if (joiningMeta) word.wordEndTimeMs else sylEndMs
                             m.intensity = intensity
                             val cc = globalX(m.start) + (globalX(m.end) - globalX(m.start)) / 2f
                             m.normX = if (sw > 0f) ((cc - ssx) / sw) * 2f - 1f else 0f
@@ -482,11 +490,17 @@ internal fun ExpressiveWordAnimation(
                         )
                         idx++
                     } else if (m.isHeavy && m.isJoiningScript) {
+                        val firstSylIdx = sylIndexFor(m)
                         var j = idx
                         while (
                             j + 1 < metaList.size && metaList[j + 1].isHeavy && metaList[j + 1].isJoiningScript &&
-                            metaList[j + 1].lineIdx == m.lineIdx && metaList[j + 1].wordStartMs == m.wordStartMs &&
-                            metaList[j + 1].wordEndMs == m.wordEndMs
+                            metaList[j + 1].lineIdx == m.lineIdx &&
+                            if (m.wordIndex != -1) {
+                                metaList[j + 1].wordIndex == m.wordIndex
+                            } else {
+                                metaList[j + 1].wordStartMs == m.wordStartMs &&
+                                    metaList[j + 1].wordEndMs == m.wordEndMs
+                            }
                         ) {
                             j++
                         }
@@ -494,6 +508,7 @@ internal fun ExpressiveWordAnimation(
                         val runLeft = runMetas.minOf { it.x }
                         val runRight = runMetas.maxOf { it.x + it.width }
                         val last = metaList[j]
+                        val lastSylIdxForRun = if (j > idx) sylIndexFor(last).let { if (it != -1) it else firstSylIdx } else firstSylIdx
                         val subLayout =
                             measureRun(
                                 formattedMainText.substring(
@@ -513,6 +528,7 @@ internal fun ExpressiveWordAnimation(
                                 isHeavy = true,
                                 disableScale = m.disableScale,
                                 isRtl = m.isRtl,
+                                isJoiningScript = true,
                                 wordStartMs = m.wordStartMs,
                                 wordEndMs = m.wordEndMs,
                                 intensity = m.intensity,
@@ -523,7 +539,8 @@ internal fun ExpressiveWordAnimation(
                                 charShadowIntensity = m.charShadowIntensity,
                                 charTranslateYPeak = m.charTranslateYPeak,
                                 charDelayMs = 0L,
-                                syllableIndex = sylIndexFor(m),
+                                syllableIndex = firstSylIdx,
+                                lastSyllableIndex = lastSylIdxForRun,
                             ),
                         )
                         idx = j + 1
@@ -1279,10 +1296,11 @@ internal fun ExpressiveWordAnimation(
                 val lw = statics.lineWidth[idx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
+                val lastSylIdxOfCluster = if (vc.lastSyllableIndex != -1) vc.lastSyllableIndex else vc.syllableIndex
                 val isPastSylCluster =
                     (wipeLineIdx != -1 && vc.lineIdx < wipeLineIdx) ||
-                        (isActiveLine && wipeSylIdx != -1 && vc.syllableIndex != -1 && vc.syllableIndex < wipeSylIdx)
-                val isActiveSylCluster = isActiveLine && wipeSylIdx != -1 && vc.syllableIndex == wipeSylIdx
+                        (isActiveLine && wipeSylIdx != -1 && lastSylIdxOfCluster != -1 && lastSylIdxOfCluster < wipeSylIdx)
+                val isActiveSylCluster = isActiveLine && wipeSylIdx != -1 && lastSylIdxOfCluster == wipeSylIdx
                 val clusterUnlitBrush =
                     when {
                         isPastSylCluster -> pastBrush

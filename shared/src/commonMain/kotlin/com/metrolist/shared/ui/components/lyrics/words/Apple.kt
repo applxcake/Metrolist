@@ -374,6 +374,8 @@ internal fun AppleWordAnimation(
                         val gapEnd = next.startOffset
                         val hasSpaceBetween =
                             prev.syllable.hasTrailingSpace ||
+                                prev.syllable.text.lastOrNull()?.isWhitespace() == true ||
+                                next.syllable.text.firstOrNull()?.isWhitespace() == true ||
                                 (gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).any { it.isWhitespace() })
                         if (hasSpaceBetween) break
                         group.add(next)
@@ -516,17 +518,12 @@ internal fun AppleWordAnimation(
                     }
                 }
 
-                for (word in reconstructedWords) {
+                for ((wordIdx, word) in reconstructedWords.withIndex()) {
                     val wordLen = word.wordLen
                     if (wordLen <= 0) continue
 
-                    val firstSylText =
-                        word.syllables
-                            .first()
-                            .syllable.text
-                    val isJoining = isJoiningScript(firstSylText)
-
                     val wordText = word.syllables.joinToString("") { it.syllable.text }
+                    val isJoining = isJoiningScript(wordText)
                     val trimmedWordText = wordText.trim()
                     val wordDurationMs = (word.wordEndTimeMs - word.wordStartTimeMs).toFloat()
                     val gateDurationMs =
@@ -565,6 +562,7 @@ internal fun AppleWordAnimation(
                             for (m in group) {
                                 m.isHeavy = true
                                 m.isJoiningScript = isJoining
+                                m.wordIndex = wordIdx
                                 m.wordStartMs = word.wordStartTimeMs
                                 m.wordEndMs = word.wordEndTimeMs
                                 m.intensity = amplitude
@@ -576,6 +574,16 @@ internal fun AppleWordAnimation(
                         }
                     } else {
                         assignSharedElev(word.syllables)
+                        if (isJoining) {
+                            for (m in metasInRange(word.startIndex, word.endIndex)) {
+                                if (!formattedMainText[m.start].isWhitespace()) {
+                                    m.isJoiningScript = true
+                                    m.wordIndex = wordIdx
+                                    m.wordStartMs = word.wordStartTimeMs
+                                    m.wordEndMs = word.wordEndTimeMs
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -628,11 +636,17 @@ internal fun AppleWordAnimation(
                         )
                         idx++
                     } else if (m.isHeavy && m.isJoiningScript) {
+                        val firstSylIdx = sylIndexFor(m)
                         var j = idx
                         while (
                             j + 1 < metaList.size && metaList[j + 1].isHeavy && metaList[j + 1].isJoiningScript &&
-                            metaList[j + 1].lineIdx == m.lineIdx && metaList[j + 1].wordStartMs == m.wordStartMs &&
-                            metaList[j + 1].wordEndMs == m.wordEndMs
+                            metaList[j + 1].lineIdx == m.lineIdx &&
+                            if (m.wordIndex != -1) {
+                                metaList[j + 1].wordIndex == m.wordIndex
+                            } else {
+                                metaList[j + 1].wordStartMs == m.wordStartMs &&
+                                    metaList[j + 1].wordEndMs == m.wordEndMs
+                            }
                         ) {
                             j++
                         }
@@ -640,6 +654,7 @@ internal fun AppleWordAnimation(
                         val runLeft = runMetas.minOf { it.x }
                         val runRight = runMetas.maxOf { it.x + it.width }
                         val last = metaList[j]
+                        val lastSylIdxForRun = if (j > idx) sylIndexFor(last).let { if (it != -1) it else firstSylIdx } else firstSylIdx
                         val subLayout =
                             measureRun(
                                 formattedMainText.substring(
@@ -659,6 +674,7 @@ internal fun AppleWordAnimation(
                                 isHeavy = true,
                                 disableScale = m.disableScale,
                                 isRtl = m.isRtl,
+                                isJoiningScript = true,
                                 wordStartMs = m.wordStartMs,
                                 wordEndMs = m.wordEndMs,
                                 intensity = m.intensity,
@@ -669,23 +685,44 @@ internal fun AppleWordAnimation(
                                 charShadowIntensity = m.charShadowIntensity,
                                 charTranslateYPeak = m.charTranslateYPeak,
                                 charDelayMs = 0L,
-                                syllableIndex = sylIndexFor(m),
+                                syllableIndex = firstSylIdx,
+                                lastSyllableIndex = lastSylIdxForRun,
                             ),
                         )
                         idx = j + 1
                     } else {
                         val runSylIdx = sylIndexFor(m)
                         var j = idx
-                        while (
-                            j + 1 < metaList.size && !metaList[j + 1].isHeavy &&
-                            metaList[j + 1].lineIdx == m.lineIdx && sylIndexFor(metaList[j + 1]) == runSylIdx
-                        ) {
-                            j++
+                        val isJoiningWordRun = m.isJoiningScript && m.wordIndex != -1
+                        if (isJoiningWordRun) {
+                            while (
+                                j + 1 < metaList.size && !metaList[j + 1].isHeavy &&
+                                metaList[j + 1].lineIdx == m.lineIdx &&
+                                metaList[j + 1].isJoiningScript &&
+                                metaList[j + 1].wordIndex == m.wordIndex
+                            ) {
+                                j++
+                            }
+                        } else {
+                            while (
+                                j + 1 < metaList.size && !metaList[j + 1].isHeavy &&
+                                metaList[j + 1].lineIdx == m.lineIdx &&
+                                !metaList[j + 1].isJoiningScript &&
+                                sylIndexFor(metaList[j + 1]) == runSylIdx
+                            ) {
+                                j++
+                            }
                         }
                         val runMetas = metaList.subList(idx, j + 1)
                         val runLeft = runMetas.minOf { it.x }
                         val runRight = runMetas.maxOf { it.x + it.width }
                         val last = metaList[j]
+                        val lastSylIdxForRun =
+                            if (isJoiningWordRun && j > idx) {
+                                sylIndexFor(last).let { if (it != -1) it else runSylIdx }
+                            } else {
+                                runSylIdx
+                            }
                         val subLayout =
                             measureRun(
                                 formattedMainText.substring(
@@ -704,9 +741,11 @@ internal fun AppleWordAnimation(
                                 width = runRight - runLeft,
                                 isHeavy = false,
                                 isRtl = m.isRtl,
+                                isJoiningScript = m.isJoiningScript,
                                 sharedElevationCenter = m.sharedElevationCenter,
                                 subLayout = subLayout,
                                 syllableIndex = runSylIdx,
+                                lastSyllableIndex = lastSylIdxForRun,
                             ),
                         )
                         idx = j + 1

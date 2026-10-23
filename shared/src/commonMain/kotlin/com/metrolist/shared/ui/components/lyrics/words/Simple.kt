@@ -172,7 +172,10 @@ internal fun SimpleWordAnimation(
                         val gapStart = prev.endOffset
                         val gapEnd = next.startOffset
                         val hasSpaceBetween =
-                            gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
+                            prev.syllable.hasTrailingSpace ||
+                                prev.syllable.text.lastOrNull()?.isWhitespace() == true ||
+                                next.syllable.text.firstOrNull()?.isWhitespace() == true ||
+                                (gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).any { it.isWhitespace() })
                         if (hasSpaceBetween) break
                         group.add(next)
                         idx++
@@ -241,7 +244,7 @@ internal fun SimpleWordAnimation(
         }
 
         val clusters =
-            remember(formattedMainText, textLayoutResult, alignedSyllables, lyricStyle) {
+            remember(formattedMainText, textLayoutResult, reconstructedWords, alignedSyllables, lyricStyle) {
                 val metaList = mutableListOf<ClusterMeta>()
                 var i = 0
                 while (i < formattedMainText.length) {
@@ -283,6 +286,33 @@ internal fun SimpleWordAnimation(
                     )
                 }
 
+                fun metaLowerBound(pos: Int): Int {
+                    var lo = 0
+                    var hi = metaList.size
+                    while (lo < hi) {
+                        val mid = (lo + hi) / 2
+                        if (metaList[mid].end <= pos) lo = mid + 1 else hi = mid
+                    }
+                    return lo
+                }
+
+                fun metasInRange(
+                    startIdx: Int,
+                    endIdx: Int,
+                ): List<ClusterMeta> = metaList.subList(metaLowerBound(startIdx), metaLowerBound(endIdx))
+
+                for ((wordIdx, word) in reconstructedWords.withIndex()) {
+                    val wordText = word.syllables.joinToString("") { it.syllable.text }
+                    if (isJoiningScript(wordText)) {
+                        for (m in metasInRange(word.startIndex, word.endIndex)) {
+                            if (!formattedMainText[m.start].isWhitespace()) {
+                                m.isJoiningScript = true
+                                m.wordIndex = wordIdx
+                            }
+                        }
+                    }
+                }
+
                 var sylPointer = 0
 
                 fun sylIndexFor(m: ClusterMeta): Int {
@@ -299,17 +329,36 @@ internal fun SimpleWordAnimation(
                     val m = metaList[idx]
                     val runSylIdx = sylIndexFor(m)
                     var j = idx
-                    while (
-                        j + 1 < metaList.size &&
-                        metaList[j + 1].lineIdx == m.lineIdx &&
-                        sylIndexFor(metaList[j + 1]) == runSylIdx
-                    ) {
-                        j++
+                    val isJoiningWordRun = m.isJoiningScript && m.wordIndex != -1
+                    if (isJoiningWordRun) {
+                        while (
+                            j + 1 < metaList.size &&
+                            metaList[j + 1].lineIdx == m.lineIdx &&
+                            metaList[j + 1].isJoiningScript &&
+                            metaList[j + 1].wordIndex == m.wordIndex
+                        ) {
+                            j++
+                        }
+                    } else {
+                        while (
+                            j + 1 < metaList.size &&
+                            metaList[j + 1].lineIdx == m.lineIdx &&
+                            !metaList[j + 1].isJoiningScript &&
+                            sylIndexFor(metaList[j + 1]) == runSylIdx
+                        ) {
+                            j++
+                        }
                     }
                     val runMetas = metaList.subList(idx, j + 1)
                     val runLeft = runMetas.minOf { it.x }
                     val runRight = runMetas.maxOf { it.x + it.width }
                     val last = metaList[j]
+                    val lastSylIdxForRun =
+                        if (isJoiningWordRun && j > idx) {
+                            sylIndexFor(last).let { if (it != -1) it else runSylIdx }
+                        } else {
+                            runSylIdx
+                        }
                     val subLayout =
                         measureRun(
                             formattedMainText.substring(
@@ -328,8 +377,10 @@ internal fun SimpleWordAnimation(
                             width = runRight - runLeft,
                             isHeavy = false,
                             isRtl = m.isRtl,
+                            isJoiningScript = m.isJoiningScript,
                             subLayout = subLayout,
                             syllableIndex = runSylIdx,
+                            lastSyllableIndex = lastSylIdxForRun,
                         ),
                     )
                     idx = j + 1
