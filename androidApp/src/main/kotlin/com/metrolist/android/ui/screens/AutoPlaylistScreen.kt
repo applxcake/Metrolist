@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -597,6 +598,7 @@ fun AutoPlaylistScreen(
 
     var userRefreshing by remember { mutableStateOf(false) }
     val pullToRefreshState = rememberPullToRefreshState()
+    val uploadingDescription = stringResource(Res.string.uploading)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -624,20 +626,30 @@ fun AutoPlaylistScreen(
                                 onClick = action,
                                 enabled = currentType != "uploaded" || !isUploading,
                             ) {
-                                Icon(
-                                    imageVector =
-                                        when (currentType) {
-                                            "downloaded", "cached" -> MetrolistIcons.Outlined.Delete
-                                            "uploaded" -> MetrolistIcons.Outlined.CloudUpload
-                                            else -> MetrolistIcons.Default.MoreVert
-                                        },
-                                    contentDescription =
-                                        when (currentType) {
-                                            "downloaded", "cached" -> stringResource(Res.string.stored_clear_collection)
-                                            "uploaded" -> stringResource(if (isUploading) Res.string.uploading else Res.string.upload)
-                                            else -> stringResource(Res.string.more_actions)
-                                        },
-                                )
+                                if (currentType == "uploaded" && isUploading) {
+                                    CircularProgressIndicator(
+                                        modifier =
+                                            Modifier
+                                                .size(24.dp)
+                                                .semantics { contentDescription = uploadingDescription },
+                                        strokeWidth = 2.dp,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector =
+                                            when (currentType) {
+                                                "downloaded", "cached" -> MetrolistIcons.Outlined.Delete
+                                                "uploaded" -> MetrolistIcons.Outlined.CloudUpload
+                                                else -> MetrolistIcons.Default.MoreVert
+                                            },
+                                        contentDescription =
+                                            when (currentType) {
+                                                "downloaded", "cached" -> stringResource(Res.string.stored_clear_collection)
+                                                "uploaded" -> stringResource(Res.string.upload)
+                                                else -> stringResource(Res.string.more_actions)
+                                            },
+                                    )
+                                }
                             }
                         }
                     },
