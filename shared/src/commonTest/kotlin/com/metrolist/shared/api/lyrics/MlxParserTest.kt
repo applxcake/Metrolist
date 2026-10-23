@@ -1,0 +1,93 @@
+package com.metrolist.shared.api.lyrics
+
+import com.metrolist.shared.model.LyricsTimingKind
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class MlxParserTest {
+    @Test
+    fun jsonDocumentLimitMatchesDownloadLimit() {
+        val mlx = """{"version":2,"lines":[{"startMs":1000,"endMs":2000,"text":"Line"}]}""".padEnd(8 * 1024 * 1024)
+
+        assertTrue(MlxParser.isMlxFormat(mlx))
+        assertEquals(
+            "Line",
+            MlxParser
+                .parse(mlx)
+                .lines
+                .single()
+                .text,
+        )
+        assertFalse(MlxParser.isMlxFormat(mlx + " "))
+        assertTrue(MlxParser.parse(mlx + " ").lines.isEmpty())
+    }
+
+    @Test
+    fun parsesTextDocumentsAboveOldLimit() {
+        val mlx = "[meta]\n[lyrics]\n" + ("[00:01.000]" + "x".repeat(1_000) + "\n").repeat(600)
+
+        assertTrue(mlx.length > 512 * 1024)
+        assertTrue(MlxParser.isMlxFormat(mlx))
+        assertEquals(600, MlxParser.parse(mlx).lines.size)
+    }
+
+    @Test
+    fun formatValidationRejectsDocumentsWithoutUsableParsedLyrics() {
+        val documents =
+            listOf(
+                """{"version":2,"lines":[{}]}""",
+                """{"version":1,"lines":[{"text":"Line"}]}""",
+                "[meta]\n[lyrics]\n",
+                "[meta]\n[lyrics]\n" + "x".repeat(16 * 1024 + 1),
+            )
+
+        for (mlx in documents) {
+            assertFalse(MlxParser.isMlxFormat(mlx))
+        }
+    }
+
+    @Test
+    fun derivesVisibleTextFromBackgroundContentWhenForegroundIsAbsent() {
+        val lines =
+            """
+            [
+              {"background":true,"backgroundText":"Echo"},
+              {"background":true,"backgroundWords":[{"text":"Echo ","startMs":1000,"endMs":1500},{"text":"again","startMs":1500,"endMs":2000}]},
+              {"text":"Lead","backgroundText":"Echo"},
+              {"words":[{"text":"Lead","startMs":1000,"endMs":2000}],"backgroundText":"Echo"}
+            ]
+            """.trimIndent()
+        val mlx = """{"version":2,"lines":$lines}"""
+
+        assertTrue(MlxParser.isMlxFormat(mlx))
+        assertEquals(listOf("Echo", "Echo again", "Lead", "Lead"), MlxParser.parse(mlx).lines.map { it.text })
+    }
+
+    @Test
+    fun untimedBackgroundTextDoesNotCountAsWordTiming() {
+        for (foreground in listOf("", "Lead")) {
+            val mlx =
+                """{"version":2,"lines":[{"startMs":1000,"endMs":2000,"text":"$foreground","backgroundText":"Echo"}]}"""
+            val lines = MlxParser.parse(mlx).lines
+            val backgroundWord =
+                lines
+                    .single()
+                    .words
+                    .orEmpty()
+                    .single()
+
+            assertEquals("Echo", backgroundWord.text)
+            assertEquals(1.0, backgroundWord.startTime)
+            assertEquals(2.0, backgroundWord.endTime)
+            assertTrue(backgroundWord.isBackground)
+            assertTrue(backgroundWord.isLineTimed)
+            assertEquals(LyricsTimingKind.LINE_SYNCED, lyricsTimingKind(lines))
+        }
+
+        val timedBackground =
+            """{"version":2,"lines":[{"startMs":1000,"endMs":2000,"backgroundWords":[{"text":"Echo","startMs":1000,"endMs":2000}]}]}"""
+        assertEquals(LyricsTimingKind.WORD_SYNCED, lyricsTimingKind(MlxParser.parse(timedBackground).lines))
+    }
+}

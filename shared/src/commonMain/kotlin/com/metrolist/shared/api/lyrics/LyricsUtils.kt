@@ -175,7 +175,7 @@ object LyricsUtils {
 
 internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind =
     when {
-        entries.any { entry -> entry.words.orEmpty().any { it.endTime > it.startTime } } -> LyricsTimingKind.WORD_SYNCED
+        entries.any { entry -> entry.words.orEmpty().any { !it.isLineTimed && it.endTime > it.startTime } } -> LyricsTimingKind.WORD_SYNCED
         entries.any { it.time > 0L || (it.endTime ?: 0L) > 0L } -> LyricsTimingKind.LINE_SYNCED
         else -> LyricsTimingKind.UNSYNCED
     }

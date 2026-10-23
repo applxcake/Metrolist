@@ -17,6 +17,8 @@ data class WordTimestamp(
      * as the main words; renderers can style them differently (smaller, italic).
      */
     val isBackground: Boolean = false,
+    /** True when this interval was synthesized from the containing line rather than supplied as word timing. */
+    val isLineTimed: Boolean = false,
 )
 
 //  Line entry ─

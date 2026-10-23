@@ -50,7 +50,7 @@ import com.metrolist.shared.model.WordTimestamp
  * ```
  */
 object MlxParser {
-    private const val MAX_DOCUMENT_CHARS = 512 * 1024
+    private const val MAX_DOCUMENT_CHARS = 8 * 1024 * 1024
     private const val MAX_LINES = 5_000
     private const val MAX_LINE_CHARS = 16 * 1024
     private const val MAX_WORD_MARKERS = 20_000
@@ -86,14 +86,18 @@ object MlxParser {
     private val LEGACY_PREFIX = """^(v\d+):\s*""".toRegex()
     private val LRC_METADATA = """^\[(?:ar|al|ti|au|by|re|ve|length|offset):.*\]$""".toRegex(RegexOption.IGNORE_CASE)
 
-    fun isMlxFormat(text: String): Boolean =
-        MlxJsonParser.isMlxJson(text) ||
-            text.trimStart().startsWith("[meta]") ||
-            text.lineSequence().any { it.trim().equals("[lyrics]", ignoreCase = true) }
+    fun isMlxFormat(text: String): Boolean {
+        if (text.length > MAX_DOCUMENT_CHARS) return false
+        val hasMlxHeader =
+            text.trimStart().startsWith('{') ||
+                text.trimStart().startsWith("[meta]") ||
+                text.lineSequence().any { it.trim().equals("[lyrics]", ignoreCase = true) }
+        return hasMlxHeader && parse(text).lines.any { it.text.isNotBlank() }
+    }
 
     fun parse(text: String): MlxDocument {
+        if (text.length > MAX_DOCUMENT_CHARS) return emptyDocument()
         if (text.trimStart().startsWith('{')) {
-            if (text.length > MAX_DOCUMENT_CHARS) return emptyDocument()
             return MlxJsonParser.parse(text) ?: emptyDocument()
         }
         if (!isWithinBudget(text)) return emptyDocument()
@@ -581,7 +585,6 @@ object MlxParser {
     //  Utility
 
     private fun isWithinBudget(text: String): Boolean {
-        if (text.length > MAX_DOCUMENT_CHARS) return false
         var lines = 1
         var lineChars = 0
         var wordMarkers = 0

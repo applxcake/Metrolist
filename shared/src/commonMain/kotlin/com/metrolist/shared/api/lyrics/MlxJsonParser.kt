@@ -20,13 +20,6 @@ import kotlinx.serialization.json.Json
 internal object MlxJsonParser {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun isMlxJson(text: String): Boolean =
-        if (!text.trimStart().startsWith('{')) {
-            false
-        } else {
-            runCatching { json.decodeFromString<JsonMlx>(text).let { it.version == 2 && it.lines.isNotEmpty() } }.getOrDefault(false)
-        }
-
     fun parse(text: String): MlxDocument? =
         runCatching {
             val source = json.decodeFromString<JsonMlx>(text)
@@ -82,12 +75,19 @@ internal object MlxJsonParser {
                                     endTime = (line.endMs ?: line.startMs ?: 0) / 1000.0,
                                     hasTrailingSpace = false,
                                     isBackground = true,
+                                    isLineTimed = true,
                                 )
                         }
                         val words = (line.words.map { it.timestamp() } + backgroundWords).takeIf { it.isNotEmpty() }
                         LyricsEntry(
                             time = line.startMs ?: 0,
-                            text = line.text.ifEmpty { line.words.joinToString("") { it.text } },
+                            text =
+                                line.text.ifBlank {
+                                    line.words.joinToString("") { it.text }.ifBlank {
+                                        line.backgroundText?.takeIf { it.isNotBlank() }
+                                            ?: line.backgroundWords.joinToString("") { it.text }
+                                    }
+                                },
                             words = words,
                             agent = line.agent,
                             endTime = line.endMs,
