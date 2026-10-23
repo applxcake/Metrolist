@@ -66,6 +66,8 @@ import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.components.lyrics.words.isJoiningScript
 import com.metrolist.shared.ui.components.lyrics.words.isRtlText
+import com.metrolist.shared.ui.components.lyrics.words.isSameLyricsText
+import com.metrolist.shared.ui.components.lyrics.words.romanizedSyllableText
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -403,19 +405,40 @@ private class ActiveLinePrep(
             showTranslations: Boolean,
             syllableRomanizationSetting: Boolean,
         ): ActiveLinePrep {
-            val romanized = entry.romanizedText?.takeIf { romanizationEnabled && it.isNotBlank() && it != entry.text }
-            val romanizeAsMain = romanizeAsMainSetting && romanized != null
-            val mainText = if (romanizeAsMain) romanized else entry.text
             val originalWords = entry.words?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
+            val origMainText =
+                originalWords?.joinToString("") { romanizedSyllableText(it) }?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: entry.text
             val timedRomanizedWords =
                 entry.romanizedWords?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
+            val rawRomanized =
+                if (timedRomanizedWords != null) {
+                    timedRomanizedWords.joinToString("") { romanizedSyllableText(it) }.trim()
+                } else {
+                    entry.romanizedText?.replace('\u00A0', ' ')?.trim()
+                }
+            val romanized =
+                rawRomanized?.takeIf {
+                    romanizationEnabled &&
+                        it.isNotBlank() &&
+                        !isSameLyricsText(it, entry.text) &&
+                        !isSameLyricsText(it, origMainText)
+                }
+            val romanizeAsMain = romanizeAsMainSetting && romanized != null
+            val mainText = if (romanizeAsMain) romanized else entry.text
             val mainWords = if (romanizeAsMain) timedRomanizedWords else originalWords
             val secondaryWords = if (romanizeAsMain) originalWords else timedRomanizedWords
             val animationStyle = LyricsAnimationStyle.fromString(animationStyleSetting)
             val isWordAnimationEnabled = animationStyle != LyricsAnimationStyle.NONE && mainWords != null
             val secondaryText = if (romanizeAsMain) entry.text else romanized
             val translation =
-                entry.translatedText?.takeIf { showTranslations && it.isNotBlank() && it != entry.text && it != romanized }
+                entry.translatedText?.replace('\u00A0', ' ')?.trim()?.takeIf {
+                    showTranslations &&
+                        it.isNotBlank() &&
+                        !isSameLyricsText(it, entry.text) &&
+                        !isSameLyricsText(it, origMainText) &&
+                        !isSameLyricsText(it, romanized)
+                }
             val displayText = mainText.orEmpty()
             val mainStyle = lyricStyle.forDisplayedText(displayText)
             val secondaryStyle = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.72f)
@@ -423,8 +446,7 @@ private class ActiveLinePrep(
                 isWordAnimationEnabled &&
                     romanized != null &&
                     entry.hasTimedRomanization() &&
-                    syllableRomanizationSetting &&
-                    !isRtlText(displayText)
+                    syllableRomanizationSetting
             val displayedSecondary = secondaryText?.takeUnless { showSyllableRomanization }
             return ActiveLinePrep(
                 mainWords = mainWords,
@@ -546,9 +568,39 @@ internal fun InlineLyricsLine(
 
     val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
     val hasTimedRoman = remember(entry) { entry.hasTimedRomanization() }
-    val romanizeAsMain =
-        isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
-    val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
+    val origWords =
+        remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
+    val origMainText =
+        remember(entry.text, origWords) {
+            origWords?.joinToString("") { romanizedSyllableText(it) }?.trim()?.takeIf { it.isNotEmpty() }
+                ?: entry.text
+        }
+    val rawRomanMainWords =
+        remember(entry.romanizedWords) {
+            entry.romanizedWords?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() }
+        }
+    val cleanedRomanText =
+        remember(entry.romanizedText, rawRomanMainWords) {
+            if (!rawRomanMainWords.isNullOrEmpty()) {
+                rawRomanMainWords.joinToString("") { romanizedSyllableText(it) }.trim()
+            } else {
+                entry.romanizedText?.replace('\u00A0', ' ')?.trim()
+            }
+        }
+    val roman =
+        remember(cleanedRomanText, entry.text, origMainText, isRomanizationEnabled) {
+            if (isRomanizationEnabled) {
+                cleanedRomanText?.takeIf {
+                    it.isNotBlank() &&
+                        !isSameLyricsText(it, entry.text) &&
+                        !isSameLyricsText(it, origMainText)
+                }
+            } else {
+                null
+            }
+        }
+    val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && roman != null
+    val mainText = if (romanizeAsMain) roman else entry.text
     val allWords = if (romanizeAsMain) entry.romanizedWords else entry.words
     val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
     val bgWords =
@@ -689,7 +741,7 @@ internal fun InlineLyricsLine(
 
     val bgText =
         remember(bgWords) {
-            bgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
+            bgWords?.joinToString("") { romanizedSyllableText(it) }?.trim() ?: ""
         }
 
     val bgDisplayStyle = remember(bgStyle, bgText) { bgStyle.forDisplayedText(bgText) }
@@ -749,24 +801,19 @@ internal fun InlineLyricsLine(
                 }
 
             val romanizeAsMainSetting = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain
-            val roman =
-                remember(entry.romanizedText, entry.text, isRomanizationEnabled) {
-                    if (isRomanizationEnabled) {
-                        entry.romanizedText?.takeIf { it.isNotBlank() && it != entry.text }
-                    } else {
-                        null
-                    }
-                }
             val showTranslations = Settings.shared.lyricsShowTranslations
             val translated =
-                remember(entry.translatedText, entry.text, roman, showTranslations) {
-                    entry.translatedText?.takeIf { showTranslations && it.isNotBlank() && it != entry.text && it != roman }
+                remember(entry.translatedText, entry.text, origMainText, roman, showTranslations) {
+                    entry.translatedText?.replace('\u00A0', ' ')?.trim()?.takeIf {
+                        showTranslations &&
+                            it.isNotBlank() &&
+                            !isSameLyricsText(it, entry.text) &&
+                            !isSameLyricsText(it, origMainText) &&
+                            !isSameLyricsText(it, roman)
+                    }
                 }
 
-            val romanMainWords =
-                remember(roman, entry.romanizedWords) {
-                    entry.romanizedWords?.filter { !it.isBackground }?.takeIf { !it.isNullOrEmpty() }
-                }
+            val romanMainWords = remember(roman, rawRomanMainWords) { if (roman != null) rawRomanMainWords else null }
             val romanBgWords =
                 remember(roman, entry.romanizedWords) {
                     entry.romanizedWords
@@ -774,30 +821,27 @@ internal fun InlineLyricsLine(
                         ?.map { it.copy(text = it.text.replace("(", "").replace(")", "")) }
                         ?.takeIf { !it.isNullOrEmpty() }
                 }
-            val romanMainText =
-                remember(roman, romanMainWords) {
-                    if (!romanMainWords.isNullOrEmpty()) {
-                        romanMainWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim()
-                    } else {
-                        roman.orEmpty()
-                    }
-                }
+            val romanMainText = roman.orEmpty()
             val romanBgText =
-                remember(romanBgWords) {
-                    romanBgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
+                remember(romanBgWords, bgText) {
+                    romanBgWords
+                        ?.joinToString("") { romanizedSyllableText(it) }
+                        ?.trim()
+                        ?.takeIf { !isSameLyricsText(it, bgText) }
+                        ?: ""
                 }
-            val origWords =
-                remember(entry.words) { entry.words?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
             val origDisplayStyle = remember(bgStyle, entry.text) { bgStyle.forDisplayedText(entry.text) }
             val romanMainStyle = remember(bgStyle, romanMainText) { bgStyle.forDisplayedText(romanMainText) }
             val romanBgDisplayStyle = remember(romanBgStyle, romanBgText) { romanBgStyle.forDisplayedText(romanBgText) }
             val translatedStyle = remember(bgStyle, translated) { translated?.let { bgStyle.forDisplayedText(it) } }
 
             val isSyllableRomanizationActive =
-                isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2 && isRomanizationEnabled &&
+                isWordAnimEnabled &&
+                    !mainWords.isNullOrEmpty() &&
+                    distance <= 2 &&
+                    roman != null &&
                     hasTimedRoman &&
-                    Settings.shared.lyricsSyllableRomanizationEnabled &&
-                    !isRtlContent
+                    Settings.shared.lyricsSyllableRomanizationEnabled
 
             val mainContent: @Composable () -> Unit = {
                 if (isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2) {
@@ -817,7 +861,7 @@ internal fun InlineLyricsLine(
                         isPlaying = isPlaying,
                         animationStyle = animStyle,
                         romanizedWords = if (romanizeAsMain) entry.words else entry.romanizedWords,
-                        romanizedText = if (romanizeAsMain) entry.text else entry.romanizedText,
+                        romanizedText = if (romanizeAsMain) entry.text else roman,
                         showSyllableRomanization = isSyllableRomanizationActive,
                         prewarmMasks = isActive || signedDistance in -1..1,
                     )

@@ -313,7 +313,7 @@ internal fun AppleWordAnimation(
             )
 
         val hasSyllableRomanization =
-            showSyllableRomanization && romanClusters.isNotEmpty() && !isRtlText(formattedMainText)
+            showSyllableRomanization && romanClusters.isNotEmpty()
 
         val lineExtraHeight =
             remember(hasSyllableRomanization, fontSizePx) {
@@ -692,11 +692,16 @@ internal fun AppleWordAnimation(
             remember(
                 romanLines,
                 charXMap,
+                sylBounds,
                 romanStartShift,
                 lineBaselines,
                 lineBottoms,
                 lineLefts,
+                lineRights,
                 lineStarts,
+                lineIsRtl,
+                alignment,
+                widthPx,
                 lineCount,
                 fontSizePx,
                 lineExtraHeight,
@@ -706,11 +711,16 @@ internal fun AppleWordAnimation(
                 buildRomanStatics(
                     romanLines = romanLines,
                     charXMap = charXMap,
+                    sylBounds = sylBounds,
                     romanStartShift = romanStartShift,
                     lineBaselines = lineBaselines,
                     lineBottoms = lineBottoms,
                     lineLefts = lineLefts,
+                    lineRights = lineRights,
                     lineStarts = lineStarts,
+                    lineIsRtl = lineIsRtl,
+                    alignment = alignment,
+                    canvasWidthPx = widthPx.toFloat(),
                     lineCount = lineCount,
                     fontSizePx = fontSizePx,
                     lineExtraHeight = lineExtraHeight,
