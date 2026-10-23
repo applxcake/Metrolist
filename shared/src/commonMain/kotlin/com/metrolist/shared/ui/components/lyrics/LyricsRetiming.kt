@@ -143,8 +143,20 @@ internal fun buildLyricsTimelineItems(
                         rawEndMs
                     }
                 val hasBg =
-                    words?.any { it.isBackground && it.text.replace("(", "").replace(")", "").isNotBlank() } == true ||
-                        romanWords?.any { it.isBackground && it.text.replace("(", "").replace(")", "").isNotBlank() } == true
+                    words?.any {
+                        it.isBackground &&
+                            it.text
+                                .replace("(", "")
+                                .replace(")", "")
+                                .isNotBlank()
+                    } == true ||
+                        romanWords?.any {
+                            it.isBackground &&
+                                it.text
+                                    .replace("(", "")
+                                    .replace(")", "")
+                                    .isNotBlank()
+                        } == true
 
                 val mainWordsSource = words?.takeIf { it.isNotEmpty() } ?: romanWords.orEmpty()
                 val mainWordsCount = mainWordsSource.count { !it.isBackground }

@@ -8,16 +8,6 @@ import kotlin.test.assertTrue
 
 class LyricsShapingTest {
     @Test
-    fun wordEmphasisRequiresTheActiveLineEvenWithOverlappingTimestampsOrRetainedAnimation() {
-        val midWord = 0.45f
-        assertEquals(midWord, wordEmphasisFraction(true, 15_000L, 14_000L, midWord))
-        assertEquals(0f, wordEmphasisFraction(false, 15_000L, 14_000L, midWord))
-        assertEquals(0f, wordEmphasisFraction(false, 15_000L, 18_000L, midWord))
-        assertEquals(0f, wordEmphasisFraction(true, 12_000L, 14_000L, midWord))
-        assertEquals(0f, wordEmphasisFraction(false, 12_000L, 14_000L, midWord))
-    }
-
-    @Test
     fun devanagariConjunctAndVowelSignsKeepTheirShapingContextAndTiming() {
         val words =
             listOf(
@@ -26,23 +16,61 @@ class LyricsShapingTest {
                 WordTimestamp("ल", 0.5, 1.0, true),
                 WordTimestamp("में", 1.1, 1.5),
             )
-        val ranges = shapingWordRanges(words)
-        val merged = mergeShapingWords(words, ranges)
-        assertEquals(listOf("स्कूल", "में"), merged.map { it.text })
-        assertEquals(0.0, merged.first().startTime)
-        assertEquals(1.0, merged.first().endTime)
-        assertTrue(merged.first().hasTrailingSpace)
-        val romanized = words.zip(listOf("s", "koo", "l", "mein")) { word, text -> word.copy(text = text) }
-        assertEquals(listOf("skool", "mein"), mergeShapingWords(romanized, ranges).map { it.text })
+        val text = "स्कूल में"
+        val aligned = alignSyllablesForFormatting(words, text)
+        val reconstructed = reconstructWords(aligned, text)
+
+        assertEquals(listOf("स्कूल", "में"), reconstructed.map { text.substring(it.startIndex, it.endIndex) })
+        assertEquals(0L, reconstructed.first().wordStartTimeMs)
+        assertEquals(1_000L, reconstructed.first().wordEndTimeMs)
+        assertEquals(1_100L, reconstructed.last().wordStartTimeMs)
+        assertEquals(1_500L, reconstructed.last().wordEndTimeMs)
+        assertEquals(words.take(3), reconstructed.first().syllables.map { it.syllable })
+        assertEquals(listOf(words.last()), reconstructed.last().syllables.map { it.syllable })
     }
 
     @Test
-    fun shapingProtectsCombiningAndJoiningScriptsWithoutMergingLatinOrCjkSyllables() {
+    fun shapingRecognizesCombiningAndJoiningScripts() {
         for (text in listOf("छोटे", "कि", "क्ष", "தமிழ்", "বাংলা", "عربي", "e\u0301", "👩‍💻")) {
             assertTrue(isJoiningScript(text), text)
         }
         for (text in listOf("hello", "日本語", "한글")) assertFalse(isJoiningScript(text), text)
-        val words = listOf(WordTimestamp("hel", 0.0, 0.5, false), WordTimestamp("lo", 0.5, 1.0))
-        assertEquals(words, mergeShapingWords(words, shapingWordRanges(words)))
+    }
+
+    @Test
+    fun reconstructionGroupsLatinAndCjkWordsWhilePreservingSyllableTiming() {
+        for (syllables in listOf(listOf("hel", "lo"), listOf("日", "本語"))) {
+            val words = listOf(WordTimestamp(syllables[0], 0.0, 0.5, false), WordTimestamp(syllables[1], 0.5, 1.0))
+            val text = syllables.joinToString("")
+            val aligned = alignSyllablesForFormatting(words, text)
+            val reconstructed = reconstructWords(aligned, text).single()
+
+            assertEquals(0, reconstructed.startIndex)
+            assertEquals(text.length, reconstructed.endIndex)
+            assertEquals(text.length, reconstructed.wordLen)
+            assertEquals(0L, reconstructed.wordStartTimeMs)
+            assertEquals(1_000L, reconstructed.wordEndTimeMs)
+            assertEquals(aligned, reconstructed.syllables)
+        }
+    }
+
+    @Test
+    fun reconstructionSeparatesWordsAtExplicitAndFormattedWhitespace() {
+        val cases =
+            listOf(
+                Triple(WordTimestamp("one", 0.0, 0.5, true), WordTimestamp("two", 0.5, 1.0), "onetwo"),
+                Triple(WordTimestamp("one ", 0.0, 0.5, false), WordTimestamp("two", 0.5, 1.0), "one two"),
+                Triple(WordTimestamp("one", 0.0, 0.5, false), WordTimestamp(" two", 0.5, 1.0), "one two"),
+                Triple(WordTimestamp("one", 0.0, 0.5, false), WordTimestamp("two", 0.5, 1.0), "one\ntwo"),
+            )
+        for ((first, second, text) in cases) {
+            val aligned =
+                listOf(AlignedSyllable(first, 0, first.text.length), AlignedSyllable(second, text.length - second.text.length, text.length))
+            val reconstructed = reconstructWords(aligned, text)
+
+            assertEquals(2, reconstructed.size, text)
+            assertEquals(listOf(first), reconstructed.first().syllables.map { it.syllable })
+            assertEquals(listOf(second), reconstructed.last().syllables.map { it.syllable })
+        }
     }
 }

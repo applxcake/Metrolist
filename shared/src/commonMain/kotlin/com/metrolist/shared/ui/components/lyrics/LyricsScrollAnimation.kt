@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -49,7 +51,8 @@ private const val DEFAULT_FLIP_DURATION_MS = 400L
 private const val MIN_FLIP_DISTANCE_PX = 0.5f
 private const val SHIFT_RING = 32
 
-private val springCache = LinkedHashMap<Long, LyPlusSpring>(64, 0.75f, true)
+private val springCache = LinkedHashMap<Long, LyPlusSpring>(64)
+private val springCacheLock = SynchronizedObject()
 
 internal fun lyPlusSpringFor(
     durationMs: Long,
@@ -59,8 +62,11 @@ internal fun lyPlusSpringFor(
     val clampedZeta = (kotlin.math.round(zeta.coerceIn(0.3f, 0.97f) * 50f) / 50f)
     val zetaKey = (clampedZeta * 100f).roundToInt()
     val cacheKey = (durKey.toLong() shl 16) or (zetaKey.toLong() and 0xFFFFL)
-    synchronized(springCache) {
-        springCache[cacheKey]?.let { return it }
+    synchronized(springCacheLock) {
+        springCache.remove(cacheKey)?.let {
+            springCache[cacheKey] = it
+            return it
+        }
         if (springCache.size >= 64) {
             val eldest = springCache.entries.iterator()
             if (eldest.hasNext()) {

@@ -1185,8 +1185,12 @@ internal fun reconstructWords(
             val gapEnd = next.startOffset
             val hasSpaceBetween =
                 prev.syllable.hasTrailingSpace ||
-                    prev.syllable.text.lastOrNull()?.isWhitespace() == true ||
-                    next.syllable.text.firstOrNull()?.isWhitespace() == true ||
+                    prev.syllable.text
+                        .lastOrNull()
+                        ?.isWhitespace() == true ||
+                    next.syllable.text
+                        .firstOrNull()
+                        ?.isWhitespace() == true ||
                     (gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).any { it.isWhitespace() })
             if (hasSpaceBetween) break
             group.add(next)

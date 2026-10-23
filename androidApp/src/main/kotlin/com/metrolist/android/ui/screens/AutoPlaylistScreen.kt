@@ -671,173 +671,173 @@ fun AutoPlaylistScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-            PlaylistContent(
-                playlist =
-                    PlaylistItem(
-                        id = currentType,
-                        title = autoPlaylistTitle(currentType),
-                        thumbnail = null,
-                    ),
-                songs = displayedSongs,
-                downloadedSongIds = downloadedSongIds,
-                text = playlistContentText(useTrackCount = currentType in setOf("podcasts", "SE")),
-                onPlayAll = {
-                    if (displayedSongs.isNotEmpty()) {
-                        playerConnection?.playQueue(
-                            displayedSongs,
-                            0,
-                            autoPlaylistTitle(currentType),
-                        )
-                    }
-                },
-                onShuffle = {
-                    if (displayedSongs.isNotEmpty()) {
-                        playerConnection?.shuffleQueue(displayedSongs, autoPlaylistTitle(currentType))
-                    }
-                },
-                onTrackClick = { _, index ->
-                    if (selection.active) {
-                        selection.toggle(displayedSongs[index].id)
-                    } else {
-                        playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType))
-                    }
-                },
-                onTrackMenuClick = { song, _ -> selectedMenuSong = song },
-                onTrackLongClick = { song ->
-                    if (!likedReorderMode) selection.begin(song.id)
-                },
-                trackTrailingContent = { song, _ ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                PlaylistContent(
+                    playlist =
+                        PlaylistItem(
+                            id = currentType,
+                            title = autoPlaylistTitle(currentType),
+                            thumbnail = null,
+                        ),
+                    songs = displayedSongs,
+                    downloadedSongIds = downloadedSongIds,
+                    text = playlistContentText(useTrackCount = currentType in setOf("podcasts", "SE")),
+                    onPlayAll = {
+                        if (displayedSongs.isNotEmpty()) {
+                            playerConnection?.playQueue(
+                                displayedSongs,
+                                0,
+                                autoPlaylistTitle(currentType),
+                            )
+                        }
+                    },
+                    onShuffle = {
+                        if (displayedSongs.isNotEmpty()) {
+                            playerConnection?.shuffleQueue(displayedSongs, autoPlaylistTitle(currentType))
+                        }
+                    },
+                    onTrackClick = { _, index ->
                         if (selection.active) {
-                            Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
+                            selection.toggle(displayedSongs[index].id)
                         } else {
-                            IconButton(onClick = { selectedMenuSong = song }) {
-                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more))
+                            playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType))
+                        }
+                    },
+                    onTrackMenuClick = { song, _ -> selectedMenuSong = song },
+                    onTrackLongClick = { song ->
+                        if (!likedReorderMode) selection.begin(song.id)
+                    },
+                    trackTrailingContent = { song, _ ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (selection.active) {
+                                Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
+                            } else {
+                                IconButton(onClick = { selectedMenuSong = song }) {
+                                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more))
+                                }
                             }
                         }
-                    }
-                },
-                contentPadding =
-                    PaddingValues(
-                        top = paddingValues.calculateTopPadding(),
-                        bottom = paddingValues.calculateBottomPadding() + miniPlayerInset,
-                    ),
-                currentSongId = currentSong?.id,
-                isPlaying = isPlaying,
-                onArtistClick = onArtistClick,
-                reorderMode = likedReorderMode,
-                onReorder = { fromIndex, toIndex ->
-                    val from = displayedSongs.getOrNull(fromIndex)
-                    val to = displayedSongs.getOrNull(toIndex)
-                    if (from != null && to != null) {
-                        SongLikeState.moveLike(from.id, to.id)
-                        songs = BlockedContent.filterSongs(SongLikeState.likedSongs)
-                    }
-                },
-                searchQuery = collectionQuery,
-                onSearchQueryChange = { collectionQuery = it },
-                trackContainer = { song, reordering, content ->
-                    SwipeGestureHandler(
-                        onSwipeLeft = { playerConnection?.addToQueue(song) },
-                        onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
-                        enabled = playerConnection != null && Settings.shared.swipeToSong && !reordering && !selection.active,
-                        content = content,
-                    )
-                },
-                header = {
-                    DetailArtGallery(
-                        items = galleryItems,
-                        selectedId = currentType,
-                        onItemSelected = { currentType = it.id },
-                    )
-                },
-                orderControls = {
-                    when {
-                        isStoredCollection -> {
-                            Column {
-                                if (currentType == "downloaded") {
-                                    DownloadQueuePanel(
-                                        manager = songDownloadManager,
-                                        onSeeAll = onOpenDownloadQueue,
+                    },
+                    contentPadding =
+                        PaddingValues(
+                            top = paddingValues.calculateTopPadding(),
+                            bottom = paddingValues.calculateBottomPadding() + miniPlayerInset,
+                        ),
+                    currentSongId = currentSong?.id,
+                    isPlaying = isPlaying,
+                    onArtistClick = onArtistClick,
+                    reorderMode = likedReorderMode,
+                    onReorder = { fromIndex, toIndex ->
+                        val from = displayedSongs.getOrNull(fromIndex)
+                        val to = displayedSongs.getOrNull(toIndex)
+                        if (from != null && to != null) {
+                            SongLikeState.moveLike(from.id, to.id)
+                            songs = BlockedContent.filterSongs(SongLikeState.likedSongs)
+                        }
+                    },
+                    searchQuery = collectionQuery,
+                    onSearchQueryChange = { collectionQuery = it },
+                    trackContainer = { song, reordering, content ->
+                        SwipeGestureHandler(
+                            onSwipeLeft = { playerConnection?.addToQueue(song) },
+                            onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
+                            enabled = playerConnection != null && Settings.shared.swipeToSong && !reordering && !selection.active,
+                            content = content,
+                        )
+                    },
+                    header = {
+                        DetailArtGallery(
+                            items = galleryItems,
+                            selectedId = currentType,
+                            onItemSelected = { currentType = it.id },
+                        )
+                    },
+                    orderControls = {
+                        when {
+                            isStoredCollection -> {
+                                Column {
+                                    if (currentType == "downloaded") {
+                                        DownloadQueuePanel(
+                                            manager = songDownloadManager,
+                                            onSeeAll = onOpenDownloadQueue,
+                                            modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                        )
+                                    }
+                                    CollectionFilterBar(
+                                        text = collectionFilterBarText(),
+                                        query = collectionQuery,
+                                        onQueryChange = { collectionQuery = it },
+                                        sort = collectionSort,
+                                        onSortChange = {
+                                            collectionSort = it
+                                            collectionDirection = it.defaultDirection
+                                            if (currentType == "downloaded") {
+                                                Settings.shared.downloadedCollectionSort = it
+                                                Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
+                                            }
+                                        },
+                                        sortDirection = collectionDirection,
+                                        onSortDirectionChange = {
+                                            collectionDirection = it
+                                            if (currentType == "downloaded") Settings.shared.downloadedCollectionSortDirection = it
+                                        },
                                         modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                        showSearch = false,
                                     )
                                 }
-                                CollectionFilterBar(
-                                    text = collectionFilterBarText(),
-                                    query = collectionQuery,
-                                    onQueryChange = { collectionQuery = it },
-                                    sort = collectionSort,
+                            }
+
+                            isTopCollection -> {
+                                TopPlaylistOrderControls(
+                                    text = topPlaylistOrderControlsText(),
+                                    period = topPeriod,
+                                    sortDirection = topDirection,
+                                    onPeriodChange = { topPeriod = it },
+                                    onSortDirectionChange = { topDirection = it },
+                                    modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                )
+                            }
+
+                            isLikedCollection -> {
+                                PlaylistOrderControls(
+                                    text = playlistOrderControlsText(),
+                                    sort = playlistSort,
+                                    sortDirection = playlistSortDirection,
+                                    reorderMode = isLikedCollection && likedReorderMode,
+                                    canReorder = isLikedCollection,
                                     onSortChange = {
-                                        collectionSort = it
-                                        collectionDirection = it.defaultDirection
-                                        if (currentType == "downloaded") {
-                                            Settings.shared.downloadedCollectionSort = it
-                                            Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
+                                        playlistSort = it
+                                        if (isLikedCollection) Settings.shared.likedSongSort = it else Settings.shared.playlistSongSort = it
+                                    },
+                                    onSortDirectionChange = {
+                                        playlistSortDirection = it
+                                        if (isLikedCollection) {
+                                            Settings.shared.likedSongSortDirection = it
+                                        } else {
+                                            Settings.shared.playlistSongSortDirection =
+                                                it
                                         }
                                     },
-                                    sortDirection = collectionDirection,
-                                    onSortDirectionChange = {
-                                        collectionDirection = it
-                                        if (currentType == "downloaded") Settings.shared.downloadedCollectionSortDirection = it
+                                    onReorderModeChange = {
+                                        likedReorderMode = it
+                                        selection.exit()
                                     },
                                     modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
-                                    showSearch = false,
                                 )
                             }
                         }
+                    },
+                )
 
-                        isTopCollection -> {
-                            TopPlaylistOrderControls(
-                                text = topPlaylistOrderControlsText(),
-                                period = topPeriod,
-                                sortDirection = topDirection,
-                                onPeriodChange = { topPeriod = it },
-                                onSortDirectionChange = { topDirection = it },
-                                modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
-                            )
-                        }
-
-                        isLikedCollection -> {
-                            PlaylistOrderControls(
-                                text = playlistOrderControlsText(),
-                                sort = playlistSort,
-                                sortDirection = playlistSortDirection,
-                                reorderMode = isLikedCollection && likedReorderMode,
-                                canReorder = isLikedCollection,
-                                onSortChange = {
-                                    playlistSort = it
-                                    if (isLikedCollection) Settings.shared.likedSongSort = it else Settings.shared.playlistSongSort = it
-                                },
-                                onSortDirectionChange = {
-                                    playlistSortDirection = it
-                                    if (isLikedCollection) {
-                                        Settings.shared.likedSongSortDirection = it
-                                    } else {
-                                        Settings.shared.playlistSongSortDirection =
-                                            it
-                                    }
-                                },
-                                onReorderModeChange = {
-                                    likedReorderMode = it
-                                    selection.exit()
-                                },
-                                modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
-                            )
-                        }
+                if (isLoading) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = paddingValues.calculateTopPadding()),
+                    ) {
+                        CircularProgressIndicator()
                     }
-                },
-            )
-
-            if (isLoading) {
-                Box(
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = paddingValues.calculateTopPadding()),
-                ) {
-                    CircularProgressIndicator()
                 }
-            }
             }
         }
     }

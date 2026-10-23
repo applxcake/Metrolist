@@ -180,8 +180,7 @@ internal fun AppleWordAnimation(
             ch.code in 0x0300..0x036F || ch.code in 0x3099..0x309A ||
             ch.code == 0x200D || ch.code == 0xFE0F || ch.code == 0xFE0E
 
-    fun isEmphasisAttached(ch: Char): Boolean =
-        emphasisTrailingPunct.indexOf(ch) >= 0 || isGraphemeAttached(ch)
+    fun isEmphasisAttached(ch: Char): Boolean = emphasisTrailingPunct.indexOf(ch) >= 0 || isGraphemeAttached(ch)
 
     fun isNeedSplitChar(cp: Int): Boolean =
         cp in 0x4E00..0x9FFF ||
