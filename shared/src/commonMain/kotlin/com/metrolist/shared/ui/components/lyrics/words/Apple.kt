@@ -183,10 +183,91 @@ internal fun AppleWordAnimation(
 
     val emphasisTrailingPunct = "!?.,;:~…‥。、！？"
 
-    fun isEmphasisAttached(ch: Char): Boolean =
-        emphasisTrailingPunct.indexOf(ch) >= 0 ||
+    fun isGraphemeAttached(ch: Char): Boolean =
+        ch.category == CharCategory.NON_SPACING_MARK ||
+            ch.category == CharCategory.COMBINING_SPACING_MARK ||
+            ch.category == CharCategory.ENCLOSING_MARK ||
             ch.code in 0x0300..0x036F || ch.code in 0x3099..0x309A ||
             ch.code == 0x200D || ch.code == 0xFE0F || ch.code == 0xFE0E
+
+    fun isEmphasisAttached(ch: Char): Boolean =
+        emphasisTrailingPunct.indexOf(ch) >= 0 || isGraphemeAttached(ch)
+
+    fun isNeedSplitChar(cp: Int): Boolean =
+        cp in 0x4E00..0x9FFF ||
+            cp in 0x3400..0x4DBF ||
+            cp in 0x20000..0x2A6DF ||
+            cp in 0x2A700..0x2EBEF ||
+            cp in 0x30000..0x323AF ||
+            cp in 0xF900..0xFAFF ||
+            cp in 0x2F800..0x2FA1F ||
+            cp in 0x3005..0x3007 ||
+            cp in 0x3021..0x3029 ||
+            cp in 0x3038..0x303B ||
+            cp in 0x3041..0x3096 ||
+            cp in 0x309D..0x309F ||
+            cp in 0x30A1..0x30FA ||
+            cp in 0x30FD..0x30FF ||
+            cp in 0x31F0..0x31FF ||
+            cp in 0x32D0..0x32FE ||
+            cp in 0x3300..0x3357 ||
+            cp in 0xFF66..0xFF9F ||
+            cp in 0x1B000..0x1B122 ||
+            cp == 0x1B132 ||
+            cp in 0x1B150..0x1B152 ||
+            cp in 0x1B164..0x1B167 ||
+            cp == 0x1F200
+
+    fun isPunctOrSymbol(ch: Char): Boolean =
+        when (ch.category) {
+            CharCategory.CONNECTOR_PUNCTUATION,
+            CharCategory.DASH_PUNCTUATION,
+            CharCategory.START_PUNCTUATION,
+            CharCategory.END_PUNCTUATION,
+            CharCategory.INITIAL_QUOTE_PUNCTUATION,
+            CharCategory.FINAL_QUOTE_PUNCTUATION,
+            CharCategory.OTHER_PUNCTUATION,
+            CharCategory.MATH_SYMBOL,
+            CharCategory.CURRENCY_SYMBOL,
+            CharCategory.MODIFIER_SYMBOL,
+            CharCategory.OTHER_SYMBOL,
+            -> true
+
+            else -> false
+        }
+
+    fun isNeedSplitOnly(text: String): Boolean {
+        if (text.isEmpty()) return false
+        var hasNeedSplit = false
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            val ch = text[i]
+            if (isNeedSplitChar(cp)) {
+                hasNeedSplit = true
+            } else if (cp != 0x30FC && !ch.isWhitespace() && !isPunctOrSymbol(ch) && !isGraphemeAttached(ch)) {
+                return false
+            }
+            i += if (cp > 0xFFFF) 2 else 1
+        }
+        return hasNeedSplit
+    }
+
+    fun countGraphemes(text: String): Int {
+        if (text.isEmpty()) return 0
+        var count = 0
+        var prevZwj = false
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            val ch = text[i]
+            val attached = count > 0 && (prevZwj || isGraphemeAttached(ch))
+            if (!attached) count++
+            prevZwj = cp == 0x200D
+            i += if (cp > 0xFFFF) 2 else 1
+        }
+        return count
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val widthPx = constraints.maxWidth
@@ -292,7 +373,8 @@ internal fun AppleWordAnimation(
                         val gapStart = prev.endOffset
                         val gapEnd = next.startOffset
                         val hasSpaceBetween =
-                            gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
+                            prev.syllable.hasTrailingSpace ||
+                                (gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).any { it.isWhitespace() })
                         if (hasSpaceBetween) break
                         group.add(next)
                         idx++
@@ -445,8 +527,20 @@ internal fun AppleWordAnimation(
                     val isJoining = isJoiningScript(firstSylText)
 
                     val wordText = word.syllables.joinToString("") { it.syllable.text }
+                    val trimmedWordText = wordText.trim()
+                    val wordDurationMs = (word.wordEndTimeMs - word.wordStartTimeMs).toFloat()
+                    val gateDurationMs =
+                        word.syllables.sumOf { ((it.syllable.endTime - it.syllable.startTime) * 1000).toLong() }
+                    val isGroupGrowable =
+                        !isBackground &&
+                            !isRtlText(wordText) &&
+                            !isNeedSplitOnly(wordText) &&
+                            trimmedWordText.isNotEmpty() &&
+                            countGraphemes(trimmedWordText) <= 7 &&
+                            gateDurationMs >= 1000L
+
                     val charGroups = mutableListOf<MutableList<ClusterMeta>>()
-                    if (!isBackground && !isRtlText(wordText)) {
+                    if (isGroupGrowable) {
                         for (m in metasInRange(word.startIndex, word.endIndex)) {
                             val ch = formattedMainText[m.start]
                             if (ch.isWhitespace()) continue
@@ -458,11 +552,8 @@ internal fun AppleWordAnimation(
                         }
                     }
                     val numChars = charGroups.size
-                    val wordDurationMs = (word.wordEndTimeMs - word.wordStartTimeMs).toFloat()
-                    val gateDurationMs =
-                        word.syllables.sumOf { ((it.syllable.endTime - it.syllable.startTime) * 1000).toLong() }
 
-                    if (numChars in 1..7 && gateDurationMs >= 1000L) {
+                    if (isGroupGrowable && numChars > 0) {
                         val e = maxOf(0.001f, wordDurationMs / 1000f)
                         val delaySec = minOf(e / numChars * 0.4f, 0.4f)
                         val holdMs = 2f * e / numChars * 1000f
