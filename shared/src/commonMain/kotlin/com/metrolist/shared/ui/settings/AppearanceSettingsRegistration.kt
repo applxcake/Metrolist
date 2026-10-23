@@ -433,7 +433,20 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     SettingsChoice(PlayerBackgroundStyle.ANIMATED_GRADIENT.name, stringResource(Res.string.animated_gradient)),
                     SettingsChoice(PlayerBackgroundStyle.LIQUID.name, stringResource(Res.string.liquid)),
                 )
+            val playerTypeChoices =
+                listOf(
+                    SettingsChoice(PlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
+                    SettingsChoice(PlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
+                )
             group("desktopPlayerAppearance", stringResource(Res.string.appearance_player)) {
+                choice(
+                    id = "playerType",
+                    title = stringResource(Res.string.appearance_player_style),
+                    valueLabel =
+                        playerTypeChoices.firstOrNull { it.id == settings.playerType.name }?.label ?: playerTypeChoices.first().label,
+                    choices = playerTypeChoices,
+                    selectedChoiceId = if (settings.playerType == PlayerType.CLASSIC) PlayerType.VINTAGE.name else settings.playerType.name,
+                ) { settings.playerType = PlayerType.valueOf(it) }
                 switch(
                     id = "roundedPlayButton",
                     title = stringResource(Res.string.use_rounded_rect_play_button),
@@ -589,10 +602,18 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             settings.playerThumbnailStyle.takeIf { style -> thumbnailChoices.any { it.id == style.name } }
                 ?: PlayerThumbnailStyle.COMPACT
         val playerTypeChoices =
-            listOf(
-                SettingsChoice(PlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
-                SettingsChoice(PlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
-            )
+            if (host.platform == SettingsPlatform.DESKTOP) {
+                listOf(
+                    SettingsChoice(PlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
+                    SettingsChoice(PlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
+                )
+            } else {
+                listOf(
+                    SettingsChoice(PlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
+                    SettingsChoice(PlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
+                    SettingsChoice(PlayerType.CLASSIC.name, stringResource(Res.string.player_type_classic)),
+                )
+            }
         val playerBackgroundChoices =
             buildList {
                 add(SettingsChoice(PlayerBackgroundStyle.BLURRED_ARTWORK.name, stringResource(Res.string.blurred_artwork)))
@@ -642,9 +663,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 choice(
                     id = "playerType",
                     title = stringResource(Res.string.player_type),
-                    valueLabel = playerTypeChoices.first { it.id == settings.playerType.name }.label,
+                    valueLabel =
+                        playerTypeChoices.firstOrNull { it.id == settings.playerType.name }?.label ?: playerTypeChoices.first().label,
                     choices = playerTypeChoices,
-                    selectedChoiceId = settings.playerType.name,
+                    selectedChoiceId =
+                        if (host.platform == SettingsPlatform.DESKTOP && settings.playerType == PlayerType.CLASSIC) {
+                            PlayerType.VINTAGE.name
+                        } else {
+                            settings.playerType.name
+                        },
                 ) { settings.playerType = PlayerType.valueOf(it) }
                 switch(
                     id = "immersivePlayer",

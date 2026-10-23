@@ -721,7 +721,9 @@ private fun FullscreenVideoControls(
                         contentAlignment = if (swapControls) Alignment.CenterStart else Alignment.Center,
                     ) {
                         if (!isListenTogetherGuest) {
-                            if (Settings.shared.playerType == PlayerType.VINTAGE) {
+                            if (Settings.shared.playerType == PlayerType.VINTAGE ||
+                                Settings.shared.playerType == PlayerType.CLASSIC
+                            ) {
                                 VintagePlayerControls(
                                     text =
                                         VintagePlayerControlsText(
@@ -744,7 +746,12 @@ private fun FullscreenVideoControls(
                                         onUserInteract()
                                         PlayerState.skipNext()
                                     },
-                                    modifier = Modifier.widthIn(max = if (isWideControls) 280.dp else 200.dp),
+                                    buttonSize = if (isWideControls) 64.dp else 52.dp,
+                                    playButtonSize = if (isWideControls) 72.dp else 60.dp,
+                                    iconSize = if (isWideControls) 48.dp else 38.dp,
+                                    playIconSize = if (isWideControls) 56.dp else 46.dp,
+                                    spacing = if (isWideControls) 20.dp else 12.dp,
+                                    modifier = Modifier.widthIn(max = if (isWideControls) 320.dp else 240.dp),
                                 )
                             } else {
                                 PlayerPrimaryControls(

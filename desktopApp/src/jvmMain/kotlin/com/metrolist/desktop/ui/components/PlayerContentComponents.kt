@@ -245,7 +245,9 @@ fun PlayerCoreContent(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (Settings.shared.playerType == PlayerType.VINTAGE) {
+                    if (Settings.shared.playerType == PlayerType.VINTAGE ||
+                        Settings.shared.playerType == PlayerType.CLASSIC
+                    ) {
                         VintagePlayerControls(
                             text =
                                 VintagePlayerControlsText(
@@ -260,7 +262,12 @@ fun PlayerCoreContent(
                             onTogglePlay = { PlayerState.togglePlay() },
                             onSkipNext = { PlayerState.skipNext() },
                             sideButtonColor = textBackgroundColor,
-                            modifier = Modifier.widthIn(max = 300.dp),
+                            buttonSize = 80.dp,
+                            playButtonSize = 88.dp,
+                            iconSize = 64.dp,
+                            playIconSize = 72.dp,
+                            spacing = 28.dp,
+                            modifier = Modifier.widthIn(max = 340.dp),
                         )
                     } else {
                         PlayerPrimaryControls(

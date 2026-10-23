@@ -1557,6 +1557,8 @@
     <string name="player_type_modern">Modern</string>
     <!-- Translators: Option or section label for player type vintage in the settings. -->
     <string name="player_type_vintage">Vintage</string>
+    <!-- Translators: Option or section label for player type classic in the settings. -->
+    <string name="player_type_classic">Classic</string>
     <!-- Translators: Supporting text for the player Canvas switch in the settings. -->
     <!-- Translators: Option or section label for player thumbnail style in the settings. -->
     <string name="player_thumbnail_style">Thumbnail</string>

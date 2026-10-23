@@ -179,6 +179,7 @@ import com.metrolist.shared.ui.components.VintageClassicActionButtons
 import com.metrolist.shared.ui.components.VintageClassicBottomBar
 import com.metrolist.shared.ui.components.VintageClassicControls
 import com.metrolist.shared.ui.components.VintageClassicControlsText
+import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
@@ -1140,7 +1141,7 @@ fun PlayerScreen(
                                                     val isResolvingToVideo = isVideoResolving && !isVideoActive
                                                     val isResolvingToSong = isVideoResolving && isVideoActive
 
-                                                    if (showVideoButton && playerType == PlayerType.VINTAGE) {
+                                                    if (showVideoButton && playerType == PlayerType.CLASSIC) {
                                                         VintageAudioVideoModeSwitcher(
                                                             songDescription = songText,
                                                             videoDescription = videoText,
@@ -1158,7 +1159,7 @@ fun PlayerScreen(
                                                         )
                                                     }
 
-                                                    if (showVideoButton && playerType != PlayerType.VINTAGE) {
+                                                    if (showVideoButton && playerType != PlayerType.CLASSIC) {
                                                         ButtonGroup(
                                                             overflowIndicator = { menuState ->
                                                                 ButtonGroupDefaults.OverflowIndicator(menuState)
@@ -1336,7 +1337,7 @@ fun PlayerScreen(
                                                         }
                                                     }
 
-                                                    if (!showVideoButton && playerType == PlayerType.VINTAGE) {
+                                                    if (!showVideoButton && playerType == PlayerType.CLASSIC) {
                                                         Column(
                                                             horizontalAlignment = Alignment.CenterHorizontally,
                                                             modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp),
@@ -1715,7 +1716,7 @@ fun PlayerScreen(
                                             shrinkHorizontally(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
                                                 fadeOut(animationSpec = tween(canvasFadeDuration)),
                                     ) {
-                                        if (playerType == PlayerType.VINTAGE) {
+                                        if (playerType == PlayerType.CLASSIC) {
                                             VintageClassicActionButtons(
                                                 isLyricsVisible = uiState.isLyricsVisible,
                                                 isLyricsExpanded = uiState.isLyricsExpanded,
@@ -1780,7 +1781,7 @@ fun PlayerScreen(
                                 Spacer(
                                     modifier =
                                         Modifier.height(
-                                            if (usesCanvasThumbnail || playerType == PlayerType.VINTAGE ||
+                                            if (usesCanvasThumbnail || playerType != PlayerType.MODERN ||
                                                 compactPortraitHeight
                                             ) {
                                                 12.dp
@@ -1798,7 +1799,7 @@ fun PlayerScreen(
                                     canSeek = !isListenTogetherGuest,
                                     isCasting = castState.isConnected,
                                     songId = currentSong?.id,
-                                    progressColor = textBackgroundColor.takeIf { playerType == PlayerType.VINTAGE },
+                                    progressColor = textBackgroundColor.takeIf { playerType == PlayerType.CLASSIC },
                                 )
 
                                 AnimatedVisibility(
@@ -1811,7 +1812,7 @@ fun PlayerScreen(
                                             Spacer(
                                                 modifier =
                                                     Modifier.height(
-                                                        if (usesCanvasThumbnail || playerType == PlayerType.VINTAGE ||
+                                                        if (usesCanvasThumbnail || playerType != PlayerType.MODERN ||
                                                             compactPortraitHeight
                                                         ) {
                                                             8.dp
@@ -1821,81 +1822,119 @@ fun PlayerScreen(
                                                     ),
                                             )
 
-                                            if (playerType == PlayerType.VINTAGE) {
-                                                VintageClassicControls(
-                                                    text =
-                                                        VintageClassicControlsText(
-                                                            repeat = stringResource(Res.string.repeat),
-                                                            previous = stringResource(Res.string.previous),
-                                                            play = stringResource(Res.string.play),
-                                                            pause = stringResource(Res.string.pause),
-                                                            next = stringResource(Res.string.next),
-                                                            like = stringResource(Res.string.action_like),
-                                                            unlike = stringResource(Res.string.unlike),
-                                                        ),
-                                                    isPlaying = isPlaying,
-                                                    isLoading = isPlaybackLoading && contentActive,
-                                                    repeatMode = repeatMode,
-                                                    isLiked = isLiked,
-                                                    onToggleRepeat = {
-                                                        Logger.d("Haptics", "Trigger PlayerScreen repeat click")
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        viewModel.toggleRepeat()
-                                                    },
-                                                    onSkipPrevious = {
-                                                        Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        viewModel.previous()
-                                                    },
-                                                    onTogglePlay = {
-                                                        Logger.d("Haptics", "Trigger PlayerScreen play pause click isPlaying=$isPlaying")
-                                                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                                        viewModel.togglePlayPause()
-                                                    },
-                                                    onSkipNext = {
-                                                        Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        viewModel.next()
-                                                    },
-                                                    onToggleLike = {
-                                                        Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        viewModel.toggleLike()
-                                                    },
-                                                    contentColor = textBackgroundColor,
-                                                    buttonColor = textBackgroundColor,
-                                                    onButtonColor = vintageOnButtonColor(textBackgroundColor),
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                )
-                                            } else {
-                                                PlayerPrimaryControls(
-                                                    isPlaying = isPlaying,
-                                                    isLoading = isPlaybackLoading && contentActive,
-                                                    playText = stringResource(Res.string.play),
-                                                    pauseText = stringResource(Res.string.pause),
-                                                    onSkipPrevious = {
-                                                        Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        viewModel.previous()
-                                                    },
-                                                    onTogglePlay = {
-                                                        Logger.d("Haptics", "Trigger PlayerScreen play pause click isPlaying=$isPlaying")
-                                                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                                        viewModel.togglePlayPause()
-                                                    },
-                                                    onSkipNext = {
-                                                        Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        viewModel.next()
-                                                    },
-                                                    showLabels = true,
-                                                    sideButtonContainerColor = sideButtonContainerColor,
-                                                    sideButtonContentColor = sideButtonContentColor,
-                                                    useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    buttonHeight = 67.dp,
-                                                    playPauseFocusRequester = playPauseFocusRequester,
-                                                )
+                                            when (playerType) {
+                                                PlayerType.CLASSIC -> {
+                                                    VintageClassicControls(
+                                                        text =
+                                                            VintageClassicControlsText(
+                                                                repeat = stringResource(Res.string.repeat),
+                                                                previous = stringResource(Res.string.previous),
+                                                                play = stringResource(Res.string.play),
+                                                                pause = stringResource(Res.string.pause),
+                                                                next = stringResource(Res.string.next),
+                                                                like = stringResource(Res.string.action_like),
+                                                                unlike = stringResource(Res.string.unlike),
+                                                            ),
+                                                        isPlaying = isPlaying,
+                                                        isLoading = isPlaybackLoading && contentActive,
+                                                        repeatMode = repeatMode,
+                                                        isLiked = isLiked,
+                                                        onToggleRepeat = {
+                                                            Logger.d("Haptics", "Trigger PlayerScreen repeat click")
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.toggleRepeat()
+                                                        },
+                                                        onSkipPrevious = {
+                                                            Logger.d("Haptics", "Trigger PlayerScreen previous click")
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.previous()
+                                                        },
+                                                        onTogglePlay = {
+                                                            Logger.d(
+                                                                "Haptics",
+                                                                "Trigger PlayerScreen play pause click isPlaying=$isPlaying",
+                                                            )
+                                                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                            viewModel.togglePlayPause()
+                                                        },
+                                                        onSkipNext = {
+                                                            Logger.d("Haptics", "Trigger PlayerScreen next click")
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.next()
+                                                        },
+                                                        onToggleLike = {
+                                                            Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.toggleLike()
+                                                        },
+                                                        contentColor = textBackgroundColor,
+                                                        buttonColor = textBackgroundColor,
+                                                        onButtonColor = vintageOnButtonColor(textBackgroundColor),
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    )
+                                                }
+
+                                                PlayerType.VINTAGE -> {
+                                                    VintagePlayerControls(
+                                                        text = vintagePlayerControlsText(),
+                                                        isPlaying = isPlaying,
+                                                        isLoading = isPlaybackLoading && contentActive,
+                                                        onSkipPrevious = {
+                                                            Logger.d("Haptics", "Trigger PlayerScreen previous click")
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.previous()
+                                                        },
+                                                        onTogglePlay = {
+                                                            Logger.d(
+                                                                "Haptics",
+                                                                "Trigger PlayerScreen play pause click isPlaying=$isPlaying",
+                                                            )
+                                                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                            viewModel.togglePlayPause()
+                                                        },
+                                                        onSkipNext = {
+                                                            Logger.d("Haptics", "Trigger PlayerScreen next click")
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.next()
+                                                        },
+                                                        sideButtonColor = textBackgroundColor,
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    )
+                                                }
+
+                                                PlayerType.MODERN -> {
+                                                    PlayerPrimaryControls(
+                                                        isPlaying = isPlaying,
+                                                        isLoading = isPlaybackLoading && contentActive,
+                                                        playText = stringResource(Res.string.play),
+                                                        pauseText = stringResource(Res.string.pause),
+                                                        onSkipPrevious = {
+                                                            Logger.d("Haptics", "Trigger PlayerScreen previous click")
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.previous()
+                                                        },
+                                                        onTogglePlay = {
+                                                            Logger.d(
+                                                                "Haptics",
+                                                                "Trigger PlayerScreen play pause click isPlaying=$isPlaying",
+                                                            )
+                                                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                            viewModel.togglePlayPause()
+                                                        },
+                                                        onSkipNext = {
+                                                            Logger.d("Haptics", "Trigger PlayerScreen next click")
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.next()
+                                                        },
+                                                        showLabels = true,
+                                                        sideButtonContainerColor = sideButtonContainerColor,
+                                                        sideButtonContentColor = sideButtonContentColor,
+                                                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        buttonHeight = 67.dp,
+                                                        playPauseFocusRequester = playPauseFocusRequester,
+                                                    )
+                                                }
                                             }
                                         }
 
@@ -1903,7 +1942,7 @@ fun PlayerScreen(
                                         AnimatedVisibility(visible = !uiState.isLyricsExpanded) {
                                             Spacer(modifier = Modifier.height(QueuePeekHeight + 32.dp))
                                         }
-                                        if (playerType == PlayerType.VINTAGE && uiState.isLyricsExpanded) {
+                                        if (playerType == PlayerType.CLASSIC && uiState.isLyricsExpanded) {
                                             Spacer(modifier = Modifier.height(24.dp))
                                         }
                                     }
@@ -1957,7 +1996,7 @@ fun PlayerScreen(
                                 }
                             },
                             collapsedContent = {
-                                if (playerType == PlayerType.VINTAGE) {
+                                if (playerType == PlayerType.CLASSIC) {
                                     VintageClassicBottomBar(
                                         queueText = stringResource(Res.string.queue),
                                         sleepTimerText = stringResource(Res.string.sleep_timer),

@@ -1043,57 +1043,62 @@ fun StandardBottomPlayer(
                             horizontalArrangement = if (swapControls) Arrangement.Start else Arrangement.Center,
                         ) {
                             if (!isListenTogetherGuest) {
-                                if (!isListenTogetherGuest) {
-                                    if (Settings.shared.playerType == PlayerType.VINTAGE) {
-                                        VintagePlayerControls(
-                                            text =
-                                                VintagePlayerControlsText(
-                                                    previous = stringResource(Res.string.previous),
-                                                    play = stringResource(Res.string.play),
-                                                    pause = stringResource(Res.string.pause),
-                                                    next = stringResource(Res.string.next),
-                                                ),
-                                            isPlaying = PlayerState.isPlaying,
-                                            isLoading = PlayerState.isPlaybackLoading,
-                                            onSkipPrevious = { PlayerState.skipPrevious() },
-                                            onTogglePlay = { PlayerState.togglePlay() },
-                                            onSkipNext = { PlayerState.skipNext() },
-                                            sideButtonColor = MaterialTheme.colorScheme.onSurface,
-                                            modifier =
-                                                Modifier.widthIn(
-                                                    max =
-                                                        when {
-                                                            isMedium -> 220.dp
-                                                            else -> 280.dp
-                                                        },
-                                                ),
-                                        )
-                                    } else {
-                                        PlayerPrimaryControls(
-                                            isPlaying = PlayerState.isPlaying,
-                                            isLoading = PlayerState.isPlaybackLoading,
-                                            playText = stringResource(Res.string.play),
-                                            pauseText = stringResource(Res.string.pause),
-                                            onSkipPrevious = { PlayerState.skipPrevious() },
-                                            onTogglePlay = { PlayerState.togglePlay() },
-                                            onSkipNext = { PlayerState.skipNext() },
-                                            modifier =
-                                                Modifier.widthIn(
-                                                    max =
-                                                        when {
-                                                            isMedium -> 220.dp
-                                                            else -> 280.dp
-                                                        },
-                                                ),
-                                            buttonHeight = controlsButtonHeight,
-                                            showLabels = isWide,
-                                            sideButtonContainerColor = colorScheme.surfaceContainerHighest,
-                                            sideButtonContentColor = colorScheme.onSurfaceVariant,
-                                            centerButtonContainerColor = colorScheme.primaryContainer,
-                                            centerButtonContentColor = colorScheme.onPrimaryContainer,
-                                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                                        )
-                                    }
+                                if (Settings.shared.playerType == PlayerType.VINTAGE ||
+                                    Settings.shared.playerType == PlayerType.CLASSIC
+                                ) {
+                                    VintagePlayerControls(
+                                        text =
+                                            VintagePlayerControlsText(
+                                                previous = stringResource(Res.string.previous),
+                                                play = stringResource(Res.string.play),
+                                                pause = stringResource(Res.string.pause),
+                                                next = stringResource(Res.string.next),
+                                            ),
+                                        isPlaying = PlayerState.isPlaying,
+                                        isLoading = PlayerState.isPlaybackLoading,
+                                        onSkipPrevious = { PlayerState.skipPrevious() },
+                                        onTogglePlay = { PlayerState.togglePlay() },
+                                        onSkipNext = { PlayerState.skipNext() },
+                                        sideButtonColor = MaterialTheme.colorScheme.onSurface,
+                                        buttonSize = if (isCompact) 52.dp else 60.dp,
+                                        playButtonSize = if (isCompact) 56.dp else 64.dp,
+                                        iconSize = if (isCompact) 40.dp else 48.dp,
+                                        playIconSize = if (isCompact) 46.dp else 56.dp,
+                                        spacing = if (isCompact) 12.dp else 20.dp,
+                                        modifier =
+                                            Modifier.widthIn(
+                                                max =
+                                                    when {
+                                                        isMedium -> 260.dp
+                                                        else -> 320.dp
+                                                    },
+                                            ),
+                                    )
+                                } else {
+                                    PlayerPrimaryControls(
+                                        isPlaying = PlayerState.isPlaying,
+                                        isLoading = PlayerState.isPlaybackLoading,
+                                        playText = stringResource(Res.string.play),
+                                        pauseText = stringResource(Res.string.pause),
+                                        onSkipPrevious = { PlayerState.skipPrevious() },
+                                        onTogglePlay = { PlayerState.togglePlay() },
+                                        onSkipNext = { PlayerState.skipNext() },
+                                        modifier =
+                                            Modifier.widthIn(
+                                                max =
+                                                    when {
+                                                        isMedium -> 220.dp
+                                                        else -> 280.dp
+                                                    },
+                                            ),
+                                        buttonHeight = controlsButtonHeight,
+                                        showLabels = isWide,
+                                        sideButtonContainerColor = colorScheme.surfaceContainerHighest,
+                                        sideButtonContentColor = colorScheme.onSurfaceVariant,
+                                        centerButtonContainerColor = colorScheme.primaryContainer,
+                                        centerButtonContentColor = colorScheme.onPrimaryContainer,
+                                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                                    )
                                 }
                             }
                         }

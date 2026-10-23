@@ -79,6 +79,21 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                     )
                 }
 
+                SettingsPageId.APPEARANCE to "desktopPlayerAppearance" -> {
+                    listOf(
+                        "playerType",
+                        "roundedPlayButton",
+                        "showPlayerCastButton",
+                        "showPlayerVideoButton",
+                        "playerArtwork",
+                        "cropAlbumArt",
+                        "sliderStyle",
+                        "sliderThickness",
+                        "playerBackground",
+                        "swapPlayerControls",
+                    )
+                }
+
                 SettingsPageId.PLAYER to "audio" -> {
                     listOf(
                         "audioQuality",
