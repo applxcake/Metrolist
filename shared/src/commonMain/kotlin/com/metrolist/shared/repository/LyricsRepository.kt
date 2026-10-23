@@ -288,7 +288,7 @@ class LyricsRepository(
             if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) break
         }
 
-        if (databaseDao != null && (finalResult != null || !hadProviderFailure)) {
+        if (databaseDao != null && finalResult?.isComplete != false && (finalResult != null || !hadProviderFailure)) {
             currentCoroutineContext().ensureActive()
             val offsetMs = savedLyricsOffset(videoId)
             return databaseDao
@@ -362,13 +362,19 @@ class LyricsRepository(
         duration: Long?,
         album: String?,
         provider: LyricsProvider,
+        allSources: Boolean = false,
     ): ProviderLyricsFetch =
         try {
             withTimeoutOrNull(
                 (if (provider == LyricsProvider.LYPRIO) LyprioLyricsProvider.SEARCH_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds,
             ) {
                 ProviderLyricsFetch(
-                    lyrics = lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider),
+                    lyrics =
+                        if (allSources) {
+                            lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider)
+                        } else {
+                            listOfNotNull(lyricsClient.getLyrics(title, artist, duration, album, videoId, provider))
+                        },
                 )
             } ?: ProviderLyricsFetch(failed = true)
         } catch (error: CancellationException) {
@@ -384,7 +390,7 @@ class LyricsRepository(
         duration: Long?,
         album: String?,
         provider: LyricsProvider,
-    ): List<LyricsWithProviderModel> = fetchProviderLyrics(videoId, title, artist, duration, album, provider).lyrics
+    ): List<LyricsWithProviderModel> = fetchProviderLyrics(videoId, title, artist, duration, album, provider, allSources = true).lyrics
 
     private data class ProviderLyricsFetch(
         val lyrics: List<LyricsWithProviderModel> = emptyList(),

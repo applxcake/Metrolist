@@ -148,6 +148,7 @@ fun lyricsProviderLabel(
 data class LyricsWithProvider(
     val lyrics: String,
     val provider: String,
+    val isComplete: Boolean = true,
 )
 
 enum class LyricsTimingKind {

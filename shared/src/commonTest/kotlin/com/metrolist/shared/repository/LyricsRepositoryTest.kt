@@ -992,7 +992,7 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun automaticSelectionRanksAllCandidatesAndKeepsOrderWithinEachTier() =
+    fun automaticSelectionUsesBestResultAndKeepsOrderWithinEachTier() =
         runBlocking {
             val plain = MlxBuilder().meta("Plain").unsyncedLine("Plain text").build()
             val line = MlxBuilder().meta("Line").line(1_000, "Line text").build()
@@ -1014,7 +1014,7 @@ class LyricsRepositoryTest {
                 val rich = LyricsWithProvider(word, "Lyprio")
                 val fetcher =
                     FakeLyricsFetcher(
-                        results = mapOf(LyricsProvider.LYPRIO to LyricsWithProvider(line, "Lyprio")),
+                        results = mapOf(LyricsProvider.LYPRIO to rich),
                         candidateResults =
                             mapOf(
                                 LyricsProvider.LYPRIO to
@@ -1022,7 +1022,6 @@ class LyricsRepositoryTest {
                                         LyricsWithProvider("[meta]\nmlx_version=1.0\n[lyrics]\n", "Invalid"),
                                         LyricsWithProvider(plain, "Plain"),
                                         LyricsWithProvider(line, "Line"),
-                                        rich,
                                     ),
                             ),
                     )

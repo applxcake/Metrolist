@@ -62,7 +62,7 @@ class LyricsClient(
         return when (provider) {
             LyricsProvider.LYPRIO -> {
                 val lyprio = checkNotNull(lyprioLyricsProvider) { "Lyprio is not configured" }
-                result("Lyprio") { lyprio.getLyrics(title, artist, duration, album, videoId) }
+                lyprio.getLyrics(title, artist, duration, album, videoId)
             }
 
             LyricsProvider.BETTERLYRICS -> {
@@ -120,7 +120,7 @@ class LyricsClient(
                     )
                 for (candidate in providers) {
                     try {
-                        for (result in getLyricsResults(title, artist, duration, album, videoId, candidate)) {
+                        for (result in listOfNotNull(getLyrics(title, artist, duration, album, videoId, candidate))) {
                             val parsed = LyricsUtils.parseLyrics(result.lyrics)
                             if (parsed.none { it.text.isNotBlank() }) continue
                             val timingKind = lyricsTimingKind(parsed)

@@ -6,12 +6,73 @@ import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LyricsClientTest {
+    @Test
+    fun automaticLookupUsesBestResultAndOnlySourceBrowsingRequestsAllSources() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val allSourcesRequests = mutableListOf<Boolean>()
+            val mlx = MlxBuilder().meta("Lyprio").line(1_000, 2_000, words = listOf(MlxWord("Lyric", 1_000, 2_000))).build()
+            val api =
+                object : YouTubeLyricsApi {
+                    override suspend fun watchNext(videoId: String): JsonObject = error("Unexpected YouTube request")
+
+                    override suspend fun browse(browseId: String): JsonObject = error("Unexpected YouTube request")
+
+                    override suspend fun player(videoId: String): JsonObject = error("Unexpected YouTube request")
+
+                    override suspend fun transcript(videoId: String): List<YouTubeTranscriptCue> = error("Unexpected YouTube request")
+
+                    override suspend fun getText(url: String): String = error("Unexpected YouTube request")
+                }
+            try {
+                HttpClient(
+                    MockEngine { request ->
+                        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        allSourcesRequests += body["allSources"]?.jsonPrimitive?.content == "true"
+                        respond(
+                            """{"status":"ready","complete":true,"results":[{"subprovider":"TEST","format":"mlx","syncType":"word","lyrics":${Json.encodeToString(
+                                mlx,
+                            )}}]}""",
+                            HttpStatusCode.OK,
+                            headersOf("X-Lyprio-Protocol", "2"),
+                        )
+                    },
+                ).use { httpClient ->
+                    val provider =
+                        LyprioLyricsProvider.createOrNull(
+                            httpClient,
+                            "https://lyrics.example",
+                            "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
+                        )
+                    val client = LyricsClient(httpClient, api, provider)
+                    Settings.shared.lyricsEnabledProviders = "LYPRIO"
+                    Settings.shared.lyricsProviderOrder = "LYPRIO"
+                    assertEquals(mlx, client.getLyrics("Song", "Artist", null, null, null, LyricsProvider.AUTO)?.lyrics)
+                    assertEquals(mlx, client.getLyrics("Song", "Artist", null, null, null, LyricsProvider.LYPRIO)?.lyrics)
+                    assertEquals(
+                        listOf(mlx),
+                        client.getLyricsResults("Song", "Artist", null, null, null, LyricsProvider.LYPRIO).map { it.lyrics },
+                    )
+                    assertEquals(listOf(false, false, true), allSourcesRequests)
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun autoUsesTimingQualityThenConfiguredOrderAndEnabledProviders() =
         runBlocking {

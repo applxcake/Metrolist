@@ -35,6 +35,51 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsPersistenceTest {
     @Test
+    fun partialLyricsAreReturnedWithoutCachingAndCompletedLyricsAreRefetched() =
+        runBlocking {
+            val path = Files.createTempFile("lyrics-partial", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation must not run") })
+            try {
+                val partial =
+                    LyricsWithProvider(MlxBuilder().meta("Lyprio").line(1_000, "Earlier line").build(), "Lyprio", isComplete = false)
+                val complete =
+                    LyricsWithProvider(
+                        MlxBuilder().meta("Lyprio").line(1_000, 2_000, words = listOf(MlxWord("Later words", 1_000, 2_000))).build(),
+                        "Lyprio",
+                    )
+                var requests = 0
+                val fetcher =
+                    object : LyricsFetcher {
+                        override suspend fun getLyrics(
+                            title: String,
+                            artist: String,
+                            duration: Long?,
+                            album: String?,
+                            videoId: String?,
+                            provider: LyricsProvider,
+                        ) = if (++requests == 1) partial else complete
+                    }
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+
+                suspend fun fetch() =
+                    repository.getLyrics("song", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.LYPRIO))
+
+                assertEquals(partial, fetch())
+                assertNull(database.dao().cachedLyrics("song"))
+                assertEquals(complete, fetch())
+                assertEquals(complete.lyrics, database.dao().cachedLyrics("song")?.lyrics)
+                assertEquals(complete, fetch())
+                assertEquals(2, requests)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun transientLrcLibFailureIsNotPersistedAndNextLookupCanSucceed() =
         runBlocking {
             val path = Files.createTempFile("lyrics-provider-failure", ".db")

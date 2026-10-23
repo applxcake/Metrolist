@@ -8,7 +8,11 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -16,6 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -32,9 +37,10 @@ class LyprioLyricsProviderTest {
         )
 
     @Test
-    fun signsV2SearchAndReturnsPartialLyricsWithoutWaitingForCompletion() =
+    fun signsV2SearchAndAccumulatesPartialLyricsUntilCompletion() =
         runBlocking {
             val mlx = """{"version":2,"subprovider":"TEST","song":{},"lines":[{"startMs":1000,"text":"Ready now"}]}"""
+            val rich = MlxBuilder().meta("Rich").line(1_000, 2_000, words = listOf(MlxWord("Later", 1_000, 2_000))).build()
             var timestamp = TEST_TIMESTAMP
             var requestCount = 0
             val waits = mutableListOf<Long>()
@@ -73,7 +79,11 @@ class LyprioLyricsProviderTest {
                                     ?.content,
                             )
                             respond(
-                                v2Response("ready", complete = false, result = result(mlx)),
+                                if (requestCount == 2) {
+                                    v2Response("ready", complete = false, result = result(mlx))
+                                } else {
+                                    v2Response("ready", complete = true, result = result(rich, "RICH", "word"))
+                                },
                                 HttpStatusCode.OK,
                                 headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
                             )
@@ -84,18 +94,19 @@ class LyprioLyricsProviderTest {
             client.use {
                 val provider = provider(client, now = { timestamp++ }, wait = waits::add, jitter = { 7L })
                 val results = provider.getLyricsResults("Song", "Artist", null)
-                assertEquals(2, requestCount)
-                assertEquals(listOf(2_007L), waits)
-                assertEquals(1, results.size)
+                assertEquals(3, requestCount)
+                assertEquals(listOf(2_007L, 2_007L), waits)
+                assertEquals(2, results.size)
+                assertEquals(rich, results.first())
                 assertEquals(
                     "Ready now",
                     MlxParser
-                        .parse(results.single())
+                        .parse(results.last())
                         .lines
                         .single()
                         .text,
                 )
-                assertEquals("Lyprio/TEST", lyricsProviderLabel("Lyprio", MlxParser.parse(results.single())))
+                assertEquals("Lyprio/TEST", lyricsProviderLabel("Lyprio", MlxParser.parse(results.last())))
             }
         }
 
@@ -152,7 +163,7 @@ class LyprioLyricsProviderTest {
                 assertEquals(
                     "Legacy",
                     MlxParser
-                        .parse(lyrics)
+                        .parse(lyrics.lyrics)
                         .lines
                         .single()
                         .text,
@@ -253,7 +264,7 @@ class LyprioLyricsProviderTest {
                     MockEngine {
                         requestCount++
                         respond(
-                            v2Response("pending", complete = false, retryAfterMs = 0L),
+                            v2Response("pending", complete = false, retryAfterMs = 2_000L),
                             HttpStatusCode.Accepted,
                             headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
                         )
@@ -263,7 +274,7 @@ class LyprioLyricsProviderTest {
             client.use {
                 val provider = provider(client, wait = {}, jitter = { 1L })
                 assertFailsWith<IllegalStateException> { provider.getLyrics("Song", "Artist", null) }
-                assertEquals(6, requestCount)
+                assertEquals(10, requestCount)
             }
 
             val cancelledClient =
@@ -385,7 +396,7 @@ class LyprioLyricsProviderTest {
                     MockEngine {
                         requestCount++
                         respond(
-                            v2Response("unavailable", complete = false, retryAfterMs = 100L),
+                            v2Response("unavailable", complete = false, retryAfterMs = 1_000L),
                             HttpStatusCode.ServiceUnavailable,
                             headersOf(
                                 HttpHeaders.ContentType,
@@ -402,8 +413,93 @@ class LyprioLyricsProviderTest {
                 assertFailsWith<IllegalStateException> {
                     provider(invalidDelayClient, wait = waits::add, jitter = { 1L }).getLyrics("Song", "Artist", null)
                 }
-                assertEquals(6, requestCount)
-                assertEquals(List(5) { 101L }, waits)
+                assertEquals(20, requestCount)
+                assertEquals(List(19) { 1_001L }, waits)
+            }
+        }
+
+    @Test
+    fun pendingPollingCanFindLyricsAfterMoreThanFiveRetries() =
+        runBlocking {
+            val mlx = MlxBuilder().meta("Lyprio").line(1_000, "Arrived later").build()
+            var requests = 0
+            val waits = mutableListOf<Long>()
+            HttpClient(
+                MockEngine {
+                    requests++
+                    respond(
+                        if (requests < 9) {
+                            v2Response("pending", complete = false, retryAfterMs = 2_000L)
+                        } else {
+                            v2Response("ready", complete = true, result = result(mlx))
+                        },
+                        if (requests < 9) HttpStatusCode.Accepted else HttpStatusCode.OK,
+                        headersOf("X-Lyprio-Protocol", "2"),
+                    )
+                },
+            ).use { client ->
+                val lyrics = assertNotNull(provider(client, wait = waits::add).getLyrics("Song", "Artist", null))
+                assertEquals(mlx, lyrics.lyrics)
+                assertTrue(lyrics.isComplete)
+                assertEquals(9, requests)
+                assertEquals(16_008L, waits.sum())
+            }
+        }
+
+    @Test
+    fun returnsBestAccumulatedPartialWithoutMarkingItCompleteWhenBudgetExpires() =
+        runBlocking {
+            val line = MlxBuilder().meta("Lyprio").line(1_000, "Earlier line").build()
+            val word = MlxBuilder().meta("Lyprio").line(1_000, 2_000, words = listOf(MlxWord("Better", 1_000, 2_000))).build()
+            var requests = 0
+            val waits = mutableListOf<Long>()
+            HttpClient(
+                MockEngine { request ->
+                    requests++
+                    assertNull(Json.parseToJsonElement((request.body as TextContent).text).jsonObject["allSources"])
+                    respond(
+                        v2Response(
+                            "ready",
+                            complete = false,
+                            retryAfterMs = 2_000L,
+                            result = if (requests == 2) result(word, syncType = "word") else result(line),
+                        ),
+                        HttpStatusCode.OK,
+                        headersOf("X-Lyprio-Protocol", "2"),
+                    )
+                },
+            ).use { client ->
+                val lyrics = assertNotNull(provider(client, wait = waits::add).getLyrics("Song", "Artist", null))
+                assertEquals(word, lyrics.lyrics)
+                assertFalse(lyrics.isComplete)
+                assertEquals(10, requests)
+                assertEquals(18_009L, waits.sum())
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun returnsAccumulatedPartialWhenNextPollStalls() =
+        runTest {
+            val mlx = MlxBuilder().meta("Lyprio").line(1_000, "Already available").build()
+            var requests = 0
+            HttpClient(MockEngine) {
+                engine {
+                    dispatcher = StandardTestDispatcher(testScheduler)
+                    addHandler {
+                        if (++requests > 1) delay(30_000L)
+                        respond(
+                            v2Response("ready", complete = false, retryAfterMs = 2_000L, result = result(mlx)),
+                            HttpStatusCode.OK,
+                            headersOf("X-Lyprio-Protocol", "2"),
+                        )
+                    }
+                }
+            }.use { client ->
+                val lyrics = assertNotNull(provider(client, wait = { delay(it) }).getLyrics("Song", "Artist", null))
+                assertEquals(mlx, lyrics.lyrics)
+                assertFalse(lyrics.isComplete)
+                assertTrue(testScheduler.currentTime in 19_000L..20_000L)
             }
         }
 
