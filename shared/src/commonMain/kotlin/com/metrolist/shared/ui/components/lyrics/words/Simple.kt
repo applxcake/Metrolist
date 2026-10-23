@@ -421,7 +421,8 @@ internal fun SimpleWordAnimation(
             }
 
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
-        LaunchedEffect(alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
+        LaunchedEffect(isActiveLine, alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
+            if (!isActiveLine) return@LaunchedEffect
             var firstEmission = animState.isFirstRun
             snapshotFlow { activeSylIdxState.value to currentPositionProvider() }
                 .collectLatest { (activeSylIdx, currentPosition) ->
@@ -473,7 +474,7 @@ internal fun SimpleWordAnimation(
             }
         }
 
-        LaunchedEffect(isActiveLine, lineEndX) {
+        LaunchedEffect(isActiveLine, reachedLineEnd, lineEndX) {
             if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
             val gx = animState.globalX.value
             if (reachedLineEnd && gx in 1f..(lineEndX - 0.5f)) {

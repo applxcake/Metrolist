@@ -712,7 +712,8 @@ internal fun AppleWordAnimation(
             }
 
         val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
-        LaunchedEffect(alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
+        LaunchedEffect(isActiveLine, alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
+            if (!isActiveLine) return@LaunchedEffect
             var firstEmission = animState.isFirstRun
             snapshotFlow { activeSylIdxState.value to currentPositionProvider() }
                 .collectLatest { (activeSylIdx, currentPosition) ->
@@ -753,11 +754,15 @@ internal fun AppleWordAnimation(
                 }
         }
 
-        val targetCS by remember(effectiveEndTimeMs) {
-            derivedStateOf(structuralEqualityPolicy()) { if (currentPositionProvider() > effectiveEndTimeMs) 1f else 0f }
+        val targetCS by remember(isActiveLine, effectiveEndTimeMs) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                if (!isActiveLine && currentPositionProvider() > effectiveEndTimeMs) 1f else 0f
+            }
         }
-        val targetSS by remember(lineStartTime, effectiveEndTimeMs) {
-            derivedStateOf(structuralEqualityPolicy()) { if (currentPositionProvider() in lineStartTime..effectiveEndTimeMs) 1f else 0f }
+        val targetSS by remember(isActiveLine, lineStartTime, effectiveEndTimeMs) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                if (isActiveLine && currentPositionProvider() in lineStartTime..effectiveEndTimeMs) 1f else 0f
+            }
         }
 
         LaunchedEffect(targetCS) {
@@ -877,13 +882,26 @@ internal fun AppleWordAnimation(
                 if (!vc.isHeavy) return@mapIndexed ZeroGrowState
                 val spanMs = vc.emphasisSpanMs()
                 val charDelayMs = vc.charDelayMs
-                val wordActive by remember(vc, isActiveLine) {
-                    derivedStateOf(structuralEqualityPolicy()) { isActiveLine && currentPositionProvider() >= vc.wordStartMs }
+                val latched = remember(vc) { BooleanArray(1) }
+                val wordShouldRun by remember(vc, isActiveLine, lineEndTime) {
+                    derivedStateOf(structuralEqualityPolicy()) {
+                        val pos = currentPositionProvider()
+                        val next =
+                            if (pos < vc.wordStartMs) {
+                                false
+                            } else if (isActiveLine || (pos <= lineEndTime && animState.globalX.value > 0f)) {
+                                true
+                            } else {
+                                latched[0]
+                            }
+                        latched[0] = next
+                        next
+                    }
                 }
                 val growAnim = animState.growAnimFor(idx)
 
-                LaunchedEffect(wordActive, isActiveLine, seekGeneration.value, isPlaying, playbackSpeed) {
-                    if (!isActiveLine) {
+                LaunchedEffect(wordShouldRun, seekGeneration.value, isPlaying, playbackSpeed) {
+                    if (!wordShouldRun) {
                         growAnim.snapTo(0f)
                         return@LaunchedEffect
                     }
@@ -893,28 +911,23 @@ internal fun AppleWordAnimation(
                         return@LaunchedEffect
                     }
                     withContext(FixedMotionDurationScale) {
-                        val started = currentPosition >= vc.wordStartMs
-                        if (!started) {
+                        val elapsedSinceOwnStart = currentPosition - vc.wordStartMs - charDelayMs
+                        if (elapsedSinceOwnStart < 0L) {
                             growAnim.snapTo(0f)
+                            growAnim.animateTo(
+                                1f,
+                                tween(
+                                    durationMillis = (spanMs / playbackSpeed).toInt(),
+                                    delayMillis = ((-elapsedSinceOwnStart) / playbackSpeed).toInt(),
+                                    easing = LinearEasing,
+                                ),
+                            )
                         } else {
-                            val elapsedSinceOwnStart = currentPosition - vc.wordStartMs - charDelayMs
-                            if (elapsedSinceOwnStart < 0L) {
-                                growAnim.snapTo(0f)
-                                growAnim.animateTo(
-                                    1f,
-                                    tween(
-                                        durationMillis = (spanMs / playbackSpeed).toInt(),
-                                        delayMillis = ((-elapsedSinceOwnStart) / playbackSpeed).toInt(),
-                                        easing = LinearEasing,
-                                    ),
-                                )
-                            } else {
-                                val progress = (elapsedSinceOwnStart / spanMs).coerceIn(0f, 1f)
-                                growAnim.snapTo(progress)
-                                val remainingMs = (((1f - progress) * spanMs) / playbackSpeed).toInt()
-                                if (isPlaying && remainingMs > 0) {
-                                    growAnim.animateTo(1f, tween(durationMillis = remainingMs, easing = LinearEasing))
-                                }
+                            val progress = (elapsedSinceOwnStart / spanMs).coerceIn(0f, 1f)
+                            growAnim.snapTo(progress)
+                            val remainingMs = (((1f - progress) * spanMs) / playbackSpeed).toInt()
+                            if (isPlaying && remainingMs > 0) {
+                                growAnim.animateTo(1f, tween(durationMillis = remainingMs, easing = LinearEasing))
                             }
                         }
                     }
@@ -933,7 +946,7 @@ internal fun AppleWordAnimation(
             }
         }
 
-        LaunchedEffect(isActiveLine, lineEndX) {
+        LaunchedEffect(isActiveLine, reachedLineEnd, lineEndX) {
             if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
             val gx = animState.globalX.value
             if (reachedLineEnd && gx in 1f..(lineEndX - 0.5f)) {
@@ -1105,10 +1118,11 @@ internal fun AppleWordAnimation(
                     }.graphicsLayer {
                         clip = false
                         val isFinishing = finishing()
+                        val heavyGrowing = anyHeavyGrowing()
                         compositingStrategy =
-                            if ((isActiveLine || isFinishing) &&
+                            if ((isActiveLine || isFinishing || heavyGrowing) &&
                                 glowPossible &&
-                                anyHeavyGrowing()
+                                heavyGrowing
                             ) {
                                 CompositingStrategy.Offscreen
                             } else {
@@ -1116,13 +1130,14 @@ internal fun AppleWordAnimation(
                             }
                     },
         ) {
-            val currentPosition = if (isActiveLine) currentPositionProvider() else 0L
+            val currentPosition = currentPositionProvider()
             val isFinishing = finishing()
+            val heavyGrowing = anyHeavyGrowing()
             val activeInfo = activeInfoState.value
             val wipeSylIdx = if (isFinishing) lastSylIdx else activeInfo.index
             val wipeLineIdx = if (isFinishing) lineCount - 1 else activeInfo.lineIdx
             val isActiveSylLastOfLine = activeInfo.isLastOfLine
-            val maskCache = if (isActiveLine) maskCacheStore else null
+            val maskCache = if (isActiveLine || isFinishing || heavyGrowing) maskCacheStore else null
             val activeSylProgress = activeSylProgressState.value
             val litAlpha = 1f
             val litColor = litColorCache.get(expressiveAccent, litAlpha)
@@ -1150,7 +1165,7 @@ internal fun AppleWordAnimation(
                 var rise = 0f
 
                 val disableGlowAndGrow = clusterMotionOff[idx]
-                val growFraction = wordEmphasisFraction(isActiveLine, currentPosition, vc.wordStartMs, clusterGrowStates[idx].value)
+                val growFraction = if (currentPosition >= vc.wordStartMs) clusterGrowStates[idx].value else 0f
                 var isEmphasised = false
 
                 if (vc.isHeavy) {
@@ -1265,7 +1280,7 @@ internal fun AppleWordAnimation(
 
                 val isScaling = cdScale != 1.0f
                 val isElevating = clusterIsYMoving[idx]
-                val isAnimating = isActiveLine && (isScaling || isElevating)
+                val isAnimating = (isActiveLine || isFinishing || heavyGrowing) && (isScaling || isElevating)
                 val mask = if (isAnimating) maskCache?.peek(idx) else null
                 if (mask == null || maskCache == null) {
                     if (isScaling) {

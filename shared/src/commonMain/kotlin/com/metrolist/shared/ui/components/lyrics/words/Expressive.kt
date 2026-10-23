@@ -701,7 +701,8 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
-        LaunchedEffect(alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
+        LaunchedEffect(isActiveLine, alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
+            if (!isActiveLine) return@LaunchedEffect
             var firstEmission = animState.isFirstRun
             snapshotFlow { activeSylIdxState.value to currentPositionProvider() }
                 .collectLatest { (activeSylIdx, currentPosition) ->
@@ -742,11 +743,15 @@ internal fun ExpressiveWordAnimation(
                 }
         }
 
-        val targetCS by remember(effectiveEndTimeMs) {
-            derivedStateOf(structuralEqualityPolicy()) { if (currentPositionProvider() > effectiveEndTimeMs) 1f else 0f }
+        val targetCS by remember(isActiveLine, effectiveEndTimeMs) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                if (!isActiveLine && currentPositionProvider() > effectiveEndTimeMs) 1f else 0f
+            }
         }
-        val targetSS by remember(lineStartTime, effectiveEndTimeMs) {
-            derivedStateOf(structuralEqualityPolicy()) { if (currentPositionProvider() in lineStartTime..effectiveEndTimeMs) 1f else 0f }
+        val targetSS by remember(isActiveLine, lineStartTime, effectiveEndTimeMs) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                if (isActiveLine && currentPositionProvider() in lineStartTime..effectiveEndTimeMs) 1f else 0f
+            }
         }
 
         LaunchedEffect(targetCS) {
@@ -782,7 +787,7 @@ internal fun ExpressiveWordAnimation(
             }
         }
 
-        LaunchedEffect(isActiveLine, lineEndX) {
+        LaunchedEffect(isActiveLine, reachedLineEnd, lineEndX) {
             if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
             val gx = animState.globalX.value
             if (reachedLineEnd && gx in 1f..(lineEndX - 0.5f)) {
@@ -1027,7 +1032,7 @@ internal fun ExpressiveWordAnimation(
             val wipeSylIdx = if (isFinishing) lastSylIdx else activeInfo.index
             val wipeLineIdx = if (isFinishing) lineCount - 1 else activeInfo.lineIdx
             val isActiveSylLastOfLine = activeInfo.isLastOfLine
-            val maskCache = if (isActiveLine) maskCacheStore else null
+            val maskCache = if (isActiveLine || isFinishing) maskCacheStore else null
             val activeSylProgress = activeSylProgressState.value
             if (isActiveLine) {
                 for (i in sylSungFactorValues.indices) sylSungFactorValues[i] = sylSungFactors[i].value

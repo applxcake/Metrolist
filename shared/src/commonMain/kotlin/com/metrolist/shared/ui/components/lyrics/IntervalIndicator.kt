@@ -65,7 +65,7 @@ internal fun IntervalIndicator(
             animScale.snapTo(1f)
             delay(GAP_SHOW_DELAY_MS.milliseconds)
             animAlpha.animateTo(1f, tween(GAP_FADE_MS, easing = GapEase))
-        } else if (animateClose) {
+        } else if (animateClose && animAlpha.value > 0f) {
             coroutineScope {
                 launch {
                     delay(GAP_HIDE_FADE_DELAY_MS.milliseconds)

@@ -93,17 +93,18 @@ private fun LyricsBgReveal(
     alignment: TextAlign = TextAlign.Start,
     onLayoutShift: (Float) -> Unit = {},
     durationMs: () -> Long = { 400L },
+    zeta: () -> Float = { SPRING_ZETA_DEFAULT },
     content: @Composable () -> Unit,
 ) {
     val lastLayoutH = remember { intArrayOf(if (visible) -1 else 0) }
     val alpha = remember { Animatable(if (visible) 1f else 0f) }
     val progress = remember { Animatable(if (visible) 1f else 0f) }
     LaunchedEffect(visible) {
-        val baseDuration = durationMs().coerceAtLeast(1L).toFloat()
-        val spring = LyPlusSpring(baseDuration)
+        val baseDuration = durationMs().coerceAtLeast(1L)
+        val spring = lyPlusSpringFor(baseDuration, zeta())
         val inScaleMs = spring.totalMs.roundToInt().coerceAtLeast(1)
-        val inAlphaMs = (baseDuration * 0.95f).roundToInt().coerceIn(300, 450)
-        val outMs = (baseDuration * 0.8f).roundToInt().coerceIn(260, 360)
+        val inAlphaMs = (baseDuration.toFloat() * 0.95f).roundToInt().coerceIn(300, 450)
+        val outMs = (baseDuration.toFloat() * 0.8f).roundToInt().coerceIn(260, 360)
 
         if (visible) {
             val scaleEasing = Easing { f -> spring.value(f * spring.totalMs) }
@@ -859,6 +860,7 @@ internal fun InlineLyricsLine(
                         alignment = alignment,
                         onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
                         durationMs = { flipShifter?.scrollDurationMs ?: 400L },
+                        zeta = { flipShifter?.scrollZeta ?: SPRING_ZETA_DEFAULT },
                     ) {
                         Box(
                             modifier =
@@ -979,6 +981,7 @@ internal fun InlineLyricsLine(
                         alignment = alignment,
                         onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
                         durationMs = { flipShifter?.scrollDurationMs ?: 400L },
+                        zeta = { flipShifter?.scrollZeta ?: SPRING_ZETA_DEFAULT },
                     ) {
                         Box(
                             modifier =
