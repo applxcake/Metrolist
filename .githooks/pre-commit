@@ -3,3 +3,4 @@ set -eu
 
 # Inspect only the staged snapshot; never format, stage, or discard work.
 git diff --cached --check
+python3 "$(dirname "$0")/../scripts/check_compose_resource_escapes.py" --staged

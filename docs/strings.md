@@ -14,7 +14,7 @@ Hinglish uses `values-b+hi+Latn` with the tag `hi-Latn`, so Compose selects Hind
 
 ## Escapes
 
-Compose desktop renders Android-only escapes literally. Use a plain `'` instead of `\'`, and a single `%` where Android would want `%%`. `scripts/check_compose_resource_escapes.py` enforces this in every CI workflow. The import script handles a small set of percent-format keys through `CROSS_PLATFORM_PERCENT_RESOURCES`.
+Compose desktop renders Android-only escapes literally. Use a plain `'` instead of `\'`, and a single `%` where Android would want `%%`. `scripts/check_compose_resource_escapes.py` checks the full catalog in CI. The pre-commit hook uses its `--staged` mode to check changed XML from the Git index, including malformed XML, without reading unstaged changes. The import script handles a small set of percent-format keys through `CROSS_PLATFORM_PERCENT_RESOURCES`.
 
 ## Importing official translations
 

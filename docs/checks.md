@@ -47,7 +47,17 @@ The escape check rejects Android-only `\'` and `%%`, which Compose renders liter
 
 ## Pre-commit hook
 
-Enable the hook with `./scripts/setup-hooks.sh`. It runs `git diff --cached --check` on staged content only. It never formats, stages or discards work. CI checks formatting without changing files.
+Enable both hooks with `./scripts/setup-hooks.sh` in each checkout. Python 3 must be on `PATH`.
+
+`pre-commit` runs `git diff --cached --check`, then validates changed `shared/src/commonMain/composeResources/values*/strings.xml` files from the Git index. It rejects malformed XML and Android-only `\'` or `%%` escapes. Unstaged edits do not affect the result; deleted files are skipped. It never formats, stages, stashes or discards work. Builds and formatting checks remain separate.
+
+## Commit-message hook
+
+`commit-msg` requires a Conventional Commit subject in the form `<type>[optional scope][!]: <description>`, with a nonempty description and no trailing period or whitespace. Allowed types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` and `revert`. Bodies and footers are allowed.
+
+The check is strict. Git-generated `fixup!`, `squash!`, `amend!` and plain merge/revert subjects are rejected too. The hook reports an error without rewriting the message.
+
+`scripts/test_hooks.py` exercises both hooks in a temporary repository, including partial staging and alternate indexes, without committing or touching the real worktree.
 
 ## Packaging failures
 
