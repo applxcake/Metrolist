@@ -2,7 +2,7 @@
   <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Metrolist app icon" width="200" height="200" />
   <div>
       <h1>Metrolist [KMP]</h1>
-      <h3>Multi-platform Material Design YouTube Music client</h3>
+      <h3>A Material Design YouTube Music client for Android, iOS and desktop</h3>
       <div style="display: flex; gap: 1rem;">
         <a href="https://github.com/MetrolistGroup/Metrolist/releases">
           <img src="https://img.shields.io/github/v/release/MetrolistGroup/Metrolist?style=for-the-badge&labelColor=0d1117" alt="Latest release" />
@@ -36,10 +36,10 @@
 > [!WARNING]
 > <details>
 >   <summary>The use of Metrolist to access YouTube Music may violate YouTube's Terms of Service.</summary>
->   <p>By using this app, you acknowledge that you are solely responsible for any consequences resulting from use of this software. Metrolist's contributors are not liable for any damages, claims, or account actions resulting from use of this software. While <b>nobody has been banned or restricted for using Metrolist, and we have not received any reports of such cases</b>, you are using this app at your own risk.</p>
+>   <p>You use Metrolist at your own risk. You are solely responsible for any consequences. Metrolist's contributors are not liable for damages, claims or actions against your account. We have received no reports of bans or restrictions for using Metrolist, but that does not guarantee your account's safety.</p>
 > </details>
 > 
-> **Note:** YouTube Music is **region-restricted**, and the app will not function correctly where the service is unavailable unless you connect via a [VPN/proxy to a supported region](https://one.one.one.one/). Some blocks can be bypassed by just [changing your DNS](https://developers.cloudflare.com/1.1.1.1/setup/).
+> YouTube Music is region-restricted. If the service is unavailable in your region, you need a [VPN or proxy in a supported region](https://one.one.one.one/) to use the app. [Changing your DNS](https://developers.cloudflare.com/1.1.1.1/setup/) can bypass some blocks.
 
 <!---
 
@@ -63,26 +63,24 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 <h1>Features</h1>
 </div>
 
-- Blazingly fast interruption-free YouTube Music playback
-- YouTube Music login support, logged-out users can also fully enjoy the app
-- **Cross-platform support** for Android 9+, iOS 17+, Windows 10+, macOS 15+, and Linux
-- **Material 3 Expressive** design
-- **Discord Rich Presence**, Scrobbling thru **Last.fm and Listenbrainz**
-- **No ads**, ever
-- Listen Together with other people online in real-time
-- Casting to **Google Cast**, F-Cast, SONOS devices, and over DLNA
-- Importing backups/playlists from 29+ other clients and 6 different services
-- Music recognition thru **Shazam**
-- Fast custom lyrics provider, lyrics translations and romanization support
+- YouTube Music playback with or without signing in
+- Android 9+, iOS 17+, Windows 10+, macOS 15+ and Linux support
+- Material 3 Expressive design
+- Discord Rich Presence and scrobbling through Last.fm and ListenBrainz
+- No ads
+- Listen Together for shared playback online
+- Casting to Google Cast, F-Cast and SONOS devices, and over DLNA
+- Backup and playlist imports from 30+ clients and 6 services
+- Music recognition through Shazam
+- Lyrics with translation and romanization
 - Translations in over 15 languages
-- **Video playback** support
-- Extensive content filtering <span style="font-size: 0.75rem;">(AI slop, Explicit-only, SFW-only, etc.)</span>
-- **Canvas from Apple Music**, Spotify, and YouTube Music
-- Multiple player, thumbnail, miniplayer, and background types to choose from
-- Custom font and app icon support
-- ... and much more!
+- Video playback
+- Content filters for AI-generated content, explicit-only playback and SFW-only playback
+- Canvas from Apple Music, Spotify and YouTube Music
+- Player, thumbnail, miniplayer and background styles
+- Custom fonts and app icons
 
-> Any questions? Check out our <a href="https://metrolist.cc/#faq">FAQ page</a> for more information
+> See the <a href="https://metrolist.cc/#faq">FAQ</a> for common questions.
 
 <br>
 
@@ -91,7 +89,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 <h1><a id="download-now"></a>Download now</h1>
 
 <p>
-  <a href="https://metrolist.cc"><strong>Not sure which file you need? Open the download picker →</strong></a>
+  <a href="https://metrolist.cc">Choose a download for your device</a>
 </p>
 
 <table>
@@ -176,7 +174,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
     </td>
     <td align="center" valign="top" width="33%">
       <h2>Android stores</h2>
-      <p>Prefer a client / catalog?</p>
+      <p>Install through an app client or catalog</p>
       <p>
         <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MetrolistGroup/Metrolist/">
           <img alt="Add the Metrolist repository to Obtainium" src="assets/badges/platform/store-obtainium.svg">
@@ -204,7 +202,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 
 <h1><a id="support-the-project"></a>Support the project</h1>
 
-Metrolist is free and open-source software, if you enjoy using it, please consider supporting its development!
+Metrolist is free and open-source. Donations support its development.
 
 <p>
   <a href="https://github.com/sponsors/nyxiereal">
@@ -222,7 +220,7 @@ Metrolist is free and open-source software, if you enjoy using it, please consid
 </p>
 
 <details>
-  <summary>Monero (XMR) - Mostafa Alagamy</summary>
+  <summary>Donate Monero to Mostafa Alagamy</summary>
   <p>
     <img src="assets/XMR.png" alt="Monero QR code" width="150" />
   </p>
@@ -240,7 +238,7 @@ Metrolist is free and open-source software, if you enjoy using it, please consid
 
 <h1>Special thanks</h1>
 
-Metrolist is powered by these incredible open-source projects and libraries.
+Metrolist uses these projects and services.
 
 <table>
   <thead>
@@ -251,28 +249,27 @@ Metrolist is powered by these incredible open-source projects and libraries.
   </thead>
   <tbody>
     <tr>
-      <td align="center"><a href="https://github.com/aleksey-saenko/MusicRecognizer"><strong>MusicRecognizer</strong></a></td>
-      <td>Music recognition feature & Shazam API integration</td>
+      <td align="center"><a href="https://github.com/aleksey-saenko/MusicRecognizer">MusicRecognizer</a></td>
+      <td>Music recognition through the Shazam API</td>
     </tr>
     <tr>
-      <td align="center"><a href="https://github.com/MetrolistGroup/innertubex"><strong>InnerTubeX</strong></a></td>
-      <td>Our own YouTube streaming engine, providing playback capabilities. Thanks for the help <a href="https://github.com/ZemerTeam/">ZemerTeam</a>!</td>
+      <td align="center"><a href="https://github.com/MetrolistGroup/innertubex">InnerTubeX</a></td>
+      <td>YouTube streaming engine, developed with help from <a href="https://github.com/ZemerTeam/">ZemerTeam</a></td>
     </tr>
     <tr>
-      <td align="center"><strong>Lyprio</strong></td>
-      <td>Incredibly fast and efficient lyrics provider, supporting our lyrics fetching pipeline</td>
+      <td align="center">Lyprio</td>
+      <td>Lyrics provider</td>
     </tr>
     <tr>
-      <td align="center"><a href="https://github.com/MetrolistGroup/metroserver"><strong>metroserver</strong></a></td>
+      <td align="center"><a href="https://github.com/MetrolistGroup/metroserver">metroserver</a></td>
       <td>Listen Together real-time synchronization backend</td>
     </tr>
     <tr>
-      <td align="center"><a href="https://www.blacksmith.sh"><strong>Blacksmith</strong></a></td>
-      <td>High-performance GitHub Actions runners powering our CI</td>
+      <td align="center"><a href="https://www.blacksmith.sh">Blacksmith</a></td>
+      <td>GitHub Actions runners for CI</td>
     </tr>
   </tbody>
 </table>
-<h3>We also thank the entire open-source community for every library, tool, and API that powers this project.</h3>
 </div>
 
 <br>
@@ -283,7 +280,7 @@ Metrolist is powered by these incredible open-source projects and libraries.
 
 [![Translation status](https://img.shields.io/weblate/progress/metrolist?style=for-the-badge&labelColor=0d1117)](https://hosted.weblate.org/engage/metrolist/)
 
-<h3>We use Weblate to translate Metrolist. <a href="https://hosted.weblate.org/projects/Metrolist/">Help us bring Metrolist to more people!</a></h3>
+<p>We use Weblate to translate Metrolist. <a href="https://hosted.weblate.org/projects/Metrolist/">Contribute a translation</a>.</p>
 
 <a href="https://hosted.weblate.org/projects/Metrolist/">
   <img src="https://hosted.weblate.org/widget/Metrolist/horizontal-auto.svg" alt="Translation status" />
@@ -294,7 +291,7 @@ Metrolist is powered by these incredible open-source projects and libraries.
 
 <div align="center">
 <h1>Contributors</h1>
-<p>Want to contribute? Start with the <a href="docs/README.md">developer docs</a>.</p>
+<p>To contribute code, start with the <a href="docs/README.md">developer docs</a>.</p>
 <a href="https://github.com/MetrolistGroup/Metrolist/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=MetrolistGroup/Metrolist" alt="Contributors" />
 </a>
@@ -304,7 +301,7 @@ Metrolist is powered by these incredible open-source projects and libraries.
 
 > [!WARNING]
 > <h2>Legal disclaimer</h2>
-> <p>This project is <strong>not affiliated with, funded, authorized, endorsed by, or in any way associated</strong> with YouTube, Google LLC, MetroList MLS, or any of their affiliates and subsidiaries.</p>
+> <p>This project is not affiliated with, funded, authorized or endorsed by YouTube, Google LLC, MetroList MLS, or their affiliates and subsidiaries.</p>
 >
 > <p>All trademarks, service marks, and intellectual property rights referenced in this project belong to their respective owners.</p>
 
@@ -312,7 +309,7 @@ Metrolist is powered by these incredible open-source projects and libraries.
 
 <div align="center">
 
-**Made with ❤️ by [the Metrolist development team](https://github.com/MetrolistGroup)**
+**Developed by [the Metrolist development team](https://github.com/MetrolistGroup)**
 
 **This project stands with Palestine 🇵🇸**
 

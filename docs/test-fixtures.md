@@ -1,15 +1,10 @@
-# Test media fixtures
+# Test fixtures
 
-All checked-in test media is synthesized with FFmpeg. None of it is downloaded footage, music or artwork, so there is no content license to carry forward. FFmpeg and its encoders keep their own licenses, and their executables are not distributed. Tests depend on media properties, not file hashes, so exact bytes may differ between encoder versions.
+Checked-in media is synthesized with FFmpeg, not downloaded music, footage or artwork. The tones are dedicated to the public domain under CC0-1.0. FFmpeg and its encoders retain their own licenses; their executables are not distributed. Tests assert media properties rather than exact encoded bytes, which can vary by encoder version.
 
-## Desktop audio decode (`shared/src/desktopTest/resources/ffmpeg/`)
+## Audio decode fixtures
 
-Two-second 440 Hz stereo tones covering the containers and codecs behind itag 251 (WebM/Opus), itag 140 (M4A/AAC) and the HLS URL fallback (AAC in MPEG-TS). Tests call the production `AudioDecoder` and `FFmpegFrameGrabber`, including S16 PCM conversion, without an audio device, network or system FFmpeg.
-
-- Missing native libraries **fail** these tests rather than skipping them.
-- AAC gets a 60 ms allowance for priming and padding.
-- PCM hashes are reported, so native dependency upgrades can be compared before and after.
-- The tones are dedicated to the public domain (CC0-1.0).
+`shared/src/desktopTest/resources/ffmpeg/` contains two-second 440 Hz stereo tones for WebM/Opus, M4A/AAC and AAC-in-MPEG-TS decoding. Tests use production decoders without network or audio hardware. Missing native libraries must fail rather than skip tests. AAC permits priming/padding variance.
 
 Regenerate with FFmpeg n9.0.2, from the repository root:
 
@@ -20,15 +15,9 @@ ffmpeg -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=2' -ac 2 -c:a 
 ffmpeg -i aac-140.m4a -c:a copy -f hls -hls_time 1 -hls_playlist_type vod -hls_segment_filename 'hls-%d.ts' hls.m3u8
 ```
 
-The desktop `ffmpeg/canvas-source.mp4` fixture is a copy of the synthesized Android canvas clip below. `VideoGrabberTest` uses its muxed audio/video tracks to verify that audio-only decoding never opens a video codec. Regenerate the Android MP4 with the command below and copy it to `shared/src/desktopTest/resources/ffmpeg/canvas-source.mp4`.
+## Canvas clips
 
-## Android canvas clips (`androidApp/src/androidTest/assets/`)
-
-`canvas-source.mp4` (H.264/AAC) and `canvas-source.webm` (VP9/Opus) each hold 32 seconds of 64x48 video at 10 fps, with a keyframe every second and an audio track. Together they are about 135 KiB. They are packaged only in the instrumentation test APK, never in the app.
-
-`CanvasClipsTest` extracts four nonsequential three-second clips. It checks that timestamps are continuous and audio is excluded, then reads the cached result after reopening the cache with no network source.
-
-Regenerate with FFmpeg n9.0.2 built with libx264, libvpx-vp9 and libopus, from the repository root:
+The Android instrumentation fixtures are 32-second 64x48 clips with audio and one keyframe per second. Only the test APK packages them. Regenerate from the repository root with FFmpeg n9.0.2 and libx264, libvpx-vp9 and libopus:
 
 ```sh
 ffmpeg -hide_banner -loglevel error -y \
@@ -45,58 +34,25 @@ ffmpeg -hide_banner -loglevel error -y \
   androidApp/src/androidTest/assets/canvas-source.webm
 ```
 
-## Prism backup import (`shared/src/desktopTest/resources/backup/prism.sql`)
+Copy the generated MP4 to `shared/src/desktopTest/resources/ffmpeg/canvas-source.mp4` for desktop audio-only decoding checks against a muxed video source.
 
-This is an authored, synthetic SQLite fixture with invented songs and listening events,
-not a user's backup. `PrismBackupImportTest` creates the database from the SQL at test
-runtime and wraps it with synthetic JSON/XML entries in a ZIP. No binary fixture or
-external generator is needed; edit the SQL and inline companion records to regenerate it.
+## Prism backup import
 
-The format was researched from [Yigder/Prism at 498965a9a3031ac3864051a334a0025334ba6a29](https://github.com/Yigder/Prism/tree/498965a9a3031ac3864051a334a0025334ba6a29)
-(GPL-3.0-or-later): `data/Backup.kt`, `data/db/Database.kt`, the exported Room v8 schema,
-`data/PrismLibrary.kt`, `data/OfflineLibrary.kt`, `data/ArtistPrefs.kt`, and
-`data/model/Models.kt` under `app/src/main/java/com/prism/music/`. The importer was
-implemented independently; no Prism implementation code was copied or executed.
+`shared/src/desktopTest/resources/backup/prism.sql` contains invented songs and listening events. `PrismBackupImportTest` constructs a database from that SQL and adds synthetic JSON/XML companion records in a ZIP. Edit those sources to regenerate the fixture; never substitute a user's backup.
 
-Prism ZIP backups contain `databases/prism.db` and optional SQLite sidecars. The
-foreign importer also reads these exact companion paths after detecting Prism's schema:
+The format was researched from [Yigder/Prism at 498965a9a3031ac3864051a334a0025334ba6a29](https://github.com/Yigder/Prism/tree/498965a9a3031ac3864051a334a0025334ba6a29), under GPL-3.0-or-later. Sources included the exported Room v8 schema and `data/Backup.kt`, `data/db/Database.kt`, `data/PrismLibrary.kt`, `data/OfflineLibrary.kt`, `data/ArtistPrefs.kt` and `data/model/Models.kt` under `app/src/main/java/com/prism/music/`. No Prism implementation code was copied or executed.
 
-- `files/library/prism.json`: local playlists with track order, descriptions and
-  timestamps, plus locally saved albums.
-- `files/offline/library.json`: the last synced artist, album and playlist bookmarks.
-- `files/offline/pages/<id>.json`: cached membership of playlists listed in that
-  library snapshot, preserving track order and editability.
-- `shared_prefs/artist_prefs.xml`: starred artists, from the `favorites` JSON string.
+Prism ZIPs contain `databases/prism.db`, optional SQLite sidecars and these companion paths:
 
-Song metadata, credited artists, likes and their dates, and `play_events` timestamps
-and listening durations map into the existing foreign-library merge. Listening totals
-are summed from events, including events excluded only from Prism's taste profile.
-The `lastPlayed` track-start marker does not supply a listening duration and is not
-turned into a fabricated completed play. Raw database imports cannot recover the
-companion collections. Existing Metrolist metadata is retained, and repeat imports
-reuse the existing playlist and history deduplication behavior.
+- `files/library/prism.json` for local playlists and saved albums.
+- `files/offline/library.json` for synced bookmarks.
+- `files/offline/pages/<id>.json` for cached playlist membership and order.
+- `shared_prefs/artist_prefs.xml` for starred artists in its `favorites` JSON string.
 
-Settings and credentials, local media, downloads, live stations, mixes, podcast-show
-bookmarks, browsing-only caches, lyrics/romanization caches, recognition records,
-artwork files, and Prism-specific recommendation data are not restored. Video, upload,
-explicit and episode flags are retained where the source records provide them. Saved
-remote playlists without a cached page are imported as bookmarks with no local tracks.
-No network requests are made to fill missing data. Archive extraction remains bounded
-by the existing size limits, with up to 4,096 entries to allow Prism's many companion
-files; unusually large backups should be exported without downloads. Malformed
-recognized companion data fails before any library merge, and external XML entities are rejected.
+Raw database imports cannot recover those companion collections. Listening durations come from `play_events`, never a fabricated duration from `lastPlayed`. Preserve existing Metrolist metadata and import deduplication. Do not fetch missing data from the network or import credentials/settings, local media or Prism-specific caches. Malformed recognized companion data and external XML entities must fail before merging. Preserve extraction size limits and the 4,096-entry cap; export oversized backups without downloads.
 
 ## Uploaded-song response shapes
 
-`shared/src/commonTest/kotlin/com/metrolist/shared/api/UploadedSongsTest.kt` contains
-synthetic JSON with invented titles, IDs and cookies, not captured account responses.
-It combines the existing `HomePageParsingTest` shelf/tab/continuation shapes with the
-upload renderer paths already handled by `YouTubeResponseParser`. The second direct
-continuation shape is declared in the pinned InnerTubeX v0.11.2 `BrowseResponse` model.
-The private-upload video type is also used by Prism's `data/innertube/Parser.kt` and
-its #101 playback fix, reviewed as source only. The fixture checks queue-menu,
-playlist-item, watch and overlay IDs, upload metadata, both shelf continuations,
-authenticated library inclusion, HTTP errors, session changes and queue serialization.
-It does not establish the response currently returned for a particular Google account.
-`DefaultStreamResolverTest` checks upload identity and hints across video-mode requests
-and a rejected-client retry without accessing YouTube.
+`shared/src/commonTest/kotlin/com/metrolist/shared/api/UploadedSongsTest.kt` uses invented JSON titles, IDs and cookies, not captured account responses. Shapes derive from existing parser fixtures and the pinned InnerTubeX `BrowseResponse` model. Prism's upload parser and issue #101 were reviewed as source only.
+
+These fixtures and `DefaultStreamResolverTest` check upload parsing, authentication and identity propagation without YouTube access. They cannot establish the live response or immediate post-upload visibility for any particular Google account.

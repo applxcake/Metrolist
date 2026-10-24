@@ -40,6 +40,7 @@ import java.nio.channels.SocketChannel
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
+// Off-workspace buffer swaps can block the EDT and delay media commands on Hyprland (#345).
 @Composable
 internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
     val instance = System.getenv("HYPRLAND_INSTANCE_SIGNATURE")?.takeIf(String::isNotBlank) ?: return

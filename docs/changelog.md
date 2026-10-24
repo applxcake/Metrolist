@@ -1,6 +1,6 @@
 ---v13.7.0
 # KMP status update
-Metrolist-KMP remains in alpha, but tester feedback has been very positive. To try it, join our Discord and donate at least $1 to support development.
+Metrolist-KMP remains in alpha. To try it, join our Discord and donate at least $1 to support development.
 
 ## Highlights
 - Migrated networking to InnerTubeX with automatic client fallback (@nyxiereal)
@@ -28,17 +28,15 @@ Metrolist-KMP remains in alpha, but tester feedback has been very positive. To t
 
 New contributors: @RizkLee (#4277), @GameOn223 (#4269), and @makro17 (#4270)
 
-**Full changelog**: https://github.com/MetrolistGroup/Metrolist/compare/v13.6.3...v13.7.0
+Full changelog: https://github.com/MetrolistGroup/Metrolist/compare/v13.6.3...v13.7.0
 
 ---v13.6.3
 
-This is a hotfix release to fix borked lyrics and media controller. We apologize for the inconvenience.  
-
-~ MetrolistGroup
+This hotfix repairs lyrics and the media controller.
 
 ---v13.6.2
-# THE FUTURE OF METROLIST
-Metrolist KMP is almost ready. We are ironing out the remaining bugs and preparing for release, but it is still at least a couple of weeks away.
+# KMP development
+We are fixing the remaining bugs in Metrolist KMP and preparing for release. It is still at least a couple of weeks away.
 
 # Major changes
 - Fixed playback issues caused by changes that also broke official apps (@nyxiereal)
@@ -60,15 +58,15 @@ Metrolist KMP is almost ready. We are ironing out the remaining bugs and prepari
 - Rounded the corners of exported lyrics images (@arpitagarwal1301)
 - Updated dependencies (@nyxiereal)
 
-## New Contributors
+## New contributors
 * @SimoneFelici made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/4102
 * @arpitagarwal1301 made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/4178
 
-**Full Changelog**: https://github.com/MetrolistGroup/Metrolist/compare/v13.6.1...v13.6.2
+Full changelog: https://github.com/MetrolistGroup/Metrolist/compare/v13.6.1...v13.6.2
 
 ---v13.6.1
-# THE FUTURE OF METROLIST
-The new Kotlin Multiplatform version of Metrolist is now in a good state, and we are aiming to release it within the next month. Until then, the current app will remain in maintenance mode and receive bug fixes and minor improvements.
+# KMP development
+We aim to release the Kotlin Multiplatform version of Metrolist within the next month. Until then, the current app remains in maintenance mode and receives bug fixes and minor improvements.
 
 # Major changes
 - Improved playback reliability and recovery from YouTube player failures (@alltechdev @JASK625 @kairosci @mostafaalagamy @nyxiereal)
@@ -87,41 +85,41 @@ The new Kotlin Multiplatform version of Metrolist is now in a good state, and we
 - Fixed sleep timer crashes and restored saved defaults (@johannesbrauer @mostafaalagamy)
 - Improved library sync performance and YouTube player compatibility (@mostafaalagamy @nyxiereal)
 
-## New Contributors
+## New contributors
 * @HansHolz09 made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3837
 
-**Full Changelog**: https://github.com/MetrolistGroup/Metrolist/compare/v13.6.0...v13.6.1
+Full changelog: https://github.com/MetrolistGroup/Metrolist/compare/v13.6.0...v13.6.1
 
 ---v13.5.0
-# MAINTENANCE MODE
-Metrolist is currently in maintenance mode. This means we will only be fixing bugs and making minor improvements. Please do not submit PRs for new features or major changes, as they will not be accepted.
+# Maintenance mode
+Metrolist is in maintenance mode. We accept only bug fixes and minor improvements. Do not submit PRs for new features or major changes.
 
 # Major changes
 - Rewrote the Discord RPC integration again (@adrielGGmotion @nyxiereal)
 - Fixed random playback issues and pauses (@DanielSchmerber @isotjs)
-- Fixed liked songs, playlists, albums, search results, etc. not displaying properly (@adrielGGmotion @nyxiereal)
+- Fixed display issues with liked songs, playlists, albums and search results (@adrielGGmotion @nyxiereal)
 
 ## Notable new features
 - Added a toggle for automatic radio queue generation (@FireLion137)
 - Added automatic tablet UI scaling (@kairosci)
-- Toggle from repeat(1) to repeat(all) after song change (@sunjeetkajla)
+- Switch from repeat one to repeat all after a song change (@sunjeetkajla)
 
 ## Other improvements
-- Fixe covers not loading sometimes (@Arjuanto)
-- Artist names are now split properly, and are now clickable (@kairosci)
+- Fixed covers sometimes failing to load (@Arjuanto)
+- Fixed artist name splitting and made the names clickable (@kairosci)
 - Fixed multiple crashes (@kairosci @nyxiereal)
 - Improved audio normalization (@kairosci)
 - Fixed search results not being combined properly (@kairosci)
 - Fixed 'High quality' option not choosing the highest quality option (@kairosci)
 - Fixed history sync not working (@kairosci)
 
-## New Contributors
+## New contributors
 - @DanielSchmerber made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3777
 - @Arjuanto made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3780
 
 ---v13.4.3
-# MAINTENANCE MODE
-Metrolist is currently in maintenance mode. This means we will only be fixing bugs and making minor improvements. Please do not submit PRs for new features or major changes, as they will not be accepted.
+# Maintenance mode
+Metrolist is in maintenance mode. We accept only bug fixes and minor improvements. Do not submit PRs for new features or major changes.
 
 # Major changes
 - Rewrote the Discord RPC integration (@adrielGGmotion)
@@ -129,25 +127,25 @@ Metrolist is currently in maintenance mode. This means we will only be fixing bu
 - Added a new playlist widget (@David-2765 @AntonioDionisio05)
 
 ## Notable new features
-- Added proper apple music lyrics support (@adrielGGmotion)
+- Added Apple Music lyrics support (@adrielGGmotion)
 - Added a normalization level selector (@Jeff0945)
-- Added the ability to hide monthly/weekly most playlists (@isotjs)
+- Added an option to hide monthly and weekly most-played playlists (@isotjs)
 
 ## Other improvements
-- Improve overall performance and stability (@adrielGGmotion @nyxiereal)
-- Fixed devnagari lyrics not being displayed properly (@cloud-zip)
-- Improve lyrics fetching speed (@nyxiereal)
+- Improved performance and stability (@adrielGGmotion @nyxiereal)
+- Fixed Devanagari lyrics display (@cloud-zip)
+- Improved lyrics fetching speed (@nyxiereal)
 - Fixed crashes and some memory leaks (@nyxiereal)
 - Fixed images being low resolution for some users (@adrielGGmotion)
-- Handle playlist paging properly (@kairosci)
-- Multiple smaller improvements by @kairosci <3
+- Fixed playlist paging (@kairosci)
+- Made smaller improvements (@kairosci)
 
-## New Contributors
+## New contributors
 - @Jeff0945 made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3358
 
 ---v13.4.2
-# MAINTENANCE MODE
-Metrolist is currently in maintenance mode. This means we will only be fixing bugs and making minor improvements. Please do not submit PRs for new features or major changes, as they will not be accepted.
+# Maintenance mode
+Metrolist is in maintenance mode. We accept only bug fixes and minor improvements. Do not submit PRs for new features or major changes.
 
 # Major changes
 - Fixed random crashes and some memory leaks (@nyxiereal)
@@ -164,47 +162,47 @@ Metrolist is currently in maintenance mode. This means we will only be fixing bu
 - Fixed the re-sync button for experimental lyrics (@nyxiereal)
 - Fixed listen together not working (@nyxiereal)
 - Added back support for choosing an account upon login (@nyxiereal)
-- Implemented concurrent fetching, fix lyrics fetch ordering, and optimize LyricsPlus server selection (@ibratabian17)
+- Added concurrent lyrics fetching, fixed fetch ordering and optimized LyricsPlus server selection (@ibratabian17)
 - Corrected the play-next shuffle order (@johannesbrauer)
 - Improved the Android Auto icon (@ThatOneCalculator)
 
-## New Contributors
+## New contributors
 - @ndellagrotte made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3487
 - @cmeka made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3534
 - @punkscience made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3517
 
 ---v13.4.1
-# MAINTENANCE MODE
-Metrolist is currently in maintenance mode. This means we will only be fixing bugs and making minor improvements. Please do not submit PRs for new features or major changes, as they will not be accepted.
+# Maintenance mode
+Metrolist is in maintenance mode. We accept only bug fixes and minor improvements. Do not submit PRs for new features or major changes.
 
 # Major changes
 - Fixed cached songs showing up in the downloads playlist (@nyxiereal)
 - Fixed multiple playback issues and prepared for YouTube's player changes (@mostafaalagamy @nyxiereal)
 
 ## Notable new features
-- Added the ability to paste URLs to the search to play them directly (@nyxiereal)
+- Added direct playback by pasting URLs into search (@nyxiereal)
 - Added a search bar to the Library screen (@isotjs)
 - Added a setting to bind pitch and speed together (@sasha-melech)
 - Added support for Gemini voice playback (@FireLion137)
-- Added an option choose the highest possible audio quality (@nyxiereal @kairosci)
+- Added an option to choose the highest available audio quality (@nyxiereal @kairosci)
 - Added a button to create a playlist from the Library screen (@SunjeetKajla)
 
 ## Other improvements
 - Moved the resync button to the lyrics menu (@nyxiereal)
-- Properly reset player on IO errors (@kairosci)
+- Fixed player reset after IO errors (@kairosci)
 - Multiple improvements to lyrics fetching and parsing (@kairosci @nyxiereal @ibratabian17)
-- Made autoplay disablable from the settings (@kairosci)
+- Added a setting to disable autoplay (@kairosci)
 - Fixed foreground/background service crashes (@kairosci)
 - Fixed Play next not working (@johannesbrauer)
-- Properly handle database updates on download removal (@kairosci)
-- Use lyricsplus caching to lower server load (@binimum)
+- Fixed database updates when removing downloads (@kairosci)
+- Used LyricsPlus caching to lower server load (@binimum)
 - Performance optimizations (@stopper2408)
 - Prefetch lyrics for the next song if currently viewing lyrics (@nyxiereal)
 - Fixed multiple issues with Listen Together (@nyxiereal)
 - Fixed multiple issues with the experimental lyrics (@nyxiereal)
 - Fixed pause music on task clear not working (@nyxiereal)
 
-## New Contributors
+## New contributors
 * @ibratabian17 made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3474
 * @sasha-melech made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3301
 * @FireLion137 made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3500
@@ -212,18 +210,16 @@ Metrolist is currently in maintenance mode. This means we will only be fixing bu
 * @stopper2408 made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3506
 * @SunjeetKajla made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3505
 
-**Full Changelog**: https://github.com/MetrolistGroup/Metrolist/compare/v13.4.0...v13.4.1
+Full changelog: https://github.com/MetrolistGroup/Metrolist/compare/v13.4.0...v13.4.1
 ---v13.4.0
-# MAINTENANCE MODE
-Metrolist is currently in maintenance mode. This means we will only be fixing bugs and making minor improvements. Please do not submit PRs for new features or major changes, as they will not be accepted.
+# Maintenance mode
+Metrolist is in maintenance mode. We accept only bug fixes and minor improvements. Do not submit PRs for new features or major changes.
 
-No, this is not an April Fools joke, even though this update is being released on April 1st.
-
-We are working on something big for the future of Metrolist - this is not the end of the project.
+This April 1 release starts maintenance mode. Metrolist development continues.
 
 # Major changes
 - Multiple playback fixes and reliability improvements (@alltechdev)
-- Revamped the entire Lyrics engine, improving lyric accuracy and usability (@adrielGGmotion)
+- Updated the lyrics engine to improve accuracy and usability (@adrielGGmotion)
 - Fixed multiple crash issues (@kairosci, @nyxiereal)
 - Multiple improvements to Android Auto support (@andker87)
 - Fixed multiple grammar and text inconsistency issues in the project (@TheRebo)
@@ -233,14 +229,14 @@ We are working on something big for the future of Metrolist - this is not the en
 - Added music alarm scheduling (@0xarchit)
 - Added miniplayer styles (@johannesbrauer)
 - Added a button to copy all song lyrics to the clipboard (@kairosci)
-- Added a time transfer feature to move listening time between songs in the stats page (@finley-webber)
+- Added listening-time transfers between songs on the stats page (@finley-webber)
 - Added customization support for the AI prompt used for translations (@nyxiereal)
 - Added a notification-based music recognition for the QS tile shortcut (@isotjs)
 
 ## Other improvements
 - Fixed incorrect artist order for multi-artist songs (@AntonioDionisio05)
 - Fixed playtime in the stats page not being fully visible (@David-2765)
-- Improved radio to start seamlessly when initiated from the currently playing track (@luigiwwmf)
+- Improved radio startup from the currently playing track (@luigiwwmf)
 - Improved the UI for tablets (@adrielGGmotion)
 - Improved the About Screen layout (@adrielGGmotion)
 - Fixed ghost adds on playlists (@johannesbrauer)
@@ -254,20 +250,20 @@ We are working on something big for the future of Metrolist - this is not the en
 - Redesigned some components to use Material 3 Expressive (@johannesbrauer)
 - Fixed links in the README (@Lolen10 @nyxiereal)
 
-## New Contributors
+## New contributors
 * @AntonioDionisio05 made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3255
 * @David-2765 made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3271
 * @luigiwwmf made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3293
 * @gergesh made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3300
 * @Lolen10 made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3328
 
-**Full Changelog**: https://github.com/MetrolistGroup/Metrolist/compare/v13.3.0...v13.3.1
+Full changelog: https://github.com/MetrolistGroup/Metrolist/compare/v13.3.0...v13.3.1
 ---v13.3.0
 # Major changes
-- Implemented song upload and delete functionality (@alltechdev)
+- Added song uploads and deletion (@alltechdev)
 - Multiple playback fixes and reliability improvements (@alltechdev, @mostafaalagamy)
-- Fixed proguard rules causing issues with Reproducible Builds (@nyxiereal)
-- Fixed proguard rules removing Listen Together protobuf classes (@mostafaalagamy)
+- Fixed ProGuard rules that broke reproducible builds (@nyxiereal)
+- Fixed ProGuard rules that removed Listen Together protobuf classes (@mostafaalagamy)
 - Added a playlist export option to the playlist context menu (@nyxiereal)
 
 ## Notable new features
@@ -282,26 +278,26 @@ We are working on something big for the future of Metrolist - this is not the en
 - Removed useless and stale strings from the codebase (@nyxiereal)
 - Refined the song details view (@omardotdev)
 - Added support for Mistral AI models (@nyxiereal)
-- Redesigned the lastfm integration settings (@omardotdev)
-- Fixed importing csv files crashing the app (@nyxiereal)
-- Prevent guest playback while in listen together (@nyxiereal)
+- Redesigned Last.fm integration settings (@omardotdev)
+- Fixed crashes when importing CSV files (@nyxiereal)
+- Prevented guest playback while in Listen Together (@nyxiereal)
 - Fixed podcasts not working for logged-out users (@alltechdev)
 - Updated dependencies (@nyxiereal)
 
-## New Contributors
+## New contributors
 * @isotjs made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/3090
 
-**Full Changelog**: https://github.com/MetrolistGroup/Metrolist/compare/v13.2.1...v13.3.0
+Full changelog: https://github.com/MetrolistGroup/Metrolist/compare/v13.2.1...v13.3.0
 ---v13.2.1
 >[!WARNING]
->Listen Together doesn't work in v13.2.1! Use v13.2.0 if you need it.
+>Listen Together does not work in v13.2.1. Use v13.2.0 if you need it.
 
-## Hot Fixes
-- Fix interface lag issue
-- Fix navigate local playlists pinned in speed dial
+## Hotfixes
+- Fixed interface lag
+- Fixed navigation to local playlists pinned in Speed Dial
 - Removed "cache songs only after playback has started" option
 
-**Full Changelog**: https://github.com/MetrolistGroup/Metrolist/compare/v13.2.0...v13.2.1
+Full changelog: https://github.com/MetrolistGroup/Metrolist/compare/v13.2.0...v13.2.1
 ---v13.2.0
 # Major changes
 - Fixed playback breaking due to YouTube's February 2026 n-transform changes (@alltechdev)
@@ -312,10 +308,10 @@ We are working on something big for the future of Metrolist - this is not the en
 ## Notable new features
 - Added an option to cache songs only after playback has started (@kairosci)
 - Added a music recognizer home screen widget (@mostafaalagamy)
-- Rewrote music recognizer in pure Kotlin, removing NDK dependency and reducing APK size (@mostafaalagamy)
-- Overhauled lyrics: added LyricsPlus provider, AI lyric fixes, untranslation support, and provider priority settings (@nyxiereal)
-- Changed listen together to use protobuf, lowering latency and improving reliability (@nyxiereal)
-- Added auto-approve setting for listen together song requests (@nyxiereal)
+- Rewrote the music recognizer in pure Kotlin to remove its NDK dependency and reduce APK size (@mostafaalagamy)
+- Added the LyricsPlus provider, AI lyric fixes, untranslation support and provider priority settings (@nyxiereal)
+- Switched Listen Together to protobuf to lower latency and improve reliability (@nyxiereal)
+- Added an auto-approve setting for Listen Together song requests (@nyxiereal)
 - Added an option to persist the sleep timer default value (@johannesbrauer)
 - Added a dialog on logout to keep or clear library data (@alltechdev)
 
@@ -327,7 +323,7 @@ We are working on something big for the future of Metrolist - this is not the en
 - Fixed home screen playlist navigation routing to wrong screen (@mostafaalagamy)
 - Fixed crash when creating local playlists (@mostafaalagamy)
 
-## New Contributors
+## New contributors
 * @johannesbrauer made their first contribution in https://github.com/MetrolistGroup/Metrolist/pull/2991
 
-**Full Changelog**: https://github.com/MetrolistGroup/Metrolist/compare/v13.1.1...v13.2.0
+Full changelog: https://github.com/MetrolistGroup/Metrolist/compare/v13.1.1...v13.2.0

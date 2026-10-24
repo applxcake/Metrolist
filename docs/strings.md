@@ -5,16 +5,16 @@
 Every user-facing string lives in `shared/src/commonMain/composeResources/values*/strings.xml`. Add English only to `values/strings.xml`. Locale files are generated or come from Weblate, so do not hand-edit them.
 
 - Desktop and shared Compose code use `Res.string.<key>` from `com.metrolist.shared.generated.resources`.
-- Android does **not** compile the whole catalog as Android resources. `:androidApp:generateAndroidStrings` scans `androidApp/src` (excluding tests) and `shared/src/androidMain` for `R.string.x`, `R.plurals.x`, `@string/x` and `@plurals/x`. It then writes only those keys, for every locale, into a generated resource directory. A referenced key missing from the base catalog fails the build.
-- Android's bundled language list (`BuildConfig.BUNDLED_LANGUAGE_TAGS`) is derived from the `values-*` directories at configuration time. Adding a locale directory is enough. Never hardcode a language list.
+- Android compiles only the catalog keys it references. `:androidApp:generateAndroidStrings` scans non-test sources in `androidApp/src` and `shared/src/androidMain` for `R.string.x`, `R.plurals.x`, `@string/x` and `@plurals/x`. It writes those keys for every locale into a generated resource directory. A referenced key missing from the base catalog fails the build.
+- Gradle derives Android's `BuildConfig.BUNDLED_LANGUAGE_TAGS` from the `values-*` directories at configuration time. Adding a locale directory is enough. Never hardcode a language list.
 
-Hinglish uses `values-b+hi+Latn` (`hi-Latn`), so Compose selects Hindi plural rules and Latin-script translations. The former `hin` app-language selection is read as `hi-Latn`, including restored settings; Android also migrates its cached locale tag before wrapping a context. Translation imports map the upstream `values-hin` directory to this script-qualified catalog.
+Hinglish uses `values-b+hi+Latn` with the tag `hi-Latn`, so Compose selects Hindi plural rules and Latin-script translations. The former `hin` app-language selection is read as `hi-Latn`, including restored settings; Android also migrates its cached locale tag before wrapping a context. Translation imports map the upstream `values-hin` directory to this script-qualified catalog.
 
-`:shared:prepareComposeResourceAliases` copies the catalog for Compose and generates `values-id` from `values-in` (Indonesian) and `values-he` from `values-iw` (Hebrew). Compose matches locale qualifiers literally: desktop, iOS and newer Android versions use the modern codes, while older Android versions use the legacy codes. Both aliases are bundled from the same source translations; keep editing and importing only the original catalog directories.
+`:shared:prepareComposeResourceAliases` copies the catalog for Compose. It generates Indonesian `values-id` from `values-in` and Hebrew `values-he` from `values-iw`. Compose matches locale qualifiers literally. Desktop, iOS and newer Android versions use the modern codes, while older Android versions use the legacy codes. Both aliases use the same source translations. Edit and import only the original catalog directories.
 
 ## Escapes
 
-Compose desktop renders Android-only escapes literally. Use a plain `'` instead of `\'`, and a single `%` where Android would want `%%`. `scripts/check_compose_resource_escapes.py` enforces this in every CI workflow. A small set of percent-format keys is handled specially by the import script (`CROSS_PLATFORM_PERCENT_RESOURCES`).
+Compose desktop renders Android-only escapes literally. Use a plain `'` instead of `\'`, and a single `%` where Android would want `%%`. `scripts/check_compose_resource_escapes.py` enforces this in every CI workflow. The import script handles a small set of percent-format keys through `CROSS_PLATFORM_PERCENT_RESOURCES`.
 
 ## Importing official translations
 
@@ -36,4 +36,4 @@ python3 scripts/import_official_translations.py --source ../Metrolist --check  #
 
 ## Pruning unused strings
 
-`python3 scripts/find_unused_strings.py` lists unreferenced base keys, and `--apply` removes them from every catalog while preserving each file's bytes. It is deliberately conservative. Any literal mention anywhere protects a key, and so does a literal dynamic prefix (for example, `"settings_" + name`) for all matching keys. It never rewrites sources.
+`python3 scripts/find_unused_strings.py` lists unreferenced base keys. With `--apply`, it removes them from every catalog without rewriting the remaining bytes. Any literal mention anywhere protects a key. A literal dynamic prefix such as `"settings_" + name` protects all matching keys. The script never rewrites source code.

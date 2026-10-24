@@ -1,71 +1,81 @@
+# Agent guide
+
+Metrolist is a YouTube Music client for Android, desktop and iOS.
+
+## One task per PR
+
+- Keep each PR to one task or issue. Include all affected callers and platforms needed to complete it.
+- Include necessary tests, strings and documentation. Leave unrelated features, refactors, formatting, dependency updates and opportunistic fixes out.
+- Agree on separate changes for independent goals before implementing them. Ask about unclear behavior; do not invent requirements.
+- Check `git status` first. Preserve existing work; never stage, revert or format unrelated files.
+- Do not commit, push, open a PR, merge or rewrite history without explicit human approval. Do not change `appVersion` unless release work is explicitly authorized.
+
+## Rejected features
+
+Do not propose or implement these additions:
+
+- Liquid Glass UI.
+- Other streaming services as music-playback backends.
+- Google Play Store publication or distribution support.
+- Comment sections.
+- YouTube Shorts.
+- Music alarms.
+- New-music notifications.
+- Multiple queues.
+- Listen Together profile pictures taken directly from local storage without uploading them.
+- Floating navigation bars.
+- Tizen TV support.
+- A web/browser client.
+- Audio visualizers.
+- Custom app icons.
+
+Explain this policy and ask for a maintainer decision before coding a rejected feature. Do not delete existing functionality. Playlist imports, artwork and scrobbling are separate from streaming backends.
+
 ## Modules
 
-| Module                | Purpose                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| `androidApp`          | Android app                                                                         |
-| `desktopApp`          | Desktop app (`jvmMain` Kotlin; `src/desktopMain/resources/` for native resources)   |
-| `listenTogetherProto` | JVM protobuf generation; the Listen Together codec is in `shared` (`jvmSharedMain`) |
-| `shared`              | Shared KMP (`commonMain`; `jvmSharedMain` HTTP/SABR; `desktopMain` FFmpeg)           |
-| `metroproto`          | Protobuf definitions - **do not modify**                                            |
-| `opusDecoder`         | Media3 libopus decoder (vendored 1.11.1 Java/JNI) + `libopus` submodule (v1.6.1); `buildOpusJni` is a cacheable task, ARM ABIs only |
+| Module | Work here for |
+| --- | --- |
+| `androidApp` | Android UI, lifecycle and playback integration. |
+| `desktopApp` | Desktop UI and application integration. Kotlin is in `src/jvmMain/kotlin/`; resources belong in `src/desktopMain/resources/`. |
+| `iosApp` | Swift/Xcode host. Shared iOS Kotlin is in `shared/src/iosMain/`. |
+| `shared` | Reusable logic and UI in `commonMain`, JVM HTTP/SABR in `jvmSharedMain`, desktop FFmpeg in `desktopMain`. |
+| `listenTogetherProto` | JVM protobuf generation. Models and codecs live in `shared`. |
+| `metroproto` | Upstream protobuf schema submodule. Do not modify it here. |
+| `opusDecoder` | Vendored Media3/libopus JNI decoder. `buildOpusJni` is cacheable and builds ARM ABIs only. |
 
-InnerTubeX is maintained in a separate GitHub repository and consumed as an external dependency.
+InnerTubeX is an external dependency maintained in a separate repository.
 
-Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
+Use [development.md](docs/development.md) for setup and the code map. Before build, packaging, CI, strings or protocol changes, read the relevant [reference](docs/README.md). Update it when behavior changes.
 
-Non-obvious repository behavior, CI checks, release rules and subsystem notes are in [`docs/`](docs/README.md). Read the relevant page before changing build, packaging, CI, strings or Listen Together code, and update it when you change that behavior.
+## Implementation rules
 
-## AI constraints
+- Read the connected code and its callers first. Reuse existing components and patterns. Fix shared causes in shared code.
+- Match existing style and use imports instead of inline fully qualified class names. Comment only non-obvious reasons.
+- Do not add placeholder values, hardcoded fallback strings or workaround hacks. Resolve configuration from settings or resources and preserve validation and error handling.
+- Define preference keys in `PreferenceKeys.kt`; access them through `Settings.shared.<name>`.
+- On Android, use `stringResource()`, `colorResource()` and `painterResource()`, not `LocalContext.current` for lookups. Use `LocalResources.current` for direct access. Add `ExperimentalMaterial3Api` or `ExperimentalMaterial3ExpressiveApi` opt-ins when required.
+- Desktop Home must exclude library/local-only sections and `FEmusic_library*` browse IDs. Personalized API recommendations and Speed Dial are allowed.
+- Keep Listen Together's upstream schema, JVM generation, shared models and both codecs synchronized, including `PortableMessageCodec`. Follow [listen-together.md](docs/listen-together.md#protocol). Do not replace shared models with generated JVM types.
 
-- Do **not** commit, push, merge, or rewrite git history unless a human explicitly asks
-- Do **not** bump app version
-- Build before requesting review; ask humans when requirements are unclear
-- Match existing code style; comment only non-obvious logic
-- Do **not** use hardcoded English (`"en"`) or country (`"US"`) defaults. Always derive locale from system locale, user settings, or resource directories. Never silently fall back to English.
+## Strings and locale
 
-## Pull requests
+- Never hardcode user-facing Kotlin text. Add English to `shared/src/commonMain/composeResources/values/strings.xml` and use `stringResource(Res.string.<key>)` or `pluralStringResource(Res.plurals.<key>, ...)`.
+- Desktop uses `com.metrolist.shared.generated.resources.Res`; Android generates its referenced subset. Do not create platform-local catalogs.
+- Localize new strings across supported languages through [strings.md](docs/strings.md). Keep each locale catalog in its own language and the base catalog in English.
+- Derive locale defaults and fallbacks from system locale, settings or resources. Never silently fall back to English or hardcode language or country defaults. Derive bundled languages from `composeResources/values*/`, never a hardcoded list.
+- When `contentLanguage` or `contentCountry` is `SYSTEM`, use the JVM system locale. Otherwise use the selected code.
 
-- When a PR fixes an issue, always reference it in the PR body with `fixes: #<issue>` or `resolves: #<issue>`. When an issue is associated with the PR but is not resolved by it, use `related to: #<issue>`.
-- Only when pushing without a PR, put the issue reference in the commit message instead, using the same keywords. When there is a PR, keep the reference in the PR body.
-- Keep the PR body to a few lines of plain prose, without lists. Describe concretely what the PR does. Omit filler, boilerplate, generic claims, and unnecessary commentary.
-- Keep both PR bodies and commit messages clean, factual, and accurate to the actual changes. Never invent work performed, test results, or issue resolutions.
+## Verify and report
 
-## Code quality constraints
+- Update backend tests to cover the new behavior. Do not add or maintain coded UI tests or trivial tests.
+- Build affected code and run relevant [checks](docs/checks.md) before review. Fix failures you introduce; report unrelated blockers without expanding scope.
+- Format changed Kotlin with `ktlint --format`. Documentation-only edits need link checks and `git diff --check`, not an app rebuild.
+- Live YouTube tests are opt-in and never run in CI. Ask for device or emulator testing when backend checks are insufficient.
+- Review the final diff for unrelated changes, debug code and secrets. Report actual changes, commands, results and unverified behavior. Never invent verification.
 
-- **No hardcoded strings.** Never hardcode user-facing strings or UI text in Kotlin code. Always extract strings into `shared/src/commonMain/composeResources/values/strings.xml` and access them via `stringResource(Res.string.<key>)` or `pluralStringResource(Res.plurals.<key>, ...)`. All user-facing strings must be localized across supported languages.
-- **No hardcoded fallback values.** Never use hardcoded language codes (e.g. `"en"`, `"de"`, `"it"`, `"es"`) as fallbacks or defaults. Derive locale-specific values from resource directories, system locale, or user settings at runtime.
-- **No placeholders or workarounds.** Do not introduce placeholder values, hardcoded fallback strings, or workaround hacks. If a value depends on configuration, resolve it properly from settings or resources.
-- **No hardcoded lists of supported languages.** Never hardcode `listOf("en", "de", "es", "it")` or similar. Derive bundled languages dynamically from the `composeResources/values*/` directory structure.
-- **No inline fully qualified class names.** Always use proper `import` statements. Never write `com.metrolist.shared.viewmodels.UserPlaylist` inline; import it and use `UserPlaylist`.
-- **No foreign strings in resource files.** Each `values-XX/strings.xml` must contain only text in language XX. The base `values/strings.xml` must contain only English. Never mix languages across resource files (e.g. no Italian in `values/strings.xml`, no English in `values-it/strings.xml`).
-- **Desktop homepage sections:** Do not show library or locally-sourced sections on the desktop home page. Personalized API recommendation sections and Speed Dial are allowed, but filter out all `FEmusic_library*` browse IDs and library/local-only sections.
-- **Content language must respect user settings.** When `contentLanguage` or `contentCountry` is set to `SYSTEM`, use the JVM system locale. When set to a specific code, use that code. Never silently fall back to English.
-- **Shared strings:** Android and desktop string resources live only in `shared/src/commonMain/composeResources/values*/strings.xml`. Desktop uses `com.metrolist.shared.generated.resources.Res`; Android gets a generated subset containing only the keys it references (see `docs/strings.md`).
+## PRs and commits
 
-## Build & test
-
-```bash
-./gradlew :androidApp:assembleDebug   # Android APK -> androidApp/build/outputs/apk/debug/
-./gradlew :desktopApp:build           # Desktop
-./gradlew :desktopApp:run             # Run desktop app
-```
-
-The full per-platform check list that CI runs is in `docs/checks.md`. Live InnerTube tests are opt-in and never run in CI; see `docs/innertube.md`.
-
-Fix compile errors before finishing. Ask a human for device/emulator testing help.
-
-When you modify a feature, you must also update its corresponding tests so they stay in sync with the new behavior. Do not leave tests passing against the old implementation.
-
-Tests must cover only core/backend logic. Do not add or maintain UI tests or trivial tests.
-
-## Gotchas
-
-**Compose resources (Android):** Use `stringResource()`, `colorResource()`, `painterResource()` - not `LocalContext.current` for resource lookups. Use `LocalResources.current` if direct `Resources` access is needed. Use `ExperimentalMaterial3Api`/`ExperimentalMaterial3ExpressiveApi` opt-ins when needed.
-
-**Preferences:** Define keys in `PreferenceKeys.kt`, access via `Settings.shared.<name>`.
-
-**ListenTogether / protobuf:** Proto files live in `metroproto/`, protobuf generation lives in `listenTogetherProto`, and shared protocol models plus the JVM codec live in `shared`. iOS uses the hand-written `PortableMessageCodec`. Keep all of them in sync when touching protocol code (see `docs/listen-together.md`).
-
-**Strings:** Edit only `shared/src/commonMain/composeResources/values/strings.xml` for English strings. Android and desktop share this catalog; do not recreate platform-local string catalogs.
-
-**Style:** Always format code with `ktlint --format` before committing.
+- Use Conventional Commits for commits and PR titles, such as `fix(player): preserve queue position`. Name new branches `<type>/<short-kebab-case-description>`.
+- Keep PR bodies to a few factual sentences without lists. Describe the actual change; omit filler and invented claims.
+- Reference a fixed issue in the PR body with `fixes: #<issue>` or `resolves: #<issue>`. Use `related to: #<issue>` when it is not resolved.
+- Keep issue references in the PR body, not the commit message. Only when pushing without a PR, put the reference in the commit message using the same keywords.
