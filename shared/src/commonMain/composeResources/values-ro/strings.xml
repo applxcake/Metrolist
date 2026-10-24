@@ -2231,4 +2231,23 @@
         <item quantity="few">%1$d ore</item>
         <item quantity="other">%1$d de ore</item>
     </plurals>
+    <plurals name="episode_duration_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="few">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="database_newer_version">Biblioteca ta a fost creată de o versiune mai recentă a aplicației Metrolist (baza de date %1$d; această aplicație acceptă %2$d) Instalează versiunea mai recentă pentru a deschide-o. Biblioteca ta nu a fost modificată.</string>
+    <string name="varispeed">Activează varispeed</string>
+    <string name="varispeed_description">Corelează tonalitatea cu viteza de redare, obținând astfel efecte de accelerare și de încetinire în stilul casetelor</string>
+    <string name="audio_track_playback_params">Folosește procesare audio hardware</string>
+    <string name="audio_track_playback_params_description">Folosește AudioTrack al Android pentru modificările vitezei/tonalității în loc de procesare software. Mult mai fiabil pentru valorile extreme ale tonalității</string>
+    <string name="no_other_devices_nearby">Niciun alt dispozitiv în apropiere</string>
+    <string name="recognition_match_found">Potrivire găsită</string>
+    <string name="recognition_listening_hint">Ține-ți telefonul aproape de muzică</string>
+    <string name="no_recognized_songs_hint">Melodiile pe care le identifici vor apărea aici.</string>
+    <string name="recognition_no_match_message">Nu am putut identifica melodia.</string>
+    <string name="recognition_tip_move_closer">Mută-te mai aproape de muzică</string>
+    <string name="recognition_tip_reduce_noise">Redu zgomotul de fundal</string>
+    <string name="recognition_tip_clearer_part">Încearcă o parte mai gălăgioasă sau clară</string>
+    <string name="recognition_history_earlier">Mai devreme</string>
 </resources>
