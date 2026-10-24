@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,10 +73,26 @@ fun HistoryEntryRow(
 
     val shape =
         when (groupPosition) {
-            HistoryEntryGroupPosition.SINGLE -> ComponentShapes.MenuGroupShape
-            HistoryEntryGroupPosition.FIRST -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
-            HistoryEntryGroupPosition.MIDDLE -> RoundedCornerShape(5.dp)
-            HistoryEntryGroupPosition.LAST -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+            HistoryEntryGroupPosition.SINGLE -> {
+                ComponentShapes.MenuGroupShape
+            }
+
+            HistoryEntryGroupPosition.FIRST -> {
+                RoundedCornerShape(
+                    topStart = 20.dp,
+                    topEnd = 20.dp,
+                    bottomStart = 5.dp,
+                    bottomEnd = 5.dp,
+                )
+            }
+
+            HistoryEntryGroupPosition.MIDDLE -> {
+                RoundedCornerShape(5.dp)
+            }
+
+            HistoryEntryGroupPosition.LAST -> {
+                RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+            }
         }
 
     Surface(
@@ -92,7 +109,12 @@ fun HistoryEntryRow(
                     if (isSelectMode) this.selected = isSelected
                 },
         shape = shape,
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        color =
+            when {
+                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                isSelectMode -> MaterialTheme.colorScheme.surfaceContainerLow
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

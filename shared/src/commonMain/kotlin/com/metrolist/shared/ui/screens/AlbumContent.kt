@@ -109,6 +109,7 @@ fun AlbumContent(
     onTrackLongClick: ((SongItem) -> Unit)? = null,
     selectionControls: @Composable (() -> Unit)? = null,
     trackTrailingContent: @Composable ((SongItem, Int) -> Unit)? = null,
+    isTrackSelected: (SongItem) -> Boolean = { false },
 ) {
     var sort by remember(album.id) { mutableStateOf(PlaylistSongSort.ORIGINAL) }
     var sortDirection by remember(album.id) { mutableStateOf(SortDirection.ASCENDING) }
@@ -282,7 +283,11 @@ fun AlbumContent(
                                             "${song.id}_$index"
                                         }, contentType = { _, _ -> "song" }) { index, song ->
                                             trackContainer(song) {
-                                                GroupedListItem(index = index, count = displayedSongs.size) {
+                                                GroupedListItem(
+                                                    index = index,
+                                                    count = displayedSongs.size,
+                                                    isSelected = isTrackSelected(song),
+                                                ) {
                                                     SongListItem(
                                                         song = song,
                                                         index = index,

@@ -150,6 +150,7 @@ internal fun MobileAlbumScreen(
             val loaded = albumPage!!
             val page = remember(loaded, blockedVersion) { BlockedContent.filterAlbumPage(loaded) }
             AlbumContent(
+                isTrackSelected = { selection.isSelected(it.id) },
                 trackContainer = { song, content -> SongSwipeActions(song, onSwipeFeedback, content = content) },
                 album = page.album,
                 songs = page.songs,
@@ -523,6 +524,7 @@ internal fun MobilePlaylistScreen(
                 }
             val displayedKeys = remember(displayedRows) { displayedRows.mapTo(mutableSetOf()) { it.second } }
             PlaylistContent(
+                isTrackSelected = { selection.isSelected(key(it)) },
                 trackContainer = { song, _, content -> SongSwipeActions(song, onSwipeFeedback, content = content) },
                 playlist = playlist,
                 songs = displayedSongs,

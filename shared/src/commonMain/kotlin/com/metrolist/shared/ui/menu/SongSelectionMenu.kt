@@ -12,11 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.deselect_all
 import com.metrolist.shared.generated.resources.dislike_all
 import com.metrolist.shared.generated.resources.like_all
 import com.metrolist.shared.generated.resources.n_selected
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.remove_from_playlist
+import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
@@ -136,13 +139,31 @@ fun SongSelectionMenuSheet(
 fun historySelectionMenuModel(
     count: Int,
     deleteLabel: String,
+    allDisplayedSelected: Boolean,
     onDismiss: () -> Unit,
+    onToggleDisplayedSelection: () -> Unit,
+    onCancel: () -> Unit,
     onDelete: () -> Unit,
-): MediaMenuModel =
-    MediaMenuModel(
+): MediaMenuModel {
+    val toggleSelectionLabel = stringResource(if (allDisplayedSelected) Res.string.deselect_all else Res.string.select_all)
+    val cancelLabel = stringResource(Res.string.cancel)
+    return MediaMenuModel(
         title = pluralStringResource(Res.plurals.n_selected, count, count),
         subtitle = null,
         thumbnail = null,
         fallbackIcon = MetrolistIcons.Outlined.Delete,
-        actionGroups = listOf(listOf(action(MetrolistIcons.Outlined.Delete, deleteLabel, onDismiss, onDelete))),
+        actionGroups =
+            listOf(
+                listOfNotNull(
+                    action(
+                        if (allDisplayedSelected) MetrolistIcons.Outlined.Close else MetrolistIcons.Filled.Check,
+                        toggleSelectionLabel,
+                        onDismiss,
+                        onToggleDisplayedSelection,
+                    ),
+                    action(MetrolistIcons.Outlined.Close, cancelLabel, onDismiss, onCancel),
+                    if (count > 0) action(MetrolistIcons.Outlined.Delete, deleteLabel, onDismiss, onDelete) else null,
+                ),
+            ),
     )
+}

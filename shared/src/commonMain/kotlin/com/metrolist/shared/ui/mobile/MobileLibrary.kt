@@ -670,6 +670,7 @@ internal fun MobileSongCollectionScreen(
                 )
             }
             PlaylistContent(
+                isTrackSelected = { selection.isSelected(key(it)) },
                 trackContainer = { song, _, content ->
                     SongSwipeActions(song, onSwipeFeedback, enabled = !likedReorderMode, content = content)
                 },

@@ -105,6 +105,7 @@ fun PlaylistContent(
     reorderMode: Boolean = false,
     searchEnabled: Boolean = true,
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit = { _, _, content -> content() },
+    isTrackSelected: (SongItem) -> Boolean = { false },
     trackTrailingContent: (@Composable (SongItem, Int) -> Unit)? = null,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onReorderDragStarted: () -> Unit = {},
@@ -345,6 +346,7 @@ fun PlaylistContent(
                                                 reorderableState = reorderableState.takeIf { reorderMode },
                                                 onReorderDragStarted = onReorderDragStarted,
                                                 onMove = moveAndCommit,
+                                                isSelected = isTrackSelected(song),
                                             )
                                         }
 
@@ -528,6 +530,7 @@ fun PlaylistContent(
                                     reorderableState = reorderableState.takeIf { reorderMode },
                                     onReorderDragStarted = onReorderDragStarted,
                                     onMove = moveAndCommit,
+                                    isSelected = isTrackSelected(song),
                                 )
                             }
                         }
@@ -687,6 +690,7 @@ private fun LazyItemScope.PlaylistSongItemRow(
     reorderableState: ReorderableLazyListState?,
     onReorderDragStarted: () -> Unit,
     onMove: (Int, Int) -> Unit,
+    isSelected: Boolean,
 ) {
     PlaylistSongItem(
         song = song,
@@ -694,7 +698,7 @@ private fun LazyItemScope.PlaylistSongItemRow(
         modifier = Modifier.fillMaxWidth(),
         container = { content ->
             trackContainer(song, reorderableState != null) {
-                GroupedListItem(index = index, count = count, modifier = modifier, content = content)
+                GroupedListItem(index = index, count = count, modifier = modifier, isSelected = isSelected, content = content)
             }
         },
         currentSongId = currentSongId,

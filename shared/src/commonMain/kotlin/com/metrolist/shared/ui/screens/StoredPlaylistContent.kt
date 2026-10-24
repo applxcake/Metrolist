@@ -151,6 +151,7 @@ fun StoredPlaylistContent(
     }
 
     PlaylistContent(
+        isTrackSelected = { selection.isSelected(it.id) },
         trackContainer = { song, _, content ->
             trackContainer(song, reorderMode || selection.active, content)
         },

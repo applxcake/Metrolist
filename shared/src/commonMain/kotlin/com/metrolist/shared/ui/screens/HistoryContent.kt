@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -29,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -45,7 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.album
@@ -75,6 +79,8 @@ import com.metrolist.shared.generated.resources.history_remote_delete_unavailabl
 import com.metrolist.shared.generated.resources.history_remove_item_message
 import com.metrolist.shared.generated.resources.history_sort_listening_time
 import com.metrolist.shared.generated.resources.last_week
+import com.metrolist.shared.generated.resources.menu
+import com.metrolist.shared.generated.resources.n_selected
 import com.metrolist.shared.generated.resources.required
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
@@ -196,6 +202,8 @@ fun HistoryContent(
                 },
                 onSelectAll = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
                 onMore = { showSelectionMenu = true },
+                moreEnabled = true,
+                showClose = false,
             )
         } else if (onNavigateBack != null) {
             Row(
@@ -420,7 +428,14 @@ fun HistoryContent(
                     historySelectionMenuModel(
                         count = selectedIds.size,
                         deleteLabel = deleteLabel,
+                        allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
                         onDismiss = { showSelectionMenu = false },
+                        onToggleDisplayedSelection = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
+                        onCancel = {
+                            showSelectionMenu = false
+                            isSelectMode = false
+                            onSelectAll(emptySet())
+                        },
                         onDelete = { showBulkDelete = true },
                     ),
                 onDismiss = { showSelectionMenu = false },
