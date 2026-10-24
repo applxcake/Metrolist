@@ -79,6 +79,7 @@ data class MlxMeta(
     val version: String = "1.0",
     val lyricSource: String? = null,
     val lastFetched: String? = null,
+    val ignoreRetiming: Boolean = false,
     val provider: String? = null,
     val subprovider: String? = null,
     val sourceFormat: String? = null,

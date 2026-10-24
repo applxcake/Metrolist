@@ -43,6 +43,7 @@ class DownloadStorageTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         durations += duration
                         return null

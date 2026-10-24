@@ -172,6 +172,12 @@ object LyricsState {
                             lyricsEnabledProviders,
                         )
                     val offsetMs = withContext(Dispatchers.IO) { lyricsRepository.getLyricsOffset(activeLyricsVideoId(song)) }
+                    // MV lyrics context: true when video player is actively enabled/open, or if the played item is a music video
+                    val isVideoContext =
+                        song.isVideoSong ||
+                            PlayerState.isVideoActive ||
+                            UiState.showVideoViewer ||
+                            UiState.showVideoFullscreen
                     val result =
                         withContext(Dispatchers.IO) {
                             lyricsRepository.getLyrics(
@@ -182,6 +188,7 @@ object LyricsState {
                                 album = song.album?.name,
                                 preferredProviders = preferred,
                                 skipCache = skipCache,
+                                isVideoContext = isVideoContext,
                             )
                         }
 
@@ -211,14 +218,6 @@ object LyricsState {
                     val enriched = enrichLyrics(song.id, parsed, requestId)
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                     if (enriched != parsed) currentLyricsEntries = enriched
-
-                    // MV lyrics retiming: only retime when video player is actively enabled/open, or if the played item is a music video
-                    val isVideoContext =
-                        song.isVideoSong ||
-                            PlayerState.isVideoActive ||
-                            UiState.showVideoViewer ||
-                            UiState.showVideoFullscreen
-
                     Logger.i(
                         "LyricsRetimer",
                         "fetchLyrics loaded lyrics for songId=${song.id}: isVideoContext=$isVideoContext " +
@@ -227,7 +226,7 @@ object LyricsState {
                             "hasMlxDoc=${document != null}",
                     )
 
-                    if (isVideoContext && document != null) {
+                    if (isVideoContext && document != null && !document.meta.ignoreRetiming) {
                         val (mvId, positionMap) = PlayerState.resolveVideoCounterpartForLyrics(song)
                         Logger.i(
                             "LyricsRetimer",
@@ -478,6 +477,7 @@ object LyricsState {
         lyricsRetimingJob =
             AppState.scope.launch {
                 val document = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(rawLyricsText) } ?: return@launch
+                if (document.meta.ignoreRetiming) return@launch
                 val (mvId, positionMap) = PlayerState.resolveVideoCounterpartForLyrics(song)
                 val retimedDoc =
                     if (positionMap != null) {

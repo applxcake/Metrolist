@@ -59,6 +59,7 @@ class LyricsPersistenceTest {
                             album: String?,
                             videoId: String?,
                             provider: LyricsProvider,
+                            isVideoContext: Boolean,
                         ) = if (++requests == 1) partial else complete
                     }
                 val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
@@ -109,6 +110,7 @@ class LyricsPersistenceTest {
                             album: String?,
                             videoId: String?,
                             provider: LyricsProvider,
+                            isVideoContext: Boolean,
                         ): LyricsWithProvider? {
                             if (provider != LyricsProvider.LRCLIB) return null
                             return providerLyrics(title, artist, duration)
@@ -152,6 +154,7 @@ class LyricsPersistenceTest {
                             album: String?,
                             videoId: String?,
                             provider: LyricsProvider,
+                            isVideoContext: Boolean,
                         ) = LyricsWithProvider(response, "Lyprio")
                     }
                 val dao = database.dao()
@@ -342,6 +345,7 @@ class LyricsPersistenceTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider {
                         calls += provider
                         return LyricsWithProvider(if (provider == LyricsProvider.LRCLIB) line else word, provider.name)
@@ -391,7 +395,7 @@ class LyricsPersistenceTest {
                         skipCache = true,
                     )
 
-                val expectedLyrics = MlxBuilder().meta("YouTube Music").line(1_000, "Fresh synced lyrics").build()
+                val expectedLyrics = fetcher.lyrics
                 assertEquals(expectedLyrics, result?.lyrics)
                 assertEquals(1, fetcher.calls)
             } finally {
@@ -421,6 +425,7 @@ class LyricsPersistenceTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls++
                         if (calls == 1) delay(20_000.milliseconds)
@@ -479,6 +484,7 @@ class LyricsPersistenceTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls++
                         return null
@@ -544,6 +550,7 @@ class LyricsPersistenceTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls += provider
                         return null
@@ -612,6 +619,7 @@ class LyricsPersistenceTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider {
                         calls++
                         return LyricsWithProvider(lyrics, "LrcLib")
@@ -662,6 +670,7 @@ class LyricsPersistenceTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider = error("Temporary provider failure")
                 }
             try {
@@ -702,6 +711,7 @@ class LyricsPersistenceTest {
                                 album: String?,
                                 videoId: String?,
                                 provider: LyricsProvider,
+                                isVideoContext: Boolean,
                             ): LyricsWithProvider {
                                 if (!beforeFetch) assertTrue(repository.setLyricsOffset(checkNotNull(videoId), -250))
                                 return StaticLyricsFetcher.getLyrics(title, artist, duration, album, videoId, provider)
@@ -717,7 +727,7 @@ class LyricsPersistenceTest {
                             duration = null,
                             preferredProviders = listOf(LyricsProvider.YOUTUBE),
                         )
-                    val expectedLyrics = MlxBuilder().meta("YouTube Music").line(0, "Lyrics").build()
+                    val expectedLyrics = StaticLyricsFetcher.lyrics
                     assertEquals(expectedLyrics, lyrics?.lyrics)
                     assertEquals(-250, repository.getLyricsOffset(videoId))
                     assertTrue(repository.setLyricsOffset(videoId, 150))
@@ -761,10 +771,13 @@ private object NoOpLyricsFetcher : LyricsFetcher {
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
+        isVideoContext: Boolean,
     ): LyricsWithProvider? = null
 }
 
 private object StaticLyricsFetcher : LyricsFetcher {
+    val lyrics = MlxBuilder().meta("YouTube Music").line(0, "Lyrics").build()
+
     override suspend fun getLyrics(
         title: String,
         artist: String,
@@ -772,10 +785,13 @@ private object StaticLyricsFetcher : LyricsFetcher {
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
-    ): LyricsWithProvider = LyricsWithProvider(MlxBuilder().meta("YouTube Music").line(0, "Lyrics").build(), "YouTube Music")
+        isVideoContext: Boolean,
+    ): LyricsWithProvider = LyricsWithProvider(lyrics, "YouTube Music")
 }
 
 private class CountingLyricsFetcher : LyricsFetcher {
+    val lyrics = MlxBuilder().meta("YouTube Music").line(1_000, "Fresh synced lyrics").build()
+
     var calls = 0
 
     override suspend fun getLyrics(
@@ -785,8 +801,9 @@ private class CountingLyricsFetcher : LyricsFetcher {
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
+        isVideoContext: Boolean,
     ): LyricsWithProvider {
         calls++
-        return LyricsWithProvider(MlxBuilder().meta("YouTube Music").line(1_000, "Fresh synced lyrics").build(), "YouTube Music")
+        return LyricsWithProvider(lyrics, "YouTube Music")
     }
 }

@@ -83,6 +83,7 @@ class PlayerLyricsRetryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider = error("Cached lyrics must not require a provider request")
                 }
             try {
@@ -147,6 +148,7 @@ class PlayerLyricsRetryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider {
                         calls.incrementAndGet()
                         fetched.complete(Unit)

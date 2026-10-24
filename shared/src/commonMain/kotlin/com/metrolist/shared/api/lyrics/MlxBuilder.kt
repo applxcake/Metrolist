@@ -6,6 +6,7 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.AgentType
+import kotlin.time.Clock
 
 class MlxBuilder {
     private val metaLines = StringBuilder()
@@ -20,11 +21,14 @@ class MlxBuilder {
         source: String,
         version: String = "1.0",
         lastFetched: String = "",
+        ignoreRetiming: Boolean = false,
     ): MlxBuilder {
         metaLines.clear()
         metaLines.appendLine("mlx_version=$version")
         metaLines.appendLine("lyric_source=$source")
-        metaLines.appendLine("last_fetched=$lastFetched")
+        val effectiveLastFetched = lastFetched.ifBlank { Clock.System.now().toString() }
+        metaLines.appendLine("last_fetched=$effectiveLastFetched")
+        metaLines.appendLine("ignore_retiming=$ignoreRetiming")
         return this
     }
 

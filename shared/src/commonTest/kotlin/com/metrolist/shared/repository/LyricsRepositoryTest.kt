@@ -483,6 +483,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider {
                         calls += provider
                         return LyricsWithProvider(
@@ -523,6 +524,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls += provider
                         if (provider == LyricsProvider.YOUTUBE) {
@@ -574,6 +576,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls += provider
                         if (provider in leadingProviders) {
@@ -615,6 +618,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider =
                         when (provider) {
                             LyricsProvider.LYPRIO -> {
@@ -666,6 +670,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         if (provider == LyricsProvider.LYRICSPLUS) fallbackStarted.complete(Unit)
                         try {
@@ -709,6 +714,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? =
                         when (provider) {
                             LyricsProvider.LYPRIO -> {
@@ -756,6 +762,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider {
                         assertEquals(Dispatchers.Default, currentCoroutineContext()[ContinuationInterceptor])
                         delay(3_100.milliseconds)
@@ -797,6 +804,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls += provider
                         return when (provider) {
@@ -867,6 +875,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? =
                         when (provider) {
                             LyricsProvider.YOUTUBE -> {
@@ -930,6 +939,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider {
                         calls += provider
                         started.complete(Unit)
@@ -972,6 +982,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls += provider
                         return if (provider == LyricsProvider.LYRICSPLUS) LyricsWithProvider(lyrics, "LyricsPlus") else null
@@ -1011,6 +1022,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls += provider
                         return if (provider == LyricsProvider.PAXSENIX) LyricsWithProvider(lyrics, "Paxsenix") else null
@@ -1259,6 +1271,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls += videoId to provider
                         return when (provider) {
@@ -1304,6 +1317,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls += provider
                         return if (provider == LyricsProvider.YOUTUBE) LyricsWithProvider(songDocument, "YouTube Music") else null
@@ -1359,6 +1373,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         if (provider != LyricsProvider.UNISON) return null
                         calls++
@@ -1604,6 +1619,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
+                        isVideoContext: Boolean,
                     ): LyricsWithProvider? {
                         calls += provider
                         return when (provider) {
@@ -1689,6 +1705,7 @@ private class FakeLyricsFetcher(
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
+        isVideoContext: Boolean,
     ): LyricsWithProvider? {
         if (provider in throwing) error("Provider failed")
         return results[provider]
@@ -1701,6 +1718,7 @@ private class FakeLyricsFetcher(
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
+        isVideoContext: Boolean,
     ): List<LyricsWithProvider> {
         if (provider in throwing) error("Provider failed")
         return candidateResults[provider] ?: listOfNotNull(results[provider])

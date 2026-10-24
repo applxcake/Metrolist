@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 class LyricsClientTest {
     @Test
@@ -108,6 +109,10 @@ class LyricsClientTest {
                                 )
                             }
 
+                            "/lyrics" -> {
+                                respond("""{"success":true,"data":{"format":"lrc","lyrics":"[00:01.000]Hello"}}""")
+                            }
+
                             else -> {
                                 error("Unexpected request: ${request.url}")
                             }
@@ -127,6 +132,24 @@ class LyricsClientTest {
                     paths.clear()
                     assertEquals("LrcLib", client.getLyrics("Song", "Artist", null, null, null, LyricsProvider.AUTO)?.provider)
                     assertEquals(listOf("/api/search"), paths)
+                    Settings.shared.lyricsEnabledProviders = "UNISON"
+                    Settings.shared.lyricsProviderOrder = "UNISON"
+                    for (provider in listOf(LyricsProvider.UNISON, LyricsProvider.AUTO)) {
+                        for (isVideoContext in listOf(false, true)) {
+                            val result =
+                                client.getLyrics(
+                                    "Song",
+                                    "Artist",
+                                    null,
+                                    videoId = "video",
+                                    provider = provider,
+                                    isVideoContext = isVideoContext,
+                                )
+                            assertNotNull(result)
+                            assertEquals("Unison", result.provider)
+                            assertEquals(isVideoContext, MlxParser.parse(result.lyrics).meta.ignoreRetiming)
+                        }
+                    }
                 }
             } finally {
                 Settings.replaceSharedForTest(null)

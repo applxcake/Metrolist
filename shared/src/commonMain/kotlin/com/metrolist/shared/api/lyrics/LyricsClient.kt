@@ -20,6 +20,7 @@ interface LyricsFetcher {
         album: String? = null,
         videoId: String? = null,
         provider: LyricsProvider = LyricsProvider.AUTO,
+        isVideoContext: Boolean = false,
     ): LyricsWithProvider?
 
     suspend fun getLyricsResults(
@@ -29,7 +30,8 @@ interface LyricsFetcher {
         album: String? = null,
         videoId: String? = null,
         provider: LyricsProvider = LyricsProvider.AUTO,
-    ): List<LyricsWithProvider> = listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider))
+        isVideoContext: Boolean = false,
+    ): List<LyricsWithProvider> = listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider, isVideoContext))
 }
 
 class LyricsClient(
@@ -56,6 +58,7 @@ class LyricsClient(
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
+        isVideoContext: Boolean,
     ): LyricsWithProvider? {
         val durationMs = duration ?: 0L
         val durationSec = durationMs / 1000
@@ -74,7 +77,7 @@ class LyricsClient(
             }
 
             LyricsProvider.UNISON -> {
-                result("Unison") { unisonLyricsProvider.getLyrics(title, artist, duration, album, videoId) }
+                result("Unison") { unisonLyricsProvider.getLyrics(title, artist, duration, album, videoId, isVideoContext) }
             }
 
             LyricsProvider.SIMPMUSIC -> {
@@ -120,7 +123,7 @@ class LyricsClient(
                     )
                 for (candidate in providers) {
                     try {
-                        for (result in listOfNotNull(getLyrics(title, artist, duration, album, videoId, candidate))) {
+                        for (result in listOfNotNull(getLyrics(title, artist, duration, album, videoId, candidate, isVideoContext))) {
                             val parsed = LyricsUtils.parseLyrics(result.lyrics)
                             if (parsed.none { it.text.isNotBlank() }) continue
                             val timingKind = lyricsTimingKind(parsed)
@@ -149,12 +152,13 @@ class LyricsClient(
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
+        isVideoContext: Boolean,
     ): List<LyricsWithProvider> =
         if (provider == LyricsProvider.LYPRIO) {
             val lyprio = checkNotNull(lyprioLyricsProvider) { "Lyprio is not configured" }
             lyprio.getLyricsResults(title, artist, duration, album, videoId).map { LyricsWithProvider(it, "Lyprio") }
         } else {
-            listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider))
+            listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider, isVideoContext))
         }
 
     private suspend fun result(

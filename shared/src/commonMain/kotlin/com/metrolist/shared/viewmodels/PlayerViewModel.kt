@@ -1296,6 +1296,7 @@ class PlayerViewModel(
                 var loaded = false
                 try {
                     val currentSong = _uiState.value.currentSong
+                    val isVideo = _uiState.value.isVideoModeActive || currentSong?.isVideoSong == true
                     val result =
                         withContext(Dispatchers.Default) {
                             if (currentSong?.id == songId && currentSong.isVideoSong) {
@@ -1312,6 +1313,7 @@ class PlayerViewModel(
                                     duration = duration,
                                     album = album,
                                     skipCache = true,
+                                    isVideoContext = true,
                                 )
                             } else {
                                 lyricsRepository.getLyrics(
@@ -1321,10 +1323,10 @@ class PlayerViewModel(
                                     duration = duration,
                                     album = album,
                                     skipCache = skipCache,
+                                    isVideoContext = isVideo,
                                 )
                             }
                         }
-                    val isVideo = _uiState.value.isVideoModeActive
                     val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
                     val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
@@ -1439,6 +1441,10 @@ class PlayerViewModel(
                     withContext(Dispatchers.Default) {
                         LyricsUtils.parseMlxDocument(rawLyrics)
                     } ?: return@launch
+                if (lyricsDoc.meta.ignoreRetiming) {
+                    Logger.d(TAG, "[LyricsRetimer] skipping retiming because ignoreRetiming is true")
+                    return@launch
+                }
                 var positionMap = _uiState.value.mvPositionMap
                 if (positionMap == null && _uiState.value.mvVideoId == null && !currentSong.isVideoSong) {
                     val resolved = runCatching { musicVideoResolver.resolveMusicVideo(currentSong.toSongItem()) }.getOrNull()

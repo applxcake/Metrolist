@@ -176,6 +176,7 @@ class PlayerArtworkTest {
             album: String?,
             videoId: String?,
             provider: LyricsProvider,
+            isVideoContext: Boolean,
         ): LyricsWithProvider = error("Unexpected lyrics request")
     }
 }

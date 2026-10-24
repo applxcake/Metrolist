@@ -190,6 +190,7 @@ class LyricsPreviewTest {
                 album: String?,
                 videoId: String?,
                 provider: LyricsProvider,
+                isVideoContext: Boolean,
             ): LyricsWithProvider? {
                 assertEquals("dQw4w9WgXcQ", videoId)
                 assertEquals("Never Gonna Give You Up", title)

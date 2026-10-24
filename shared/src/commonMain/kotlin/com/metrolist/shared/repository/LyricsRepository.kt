@@ -260,6 +260,7 @@ class LyricsRepository(
                 LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
             ),
         skipCache: Boolean = false,
+        isVideoContext: Boolean = false,
     ): LyricsWithProviderModel? {
         val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
         val lookupKey = LyricsLookupKey(videoId, title, artist, duration, album, providers)
@@ -318,12 +319,15 @@ class LyricsRepository(
                     val fetch =
                         if (provider == LyricsProvider.LYPRIO && index < providers.lastIndex) {
                             // The grace timeout cancels only the wait, so Lyprio can still rescue a miss.
-                            val deferred = async { fetchProviderLyrics(videoId, title, artist, duration, album, provider) }
+                            val deferred =
+                                async {
+                                    fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
+                                }
                             pendingLyprio = deferred
                             withTimeoutOrNull(AUTOMATIC_LYPRIO_GRACE_MS.milliseconds) { deferred.await() }
                                 ?.also { pendingLyprio = null } ?: ProviderLyricsFetch()
                         } else {
-                            fetchProviderLyrics(videoId, title, artist, duration, album, provider)
+                            fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
                         }
                     acceptFetch(fetch, index)
                     if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) break
@@ -420,6 +424,7 @@ class LyricsRepository(
         album: String?,
         provider: LyricsProvider,
         allSources: Boolean = false,
+        isVideoContext: Boolean = false,
     ): ProviderLyricsFetch =
         try {
             withTimeoutOrNull(
@@ -428,9 +433,9 @@ class LyricsRepository(
                 ProviderLyricsFetch(
                     lyrics =
                         if (allSources) {
-                            lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider)
+                            lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider, isVideoContext)
                         } else {
-                            listOfNotNull(lyricsClient.getLyrics(title, artist, duration, album, videoId, provider))
+                            listOfNotNull(lyricsClient.getLyrics(title, artist, duration, album, videoId, provider, isVideoContext))
                         },
                 )
             } ?: ProviderLyricsFetch(failed = true)
@@ -490,7 +495,7 @@ class LyricsRepository(
         var bestTimingKind = LyricsTimingKind.UNSYNCED
         for (provider in VIDEO_SPECIFIC_LYRICS_PROVIDERS) {
             currentCoroutineContext().ensureActive()
-            val results = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
+            val results = fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = true)
             for (result in results.lyrics) {
                 val parsed = LyricsUtils.parseLyrics(result.lyrics)
                 if (!usableProviderLyrics(parsed)) continue
@@ -538,6 +543,7 @@ class LyricsRepository(
         album: String? = null,
         minimumScore: Float = MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE,
     ): MlxDocument? {
+        if (richLyrics.meta.ignoreRetiming) return null
         val unisonResult =
             try {
                 lyricsClient.getLyrics(
@@ -547,6 +553,7 @@ class LyricsRepository(
                     album = album,
                     videoId = videoId,
                     provider = LyricsProvider.UNISON,
+                    isVideoContext = true,
                 )
             } catch (e: CancellationException) {
                 throw e

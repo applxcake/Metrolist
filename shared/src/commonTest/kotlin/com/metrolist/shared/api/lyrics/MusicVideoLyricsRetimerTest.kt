@@ -68,10 +68,10 @@ class MusicVideoLyricsRetimerTest {
                 words =
                     listOf(
                         YouTubeTranscriptWord("Never", 12000L),
-                        YouTubeTranscriptWord("gonna", 12400L),
-                        YouTubeTranscriptWord("give", 12900L),
-                        YouTubeTranscriptWord("you", 13300L),
-                        YouTubeTranscriptWord("up", 13700L),
+                        YouTubeTranscriptWord("gonna", 15000L),
+                        YouTubeTranscriptWord("give", 15200L),
+                        YouTubeTranscriptWord("you", 17000L),
+                        YouTubeTranscriptWord("up", 17200L),
                     ),
             )
 
@@ -86,6 +86,45 @@ class MusicVideoLyricsRetimerTest {
         assertEquals(12.9, retimedLine.words?.get(2)?.startTime ?: 0.0, 0.01)
         assertEquals(13.3, retimedLine.words?.get(3)?.startTime ?: 0.0, 0.01)
         assertEquals(13.7, retimedLine.words?.get(4)?.startTime ?: 0.0, 0.01)
+    }
+
+    @Test
+    fun retimeLyrics_keepsSyllablesInAWordInSyncDespiteChangingAnchorOffset() {
+        val lyrics =
+            doc(
+                lineEntry(
+                    time = 1000L,
+                    text = "hello",
+                    endTime = 2500L,
+                    words =
+                        listOf(
+                            word("hel", 1.0, 1.5).copy(hasTrailingSpace = false),
+                            word("lo", 2.0, 2.5),
+                        ),
+                ),
+                lineEntry(
+                    time = 3000L,
+                    text = "there",
+                    endTime = 3500L,
+                    words = listOf(word("there", 3.0, 3.5)),
+                ),
+            )
+
+        val result =
+            MusicVideoLyricsRetimer.retimeLyrics(
+                lyrics,
+                listOf(cue("hello", 11_000L, 1_000L), cue("there", 15_000L, 1_000L)),
+            )
+
+        assertNotNull(result)
+        val retimedSyllables =
+            result.document.lines
+                .first()
+                .words
+                .orEmpty()
+        assertEquals(11.0, retimedSyllables[0].startTime, 0.01)
+        assertEquals(12.0, retimedSyllables[1].startTime, 0.01)
+        assertEquals(12.5, retimedSyllables[1].endTime, 0.01)
     }
 
     @Test
@@ -207,13 +246,26 @@ class MusicVideoLyricsRetimerTest {
             0.01,
         )
         assertEquals(
-            20.0,
+            20.125,
             result.document.lines[2]
                 .words
                 ?.last()
                 ?.startTime ?: 0.0,
             0.01,
         )
+    }
+
+    @Test
+    fun retimeLyrics_smoothsAnIsolatedAsrTimingOutlier() {
+        val starts = listOf(1_000L, 5_000L, 9_000L, 13_000L, 17_000L)
+        val lyrics = doc(*starts.map { lineEntry(it, "hello", endTime = it + 2_000L) }.toTypedArray())
+        val cueOffsets = listOf(0L, 0L, 1_800L, 0L, 0L)
+        val cues = starts.mapIndexed { index, start -> cue("hello", start + cueOffsets[index], 2_000L) }
+
+        val result = MusicVideoLyricsRetimer.retimeLyrics(lyrics, cues)
+
+        assertNotNull(result)
+        assertEquals(starts, result.document.lines.map { it.time })
     }
 
     @Test

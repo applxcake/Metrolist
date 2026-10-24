@@ -223,6 +223,7 @@ object MlxParser {
             version = kv["mlx_version"] ?: "1.0",
             lyricSource = kv["lyric_source"]?.takeIf { it.isNotBlank() },
             lastFetched = kv["last_fetched"]?.takeIf { it.isNotBlank() },
+            ignoreRetiming = kv["ignore_retiming"]?.trim()?.equals("true", ignoreCase = true) == true,
             provider = kv["provider"]?.takeIf { it.isNotBlank() },
             subprovider = kv["subprovider"]?.takeIf { it.isNotBlank() },
             sourceFormat = kv["source_format"]?.takeIf { it.isNotBlank() },
