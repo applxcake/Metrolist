@@ -1,10 +1,15 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -94,7 +99,10 @@ object DirectPlaybackCache {
         snapshot.forEach(Capture::discard)
     }
 
-    suspend fun awaitCompletion(resource: PlaybackResource): Boolean = find(resource)?.awaitCompletion() == true
+    suspend fun awaitCompletion(
+        resource: PlaybackResource,
+        httpClient: OkHttpClient = directMediaHttpClient,
+    ): Boolean = find(resource)?.awaitCompletion(resource, httpClient) == true
 
     suspend fun copyComplete(
         resource: PlaybackResource,
@@ -119,6 +127,8 @@ object DirectPlaybackCache {
         private var attachments = 0
         private var playbackAttachments = 0
         private var playbackEnded = false
+        private var playbackCompleted = false
+        private var completing = false
         private var complete = false
         private var consumed = false
         private var discarded = false
@@ -139,7 +149,7 @@ object DirectPlaybackCache {
         }
 
         @Synchronized
-        internal fun isAttached(): Boolean = attachments > 0 && !discarded
+        internal fun isAttached(): Boolean = (attachments > 0 || completing) && !discarded
 
         val isComplete: Boolean
             @Synchronized get() = complete && !discarded
@@ -220,11 +230,15 @@ object DirectPlaybackCache {
             if (invalid) discard()
         }
 
-        fun close(prefetch: Boolean = false) {
+        fun close(
+            prefetch: Boolean = false,
+            playbackCompleted: Boolean = false,
+        ) {
             synchronized(this) {
                 if (discarded) return
                 if (attachments > 0) attachments--
                 if (!prefetch) {
+                    if (playbackCompleted) this.playbackCompleted = true
                     if (playbackAttachments > 0) playbackAttachments--
                     if (playbackAttachments == 0 && !complete) playbackEnded = true
                 }
@@ -236,12 +250,112 @@ object DirectPlaybackCache {
             if (consumed) discard() else notifyChanged()
         }
 
-        internal suspend fun awaitCompletion(): Boolean {
+        internal fun missingRanges(): List<LongRange> =
+            synchronized(this) {
+                if (discarded || size <= 0L) return emptyList()
+                if (ranges.isEmpty()) return listOf(0L until size)
+                val gaps = mutableListOf<LongRange>()
+                var cursor = 0L
+                for (range in ranges) {
+                    if (range.first > cursor) {
+                        gaps.add(cursor until range.first)
+                    }
+                    cursor = maxOf(cursor, range.last + 1L)
+                }
+                if (cursor < size) {
+                    gaps.add(cursor until size)
+                }
+                gaps
+            }
+
+        internal suspend fun awaitCompletion(
+            resource: PlaybackResource? = null,
+            httpClient: OkHttpClient = directMediaHttpClient,
+        ): Boolean {
             changes.first {
                 synchronized(this) { discarded || complete || playbackEnded }
             }
-            return synchronized(this) { complete && !discarded }
+            if (synchronized(this) { complete && !discarded }) return true
+            if (synchronized(this) { discarded || !playbackCompleted } || resource == null) return false
+            return fillGaps(resource, httpClient)
         }
+
+        private suspend fun fillGaps(
+            resource: PlaybackResource,
+            httpClient: OkHttpClient,
+        ): Boolean {
+            val gaps =
+                synchronized(this) {
+                    if (discarded || complete) return isComplete
+                    completing = true
+                    missingRanges()
+                }
+            if (gaps.isEmpty()) {
+                synchronized(this) { completing = false }
+                return isComplete
+            }
+            try {
+                for (gap in gaps) {
+                    currentCoroutineContext().ensureActive()
+                    if (!fetchRange(resource, gap.first, gap.last, httpClient)) {
+                        return false
+                    }
+                }
+                return isComplete
+            } finally {
+                synchronized(this) {
+                    completing = false
+                    if (attachments == 0 && !complete) {
+                        runCatching { output?.close() }
+                        output = null
+                    }
+                }
+            }
+        }
+
+        private suspend fun fetchRange(
+            resource: PlaybackResource,
+            start: Long,
+            end: Long,
+            httpClient: OkHttpClient,
+        ): Boolean =
+            withContext(Dispatchers.IO) {
+                val request =
+                    Request
+                        .Builder()
+                        .url(resource.url)
+                        .apply { resource.headers.forEach { (name, value) -> header(name, value) } }
+                        .header("Accept", "*/*")
+                        .header("Accept-Encoding", "identity")
+                        .header("Range", "bytes=$start-$end")
+                        .build()
+                val call = httpClient.newCall(request)
+                try {
+                    call.execute().use { response ->
+                        if (response.code == 200) {
+                            if (start != 0L) return@withContext false
+                        } else if (response.code != 206) {
+                            return@withContext false
+                        }
+                        val stream = response.body.byteStream()
+                        val buffer = ByteArray(64 * 1024)
+                        var current = start
+                        while (current <= end) {
+                            currentCoroutineContext().ensureActive()
+                            val toRead = minOf(buffer.size.toLong(), end - current + 1L).toInt()
+                            val count = stream.read(buffer, 0, toRead)
+                            if (count < 0) break
+                            record(current, buffer.copyOf(count), size)
+                            current += count
+                        }
+                        current > end
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+            }
 
         internal fun copyTo(destination: File): Boolean {
             val copied =

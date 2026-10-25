@@ -79,6 +79,86 @@ class DirectPlaybackCacheTest {
         }
 
     @Test
+    fun forwardSeekGapsAreFilledOnPlaybackCompletion() =
+        runBlocking {
+            val directory = Files.createTempDirectory("playback-tee-test").toFile()
+            val bytes = ByteArray(4096) { (it % 251).toByte() }
+            val resource = resource("seek-fill", bytes.size.toLong())
+            val capture = DirectPlaybackCache.begin(resource, directory, 8192)!!
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        respondWithBytes(chain, bytes)
+                    }.build()
+            try {
+                HttpRangeInputStream(
+                    client,
+                    resource.url,
+                    emptyMap(),
+                    bytes.size.toLong(),
+                    chunkSize = 1024,
+                    cacheCapture = capture,
+                ).use { input ->
+                    val buffer = input.readNBytes(1024)
+                    assertEquals(1024, buffer.size)
+                    assertContentEquals(bytes.copyOfRange(0, 1024), buffer)
+
+                    input.seekToMediaPosition(2048)
+                    val remaining = input.readNBytes(2048)
+                    assertEquals(2048, remaining.size)
+                    assertContentEquals(bytes.copyOfRange(2048, 4096), remaining)
+
+                    assertEquals(-1, input.read())
+                }
+                assertTrue(DirectPlaybackCache.awaitCompletion(resource, client))
+                val destination = directory.resolve("seek-completed.audio")
+                assertTrue(DirectPlaybackCache.copyComplete(resource, destination))
+                assertContentEquals(bytes, destination.readBytes())
+            } finally {
+                capture.discard()
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun forwardSeekGapsAreNotFilledIfPlaybackAbandonedBeforeEnd() =
+        runBlocking {
+            val directory = Files.createTempDirectory("playback-tee-test").toFile()
+            val bytes = ByteArray(4096) { (it % 251).toByte() }
+            val resource = resource("seek-abandoned", bytes.size.toLong())
+            val capture = DirectPlaybackCache.begin(resource, directory, 8192)!!
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        respondWithBytes(chain, bytes)
+                    }.build()
+            try {
+                HttpRangeInputStream(
+                    client,
+                    resource.url,
+                    emptyMap(),
+                    bytes.size.toLong(),
+                    chunkSize = 1024,
+                    cacheCapture = capture,
+                ).use { input ->
+                    val buffer = input.readNBytes(1024)
+                    assertEquals(1024, buffer.size)
+
+                    input.seekToMediaPosition(2048)
+                    val chunk = input.readNBytes(512)
+                    assertEquals(512, chunk.size)
+                }
+                assertFalse(DirectPlaybackCache.awaitCompletion(resource, client))
+                assertFalse(DirectPlaybackCache.copyComplete(resource, directory.resolve("bad.audio")))
+            } finally {
+                DirectPlaybackCache.clear()
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
     fun capturedBytesAreServedWithoutNetwork() =
         runBlocking {
             val directory = Files.createTempDirectory("playback-tee-test").toFile()

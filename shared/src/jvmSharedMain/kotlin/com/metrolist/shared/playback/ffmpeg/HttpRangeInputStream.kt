@@ -89,6 +89,9 @@ class HttpRangeInputStream(
     private var closed = false
 
     @Volatile
+    private var reachedEof = false
+
+    @Volatile
     override var mediaSize: Long = mediaSize
         private set
 
@@ -163,7 +166,10 @@ class HttpRangeInputStream(
         if (count > 0) {
             synchronized(this) {
                 position += count
+                if (mediaSize > 0L && position >= mediaSize) reachedEof = true
             }
+        } else if (count < 0) {
+            reachedEof = true
         }
         return count
     }
@@ -180,7 +186,10 @@ class HttpRangeInputStream(
             "Direct media read position is outside the stream"
         }
         if (length == 0) return 0
-        if (mediaSize > 0L && position >= mediaSize) return -1
+        if (mediaSize > 0L && position >= mediaSize) {
+            reachedEof = true
+            return -1
+        }
 
         synchronized(this) {
             val cacheOffset = (position - activeChunkStart).toInt()
@@ -192,6 +201,7 @@ class HttpRangeInputStream(
                         if (mediaSize > 0L) mediaSize - position else Long.MAX_VALUE,
                     ).toInt()
                 if (count > 0) {
+                    if (mediaSize > 0L && position + count >= mediaSize) reachedEof = true
                     activeChunkBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
                     return count
                 }
@@ -214,7 +224,11 @@ class HttpRangeInputStream(
                     (activeChunkBytes.size - cacheOffset).toLong(),
                     if (mediaSize > 0L) mediaSize - position else Long.MAX_VALUE,
                 ).toInt()
-            if (count <= 0) return -1
+            if (count <= 0) {
+                reachedEof = true
+                return -1
+            }
+            if (mediaSize > 0L && position + count >= mediaSize) reachedEof = true
             activeChunkBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
             return count
         }
@@ -226,6 +240,7 @@ class HttpRangeInputStream(
         val bounded = if (mediaSize > 0L) position.coerceAtMost(mediaSize) else position
         synchronized(this) {
             this.position = bounded
+            if (mediaSize > 0L && bounded >= mediaSize) reachedEof = true
             if (bounded < activeChunkStart || bounded >= activeChunkStart + activeChunkBytes.size) {
                 prefetchJob?.cancel()
                 activeChunkBytes = byteArrayOf()
@@ -258,7 +273,8 @@ class HttpRangeInputStream(
             if (closed) return
             closed = true
         }
-        cacheCapture?.close(cacheCapturePrefetch)
+        val isCompleted = reachedEof || (mediaSize > 0L && position >= mediaSize)
+        cacheCapture?.close(cacheCapturePrefetch, playbackCompleted = isCompleted)
         prefetchScope.cancel()
         synchronized(activeCalls) { activeCalls.toList() }.forEach(Call::cancel)
         synchronized(inFlightChunks) {

@@ -8,7 +8,7 @@ Android and desktop may retain direct playback bytes without another transfer. T
 
 A capture is complete only when recorded ranges cover exactly `[0, contentLengthBytes)`, responses agree on total length and the file length matches. Overlapping reads and backward seeks are safe. A forward seek leaving a hole must never publish a sparse file as complete.
 
-The video id, itag, MIME type, codecs and known length identify a capture. Signed URL rotation does not invalidate it. Wait for completion outside storage locks and copy the file once. Only a capture covering the whole file is published; the cached list never shows a partial track. Automatic caching aborts when playback ends before the capture completes instead of starting a second full transfer. Downloads and SABR keep their validated fallback transfers.
+The video id, itag, MIME type, codecs and known length identify a capture. Signed URL rotation does not invalidate it. Wait for completion outside storage locks and copy the file once. Only a capture covering the whole file is published; the cached list never shows a partial track. When playback finishes, uncaptured holes left by forward seeks are fetched to complete the capture before publication. If playback was abandoned before reaching the end, automatic caching aborts without starting a full transfer. Downloads and SABR keep their validated fallback transfers.
 
 Partial captures stay session-scoped and serve later reads from `HttpRangeInputStream` without touching the network. A skipped track can resume from the captured prefix and then complete normally. Consume a complete capture once by copying it to the cache file. Cancelling cache work must not cancel playback.
 
