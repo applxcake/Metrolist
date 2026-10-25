@@ -71,6 +71,7 @@ import com.metrolist.shared.model.varyRadioRecommendations
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playback.PLAYBACK_PRE_CACHE_DELAY_MS
 import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -82,7 +83,6 @@ import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
-import com.metrolist.shared.playback.hasReachedPlaybackCacheThreshold
 import com.metrolist.shared.playback.hasSameStructure
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
@@ -433,6 +433,13 @@ object PlayerState {
         val failure: Throwable? = null,
     )
 
+    private data class PlaybackPreCacheSelection(
+        val currentSongId: String?,
+        val nextSongId: String?,
+        val reached: Boolean,
+        val enabled: Boolean,
+    )
+
     @Volatile
     internal var playbackTransitionGeneration = 0L
     private var playbackTransitionJob: Job? = null
@@ -446,7 +453,7 @@ object PlayerState {
             }
         }
     private var automaticCacheJob: Job? = null
-    private val automaticCacheDownloads = mutableMapOf<String, Job>()
+    private var preCacheJob: Job? = null
 
     @Volatile
     private var completedCachePlaybackInstanceId = 0L
@@ -1048,6 +1055,7 @@ object PlayerState {
             snapshotFlow { Settings.shared.songCacheEnabled }.distinctUntilChanged().collect { enabled ->
                 if (!enabled) {
                     automaticCacheJob?.cancel()
+                    preCacheJob?.cancel()
                     withContext(Dispatchers.IO) { SongCacheManager.cancelPendingCache() }
                 }
             }
@@ -1549,9 +1557,43 @@ object PlayerState {
                     player.currentPlaybackResource.value
                         ?.takeIf { it.videoId == song.id }
                         ?.let { scheduleAutomaticCache(song, it) }
-                } else {
+                } else if (song == null) {
                     automaticCacheJob?.cancel()
                 }
+            }
+        }
+        scope.launch {
+            combine(
+                player.currentPosition,
+                player.currentSong,
+                queue.state,
+                snapshotFlow { automaticCachingEnabled() },
+            ) { position, song, state, enabled ->
+                PlaybackPreCacheSelection(
+                    currentSongId = song?.id,
+                    nextSongId =
+                        state.entries
+                            .getOrNull(state.currentIndex + 1)
+                            ?.song
+                            ?.id,
+                    reached = position >= PLAYBACK_PRE_CACHE_DELAY_MS,
+                    enabled = enabled,
+                )
+            }.distinctUntilChanged().collectLatest { selection ->
+                preCacheJob?.cancel()
+                preCacheJob = null
+                val next = queue.peekNext()?.takeIf { it.id == selection.nextSongId }
+                if (!selection.reached || !selection.enabled || next == null ||
+                    next.id == selection.currentSongId || repeatMode == RepeatMode.ONE
+                ) {
+                    return@collectLatest
+                }
+                preCacheJob =
+                    scope.launch {
+                        val resource = fetchPlaybackResource(next) ?: return@launch
+                        if (currentTrack?.id != selection.currentSongId || queue.peekNext()?.id != next.id) return@launch
+                        withContext(Dispatchers.IO) { SongCacheManager.prefetchPlayback(resource) }
+                    }
             }
         }
         scope.launch {
@@ -3195,8 +3237,7 @@ object PlayerState {
         if (
             (!resource.isDirectFile && !resource.isSabr) || resource.clientName == "local" ||
             !automaticCacheAllowedForCurrentTrack ||
-            !Settings.shared.songCacheEnabled ||
-            Settings.shared.devtoolsPlaybackClient != PlaybackClientCatalog.AUTOMATIC_ID
+            !automaticCachingEnabled()
         ) {
             return
         }
@@ -3207,50 +3248,28 @@ object PlayerState {
             } else {
                 song
             }
-        val playbackInstanceId = player.currentPlaybackInstanceId
         automaticCacheJob =
             scope.launch {
-                combine(
-                    player.currentPosition,
-                    player.duration,
-                    player.isPlaying,
-                    player.currentSong,
-                ) { position, duration, playing, current ->
-                    current?.id != song.id || player.currentPlaybackInstanceId != playbackInstanceId ||
-                        (playing && hasReachedPlaybackCacheThreshold(position, duration))
-                }.first { it }
-                if (
-                    currentTrack?.id == song.id &&
-                    player.currentPlaybackInstanceId == playbackInstanceId &&
-                    player.isPlaying.value
-                ) {
-                    if (automaticCacheDownloads[targetSong.id]?.isActive != true) {
-                        automaticCacheDownloads[targetSong.id] =
-                            scope.launch {
-                                try {
-                                    SongCacheManager.cacheSong(targetSong, resource) {
-                                        while (
-                                            shouldDeferSabrCache(
-                                                songId = targetSong.id,
-                                                current = player.currentPlaybackResource.value,
-                                                currentInstanceId = player.currentPlaybackInstanceId,
-                                                completedInstanceId = completedCachePlaybackInstanceId,
-                                                preloaded = player.hasSabrPreload(targetSong.id),
-                                            )
-                                        ) {
-                                            if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
-                                            delay(250.milliseconds)
-                                        }
-                                        if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
-                                    }
-                                } finally {
-                                    automaticCacheDownloads.remove(targetSong.id)
-                                }
-                            }
+                SongCacheManager.cacheSong(targetSong, resource) {
+                    while (
+                        shouldDeferSabrCache(
+                            songId = targetSong.id,
+                            current = player.currentPlaybackResource.value,
+                            currentInstanceId = player.currentPlaybackInstanceId,
+                            completedInstanceId = completedCachePlaybackInstanceId,
+                            preloaded = player.hasSabrPreload(targetSong.id),
+                        )
+                    ) {
+                        if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
+                        delay(250.milliseconds)
                     }
+                    if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
                 }
             }
     }
+
+    private fun automaticCachingEnabled(): Boolean =
+        Settings.shared.songCacheEnabled && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.AUTOMATIC_ID
 
     private suspend fun recordPreviousSong(
         song: SongItem?,

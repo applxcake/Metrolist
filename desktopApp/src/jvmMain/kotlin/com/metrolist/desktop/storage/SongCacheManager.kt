@@ -15,6 +15,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.network.sharedHttpEngine
+import com.metrolist.shared.playback.PlaybackPreCache
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
@@ -356,11 +357,35 @@ object SongCacheManager {
         }
 
     fun capturePlayback(resource: PlaybackResource): DirectPlaybackCache.Capture? {
-        if (!Settings.shared.songCacheEnabled || Settings.shared.devtoolsPlaybackClient != PlaybackClientCatalog.AUTOMATIC_ID) return null
-        val maxMb = getMaxCacheSizeMB()
-        val budget = if (maxMb < 0) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, maxMb * 1024 * 1024)
-        return DirectPlaybackCache.begin(resource, File(cacheDir, "playback-tee"), budget)
+        if (!automaticCachingEnabled()) return null
+        val budget = playbackCacheBudget()
+        if (budget < 1024L) return null
+        return DirectPlaybackCache.begin(resource, playbackCaptureDirectory(), budget)
     }
+
+    suspend fun prefetchPlayback(resource: PlaybackResource) {
+        try {
+            if (!automaticCachingEnabled()) return
+            if (getCachedPlaybackResource(resource.musicVideoId ?: resource.videoId) != null) return
+            val budget = playbackCacheBudget()
+            if (budget < 1024L) return
+            PlaybackPreCache.prefetch(resource, playbackCaptureDirectory(), budget)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Pre-caching is best effort; playback resolves the remaining bytes.
+        }
+    }
+
+    private fun automaticCachingEnabled(): Boolean =
+        Settings.shared.songCacheEnabled && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.AUTOMATIC_ID
+
+    private fun playbackCacheBudget(): Long {
+        val maxMb = getMaxCacheSizeMB()
+        return if (maxMb < 0) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, maxMb * 1024 * 1024)
+    }
+
+    private fun playbackCaptureDirectory(): File = File(cacheDir, "playback-tee")
 
     private suspend fun importPlaybackCapture(
         resource: PlaybackResource,
@@ -421,7 +446,9 @@ object SongCacheManager {
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
                 try {
-                    resource?.let { DirectPlaybackCache.awaitCompletion(it) }
+                    if (resource != null && resource.isDirectFile && !DirectPlaybackCache.awaitCompletion(resource)) {
+                        return@launch
+                    }
                     downloadMutex.withLock {
                         var audio: File? = null
                         var thumbnail: File? = null
@@ -459,8 +486,7 @@ object SongCacheManager {
                                 } else if (cacheResource.isSabr) {
                                     fetchSabr(cacheResource, targetSong.id, cacheBudget, awaitReady)
                                 } else {
-                                    fetch(cacheResource.url, targetSong.id, false, cacheResource.headers, cacheBudget)
-                                        ?: throw IOException("Audio download failed")
+                                    throw IOException("Playback capture is incomplete")
                                 }
                             val thumbnailBudget =
                                 if (maximumCacheBytes < 0L) {

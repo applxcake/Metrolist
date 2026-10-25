@@ -178,17 +178,6 @@ class SongCachePolicyTest {
     }
 
     @Test
-    fun preCacheWindowIncludesCurrentAndOnlyTwoSuccessors() {
-        val queue = (1..5).map { createDummySong("song$it") }
-
-        assertEquals(queue.subList(1, 4), upcomingPreCacheTracks(queue, 1))
-        assertEquals(queue.subList(4, 5), upcomingPreCacheTracks(queue, 4))
-        assertTrue(upcomingPreCacheTracks(queue, -1).isEmpty())
-        assertTrue(upcomingPreCacheTracks(queue, 1, limit = 0).isEmpty())
-        assertEquals(listOf(queue[1]), upcomingPreCacheTracks(queue, 1, repeatMode = Player.REPEAT_MODE_ONE))
-    }
-
-    @Test
     fun autoLoadMoreTriggerEqualityWorksCorrectlyForDistinctUntilChanged() {
         val trigger1 =
             AutoLoadMoreTrigger(
@@ -220,7 +209,7 @@ class SongCachePolicyTest {
     }
 
     @Test
-    fun automaticCacheOnlySelectsThePlayingTrackAfterThreshold() {
+    fun automaticCacheSelectsThePlayingTrackImmediately() {
         val song = createDummySong("song1")
         val resource =
             PlaybackResource(
@@ -230,27 +219,19 @@ class SongCachePolicyTest {
                 loudnessDb = null,
                 expiresAt = null,
             )
-        assertTrue(automaticCacheTracks(song, resource, 7_499L, 10_000L, true).isEmpty())
-        assertEquals(listOf(song), automaticCacheTracks(song, resource, 7_500L, 10_000L, true))
-        assertTrue(automaticCacheTracks(song, resource, 7_500L, 10_000L, false).isEmpty())
-        assertTrue(automaticCacheTracks(song, resource, 7_500L, 0L, true).isEmpty())
-        assertTrue(automaticCacheTracks(createDummySong("song2"), resource, 7_500L, 10_000L, true).isEmpty())
+        assertEquals(listOf(song), automaticCacheTracks(song, resource, true))
+        assertTrue(automaticCacheTracks(song, resource, false).isEmpty())
+        assertTrue(automaticCacheTracks(createDummySong("song2"), resource, true).isEmpty())
     }
 
     @Test
-    fun queuePreCacheKeepsCurrentAndNextTracks() {
-        val queue = (1..5).map { createDummySong("song$it") }
-        assertEquals(queue.subList(1, 4), upcomingPreCacheTracks(queue, 1))
-    }
-
-    @Test
-    fun repeatingDownloadedSongDoesNotCacheOrRedownloadQueuedSuccessors() =
+    fun sequentialCacheSkipsCachedTracksAndFetchesTheRestInOrder() =
         runBlocking {
             val queue = (1..5).map { createDummySong("song$it") }
             val fetched = mutableListOf<String>()
             repeat(10) {
                 cacheQueueSequentially(
-                    upcomingPreCacheTracks(queue, 0, repeatMode = Player.REPEAT_MODE_ONE),
+                    queue.take(1),
                     { true },
                     { it == "song1" },
                     { fetched += it.id },
@@ -259,7 +240,7 @@ class SongCachePolicyTest {
             }
             assertTrue(fetched.isEmpty())
             cacheQueueSequentially(
-                upcomingPreCacheTracks(queue, 0, repeatMode = Player.REPEAT_MODE_OFF),
+                queue.take(3),
                 { true },
                 { it == "song1" },
                 { fetched += it.id },

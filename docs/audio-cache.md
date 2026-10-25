@@ -8,9 +8,19 @@ Android and desktop may retain direct playback bytes without another transfer. T
 
 A capture is complete only when recorded ranges cover exactly `[0, contentLengthBytes)`, responses agree on total length and the file length matches. Overlapping reads and backward seeks are safe. A forward seek leaving a hole must never publish a sparse file as complete.
 
-The signed URL, headers and known length identify a capture. Consume it once, renaming when possible and copying otherwise. Wait for completion outside storage locks. Failed or incomplete captures fall back to a full download without failing playback; cancelling cache work must not cancel playback.
+The video id, itag, MIME type, codecs and known length identify a capture. Signed URL rotation does not invalidate it. Wait for completion outside storage locks and copy the file once. Only a capture covering the whole file is published; the cached list never shows a partial track. Automatic caching aborts when playback ends before the capture completes instead of starting a second full transfer. Downloads and SABR keep their validated fallback transfers.
+
+Partial captures stay session-scoped and serve later reads from `HttpRangeInputStream` without touching the network. A skipped track can resume from the captured prefix and then complete normally. Consume a complete capture once by copying it to the cache file. Cancelling cache work must not cancel playback.
 
 Captures have a separate bounded reservation budget and never count as available offline before publication. Preserve per-file, entry-count and free-space limits. Delete abandoned partials on first use after restart. Clearing or disabling caching must invalidate pending publication and discard captures or cancel pending jobs.
+
+## Next-track pre-cache
+
+After the current track has played for five seconds, desktop and Android may fetch the first 1 MiB of the next direct HTTP track into its capture. The trigger is fixed at five seconds and the size at 1 MiB; there is no setting. Pre-caching is best effort, runs once per target and is cancelled when the queue target or cache settings change. It never publishes a cache entry and never appears in the cached list.
+
+The next player preload attaches to the same capture. `HttpRangeInputStream` serves already captured ranges from disk, so the 1 MiB prefix avoids a duplicate network request and the remaining ranges are recorded during normal playback. Only a fully played track reaches `[0, contentLengthBytes)` and becomes visible as cached. Android no longer downloads upcoming queue tracks in full. iOS uses AVPlayer's native next-item preload only; its full cache transfer starts after playback completes because AVPlayer has no read-through into this capture.
+
+SABR direct captures are also written during playback, but SABR caching waits until the source is released. SABR does not use the 1 MiB pre-cache.
 
 Desktop direct HTTP failures enter recovery once through the prepare/decoder error path, preserving status and play/pause intent. The range-stream expiry callback must not start duplicate recovery. Report only exhausted retries to Sentry; intermediate failures remain local.
 

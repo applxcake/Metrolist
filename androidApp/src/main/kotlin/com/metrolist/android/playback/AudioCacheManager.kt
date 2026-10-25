@@ -31,6 +31,7 @@ import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.network.sharedOkHttpClient
+import com.metrolist.shared.playback.PlaybackPreCache
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
@@ -106,6 +107,8 @@ internal fun cacheableAudioResource(
         (it.isDirectFile || it.isSabr) && it.profileId != "cached-audio" && !it.url.startsWith("file:") &&
             (it.expiresAt?.let { expiry -> expiry > now + 60.seconds } != false)
     }
+
+internal fun playbackCaptureDirectory(context: Context): File = File(context.cacheDir, "playback-tee")
 
 internal fun requireDownloadableAudioResource(resource: PlaybackResource) {
     if (resource.isSabr) return
@@ -260,6 +263,21 @@ class AudioCacheManager(
             ).withCachedFormat(database.dao().format(songId).first())
         }
 
+    suspend fun prefetchPlayback(resource: PlaybackResource) {
+        try {
+            if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return
+            val cacheResource = cacheableAudioResource(resource)?.takeIf { it.isDirectFile } ?: return
+            if (isCached(cacheResource.musicVideoId ?: cacheResource.videoId)) return
+            val configured = Settings.shared.maxSongCacheSize.toLong() * 1024L * 1024L
+            val budget = if (configured < 0L) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, configured)
+            PlaybackPreCache.prefetch(cacheResource, playbackCaptureDirectory(context), budget)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            Timber.tag(TAG).w(e, "Playback pre-cache failed")
+        }
+    }
+
     suspend fun cacheSong(
         song: SongItem,
         resource: PlaybackResource? = null,
@@ -295,7 +313,8 @@ class AudioCacheManager(
         }
 
         try {
-            DirectPlaybackCache.awaitCompletion(cacheResource)
+            val captureComplete = DirectPlaybackCache.awaitCompletion(cacheResource)
+            if (cacheResource.isDirectFile && !captureComplete) return@withContext
             currentCoroutineContext().ensureActive()
             if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return@withContext
             storageLock.song(targetSong.id) {
@@ -549,6 +568,8 @@ class AudioCacheManager(
                             existing.mimeType
                         } else if (DirectPlaybackCache.copyComplete(resource, tempFile)) {
                             resource.mimeType?.substringBefore(';') ?: "application/octet-stream"
+                        } else if (resource.isDirectFile && kind == KIND_CACHE) {
+                            error("Playback capture is incomplete")
                         } else if (resource.isSabr) {
                             withSabrDownloadControl(control) {
                                 downloadSabrAudio(resource, tempFile, awaitReady = { control?.awaitIfPaused() }, onProgress = onProgress)

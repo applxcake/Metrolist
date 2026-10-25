@@ -85,7 +85,6 @@ import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
-import com.metrolist.shared.playback.hasReachedPlaybackCacheThreshold
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.scrobble.ScrobbleManager
@@ -141,7 +140,6 @@ internal const val CROSSFADE_UPDATE_INTERVAL_MS = 16L
 internal typealias AndroidCrossfadeState = PlaybackCrossfadeState<SongItem>
 
 internal const val QUEUE_AUTO_LOAD_LIMIT = 2
-internal const val QUEUE_PRE_CACHE_LIMIT = 3
 internal const val REPORTING_TAG = "DeviceConnectReporting"
 private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
 
@@ -168,26 +166,8 @@ internal suspend fun releaseIdleTokenProvider(
 internal fun automaticCacheTracks(
     song: SongItem?,
     resource: PlaybackResource?,
-    positionMs: Long,
-    durationMs: Long,
     isPlaying: Boolean,
-): List<SongItem> =
-    listOfNotNull(song)
-        .takeIf {
-            song?.id == resource?.videoId && isPlaying && hasReachedPlaybackCacheThreshold(positionMs, durationMs)
-        }.orEmpty()
-
-internal fun upcomingPreCacheTracks(
-    queue: List<SongItem>,
-    currentIndex: Int,
-    limit: Int = QUEUE_PRE_CACHE_LIMIT,
-    repeatMode: Int = Player.REPEAT_MODE_OFF,
-): List<SongItem> {
-    if (queue.isEmpty() || currentIndex !in queue.indices || limit <= 0) return emptyList()
-    val startIndex = currentIndex
-    val endIndex = minOf(startIndex + if (repeatMode == Player.REPEAT_MODE_ONE) 1 else limit, queue.size)
-    return queue.subList(startIndex, endIndex)
-}
+): List<SongItem> = listOfNotNull(song).takeIf { song?.id == resource?.videoId && isPlaying }.orEmpty()
 
 internal data class AutoLoadMoreTrigger(
     val sessionId: Long,

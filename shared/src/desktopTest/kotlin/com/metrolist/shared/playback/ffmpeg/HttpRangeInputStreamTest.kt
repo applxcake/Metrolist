@@ -132,6 +132,40 @@ class HttpRangeInputStreamTest {
     }
 
     @Test
+    fun configuredInitialChunkSizeIsUsedForTheFirstRequest() {
+        val ranges = mutableListOf<String>()
+        val size = 2_097_152L
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val range = checkNotNull(chain.request().header("Range"))
+                    ranges += range
+                    val (start, end) = range.removePrefix("bytes=").split('-').map(String::toLong)
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/$size")
+                        .body(ByteArray((end - start + 1).toInt()).toResponseBody())
+                        .build()
+                }.build()
+        HttpRangeInputStream(
+            httpClient = client,
+            url = "https://media.example.test/videoplayback",
+            requestHeaders = emptyMap(),
+            mediaSize = size,
+            chunkSize = 1_048_576,
+            initialChunkSize = 1_048_576,
+        ).use { input ->
+            assertEquals(0, input.read())
+            assertEquals(listOf("bytes=0-1048575"), ranges)
+        }
+    }
+
+    @Test
     fun sequentialPlaybackHasABoundedRequestBudgetAndSeeksStillStartSmall() {
         val ranges = mutableListOf<LongRange>()
         val size = 8_388_608L

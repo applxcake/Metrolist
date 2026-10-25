@@ -103,7 +103,6 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
-import java.io.File
 import java.io.IOException
 import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -2714,7 +2713,7 @@ private fun buildDirectDataSourceFactory(
                     if (!video && Settings.shared.autoLoadMore) {
                         DirectPlaybackCache.begin(
                             resource,
-                            File(context.cacheDir, "playback-tee"),
+                            playbackCaptureDirectory(context),
                             Settings.shared.maxSongCacheSize.let { if (it < 0) 512L * 1024 * 1024 else it * 1024L * 1024L },
                         )
                     } else {

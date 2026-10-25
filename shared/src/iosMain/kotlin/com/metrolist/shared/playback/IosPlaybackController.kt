@@ -50,6 +50,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -474,60 +476,60 @@ internal class IosPlaybackController(
                 }
             }
         }
+        val completedPlaybackTargets = mutableMapOf<Long, Pair<SongItem, PlaybackResource>>()
+        val completedPlaybackTargetsLock = Mutex()
+
+        fun rememberPlaybackTarget(
+            instance: Pair<Long, SongItem>,
+            resource: PlaybackResource,
+        ) {
+            completedPlaybackTargets[instance.first] = instance.second to resource
+            while (completedPlaybackTargets.size > 8) completedPlaybackTargets.remove(completedPlaybackTargets.keys.first())
+        }
         scope.launch {
-            var cachedInstanceId = 0L
-            combine(
-                player.playbackInstance,
-                player.crossfadeCacheInstance,
-                combine(player.currentPosition, player.duration) { position, duration -> position to duration },
-                player.currentPlaybackResource,
-                combine(player.isPlaying, player.isCrossfadeReportingActive) { playing, overlapping -> playing to overlapping },
-            ) { instance, outgoingInstance, playbackPosition, resource, playbackStatus ->
-                val (playing, overlapping) = playbackStatus
-                selectPlaybackCacheInstance(instance, outgoingInstance, overlapping)?.let {
-                    PlaybackCacheCandidate(
-                        it.first,
-                        it.second,
-                        playbackPosition.first,
-                        playbackPosition.second,
-                        resource,
-                        playing,
-                    )
+            combine(player.playbackInstance, player.currentPlaybackResource) { instance, resource ->
+                if (instance != null && resource != null && resource.videoId == instance.second.id) {
+                    instance to resource
+                } else {
+                    null
                 }
-            }.collect { candidate ->
-                val playback = candidate ?: return@collect
-                val cachedResource = playback.resource ?: return@collect
-                if (playback.playbackInstanceId == cachedInstanceId) return@collect
-                val active =
-                    selectPlaybackCacheInstance(
-                        player.playbackInstance.value,
-                        player.crossfadeCacheInstance.value,
-                        player.isCrossfadeReportingActive.value,
-                    ) ?: return@collect
-                val current =
-                    PlaybackCacheCandidate(
-                        active.first,
-                        active.second,
-                        player.currentPosition.value,
-                        player.duration.value,
-                        player.currentPlaybackResource.value,
-                        player.isPlaying.value,
-                    )
-                if (!playback.canCacheAgainst(current)) return@collect
-                cachedInstanceId = playback.playbackInstanceId
-                scope.launch {
-                    try {
-                        val storage = audioStorage ?: return@launch
-                        storage.cacheSong(playback.song, cachedResource)
-                        if (Settings.shared.skipSilence) {
-                            storage.getCachedPlaybackResource(playback.song)?.let { player.analyzeSilenceFromCache(playback.song, it) }
-                        }
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        Logger.w("IosPlaybackController", "Audio cache failed id=${playback.song.id} type=${error::class.simpleName}")
-                    }
+            }.collect { target ->
+                target ?: return@collect
+                completedPlaybackTargetsLock.withLock { rememberPlaybackTarget(target.first, target.second) }
+            }
+        }
+        scope.launch {
+            var outgoingTarget: Pair<Long, SongItem>? = null
+            combine(player.crossfadeCacheInstance, player.isCrossfadeReportingActive) { outgoing, active ->
+                outgoing to active
+            }.collect { (outgoing, active) ->
+                if (outgoing != null) {
+                    outgoingTarget = outgoing
+                } else if (!active) {
+                    val finished = outgoingTarget ?: return@collect
+                    outgoingTarget = null
+                    if (player.playbackInstance.value?.first == finished.first) return@collect
+                    val target =
+                        completedPlaybackTargetsLock.withLock { completedPlaybackTargets.remove(finished.first) }
+                            ?: return@collect
+                    scope.launch { cachePlaybackAudio(target.first, target.second) }
                 }
+            }
+        }
+        scope.launch {
+            player.completedPlaybackInstances.collect { completedInstanceId ->
+                val target =
+                    completedPlaybackTargetsLock.withLock { completedPlaybackTargets.remove(completedInstanceId) }
+                        ?: return@collect
+                scope.launch { cachePlaybackAudio(target.first, target.second) }
+            }
+        }
+        scope.launch {
+            player.onEOF.collect { endedInstanceId ->
+                val target =
+                    completedPlaybackTargetsLock.withLock { completedPlaybackTargets.remove(endedInstanceId) }
+                        ?: return@collect
+                scope.launch { cachePlaybackAudio(target.first, target.second) }
             }
         }
         scope.launch {
@@ -1331,6 +1333,24 @@ internal class IosPlaybackController(
                     }
                 }
             }
+    }
+
+    private suspend fun cachePlaybackAudio(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
+        if (!resource.url.startsWith("https://", ignoreCase = true)) return
+        try {
+            val storage = audioStorage ?: return
+            storage.cacheSong(song, resource)
+            if (Settings.shared.skipSilence) {
+                storage.getCachedPlaybackResource(song)?.let { player.analyzeSilenceFromCache(song, it) }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Logger.w("IosPlaybackController", "Audio cache failed id=${song.id} type=${error::class.simpleName}")
+        }
     }
 
     private suspend fun resolveAudioResource(

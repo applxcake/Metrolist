@@ -1,62 +1,100 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.RandomAccessFile
 
-/** Temporary, exact-resource captures. Only validated HTTP ranges may be recorded. */
+/** Session-scoped, content-addressed captures of direct playback responses. */
 object DirectPlaybackCache {
+    private const val MAX_CAPTURES = 4
+    private const val MAX_CAPTURE_BYTES = 512L * 1024 * 1024
+
     private data class Key(
-        val url: String,
-        val headers: Map<String, String>,
+        val videoId: String,
+        val itag: Int?,
+        val mimeType: String?,
+        val codecs: String?,
         val size: Long,
     )
 
     private val captures = LinkedHashMap<Key, Capture>()
     private val initializedDirectories = mutableSetOf<File>()
 
-    private fun prepareDirectory(directory: File) =
-        synchronized(initializedDirectories) {
-            if (initializedDirectories.add(directory)) {
-                directory.mkdirs()
-                directory.listFiles()?.filter { it.name.startsWith("playback-") && it.extension == "part" }?.forEach { it.delete() }
-            }
-        }
+    private fun keyOf(resource: PlaybackResource): Key =
+        Key(
+            videoId = resource.videoId,
+            itag = resource.itag,
+            mimeType =
+                resource.mimeType
+                    ?.substringBefore(';')
+                    ?.trim()
+                    ?.lowercase(),
+            codecs = resource.codecs,
+            size = resource.contentLengthBytes ?: 0L,
+        )
 
+    private fun prepareDirectory(directory: File) {
+        synchronized(initializedDirectories) {
+            if (!initializedDirectories.add(directory)) return
+            directory.mkdirs()
+            directory
+                .listFiles()
+                ?.filter { it.name.startsWith("playback-") && it.extension == "part" }
+                ?.forEach { it.delete() }
+        }
+    }
+
+    /**
+     * Returns an attached capture for [resource]. Callers must close it when the stream ends.
+     * [prefetch] marks a bounded read-ahead that must not end a playback cache wait.
+     */
     @Synchronized
     fun begin(
         resource: PlaybackResource,
         directory: File,
         budgetBytes: Long,
+        prefetch: Boolean = false,
     ): Capture? {
         val size = resource.contentLengthBytes ?: return null
         if (!resource.isDirectFile || !resource.url.startsWith("https://") ||
-            size !in 1024..minOf(budgetBytes, 512L * 1024 * 1024)
+            budgetBytes < 1024L || size !in 1024L..minOf(budgetBytes, MAX_CAPTURE_BYTES)
         ) {
             return null
         }
-        val key = Key(resource.url, resource.headers, size)
-        captures[key]?.let { if (it.isReusable()) return null else captures.remove(key) }
-        // Bound both abandoned captures and disk reservations, including paused sources.
-        while (captures.isNotEmpty() && (captures.size >= 4 || captures.values.sumOf { it.size } + size > budgetBytes)) {
-            val oldest = captures.keys.first()
-            captures.remove(oldest)?.discard()
+        val key = keyOf(resource)
+        captures[key]?.let { existing ->
+            if (existing.matches(size) && existing.attach(prefetch)) return existing
+            captures.remove(key)
+            existing.discard()
         }
-        return Capture(directory, size).also { captures[key] = it }
+        while (captures.size >= MAX_CAPTURES ||
+            captures.values.sumOf { it.size } + size > budgetBytes
+        ) {
+            val oldest =
+                captures.entries.firstOrNull { !it.value.isAttached() && !it.value.isComplete }
+                    ?: captures.entries.firstOrNull { !it.value.isAttached() }
+                    ?: return null
+            captures.remove(oldest.key)
+            oldest.value.discard()
+        }
+        return Capture(directory, size) { discarded ->
+            synchronized(this@DirectPlaybackCache) { captures.remove(key, discarded) }
+        }.also {
+            captures[key] = it
+            it.attach(prefetch)
+        }
     }
 
-    @Synchronized
     fun clear() {
-        captures.values.forEach { it.discard() }
-        captures.clear()
+        val snapshot = synchronized(this) { captures.values.toList().also { captures.clear() } }
+        snapshot.forEach(Capture::discard)
     }
 
-    suspend fun awaitCompletion(resource: PlaybackResource) {
-        find(resource)?.finished?.await()
-    }
+    suspend fun awaitCompletion(resource: PlaybackResource): Boolean = find(resource)?.awaitCompletion() == true
 
     suspend fun copyComplete(
         resource: PlaybackResource,
@@ -67,100 +105,181 @@ object DirectPlaybackCache {
         }
 
     @Synchronized
-    private fun find(resource: PlaybackResource): Capture? =
-        resource.contentLengthBytes?.let { captures[Key(resource.url, resource.headers, it)] }
+    private fun find(resource: PlaybackResource): Capture? = resource.contentLengthBytes?.let { captures[keyOf(resource)] }
 
     class Capture internal constructor(
         private val directory: File,
         internal val size: Long,
+        private val onDiscard: (Capture) -> Unit = {},
     ) {
-        internal val finished = CompletableDeferred<Unit>()
+        private val changes = MutableStateFlow(0L)
         private val ranges = mutableListOf<LongRange>()
         private var file: File? = null
         private var output: RandomAccessFile? = null
-        private var stopped = false
+        private var attachments = 0
+        private var playbackAttachments = 0
+        private var playbackEnded = false
         private var complete = false
+        private var consumed = false
+        private var discarded = false
         private var spaceRemaining = 0L
 
-        @Synchronized
-        internal fun isReusable(): Boolean = !stopped || complete
+        internal fun matches(expectedSize: Long): Boolean = size == expectedSize && !discarded
 
         @Synchronized
+        internal fun attach(prefetch: Boolean = false): Boolean {
+            if (discarded) return false
+            attachments++
+            if (!prefetch) {
+                playbackAttachments++
+                playbackEnded = false
+            }
+            notifyChanged()
+            return true
+        }
+
+        @Synchronized
+        internal fun isAttached(): Boolean = attachments > 0 && !discarded
+
+        val isComplete: Boolean
+            @Synchronized get() = complete && !discarded
+
+        /** Returns [start, start + length) only when every byte is already captured. */
+        @Synchronized
+        fun read(
+            start: Long,
+            length: Int,
+        ): ByteArray? {
+            if (discarded || ranges.isEmpty()) return null
+            if (start < 0L || length <= 0 || start > size - length) return null
+            val end = start + length - 1L
+            if (ranges.none { it.first <= start && it.last >= end }) return null
+            val source = file?.takeIf { it.isFile && it.length() >= start + length } ?: return null
+            return try {
+                RandomAccessFile(source, "r").use { input ->
+                    input.seek(start)
+                    ByteArray(length).also(input::readFully)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
         fun record(
             start: Long,
             bytes: ByteArray,
             totalSize: Long,
         ) {
-            if (stopped) return
-            if (totalSize != size || start < 0 || bytes.size > size - start) {
-                discard()
-                return
-            }
-            try {
-                if (output == null) {
-                    prepareDirectory(directory)
-                    file = File.createTempFile("playback-", ".part", directory)
-                    output = RandomAccessFile(file, "rw")
-                }
-                if (spaceRemaining < bytes.size) {
-                    spaceRemaining = minOf(8L * 1024 * 1024, directory.usableSpace - 1024 * 1024)
-                }
-                check(spaceRemaining >= bytes.size)
-                output!!.seek(start)
-                output!!.write(bytes)
-                spaceRemaining -= bytes.size
-                var first = start
-                var last = start + bytes.size - 1
-                val iterator = ranges.iterator()
-                while (iterator.hasNext()) {
-                    val range = iterator.next()
-                    if (range.first <= last + 1 && range.last + 1 >= first) {
-                        first = minOf(first, range.first)
-                        last = maxOf(last, range.last)
-                        iterator.remove()
+            val invalid =
+                synchronized(this) {
+                    if (discarded || complete) return
+                    if (bytes.isEmpty() || totalSize != size || start < 0 || bytes.size > size - start) {
+                        true
+                    } else {
+                        try {
+                            if (output == null) {
+                                prepareDirectory(directory)
+                                file =
+                                    file?.takeIf { it.isFile } ?: File.createTempFile("playback-", ".part", directory).also {
+                                        file = it
+                                    }
+                                output = RandomAccessFile(file, "rw")
+                            }
+                            if (spaceRemaining < bytes.size) {
+                                spaceRemaining = minOf(8L * 1024 * 1024, directory.usableSpace - 1024 * 1024)
+                            }
+                            check(spaceRemaining >= bytes.size)
+                            output!!.seek(start)
+                            output!!.write(bytes)
+                            spaceRemaining -= bytes.size
+                            var first = start
+                            var last = start + bytes.size - 1L
+                            val iterator = ranges.iterator()
+                            while (iterator.hasNext()) {
+                                val range = iterator.next()
+                                if (range.first <= last + 1L && range.last + 1L >= first) {
+                                    first = minOf(first, range.first)
+                                    last = maxOf(last, range.last)
+                                    iterator.remove()
+                                }
+                            }
+                            ranges.add(first..last)
+                            ranges.sortBy { it.first }
+                            if (ranges.size == 1 && ranges[0].first == 0L && ranges[0].last == size - 1L) {
+                                complete = true
+                                output!!.close()
+                                output = null
+                            }
+                            notifyChanged()
+                            false
+                        } catch (_: Exception) {
+                            true
+                        }
                     }
                 }
-                ranges.add(first..last)
-                ranges.sortBy { it.first }
-                if (ranges.size == 1 && ranges[0] == 0L until size && output!!.length() == size) {
-                    complete = true
-                    stopped = true
-                    output!!.close()
-                    output = null
-                    finished.complete(Unit)
+            if (invalid) discard()
+        }
+
+        fun close(prefetch: Boolean = false) {
+            synchronized(this) {
+                if (discarded) return
+                if (attachments > 0) attachments--
+                if (!prefetch) {
+                    if (playbackAttachments > 0) playbackAttachments--
+                    if (playbackAttachments == 0 && !complete) playbackEnded = true
                 }
-            } catch (_: Exception) {
-                discard()
+                if (attachments == 0) {
+                    runCatching { output?.close() }
+                    output = null
+                }
             }
+            if (consumed) discard() else notifyChanged()
         }
 
-        @Synchronized
-        fun close() {
-            if (!complete) discard()
+        internal suspend fun awaitCompletion(): Boolean {
+            changes.first {
+                synchronized(this) { discarded || complete || playbackEnded }
+            }
+            return synchronized(this) { complete && !discarded }
         }
 
-        @Synchronized
         internal fun copyTo(destination: File): Boolean {
-            if (!complete || file?.length() != size) return false
-            return try {
-                if (!file!!.renameTo(destination)) file!!.copyTo(destination, overwrite = true)
-                discard()
-                true
-            } catch (_: Exception) {
-                destination.delete()
-                false
+            val copied =
+                synchronized(this) {
+                    if (!complete || consumed || discarded) return false
+                    val source = file?.takeIf { it.length() == size } ?: return false
+                    try {
+                        source.copyTo(destination, overwrite = true)
+                        consumed = true
+                        true
+                    } catch (_: Exception) {
+                        destination.delete()
+                        false
+                    }
+                }
+            if (copied) {
+                if (synchronized(this) { attachments == 0 }) discard()
             }
+            return copied
         }
 
-        @Synchronized
-        internal fun discard() {
-            stopped = true
-            complete = false
-            runCatching { output?.close() }
-            output = null
-            file?.delete()
-            file = null
-            finished.complete(Unit)
+        fun discard() {
+            synchronized(this) {
+                if (discarded) return
+                discarded = true
+                complete = false
+                runCatching { output?.close() }
+                output = null
+                file?.delete()
+                file = null
+                ranges.clear()
+                notifyChanged()
+            }
+            onDiscard(this)
+        }
+
+        private fun notifyChanged() {
+            changes.value++
         }
     }
 }

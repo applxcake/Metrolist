@@ -166,6 +166,8 @@ class MusicPlayer internal constructor(
     internal val crossfadeCacheInstance: StateFlow<Pair<Long, SongItem>?> = crossfadeCacheInstanceFlow.asStateFlow()
     private val crossfadeReportingEvents = MutableSharedFlow<IosPlaybackOverlapEvent>(extraBufferCapacity = 8)
     internal val playbackOverlapEvents: SharedFlow<IosPlaybackOverlapEvent> = crossfadeReportingEvents.asSharedFlow()
+    private val completedPlaybackInstanceEvents = MutableSharedFlow<Long>(extraBufferCapacity = 8)
+    internal val completedPlaybackInstances: SharedFlow<Long> = completedPlaybackInstanceEvents.asSharedFlow()
     private var silenceAnalysisJob: Job? = null
     private var silenceMapSongId: String? = null
     private var silenceMapPlaybackInstanceId: Long? = null
@@ -1070,6 +1072,7 @@ class MusicPlayer internal constructor(
         val incomingInstance = crossfadeIncomingInstance
         val transitionedSong = queue.skipTo(prepared.queueIndex) ?: return false
         if (incomingInstance == null) {
+            completedPlaybackInstanceEvents.tryEmit(playbackInstanceId)
             playbackReporter.onPlaybackEnded(playbackInstanceId, _currentPosition.value)
         } else {
             val outgoing = requireNotNull(outgoingInstance)
