@@ -274,7 +274,7 @@
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist je licencován pod GPL-3.0</string>
     <string name="yeah">Ano!</string>
-    <string name="credits_collaborators_section">Tým Metrolist Heroes</string>
+    <string name="credits_collaborators_section">Tým Metrolist hrdinů</string>
     <string name="devmode_already_active" translatable="true">Vývojářský režim je již aktivní</string>
     <string name="discord_enable_rich_presence">Povolit Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslouchej Metrolist</string>
@@ -2266,7 +2266,7 @@
         <item quantity="other">%1$d min</item>
     </plurals>
     <string name="database_newer_version">Tvoje knihovna byla vytvořena novější verzí Metrolist (databáze %1$d; tato aplikace podporuje %2$d). Nainstaluj novější aplikaci pro její otevření. Tvoje knihovna nebyla změněna.</string>
-    <string name="varispeed">Povolit varispeed</string>
+    <string name="varispeed">Povolit variabilní rychlost (varispeed)</string>
     <string name="varispeed_description">Propojení výšky tónu s rychlostí přehrávání, což vede k efektům urychlení a zpomalení ve stylu páskového záznamu</string>
     <string name="audio_track_playback_params">Používat hardwarové zpracování zvuku</string>
     <string name="audio_track_playback_params_description">Použij Android AudioTrack pro změny rychlosti a výšky tónu místo softwarového zpracování. Spolehlivější při extrémních hodnotách výšky tónu</string>
