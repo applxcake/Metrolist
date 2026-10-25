@@ -265,7 +265,7 @@ class AudioCacheManager(
 
     suspend fun prefetchPlayback(resource: PlaybackResource) {
         try {
-            if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return
+            if (Settings.shared.maxSongCacheSize == 0) return
             val cacheResource = cacheableAudioResource(resource)?.takeIf { it.isDirectFile } ?: return
             if (isCached(cacheResource.musicVideoId ?: cacheResource.videoId)) return
             val configured = Settings.shared.maxSongCacheSize.toLong() * 1024L * 1024L
@@ -284,7 +284,7 @@ class AudioCacheManager(
         playbackInstanceId: Long = 0L,
         isCurrentSong: Boolean = false,
     ) = withContext(Dispatchers.IO) {
-        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return@withContext
+        if (Settings.shared.maxSongCacheSize == 0) return@withContext
         val generation = cacheGeneration.get()
         val cacheResource = cacheableAudioResource(resource) ?: return@withContext
         val mvId = cacheResource.musicVideoId
@@ -316,7 +316,7 @@ class AudioCacheManager(
             val captureComplete = DirectPlaybackCache.awaitCompletion(cacheResource)
             if (cacheResource.isDirectFile && !captureComplete) return@withContext
             currentCoroutineContext().ensureActive()
-            if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return@withContext
+            if (Settings.shared.maxSongCacheSize == 0) return@withContext
             storageLock.song(targetSong.id) {
                 if (cacheGeneration.get() != generation) return@song
                 val currentRemovalInstance = manuallyRemovedCacheSongs[targetSong.id]

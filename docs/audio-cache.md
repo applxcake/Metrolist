@@ -4,7 +4,7 @@ Direct-file capture is implemented by `HttpRangeInputStream` and `DirectPlayback
 
 ## Capture and publication
 
-Android and desktop may retain direct playback bytes without another transfer. The capture is separate from the reader's small memory cache. Video, manifests, unknown-length media and SABR do not use it.
+Android and desktop may retain direct playback bytes without another transfer. The capture is separate from the reader's small memory cache. Video, manifests, unknown-length media and SABR do not use it. On Android, the song-cache size setting controls capture and queue caching independently of the Auto load more recommendation setting.
 
 A capture is complete only when recorded ranges cover exactly `[0, contentLengthBytes)`, responses agree on total length and the file length matches. Overlapping reads and backward seeks are safe. A forward seek leaving a hole must never publish a sparse file as complete.
 

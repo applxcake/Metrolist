@@ -2710,7 +2710,7 @@ private fun buildDirectDataSourceFactory(
                 mediaSize = size,
                 chunkSize = directMediaChunkSize(resource, video),
                 cacheCapture =
-                    if (!video && Settings.shared.autoLoadMore) {
+                    if (!video && Settings.shared.maxSongCacheSize != 0) {
                         DirectPlaybackCache.begin(
                             resource,
                             playbackCaptureDirectory(context),

@@ -187,11 +187,11 @@ internal class AndroidQueueTransitions(
         }
 
         scope.launch {
-            snapshotFlow { Pair(Settings.shared.autoLoadMore, Settings.shared.maxSongCacheSize) }
+            snapshotFlow { Settings.shared.maxSongCacheSize }
                 .distinctUntilChanged()
-                .collect { (autoLoad, cacheSize) ->
+                .collect { cacheSize ->
                     withContext(Dispatchers.IO) { DirectPlaybackCache.clear() }
-                    if (!autoLoad || cacheSize == 0) {
+                    if (cacheSize == 0) {
                         preCacheJob?.cancel()
                         preCacheJob = null
                         deferredSabrCacheSongs.clear()
@@ -467,7 +467,7 @@ internal class AndroidQueueTransitions(
             deferredSabrCacheSongs.clear()
             cacheRetryPolicy.reset()
         }
-        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) {
+        if (Settings.shared.maxSongCacheSize == 0) {
             deferredSabrCacheSongs.clear()
             cancelSongCache()
             return

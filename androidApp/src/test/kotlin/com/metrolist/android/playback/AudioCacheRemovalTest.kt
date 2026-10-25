@@ -6,11 +6,14 @@ import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -74,6 +77,55 @@ class AudioCacheRemovalTest {
                 database.close()
                 file.delete()
                 empty.delete()
+            }
+        }
+
+    @Test
+    fun unlimitedCachingStoresMultipleSongsWhenAutomaticQueueLoadingIsDisabled() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.autoLoadMore = false
+            Settings.shared.maxSongCacheSize = -1
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val requests = AtomicInteger()
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor {
+                        requests.incrementAndGet()
+                        error("Automatic caching must use captured playback bytes")
+                    }.build()
+            DirectPlaybackCache.clear()
+            try {
+                val manager = AudioCacheManager(context, database, client)
+                for ((index, id) in listOf("uncoupled-cache-first", "uncoupled-cache-second", "uncoupled-cache-disabled").withIndex()) {
+                    if (index == 2) Settings.shared.maxSongCacheSize = 0
+                    val resource =
+                        PlaybackResource(
+                            id,
+                            "https://audio.example/$id",
+                            emptyMap(),
+                            null,
+                            null,
+                            contentLengthBytes = 4096L,
+                            mimeType = "audio/mpeg",
+                        )
+                    val capture = requireNotNull(DirectPlaybackCache.begin(resource, playbackCaptureDirectory(context), 8192L))
+                    capture.record(0L, ByteArray(4096), 4096L)
+                    capture.close()
+                    manager.cacheSong(SongItem(id, id, null, listOf(ArtistTiny(null, "Artist")), null), resource)
+                }
+                assertEquals(0, requests.get())
+                assertEquals(setOf("uncoupled-cache-first", "uncoupled-cache-second"), manager.cachedSongIds())
+                assertEquals(8192L, manager.getCacheSizeBytes())
+            } finally {
+                DirectPlaybackCache.clear()
+                database.close()
+                Settings.replaceSharedForTest(null)
+                listOf("uncoupled-cache-first", "uncoupled-cache-second", "uncoupled-cache-disabled").forEach { id ->
+                    File(context.filesDir, "audio_cache/$id.mp3").delete()
+                }
             }
         }
 
