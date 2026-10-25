@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,23 +34,32 @@ fun FrameWindowScope.WindowFrame(
         toggleFullscreen: () -> Unit,
     ) -> Unit,
 ) {
+    val playerFullscreenPlacement = remember { PlayerFullscreenPlacement() }
+
     if (!OsUtil.isWindows || !isWindows10OrLater()) {
-        LaunchedEffect(PlayerState.isFullscreen, lastNormalPlacement) {
-            if (PlayerState.isFullscreen) {
-                state.placement = WindowPlacement.Fullscreen
-            } else if (state.placement == WindowPlacement.Fullscreen) {
-                state.placement = lastNormalPlacement
+        LaunchedEffect(state.placement) {
+            if (PlayerState.isFullscreen && state.placement != WindowPlacement.Fullscreen) {
+                PlayerState.isFullscreen = false
+                playerFullscreenPlacement.cancel()
             }
         }
     }
 
     fun toggleFullscreen() {
-        if (state.placement == WindowPlacement.Fullscreen) {
+        if (PlayerState.isFullscreen) {
             PlayerState.isFullscreen = false
-            state.placement = lastNormalPlacement
+            if (state.placement == WindowPlacement.Fullscreen) {
+                state.placement = playerFullscreenPlacement.exit(lastNormalPlacement)
+            } else {
+                playerFullscreenPlacement.cancel()
+            }
             return
         }
-        if (PlayerState.currentTrack == null) return
+        if (PlayerState.currentTrack == null) {
+            if (state.placement == WindowPlacement.Fullscreen) state.placement = lastNormalPlacement
+            return
+        }
+        playerFullscreenPlacement.enter(state.placement)
         PlayerState.isFullscreen = true
         PlayerState.enterExpanded()
         state.placement = WindowPlacement.Fullscreen

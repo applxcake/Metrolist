@@ -14,6 +14,10 @@ Cursor and scale discovery runs before AWT initialization with bounded process w
 
 Hyprland visibility handling is in `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/window/HyprlandRenderVisibility.kt`. Test workspace changes, visible-window animation and actual audio-control latency on Hyprland when changing it. Backend tests cannot establish native presentation latency. Investigation history is associated with issue #345.
 
+## Fullscreen player and window placement
+
+The player fullscreen button and Escape (when no dialog or overlay takes priority) use the same toggle. On Windows 10/11 the custom borderless window restores its previous style, frame and placement when leaving fullscreen. On macOS and Linux, entering player fullscreen records the current window placement, including native fullscreen; leaving returns to that placement. Exiting native fullscreen separately cancels the player's fullscreen state so Escape cannot reopen it. Confirm native frame restoration on a Windows host after switching from both floating and maximized windows.
+
 ## Linux ARM64
 
 Build on ARM64 with an ARM64 Temurin 25 JDK. Renaming an x64 artifact does not cross-compile it. Gradle builds the missing ARM64 Compose WebView native from pinned, checksum-verified Rust sources and packages it at JNA's `linux-aarch64` resource path.

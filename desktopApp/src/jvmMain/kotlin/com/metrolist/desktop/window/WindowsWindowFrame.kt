@@ -543,6 +543,16 @@ fun FrameWindowScope.WindowsWindowFrame(
             procedure.isFullscreen = false
 
             user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, oldStyle.intValue)
+            // Refresh the non-client frame after restoring the window style.
+            user32.SetWindowPos(
+                procedure.windowHandle,
+                null,
+                0,
+                0,
+                0,
+                0,
+                WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED,
+            )
             user32.SetWindowPlacement(procedure.windowHandle, oldPlacement.value)
 
             if (oldPlacement.value.showCmd == WinUser.SW_SHOWMAXIMIZED) {
