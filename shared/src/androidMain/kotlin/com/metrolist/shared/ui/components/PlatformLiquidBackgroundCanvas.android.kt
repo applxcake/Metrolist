@@ -11,8 +11,10 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,12 +29,15 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import coil3.BitmapImage
 import com.metrolist.shared.ui.utils.toImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -620,6 +625,40 @@ internal actual fun PlatformArtworkBackgroundCanvas(
         }
     if (Build.VERSION.SDK_INT >= 33 && renderer?.available == true) {
         Canvas(modifier.fillMaxSize()) { renderer.draw(this, bitmap, null, 1f, 0L, style) }
+    } else if (Build.VERSION.SDK_INT < 31 && style.blurRadiusPx > 0f) {
+        BoxWithConstraints(modifier) {
+            val density = LocalDensity.current
+            val cropHeight =
+                artworkCrop(
+                    with(density) { maxWidth.toPx() },
+                    with(density) { maxHeight.toPx() },
+                    bitmap.width.toFloat() / bitmap.height,
+                    style,
+                )[3]
+            val imageSide = max(bitmap.width, bitmap.height)
+            val scaledHeight = (ARTWORK_TEXTURE_SIZE.toFloat() * bitmap.height / imageSide).roundToInt().coerceAtLeast(1)
+            val radius = artworkLegacyBlurRadius(style.blurRadiusPx, cropHeight, scaledHeight)
+            var blurred by remember(artwork, radius) { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(artwork, radius) {
+                blurred =
+                    withContext(Dispatchers.Default) {
+                        val scale = ARTWORK_TEXTURE_SIZE.toFloat() / imageSide
+                        val width = (bitmap.width * scale).roundToInt().coerceAtLeast(1)
+                        val height = (bitmap.height * scale).roundToInt().coerceAtLeast(1)
+                        val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true).copy(Bitmap.Config.ARGB_8888, true)
+                        val pixels = IntArray(width * height)
+                        scaled.getPixels(pixels, 0, width, 0, 0, width, height)
+                        blurArtworkPixels(pixels, width, height, radius)
+                        scaled.setPixels(pixels, 0, width, 0, 0, width, height)
+                        scaled.asImageBitmap()
+                    }
+            }
+            LegacyArtworkBackground(
+                blurred ?: artwork,
+                Modifier.fillMaxSize(),
+                if (blurred == null) style.copy(scrimAlpha = style.pendingScrimAlpha) else style,
+            )
+        }
     } else {
         LegacyArtworkBackground(artwork, modifier, style)
     }

@@ -111,6 +111,12 @@ internal fun artworkBlurBucket(
     displayedHeight: Float,
 ): Int = (ceil(radiusPx * ARTWORK_TEXTURE_SIZE / displayedHeight.coerceAtLeast(1f) / 2f).toInt() * 2).coerceIn(2, 16)
 
+internal fun artworkLegacyBlurRadius(
+    radiusPx: Float,
+    displayedHeight: Float,
+    textureHeight: Int,
+): Int = (artworkBlurBucket(radiusPx, displayedHeight) * textureHeight.toFloat() / ARTWORK_TEXTURE_SIZE).toInt().coerceAtLeast(1)
+
 internal data class ArtworkBackdropStyle(
     val blurRadiusPx: Float,
     val scrimAlpha: Float = 0f,
@@ -118,6 +124,7 @@ internal data class ArtworkBackdropStyle(
     val verticalBias: Float = 0f,
     val mirrorSeam: Float = 0f,
     val mirrorFadeStart: Float = 0f,
+    val pendingScrimAlpha: Float = scrimAlpha,
 )
 
 internal fun artworkCrop(
@@ -159,11 +166,12 @@ internal fun BlurredArtworkBackground(
     verticalBias: Float = 0f,
     mirrorSeam: Float = 0f,
     mirrorFadeStart: Float = 0f,
+    pendingScrimAlpha: Float = scrimAlpha,
 ) {
     PlatformArtworkBackgroundCanvas(
         artwork,
         modifier,
-        ArtworkBackdropStyle(blurRadiusPx, scrimAlpha, lyricsGradient, verticalBias, mirrorSeam, mirrorFadeStart),
+        ArtworkBackdropStyle(blurRadiusPx, scrimAlpha, lyricsGradient, verticalBias, mirrorSeam, mirrorFadeStart, pendingScrimAlpha),
     )
 }
 
@@ -175,6 +183,7 @@ internal fun BlurredArtworkBackground(
     scrimAlpha: Float = 0f,
     lyricsGradient: Boolean = false,
     verticalBias: Float = 0f,
+    pendingScrimAlpha: Float = scrimAlpha,
 ) {
     val context = LocalPlatformContext.current
     val request =
@@ -195,7 +204,17 @@ internal fun BlurredArtworkBackground(
             ?.toImageBitmap()
             ?.let { bitmap = it }
     }
-    bitmap?.let { BlurredArtworkBackground(it, modifier, blurRadiusPx, scrimAlpha, lyricsGradient, verticalBias) }
+    bitmap?.let {
+        BlurredArtworkBackground(
+            it,
+            modifier,
+            blurRadiusPx,
+            scrimAlpha,
+            lyricsGradient,
+            verticalBias,
+            pendingScrimAlpha = pendingScrimAlpha,
+        )
+    }
 }
 
 @Composable

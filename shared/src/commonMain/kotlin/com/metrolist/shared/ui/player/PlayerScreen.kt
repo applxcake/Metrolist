@@ -29,7 +29,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -122,9 +121,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.LocalPlatformContext
-import coil3.compose.rememberAsyncImagePainter
-import coil3.request.ImageRequest
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
@@ -166,6 +162,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.LocalPlayerImmersiveMode
+import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
@@ -190,7 +187,6 @@ import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.theme.uiEnhanced
-import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -873,44 +869,19 @@ fun PlayerScreen(
                                     ) &&
                                     currentSong?.displayThumbnail != null
                                 ) {
-                                    val nativeBlur = supportsNativeBlur()
-                                    val blurRadiusPx =
-                                        PLAYER_BACKGROUND_BLUR_RADIUS_PX
                                     PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
-                                        val context = LocalPlatformContext.current
-                                        val request =
-                                            remember(backgroundUrl, context) {
-                                                ImageRequest
-                                                    .Builder(context)
-                                                    .data(backgroundUrl)
-                                                    .size(384)
-                                                    .build()
-                                            }
-                                        Image(
-                                            painter = rememberAsyncImagePainter(request),
-                                            contentDescription = null,
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxSize()
-                                                    .alpha(if (nativeBlur) 0.6f else 0.22f)
-                                                    .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
-                                            contentScale = ContentScale.Crop,
+                                        BlurredArtworkBackground(
+                                            url = backgroundUrl,
+                                            modifier = Modifier.fillMaxSize().alpha(0.6f),
+                                            blurRadiusPx = PLAYER_BACKGROUND_BLUR_RADIUS_PX,
+                                            pendingScrimAlpha = 0.8f,
                                         )
                                     }
                                     Box(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
-                                                .background(
-                                                    Color.Black.copy(
-                                                        alpha =
-                                                            if (nativeBlur) {
-                                                                BLURRED_ARTWORK_FULL_SCRIM_ALPHA
-                                                            } else {
-                                                                LEGACY_BLUR_FALLBACK_SCRIM_ALPHA
-                                                            },
-                                                    ),
-                                                ),
+                                                .background(Color.Black.copy(alpha = BLURRED_ARTWORK_FULL_SCRIM_ALPHA)),
                                     )
                                 }
 

@@ -6,7 +6,7 @@ Use this page when changing artwork, animated covers or system themes. Shared co
 
 Android and iOS share `ArtworkSizingInterceptor`. It chooses source-image resolution from the requested display size so a small thumbnail does not limit fullscreen artwork. Both use Coil's `Scale.FILL` for cropped images. Keep library artwork and container corner radii consistent through `ThumbnailCornerRadius`.
 
-`ArtworkBackgroundShader.kt` supplies AGSL/SkSL for liquid, blurred and mirrored artwork and artist headers. Android uses `RuntimeShader` from API 33; desktop and iOS use Skia `RuntimeEffect`. On compilation or drawing failure, disable the renderer for that composition and use the CPU compositor or native blur fallback. Older Android versions still need those fallbacks.
+`ArtworkBackgroundShader.kt` supplies AGSL/SkSL for liquid, blurred and mirrored artwork and artist headers. Android uses `RuntimeShader` from API 33; desktop and iOS use Skia `RuntimeEffect`. On compilation or drawing failure, disable the renderer for that composition and use the CPU compositor or native blur fallback. On Android 9–11, player artwork backgrounds preblur a reduced-resolution texture off the UI thread because render-effect blur is unavailable.
 
 Renderers cache bounded, reduced-resolution, preblurred textures. Rotation must reuse them rather than blur or read pixels back on every frame. Preserve aspect ratio, edge treatment and separate shader sample temporaries. Keep artist video scrims outside the static artwork shader so video appearance does not change.
 

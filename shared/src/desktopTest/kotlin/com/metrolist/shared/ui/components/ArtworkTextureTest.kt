@@ -66,6 +66,18 @@ class ArtworkTextureTest {
     }
 
     @Test
+    fun legacyBlurScalesToLandscapeArtworkWithoutLosingItsEffect() {
+        val squareRadius = artworkLegacyBlurRadius(100f, 1000f, 128)
+        val wideRadius = artworkLegacyBlurRadius(100f, 1000f, 72)
+        assertTrue(wideRadius in 1 until squareRadius)
+        val pixels = IntArray(128 * 72)
+        pixels[36 * 128 + 64] = 0xffffffff.toInt()
+        blurArtworkPixels(pixels, 128, 72, wideRadius)
+        assertTrue((pixels[36 * 128 + 64] ushr 24) < 255)
+        assertTrue((pixels[36 * 128 + 65] ushr 24) > 0)
+    }
+
+    @Test
     fun sharedShaderCompilesAndAppliesScrim() {
         val pixel = render(liquid = false, alpha = 1f, scrim = 0.5f)
         assertEquals(255, pixel ushr 24)
