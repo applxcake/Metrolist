@@ -813,9 +813,14 @@ internal fun buildRomanStatics(
                     if (c.wordIndex > maxWordIdx) maxWordIdx = c.wordIndex
                 }
             }
-            val firstRomX = drawX[0]
-            val localStart = FloatArray(n) { drawX[it] - firstRomX }
-            val localEnd = FloatArray(n) { localStart[it] + romWidth[it] }
+            val localStart = FloatArray(n)
+            val localEnd = FloatArray(n)
+            var cumRom = 0f
+            for (i in 0 until n) {
+                localStart[i] = cumRom
+                cumRom += romWidth[i]
+                localEnd[i] = cumRom
+            }
             val hasWordIndex = BooleanArray(maxWordIdx + 1)
             for (c in cs) if (c.wordIndex >= 0) hasWordIndex[c.wordIndex] = true
             val baseLineBottom = lineBottoms.getOrNull(li) ?: (lineBaselines[li] + fontSizePx * 0.25f)
