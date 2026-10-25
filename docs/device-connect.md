@@ -2,6 +2,8 @@
 
 Device Connect uses its own authenticated, encrypted JSON protocol under `shared/.../deviceconnect/`. It does not use `metroproto` or Listen Together codecs. The audible device owns playback; controllers send commands and display its state.
 
+Device Connect is currently experimental and off by default on Android and desktop. Unlock Devtools, turn on **Device Connect** there, then enable it in Integrations (or the player device picker). The old `deviceConnectEnabled` preference alone does not grant access. Turning the Devtools switch off, or disabling Devtools, closes discovery, listeners, sessions and remote control without deleting paired devices or changing the normal enable preference. Re-enabling the experimental switch restores the prior normal enable preference when local-network permission is available. iOS does not expose Device Connect; its cryptography is not implemented.
+
 ## Trust and playback ownership
 
 Pairing is mutual and non-transitive. Controllers A and C may both control B without trusting each other. Every new pair still needs approval.

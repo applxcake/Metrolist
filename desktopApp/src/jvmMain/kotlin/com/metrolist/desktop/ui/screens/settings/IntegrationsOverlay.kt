@@ -59,7 +59,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
             colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         ) {
-            if (showDeviceConnect) {
+            if (showDeviceConnect && Settings.shared.deviceConnectAvailable) {
                 DeviceConnectSettingsScreen(
                     onNavigateBack = { showDeviceConnect = false },
                 )

@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientManifest
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.device_connect_summary
+import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.devtools_playback_client
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic_description
@@ -115,6 +117,23 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
             )
         }
         if (!devtoolsEnabled) return@LazyColumn
+        item {
+            Material3SettingsGroup(
+                colorScheme = colorScheme,
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            title = { Text(stringResource(Res.string.device_connect_title)) },
+                            description = { Text(stringResource(Res.string.device_connect_summary)) },
+                            trailingContent = { SettingsSwitch(checked = Settings.shared.deviceConnectExperimentalEnabled) },
+                            checked = Settings.shared.deviceConnectExperimentalEnabled,
+                            onClick = {
+                                Settings.shared.deviceConnectExperimentalEnabled = !Settings.shared.deviceConnectExperimentalEnabled
+                            },
+                        ),
+                    ),
+            )
+        }
         item {
             PlaybackEventLogSection()
         }

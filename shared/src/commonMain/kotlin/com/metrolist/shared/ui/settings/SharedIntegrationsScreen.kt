@@ -153,7 +153,7 @@ fun SharedIntegrationsScreen(
             initialPage = host.initialPage,
             onOpenPage = { page ->
                 when (page) {
-                    SettingsPageId.DEVICE_CONNECT -> host.onOpenDeviceConnect?.invoke()
+                    SettingsPageId.DEVICE_CONNECT -> if (Settings.shared.deviceConnectAvailable) host.onOpenDeviceConnect?.invoke()
                     SettingsPageId.LISTEN_TOGETHER -> host.onOpenListenTogether?.invoke()
                     else -> Unit
                 }
@@ -609,7 +609,7 @@ private fun buildIntegrationsRegistry(
         }
     }
 
-    if (host.onOpenDeviceConnect != null) {
+    if (Settings.shared.deviceConnectAvailable && host.onOpenDeviceConnect != null) {
         builder.customPage(
             SettingsPageId.DEVICE_CONNECT,
             stringResource(Res.string.device_connect_title),
@@ -633,7 +633,7 @@ private fun buildIntegrationsRegistry(
             SettingsPageId.DISCORD,
             SettingsPageId.LAST_FM,
             SettingsPageId.LISTEN_BRAINZ,
-            SettingsPageId.DEVICE_CONNECT.takeIf { host.onOpenDeviceConnect != null },
+            SettingsPageId.DEVICE_CONNECT.takeIf { Settings.shared.deviceConnectAvailable && host.onOpenDeviceConnect != null },
             SettingsPageId.LISTEN_TOGETHER.takeIf { host.onOpenListenTogether != null },
         ).toTypedArray(),
     )

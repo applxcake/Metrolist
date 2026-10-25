@@ -129,8 +129,10 @@ fun PlayerDeviceConnectSheet(
         }
 
     LaunchedEffect(Unit) {
-        manager.refreshPairingState()
-        if (Settings.shared.deviceConnectEnabled && permissionGranted && !manager.state.value.enabled) {
+        if (Settings.shared.deviceConnectAvailable) manager.refreshPairingState()
+        if (Settings.shared.deviceConnectAvailable && Settings.shared.deviceConnectEnabled && permissionGranted &&
+            !manager.state.value.enabled
+        ) {
             manager.restoreIfEnabled(context.applicationContext)
         }
     }
@@ -148,7 +150,7 @@ fun PlayerDeviceConnectSheet(
             castState = castState,
             onDeviceClick = { playerConnection?.castTo(it) },
             onDisconnectCast = { playerConnection?.disconnectCast() },
-            deviceState = state,
+            deviceState = state.takeIf { Settings.shared.deviceConnectAvailable },
             syncState = playbackState,
             onEnableDeviceConnect = {
                 if (permissionGranted || requiredPermission == null) {
@@ -159,7 +161,7 @@ fun PlayerDeviceConnectSheet(
             },
             onTransferTo = manager.remote::transferTo,
             onClose = onDismissRequest,
-            permissionRequired = !permissionGranted && requiredPermission != null,
+            permissionRequired = Settings.shared.deviceConnectAvailable && !permissionGranted && requiredPermission != null,
             onOpenIntegrations = onNavigateToIntegrations,
         )
     }

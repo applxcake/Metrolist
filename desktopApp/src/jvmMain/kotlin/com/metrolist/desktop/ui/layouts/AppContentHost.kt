@@ -62,6 +62,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_mes
 import com.metrolist.shared.generated.resources.listen_together_guest_choice_title
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -82,11 +83,13 @@ fun AppContentHost(
 ) {
     val navigator = LocalNavigator.current
     val deviceConnectState by DesktopDeviceConnect.manager.state.collectAsState()
-    DeviceConnectPairingHost(
-        state = deviceConnectState,
-        onApprovePairing = DesktopDeviceConnect.manager::approvePairing,
-        onRejectPairing = DesktopDeviceConnect.manager::rejectPairing,
-    )
+    if (Settings.shared.deviceConnectAvailable) {
+        DeviceConnectPairingHost(
+            state = deviceConnectState,
+            onApprovePairing = DesktopDeviceConnect.manager::approvePairing,
+            onRejectPairing = DesktopDeviceConnect.manager::rejectPairing,
+        )
+    }
     var pendingPlaybackRequest by remember { mutableStateOf<ListenTogetherPlaybackRequest?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {

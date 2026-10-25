@@ -423,11 +423,13 @@ fun MetrolistApp(
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
         val deviceConnectState by AndroidDeviceConnect.manager.state.collectAsState()
-        DeviceConnectPairingHost(
-            state = deviceConnectState,
-            onApprovePairing = AndroidDeviceConnect.manager::approvePairing,
-            onRejectPairing = AndroidDeviceConnect.manager::rejectPairing,
-        )
+        if (Settings.shared.deviceConnectAvailable) {
+            DeviceConnectPairingHost(
+                state = deviceConnectState,
+                onApprovePairing = AndroidDeviceConnect.manager::approvePairing,
+                onRejectPairing = AndroidDeviceConnect.manager::rejectPairing,
+            )
+        }
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }
         val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg) }
         val navigationState =

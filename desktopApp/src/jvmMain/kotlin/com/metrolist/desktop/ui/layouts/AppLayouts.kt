@@ -363,7 +363,11 @@ private fun ColumnScope.MainLayoutContent(
         val overlayWidth = maxWidth
         val deviceConnectWidth = deviceConnectSideSheetWidth(maxWidth)
         val deviceConnectOverlaysContent = maxWidth - deviceConnectWidth < LayoutConstants.MinimumPrimaryPaneWidth
-        SideEffect { UiState.isDeviceConnectPanelModal = deviceConnectOverlaysContent }
+        val deviceConnectAvailable = Settings.shared.deviceConnectAvailable
+        SideEffect {
+            UiState.isDeviceConnectPanelModal = deviceConnectOverlaysContent
+            if (!deviceConnectAvailable) UiState.showDeviceConnectPanel = false
+        }
         Box(Modifier.fillMaxSize()) {
             Row(
                 modifier =
@@ -392,7 +396,7 @@ private fun ColumnScope.MainLayoutContent(
                     )
                 }
 
-                if (!deviceConnectOverlaysContent) {
+                if (deviceConnectAvailable && !deviceConnectOverlaysContent) {
                     DeviceConnectSideSheet(panelWidth = deviceConnectWidth)
                 }
             }
@@ -404,7 +408,7 @@ private fun ColumnScope.MainLayoutContent(
                 }
             }
 
-            if (deviceConnectOverlaysContent) {
+            if (deviceConnectAvailable && deviceConnectOverlaysContent) {
                 DeviceConnectModalSideSheet(panelWidth = deviceConnectWidth)
             }
         }

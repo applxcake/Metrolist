@@ -36,6 +36,27 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class DeviceConnectManagerIntegrationTest {
     @Test
+    fun revokingOptInDisconnectsPairedPeersWithoutForgettingThem() =
+        runBlocking {
+            val settings = optedInSettings()
+            val left = manager(settings, ::anonymousIdentity, LEFT_INFO)
+            val right = manager(optedInSettings(), ::anonymousIdentity, RIGHT_INFO)
+            try {
+                val link = pairAndAwaitPlaybackLink(left, right)
+                val pairs = settings.deviceConnectPairedDevices
+                assertTrue(pairs.isNotBlank())
+
+                settings.deviceConnectExperimentalEnabled = false
+                link.awaitClosed()
+                assertEquals(pairs, settings.deviceConnectPairedDevices)
+                assertFalse(left.sendPlayback(RIGHT_ID, DcSyncMessage(DcSyncMessageType.ERROR, error = DcSyncError.UNAVAILABLE)))
+                assertFalse(left.remote.isActive)
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
     fun playbackSendReturnsWhilePeerWorkerIsBlockedAndShutdownCancelsWorker() =
         runBlocking {
             val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
@@ -88,7 +109,7 @@ class DeviceConnectManagerIntegrationTest {
             var leftInfo = LEFT_INFO
             val left =
                 DeviceConnectManager(
-                    settings = Settings(MapSettings()),
+                    settings = optedInSettings(),
                     identityProvider = ::anonymousIdentity,
                     localInfoProvider = { leftInfo },
                 )
@@ -182,7 +203,7 @@ class DeviceConnectManagerIntegrationTest {
             val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
             val right =
                 DeviceConnectManager(
-                    settings = Settings(MapSettings()),
+                    settings = optedInSettings(),
                     identityProvider = ::anonymousIdentity,
                     localInfoProvider = { RIGHT_INFO },
                     advertisedPlaybackVersion = 1,
@@ -460,7 +481,7 @@ class DeviceConnectManagerIntegrationTest {
     @Test
     fun discoveryRestartDropsMissingPeerWithoutDisconnectingLivePeer() =
         runBlocking {
-            val settings = Settings(MapSettings())
+            val settings = optedInSettings()
             val left =
                 DeviceConnectManager(
                     settings = settings,
@@ -1357,6 +1378,12 @@ class DeviceConnectManagerIntegrationTest {
         }
 }
 
+private fun optedInSettings() =
+    Settings(MapSettings()).apply {
+        setDevtoolsEnabled(true)
+        deviceConnectExperimentalEnabled = true
+    }
+
 private fun manager(
     settings: Settings,
     identityProvider: () -> AccountIdentitySnapshot,
@@ -1365,7 +1392,11 @@ private fun manager(
     supportsPlaybackClock: Boolean = true,
 ): DeviceConnectManager =
     DeviceConnectManager(
-        settings = settings,
+        settings =
+            settings.apply {
+                setDevtoolsEnabled(true)
+                deviceConnectExperimentalEnabled = true
+            },
         identityProvider = identityProvider,
         localInfoProvider = { info },
         supportsCodePairing = supportsCodePairing,

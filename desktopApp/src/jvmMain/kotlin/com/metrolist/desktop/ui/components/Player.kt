@@ -1177,7 +1177,7 @@ fun StandardBottomPlayer(
                                     null
                                 },
                             isCasting = castState.isConnected,
-                            onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
+                            onDeviceConnectClick = if (Settings.shared.deviceConnectAvailable) UiState::toggleDeviceConnectPanel else null,
                             isDeviceConnectActive =
                                 UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null,
                         )

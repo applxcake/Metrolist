@@ -40,6 +40,7 @@ import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.CastEnabledKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DensityScaleKey
+import com.metrolist.shared.constants.DeviceConnectExperimentalEnabledKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
@@ -128,6 +129,7 @@ import com.russhwolf.settings.get
 import com.russhwolf.settings.set
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -511,6 +513,15 @@ class Settings(
 
     // --- Device Connect (Spotify Connect-like remote control over the LAN) ---
     var deviceConnectEnabled by preference(false)
+    private var storedDeviceConnectExperimentalEnabled by preference(DeviceConnectExperimentalEnabledKey, false)
+    var deviceConnectExperimentalEnabled: Boolean
+        get() = storedDeviceConnectExperimentalEnabled
+        set(value) {
+            storedDeviceConnectExperimentalEnabled = value
+            deviceConnectAvailability.value = deviceConnectAvailable
+        }
+    val deviceConnectAvailable get() = devtoolsUnlocked && deviceConnectExperimentalEnabled
+    val deviceConnectAvailability by lazy { MutableStateFlow(deviceConnectAvailable) }
     var deviceConnectDeviceId by preference("")
     var deviceConnectDeviceName by preference("")
     var deviceConnectPairedDevices by preference("")
@@ -529,7 +540,13 @@ class Settings(
     var playerConfigRemoteFetchedAt by preference(0L)
     var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey, "")
     var playerConfigRemoteEtag by preference(PlayerConfigRemoteEtagKey, "")
-    var devtoolsUnlocked by preference(DevtoolsUnlockedKey, false)
+    private var storedDevtoolsUnlocked by preference(DevtoolsUnlockedKey, false)
+    var devtoolsUnlocked: Boolean
+        get() = storedDevtoolsUnlocked
+        set(value) {
+            storedDevtoolsUnlocked = value
+            deviceConnectAvailability.value = deviceConnectAvailable
+        }
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
 
@@ -542,6 +559,7 @@ class Settings(
         if (!enabled) {
             devtoolsPlaybackClient = "AUTO"
             devtoolsBenchmarkClients = ""
+            deviceConnectExperimentalEnabled = false
         }
     }
 
@@ -1048,6 +1066,7 @@ class Settings(
                     IosCustomFontNameKey,
                     IosCustomFontRevisionKey,
                     "deviceConnectEnabled",
+                    DeviceConnectExperimentalEnabledKey,
                     "deviceConnectDeviceId",
                     "deviceConnectLastUsedDeviceId",
                     // Keep removed pairing keys out of backups that may still contain legacy values.

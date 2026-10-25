@@ -638,26 +638,28 @@ fun WindowScope.TopBarWithPlayer(
 
                             val isDeviceConnectActive =
                                 UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null
-                            IconButton(
-                                onClick = UiState::toggleDeviceConnectPanel,
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    imageVector =
-                                        if (isDeviceConnectActive) {
-                                            MetrolistIcons.Filled.Devices
-                                        } else {
-                                            MetrolistIcons.Outlined.Devices
-                                        },
-                                    contentDescription = stringResource(Res.string.device_connect_title),
-                                    tint =
-                                        if (isDeviceConnectActive) {
-                                            colorScheme.primary
-                                        } else {
-                                            colorScheme.onSurfaceVariant
-                                        },
-                                    modifier = Modifier.size(18.dp),
-                                )
+                            if (Settings.shared.deviceConnectAvailable) {
+                                IconButton(
+                                    onClick = UiState::toggleDeviceConnectPanel,
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(
+                                        imageVector =
+                                            if (isDeviceConnectActive) {
+                                                MetrolistIcons.Filled.Devices
+                                            } else {
+                                                MetrolistIcons.Outlined.Devices
+                                            },
+                                        contentDescription = stringResource(Res.string.device_connect_title),
+                                        tint =
+                                            if (isDeviceConnectActive) {
+                                                colorScheme.primary
+                                            } else {
+                                                colorScheme.onSurfaceVariant
+                                            },
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
 
                             IconButton(
