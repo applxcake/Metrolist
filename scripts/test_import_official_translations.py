@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Check KMP translation generation without an official-app checkout."""
 
+import copy
 import re
 import xml.etree.ElementTree as ElementTree
+from unittest.mock import patch
 
 from import_official_translations import (
     KMP_ONLY_BASE_STRINGS,
     KMP_TRANSLATIONS,
+    RENAMED_RESOURCES,
     TARGET_DEFAULT,
     TARGET_RESOURCES,
     encode_android_compose_escapes,
@@ -15,6 +18,7 @@ from import_official_translations import (
     resource_map,
     SOURCE_TRANSLATION_CORRECTIONS,
     target_values_directory,
+    validate_renames,
 )
 
 
@@ -42,6 +46,39 @@ def main() -> None:
     )
     base, resources = resource_map(TARGET_DEFAULT)
     _, kmp_only = resource_map(KMP_ONLY_BASE_STRINGS)
+    renamed_source = {
+        source_name: copy.deepcopy(resources[target_name])
+        for source_name, target_name in RENAMED_RESOURCES.items()
+    }
+    renamed_source["music_player"].text = "Music Player"
+    validate_renames(renamed_source, resources)
+    for name, wording in (
+        ("widget_music_player", "Music player and recorder"),
+        ("appearance_title", "Changed appearance"),
+    ):
+        changed_target = copy.deepcopy(resources)
+        changed_target[name].text = wording
+        try:
+            validate_renames(renamed_source, changed_target)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"An unreviewed renamed resource must fail: {name}")
+    changed_target = copy.deepcopy(resources)
+    changed_target["widget_music_player"].set("formatted", "false")
+    try:
+        validate_renames(renamed_source, changed_target)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Reviewed wording must not bypass resource structure checks")
+    renamed_source["music_player"].text = "Different player"
+    try:
+        validate_renames(renamed_source, resources)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("An unreviewed source wording must fail")
     names = KMP_TRANSLATIONS["resources"]
     assert {"song_cache_location_custom", "song_cache_location_custom_desc"}.issubset(kmp_only)
     assert set(kmp_only).issubset(names)
@@ -61,7 +98,11 @@ def main() -> None:
             if translations is None or translations[index] is None:
                 assert item is None
             else:
-                assert item.text == encode_android_compose_escapes(translations[index])
+                expected = SOURCE_TRANSLATION_CORRECTIONS.get(
+                    (path.parent.name, name, translations[index]),
+                    SOURCE_TRANSLATION_CORRECTIONS.get((name, translations[index]), translations[index]),
+                )
+                assert item.text == encode_android_compose_escapes(expected)
                 assert sorted(re.findall(r"%\d+\$[dsf]", translations[index])) == sorted(
                     re.findall(r"%\d+\$[dsf]", resources[name].text)
                 ), f"Format arguments changed in {path.parent.name}/{name}"
@@ -96,6 +137,36 @@ def main() -> None:
         ElementTree.fromstring(rendered).find("./string[@name='app_name']").text
         == r"Metrolist\u0027s \u0022music\u0022 on line one\nliteral \\n"
     )
+
+    corrections = {
+        ("retry", "Shared wording"): "Global correction",
+        ("values-fr", "retry", "Shared wording"): "French correction",
+        ("values-fr", "song_count", "%1$d sample"): "%1$d chanson",
+        ("values-fr", "song_count", "%1$d samples"): "%1$d chansons",
+    }
+    correction_inputs = ElementTree.fromstring(
+        '<resources><string name="retry">Shared wording</string>'
+        '<plurals name="song_count"><item quantity="one">%1$d sample</item>'
+        '<item quantity="other">%1$d samples</item></plurals></resources>'
+    )
+    with patch.dict(SOURCE_TRANSLATION_CORRECTIONS, corrections):
+        for locale, expected_retry, expected_plural in (
+            ("values-fr", "French correction", ["%1$d chanson", "%1$d chansons"]),
+            ("values-it", "Global correction", ["%1$d sample", "%1$d samples"]),
+        ):
+            rendered, _, _ = render_locale(
+                {},
+                base,
+                set(),
+                "test",
+                {element.get("name"): element for element in correction_inputs},
+                locale,
+            )
+            corrected = ElementTree.fromstring(rendered)
+            assert corrected.find("./string[@name='retry']").text == expected_retry
+            assert [item.text for item in corrected.find("./plurals[@name='song_count']")] == expected_plural
+    assert correction_inputs.find("./string").text == "Shared wording"
+    assert correction_inputs.find("./plurals/item").text == "%1$d sample"
 
     progress = ElementTree.Element("string", {"name": "downloading_percent"})
     progress.text = "Stahování: %1$d%"

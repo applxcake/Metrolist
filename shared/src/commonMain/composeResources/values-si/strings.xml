@@ -4,9 +4,6 @@
     <string name="songs">සිංදු</string>
     <string name="bitrate_value">%1$d කිලෝබිට්/තත්පර</string>
     <string name="sample_rate_value">%1$d හර්ට්ස්</string>
-    <string name="device_connect_confirm_pairing">යුගල කිරීම තහවුරු කරන්න</string>
-    <string name="device_connect_pairing_code">කේතය: %1$s</string>
-    <string name="device_connect_confirm">කේත ගැළපේ</string>
     <string name="import_error_unsupported_playlist_entries">මෙම ධාවන ලැයිස්තුවේ Android හට ප්‍රවේශ විය නොහැකි දේශීය ගොනු හෝ සෘජු සබැඳි ඇත. YouTube සබැඳි සහිත ධාවන ලැයිස්තුවක් ආයාත කරන්න, නැතහොත් පරිගණකයේ දේශීය ගොනු තෝරන්න.</string>
     <string name="import_error_local_files_require_local_playlist">දේශීය ශ්‍රව්‍ය ගොනු ආයාත කළ හැක්කේ දේශීය ධාවන ලැයිස්තුවකට පමණි.</string>
     <string name="import_error_file_read_failed">ධාවන ලැයිස්තු ගොනුව කියවිය නොහැකි විය. එය නැවත තෝරා ගොනු ප්‍රවේශය ලබා දෙන්න.</string>
@@ -74,7 +71,6 @@
     <string name="statistics_chart_hour">පැය</string>
     <string name="hide_from_library_local">මෙම උපාංගයේ සඟවන්න</string>
     <string name="collection_sort_most_played">වැඩිපුරම වාදනය කළ</string>
-    <string name="library_grid_columns">පුස්තකාල ජාලයේ තීරු</string>
     <string name="artist_play_all">සියල්ල වාදනය කරන්න</string>
     <string name="play_next">ඊළඟට වාදනය කරන්න</string>
     <string name="add_to_queue">පෝලිමට එක් කරන්න</string>
@@ -112,4 +108,6 @@
     <string name="upload_empty_file">තෝරාගත් ගොනුව හිස් ය හෝ එහි ප්‍රමාණය ලබාගත නොහැක.</string>
     <string name="upload_too_large">YouTube Music වෙත උඩුගත කරන ගොනු මෙබ 300 ට වඩා කුඩා විය යුතුය.</string>
     <string name="upload_http_error">උඩුගත කිරීම අසාර්ථක විය (%1$d).</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s වෙතින් ධාවන ලැයිස්තුවේ ගීත පූරණය කළ නොහැකි විය. ධාවන ලැයිස්තුව නිර්යාත කර ගීත ලැයිස්තුව අලවන්න.</string>
+    <string name="import_error_album_tracks_unavailable">%1$s වෙතින් ඇල්බමයේ ගීත පූරණය කළ නොහැකි විය. ඇල්බමය නිර්යාත කර ගීත ලැයිස්තුව අලවන්න.</string>
 </resources>

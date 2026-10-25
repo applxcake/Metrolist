@@ -2,9 +2,6 @@
 <!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Patvirtinti susiejimą</string>
-    <string name="device_connect_pairing_code">Kodas: %1$s</string>
-    <string name="device_connect_confirm">Kodai sutampa</string>
     <string name="import_error_unsupported_playlist_entries">Šiame grojaraštyje yra vietinių failų arba tiesioginių nuorodų, kurių „Android“ negali pasiekti. Importuokite grojaraštį su „YouTube“ nuorodomis arba pasirinkite vietinius failus kompiuteryje.</string>
     <string name="import_error_local_files_require_local_playlist">Vietinius garso failus galima importuoti tik į vietinį grojaraštį.</string>
     <string name="import_error_file_read_failed">Nepavyko perskaityti grojaraščio failo. Pasirinkite jį dar kartą ir suteikite prieigą prie failo.</string>
@@ -43,7 +40,7 @@
     <string name="youtube_canvas_mode_full_video">Pilnas muzikinis klipas</string>
     <string name="enable_animated_covers">Įgalinti animuotus viršelius</string>
     <string name="canvas_content_order">Drobės turinio tvarka</string>
-    <string name="canvas_content_order_desc">Pasirinkite, kuris animacinio meno šaltinis išbandomas pirmiausia.</string>
+    <string name="canvas_content_order_desc">Pasirinkite, kurį animuotų vaizdų šaltinį išbandyti pirmiausia.</string>
     <string name="canvas_source_youtube_music_video">YouTube muzikinis vaizdo įrašas</string>
     <string name="openrouter_auth_instruction">Įklijuokite „OpenRouter“ naršyklėje rodomą autorizavimo kodą.</string>
     <string name="openrouter_auth_code">Autorizavimo kodas</string>
@@ -75,7 +72,6 @@
     <string name="statistics_chart_hour">Valanda</string>
     <string name="hide_from_library_local">Slėpti vietoje</string>
     <string name="collection_sort_most_played">Dažniausiai grojamos</string>
-    <string name="library_grid_columns">Bibliotekos tinklelio stulpeliai</string>
     <string name="artist_play_all">Groti viską</string>
     <string name="play_next">Leisti kitą</string>
     <string name="add_to_queue">Pridėti į eilę</string>
@@ -116,4 +112,6 @@
     <string name="upload_http_error">Įkelti nepavyko (%1$d).</string>
     <string name="like_all">Pridėti viską prie mėgiamų</string>
     <string name="dislike_all">Pridėti viską prie nemėgiamų</string>
+    <string name="import_error_playlist_tracks_unavailable">Nepavyko įkelti grojaraščio kūrinių iš %1$s. Eksportuokite grojaraštį ir įklijuokite kūrinių sąrašą.</string>
+    <string name="import_error_album_tracks_unavailable">Nepavyko įkelti albumo kūrinių iš %1$s. Eksportuokite albumą ir įklijuokite kūrinių sąrašą.</string>
 </resources>

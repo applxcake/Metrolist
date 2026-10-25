@@ -101,7 +101,6 @@
     <string name="squiggly">แบบหยัก</string>
     <string name="action_logout">ออกจากระบบ</string>
     <string name="action_login">เข้าสู่ระบบ</string>
-    <string name="login">เข้าสู่ระบบ</string>
     <string name="audio_quality">คุณภาพเสียง</string>
     <string name="audio_quality_auto">อัตโนมัติ</string>
     <string name="audio_quality_high">สูง</string>
@@ -113,7 +112,7 @@
     <string name="skip_silence">ข้ามช่วงเงียบ</string>
     <string name="audio_normalization">ปรับระดับเสียงให้สม่ำเสมอ</string>
     <string name="auto_skip_next_on_error">ข้ามไปเพลงถัดไปอัตโนมัติเมื่อเกิดข้อผิดพลาด</string>
-    <string name="auto_skip_next_on_error_desc">เพื่อให้การเล่นเพลงต่อเนื่องไม่สะดุด</string>
+    <string name="auto_skip_next_on_error_desc">เล่นเพลงต่อเมื่อเกิดข้อผิดพลาด</string>
     <string name="stop_music_on_task_clear">หยุดเพลงเมื่อปิดแอปจากหน้าจอแอปล่าสุด</string>
     <string name="storage">พื้นที่จัดเก็บ</string>
     <string name="image_cache">แคชรูปภาพ</string>
@@ -138,7 +137,6 @@
     <string name="dismiss">ปิด</string>
     <string name="preview">ตัวอย่าง</string>
     <string name="about">เกี่ยวกับ</string>
-    <string name="app_version">เวอร์ชันแอป</string>
     <string name="settings_content_title">เนื้อหา</string>
     <string name="appearance_title">การแสดงผล</string>
     <string name="appearance_theme">ธีม</string>
@@ -154,13 +152,11 @@
     <string name="backup_restore_title">สำรองข้อมูลและกู้คืน</string>
     <string name="import_playlist">นำเข้าเพลย์ลิสต์</string>
     <string name="playlist_name">ชื่อเพลย์ลิสต์</string>
-    <string name="scrobble_login_failed">เข้าสู่ระบบไม่สำเร็จ</string>
     <string name="equalizer">อีควอไลเซอร์</string>
     <string name="lyrics_timing_unsynced">เนื้อเพลงไม่มีการจับเวลา</string>
     <string name="lyrics_timing_line_synced">เนื้อเพลงที่จับเวลารายบรรทัด</string>
     <string name="lyrics_timing_word_synced">เนื้อเพลงที่จับเวลารายคำ</string>
     <string name="artist">ศิลปิน</string>
-    <string name="settings_storage_used">ใช้ไปแล้ว %1$s</string>
     <string name="liked">ถูกใจ</string>
     <string name="widget_music_player">เครื่องเล่นเพลง</string>
     <string name="ai_deepl_formality_default">ค่าเริ่มต้น</string>
@@ -170,9 +166,6 @@
     <string name="imported_playlist">เพลย์ลิสต์ที่นำเข้า</string>
     <string name="bitrate_value">%1$d กิโลบิต/วินาที</string>
     <string name="sample_rate_value">%1$d เฮิรตซ์</string>
-    <string name="device_connect_confirm_pairing">ยืนยันการจับคู่</string>
-    <string name="device_connect_pairing_code">รหัส: %1$s</string>
-    <string name="device_connect_confirm">รหัสตรงกัน</string>
     <string name="import_error_unsupported_playlist_entries">เพลย์ลิสต์นี้มีไฟล์ในเครื่องหรือลิงก์โดยตรงที่ Android เข้าถึงไม่ได้ โปรดนำเข้าเพลย์ลิสต์ที่มีลิงก์ YouTube หรือเลือกไฟล์ในเครื่องบนเดสก์ท็อป</string>
     <string name="import_error_local_files_require_local_playlist">ไฟล์เสียงในเครื่องสามารถนำเข้าได้เฉพาะในเพลย์ลิสต์ในเครื่องเท่านั้น</string>
     <string name="import_error_file_read_failed">ไม่สามารถอ่านไฟล์เพลย์ลิสต์ได้ โปรดเลือกอีกครั้งและอนุญาตการเข้าถึงไฟล์</string>
@@ -248,7 +241,6 @@
     <string name="statistics_chart_hour">ชั่วโมง</string>
     <string name="hide_from_library_local">ซ่อนในอุปกรณ์นี้</string>
     <string name="collection_sort_most_played">เล่นบ่อยที่สุด</string>
-    <string name="library_grid_columns">จำนวนคอลัมน์ตารางคลังเพลง</string>
     <string name="artist_play_all">เล่นทั้งหมด</string>
     <string name="subscribed_to_artist">ติดตาม %1$s แล้ว</string>
     <string name="subscribe">ติดตาม</string>
@@ -287,4 +279,6 @@
     <string name="upload_http_error">อัปโหลดไม่สำเร็จ (%1$d)</string>
     <string name="like_all">ถูกใจทั้งหมด</string>
     <string name="dislike_all">ไม่ถูกใจทั้งหมด</string>
+    <string name="import_error_playlist_tracks_unavailable">โหลดเพลงในเพลย์ลิสต์จาก %1$s ไม่ได้ ส่งออกเพลย์ลิสต์แล้ววางรายชื่อเพลง</string>
+    <string name="import_error_album_tracks_unavailable">โหลดเพลงในอัลบั้มจาก %1$s ไม่ได้ ส่งออกอัลบั้มแล้ววางรายชื่อเพลง</string>
 </resources>

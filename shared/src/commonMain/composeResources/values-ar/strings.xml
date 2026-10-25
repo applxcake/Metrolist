@@ -55,8 +55,8 @@
     <string name="remove_from_library">امسح من المكتبة</string>
     <string name="action_download">تنزيل</string>
     <string name="download_notification_title">جاري تحميل الأغاني</string>
-    <string name="download_notification_paused">تم ايقاف التنزيل</string>
-    <string name="downloads_completed">أكتمل التنزيل</string>
+    <string name="download_notification_paused">التنزيلات متوقفة مؤقتًا</string>
+    <string name="downloads_completed">اكتملت التنزيلات</string>
     <string name="downloads_finished">انتهى التنزيل</string>
     <string name="completed_downloads">التنزيلات المكتملة</string>
     <string name="download_completion_summary">تم تنزيل %1$d، فشل %2$d</string>
@@ -163,7 +163,7 @@
     <string name="repeat_mode_one">كرر الأغنية الحالية</string>
     <string name="repeat_mode_all">كرر قائمة الانتظار</string>
     <string name="up_next">القادم</string>
-    <string name="queue_loading">جاري تحميل قائمة التشغيل…</string>
+    <string name="queue_loading">جارٍ تحميل قائمة الانتظار…</string>
     <string name="calculating">جاري الحساب…</string>
     <plurals name="queue_track_count_duration">
         <item quantity="zero">%1$d اغنيه · %2$s</item>
@@ -185,7 +185,6 @@
     <string name="action_logout">تسجيل الخروج</string>
     <string name="action_login">تسجيل دخول</string>
     <string name="action_not_now">ليس الآن</string>
-    <string name="login">تسجيل الدخول</string>
     <string name="youtube_session_expired_title">ربما تم تسجيل خروجك</string>
     <string name="youtube_session_expired_message">سجل دخول مجددا لاستعادة مزايا حساب يوتيوب. يمكنك الاستمرار في استخدام المحتوى الذي تم تنزيله أو حفظه مؤقتاً دون اتصال.</string>
     <string name="audio_quality">جودة الصوت</string>
@@ -200,7 +199,7 @@
     <string name="skip_silence">تخطي الصمت</string>
     <string name="audio_normalization">تسوية الصوت</string>
     <string name="auto_skip_next_on_error">انتقل تلقائيًا إلى الأغنية التالية عند حدوث خطأ</string>
-    <string name="auto_skip_next_on_error_desc">أضمن تجربة التشغيل المستمر الخاصة بك</string>
+    <string name="auto_skip_next_on_error_desc">متابعة التشغيل عند حدوث خطأ</string>
     <string name="stop_music_on_task_clear">إيقاف الموسيقى عند إيقاف التطبيق من الخلفية</string>
     <string name="storage">مساحة التخزين</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">جودة الفيديوهات الموسيقية</string>
@@ -212,7 +211,7 @@
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">يعرض الآن</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">التخزين المؤقت للفيديوهات الموسيقية</string>
     <string name="clear_music_video_cache" tools:ignore="MissingTranslation">مسح التخزين المؤقت للفيديوهات الموسيقية</string>
-    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">حذف إعدادات الجودة المؤقتة للفيديوهات</string>
+    <string xmlns:tools="http://schemas.android.com/tools" name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">حذف نتائج المطابقة المخزنة مؤقتًا بين الأغاني والفيديوهات</string>
     <string name="image_cache">ذاكرة تخزين الصور المؤقتة</string>
     <string name="song_cache">ذاكرة تخزين الأغاني المؤقتة</string>
     <string name="unlimited">غير محدود</string>
@@ -241,12 +240,12 @@
     <string name="animated_cover_resolution_high">عالية (1080p)</string>
     <string name="animated_cover_resolution_original">اصلية</string>
     <string name="enable_animated_covers">تفعيل الأغلفة المتحركة</string>
-    <string name="enable_animated_covers_desc">عرض أغلفة الألبومات المتحركة من Apple Music عند توفرها. يستهلك ذلك سعة تخزين إضافية وبيانات هاتف اكثر .</string>
-    <string name="pause_listen_history">اوقف تاريخ الاستماع</string>
-    <string name="queue_youtube_history_when_offline">إدراج سجل YouTube في قائمة الاغاني التالية أثناء عدم وجود اتصال</string>
+    <string name="enable_animated_covers_desc">عرض أغلفة الألبومات المتحركة من Apple Music عند توفرها. يستهلك ذلك سعة تخزين إضافية وبيانات هاتف أكثر.</string>
+    <string name="pause_listen_history">إيقاف سجل الاستماع مؤقتًا</string>
+    <string name="queue_youtube_history_when_offline">حفظ سجل YouTube أثناء عدم الاتصال</string>
     <string name="queue_youtube_history_when_offline_desc">عند التفعيل، ستتم إعادة محاولة مزامنة الأغاني المؤهلة لسجل الاستماع بمجرد عودة الاتصال بالإنترنت. تظل إعدادات إيقاف سجل الاستماع مؤقتاً والمدة الزمنية للسجل سارية.</string>
     <string name="search_history">سجل البحث</string>
-    <string name="pause_search_history">اوقف سحل البحث مؤقتًا</string>
+    <string name="pause_search_history">إيقاف سجل البحث مؤقتًا</string>
     <string name="clear_search_history">مسح سجل البحث</string>
     <string name="hide_explicit">اخفي المحتوى الصريح</string>
     <string name="action_backup">نسخة احتياطيه</string>
@@ -257,7 +256,6 @@
     <string name="dismiss">صرف</string>
     <string name="preview">معاينة</string>
     <string name="about">حول</string>
-    <string name="app_version">نسخة التطبيق</string>
     <string name="settings_content_title">محتوى</string>
     <string name="appearance_title">مظهر</string>
     <string name="appearance_theme">سمة</string>
@@ -273,13 +271,11 @@
     <string name="backup_restore_title">النسخ الاحتياطي والاستعادة</string>
     <string name="import_playlist">استورد قائمة الأغاني</string>
     <string name="playlist_name">اسم قائمة الأغاني</string>
-    <string name="scrobble_login_failed">فشل تسجيل الدخول</string>
     <string name="equalizer">موازن الصوت</string>
     <string name="lyrics_timing_unsynced">كلمات غير متزامنة</string>
     <string name="lyrics_timing_line_synced">كلمات متزامنة حسب السطر</string>
     <string name="lyrics_timing_word_synced">كلمات متزامنة حسب الكلمة</string>
     <string name="artist">الفنان</string>
-    <string name="settings_storage_used">%1$s تم تخزينه</string>
     <string name="liked">أعجبك</string>
     <string name="widget_music_player">مشغل الموسيقى</string>
     <string name="ai_deepl_formality_default">الافتراضي</string>
@@ -289,9 +285,6 @@
     <string name="imported_playlist">قائمة أغاني مستوردة</string>
     <string name="bitrate_value">%1$d كيلوبت/ث</string>
     <string name="sample_rate_value">%1$d هرتز</string>
-    <string name="device_connect_confirm_pairing">تأكيد الاقتران</string>
-    <string name="device_connect_pairing_code">الرمز: %1$s</string>
-    <string name="device_connect_confirm">الرمزان متطابقان</string>
     <string name="import_error_unsupported_playlist_entries">تحتوي قائمة التشغيل هذه على ملفات محلية أو روابط مباشرة لا يستطيع Android الوصول إليها. استورد قائمة تشغيل تحتوي على روابط YouTube، أو اختر الملفات المحلية على سطح المكتب.</string>
     <string name="import_error_local_files_require_local_playlist">لا يمكن استيراد ملفات الصوت المحلية إلا إلى قائمة تشغيل محلية.</string>
     <string name="import_error_file_read_failed">تعذرت قراءة ملف قائمة التشغيل. اختره مرة أخرى وامنح إذن الوصول إلى الملف.</string>
@@ -372,7 +365,6 @@
     <string name="statistics_chart_hour">الساعة</string>
     <string name="hide_from_library_local">إخفاء محليًا</string>
     <string name="collection_sort_most_played">الأكثر تشغيلًا</string>
-    <string name="library_grid_columns">أعمدة شبكة المكتبة</string>
     <string name="artist_play_all">تشغيل الكل</string>
     <string name="subscribed_to_artist">تم الاشتراك في %1$s</string>
     <string name="subscribe">اشتراك</string>
@@ -390,7 +382,7 @@
     <string name="max_animated_artwork_cache_size">الحد الأقصى لحجم ذاكرة التخزين المؤقت للصور المتحركة</string>
     <string name="clear_animated_artwork_cache">مسح ذاكرة التخزين المؤقت للصور المتحركة</string>
     <string name="clear_animated_artwork_cache_dialog">هل تريد حذف جميع الأغلفة المتحركة وفيديوهات Canvas المخزنة مؤقتًا؟ ستحتاج إلى تحميلها مجددًا عند الاتصال بالإنترنت.</string>
-    <string name="now_playing">المُشغل الأن</string>
+    <string name="now_playing">قيد التشغيل</string>
     <string name="file_size_unit_byte">بايت</string>
     <string name="file_size_unit_kilobyte">كيلوبايت</string>
     <string name="file_size_unit_megabyte">م.ب</string>
@@ -411,4 +403,6 @@
     <string name="upload_http_error">فشل الرفع (%1$d).</string>
     <string name="like_all">الإعجاب بالكل</string>
     <string name="dislike_all">إلغاء الإعجاب بالكل</string>
+    <string name="import_error_playlist_tracks_unavailable">تعذر تحميل مقاطع قائمة التشغيل من %1$s. صدّر قائمة التشغيل والصق قائمة المقاطع.</string>
+    <string name="import_error_album_tracks_unavailable">تعذر تحميل مقاطع الألبوم من %1$s. صدّر الألبوم والصق قائمة المقاطع.</string>
 </resources>

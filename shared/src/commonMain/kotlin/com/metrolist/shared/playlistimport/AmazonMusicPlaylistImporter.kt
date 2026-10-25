@@ -2,6 +2,9 @@ package com.metrolist.shared.playlistimport
 
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.import_error_album_tracks_unavailable
+import com.metrolist.shared.generated.resources.import_error_playlist_tracks_unavailable
+import com.metrolist.shared.generated.resources.import_provider_amazon
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
@@ -189,8 +192,7 @@ object AmazonMusicPlaylistImporter {
 
         return Result.failure(
             IllegalStateException(
-                "Amazon Music track listing is not available via public API. " +
-                    "Please export the playlist from Amazon Music and paste the track list.",
+                getString(Res.string.import_error_playlist_tracks_unavailable, getString(Res.string.import_provider_amazon)),
             ),
         )
     }
@@ -265,8 +267,7 @@ object AmazonMusicPlaylistImporter {
 
         return Result.failure(
             IllegalStateException(
-                "Amazon Music album track listing is not available via public API. " +
-                    "Please export the album from Amazon Music and paste the track list.",
+                getString(Res.string.import_error_album_tracks_unavailable, getString(Res.string.import_provider_amazon)),
             ),
         )
     }

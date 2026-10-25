@@ -38,7 +38,7 @@
     <string name="liked_songs">मन परेका गीतहरू</string>
     <string name="downloaded_songs">डाउनलोड गरिएका गीतहरू</string>
     <string name="retry">पुन: प्रयास गर्नुहोस्</string>
-    <string name="shuffle">सफल</string>
+    <string name="shuffle">शफल</string>
     <string name="reset">रिसेट गर्नुहोस्</string>
     <string name="mix">मिक्स</string>
     <string name="details">विवरणहरू</string>
@@ -153,7 +153,6 @@
     <string name="action_logout">लग आउट</string>
     <string name="action_login">लग इन</string>
     <string name="action_not_now">अहिले होइन</string>
-    <string name="login">लगइन</string>
     <string name="youtube_session_expired_title">तपाईं लगआउट हुनुभएको हुनसक्छ</string>
     <string name="youtube_session_expired_message">YouTube खाताका सुविधाहरू पुनः प्रयोग गर्न फेरि लग इन गर्नुहोस्। डाउनलोड गरिएका र क्यास गरिएका सामग्रीहरू अफलाइनमै प्रयोग गर्न सक्नुहुन्छ।</string>
     <string name="audio_quality">अडियो गुणस्तर</string>
@@ -168,7 +167,7 @@
     <string name="skip_silence">मौन भागहरू छोड्नुहोस्</string>
     <string name="audio_normalization">अडियो सामान्यीकरण</string>
     <string name="auto_skip_next_on_error">त्रुटि हुँदा स्वचालित रूपमा अर्को गीतमा जानुहोस्</string>
-    <string name="auto_skip_next_on_error_desc">निरन्तर प्लेब्याकको अनुभव सुनिश्चित गर्नुहोस्</string>
+    <string name="auto_skip_next_on_error_desc">त्रुटि हुँदा अर्को गीत बजाउनुहोस्</string>
     <string name="stop_music_on_task_clear">टास्क क्लियर गर्दा संगीत रोक्नुहोस्</string>
     <string name="storage">भण्डारण</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">म्युजिक भिडियो गुणस्तर</string>
@@ -241,7 +240,6 @@
     <string name="dismiss">हटाउनुहोस्</string>
     <string name="preview">पूर्वावलोकन</string>
     <string name="about">बारेमा</string>
-    <string name="app_version">अनुप्रयोग संस्करण</string>
     <string name="credits_android_lead">मुख्य Android विकासकर्ता</string>
     <string name="credits_desktop_lead">मुख्य desktop विकासकर्ता</string>
     <string name="credits_creator">Metrolist को सिर्जनाकर्ता</string>
@@ -257,7 +255,6 @@
     <string name="sponsor_developer">विकासकर्तालाई प्रायोजन गर्नुहोस्</string>
     <string name="credits_license_name">लाइसेन्स</string>
     <string name="credits_license_desc">मेट्रोलिस्ट GPL-3.0 लाइसेन्स अन्तर्गत लाइसेन्स गरिएको छ।</string>
-    <string name="yeah">हो!</string>
     <string name="devmode_already_active" translatable="true">Devmode पहिले नै सक्रिय छ</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence अन गर्नुहोस्</string>
     <string name="discord_listen_to_metrolist">Metrolist सुन्नुहोस</string>
@@ -277,10 +274,10 @@
     <string name="discord_error_invalid_scope">अवैध अनुमति। कृपया पुनः लग इन गर्नुहोस्।</string>
     <string name="discord_error_timeout">अनुमति प्रक्रिया समय सीमा सकिएको छ। कृपया पुनः प्रयास गर्नुहोस्।</string>
     <string name="discord_error_missing_code">Discord प्रतिक्रियामा अनुमति कोड उपलब्ध छैन।</string>
-    <string name="discord_button1_label">बटन १ — लेबल</string>
-    <string name="discord_button1_url">बटन १ — URL</string>
-    <string name="discord_button2_label">बटन २ — लेबल</string>
-    <string name="discord_button2_url">बटन २ — URL</string>
+    <string name="discord_button1_label">बटन १ को लेबल</string>
+    <string name="discord_button1_url">बटन १ को URL</string>
+    <string name="discord_button2_label">बटन २ को लेबल</string>
+    <string name="discord_button2_url">बटन २ को URL</string>
     <string name="discord_refresh_rpc">RPC ताजा गर्नुहोस्</string>
     <string name="discord_refresh_rpc_description">Discord मा आफ्नो हालको उपस्थिति पुनः पठाउनुहोस्</string>
     <string name="discord_refresh_success">उपस्थिति ताज्जन गरियो</string>
@@ -365,7 +362,6 @@
     <string name="artwork_sources">कलाकृति स्रोतहरू</string>
     <string name="immersive_player">पूर्ण अनुभव प्लेयर</string>
     <string name="immersive_player_description">प्लेयर विस्तार भएको बेला सिस्टम बारहरू लुकाउनुहोस्</string>
-    <string name="navigation">नेभिगेशन</string>
     <string name="song_gestures">गीतका इशाराहरू</string>
     <string name="appearance_enable_swipe_to_change_track">गीत बदल्न तस्विरमा स्वाइप गर्नुहोस्</string>
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">मिनी प्लेयरमा भिडियोहरू चलाउनुहोस्</string>
@@ -378,7 +374,7 @@
     <string name="appearance_show_search_tab">खोज ट्याब देखाउनुहोस्</string>
     <string name="appearance_show_library_tab">लाइब्रेरी ट्याब देखाउनुहोस</string>
     <string name="mysterious_fourth_tab">रहस्यमय चौथो ट्याब</string>
-    <string name="mysterious_fourth_tab_description">अन्य ट्याबहरू लुकेका छन्। सेटिङ्गसम्म पुग्न खाता मेनु खोल्नुहोस् र तिनीहरूलाई फर्काउन निमन्त्रण गर्नुहोस्।</string>
+    <string name="mysterious_fourth_tab_description">अन्य ट्याबहरू लुकाइएका छन्। सेटिङमा पुग्न र ती ट्याबहरू फेरि देखाउन खाता मेनु खोल्नुहोस्।</string>
     <string name="appearance_slim_bottom_nav">पातलोतल्लो नेभिगेसन बार</string>
     <string name="appearance_slim_bottom_nav_description">नेभिगेसन बारबाट लेबलहरू हटाउनुहोस्</string>
     <string name="appearance_swipe_song_gesture">गाना स्वाइप जेस्चर</string>
@@ -450,9 +446,8 @@
     <string name="my_top_100">मेरो टप १००</string>
     <string name="uploaded_playlist_name">अपलोड गरिएको</string>
     <string name="prompt_continue_playback">बजाउँदा जारी राख्नु अघि सोध्नुहोस्</string>
-    <string name="prompt_continue_playback_desc">एप खुल्दा अघिल्लो रोकिएको क्यु पुनः स्थापित गरिनेछ र प्लेब्याक जारी राख्नु अघि सोधिनेछ।</string>
     <string name="continue_playback_title">प्लेब्याक जारी राख्नुहुन्छ?</string>
-    <string name="continue_playback_message">”%1$s” प्लेब्याक जारी राख्नुहुन्छ?</string>
+    <string name="continue_playback_message">\u0022%1$s\u0022 प्लेब्याक जारी राख्नुहुन्छ?</string>
     <string name="yes">हो</string>
     <string name="no">होइन</string>
     <string name="voice_search">आवाज खोजी</string>
@@ -460,7 +455,6 @@
     <string name="voice_search_unavailable">यस उपकरणमा आवाज खोजी उपलब्ध छैन।</string>
     <string name="voice_search_setting_desc">आवाज खोजी गर्न माइक्रोफोन बटन प्रयोग गर्नुहोस्। नजिकै बजाइरहेको संगीत पहिचान गर्न खोजी नेभिगेसन आइटम थाम्नुहोस्।</string>
     <string name="backup_restore_title">ब्याकअप र आयात</string>
-    <string name="import_youtube_playlist">युट्युब प्लेलिस्ट आयात गर्नुहोस्</string>
     <string name="spotify_sign_in">Spotify मा लग इन गर्नुहोस्</string>
     <string name="spotify_sign_in_again">फेरि लग इन गर्नुहोस्</string>
     <string name="spotify_choose_playlists_supporting">Metrolist मा ल्याउन चाहानुहुने प्लेलिस्टहरू चयन गर्नुहोस्।</string>
@@ -500,7 +494,6 @@
     <string name="scrobble_enable">स्क्रोबलिङ सक्रिय गर्नुहोस्</string>
     <string name="scrobble_now_playing">हाल चलिरहेको अपडेटहरू</string>
     <string name="scrobble_connecting">जोडिँदै…</string>
-    <string name="scrobble_login_failed">लगिन असफल भयो</string>
     <string name="scrobble_connection_failed">जोड असफल भयो</string>
     <string name="scrobble_sensitivity">संवेदशीलता</string>
     <string name="scrobble_delay">स्क्रोबल ढिलाई</string>
@@ -516,8 +509,6 @@
     <string name="lastfm_home_title_short">होम सेक्शन</string>
     <string name="lastfm_show_on_home">होममा देखाउनुहोस्</string>
     <string name="lastfm_show_on_home_description">आफ्नो शीर्ष कलाकार र मनपरने कुरा होम स्क्रिनमा देखाउनुहोस्</string>
-    <string name="lastfm_friends_title">मित्रहरूको गतिविधि</string>
-    <string name="lastfm_friends_description">साइड मेनुमा तपाईंका मित्रहरूले सुनिरहेका कुरा देखाउनुहोस्</string>
     <string name="listenbrainz_connect_token">ListenBrainz प्रयोगकर्ता टोकनसँग जोड्नुहोस्</string>
     <string name="listenbrainz_enable_description">ListenBrainz मा सुनिसकेका ट्र्याकहरू पठाउनुहोस्</string>
     <string name="listenbrainz_now_playing_description">ListenBrainz मा हाल बज्दै रहेको ट्र्याक देखाउनुहोस्</string>
@@ -557,7 +548,6 @@
     <string name="show_monthly_listeners_desc">कलाकारका पृष्ठहरूमा अनुमानित मासिक श्रोताहरूको संख्या देखाउनुहोस्</string>
     <string name="listen_together_entry_subtitle">साथीहरूसँग रियल-टाइममा संगीत सुन्नुहोस्।</string>
     <string name="listen_together_create_room_title">रुम सिर्जना गर्नुहोस्</string>
-    <string name="listen_together_join_room_title">रुम जोइन गर्नुहोस्</string>
     <string name="listen_together_username_required">प्रयोगकर्ताको नाम आवश्यक छ</string>
     <string name="listen_together_lobby_code">लॉबी कोड</string>
     <string name="listen_together_settings_description">सर्वर, प्रयोगकर्ता नाम, र थप सेटअप गर्नुहोस्</string>
@@ -645,7 +635,6 @@
     <string name="add_a_song">गीत थप्नुहोस्</string>
     <string name="added_song">%1$s थपियो</string>
     <string name="add_to_favorites">मनपर्ने गीतमा थप्नुहोस्</string>
-    <string name="api_key">API कुञ्जी</string>
     <string name="ai_default_json_array_prompt">पूर्वनिर्धारित सटीक JSON-एर्रे प्रम्प्ट</string>
     <string name="ai_prompt">प्रॉम्प्ट</string>
     <string name="ai_prompt_line_count_description">वैकल्पिक। तपाईंको प्रम्प्टमा सटीक इनपुट पङ्कति संख्या आवश्यक पर्दा {lineCount} प्रयोग गर्नुहोस्।</string>
@@ -700,7 +689,6 @@
     <string name="could_not_finish_adding_song">%1$s थप्ने कार्य पूरा गर्न सकिएन: %2$s</string>
     <string name="could_not_finish_removing_songs">गीतहरू हटाउन सकिएन: %1$s</string>
     <string name="could_not_queue_download">डाउनलोड क्व्यूमा राख्न सकिएन</string>
-    <string name="credits">श्रेय</string>
     <string name="deepl_api_key">DeepL API कुञ्जी</string>
     <string name="delete_all_recent_from_searches_question">हालसालैका खोजहरूबाट सबै गीतहरू हटाउने?</string>
     <string name="delete_all_recent_searches_question">हालैका सबै खोजहरू हटाउने?</string>
@@ -726,7 +714,7 @@
     <string name="edit_song_description">गीतको शीर्षक र कलाकार सम्पादन गर्नुहोस्</string>
     <string name="episode">प्रकरण</string>
     <string name="episode_actions">प्रकरण कार्यहरू</string>
-    <string name="error_occurred">कुनै त्रुटि भयो :(</string>
+    <string name="error_occurred">त्रुटि भयो</string>
     <string name="expand">विस्तार गर्नुहोस्</string>
     <string name="collapse">संक्षिप्त गर्नुहोस</string>
     <string name="expanded">विस्तारित</string>
@@ -740,7 +728,6 @@
     <string name="full_screen">पूर्ण स्क्रीन</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">पिक्चर-इन-पिक्चरमा प्रवेश गर्नुहोस्</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">पूर्ण स्क्रीनमा प्रवेश गर्नुहोस्</string>
-    <string name="genre">शैली</string>
     <string name="hidden_item_type_auto">स्वतः प्लेलिस्ट</string>
     <string name="hidden_item_type_other">अन्य</string>
     <string name="history_also_delete_from_youtube">YouTube बाट पनि हटाउनुहोस्</string>
@@ -752,7 +739,7 @@
     <string name="history_no_search_results">तपाईंको खोजीसँग मेल खाने कुनै इतिहास छैन</string>
     <string name="history_refresh">इतिहास ताजा गर्नुहोस्</string>
     <string name="history_remote_delete_unavailable">तपाईं लग इन भएको बेला यो सामग्री YouTube बाट सिंक नभएसम्म रिमोट रूपमा हटाउन सकिँदैन।</string>
-    <string name="history_remove_item_message">तपाईंको सुन्ने इतिहासबाट %1$sहटाउनुहोस्।</string>
+    <string name="history_remove_item_message">तपाईंको सुन्ने इतिहासबाट %1$s हटाउनुहोस्।</string>
     <string name="history_sort_listening_time">सुन्ने समय</string>
     <string name="home_load_item_failed">%1$s लोड गर्न सकिएन</string>
     <string name="itag">Itag</string>
@@ -777,7 +764,6 @@
     <string name="library_offline_songs">ऑफलाइन गीतहरू</string>
     <string name="library_top_songs">तपाईंको शीर्ष गीतहरू</string>
     <string name="library_uploaded_songs">तपाईंले अपलोड गरेका गीतहरू</string>
-    <string name="linear">रैखिक</string>
     <string name="listen_together_add_custom_server">कस्टम सर्भर थप्नुहोस्</string>
     <string name="listen_together_add_queue_title">%1$s थप्न चाहनुहुन्छ?</string>
     <string name="listen_together_server">सर्भर</string>
@@ -796,7 +782,6 @@
     <string name="search_recognized_songs">गीतहरू खोज्नुहोस्</string>
     <string name="search_songs">गानाहरू खोज्नुहोस्</string>
     <string name="see_all">सबै हेर्नुहोस्</string>
-    <string name="settings_storage_used">%1$s प्रयोगमा</string>
     <string name="share_album">अल्बम साझा गर्नुहोस्</string>
     <string name="skipped_duplicate">डुप्लिकेट छोडियो</string>
     <string name="solid_black">ठोस कालो</string>
@@ -848,14 +833,10 @@
     <string name="onboarding_notification_downloads">डाउनलोड प्रगति</string>
     <string name="app_language">एप भाषा</string>
     <string name="app_language_system">सिस्टम डिफ़ॉल्ट</string>
-    <string name="album_charts">टप एल्बमहरू</string>
-    <string name="recap_playlists">सारांश प्लेलिस्टहरू</string>
     <string name="search_placeholder">संगीत खोज्नुहोस्…</string>
     <string name="cd_playback_position">प्लेब्याक स्थिति</string>
     <string name="settings_theme_color">थिम रङ</string>
     <string name="server_logs">सर्भर लगहरू</string>
-    <string name="toggle_sidebar">साइडबार टगल</string>
-    <string name="done_editing">सम्पादन सकियो</string>
     <string name="edit_sidebar">साइडबार सम्पादन गर्नुहोस्</string>
     <string name="exit_fullscreen">पूर्ण स्क्रीनबाट निस्कनुहोस्</string>
     <string name="downloading_count">डाउनलोड गरिँदै (%1$d)</string>
@@ -865,11 +846,7 @@
     <string name="close_miniplayer">Miniplayer बन्द गर्नुहोस्</string>
     <string name="keyboard_shortcuts">कीबोर्ड शॉर्टकट्स</string>
     <string name="automatic_mode">स्वचालित मोड</string>
-    <string name="download_album">एल्बम डाउनलोड</string>
-    <string name="download_all">सबै डाउनलोड गर्नुहोस्</string>
-    <string name="download_episodes">एपिसोडहरू डाउनलोड गर्नुहोस्</string>
-    <string name="download_playlist">प्लेलिस्ट डाउनलोड गर्नुहोस्</string>
-    <string name="hide_queue">पूल लुकाउनुहोस्</string>
+    <string name="hide_queue">क्यु लुकाउनुहोस्</string>
     <string name="lyrics_menu">लिरिक्स मेनु</string>
     <string name="media_details">मिडिया विवरण</string>
     <string name="romanize_track">ट्र्याक रोमनीकरण गर्नुहोस्</string>
@@ -905,9 +882,6 @@
     <string name="music_video_type">म्युजिक भिडियो</string>
     <string name="bitrate_value">%1$d किलोबिट/सेकेन्ड</string>
     <string name="sample_rate_value">%1$d हर्ट्ज</string>
-    <string name="device_connect_confirm_pairing">जोडा बनाउने कार्य पुष्टि गर्नुहोस्</string>
-    <string name="device_connect_pairing_code">कोड: %1$s</string>
-    <string name="device_connect_confirm">कोडहरू मेल खान्छन्</string>
     <string name="import_error_unsupported_playlist_entries">यो प्लेलिस्टमा Android ले पहुँच गर्न नसक्ने स्थानीय फाइल वा प्रत्यक्ष लिङ्कहरू छन्। YouTube लिङ्क भएको प्लेलिस्ट आयात गर्नुहोस् वा डेस्कटपमा स्थानीय फाइलहरू छान्नुहोस्।</string>
     <string name="import_error_local_files_require_local_playlist">स्थानीय अडियो फाइलहरू स्थानीय प्लेलिस्टमा मात्र आयात गर्न सकिन्छ।</string>
     <string name="import_error_file_read_failed">प्लेलिस्ट फाइल पढ्न सकिएन। यसलाई फेरि छानेर फाइल पहुँच अनुमति दिनुहोस्।</string>
@@ -938,7 +912,7 @@
     <string name="youtube_canvas_mode_short_clips">छोटो क्लिपहरू</string>
     <string name="youtube_canvas_mode_full_video">पूरा म्युजिक भिडियो</string>
     <string name="canvas_content_order">क्यानभास सामग्री क्रम</string>
-    <string name="canvas_content_order_desc">कुन एनिमेटेड कलाकृति स्रोत पहिले प्रयास गरिएको छ छनौट गर्नुहोस्।</string>
+    <string name="canvas_content_order_desc">कुन एनिमेटेड कलाकृति स्रोत पहिले प्रयोग गर्ने हो छान्नुहोस्।</string>
     <string name="canvas_source_youtube_music_video">YouTube संगीत भिडियो</string>
     <string name="openrouter_auth_instruction">तपाईंको ब्राउजरमा OpenRouter ले देखाएको अनुमति कोड टाँस्नुहोस्।</string>
     <string name="openrouter_auth_code">अनुमति कोड</string>
@@ -966,7 +940,6 @@
     <string name="statistics_chart_more">बढी</string>
     <string name="statistics_chart_hour">घण्टा</string>
     <string name="collection_sort_most_played">सबैभन्दा धेरै बजाइएका</string>
-    <string name="library_grid_columns">पुस्तकालय ग्रिडका स्तम्भहरू</string>
     <string name="artist_play_all">सबै बजाउनुहोस्</string>
     <string name="remove_from_playlist">प्लेलिस्टबाट हटाउनुहोस्</string>
     <plurals name="downloads_failed_banner">
@@ -1050,4 +1023,6 @@
     <string name="upload_empty_file">चयन गरिएको फाइल खाली छ वा यसको आकार उपलब्ध छैन।</string>
     <string name="upload_too_large">YouTube Music मा अपलोड गरिने फाइलहरूको आकार 300 MB भन्दा सानो हुनुपर्छ।</string>
     <string name="upload_http_error">अपलोड असफल भयो (%1$d)।</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s बाट प्लेलिस्टका गीतहरू लोड गर्न सकिएन। प्लेलिस्ट निर्यात गरेर गीतहरूको सूची टाँस्नुहोस्।</string>
+    <string name="import_error_album_tracks_unavailable">%1$s बाट एल्बमका गीतहरू लोड गर्न सकिएन। एल्बम निर्यात गरेर गीतहरूको सूची टाँस्नुहोस्।</string>
 </resources>

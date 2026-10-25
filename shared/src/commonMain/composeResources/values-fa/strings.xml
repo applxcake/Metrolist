@@ -20,14 +20,14 @@
     <string name="new_releases">انتشارات جدید</string>
     <string name="podcasts_for_you">پادکست‌های پیشنهادی</string>
     <string name="recap">خلاصه</string>
-    <string name="home_unavailable">صفحه‌اصلی دردسترس نمیباشد</string>
+    <string name="home_unavailable">صفحهٔ اصلی در دسترس نیست</string>
     <string name="today">امروز</string>
     <string name="yesterday">دیروز</string>
     <string name="this_week">این هفته</string>
     <string name="last_week">هفته‌ی گذشته</string>
     <string name="most_viewed_videos">پربازدیدترین موزیک‌ویدیوها</string>
     <string name="search">جستجو</string>
-    <string name="search_library">جستجوی در مجموعه‌شما</string>
+    <string name="search_library">جستجو در مجموعهٔ شما</string>
     <string name="filter_library">مجموعه</string>
     <string name="filter_downloaded">دانلود شده</string>
     <string name="filter_all">همه</string>
@@ -65,7 +65,7 @@
     <string name="remove_download">حذف دانلود</string>
     <string name="add_to_playlist">اضافه‌کردن به فهرست‌ پخش</string>
     <string name="view_artist">مشاهده‌ هنرمند</string>
-    <string name="view_song_info">بازدید از اطلاعات ترانه</string>
+    <string name="view_song_info">نمایش اطلاعات ترانه</string>
     <string name="view_album">مشاهده‌ آلبوم</string>
     <string name="refetch">نوسازی</string>
     <string name="share">هم‌رسانی</string>
@@ -97,7 +97,7 @@
     <string name="create_playlist">ایجاد فهرست‌پخش</string>
     <string name="error_playlist_name_empty">نام فهرست‌پخش نمی تواند خالی باشد.</string>
     <string name="duplicates">تکراری ها</string>
-    <string name="add_anyway">به‌هرحال اذافه‌کن</string>
+    <string name="add_anyway">به‌هرحال اضافه کن</string>
     <plurals name="n_artist">
         <item quantity="one">%1$d هنرمند</item>
         <item quantity="other">%1$d هنرمندها</item>
@@ -131,7 +131,7 @@
     <string name="error_unknown">خطای ناشناخته</string>
     <string name="action_like">پسندیدن</string>
     <string name="repeat_mode_off">حالت تکرار خاموش</string>
-    <string name="repeat_mode_one">تکرار این ترانه‌ی</string>
+    <string name="repeat_mode_one">تکرار این ترانه</string>
     <string name="repeat_mode_all">تکرار صف</string>
     <string name="up_next">پخش بعدی</string>
     <string name="queue_loading">صف درحال‌بارگزاری…</string>
@@ -151,16 +151,15 @@
     <string name="action_logout">خروج از حساب‌کاربری</string>
     <string name="action_login">ورود به حساب‌کاربری</string>
     <string name="action_not_now">الان نه</string>
-    <string name="login">ورود به حساب‌کاربری</string>
     <string name="youtube_session_expired_title">ممکن است از حساب‌کاربری خارج شده باشید</string>
-    <string name="youtube_session_expired_message">دباره وارد حساب‌کاربری شوید تا از ویژگی های حساب YouTube بهره ببرید. ههوز میتوانید از موارد آفلاین و زخیره شده استفاده کنید.</string>
+    <string name="youtube_session_expired_message">برای بازیابی امکانات حساب YouTube دوباره وارد شوید. همچنان می‌توانید از محتوای دانلودشده و ذخیره‌شده در حافظهٔ پنهان به‌صورت آفلاین استفاده کنید.</string>
     <string name="audio_quality">کیفیت صدا</string>
     <string name="audio_quality_auto">خودکار</string>
     <string name="audio_quality_high">بالا</string>
     <string name="audio_quality_low">پایین</string>
     <string name="queue">صف</string>
     <string name="persistent_queue">صف مداوم</string>
-    <string name="persistent_queue_desc">از ورود به برنامه، آخرین صف قبلی رو برگردون</string>
+    <string name="persistent_queue_desc">بازیابی آخرین صف هنگام شروع برنامه</string>
     <string name="skip_silence">گذر از سکوت</string>
     <string name="audio_normalization">طبیعی‌سازی صدا</string>
     <string name="storage">ذخیره‌سازی</string>
@@ -182,7 +181,6 @@
     <string name="backup_create_failed">پشتیبان ایجاد نشد</string>
     <string name="restore_failed">بازیابی پشتیبان انجام‌نشد</string>
     <string name="about">درباره</string>
-    <string name="app_version">نسخه‌ی برنامه</string>
     <string name="settings_content_title">محتوا</string>
     <string name="appearance_title">ظاهر</string>
     <string name="app_font_system">پیش فرض سیستم</string>
@@ -200,7 +198,6 @@
     <string name="lyrics_timing_line_synced">متن ترانه همگام‌شده خط‌به‌خط</string>
     <string name="lyrics_timing_word_synced">متن ترانه همگام‌شده واژه‌به‌واژه</string>
     <string name="artist">هنرمند</string>
-    <string name="settings_storage_used">%1$s استفاده‌شده‌است</string>
     <string name="liked">پسندشده</string>
     <string name="widget_music_player">پخش‌کننده‌ی موسیقی</string>
     <string name="downloading">درحال دانلود</string>
@@ -209,9 +206,6 @@
     <string name="imported_playlist">فهرست‌پخش واردشد</string>
     <string name="bitrate_value">%1$d کیلوبیت/ثانیه</string>
     <string name="sample_rate_value">%1$d هرتز</string>
-    <string name="device_connect_confirm_pairing">تأیید جفت‌سازی</string>
-    <string name="device_connect_pairing_code">کد: %1$s</string>
-    <string name="device_connect_confirm">کدها مطابقت دارند</string>
     <string name="import_error_unsupported_playlist_entries">این فهرست پخش دارای پرونده‌های محلی یا پیوندهای مستقیمی است که Android نمی‌تواند به آن‌ها دسترسی داشته باشد. فهرستی با پیوندهای YouTube وارد کنید یا پرونده‌های محلی را در رایانه انتخاب کنید.</string>
     <string name="import_error_local_files_require_local_playlist">پرونده‌های صوتی محلی فقط در فهرست پخش محلی قابل وارد کردن هستند.</string>
     <string name="import_error_file_read_failed">پروندهٔ فهرست پخش خوانده نشد. دوباره آن را انتخاب کنید و اجازهٔ دسترسی به پرونده را بدهید.</string>
@@ -248,10 +242,10 @@
     <string name="youtube_canvas_mode_short_clips">کلیپ های کوتاه</string>
     <string name="youtube_canvas_mode_full_video">موزیک ویدیو کامل</string>
     <string name="enable_animated_covers">فعال کردن جلدهای متحرک</string>
-    <string name="canvas_content_order">سفارش محتوای بوم</string>
+    <string name="canvas_content_order">ترتیب محتوای بوم</string>
     <string name="canvas_content_order_desc">انتخاب کنید کدام منبع اثر هنری متحرک ابتدا امتحان شود.</string>
     <string name="canvas_source_youtube_music_video">موزیک ویدیو یوتیوب</string>
-    <string name="stop_music_on_task_clear">بعد از از بین بردن برنامه، موسیقی رو متوقف‌کن</string>
+    <string name="stop_music_on_task_clear">توقف موسیقی هنگام بستن برنامه از فهرست برنامه‌های اخیر</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">کیفیت موزیک‌ویدیو</string>
     <string name="settings_clear_search_history_description">پاک کردن تاریخچه جستجوهای ذخیره‌شده از این دستگاه و یوتیوب.</string>
     <string name="settings_clear_search_history_confirm_message">این کار تمام جستجوهای ذخیره‌شده را پاک می‌کند. این اقدام غیرقابل بازگشت است.</string>
@@ -280,8 +274,7 @@
     <string name="open_website">ورود به وبسایت</string>
     <string name="open_github_profile">ورود به صفحه گیت‌هاب</string>
     <string name="credits_license_name">مجوز</string>
-    <string name="credits_license_desc">نرم‌افزار مترولیست تحت گواهینامه GPL-3.0 مجوزدهی شده است.</string>
-    <string name="yeah">آره!</string>
+    <string name="credits_license_desc">مترولیست با مجوز GPL-3.0 منتشر می‌شود.</string>
     <string name="devmode_already_active" translatable="true">حالت برنامه‌نویسی از قبل فعال شده است</string>
     <string name="discord_listen_to_metrolist">شنیدن مترولیست</string>
     <string name="discord_login_description">اتصال به حساب دیسکورد</string>
@@ -307,7 +300,7 @@
     <string name="discord_refresh_error">خطا در به‌روزرسانی وضعیت دیسکورد</string>
     <string name="integrations">اتصالات</string>
     <string name="settings_interface">ظاهر برنامه</string>
-    <string name="settings_appearance_description">تغییر ظاهر و استایل مترولیست</string>
+    <string name="settings_appearance_description">تغییر ظاهر مترولیست</string>
     <string name="settings_android_auto_description">تغییر ظاهر Android Auto</string>
     <string name="settings_player_audio_description">صدا، انتقال‌ها، صف پخش</string>
     <string name="track_transition_fade_desc">محو شدن نرم بین آهنگ فعلی و آهنگ بعدی</string>
@@ -350,7 +343,6 @@
     <string name="statistics_chart_hour">ساعت</string>
     <string name="hide_from_library_local">پنهان کردن محلی</string>
     <string name="collection_sort_most_played">بیشترین پخش</string>
-    <string name="library_grid_columns">ستون‌های شبکهٔ کتابخانه</string>
     <string name="artist_play_all">پخش همه</string>
     <string name="subscribed_to_artist">اشتراک %1$s فعال شد</string>
     <string name="subscribe">اشتراک</string>
@@ -389,4 +381,6 @@
     <string name="upload_http_error">بارگذاری ناموفق بود (%1$d).</string>
     <string name="like_all">پسندیدن همه</string>
     <string name="dislike_all">نپسندیدن همه</string>
+    <string name="import_error_playlist_tracks_unavailable">بارگیری آهنگ‌های فهرست پخش از %1$s ممکن نشد. از فهرست پخش خروجی بگیرید و فهرست آهنگ‌ها را بچسبانید.</string>
+    <string name="import_error_album_tracks_unavailable">بارگیری آهنگ‌های آلبوم از %1$s ممکن نشد. از آلبوم خروجی بگیرید و فهرست آهنگ‌ها را بچسبانید.</string>
 </resources>

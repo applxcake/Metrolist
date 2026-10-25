@@ -24,7 +24,7 @@
     <string name="yesterday">昨天</string>
     <string name="this_week">這週</string>
     <string name="last_week">上週</string>
-    <string name="most_viewed_videos">您最常觀看</string>
+    <string name="most_viewed_videos">觀看次數最多的音樂影片</string>
     <string name="search">搜尋</string>
     <string name="search_library">在音樂庫內搜尋</string>
     <string name="filter_library">音樂庫</string>
@@ -55,7 +55,7 @@
     <string name="completed_downloads">下載完畢</string>
     <string name="download_completion_summary">%1$d已完成下載，%2$d失敗</string>
     <plurals name="download_notification_progress">
-        <item quantity="other">%1$d 首中 %2$d 首已下載，%3$d 首失敗</item>
+        <item quantity="other">已下載 %1$d 首，共 %2$d 首，%3$d 首失敗</item>
     </plurals>
     <string name="download_pause_all">全部暫停</string>
     <string name="download_resume_all">全部繼續</string>
@@ -144,7 +144,6 @@
     <string name="action_logout">登出</string>
     <string name="action_login">登入</string>
     <string name="action_not_now">暫時跳過</string>
-    <string name="login">登入</string>
     <string name="youtube_session_expired_title">您可能已登出</string>
     <string name="youtube_session_expired_message">若要使用YouTube帳戶所提供的功能，請再次登入。離線時依然能取用已下載和快取媒體。</string>
     <string name="audio_quality">音質</string>
@@ -159,8 +158,8 @@
     <string name="skip_silence">跳過無聲片段</string>
     <string name="audio_normalization">標準化音量</string>
     <string name="auto_skip_next_on_error">發生錯誤時自動跳到下一首</string>
-    <string name="auto_skip_next_on_error_desc">讓你享受音樂不中斷</string>
-    <string name="stop_music_on_task_clear">將音樂在清除任務時停止</string>
+    <string name="auto_skip_next_on_error_desc">發生錯誤後繼續播放</string>
+    <string name="stop_music_on_task_clear">從最近使用的應用程式中移除時停止播放</string>
     <string name="storage">儲存</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">音樂影片品質</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">音樂影片預設解析度</string>
@@ -169,8 +168,8 @@
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">調整此影片解析度</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">正在播放</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">音樂影片快取</string>
-    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">清除音樂影片快除</string>
-    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">刪除音樂品質與影片解析度對照</string>
+    <string xmlns:tools="http://schemas.android.com/tools" name="clear_music_video_cache" tools:ignore="MissingTranslation">清除音樂影片快取</string>
+    <string xmlns:tools="http://schemas.android.com/tools" name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">移除快取的歌曲與影片配對記錄</string>
     <string name="image_cache">圖片快取</string>
     <string name="song_cache">歌曲快取</string>
     <string name="unlimited">無限制</string>
@@ -201,8 +200,8 @@
     <string name="animated_cover_resolution_original">原作</string>
     <string name="enable_animated_covers">啟用動畫封面</string>
     <string name="enable_animated_covers_desc">當可用時，顯示 Apple Music 的動態專輯封面。會使用更多儲存空間及行動數據。</string>
-    <string name="pause_listen_history">暫停觀看記錄</string>
-    <string name="queue_youtube_history_when_offline">離線時佇列 YouTube 歷程記錄</string>
+    <string name="pause_listen_history">暫停聆聽記錄</string>
+    <string name="queue_youtube_history_when_offline">離線時暫存 YouTube 聆聽記錄</string>
     <string name="queue_youtube_history_when_offline_desc">啟用後，符合歷史記錄同步條件的歌曲會在您重新上線時重試。暫停聽取歷史記錄與歷史記錄持續時間的設定仍會套用。</string>
     <string name="search_history">搜尋記錄</string>
     <string name="pause_search_history">暫停搜尋記錄</string>
@@ -212,14 +211,14 @@
     <string name="settings_show_secret">顯示機密</string>
     <string name="settings_hide_secret">隱藏機密</string>
     <string name="block_screenshots">封鎖螢幕擷取</string>
-    <string name="block_screenshots_desc">封鎖螢幕擷取和螢幕錄製。本應用軟體內容也會從最近觀看畫面及其他非安全顯示中隱藏。</string>
+    <string name="block_screenshots_desc">封鎖螢幕擷取和螢幕錄製。應用程式內容也會在最近使用的應用程式畫面及其他非安全顯示器上隱藏。</string>
     <string name="hidden_playlists">隱藏的音樂庫項目</string>
     <string name="hidden_playlists_desc">恢復您在音樂庫中隱藏的項目</string>
     <string name="hidden_playlists_empty">沒有隱藏的音樂庫項目</string>
     <string name="hidden_playlists_empty_desc">從音樂庫畫面隱藏的項目會在此顯示。</string>
     <string name="hide_from_library">從音樂庫隱藏</string>
     <string name="hide_from_library_local">在此裝置上隱藏</string>
-    <string name="hide_explicit">移除不適當內容</string>
+    <string name="hide_explicit">隱藏不適當內容</string>
     <string name="action_backup">備份</string>
     <string name="action_restore">還原</string>
     <string name="backup_create_success">成功建立備份</string>
@@ -228,7 +227,6 @@
     <string name="dismiss">了解</string>
     <string name="preview">預覽</string>
     <string name="about">關於</string>
-    <string name="app_version">應用程式版本</string>
     <string name="credits_android_lead">Android 開發主管</string>
     <string name="credits_desktop_lead">桌面開發主管</string>
     <string name="credits_creator">Metrolist 創作者</string>
@@ -244,10 +242,9 @@
     <string name="sponsor_developer">贊助開發者</string>
     <string name="credits_license_name">授權</string>
     <string name="credits_license_desc">Metrolist 依據 GPL-3.0 授權。</string>
-    <string name="yeah">好！</string>
     <string name="devmode_already_active" translatable="true">開發模式已啟用</string>
     <string name="discord_enable_rich_presence">啟用 Discord Rich Presence</string>
-    <string name="discord_listen_to_metrolist">啟用 Metrolist</string>
+    <string name="discord_listen_to_metrolist">收聽 Metrolist</string>
     <string name="discord_login_description">連結您的 Discord 帳戶</string>
     <string name="discord_rich_presence">Rich Presence</string>
     <string name="discord_state">狀態</string>
@@ -264,10 +261,10 @@
     <string name="discord_error_invalid_scope">無效的範圍。請重新登入。</string>
     <string name="discord_error_timeout">授權已逾時。請再試一次。</string>
     <string name="discord_error_missing_code">Discord 回應中缺少授權碼。</string>
-    <string name="discord_button1_label">按鈕 1 — 標籤</string>
-    <string name="discord_button1_url">按鈕 1 — 網址</string>
-    <string name="discord_button2_label">按鈕 2 — 標籤</string>
-    <string name="discord_button2_url">按鈕 2 — 網址</string>
+    <string name="discord_button1_label">按鈕 1 的文字</string>
+    <string name="discord_button1_url">按鈕 1 的網址</string>
+    <string name="discord_button2_label">按鈕 2 的文字</string>
+    <string name="discord_button2_url">按鈕 2 的網址</string>
     <string name="discord_refresh_rpc">更新 RPC</string>
     <string name="discord_refresh_rpc_description">重新發送您目前的 Discord 狀態</string>
     <string name="discord_refresh_success">狀態已更新</string>
@@ -276,7 +273,7 @@
     <string name="integrations">整合</string>
     <string name="settings_android_auto_description">改變 Android Auto 介面</string>
     <string name="settings_playback">播放</string>
-    <string name="settings_player_audio_description">音訊, 過渡, 佇列</string>
+    <string name="settings_player_audio_description">音訊、過渡、佇列</string>
     <string name="track_transition_fade_desc">兩曲之間流暢淡入淡出</string>
     <string name="settings_content_title">內容</string>
     <string name="settings_content_description">語言、動態、探索</string>
@@ -286,12 +283,12 @@
     <string name="settings_storage_data">儲存空間與資料</string>
     <string name="settings_storage_description">儲存空間與快取管理</string>
     <string name="settings_backup_restore_description">備份與還原、匯入播放清單</string>
-    <string name="settings_application_about">本應用軟體與關於</string>
+    <string name="settings_application_about">應用程式與關於</string>
     <string name="appearance_title">外觀</string>
     <string name="appearance_theme">主題</string>
     <string name="app_font_system">系統預設</string>
     <string name="app_font_applied">正在使用%1$s</string>
-    <string name="app_font_invalid">無法採取該字體。請選小於20MB的TTF或OTF字體檔案。</string>
+    <string name="app_font_invalid">無法使用此字型。請選擇小於 20 MB 的有效 TTF 或 OTF 字型檔案。</string>
     <string name="app_font_downloads">快速字體下載</string>
     <string name="app_font_checking">正在檢查已下載字體…</string>
     <string name="app_font_reset">重設字體</string>
@@ -299,7 +296,7 @@
     <string name="app_font_downloading">正在下載%1$s…</string>
     <string name="app_font_active">正在使用</string>
     <string name="app_font_installed">已下載．請點選使用</string>
-    <string name="app_font_download_and_use">請點選而下載使用</string>
+    <string name="app_font_download_and_use">點選以下載並使用</string>
     <string name="app_font_download_error">無法下載%1$s。請確保網路連線再重試。</string>
     <string name="app_font_import_custom">匯入TTF或OTF字體檔案</string>
     <string name="appearance_player">播放器</string>
@@ -311,10 +308,8 @@
     <string name="lyrics_text_position_right">靠右</string>
     <string name="privacy_settings_title">隱私</string>
     <string name="backup_restore_title">備份與還原</string>
-    <string name="import_youtube_playlist">匯入YouTube播放清單</string>
     <string name="import_playlist">匯入播放清單</string>
     <string name="playlist_name">名稱</string>
-    <string name="scrobble_login_failed">登入失敗</string>
     <string name="equalizer">等化器</string>
     <string name="lyrics_timing_unsynced">未同步歌詞</string>
     <string name="lyrics_timing_line_synced">逐行同步歌詞</string>
@@ -338,7 +333,6 @@
     <string name="less_than_one_minute">不到一分鐘</string>
     <string name="library_cached_songs">快取歌曲</string>
     <string name="remove_from_recent_question">從最近觀看移除？</string>
-    <string name="settings_storage_used">已使用 %1$s</string>
     <string name="liked">已按讚</string>
     <string name="information">詳細</string>
     <string name="widget_music_player">音樂播放器</string>
@@ -349,9 +343,6 @@
     <string name="imported_playlist">已匯入的播放清單</string>
     <string name="bitrate_value">%1$d 千位元/秒</string>
     <string name="sample_rate_value">%1$d 赫茲</string>
-    <string name="device_connect_confirm_pairing">確認配對</string>
-    <string name="device_connect_pairing_code">驗證碼：%1$s</string>
-    <string name="device_connect_confirm">驗證碼相符</string>
     <string name="import_error_unsupported_playlist_entries">此播放清單包含 Android 無法存取的本機檔案或直接連結。請匯入包含 YouTube 連結的播放清單，或在桌面版選擇本機檔案。</string>
     <string name="import_error_local_files_require_local_playlist">本機音訊檔案只能匯入本機播放清單。</string>
     <string name="import_error_file_read_failed">無法讀取播放清單檔案。請重新選擇並授予檔案存取權限。</string>
@@ -379,7 +370,7 @@
     <string name="youtube_canvas_mode_short_clips">短片段</string>
     <string name="youtube_canvas_mode_full_video">完整音樂影片</string>
     <string name="canvas_content_order">Canvas 內容順序</string>
-    <string name="canvas_content_order_desc">選擇優先嘗試的動態美術來源。</string>
+    <string name="canvas_content_order_desc">選擇優先嘗試的動態封面來源。</string>
     <string name="canvas_source_youtube_music_video">YouTube 音樂影片</string>
     <string name="openrouter_auth_instruction">貼上 OpenRouter 在瀏覽器中顯示的授權碼。</string>
     <string name="openrouter_auth_code">授權碼</string>
@@ -419,7 +410,6 @@
     <string name="statistics_chart_more">較多</string>
     <string name="statistics_chart_hour">小時</string>
     <string name="collection_sort_most_played">播放次數最多</string>
-    <string name="library_grid_columns">音樂庫網格欄數</string>
     <string name="artist_play_all">全部播放</string>
     <string name="subscribed_to_artist">已訂閱 %1$s</string>
     <string name="subscribe">訂閱</string>
@@ -458,4 +448,6 @@
     <string name="upload_http_error">上傳失敗（%1$d）。</string>
     <string name="like_all">全部喜歡</string>
     <string name="dislike_all">全部不喜歡</string>
+    <string name="import_error_playlist_tracks_unavailable">無法從 %1$s 載入播放清單中的歌曲。請匯出播放清單並貼上歌曲清單。</string>
+    <string name="import_error_album_tracks_unavailable">無法從 %1$s 載入專輯中的歌曲。請匯出專輯並貼上歌曲清單。</string>
 </resources>

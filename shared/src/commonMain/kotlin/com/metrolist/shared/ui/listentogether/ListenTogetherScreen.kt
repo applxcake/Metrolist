@@ -164,9 +164,7 @@ import com.metrolist.shared.generated.resources.listen_together_host_card_title
 import com.metrolist.shared.generated.resources.listen_together_how_it_works
 import com.metrolist.shared.generated.resources.listen_together_how_it_works_body
 import com.metrolist.shared.generated.resources.listen_together_how_it_works_bullets
-import com.metrolist.shared.generated.resources.listen_together_join_room_title
 import com.metrolist.shared.generated.resources.listen_together_join_tab
-import com.metrolist.shared.generated.resources.listen_together_join_with_code
 import com.metrolist.shared.generated.resources.listen_together_leave
 import com.metrolist.shared.generated.resources.listen_together_lobby_code
 import com.metrolist.shared.generated.resources.listen_together_log_host_changed
@@ -216,7 +214,6 @@ import com.metrolist.shared.generated.resources.server_logs
 import com.metrolist.shared.generated.resources.server_logs_desc
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.suggest
-import com.metrolist.shared.generated.resources.together
 import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.generated.resources.username
 import com.metrolist.shared.generated.resources.username_to_block

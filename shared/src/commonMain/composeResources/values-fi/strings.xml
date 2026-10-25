@@ -153,7 +153,6 @@
     <string name="action_logout">Kirjaudu ulos</string>
     <string name="action_login">Kirjaudu sisään</string>
     <string name="action_not_now">Ei nyt</string>
-    <string name="login">Sisäänkirjautuminen</string>
     <string name="youtube_session_expired_title">Sinut on saatettu kirjata ulos</string>
     <string name="youtube_session_expired_message">Kirjaudu uudestaan sisään palauttaaksesi Youtube-tilin ominaisuudet. Voit jatkaa ladattujen ja välimuistin sisältöjen käyttöä.</string>
     <string name="audio_quality">Äänenlaatu</string>
@@ -168,8 +167,8 @@
     <string name="skip_silence">Ohita hiljaisuus</string>
     <string name="audio_normalization">Äänen normalisointi</string>
     <string name="auto_skip_next_on_error">Siirry virheen sattuessa automaattisesti seuraavaan kappaleeseen</string>
-    <string name="auto_skip_next_on_error_desc">Varmista saumaton toistokokemus</string>
-    <string name="stop_music_on_task_clear">Pysäytä musiikki tyhjennettäessä tehtävä</string>
+    <string name="auto_skip_next_on_error_desc">Toista seuraava kappale virheen sattuessa</string>
+    <string name="stop_music_on_task_clear">Pysäytä musiikki, kun sovellus poistetaan viimeisimmistä sovelluksista</string>
     <string name="storage">Tallennustila</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Musiikkivideoiden laatu</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Musiikkivideoiden oletuslaatu</string>
@@ -210,10 +209,10 @@
     <string name="animated_cover_resolution_high">Korkea (1080p)</string>
     <string name="animated_cover_resolution_original">Alkuperäinen</string>
     <string name="enable_animated_covers">Käytä animoituja kansikuvia</string>
-    <string name="enable_animated_covers_desc">Näytä Apple Musicin animoituja kansikuvia, kun saatavilla. Käyttää enemmän tallennustilaa ja mobiilidataa.</string>
+    <string name="enable_animated_covers_desc">Näytä Spotifyn ja Apple Musicin animoituja kansikuvia, kun niitä on saatavilla. Käyttää enemmän tallennustilaa ja mobiilidataa.</string>
     <string name="pause_listen_history">Keskeytä kuunteluhistoria</string>
-    <string name="queue_youtube_history_when_offline">Tee Youtube-historiasta jono offline-tilassa</string>
-    <string name="queue_youtube_history_when_offline_desc">Kun käytössä, kappaleet jotka sopivat historian synkronointiin yritetään lähettää uudestaan, kun verkkoyhteys palautuu. Kuunteluhistorian keskeyttäminen vaikuttaa silti.</string>
+    <string name="queue_youtube_history_when_offline">Tallenna YouTube-kuunteluhistoria offline-tilassa</string>
+    <string name="queue_youtube_history_when_offline_desc">Tallenna kuuntelutiedot tälle laitteelle ja lähetä ne uudelleen verkkoyhteyden palattua sovelluksen ollessa käynnissä. Keskeytettyä historiaa ei tallenneta.</string>
     <string name="search_history">Hakuhistoria</string>
     <string name="pause_search_history">Keskeytä hakuhistoria</string>
     <string name="clear_search_history">Tyhjennä hakuhistoria</string>
@@ -235,19 +234,18 @@
     <string name="explicit_only_desc">Piilottaa kappaleet, joita ei ole merkitty sopimattomiksi.</string>
     <string name="action_backup">Varmuuskopioi</string>
     <string name="action_restore">Palauta</string>
-    <string name="backup_create_success">Varmuuskopio luotu onnistuneesti</string>
+    <string name="backup_create_success">Varmuuskopio luotu</string>
     <string name="backup_create_failed">Varmuuskopiota ei voitu luoda</string>
     <string name="restore_failed">Varmuuskopion tuonti epäonnistui</string>
     <string name="dismiss">Hylkää</string>
     <string name="preview">Esikatselu</string>
     <string name="about">Tietoja</string>
-    <string name="app_version">Sovelluksen versio</string>
     <string name="credits_android_lead">Androidin johtava kehittäjä</string>
     <string name="credits_desktop_lead">Tietokoneversion johtava kehittäjä</string>
     <string name="credits_creator">Metrolistin luoja</string>
     <string name="credits_android_developer">Android-kehittäjä</string>
     <string name="credits_desktop_developer">Tietokoneversion kehittäjä</string>
-    <string name="credits_macos_developer">MacOS-kehittäjä</string>
+    <string name="credits_macos_developer">macOS-kehittäjä</string>
     <string name="credits_windows_developer">Windows-kehittäjä</string>
     <string name="credits_lyrics_ui_services">Sanoitusnäkymä sekä -palvelut</string>
     <string name="credits_android_designer">Android-suunnittelija</string>
@@ -257,8 +255,7 @@
     <string name="sponsor_developer">Sponsoroi kehittäjää</string>
     <string name="credits_license_name">Lisenssi</string>
     <string name="credits_license_desc">Metrolist on GPL-3.0-lisenssin alainen.</string>
-    <string name="yeah">Toki!</string>
-    <string name="devmode_already_active" translatable="true">Devmode already active (Kehittäjätila)</string>
+    <string name="devmode_already_active" translatable="true">Kehittäjätila on jo käytössä</string>
     <string name="discord_enable_rich_presence">Ota Discord Rich Presence käyttöön</string>
     <string name="discord_listen_to_metrolist">Kuuntele Metrolistillä</string>
     <string name="discord_login_description">Yhdistä Discord-tilisi</string>
@@ -277,10 +274,10 @@
     <string name="discord_error_invalid_scope">Väärä laajuus. Kirjaudu uudestaan sisään.</string>
     <string name="discord_error_timeout">Valtuutus aikakatkaistiin. Yritä uudelleen.</string>
     <string name="discord_error_missing_code">Discordin vastauksesta puuttuu valtuutuskoodi.</string>
-    <string name="discord_button1_label">Painike 1 — Teksti</string>
-    <string name="discord_button1_url">Painike 1 — URL</string>
-    <string name="discord_button2_label">Painike 2 — Teksti</string>
-    <string name="discord_button2_url">Painike 2 — URL</string>
+    <string name="discord_button1_label">Painikkeen 1 teksti</string>
+    <string name="discord_button1_url">Painikkeen 1 URL</string>
+    <string name="discord_button2_label">Painikkeen 2 teksti</string>
+    <string name="discord_button2_url">Painikkeen 2 URL</string>
     <string name="discord_refresh_rpc">Päivitä RPC</string>
     <string name="discord_refresh_rpc_description">Lähettää nykyisen tilasi Discordille</string>
     <string name="discord_refresh_success">Tila päivitetty</string>
@@ -342,7 +339,7 @@
     <string name="app_font_picker_desc">Valitse TTF- tai OTF-tiedosto. Metrolist kopioi sen omaan sovellustallennustilaansa.</string>
     <string name="app_font_system">Järjestelmän oletus</string>
     <string name="app_font_applied">Käytössä: %1$s</string>
-    <string name="app_font_invalid">Fonttia ei voi käyttää. Valitse kunnollinen TTF- tai OTF-tiedosto, joka on pienempi kuin 20MB.</string>
+    <string name="app_font_invalid">Fonttia ei voi käyttää. Valitse kelvollinen TTF- tai OTF-tiedosto, joka on pienempi kuin 20 MB.</string>
     <string name="app_font_downloads">Nopeat fonttilataukset</string>
     <string name="app_font_checking">Tarkistetaan asennettua fonttia…</string>
     <string name="app_font_reset">Nollaa fontti</string>
@@ -365,12 +362,11 @@
     <string name="artwork_sources">Kansikuvien lähteet</string>
     <string name="immersive_player">Koko näytön soitin</string>
     <string name="immersive_player_description">Piilota järjestelmän palkit, kun soitin on laajennettu</string>
-    <string name="navigation">Navigaatio</string>
     <string name="song_gestures">Eleet</string>
     <string name="appearance_enable_swipe_to_change_track">Vedä kansikuvaa vaihtaaksesi kappaletta</string>
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Toista videot minisoittimessa</string>
     <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Näyttää musiikkivideot, kun minisoitin on kutistettu</string>
-    <string name="appearance_mini_player_swipe_sensitivity">Pyyhkäisyherkkuus</string>
+    <string name="appearance_mini_player_swipe_sensitivity">Pyyhkäisyherkkyys</string>
     <string name="appearance_misc">Sekalaiset</string>
     <string name="appearance_default_open_tab">Oletusvälilehti</string>
     <string name="appearance_navigation_tabs">Välilehdet navigaatiossa</string>
@@ -378,7 +374,7 @@
     <string name="appearance_show_search_tab">Näytä Haku</string>
     <string name="appearance_show_library_tab">Näytä Kirjasto</string>
     <string name="mysterious_fourth_tab">Salaperäinen neljäs välilehti</string>
-    <string name="mysterious_fourth_tab_description">Muut välilehdet pakenivat. Avaa tilinäkymä päästäksesi asetuksiin ja kutsuaksesi muut takaisin.</string>
+    <string name="mysterious_fourth_tab_description">Muut välilehdet on piilotettu. Avaa asetukset tilivalikosta ja näytä välilehdet uudelleen.</string>
     <string name="appearance_slim_bottom_nav">Ohut alanavigointipalkki</string>
     <string name="appearance_slim_bottom_nav_description">Poista navigointipalkin tekstit</string>
     <string name="appearance_swipe_song_gesture">Kappaleiden pyyhkäisyeleet</string>
@@ -391,7 +387,7 @@
     <string name="appearance_show_liked_playlist">Näytä Tykätyt-lista</string>
     <string name="appearance_show_downloaded_playlist">Näytä Ladatut-lista</string>
     <string name="appearance_show_top_playlist">Näytä Kuunnelluimmat-lista</string>
-    <string name="appearance_show_uploaded_playlist">Näytä Luodut-lista</string>
+    <string name="appearance_show_uploaded_playlist">Näytä Lähetetyt-lista</string>
     <string name="appearance_show_cached_playlist">Näytä Välimuisti-lista</string>
     <string name="player_settings_title">Soitin ja ääni</string>
     <string name="lyrics_settings_title">Sanoitukset</string>
@@ -402,7 +398,7 @@
     <string name="lyrics_provider_kugou_description">Riveihin synkronoituja LRC-tiedostoja kestotiedoilla, erityisen hyödyllinen kiinalaiselle/aasialaiselle musiikille.</string>
     <string name="lyrics_provider_paxsenix_description">Hakee Apple Musicista sanoihin synkronoituja sanoituksia, taustalaulua ja translitterointeja.</string>
     <string name="lyrics_provider_lyrics_plus_description">Useamman palvelun lähde sanoihin tai riveihin synkronoituna, laulajien rooleilla, taustalaululla ja translitteroinneilla.</string>
-    <string name="lyrics_provider_zemer_description">Sanoituksia Juutalaiselle musiikille, tunnistettu videon tunnuksen mukaan.</string>
+    <string name="lyrics_provider_zemer_description">Juutalaisen musiikin sanoituksia, jotka vastaavat videon tarkkaa tunnusta.</string>
     <string name="lyrics_provider_unknown_description">Muut sanoituslähteet.</string>
     <string name="lyrics_text_position_left">Vasen</string>
     <string name="lyrics_text_position_center">Keskellä</string>
@@ -450,7 +446,6 @@
     <string name="my_top_100">Oma top 100</string>
     <string name="uploaded_playlist_name">Lähetetty</string>
     <string name="prompt_continue_playback">Kysy toiston jatkamisesta</string>
-    <string name="prompt_continue_playback_desc">Palauta edellinen keskeytetty jono ja kysy sen jatkamisesta sovelluksen avautuessa.</string>
     <string name="continue_playback_title">Jatketaanko toistoa?</string>
     <string name="continue_playback_message">Toistetaanko \"%1$s\"?</string>
     <string name="yes">Kyllä</string>
@@ -460,7 +455,6 @@
     <string name="voice_search_unavailable">Äänihaku ei toimi tällä laitteella.</string>
     <string name="voice_search_setting_desc">Paina mikrofonipainiketta tehdäksesi äänihaun. Pidä Haku-välilehteä pohjassa tunnistaaksesi ympärillä soivaa musiikkia.</string>
     <string name="backup_restore_title">Varmuuskopiointi ja palautus</string>
-    <string name="import_youtube_playlist">Tuo Youtube-soittolista</string>
     <string name="spotify_sign_in">Kirjaudu sisään Spotifyhin</string>
     <string name="spotify_sign_in_again">Kirjaudu uudelleen sisään</string>
     <string name="spotify_choose_playlists_supporting">Valitse soittolistat, jotka haluat tuoda Metrolistiin.</string>
@@ -493,14 +487,13 @@
     <string name="backup_restore_import_desc">Tuo Metrolist-varmuuskopio. Sovellus käynnistyy uudelleen onnistuneen tuonnin jälkeen.</string>
     <string name="backup_restore_busy">Työskennellään…</string>
     <string name="backup_sensitive_title">Arkaluonteinen varmuuskopio</string>
-    <string name="backup_sensitive_message">Varmuuskopioi API-avaimesi, tilitietosi, evästeet, istunnon tunnisteet ja muita arkaluonteisia tietoja. KUKA TAHANSA voi käyttää tiliäsi tällä tiedostolla. Pidä se turvassa ÄLÄKÄ KOSKAAN JAA SITÄ.</string>
+    <string name="backup_sensitive_message">Varmuuskopiot sisältävät API-avaimesi, kirjautumistietosi, todennusevästeet, istunnon tunnisteet ja muita arkaluonteisia tietoja. Kuka tahansa tämän tiedoston saanut voi käyttää tilejäsi. Säilytä se turvallisesti äläkä koskaan jaa sitä.</string>
     <string name="restore_in_progress">Tuodaan varmuuskopiota...\nMetrolist käynnistyy automaattisesti uudelleen.</string>
     <string name="scrobble_section">Scrobblaaminen</string>
     <string name="scrobble_tap_to_disconnect">Klikkaa katkaistaksesi yhteyden</string>
     <string name="scrobble_enable">Ota scrobblaaminen käyttöön</string>
     <string name="scrobble_now_playing">Nyt kuunnellaan -päivitykset</string>
     <string name="scrobble_connecting">Yhdistetään…</string>
-    <string name="scrobble_login_failed">Kirjautuminen epäonnistui</string>
     <string name="scrobble_connection_failed">Yhdistäminen epäonnistui</string>
     <string name="scrobble_sensitivity">Herkkyys</string>
     <string name="scrobble_delay">Scrobblaamisen viive</string>
@@ -516,8 +509,6 @@
     <string name="lastfm_home_title_short">Kotinäyttö</string>
     <string name="lastfm_show_on_home">Näytä kotinäytössä</string>
     <string name="lastfm_show_on_home_description">Näytä suosikkiartistisi ja pakkomielteesi kotinäytöllä</string>
-    <string name="lastfm_friends_title">Kavereiden aktiivisuus</string>
-    <string name="lastfm_friends_description">Näytä sivupalkissa mitä kaverisi kuuntelevat</string>
     <string name="listenbrainz_connect_token">Yhdistä ListenBrainz käyttäjätokenilla</string>
     <string name="listenbrainz_enable_description">Lähetä toistetut kappaleet ListenBrainziin</string>
     <string name="listenbrainz_now_playing_description">Näytä kuuntelussa oleva kappale ListenBrainzissa</string>
@@ -557,7 +548,6 @@
     <string name="show_monthly_listeners_desc">Näytä arvioitu kuukausittaisten kuuntelijoiden määrä artistisivulla</string>
     <string name="listen_together_entry_subtitle">Kuuntele musiikkia kavereiden kanssa reaaliajassa.</string>
     <string name="listen_together_create_room_title">Luo huone</string>
-    <string name="listen_together_join_room_title">Liity huoneeseen</string>
     <string name="listen_together_username_required">Käyttäjänimi vaaditaan</string>
     <string name="listen_together_lobby_code">Huoneen koodi</string>
     <string name="listen_together_settings_description">Määritä palvelin, käyttäjänimi ja muuta</string>
@@ -624,7 +614,7 @@
     <string name="updates_channel_name">Sovelluspäivitykset</string>
     <string name="updates_channel_description">Ilmoituksia Metrolistin uusista versioista</string>
     <string name="updates_download_failed">Päivityksen lataaminen epäonnistui.</string>
-    <string name="updates_digest_failed">Ladattu päivitys ei vastannut GitHubista löytyvää tarkistusnumeroa (checksum).</string>
+    <string name="updates_digest_failed">Ladatun päivityksen tarkistussumma ei vastannut GitHubin tarkistussummaa.</string>
     <string name="updates_installer_failed">Androidin asentajapalvelu ei ole saatavilla tai sovellusten asentaminen on rajoitettu tällä laitteella.</string>
     <string name="updates_release_unavailable">Tämä versio ei sisällä sopivaa APK-tiedostoa.</string>
     <string name="updates_release_notes_title">Uutuuksia Metrolistin versiossa %1$s</string>
@@ -645,10 +635,9 @@
     <string name="add_a_song">Lisää kappale</string>
     <string name="added_song">Lisätty %1$s</string>
     <string name="add_to_favorites">Lisää suosikkeihin</string>
-    <string name="api_key">API-avain</string>
     <string name="ai_default_json_array_prompt">Alkuperäinen tarkan JSON-taulukon syöte</string>
     <string name="ai_prompt">Syöte</string>
-    <string name="ai_prompt_line_count_description">Valinnainen. Käytä {lineCount}:ia kun tarvitsen tarkan rivien määrän syötteessäsi.</string>
+    <string name="ai_prompt_line_count_description">Valinnainen. Käytä {lineCount}, jos tarvitset syötteessäsi tarkan syöterivien määrän.</string>
     <string name="ai_provider_default">Palvelun oletus</string>
     <string name="ai_provider_compatible">%1$s-yhteensopiva</string>
     <string name="ai_provider_keyless">%1$s (avaimeton)</string>
@@ -657,7 +646,7 @@
     <string name="ai_system_prompt_label">Järjestelmän kehote</string>
     <string name="ai_translation_enable">Käännä sanoitukset</string>
     <string name="ai_translation_enable_description">Näytä sanoitukset omalla kielelläsi alkuperäisten sanojen alla.</string>
-    <string name="ai_translation_for_track">Kääännä tämä kappale</string>
+    <string name="ai_translation_for_track">Käännä tämä kappale</string>
     <string name="ai_translation_new_title">Luo uusi tekoälykäännös</string>
     <string name="ai_translation_new_desc">Luo uuden sanoituskäännöksen</string>
     <string name="ai_translation_mode_literal">Käännös</string>
@@ -700,9 +689,8 @@
     <string name="could_not_finish_adding_song">Kappaleen %1$s lisääminen epäonnistui: %2$s</string>
     <string name="could_not_finish_removing_songs">Kappaleiden poistaminen epäonnistui: %1$s</string>
     <string name="could_not_queue_download">Latauksen jonoon lisääminen epäonnistui</string>
-    <string name="credits">Tunnustukset</string>
     <string name="deepl_api_key">DeepL:n API-avain</string>
-    <string name="delete_all_recent_from_searches_question">Haluatko poistaa kaikki kappaleet vimeisimmistä hauista?</string>
+    <string name="delete_all_recent_from_searches_question">Haluatko poistaa kaikki kappaleet viimeisimmistä hauista?</string>
     <string name="delete_all_recent_searches_question">Poista kaikki viimeisimmät haut?</string>
     <string name="delete_downloaded_audio">Poista ladatut kappaleet</string>
     <string name="delete_downloaded_episodes">Poista ladatut jaksot</string>
@@ -726,21 +714,20 @@
     <string name="edit_song_description">Muokkaa kappaleen nimeä ja artistia</string>
     <string name="episode">Jakso</string>
     <string name="episode_actions">Jakson toiminnot</string>
-    <string name="error_occurred">Tapahtui virhe :(</string>
+    <string name="error_occurred">Tapahtui virhe</string>
     <string name="expand">Laajenna</string>
     <string name="collapse">Kutista</string>
     <string name="expanded">Laajennettu</string>
     <string name="collapsed">Kutistettu</string>
     <string name="explicit">Sopimaton</string>
     <string name="export_album">Vie albumi</string>
-    <string name="export_collection">Tuo %1$s</string>
+    <string name="export_collection">Vie %1$s</string>
     <string name="export_format_csv_description">Lista kappaleista laskentataulukkona</string>
     <string name="export_format_m3u_description">Soittolistatiedosto Youtube Music -linkeillä</string>
     <string name="export_saved">Vienti tallennettu</string>
     <string name="full_screen">Koko näyttö</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Ota kuva kuvassa käyttöön</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Siirry koko näyttöön</string>
-    <string name="genre">Genre</string>
     <string name="hidden_item_type_auto">Automaattinen soittolista</string>
     <string name="hidden_item_type_other">Muu</string>
     <string name="history_also_delete_from_youtube">Poista myös Youtubesta</string>
@@ -776,8 +763,7 @@
     <string name="library_favorite_songs">Lempikappaleet</string>
     <string name="library_offline_songs">Offline-kappaleet</string>
     <string name="library_top_songs">Omat suosikkikappaleesi</string>
-    <string name="library_uploaded_songs">Luomasi kappaleet</string>
-    <string name="linear">Lineaarinen</string>
+    <string name="library_uploaded_songs">Lähettämäsi kappaleet</string>
     <string name="listen_together_add_custom_server">Lisää palvelin</string>
     <string name="listen_together_add_queue_title">Lisää %1$s?</string>
     <string name="listen_together_server">Palvelin</string>
@@ -821,7 +807,7 @@
     <string name="move_down">Siirrä alaspäin</string>
     <string name="move_up">Siirrä ylöspäin</string>
     <string name="no_editable_playlists">Muokattavia soittolistoja ei ole</string>
-    <string name="no_lyrics_provider_results">Sanoituspalveluista ei löytytynyt tuloksia</string>
+    <string name="no_lyrics_provider_results">Sanoituspalveluista ei löytynyt tuloksia</string>
     <string name="no_matches">Ei vastaavuuksia</string>
     <string name="no_newer_metadata">Uudempia metatietoja ei löytynyt</string>
     <string name="no_playable_items">Toistettavia kappaleita ei löytynyt</string>
@@ -849,11 +835,9 @@
     <string name="recent_from_searches">Viimeisimmistä hauista</string>
     <string name="recent_searches">Viimeisimmät haut</string>
     <string name="recognition_failed">Tunnistus epäonnistui</string>
-    <string name="recognition_failed_with_code">Tunnistus epäonnistui (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Mikrofonin käyttöoikeus puuttuu</string>
     <string name="recognition_no_match_try_clearer_section">Vastaavuuksia ei löytynyt. Kokeile äänekkäämpää tai selkeämpää kohtaa.</string>
     <string name="recognition_too_many_requests">Liian monta tunnistuspyyntöä</string>
-    <string name="recognize">Tunnista</string>
     <string name="recognize_nearby_music">Tunnista soivaa musiikkia</string>
     <string name="recommended">Suositeltu</string>
     <string name="refresh">Virkistä</string>
@@ -865,7 +849,7 @@
     <string name="removed_from_library">Poistettu kirjastosta</string>
     <string name="remove_dislike">Poista reaktio</string>
     <string name="remove_from_device">Poista laitteelta</string>
-    <string name="remove_from_favorites">Poistettu suosikeista</string>
+    <string name="remove_from_favorites">Poista suosikeista</string>
     <string name="remove_from_recent_question">Poista viimeisimmistä?</string>
     <string name="remove_from_saved_episodes">Poista tallennetuista jaksoista</string>
     <string name="remove_from_speed_dial">Poista Pikaruudusta</string>
@@ -888,10 +872,7 @@
     <string name="search_songs_artists_podcasts">Hae kappaleita, artisteja, podcasteja</string>
     <string name="see_all">Näytä kaikki</string>
     <string name="select_all">Valitse kaikki</string>
-    <string name="select">Valitse</string>
-    <string name="queue_selected">Valittu</string>
     <string name="select_track_by_artist">Valitse %1$s ● %2$s</string>
-    <string name="settings_storage_used">%1$s käytetty</string>
     <string name="share_album">Jaa albumi</string>
     <string name="share_artist">Jaa artisti</string>
     <string name="share_playlist">Jaa soittolista</string>
@@ -905,7 +886,6 @@
     <string name="switch_youtube_channel">Vaihda Youtube-kanavaa</string>
     <string name="skip">Ohita</string>
     <string name="skipped_duplicate">Kaksoiskappale ohitettu</string>
-    <string name="slider">Liukusäädin</string>
     <string name="small_album_art">Pieni kansikuva</string>
     <string name="solid_black">Täysin musta</string>
     <string name="song_already_in_playlist">%1$s on jo tässä soittolistassa.</string>
@@ -967,7 +947,6 @@
     <string name="use_suggestion">Käytä ehdotusta</string>
     <string name="song">Kappale</string>
     <string name="video">Video</string>
-    <string name="video_id">Videon tunnus</string>
     <string name="you">Sinä</string>
     <string name="library_filter_owned">Omistettu</string>
     <string name="library_sort_updated">Päivitetty</string>
@@ -1073,7 +1052,6 @@
     <string name="cancel">Peruuta</string>
     <string name="show_more">Näytä lisää</string>
     <string name="show_less">Näytä vähemmän</string>
-    <string name="genres">Genret</string>
     <string name="close">Sulje</string>
     <plurals name="n_time">
         <item quantity="one">%1$d kerta</item>
@@ -1112,7 +1090,6 @@
     <string name="clear_image_cache_dialog">Haluatko varmasti poistaa kaikki välimuistissa olevat kuvat?</string>
     <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Haluatko varmasti poistaa kaikki välimuistissa olevat musiikkivideoiden resoluutiot?</string>
     <string name="disable">Poista käytöstä</string>
-    <string name="current_version">Nykyinen versio</string>
     <string name="history_duration">Minimikuunteluaika</string>
     <string name="information">Tiedot</string>
     <string name="description">Kuvaus</string>
@@ -1121,7 +1098,7 @@
     <string name="subscribe">Tilaa</string>
     <string name="subscribed">Tilattu</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d sekuntti</item>
+        <item quantity="one">%1$d sekunti</item>
         <item quantity="other">%1$d sekuntia</item>
     </plurals>
     <string name="beta_tag">[BETA]</string>
@@ -1141,14 +1118,11 @@
     <string name="imported_playlist">Tuotu soittolista</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Vahvista laitepari</string>
-    <string name="device_connect_pairing_code">Koodi: %1$s</string>
-    <string name="device_connect_confirm">Koodit täsmäävät</string>
     <string name="import_error_unsupported_playlist_entries">Tämä soittolista sisältää paikallisia tiedostoja tai suoria linkkejä, joita Android ei voi käyttää. Tuo YouTube-linkkejä sisältävä soittolista tai valitse paikalliset tiedostot tietokoneella.</string>
     <string name="import_error_local_files_require_local_playlist">Paikallisia äänitiedostoja voi tuoda vain paikalliseen soittolistaan.</string>
     <string name="import_error_file_read_failed">Soittolistatiedostoa ei voitu lukea. Valitse se uudelleen ja myönnä tiedoston käyttöoikeus.</string>
-    <string name="device_connect_permission_needed">Lähellä olevien laitteiden lupa tarvitaan muiden laitteiden löytämiseksi lähiverkosta.</string>
-    <string name="device_connect_summary">Yhdistä samassa verkossa olevat samalle tilille kirjautuneet laitteesi. Yhteys on salattu.</string>
+    <string name="device_connect_permission_needed">Lähiverkon käyttöoikeus tarvitaan laitteiden löytämiseen ja yhdistämiseen.</string>
+    <string name="device_connect_summary">Yhdistä luotetut laitteet lähiverkossasi. Yhteydet ovat salattuja.</string>
     <string name="simple_style">Yksinkertainen</string>
     <string name="downloaded_episodes">Ladatut jaksot</string>
     <string name="no_downloaded_episodes">Ei ladattuja jaksoja</string>
@@ -1160,7 +1134,7 @@
     <string name="recognize_music">Tunnista musiikkia</string>
     <string name="lyrics_animation_style">Sanoitusten animaatiot</string>
     <string name="not_playing">Mikään ei soi</string>
-    <string name="ai_judge_detector_model">Valitsijamalli</string>
+    <string name="ai_judge_detector_model">Tunnistusmalli</string>
     <string name="listen_together_room_code">Huonekoodi</string>
     <string name="account_logout_webview_failed">Kirjauduttu ulos, mutta WebView:n kirjautumisprofiilia ei voitu poistaa.</string>
     <string name="spotify_session_sign_in">Kirjaudu sisään Spotifyhin jatkaaksesi</string>
@@ -1214,7 +1188,6 @@
     <string name="cache_size_warning_message">Yrität asettaa välimuistin rajan alemmaksi kuin mitä sovellus tällä hetkellä käyttää (%1$s). Mikäli jatkat, %2$ssta voidaan poistaa tietoja uuden rajan saavuttamiseksi. Haluatko jatkaa?</string>
     <string name="expressive_style">Expressive (Ilmeikäs)</string>
     <string name="lyrics_line_spacing">Sanoitusten rivivälit</string>
-    <string name="guest">Vieras</string>
     <string name="widget_description">Musiikkisoitinwidgetti ohjaimilla</string>
     <string name="turntable_widget_description">Pyöreä kansikuvawidgetti ohjaimilla</string>
     <string name="listen_together_reconnecting">Yhdistetään uudestaan…</string>
@@ -1225,7 +1198,6 @@
     <string name="listen_together_sync_volume_desc">Jäsenet seuraavat ylläpitäjän äänenvoimakkuutta</string>
     <string name="listen_together_not_configured">Listen Together ei ole määritetty. Aseta palvelimen URL-osoite kohdassa Asetukset → Integraatiot → Listen Together.</string>
     <string name="listen_together_room_created">Huone luotu: %1$s</string>
-    <string name="leave_room">Poistu huoneesta</string>
     <string name="approve">Hyväksy</string>
     <string name="reject">Hylkää</string>
     <string name="clear">Tyhjennä</string>
@@ -1241,9 +1213,9 @@
     <string name="ai_base_url">Pohja-URL</string>
     <string name="recognition_notification_no_match">Vastaavuuksia ei löytynyt</string>
     <string name="discord_button_1">Painike 1</string>
-    <string name="onboarding_settings_hint">Kurkkaa asetuksiin oikean yläkulman valikosta tehdäksesi Metrolististä omasi.</string>
+    <string name="onboarding_settings_hint">Muuta Metrolistin asetuksia oikean yläkulman valikosta.</string>
     <string name="continue_action">Jatka</string>
-    <string name="onboarding_sentry_private">Tunnukset, tokenit, evästeet ja omat URL-osoitteet eivät sisälly raportteihin.</string>
+    <string name="onboarding_sentry_private">Kirjautumistiedot, tokenit, evästeet ja allekirjoitetut URL-osoitteet eivät sisälly raportteihin.</string>
     <string name="onboarding_privacy_policy">Lue yksityisyyskäytäntömme</string>
     <string name="onboarding_notification_new_releases">Ilmoitukset uusista julkaisuista (tulossa pian)</string>
     <string name="finish">Lopeta</string>
@@ -1293,7 +1265,6 @@
     <string name="episodes_for_later">Jaksoja myöhemmälle</string>
     <string name="no_subscribed_channels">Ei tilattuja kanavia</string>
     <string name="spotify_import_error_import_failed">Spotify-soittolistojen tuonti epäonnistui.</string>
-    <string name="charts">Tilastot</string>
     <string name="action_import">Tuo</string>
     <string name="account_downloading_update">Ladataan v%1$s</string>
     <string name="account_sign_in">Kirjaudu sisään</string>
@@ -1301,11 +1272,9 @@
     <string name="filter_episodes">Jaksot</string>
     <string name="account_login_with_token">Kirjaudu sisään tokenilla</string>
     <string name="account_update_available">v%1$s on saatavilla</string>
-    <string name="recap_playlists">Kertaa soittolistat</string>
     <string name="search_placeholder">Hae musiikkia…</string>
     <string name="spotify_login_unavailable">Spotifyhin kirjautuminen ei ole saatavilla</string>
     <string name="app_language_system">Järjestelmän oletus</string>
-    <string name="album_charts">Kuunnelluimmat albumit</string>
     <string name="account_user_icon">Käyttäjä</string>
     <string name="account_logout_confirm">Oletko varma, että haluat kirjautua ulos?</string>
     <string name="account_webview_remove_failed">WebView-kirjautumisprofiilia ei voitu poistaa.</string>
@@ -1392,7 +1361,6 @@
     <string name="settings_disable_wayland_fix_description">Poista skaalauksen automaattinen tunnistaminen käytöstä Waylandissa. Vaatii uudelleenkäynnistyksen.</string>
     <string name="settings_crop_album_art">Rajaa kansikuvat</string>
     <string name="settings_crop_album_art_description">Rajaa kansikuvat niin, että ne mahtuvat soittimeen</string>
-    <string name="settings_default">Oletus</string>
     <string name="settings_solid">Kiinteä</string>
     <string name="settings_swap_player_controls">Vaihda soittimen painikkeiden ja kappaleen tietojen paikkaa</string>
     <string name="settings_swap_player_controls_description">Laita soittimen ohjaimet keskelle ja siirrä kappaleen tiedot vasemmalle</string>
@@ -1416,7 +1384,7 @@
     <string name="settings_color_hex">Hex-koodi</string>
     <string name="settings_home_sections">Kodin osiot</string>
     <string name="settings_home_sections_description">Valitse, mitkä osiot näkyvät kodissa</string>
-    <string name="settings_home_section_items">%1$d esinettä</string>
+    <string name="settings_home_section_items">%1$d kohdetta</string>
     <string name="settings_home_section_dynamic">Dynaaminen osio kotisivulla</string>
     <string name="menu_file">Tiedosto</string>
     <string name="menu_edit">Muokkaa</string>
@@ -1447,7 +1415,7 @@
     <string name="menu_decrease_volume">Laske äänenvoimakkuutta</string>
     <string name="menu_mute">Mykistä</string>
     <string name="menu_unmute">Poista mykistys</string>
-    <string name="menu_switch_account">Vaihdetaan tiliä…</string>
+    <string name="menu_switch_account">Vaihda tiliä…</string>
     <string name="menu_sign_out">Kirjaudu ulos</string>
     <string name="animated_cover_resolution_desc">Klipit, joilla on vain yksi resoluutio, käyttävät sitä.</string>
     <string name="youtube_canvas_quality">Youtube-taustojen laatu</string>
@@ -1466,7 +1434,7 @@
     <string name="canvas_content_order">Taustavideoiden lähteiden järjestys</string>
     <string name="canvas_content_order_desc">Valitse, mitä animoitujen taustakuvien lähdettä kokeillaan ensin.</string>
     <string name="canvas_source_youtube_music_video">Youtube-musiikkivideot</string>
-    <string name="menu_sign_in">Kirjaudutaan sisään…</string>
+    <string name="menu_sign_in">Kirjaudu sisään…</string>
     <string name="menu_show_lyrics">Näytä sanoitukset</string>
     <string name="menu_hide_lyrics">Piilota sanoitukset</string>
     <string name="menu_show_playing_next">Näytä seuraavaksi soiva</string>
@@ -1514,7 +1482,6 @@
     <string name="copy_debug_info">Kopioi virheenkorjaustiedot</string>
     <string name="copy_url_at_current_time">Kopioi nykyisen kohdan URL-osoite</string>
     <string name="offset_ms">%1$d ms</string>
-    <string name="positive_values_delay_lyrics">Positiivinen luku lisää sanoitusten viivettä</string>
     <string name="loading_provider_results">Ladataan tarjoajien tuloksia…</string>
     <string name="retry_cleanup">Siivoa uudelleen</string>
     <string name="windows_login_helper">Windows-kirjautumisapuri</string>
@@ -1525,9 +1492,7 @@
     <string name="confirm_delete_stored_audio">Valitut ladatut audiotiedostot poistetaan.</string>
     <string name="clear_collection_confirm">Tyhjennä %1$s?</string>
     <string name="confirm_clear_collection">Kaikki tämän kokoelman äänitiedostot poistetaan.</string>
-    <string name="apply">Ota käyttöön</string>
     <string name="logout">Kirjaudu ulos</string>
-    <string name="max_delay">Suurin viive: %1$ds</string>
     <string name="library">Kirjasto</string>
     <string name="lyrics">Sanoitukset</string>
     <string name="error">Virhe</string>
@@ -1538,9 +1503,6 @@
     </plurals>
     <string name="check_for_updates">Hae päivityksiä</string>
     <string name="check_for_updates_desc">Hakee uusia päivityksiä automaattisesti</string>
-    <string name="blocked_users">Estetyt käyttäjät</string>
-    <string name="server">Palvelin</string>
-    <string name="auto_approve_suggestions">Hyväksy toistoehdotukset automaattisesti</string>
     <string name="server_logs">Palvelimen lokit</string>
     <string name="server_logs_desc">Virheenkorjaustiedot ja yhteyden lokit</string>
     <string name="username_to_block">Estettävä käyttäjänimi</string>
@@ -1560,12 +1522,7 @@
     <string name="hidden_items_count">Piilotetut kohteet (%1$d)</string>
     <string name="hidden_library_items">Kirjaston piilotettu osio</string>
     <string name="delete_playlist_confirm">Haluatko poistaa soittolistan?</string>
-    <string name="leave">Poistu</string>
-    <string name="room_code">Huoneen koodi</string>
-    <string name="create_room">Luo huone</string>
     <string name="join_room">Liity huoneeseen</string>
-    <string name="suggest_track">Ehdota kappaletta</string>
-    <string name="reconnect">Yhdistä uudelleen</string>
     <string name="privacy_policy">Lue yksityisyyskäytäntömme</string>
     <string name="log_in">Kirjaudu sisään</string>
     <string name="restore_from_backup">Tuo varmuuskopio</string>
@@ -1573,10 +1530,6 @@
     <string name="onboarding_backup_picker_error">Varmuuskopiovalitsimen avaaminen epäonnistui: %1$s</string>
     <string name="onboarding_backup_restart_failed">Varmuuskopio tuotiin, mutta uudelleenkäynnistyminen epäonnistui: %1$s</string>
     <string name="onboarding_backup_restore_failed">Tuonti epäonnistui: %1$s</string>
-    <string name="all">Kaikki</string>
-    <string name="errors">Virheet</string>
-    <string name="toggle_sidebar">Vaihda sivupalkin tilaa</string>
-    <string name="done_editing">Muokkaaminen valmis</string>
     <string name="edit_sidebar">Muokkaa sivupalkkia</string>
     <string name="exit_fullscreen">Poistu koko näytöstä</string>
     <string name="fullscreen">Koko näyttö</string>
@@ -1587,14 +1540,12 @@
     <string name="downloading_count">Ladataan (%1$d)</string>
     <string name="queued">Jonossa</string>
     <string name="stop_downloading">Lopeta lataaminen</string>
-    <string name="canvas">Immersiivinen</string>
     <string name="drag_to_reorder_x">Siirrä %1$s raahaamalla sitä</string>
     <string name="refresh_home">Päivitä koti</string>
     <string name="search_ellipsis">Hae…</string>
     <string name="close_fullscreen_player">Sulje koko näytön soitin</string>
     <string name="exit_expanded_mode">Sulje laajennettu tila</string>
     <string name="close_queue">Sulje jono</string>
-    <string name="no_recommendations">Ei suosituksia</string>
     <string name="close_search">Sulje haku</string>
     <string name="search_for_music">Hae musiikkia…</string>
     <string name="close_video_fullscreen">Sulje koko näyttö</string>
@@ -1607,7 +1558,7 @@
     <string name="more_options_for">%1$s ● Lisäasetukset</string>
     <string name="keyboard_shortcuts_sheet">Pikanäppäimet</string>
     <string name="keyboard_shortcuts">Pikanäppäimet</string>
-    <string name="press_x_or_esc_to_dismiss">Hylätäksesi paina %1$s ` tai Esc</string>
+    <string name="press_x_or_esc_to_dismiss">Sulje painamalla %1$s ` tai Esc</string>
     <string name="search_shortcuts">Hae pikanäppäimiä…</string>
     <string name="no_shortcuts_matching">Haulla %1$s ei löytynyt pikanäppäimiä</string>
     <string name="or">tai</string>
@@ -1642,10 +1593,6 @@
     <string name="allow_song_to_be_liked_again">Salli tämän kappaleen uudelleen tykkääminen</string>
     <string name="automatic_mode">Automaattinen</string>
     <string name="display_gaps_between_sections">Näytä välejä sanoitusosioiden väleissä</string>
-    <string name="download_album">Lataa albumi</string>
-    <string name="download_all">Lataa kaikki</string>
-    <string name="download_episodes">Lataa jaksot</string>
-    <string name="download_playlist">Lataa soittolista</string>
     <string name="downloading_percent">Ladataan... %1$d%2$s</string>
     <string name="follow_agent_positioning_hints">Noudata eri roolien mukaista asettelua</string>
     <string name="hide_lyrics">Piilota sanoitukset</string>
@@ -1655,8 +1602,7 @@
     <string name="make_available_offline">Lataa offline-tilaa varten</string>
     <string name="media_details">Median tiedot</string>
     <string name="no_media_information_available">Median tietoja ei ole saatavilla</string>
-    <string name="no_provider_results_found">Sanoituspalveluista ei löytytynyt tuloksia</string>
-    <string name="offset">Poikkeama</string>
+    <string name="no_provider_results_found">Sanoituspalveluista ei löytynyt tuloksia</string>
     <string name="remove_from_saved_podcasts">Poista tallennetuista podcasteista</string>
     <string name="romanize_track">Latinalaista sanat</string>
     <string name="save_podcast">Tallenna podcast</string>
@@ -1682,9 +1628,6 @@
     <string name="detail_video_id">Videon tunnus</string>
     <string name="library_status">Kirjaston tila</string>
     <string name="technical_information">Tekniset tiedot</string>
-    <string name="add_to_bottom_of_queue">Lisää jonon loppuun</string>
-    <string name="add_to_top_of_queue">Lisää jonon alkuun</string>
-    <string name="change_playlist_name">Muuta soittolistan nimeä</string>
     <plurals name="n_song">
         <item quantity="one">%1$d kappale</item>
         <item quantity="other">%1$d kappaletta</item>
@@ -1701,7 +1644,6 @@
     <string name="listen_together_how_it_works_body">Listen Together mahdollistaa reaaliaikaisen kuuntelun yhdessä kavereidesi kanssa. Ylläpitäjä ohjaa toistoa kaverien seuratessa mukana.</string>
     <string name="listen_together_how_it_works_bullets">• Luo huone päästäksesi ylläpitäjäksi\n• Jaa huonekoodi kavereillesi\n• Vieraat voivat liittyä koodilla\n• Vain ylläpitäjä voi ohjata toistoa</string>
     <string name="remove_server">Poista palvelin</string>
-    <string name="selected">Valittu</string>
     <string name="discord_disconnected">Yhteys katkaistu</string>
     <string name="discord_logged_in">Kirjauduttu sisään</string>
     <string name="discord_account_section">Tili</string>
@@ -1712,7 +1654,7 @@
     <string name="lastfm_invalid_credentials">Virheellinen käyttäjänimi tai salasana. Tarkista Last.fm-tunnuksesi.</string>
     <string name="lastfm_login_session_invalid">Virheellinen vastaus istuntoon</string>
     <string name="lastfm_account_section">Tili</string>
-    <string name="listenbrainz_description">Yhdistä Listenbrainz ja säädä scrobblaamisen asetuksia.</string>
+    <string name="listenbrainz_description">Yhdistä ListenBrainz ja säädä scrobblaamisen asetuksia.</string>
     <string name="listenbrainz_connected_as">Yhdistetty profiililla %1$s</string>
     <string name="listenbrainz_not_connected">Ei yhdistetty</string>
     <string name="updates">Päivitykset</string>
@@ -1724,21 +1666,6 @@
     <string name="listenbrainz_connect_failed">Yhdistäminen epäonnistui</string>
     <string name="monthly_audience_short">kuukausittainen yleisö</string>
     <string name="artist_actions">Artistin toiminnot</string>
-    <string name="library_filter_playlists">Soittolistat</string>
-    <string name="library_filter_albums">Albumit</string>
-    <string name="library_filter_podcasts">Podcastit</string>
-    <string name="library_sort_recently_added">Lisäyspäivä</string>
-    <string name="library_sort_name">Nimi</string>
-    <string name="auto_playlist_liked_title">Tykätty</string>
-    <string name="auto_playlist_liked_subtitle">Lempikappaleet</string>
-    <string name="auto_playlist_downloaded_title">Ladattu</string>
-    <string name="auto_playlist_downloaded_subtitle">Offline-kappaleet</string>
-    <string name="auto_playlist_top_title">Oma top 100</string>
-    <string name="auto_playlist_top_subtitle">Omat suosikkikappaleesi</string>
-    <string name="auto_playlist_cached_title">Välimuistissa</string>
-    <string name="auto_playlist_cached_subtitle">Välimuistissa olevat kappaleet</string>
-    <string name="auto_playlist_uploaded_title">Lähetetty</string>
-    <string name="auto_playlist_uploaded_subtitle">Luomasi kappaleet</string>
     <string name="create_playlist_dialog_title">Luo soittolista</string>
     <string name="rename_playlist_dialog_title">Nimeä soittolista uudelleen</string>
     <string name="playlist_create_action">Luo</string>
@@ -1754,7 +1681,7 @@
     <string name="downloaded_songs_title">Ladatut kappaleet</string>
     <string name="downloaded_songs_subtitle">Saatavilla offline-tilassa</string>
     <string name="downloaded_songs_empty">Ei ladattuja kappaleita</string>
-    <string name="downloaded_songs_empty_hint">Kappaleet voi nyt ladata!\nKlikkaa Lataa-nappia missä tahansa kappaleessa tallentaaksesi sen offline-tilaa varten.</string>
+    <string name="downloaded_songs_empty_hint">Lataa kappale offline-kuuntelua varten sen Lataa-painikkeella.</string>
     <string name="cached_songs_title">Välimuistissa olevat kappaleet</string>
     <string name="cached_songs_subtitle">%1$s MB tallennettu välimuistiin</string>
     <string name="cached_songs_empty">Ei kappaleita välimuistissa</string>
@@ -1869,15 +1796,14 @@
     <string name="import_notifier_title">Tuodaan soittolistaa</string>
     <string name="import_status_fetching_metadata">Luetaan soittolistan metatietoja…</string>
     <string name="import_status_fetching_tracks">Ladataan kappaleita %1$d / %2$s…</string>
-    <string name="import_status_matching_tracks">Etsitään kappaletta %1$d/%2$d: %3$s…</string>
     <string name="import_status_matching_tracks_short">Etsitään kappaletta %1$d / %2$d…</string>
     <string name="import_status_saving_tracks">Lisätään kirjastoon: %1$d / %2$d…</string>
-    <string name="import_status_completed">Tuonti valmistui onnistuneesti</string>
+    <string name="import_status_completed">Tuonti valmistui</string>
     <string name="import_status_failed">Tuonti epäonnistui</string>
     <string name="import_notification_channel_name">Soittolistojen tuonti</string>
     <string name="import_notification_channel_desc">Näyttää soittolistan tuonnin edistymisen ja tulokset</string>
-    <string name="import_notification_in_progress">Tuodaan “%1$s”</string>
-    <string name="import_notification_success">Onnistuneesti tuotu %1$d kappaletta soittolistaan \"%2$s\"</string>
+    <string name="import_notification_in_progress">Tuodaan \u0022%1$s\u0022</string>
+    <string name="import_notification_success">Tuotu %1$d kappaletta soittolistaan \u0022%2$s\u0022</string>
     <string name="import_notification_partial">Tuotiin %1$d kappaletta kohteeseen \"%2$s\" (%3$d kappaletta ei löytynyt)</string>
     <string name="import_notification_failed">Tuonti epäonnistui: \"%1$s\": %2$s</string>
     <string name="import_error_unsupported_link">Tätä linkkiä ei tunnistettu tai sitä ei tueta.</string>
@@ -1897,7 +1823,7 @@
     <string name="import_error_empty_input">Syöte ei voi olla tyhjä</string>
     <string name="import_error_youtube_dedicated_flow">Youtube-soittolistat on tuotava erillisen Youtube-tuonnin kautta</string>
     <string name="import_error_invalid_youtube_url">Virheellinen YouTube-soittolistan URL-osoite</string>
-    <string name="import_error_no_tracks_recognized">Annetusta linkistä ei löytynyt kappaleita</string>
+    <string name="import_error_no_tracks_recognized">Annetusta tekstistä tai linkistä ei löytynyt kappaleita</string>
     <string name="import_default_imported_playlist_title">Soittolista tuotu</string>
     <string name="import_source_text_file">Teksti / Tiedosto</string>
     <string name="import_error_no_tracks_to_import">Ei tuotavia kappaleita</string>
@@ -1942,7 +1868,7 @@
     <string name="seek_duration_description_skip_controls">Näppäimillä hypättävä aika</string>
     <string name="seek_feedback_seconds">%1$d s</string>
     <string name="seek_feedback_description">%1$s, %2$s</string>
-    <string name="openrouter_auth_instruction">Liitä Openrouterin selaimessa näyttämä valtuutuskoodi.</string>
+    <string name="openrouter_auth_instruction">Liitä OpenRouterin selaimessa näyttämä valtuutuskoodi.</string>
     <string name="openrouter_auth_code">Valtuutuskoodi</string>
     <string name="tempo_and_pitch">Tempo ja sävelkorkeus</string>
     <string name="playback_pitch">Sävelkorkeus (puolisävelaskeleet)</string>
@@ -1969,7 +1895,6 @@
     <string name="statistics_chart_more">Enemmän</string>
     <string name="statistics_chart_hour">Tunti</string>
     <string name="collection_sort_most_played">Eniten toistetut</string>
-    <string name="library_grid_columns">Kirjastoruudukon sarakkeet</string>
     <string name="artist_play_all">Toista kaikki</string>
     <plurals name="downloads_failed_banner">
         <item quantity="one">%1$d lataus epäonnistui</item>
@@ -1982,7 +1907,7 @@
     <string name="eq_disabled">Ei käytössä</string>
     <string name="no_profiles">Ei taajuuskorjainprofiileja</string>
     <string name="import_profile">Tuo profiili</string>
-    <string name="system_equalizer">Järjestelmän taajuskorjain</string>
+    <string name="system_equalizer">Järjestelmän taajuuskorjain</string>
     <string name="eq_wizard">AutoEQ-haku</string>
     <string name="import_from_file">Tuo tiedostosta</string>
     <string name="wizard_no_models">Mallia ei löytynyt</string>
@@ -2032,7 +1957,7 @@
     <string name="density_very_compact">Hyvin kompakti (65%)</string>
     <string name="density_ultra_compact">Erittäin kompakti (55%)</string>
     <string name="loudness_level">Äänen taso</string>
-    <string name="loudness_level_aggressive">Agressiivinen (-7 dB)</string>
+    <string name="loudness_level_aggressive">Aggressiivinen (-7 dB)</string>
     <string name="loudness_level_loud">Äänekäs (-11 dB)</string>
     <string name="loudness_level_balanced">Tasapainoinen (-14 dB)</string>
     <string name="loudness_level_quiet">Hiljainen (-19 dB)</string>
@@ -2041,8 +1966,7 @@
     <string name="lyrics_share_text_size">Tekstin koko: %1$d%</string>
     <string name="lyrics_share_content_scale">Sisällön skaalaus: %1$d%</string>
     <string name="lyrics_share_auto_fit">Palaa automaattiseen</string>
-    <string name="lyrics_share_scroll_options">Skrollaa esikatselun alle mukauttaaksesi kuvaa.</string>
-    <string name="canvas_cache">Canvas-välimuisti</string>
+    <string name="lyrics_share_scroll_options">Vieritä esikatselun alle mukauttaaksesi kuvaa.</string>
     <string name="subscribed_to_artist">Tilattu: %1$s</string>
     <string name="mini_player_subscribe_artist">Tilaa artisti</string>
     <string name="mini_player_unsubscribe_artist">Peru artistin tilaus</string>
@@ -2083,8 +2007,6 @@
     <string name="edit_playlist_cover_note_wait">Odota kuvan valinnan jälkeen hetki ennen kuin se ilmestyy soittolistaasi</string>
     <string name="choose_from_library">Valitse kirjastosta</string>
     <string name="remove_custom_image">Poista lisätty kuva</string>
-    <string name="playlist_cover_updated">Soittolistan kansikuva päivitetty</string>
-    <string name="playlist_cover_removed">Lisätty kuva poistettiin</string>
     <string name="playlist_cover_update_failed">Soittolistan kuvan muokkaaminen epäonnistui</string>
     <string name="now_playing">Nyt kuunnellaan</string>
     <string name="bottom_sheet_pane_title">Alapaneeli</string>
@@ -2092,20 +2014,18 @@
     <string name="ui_enhancements_description">Pyöreämmät kuvat, ilmeikkäät muodot artisteille ja toiston ilmaisimet nappien sijaan</string>
     <string name="lyrics_provider_lrcred_description">Riveihin ja sanoihin synkronoitujen sanoitusten tietokanta, tukee sekä aikaleimallisia että automaattisesti synkronoituja sanoituksia.</string>
     <string name="foreign_import_title">Tuo toisesta sovelluksesta</string>
-    <string name="foreign_import_desc">Tuo tykkäyksesi, soittolistasi ja kuunteluhistoriasi Innertune-, Outertune-, Vimusic-, Rimusic-, Kreate-, tai Simpmusic-varmuuskopiosta. Nykyinen kirjastosi säilytetään.</string>
+    <string name="foreign_import_desc">Tuo tykkäyksesi, soittolistasi ja kuunteluhistoriasi InnerTune-, OuterTune-, ViMusic-, RiMusic-, Kreate- tai SimpMusic-varmuuskopiosta. Nykyinen kirjastosi säilytetään.</string>
     <string name="foreign_import_success">Tuotiin %1$d kappaletta, %2$d tykkäystä, %3$d soittolistaa ja %4$d toistokertaa</string>
     <string name="foreign_import_unsupported">Tiedosto ei ole tuetun sovelluksen varmuuskopio</string>
     <string name="foreign_import_failed">Tuonti epäonnistui: %1$s</string>
     <string name="listen_together_description">Kuuntele musiikkia reaaliajassa kavereidesi kanssa. Luo huone tai liity olemassa olevaan koodia käyttäen</string>
     <string name="listen_together_host_card_title">Luo huone</string>
     <string name="listen_together_host_card_desc">Aloita istunto ja jaa koodi. Kaverisi kuuntelevat samaa kuin sinäkin, livenä.</string>
-    <string name="listen_together_join_with_code">Liity koodilla</string>
     <string name="listen_together_join_tab">Liity</string>
     <string name="listen_together_enter_code_title">Syötä huonekoodi</string>
     <string name="listen_together_enter_code_hint">Kysy 8-merkkistä koodia kaveriltasi.</string>
     <string name="listen_together_room">Huone</string>
     <string name="listen_together_now_playing">Nyt kaikille soitetaan</string>
-    <string name="together">Together</string>
     <string name="updates_installing_title">Asennetaan päivitystä</string>
     <string name="updates_installing_description">Ladataan ja asennetaan päivitys</string>
     <string name="ai_provider_group_gateways">Reittitimet</string>
@@ -2113,7 +2033,7 @@
     <string name="ai_provider_group_custom">Mukautetut päätepisteet</string>
     <string name="ai_provider_group_services">Käännöspalvelut</string>
     <string name="ai_models">Mallit</string>
-    <string name="ai_openrouter_oauth_active">Kirjauduttiin sisään Openrouteriin. Alla olevaa API-avainta ei käytetä sisäänkirjautuneena.</string>
+    <string name="ai_openrouter_oauth_active">Kirjauduttiin sisään OpenRouteriin. Alla olevaa API-avainta ei käytetä sisäänkirjautuneena.</string>
     <string name="ai_connection">Yhteys</string>
     <string name="ai_model_same_as_translation">Sama kuin käännösmalli</string>
     <string name="ai_model_search">Hae malleja</string>
@@ -2158,4 +2078,6 @@
     <string name="varispeed">Ota vaihteleva nopeus käyttöön</string>
     <string name="varispeed_description">Liitä äänenkorkeus toistonopeuteen, lopputuloksena on kasettityyliset nopeutus- ja hidastustehosteet</string>
     <string name="audio_track_playback_params">Käytä laitteen audioprosessointia</string>
+    <string name="import_error_playlist_tracks_unavailable">Soittolistan kappaleita ei voitu ladata palvelusta %1$s. Vie soittolista ja liitä kappaleluettelo.</string>
+    <string name="import_error_album_tracks_unavailable">Albumin kappaleita ei voitu ladata palvelusta %1$s. Vie albumi ja liitä kappaleluettelo.</string>
 </resources>

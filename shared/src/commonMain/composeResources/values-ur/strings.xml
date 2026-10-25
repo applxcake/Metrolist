@@ -2,9 +2,6 @@
 <!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="bitrate_value">%1$d کلو بٹ/سیکنڈ</string>
     <string name="sample_rate_value">%1$d ہرٹز</string>
-    <string name="device_connect_confirm_pairing">جوڑا بنانے کی تصدیق کریں</string>
-    <string name="device_connect_pairing_code">کوڈ: %1$s</string>
-    <string name="device_connect_confirm">کوڈ مماثل ہیں</string>
     <string name="import_error_unsupported_playlist_entries">اس پلے لسٹ میں مقامی فائلیں یا براہ راست روابط ہیں جن تک Android رسائی حاصل نہیں کر سکتا۔ YouTube روابط والی پلے لسٹ درآمد کریں، یا ڈیسک ٹاپ پر مقامی فائلیں منتخب کریں۔</string>
     <string name="import_error_local_files_require_local_playlist">مقامی آڈیو فائلیں صرف مقامی پلے لسٹ میں درآمد کی جا سکتی ہیں۔</string>
     <string name="import_error_file_read_failed">پلے لسٹ فائل پڑھی نہیں جا سکی۔ اسے دوبارہ منتخب کریں اور فائل تک رسائی کی اجازت دیں۔</string>
@@ -73,7 +70,6 @@
     <string name="statistics_chart_hour">گھنٹہ</string>
     <string name="hide_from_library_local">اس آلے پر چھپائیں</string>
     <string name="collection_sort_most_played">سب سے زیادہ چلائے گئے</string>
-    <string name="library_grid_columns">لائبریری گرڈ کے کالم</string>
     <string name="artist_play_all">سب چلائیں</string>
     <string name="play_next">اگلا چلائیں</string>
     <string name="add_to_queue">قطار میں شامل کریں</string>
@@ -111,4 +107,6 @@
     <string name="upload_empty_file">منتخب فائل خالی ہے یا اس کا حجم دستیاب نہیں ہے۔</string>
     <string name="upload_too_large">YouTube Music پر اپ لوڈ کی جانے والی فائلوں کا حجم 300 MB سے کم ہونا چاہیے۔</string>
     <string name="upload_http_error">اپ لوڈ ناکام ہو گیا (%1$d)۔</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s سے پلے لسٹ کے گانے لوڈ نہیں ہو سکے۔ پلے لسٹ ایکسپورٹ کریں اور گانوں کی فہرست پیسٹ کریں۔</string>
+    <string name="import_error_album_tracks_unavailable">%1$s سے البم کے گانے لوڈ نہیں ہو سکے۔ البم ایکسپورٹ کریں اور گانوں کی فہرست پیسٹ کریں۔</string>
 </resources>

@@ -25,7 +25,7 @@
     <string name="filter_downloaded">ডাউনলোড করা</string>
     <string name="filter_all">সব</string>
     <string name="filter_videos">ভিডিও</string>
-    <string name="filter_community_playlists">প্লেলিস্ট ক্রম</string>
+    <string name="filter_community_playlists">কমিউনিটি প্লেলিস্ট</string>
     <string name="filter_featured_playlists">বিশিষ্ট প্লেলিস্ট</string>
     <string name="other_versions">অন্যান্য সংস্করণসমূহ</string>
     <string name="liked_songs">আপনার পছন্দের গান</string>
@@ -49,7 +49,7 @@
     <string name="share">শেয়ার</string>
     <string name="delete">মুছুন</string>
     <string name="search_online">অনলাইন এ খুঁজুন</string>
-    <string name="sort_by_create_date">সময় সম্পাদনা করা হয়েছে</string>
+    <string name="sort_by_create_date">যোগ করার তারিখ</string>
     <string name="sort_by_name">নাম</string>
     <string name="sort_by_year">বছর</string>
     <string name="loudness">শব্দের মাত্রা</string>
@@ -93,7 +93,6 @@
     <string name="action_like">পছন্দ</string>
     <string name="settings">সেটিংস</string>
     <string name="pure_black">কালো</string>
-    <string name="login">সাইন ইন</string>
     <string name="audio_quality">অডিওর মান</string>
     <string name="audio_quality_auto">স্বয়ংক্রিয়</string>
     <string name="audio_quality_high">উচ্চ</string>
@@ -120,7 +119,6 @@
     <string name="backup_create_failed">ব্যাকআপ করতে অক্ষম</string>
     <string name="restore_failed">ব্যাকআপ থেকে পুনরুদ্ধার করতে অক্ষম</string>
     <string name="about">সম্পর্কিত</string>
-    <string name="app_version">অ্যাপ সংস্করণ</string>
     <string name="settings_content_title">কনটেন্ট</string>
     <string name="appearance_title">দৃষ্টিগোচরতা</string>
     <string name="app_font_system">সিস্টেমের ডিফল্ট</string>
@@ -138,7 +136,6 @@
     <string name="lyrics_timing_line_synced">লাইন অনুযায়ী সমলয় গানের কথা</string>
     <string name="lyrics_timing_word_synced">শব্দ অনুযায়ী সমলয় গানের কথা</string>
     <string name="artist">শিল্পী</string>
-    <string name="settings_storage_used">%1$s ব্যবহৃত</string>
     <string name="liked">লাইক করা</string>
     <string name="widget_music_player">প্লেয়ার</string>
     <string name="downloading">ডাউনলোড হচ্ছে</string>
@@ -146,9 +143,6 @@
     <string name="imported_playlist">আমদানি করা প্লেলিস্ট</string>
     <string name="bitrate_value">%1$d কিলোবিট/সেকেন্ড</string>
     <string name="sample_rate_value">%1$d হার্টজ</string>
-    <string name="device_connect_confirm_pairing">পেয়ারিং নিশ্চিত করুন</string>
-    <string name="device_connect_pairing_code">কোড: %1$s</string>
-    <string name="device_connect_confirm">কোড মিলেছে</string>
     <string name="import_error_unsupported_playlist_entries">এই প্লেলিস্টে এমন স্থানীয় ফাইল বা সরাসরি লিংক আছে যা Android ব্যবহার করতে পারে না। YouTube লিংকসহ একটি প্লেলিস্ট আমদানি করুন, অথবা ডেস্কটপে স্থানীয় ফাইলগুলো বেছে নিন।</string>
     <string name="import_error_local_files_require_local_playlist">স্থানীয় অডিও ফাইল শুধু স্থানীয় প্লেলিস্টে আমদানি করা যায়।</string>
     <string name="import_error_file_read_failed">প্লেলিস্ট ফাইলটি পড়া যায়নি। আবার ফাইলটি বেছে নিয়ে প্রবেশাধিকার দিন।</string>
@@ -183,7 +177,7 @@
     <string name="youtube_canvas_mode_full_video">সম্পূর্ণ মিউজিক ভিডিও</string>
     <string name="enable_animated_covers">অ্যানিমেটেড কভার সক্ষম করুন</string>
     <string name="canvas_content_order">ক্যানভাস কন্টেন্ট অর্ডার</string>
-    <string name="canvas_content_order_desc">কোন অ্যানিমেটেড আর্টওয়ার্ক উত্সটি প্রথমে চেষ্টা করা হয়েছে তা চয়ন করুন৷</string>
+    <string name="canvas_content_order_desc">কোন অ্যানিমেটেড আর্টওয়ার্ক উৎসটি আগে ব্যবহার করা হবে তা বেছে নিন</string>
     <string name="canvas_source_youtube_music_video">ইউটিউব মিউজিক ভিডিও</string>
     <string name="openrouter_auth_instruction">আপনার ব্রাউজারে OpenRouter দেখানো অনুমোদন কোডটি পেস্ট করুন।</string>
     <string name="openrouter_auth_code">অনুমোদন কোড</string>
@@ -215,7 +209,6 @@
     <string name="statistics_chart_hour">ঘণ্টা</string>
     <string name="hide_from_library_local">স্থানীয়ভাবে লুকান</string>
     <string name="collection_sort_most_played">সবচেয়ে বেশি চালানো</string>
-    <string name="library_grid_columns">লাইব্রেরি গ্রিডের কলাম</string>
     <string name="artist_play_all">সব চালান</string>
     <string name="remove_from_playlist">প্লেলিস্ট থেকে সরান</string>
     <string name="subscribed_to_artist">%1$s-এর সদস্যতা নেওয়া হয়েছে</string>
@@ -249,4 +242,6 @@
     <string name="upload_empty_file">নির্বাচিত ফাইলটি খালি অথবা এর আকার জানা যাচ্ছে না।</string>
     <string name="upload_too_large">YouTube Music-এ আপলোড করা ফাইলের আকার 300 MB-এর কম হতে হবে।</string>
     <string name="upload_http_error">আপলোড ব্যর্থ হয়েছে (%1$d)।</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s থেকে প্লেলিস্টের গানগুলো লোড করা যায়নি। প্লেলিস্টটি এক্সপোর্ট করে গানের তালিকা পেস্ট করুন।</string>
+    <string name="import_error_album_tracks_unavailable">%1$s থেকে অ্যালবামের গানগুলো লোড করা যায়নি। অ্যালবামটি এক্সপোর্ট করে গানের তালিকা পেস্ট করুন।</string>
 </resources>

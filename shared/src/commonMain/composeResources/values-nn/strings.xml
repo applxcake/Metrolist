@@ -107,7 +107,6 @@
     <string name="squiggly">Snirklete</string>
     <string name="action_logout">Logga ut</string>
     <string name="action_login">Logga inn</string>
-    <string name="login">Logga inn</string>
     <string name="audio_quality">Ljodkvalitet</string>
     <string name="audio_quality_auto">Sjølvverkande</string>
     <string name="audio_quality_high">Høg</string>
@@ -119,7 +118,7 @@
     <string name="skip_silence">Hoppa over togn</string>
     <string name="audio_normalization">Ljodnormalisering</string>
     <string name="auto_skip_next_on_error">Hoppa til neste song automatisk når eit lyte oppstår</string>
-    <string name="auto_skip_next_on_error_desc">Syrgjer for at avspelinga ikkje vert broten av</string>
+    <string name="auto_skip_next_on_error_desc">Spel neste song dersom det oppstår eit lyte</string>
     <string name="stop_music_on_task_clear">Stoppa musikk når appen vert stengd</string>
     <string name="storage">Lagring</string>
     <string name="image_cache">Biletesnarlager</string>
@@ -136,15 +135,14 @@
     <string name="pause_search_history">Pausa søkjesoga</string>
     <string name="clear_search_history">Tak bort søkjesoga</string>
     <string name="hide_explicit">Gøym innhald som ikkje høver til born</string>
-    <string name="action_backup">Trykkleikskopier</string>
+    <string name="action_backup">Tryggleikskopier</string>
     <string name="action_restore">Atteropprett</string>
-    <string name="backup_create_success">Trykkleikskopiering oppretta med lukke</string>
+    <string name="backup_create_success">Tryggleikskopi oppretta</string>
     <string name="backup_create_failed">Klarte ikkje å oppretta tryggleikskopiering</string>
     <string name="restore_failed">Klarte ikkje å atteroppretta frå tryggleikskopiering</string>
     <string name="dismiss">Avvis</string>
     <string name="preview">Førehandsvisning</string>
     <string name="about">Om</string>
-    <string name="app_version">Apputgåve</string>
     <string name="settings_content_title">Innhald</string>
     <string name="appearance_title">Utsjånad</string>
     <string name="appearance_theme">Drakt</string>
@@ -160,13 +158,11 @@
     <string name="backup_restore_title">Tryggleikskopiering og atteroppretting</string>
     <string name="import_playlist">Importer speleliste</string>
     <string name="playlist_name">Spelelistenamn</string>
-    <string name="scrobble_login_failed">Innlogging mislukkast</string>
     <string name="equalizer">Tonekontroll</string>
     <string name="lyrics_timing_unsynced">Usynkronisert songtekst</string>
     <string name="lyrics_timing_line_synced">Linjesynkronisert songtekst</string>
     <string name="lyrics_timing_word_synced">Ordsynkronisert songtekst</string>
     <string name="artist">Artist</string>
-    <string name="settings_storage_used">%1$s nøytt</string>
     <string name="liked">Lika</string>
     <string name="widget_music_player">Musikkavspelar</string>
     <string name="ai_deepl_formality_default">Vanleg</string>
@@ -176,9 +172,6 @@
     <string name="imported_playlist">Speleliste importert</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Stadfest paring</string>
-    <string name="device_connect_pairing_code">Kode: %1$s</string>
-    <string name="device_connect_confirm">Kodane samsvarar</string>
     <string name="import_error_unsupported_playlist_entries">Denne spelelista inneheld lokale filer eller direkte lenkjer som Android ikkje har tilgang til. Importer ei speleliste med YouTube-lenkjer, eller vel dei lokale filene på ei datamaskin.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale lydfiler kan berre importerast til ei lokal speleliste.</string>
     <string name="import_error_file_read_failed">Klarte ikkje å lese spelelistefila. Vel henne på nytt og gje tilgang til fila.</string>
@@ -246,7 +239,6 @@
     <string name="statistics_chart_hour">Time</string>
     <string name="hide_from_library_local">Gøym lokalt</string>
     <string name="collection_sort_most_played">Mest spelte</string>
-    <string name="library_grid_columns">Kolonnar i bibliotekrutenettet</string>
     <string name="artist_play_all">Spel alle</string>
     <string name="subscribed_to_artist">Abonnerer på %1$s</string>
     <string name="subscribe">Abonner</string>
@@ -284,5 +276,7 @@
     <string name="upload_too_large">Filer som vert lasta opp til YouTube Music, må vere mindre enn 300 MB.</string>
     <string name="upload_http_error">Opplastinga mislukkast (%1$d).</string>
     <string name="like_all">Lik alle</string>
-    <string name="dislike_all">Mislik alle</string>
+    <string name="dislike_all">Fjern alle frå favorittar</string>
+    <string name="import_error_playlist_tracks_unavailable">Klarte ikkje å laste inn songane i spelelista frå %1$s. Eksporter spelelista og lim inn songlista.</string>
+    <string name="import_error_album_tracks_unavailable">Klarte ikkje å laste inn songane i albumet frå %1$s. Eksporter albumet og lim inn songlista.</string>
 </resources>

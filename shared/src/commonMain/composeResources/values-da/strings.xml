@@ -8,9 +8,6 @@
     <string name="playlists">Afspilningslister</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Bekræft parring</string>
-    <string name="device_connect_pairing_code">Kode: %1$s</string>
-    <string name="device_connect_confirm">Koderne matcher</string>
     <string name="import_error_unsupported_playlist_entries">Denne playliste indeholder lokale filer eller direkte links, som Android ikke kan få adgang til. Importér en playliste med YouTube-links, eller vælg de lokale filer på computeren.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale lydfiler kan kun importeres til en lokal playliste.</string>
     <string name="import_error_file_read_failed">Playlistens fil kunne ikke læses. Vælg den igen, og giv adgang til filen.</string>
@@ -30,24 +27,24 @@
     <string name="animated_cover_resolution_medium">Medium (720p)</string>
     <string name="animated_cover_resolution_high">Høj (1080p)</string>
     <string name="animated_cover_resolution_original">Original</string>
-    <string name="apple_music_artist_images_title">Apple Music kunstner billeder</string>
+    <string name="apple_music_artist_images_title">Kunstnerbilleder fra Apple Music</string>
     <string name="apple_music_artist_images_description">Brug højopløselige Apple Music-profilbilleder på kunstnersider.</string>
-    <string name="apple_music_artist_videos_title">Apple Music kunstner profil videoer</string>
+    <string name="apple_music_artist_videos_title">Kunstnerprofilvideoer fra Apple Music</string>
     <string name="apple_music_artist_videos_description">Afspil animerede Apple Music-profilvideoer på kunstnersider, når de er tilgængelige.</string>
-    <string name="apple_music_artist_video_quality_title">Kunstnerprofil videokvalitet</string>
+    <string name="apple_music_artist_video_quality_title">Videokvalitet for kunstnerprofiler</string>
     <string name="apple_music_artist_video_quality_description">Vælg den maksimale opløsning for animerede kunstnerprofilvideoer.</string>
-    <string name="youtube_canvas_quality">YouTube lærred kvalitet</string>
+    <string name="youtube_canvas_quality">YouTube-lærredskvalitet</string>
     <string name="youtube_canvas_quality_desc">Opløsning brugt til YouTube-musikvideoer vist som lærredsbaggrunde.</string>
-    <string name="youtube_canvas_mode">YouTube lærredsafspilning</string>
+    <string name="youtube_canvas_mode">YouTube-lærredsafspilning</string>
     <string name="youtube_video_canvas">YouTube-videolærred</string>
     <string name="play_music_videos">Afspil musikvideoer</string>
     <string name="video">Video</string>
     <string name="youtube_canvas_mode_short_clips">Korte klip</string>
     <string name="youtube_canvas_mode_full_video">Fuld musikvideo</string>
     <string name="enable_animated_covers">Aktiver animerede covers</string>
-    <string name="canvas_content_order">Bestilling af lærredsindhold</string>
-    <string name="canvas_content_order_desc">Vælg, hvilken animeret kunstkilde, der prøves først.</string>
-    <string name="canvas_source_youtube_music_video">YouTube musikvideo</string>
+    <string name="canvas_content_order">Rækkefølge af lærredsindhold</string>
+    <string name="canvas_content_order_desc">Vælg, hvilken kilde til animerede billeder der prøves først.</string>
+    <string name="canvas_source_youtube_music_video">YouTube-musikvideo</string>
     <string name="openrouter_auth_instruction">Indsæt godkendelseskoden, som OpenRouter viser i din browser.</string>
     <string name="openrouter_auth_code">Godkendelseskode</string>
     <string name="tempo_and_pitch">Tempo og tonehøjde</string>
@@ -78,7 +75,6 @@
     <string name="statistics_chart_hour">Time</string>
     <string name="hide_from_library_local">Skjul lokalt</string>
     <string name="collection_sort_most_played">Mest afspillede</string>
-    <string name="library_grid_columns">Kolonner i biblioteksgitteret</string>
     <string name="artist_play_all">Afspil alle</string>
     <string name="play_next">Afspil som næste</string>
     <string name="add_to_queue">Føj til kø</string>
@@ -116,4 +112,6 @@
     <string name="upload_empty_file">Den valgte fil er tom, eller dens størrelse er ikke tilgængelig.</string>
     <string name="upload_too_large">Filer, der uploades til YouTube Music, skal være mindre end 300 MB.</string>
     <string name="upload_http_error">Upload mislykkedes (%1$d).</string>
+    <string name="import_error_playlist_tracks_unavailable">Kunne ikke indlæse playlistens numre fra %1$s. Eksportér playlisten, og indsæt listen over numre.</string>
+    <string name="import_error_album_tracks_unavailable">Kunne ikke indlæse albummets numre fra %1$s. Eksportér albummet, og indsæt listen over numre.</string>
 </resources>

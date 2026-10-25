@@ -37,7 +37,7 @@
     <string name="start_radio">라디오 시작</string>
     <string name="play">재생</string>
     <string name="play_next">다음 노래 재생</string>
-    <string name="add_to_queue">목록에 추가</string>
+    <string name="add_to_queue">대기열에 추가</string>
     <string name="remove_from_library">보관함에서 삭제</string>
     <string name="action_download">다운로드</string>
     <string name="remove_download">다운로드 제거</string>
@@ -101,7 +101,6 @@
     <string name="squiggly">구불구불</string>
     <string name="action_logout">로그아웃</string>
     <string name="action_login">로그인</string>
-    <string name="login">로그인</string>
     <string name="audio_quality">오디오 품질</string>
     <string name="audio_quality_auto">자동</string>
     <string name="audio_quality_high">높음</string>
@@ -113,8 +112,8 @@
     <string name="skip_silence">무음 건너뛰기</string>
     <string name="audio_normalization">오디오 음량 평준화</string>
     <string name="auto_skip_next_on_error">오류 발생 시 다음 곡으로 자동 건너뛰기</string>
-    <string name="auto_skip_next_on_error_desc">끊김 없는 재생 경험 보장</string>
-    <string name="stop_music_on_task_clear">앱 종료시 음악 중지</string>
+    <string name="auto_skip_next_on_error_desc">오류가 발생해도 재생 계속</string>
+    <string name="stop_music_on_task_clear">최근 앱 목록에서 앱을 지울 때 음악 중지</string>
     <string name="storage">저장공간</string>
     <string name="image_cache">이미지 캐시</string>
     <string name="song_cache">노래 캐시</string>
@@ -132,13 +131,12 @@
     <string name="hide_explicit">선정적인 내용 숨기기</string>
     <string name="action_backup">백업</string>
     <string name="action_restore">복구</string>
-    <string name="backup_create_success">백업이 성공적으로 생성되었습니다</string>
+    <string name="backup_create_success">백업을 생성했습니다</string>
     <string name="backup_create_failed">백업을 생성할 수 없습니다</string>
     <string name="restore_failed">백업을 복구하지 못했습니다</string>
-    <string name="dismiss">다시 보지 않기</string>
+    <string name="dismiss">닫기</string>
     <string name="preview">미리보기</string>
     <string name="about">정보</string>
-    <string name="app_version">앱 버전</string>
     <string name="settings_content_title">콘텐츠</string>
     <string name="appearance_title">모양</string>
     <string name="appearance_theme">테마</string>
@@ -154,13 +152,11 @@
     <string name="backup_restore_title">백업 및 복구</string>
     <string name="import_playlist">재생목록 불러오기</string>
     <string name="playlist_name">재생목록 이름</string>
-    <string name="scrobble_login_failed">로그인 실패</string>
     <string name="equalizer">이퀄라이저</string>
     <string name="lyrics_timing_unsynced">동기화되지 않은 가사</string>
     <string name="lyrics_timing_line_synced">줄 단위로 동기화된 가사</string>
     <string name="lyrics_timing_word_synced">단어 단위로 동기화된 가사</string>
     <string name="artist">아티스트</string>
-    <string name="settings_storage_used">%1$s 사용됨</string>
     <string name="liked">좋아요 표시 됨</string>
     <string name="widget_music_player">음악 플레이어</string>
     <string name="ai_deepl_formality_default">기본값</string>
@@ -170,9 +166,6 @@
     <string name="imported_playlist">가져온 재생목록</string>
     <string name="bitrate_value">%1$d kbps</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">페어링 확인</string>
-    <string name="device_connect_pairing_code">코드: %1$s</string>
-    <string name="device_connect_confirm">코드가 일치합니다</string>
     <string name="import_error_unsupported_playlist_entries">이 재생목록에는 Android에서 접근할 수 없는 로컬 파일이나 직접 링크가 있습니다. YouTube 링크가 포함된 재생목록을 가져오거나 데스크톱에서 로컬 파일을 선택하세요.</string>
     <string name="import_error_local_files_require_local_playlist">로컬 오디오 파일은 로컬 재생목록으로만 가져올 수 있습니다.</string>
     <string name="import_error_file_read_failed">재생목록 파일을 읽을 수 없습니다. 파일을 다시 선택하고 접근 권한을 허용하세요.</string>
@@ -248,7 +241,6 @@
     <string name="statistics_chart_hour">시간</string>
     <string name="hide_from_library_local">이 기기에서 숨기기</string>
     <string name="collection_sort_most_played">가장 많이 재생한 순</string>
-    <string name="library_grid_columns">라이브러리 격자 열 수</string>
     <string name="artist_play_all">모두 재생</string>
     <string name="subscribed_to_artist">%1$s 구독 완료</string>
     <string name="subscribe">구독</string>
@@ -287,4 +279,6 @@
     <string name="upload_http_error">업로드하지 못했습니다(%1$d).</string>
     <string name="like_all">모두 좋아요</string>
     <string name="dislike_all">모두 싫어요</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s에서 재생목록의 곡을 불러오지 못했습니다. 재생목록을 내보내고 곡 목록을 붙여넣으세요.</string>
+    <string name="import_error_album_tracks_unavailable">%1$s에서 앨범의 곡을 불러오지 못했습니다. 앨범을 내보내고 곡 목록을 붙여넣으세요.</string>
 </resources>

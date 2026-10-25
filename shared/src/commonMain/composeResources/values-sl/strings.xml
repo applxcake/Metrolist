@@ -5,7 +5,7 @@
     <string name="songs">Skladbe</string>
     <string name="artists">Izvajalci</string>
     <string name="albums">Albumi</string>
-    <string name="playlists">Seznami predavanja</string>
+    <string name="playlists">Seznami predvajanja</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d izbran</item>
         <item quantity="two">%1$d izbrana</item>
@@ -17,7 +17,7 @@
     <string name="account">Račun</string>
     <string name="quick_picks">Hitri izbori</string>
     <string name="forgotten_favorites">Pozabljene priljubljene</string>
-    <string name="keep_listening">Nadaljuj z poslušanjem</string>
+    <string name="keep_listening">Nadaljuj s poslušanjem</string>
     <string name="similar_to">Podobno kot</string>
     <string name="new_releases">Nove izdaje</string>
     <string name="podcasts_for_you">Podkasti za vas</string>
@@ -57,7 +57,7 @@
     <string name="downloads_completed">Prenosi dokončani</string>
     <string name="downloads_finished">Prenosi končani</string>
     <string name="completed_downloads">Končani prenosi</string>
-    <string name="download_completion_summary">%1$d prenešeno, %2$d neuspešno</string>
+    <string name="download_completion_summary">%1$d preneseno, %2$d neuspešno</string>
     <plurals name="download_notification_progress">
         <item quantity="one">Preneseno %1$d od %2$d skladb, %3$d je imela napako</item>
         <item quantity="two">Preneseni %1$d od %2$d skladb, %3$d sta imeli napako</item>
@@ -71,7 +71,7 @@
     <string name="add_to_playlist">Dodaj na seznam predvajanja</string>
     <string name="view_artist">Prikaži izvajalca</string>
     <string name="view_song_info">Ogled informacij o skladbi</string>
-    <string name="view_album">Prikaži seznam predvajanja</string>
+    <string name="view_album">Prikaži album</string>
     <string name="refetch">Ponovno pridobi</string>
     <string name="share">Delite</string>
     <string name="delete">Izbriši</string>
@@ -160,8 +160,8 @@
     <string name="suggested_tracks">Priporočeno</string>
     <string name="playback_notification_channel_name">Predvajanje</string>
     <string name="settings">Nastavitve</string>
-    <string name="theme_mode">Tematski Način</string>
-    <string name="pure_black">Čista črna (Pure black)</string>
+    <string name="theme_mode">Način teme</string>
+    <string name="pure_black">Čista črna</string>
     <string name="lyrics_provided_by">Besedilo priskrbil/-a/-o %1$s</string>
     <string name="lyrics_written_by">Napisal/-a: %1$s</string>
     <string name="lyrics_auto_scroll_btn">Samodejno pomikanje</string>
@@ -169,7 +169,6 @@
     <string name="action_logout">Odjava</string>
     <string name="action_login">Prijava</string>
     <string name="action_not_now">Ne zdaj</string>
-    <string name="login">Prijava</string>
     <string name="youtube_session_expired_title">Morda ste bili odjavljeni</string>
     <string name="youtube_session_expired_message">Znova se prijavite, da obnovite funkcije računa YouTube. Preneseno in predpomnjeno vsebino lahko še naprej uporabljate brez povezave.</string>
     <string name="audio_quality">Zvočna kvaliteta</string>
@@ -178,14 +177,14 @@
     <string name="audio_quality_low">Nizka</string>
     <string name="queue">Čakalna vrsta</string>
     <string name="persistent_queue">Trajna vrsta</string>
-    <string name="persistent_queue_desc">Ob zagonu aplikacije obnovi zadnji čakalno vrsto</string>
+    <string name="persistent_queue_desc">Ob zagonu aplikacije obnovi zadnjo čakalno vrsto</string>
     <string name="auto_load_more">Samodejno naloži več skladb</string>
     <string name="auto_load_more_desc">Samodejno dodajanje podobnih skladb v čakalne vrste radia in miksa, ko se te bližajo koncu</string>
     <string name="skip_silence">Preskoči tišino</string>
     <string name="audio_normalization">Audio normalizacija</string>
     <string name="auto_skip_next_on_error">Samodejno preskoči skladbo, ko se pojavi napaka pri predvajanju</string>
-    <string name="auto_skip_next_on_error_desc">Zagotovite si neprekinjeno izkušnjo predvajanja</string>
-    <string name="stop_music_on_task_clear">Ustavi glasbo ob dokončanju naloge</string>
+    <string name="auto_skip_next_on_error_desc">Ob napaki pri predvajanju nadaljuj z naslednjo skladbo</string>
+    <string name="stop_music_on_task_clear">Ustavi glasbo ob odstranitvi aplikacije s seznama nedavnih aplikacij</string>
     <string name="storage">Shramba</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kakovost glasbenega videospota</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Privzeta ločljivost, uporabljena za glasbene videoposnetke</string>
@@ -204,7 +203,7 @@
     <string name="clear_all_downloads_dialog">Ali ste prepričani, da želite izbrisati vse prenesene zvočne datoteke?</string>
     <string name="max_image_cache_size">Največja velikost predpomnilnika slik</string>
     <string name="clear_image_cache">Počisti predpomnilnik slik</string>
-    <string name="max_song_cache_size">Največja velikost predpomnilnik skladb</string>
+    <string name="max_song_cache_size">Največja velikost predpomnilnika skladb</string>
     <string name="clear_song_cache">Počisti predpomnilnik skladb</string>
     <string name="song_cache_location">Lokacija predpomnilnika skladb</string>
     <string name="song_cache_location_internal">Notranji pomnilnik aplikacije</string>
@@ -217,7 +216,7 @@
     <string name="size_used">%1$s uporabljeno</string>
     <string name="storage_in_total">%1$s skupaj</string>
     <string name="downloads">Prenosi</string>
-    <string name="youtube_playlists">Youtube seznami predvajanja</string>
+    <string name="youtube_playlists">YouTube seznami predvajanja</string>
     <string name="podcasts">Podkasti</string>
     <string name="download_location">Lokacija prenosov</string>
     <string name="animated_cover_resolution">Kvaliteta animiranih naslovnic</string>
@@ -245,18 +244,17 @@
     <string name="hide_from_library">Skrij iz knjižnice</string>
     <string name="hide_from_library_local">Skrij lokalno</string>
     <string name="hide_explicit">Skrij neprimerne vsebine</string>
-    <string name="hide_explicit_desc">Skrij otroku neprimerne skladbe v brskalniku in predvajanju.</string>
+    <string name="hide_explicit_desc">Skrij skladbe z eksplicitno vsebino pri brskanju, iskanju in predvajanju.</string>
     <string name="explicit_only">Prikaži samo neprimerne skladbe</string>
-    <string name="explicit_only_desc">Skrij skladbe ki niso označene kot otroku neprimerne.</string>
-    <string name="action_backup">Varnostna kopija (Backup)</string>
-    <string name="action_restore">Restavriraj (Restore)</string>
+    <string name="explicit_only_desc">Skrij skladbe, ki niso označene kot neprimerne.</string>
+    <string name="action_backup">Varnostna kopija</string>
+    <string name="action_restore">Obnovi</string>
     <string name="backup_create_success">Varnostna kopija je bila uspešno ustvarjena</string>
     <string name="backup_create_failed">Varnostne kopije ni bilo mogoče ustvariti</string>
-    <string name="restore_failed">Restavriranje varnostne kopije ni bilo spešno</string>
+    <string name="restore_failed">Varnostne kopije ni bilo mogoče obnoviti</string>
     <string name="dismiss">Zavrni</string>
     <string name="preview">Predogled</string>
     <string name="about">O aplikaciji</string>
-    <string name="app_version">Različica aplikacije</string>
     <string name="credits_android_lead">Glavni razvijalec za Android</string>
     <string name="credits_desktop_lead">Glavni razvijalec za računalnik</string>
     <string name="credits_creator">Ustvarjalec Metrolista</string>
@@ -272,14 +270,13 @@
     <string name="sponsor_developer">Sponzoriraj razvijalca</string>
     <string name="credits_license_name">Licenca</string>
     <string name="credits_license_desc">Metrolist je licenciran pod licenco GPL-3.0.</string>
-    <string name="yeah">Veš da!</string>
-    <string name="devmode_already_active" translatable="true">Način za razvijalce (devmode) je že aktiviran</string>
+    <string name="devmode_already_active" translatable="true">Način za razvijalce je že aktiven</string>
     <string name="discord_enable_rich_presence">Omogoči Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslušajte Metrolist</string>
     <string name="discord_login_description">Povežite svoj Discord račun</string>
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Stanje</string>
-    <string name="discord_button1_text_default">Poslušajte na Youtube Music</string>
+    <string name="discord_button1_text_default">Poslušajte na YouTube Music</string>
     <string name="discord_button2_text_default">Obiščite Metrolist</string>
     <string name="discord_status_authorizing">Povezovanje…</string>
     <string name="discord_status_not_initialized">Ni inicializirano</string>
@@ -287,10 +284,10 @@
     <string name="discord_error_denied">Discord je zavrnil povezovanje.</string>
     <string name="discord_error_connection_failed">Povezovanje z Discordom je bilo neuspešno. Metrolist bo samodejno poskusil znova.</string>
     <string name="discord_error_no_browser">Na voljo ni nobene aplikacije za odprtje povezave z Discordom.</string>
-    <string name="discord_error_token_exchange_failed">Izmenjava žetona (token) ni uspela. Prosimo, poskusite znova.</string>
-    <string name="discord_error_token_refresh_failed">Osvežitev žetona (token) ni uspela. Prosimo, prijavite se znova.</string>
-    <string name="discord_error_invalid_scope">Neveljaven obseg. Prosimo, prijavite se znova.</string>
-    <string name="discord_error_timeout">Povezava je potekla. Prosimo, poskusite znova.</string>
+    <string name="discord_error_token_exchange_failed">Izmenjava žetona ni uspela. Poskusite znova.</string>
+    <string name="discord_error_token_refresh_failed">Osvežitev žetona ni uspela. Prijavite se znova.</string>
+    <string name="discord_error_invalid_scope">Neveljaven obseg. Prijavite se znova.</string>
+    <string name="discord_error_timeout">Čas za avtorizacijo je potekel. Poskusite znova.</string>
     <string name="discord_error_missing_code">V odgovoru storitve Discord manjka koda za povezavo.</string>
     <string name="import_playlist">Uvozi seznam predvajanja</string>
     <string name="playlist_name">Ime seznama predvajanja</string>
@@ -304,9 +301,6 @@
     <string name="radio">Radio</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Potrdite seznanjanje</string>
-    <string name="device_connect_pairing_code">Koda: %1$s</string>
-    <string name="device_connect_confirm">Kodi se ujemata</string>
     <string name="import_error_unsupported_playlist_entries">Ta seznam predvajanja vsebuje lokalne datoteke ali neposredne povezave, do katerih Android ne more dostopati. Uvozite seznam s povezavami YouTube ali izberite lokalne datoteke v računalniku.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne zvočne datoteke je mogoče uvoziti samo v lokalni seznam predvajanja.</string>
     <string name="import_error_file_read_failed">Datoteke seznama predvajanja ni bilo mogoče prebrati. Izberite jo znova in dovolite dostop do datoteke.</string>
@@ -325,7 +319,7 @@
     <string name="apple_music_artist_videos_title">Videoposnetki profila izvajalcev Apple Music</string>
     <string name="apple_music_artist_videos_description">Predvajajte animirane videoposnetke profila Apple Music na straneh izvajalcev, ko so na voljo.</string>
     <string name="apple_music_artist_video_quality_title">Kakovost videa profila izvajalca</string>
-    <string name="apple_music_artist_video_quality_description">Izberite največjo ločljivost za videoposnetke profila animiranega izvajalca.</string>
+    <string name="apple_music_artist_video_quality_description">Izberite največjo ločljivost za animirane videoposnetke profila izvajalca.</string>
     <string name="youtube_canvas_quality">YouTube kakovost platna</string>
     <string name="youtube_canvas_quality_desc">Ločljivost, ki se uporablja za glasbene videoposnetke YouTube, prikazane kot ozadja platna.</string>
     <string name="youtube_canvas_mode">Predvajanje platna YouTube</string>
@@ -335,7 +329,7 @@
     <string name="youtube_canvas_mode_short_clips">Kratki posnetki</string>
     <string name="youtube_canvas_mode_full_video">Celoten glasbeni video</string>
     <string name="canvas_content_order">Vrstni red vsebine platna</string>
-    <string name="canvas_content_order_desc">Izberite, kateri vir animiranega umetniškega dela bo prvi preizkušen.</string>
+    <string name="canvas_content_order_desc">Izberite, kateri vir animiranih slik bo najprej preverjen.</string>
     <string name="canvas_source_youtube_music_video">YouTube glasbeni video</string>
     <string name="openrouter_auth_instruction">Prilepite avtorizacijsko kodo, ki jo OpenRouter prikaže v brskalniku.</string>
     <string name="openrouter_auth_code">Avtorizacijska koda</string>
@@ -366,7 +360,6 @@
     <string name="statistics_chart_more">Več</string>
     <string name="statistics_chart_hour">Ura</string>
     <string name="collection_sort_most_played">Največkrat predvajano</string>
-    <string name="library_grid_columns">Stolpci mreže knjižnice</string>
     <string name="artist_play_all">Predvajaj vse</string>
     <string name="subscribed_to_artist">Naročili ste se na %1$s</string>
     <string name="subscribe">Naroči se</string>
@@ -401,5 +394,7 @@
     <string name="upload_too_large">Datoteke za nalaganje v YouTube Music morajo biti manjše od 300 MB.</string>
     <string name="upload_http_error">Nalaganje ni uspelo (%1$d).</string>
     <string name="like_all">Všečkaj vse</string>
-    <string name="dislike_all">Označiti vse kot nepriljubljeno</string>
+    <string name="dislike_all">Odstrani vse všečke</string>
+    <string name="import_error_playlist_tracks_unavailable">Skladb seznama predvajanja iz %1$s ni bilo mogoče naložiti. Izvozite seznam predvajanja in prilepite seznam skladb.</string>
+    <string name="import_error_album_tracks_unavailable">Skladb albuma iz %1$s ni bilo mogoče naložiti. Izvozite album in prilepite seznam skladb.</string>
 </resources>

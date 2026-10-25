@@ -20,7 +20,7 @@
     <string name="new_releases">కొత్త విడుదల</string>
     <string name="podcasts_for_you">ని కోసం పాడ్‌కాస్టలు</string>
     <string name="recap">రీకేప్</string>
-    <string name="home_unavailable">ఇల్లు లేదు</string>
+    <string name="home_unavailable">హోమ్ అందుబాటులో లేదు</string>
     <string name="today">ఈరోజు</string>
     <string name="yesterday">నిన్న</string>
     <string name="this_week">ఈ వారం</string>
@@ -43,7 +43,7 @@
     <string name="mix">కలిపిన్ది</string>
     <string name="details">వివరాలు</string>
     <string name="edit">మార్చుకో</string>
-    <string name="start_radio">రేడియో నీ మొదళ్ళు పెట్టండి</string>
+    <string name="start_radio">రేడియో ప్రారంభించండి</string>
     <string name="play">మొదలు పెట్టు</string>
     <string name="pause">ఆపు</string>
     <string name="play_next">తర్వాత పాట</string>
@@ -63,7 +63,7 @@
     <string name="download_pause_all">అన్నీ ఆపేయ్</string>
     <string name="download_resume_all">అన్ని ముదలుపెటు</string>
     <string name="download_cancel_all">అంతా రద్దు చెయ్యి</string>
-    <string name="remove_download">డౌన్‌లోడ్ ని తీనెయి</string>
+    <string name="remove_download">డౌన్‌లోడ్ తొలగించండి</string>
     <string name="add_to_playlist">ప్లేలిస్ట్ లో పెట్టండి</string>
     <string name="view_artist">సంగీతకారుడు వివరాలు చూడు</string>
     <string name="view_song_info">పాట వివరాలు చుడు</string>
@@ -123,9 +123,9 @@
     <string name="lyrics_not_found">సాహిత్యం కనుగొనబడలేదు</string>
     <string name="sleep_timer">నిద్ర టైమర్</string>
     <string name="sleep_timer_minutes">%1$d నిమిషం</string>
-    <string name="sleep_timer_end_current_song">ఈ పాట పూర్తయింది</string>
-    <string name="sleep_timer_fade_out">వాడిపోవు బయటికి వెళ్ళే ధ్వని</string>
-    <string name="sleep_timer_fade_out_enabled">చివరి నిమిషం లో ధ్వని వాడిపోతుంది.</string>
+    <string name="sleep_timer_end_current_song">ప్రస్తుత పాట చివరిలో</string>
+    <string name="sleep_timer_fade_out">ఆడియోను క్రమంగా తగ్గించండి</string>
+    <string name="sleep_timer_fade_out_enabled">చివరి నిమిషంలో ఆడియో క్రమంగా తగ్గుతుంది.</string>
     <string name="sleep_timer_remaining">మిగిలింది: %1$s</string>
     <string name="sleep_timer_start">మొదలు</string>
     <string name="sleep_timer_cancel">టైమర్ రద్దు చెయ్యి</string>
@@ -153,7 +153,6 @@
     <string name="action_logout">లాగ్ అవుట్</string>
     <string name="action_login">లాగిన్</string>
     <string name="action_not_now">ఇప్పుడు కాదు</string>
-    <string name="login">లాగిన్</string>
     <string name="youtube_session_expired_title">సైన్ ఔట్ అయిపోయి ఉండచ్చు</string>
     <string name="youtube_session_expired_message">యూట్యూబ్ మ్యూజిక్ లక్షణాలు వెనక్కి రాడానికి సైన్ ఇన్ చెయ్యండి. మీరు ఆఫ్లీన్ డౌన్‌లోడ్ చేసిన పాటలు, మరిన్ని క్యాష్ చేసిన సమాచారం వాడుకోవచ్చు.</string>
     <string name="audio_quality">ఆడియో నాణ్యత</string>
@@ -164,14 +163,14 @@
     <string name="persistent_queue">నిరంతర క్యూ</string>
     <string name="persistent_queue_desc">యాప్ ప్రారంభమైనప్పుడు మీ చివరి క్యూను పునరుద్ధరించండి</string>
     <string name="auto_load_more">మరిన్ని పాటలను ఆటో లోడ్ చేయి</string>
-    <string name="auto_load_more_desc">స్వయంగా ఈలాంటే పాటలు</string>
+    <string name="auto_load_more_desc">రేడియో, మిక్స్ క్యూలు ముగింపుకు చేరుకున్నప్పుడు స్వయంగా ఇలాంటి పాటలను జోడించండి</string>
     <string name="skip_silence">నిశ్శబ్దాన్ని దాటవేయి</string>
     <string name="audio_normalization">ఆడియో సాధారణీకరణ</string>
     <string name="auto_skip_next_on_error">లోపం సంభవించినప్పుడు తదుపరి పాటకు స్వయంచాలకంగా దాటవేయి</string>
-    <string name="auto_skip_next_on_error_desc">మీ నిరంతర ప్లేబ్యాక్ అనుభవాన్ని నిర్ధారించుకోండి</string>
+    <string name="auto_skip_next_on_error_desc">లోపం వస్తే తదుపరి పాటను ప్లే చేయండి</string>
     <string name="stop_music_on_task_clear">టాస్క్ క్లియర్‌లో మ్యూజిక్ ఆపండి</string>
     <string name="storage">నిల్వ</string>
-    <string name="music_video_quality" tools:ignore="MissingTranslation">పాట</string>
+    <string xmlns:tools="http://schemas.android.com/tools" name="music_video_quality" tools:ignore="MissingTranslation">సంగీత వీడియో నాణ్యత</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">పాట వీడియోలకి వాడే సాధారణ రిజల్యూషన్</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">ఆటో (సిఫార్సు చేయబడింది)</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">వీడియో రిజల్యూషన్</string>
@@ -231,16 +230,15 @@
     <string name="hide_explicit">అభ్యంతరకరమైన కంటెంట్‌ను దాచు</string>
     <string name="hide_explicit_desc">బ్రౌజింగ్, శోధన మరియు ప్లేబ్యాక్ నుండి స్పష్ట పాటలను దాచు.</string>
     <string name="explicit_only">స్పష్ట పాటలు మాత్రమే చూపించండి</string>
-    <string name="explicit_only_desc">స్పష్ట పాటలే చూపించండి.</string>
+    <string name="explicit_only_desc">అభ్యంతరకరమైనవిగా గుర్తించని పాటలను దాచండి.</string>
     <string name="action_backup">బ్యాకప్</string>
     <string name="action_restore">పునరుద్ధరణ</string>
     <string name="backup_create_success">బ్యాకప్ విజయవంతంగా సృష్టించబడింది</string>
-    <string name="backup_create_failed">బ్యాకప్‌ను అవ్వలేదు</string>
+    <string name="backup_create_failed">బ్యాకప్ సృష్టించలేకపోయాము</string>
     <string name="restore_failed">బ్యాకప్‌ను పునరుద్ధరించడంలో విఫలమైంది</string>
     <string name="dismiss">తొలగించు</string>
     <string name="preview">పరిదృశ్యం</string>
     <string name="about">గురించి</string>
-    <string name="app_version">యాప్ వెర్షన్</string>
     <string name="credits_android_lead">Android ముఖ్య డెవలపర్</string>
     <string name="credits_desktop_lead">Desktop ముఖ్య డెవలపర్</string>
     <string name="credits_creator">Metrolist సృష్టికర్త</string>
@@ -256,7 +254,6 @@
     <string name="sponsor_developer">డెవలపర్‌కి మద్దతు ఇవ్వండి</string>
     <string name="credits_license_name">అనుమతి</string>
     <string name="credits_license_desc">GPL-3.0 Metrolist ని అనుమతించింది.</string>
-    <string name="yeah">అవును!</string>
     <string name="devmode_already_active" translatable="true">డెవలపర్ మోడ్ ఇప్పటికే పని చేస్తోంది</string>
     <string name="discord_enable_rich_presence">Discord మీద ఏమి వింటున్నారో చూపించండి</string>
     <string name="discord_listen_to_metrolist">Metrolist ని వినండీ</string>
@@ -275,10 +272,10 @@
     <string name="discord_error_token_refresh_failed">టోకెన్ రిఫ్రెష్ అవ్వలేకపోయింది. దయచేసి మళ్ళీ లాగిన్ చేయండి.</string>
     <string name="discord_error_timeout">అనుమతి సమయం అయిపోయింది. దయచేసి మళ్ళీ ప్రయత్నించండి.</string>
     <string name="discord_error_missing_code">Discord ఇచ్చిన జవాబు నుండి అనుమతి కోడ్ లేదు</string>
-    <string name="discord_button1_label">బటన్ ౧ — పేరు</string>
-    <string name="discord_button1_url">బటన్ ౧ — URL</string>
-    <string name="discord_button2_label">బటన్ ౨ — పేరు</string>
-    <string name="discord_button2_url">బటన్ ౨ — URL</string>
+    <string name="discord_button1_label">బటన్ ౧ పేరు</string>
+    <string name="discord_button1_url">బటన్ ౧ URL</string>
+    <string name="discord_button2_label">బటన్ ౨ పేరు</string>
+    <string name="discord_button2_url">బటన్ ౨ URL</string>
     <string name="discord_refresh_rpc">RPC ను కొత్తగా చేయండి</string>
     <string name="discord_refresh_rpc_description">Discordకు ఇప్పుడున్న స్థితిని మళ్ళి పంపించు</string>
     <string name="discord_refresh_success">స్థితిని తాజా అయ్యింది</string>
@@ -288,7 +285,7 @@
     <string name="settings_interface">ఇంటర్ఫేస్</string>
     <string name="settings_appearance_description">Metrolist శైలిని మార్చండి</string>
     <string name="settings_android_auto_description">Android Auto ఇంటర్‌ఫేస్‌ను మార్చండి</string>
-    <string name="settings_playback">వెనక నుండి</string>
+    <string name="settings_playback">ప్లేబ్యాక్</string>
     <string name="settings_player_audio_description">ధ్వని, మార్పిడిలు, క్యూ</string>
     <string name="track_transition_fade_desc">రెండు పాటలు మజ్జిలో మృదువుగా మార్చండి</string>
     <string name="settings_content_title">విషయం</string>
@@ -332,7 +329,7 @@
     <string name="app_icon_pride_special">గర్వం ప్రత్యేకం (Pride Special)</string>
     <string name="app_icon_static">స్థిర (Static)</string>
     <string name="app_icon_zenith_black">జెనిత్ నల్ల (Zenith Black)</string>
-    <string name="app_icon_zenith_white">జెనిత్ బ్లాక్ (Zenith White)</string>
+    <string name="app_icon_zenith_white">జెనిత్ వైట్ (Zenith White)</string>
     <string name="app_font_choose">ఫాంట్ ఫైలను ఎంచుకోండి</string>
     <string name="app_font_picker_desc">TTF లేకపోతే OTF ఫైల్‌ను ఎంచుకోండి. Metrolist దినిని సొంత యాప్ నిల్వలోకు కాపీ చేస్తుంది.</string>
     <string name="app_font_system">సిస్టమ్ డిఫాల్ట్</string>
@@ -360,7 +357,6 @@
     <string name="artwork_sources">చిత్రాల మూలాధారాలు</string>
     <string name="immersive_player">ఇమ్మర్సివ్ ప్లేయర్</string>
     <string name="immersive_player_description">ప్లేయర్ తీసి ఉన్నప్పుడు సిస్టెం బార్‌లను దాచండి</string>
-    <string name="navigation">పెతకడం</string>
     <string name="song_gestures">పాట సైగలు</string>
     <string name="appearance_enable_swipe_to_change_track">పాట మార్చడానికి చిత్రం ను స్వైప్‌ చెయ్యండీ</string>
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">చిన్న ప్లేయర్‌లో వీడియోలను చూడండీ</string>
@@ -379,13 +375,11 @@
     <string name="backup_restore_title">బ్యాకప్ మరియు పునరుద్ధరణ</string>
     <string name="import_playlist">ప్లేజాబితా దిగుమతి చేయండి</string>
     <string name="playlist_name">ప్లేలిస్ట్ను పేరు</string>
-    <string name="scrobble_login_failed">లాగిన్ విఫలమైంది</string>
     <string name="equalizer">సమానంగా</string>
     <string name="lyrics_timing_unsynced">సమకాలీకరించని పాట సాహిత్యం</string>
     <string name="lyrics_timing_line_synced">పంక్తుల వారీగా సమకాలీకరించిన పాట సాహిత్యం</string>
     <string name="lyrics_timing_word_synced">పదాల వారీగా సమకాలీకరించిన పాట సాహిత్యం</string>
     <string name="artist">కళాకారుడు</string>
-    <string name="settings_storage_used">%1$s ఉపయోగించబడింది</string>
     <string name="liked">నచ్చినవి</string>
     <string name="widget_music_player">సంగీత ప్లేయర్</string>
     <string name="ai_deepl_formality_default">మముల్గా</string>
@@ -395,9 +389,6 @@
     <string name="imported_playlist">ప్లేజాబితా దిగుమతి చేయబడింది</string>
     <string name="bitrate_value">%1$d కిలోబిట్/సెకను</string>
     <string name="sample_rate_value">%1$d హెర్ట్జ్</string>
-    <string name="device_connect_confirm_pairing">జత చేయడాన్ని నిర్ధారించండి</string>
-    <string name="device_connect_pairing_code">కోడ్: %1$s</string>
-    <string name="device_connect_confirm">కోడ్‌లు సరిపోలాయి</string>
     <string name="import_error_unsupported_playlist_entries">ఈ ప్లేలిస్ట్‌లో Android యాక్సెస్ చేయలేని స్థానిక ఫైళ్లు లేదా ప్రత్యక్ష లింకులు ఉన్నాయి. YouTube లింకులు ఉన్న ప్లేలిస్ట్‌ను దిగుమతి చేయండి లేదా డెస్క్‌టాప్‌లో స్థానిక ఫైళ్లను ఎంచుకోండి.</string>
     <string name="import_error_local_files_require_local_playlist">స్థానిక ఆడియో ఫైళ్లను స్థానిక ప్లేలిస్ట్‌లోకి మాత్రమే దిగుమతి చేయవచ్చు.</string>
     <string name="import_error_file_read_failed">ప్లేలిస్ట్ ఫైల్‌ను చదవలేకపోయాము. దాన్ని మళ్లీ ఎంచుకుని ఫైల్ యాక్సెస్‌ను అనుమతించండి.</string>
@@ -478,7 +469,6 @@
     <string name="statistics_chart_more">ఎక్కువ</string>
     <string name="statistics_chart_hour">గంట</string>
     <string name="collection_sort_most_played">ఎక్కువగా ప్లే చేసినవి</string>
-    <string name="library_grid_columns">లైబ్రరీ గ్రిడ్ నిలువు వరుసలు</string>
     <string name="artist_play_all">అన్నీ ప్లే చేయి</string>
     <string name="subscribed_to_artist">%1$sకు సభ్యత్వం పొందారు</string>
     <string name="subscribe">సభ్యత్వం పొందండి</string>
@@ -517,4 +507,6 @@
     <string name="upload_http_error">అప్‌లోడ్ విఫలమైంది (%1$d).</string>
     <string name="like_all">అన్నింటినీ నచ్చినవిగా గుర్తించు</string>
     <string name="dislike_all">అన్నింటినీ నచ్చనివిగా గుర్తించు</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s నుండి ప్లేలిస్ట్‌లోని పాటలను లోడ్ చేయలేకపోయాము. ప్లేలిస్ట్‌ను ఎగుమతి చేసి పాటల జాబితాను అతికించండి.</string>
+    <string name="import_error_album_tracks_unavailable">%1$s నుండి ఆల్బమ్‌లోని పాటలను లోడ్ చేయలేకపోయాము. ఆల్బమ్‌ను ఎగుమతి చేసి పాటల జాబితాను అతికించండి.</string>
 </resources>

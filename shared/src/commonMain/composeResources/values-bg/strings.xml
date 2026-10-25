@@ -59,7 +59,7 @@
     <string name="bitrate">Скорост на предаване</string>
     <string name="sample_rate">Честота на дискретизация</string>
     <string name="loudness">Сила на звука</string>
-    <string name="volume">Увеличаване</string>
+    <string name="volume">Сила на звука</string>
     <string name="file_size">Размер на файла</string>
     <string name="unknown">Неизвестен</string>
     <string name="copied">Копирано в клипборда</string>
@@ -98,7 +98,7 @@
     <string name="lyrics_not_found">Текстът не е намерен</string>
     <string name="sleep_timer">Таймер за заспиване</string>
     <string name="error_unknown">Неизвестна грешка</string>
-    <string name="action_like">Харесвания</string>
+    <string name="action_like">Харесай</string>
     <string name="repeat_mode_off">Режим на повторение е изключен</string>
     <string name="repeat_mode_one">Повтори текущата песен</string>
     <string name="repeat_mode_all">Повтори опашката</string>
@@ -107,7 +107,6 @@
     <string name="squiggly">Криволичещо</string>
     <string name="action_logout">Изход</string>
     <string name="action_login">Вход</string>
-    <string name="login">Вход</string>
     <string name="audio_quality">Качество на звука</string>
     <string name="audio_quality_auto">Автоматично</string>
     <string name="audio_quality_high">Високо</string>
@@ -119,8 +118,8 @@
     <string name="skip_silence">Пропусни тишината</string>
     <string name="audio_normalization">Нормализация на звука</string>
     <string name="auto_skip_next_on_error">Автоматично премини към следваща песен, когато възникне грешка</string>
-    <string name="auto_skip_next_on_error_desc">Осигурете си непрекъснато изживяване при възпроизвеждане</string>
-    <string name="stop_music_on_task_clear">Спри музиката при изчистване на задачата</string>
+    <string name="auto_skip_next_on_error_desc">Премини към следващата песен при грешка във възпроизвеждането</string>
+    <string name="stop_music_on_task_clear">Спри музиката при премахване на приложението от последните приложения</string>
     <string name="storage">Съхранение</string>
     <string name="image_cache">Кеш на изображение</string>
     <string name="song_cache">Кеш на песен</string>
@@ -144,7 +143,6 @@
     <string name="dismiss">Отхвърли</string>
     <string name="preview">Преглед</string>
     <string name="about">Относно</string>
-    <string name="app_version">Версия на приложението</string>
     <string name="settings_content_title">Съдържание</string>
     <string name="appearance_title">Външен вид</string>
     <string name="appearance_theme">Тема</string>
@@ -160,13 +158,11 @@
     <string name="backup_restore_title">Архивиране и възстановяване</string>
     <string name="import_playlist">Внасяне на плейлист</string>
     <string name="playlist_name">Име на плейлист</string>
-    <string name="scrobble_login_failed">Неуспешно влизане</string>
     <string name="equalizer">Еквалайзер</string>
     <string name="lyrics_timing_unsynced">Несинхронизиран текст</string>
     <string name="lyrics_timing_line_synced">Текст, синхронизиран по редове</string>
     <string name="lyrics_timing_word_synced">Текст, синхронизиран по думи</string>
     <string name="artist">Изпълнител</string>
-    <string name="settings_storage_used">%1$s използвани</string>
     <string name="liked">Харесвани</string>
     <string name="widget_music_player">Музикален плейър</string>
     <string name="ai_deepl_formality_default">По подразбиране</string>
@@ -176,9 +172,6 @@
     <string name="imported_playlist">Внесен плейлист</string>
     <string name="bitrate_value">%1$d кбит/с</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Потвърждаване на сдвояването</string>
-    <string name="device_connect_pairing_code">Код: %1$s</string>
-    <string name="device_connect_confirm">Кодовете съвпадат</string>
     <string name="import_error_unsupported_playlist_entries">Този плейлист съдържа локални файлове или директни връзки, до които Android няма достъп. Импортирайте плейлист с връзки към YouTube или изберете локалните файлове на настолен компютър.</string>
     <string name="import_error_local_files_require_local_playlist">Локалните аудиофайлове могат да се импортират само в локален плейлист.</string>
     <string name="import_error_file_read_failed">Файлът на плейлиста не можа да бъде прочетен. Изберете го отново и разрешете достъп до файла.</string>
@@ -203,7 +196,7 @@
     <string name="apple_music_artist_videos_title">Видеоклипове в профила на изпълнител на Apple Music</string>
     <string name="apple_music_artist_videos_description">Възпроизвеждане на анимирани видеоклипове в профила на Apple Music на страниците на изпълнители, когато има такива.</string>
     <string name="apple_music_artist_video_quality_title">Качество на видеоклипа в профила на изпълнителя</string>
-    <string name="apple_music_artist_video_quality_description">Изберете максималната разделителна способност за видеоклипове в профила на анимирани изпълнители.</string>
+    <string name="apple_music_artist_video_quality_description">Изберете максималната разделителна способност за анимираните видеоклипове в профилите на изпълнителите.</string>
     <string name="youtube_canvas_quality">YouTube качество на платното</string>
     <string name="youtube_canvas_quality_desc">Разделителна способност, използвана за музикални видеоклипове в YouTube, показани като фон на платно.</string>
     <string name="youtube_canvas_mode">YouTube възпроизвеждане на платно</string>
@@ -214,20 +207,20 @@
     <string name="youtube_canvas_mode_full_video">Пълно музикално видео</string>
     <string name="enable_animated_covers">Активиране на анимирани корици</string>
     <string name="canvas_content_order">Ред на съдържанието на платното</string>
-    <string name="canvas_content_order_desc">Изберете кой източник на анимирани произведения на изкуството да се изпробва първи.</string>
+    <string name="canvas_content_order_desc">Изберете кой източник на анимирани изображения да се проверява първо.</string>
     <string name="canvas_source_youtube_music_video">Музикален видеоклип в YouTube</string>
     <string name="openrouter_auth_instruction">Поставете кода за упълномощаване, показан от OpenRouter в браузъра ви.</string>
     <string name="openrouter_auth_code">Код за упълномощаване</string>
     <string name="tempo_and_pitch">Темпо и височина</string>
     <string name="playback_pitch">Височина на тона (полутонове)</string>
     <string name="widget_recognizer_name">Разпознаване на музика</string>
-    <string name="widget_recognizer_description">Разпознай песни свирейки около теб директно от началния екран</string>
+    <string name="widget_recognizer_description">Разпознавай песните, които звучат около теб, от началния екран</string>
     <string name="widget_recognizer_tap_to_search">Натиснете за да разпознаете песен</string>
     <string name="widget_recognizer_processing">Разпознаване…</string>
     <string name="widget_recognizer_no_match">Няма резултат. Опитайте отново</string>
     <string name="widget_recognizer_mic_desc">Разпознаване на песен</string>
     <string name="widget_recognizer_channel_name">Разпознаване на песен</string>
-    <string name="widget_recognizer_notification_text">Записване на аудио за да разпознае песен…</string>
+    <string name="widget_recognizer_notification_text">Запис на аудио за разпознаване на песен…</string>
     <string name="widget_recognizer_channel_desc">Показва известие при идентифициране на песен от уиджета</string>
     <string name="language_hinglish">Хинглиш (латиница)</string>
     <string name="connected_devices">Свързани устройства</string>
@@ -255,7 +248,6 @@
     <string name="statistics_chart_hour">Час</string>
     <string name="hide_from_library_local">Скриване локално</string>
     <string name="collection_sort_most_played">Най-възпроизвеждани</string>
-    <string name="library_grid_columns">Колони в мрежата на библиотеката</string>
     <string name="artist_play_all">Пускане на всички</string>
     <string name="subscribed_to_artist">Абонирахте се за %1$s</string>
     <string name="subscribe">Абониране</string>
@@ -293,5 +285,7 @@
     <string name="upload_too_large">Файловете за качване в YouTube Music трябва да са по-малки от 300 MB.</string>
     <string name="upload_http_error">Качването е неуспешно (%1$d).</string>
     <string name="like_all">Харесай всички</string>
-    <string name="dislike_all">Отхаресай всичко</string>
+    <string name="dislike_all">Премахни всички харесвания</string>
+    <string name="import_error_playlist_tracks_unavailable">Песните от плейлиста в %1$s не можаха да бъдат заредени. Експортирайте плейлиста и поставете списъка с песни.</string>
+    <string name="import_error_album_tracks_unavailable">Песните от албума в %1$s не можаха да бъдат заредени. Експортирайте албума и поставете списъка с песни.</string>
 </resources>

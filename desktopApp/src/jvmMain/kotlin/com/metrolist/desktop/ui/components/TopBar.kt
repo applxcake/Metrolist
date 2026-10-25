@@ -136,7 +136,6 @@ import com.metrolist.shared.generated.resources.cd_devtools
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_title
-import com.metrolist.shared.generated.resources.done_editing
 import com.metrolist.shared.generated.resources.downloading
 import com.metrolist.shared.generated.resources.downloading_count
 import com.metrolist.shared.generated.resources.edit_sidebar
@@ -158,7 +157,6 @@ import com.metrolist.shared.generated.resources.search_music
 import com.metrolist.shared.generated.resources.search_placeholder
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.stop_downloading
-import com.metrolist.shared.generated.resources.toggle_sidebar
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings

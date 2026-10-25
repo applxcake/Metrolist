@@ -142,10 +142,8 @@ import com.metrolist.shared.generated.resources.import_provider_youtube
 import com.metrolist.shared.generated.resources.import_provider_youtube_desc
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
-import com.metrolist.shared.generated.resources.import_status_matching_tracks
 import com.metrolist.shared.generated.resources.import_status_saving_tracks
 import com.metrolist.shared.generated.resources.import_tracks_found
-import com.metrolist.shared.generated.resources.import_youtube_playlist
 import com.metrolist.shared.generated.resources.local_playlist
 import com.metrolist.shared.generated.resources.menu_paste
 import com.metrolist.shared.generated.resources.n_song
@@ -166,6 +164,7 @@ import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
+import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
@@ -480,7 +479,18 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
 
         AppState.scope.launch(Dispatchers.Default) {
             isBusy = true
-            val initialSource = UnifiedPlaylistImporter.detectSource(trimmed).name.replace('_', ' ')
+            val initialSource =
+                getString(
+                    when (UnifiedPlaylistImporter.detectSource(trimmed)) {
+                        ImportSourceType.SPOTIFY -> Res.string.import_provider_spotify
+                        ImportSourceType.APPLE_MUSIC -> Res.string.import_provider_apple_music
+                        ImportSourceType.DEEZER -> Res.string.import_provider_deezer
+                        ImportSourceType.YOUTUBE -> Res.string.import_provider_youtube
+                        ImportSourceType.TIDAL -> Res.string.import_provider_tidal
+                        ImportSourceType.AMAZON -> Res.string.import_provider_amazon
+                        ImportSourceType.FILE_OR_TEXT, ImportSourceType.UNKNOWN -> Res.string.import_provider_file
+                    },
+                )
             val guessedTitle =
                 trimmed
                     .substringAfterLast('/')

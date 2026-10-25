@@ -2,9 +2,6 @@
 <!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Apstiprināt savienošanu pārī</string>
-    <string name="device_connect_pairing_code">Kods: %1$s</string>
-    <string name="device_connect_confirm">Kodi sakrīt</string>
     <string name="import_error_unsupported_playlist_entries">Šajā atskaņošanas sarakstā ir lokāli faili vai tiešas saites, kam Android nevar piekļūt. Importējiet sarakstu ar YouTube saitēm vai izvēlieties lokālos failus datorā.</string>
     <string name="import_error_local_files_require_local_playlist">Lokālus audiofailus var importēt tikai lokālā atskaņošanas sarakstā.</string>
     <string name="import_error_file_read_failed">Neizdevās nolasīt atskaņošanas saraksta failu. Izvēlieties to vēlreiz un piešķiriet piekļuvi failam.</string>
@@ -42,7 +39,7 @@
     <string name="youtube_canvas_mode_full_video">Pilns mūzikas video</string>
     <string name="enable_animated_covers">Iespējot animētus vākus</string>
     <string name="canvas_content_order">Kanvas satura secība</string>
-    <string name="canvas_content_order_desc">Izvēlieties, kuru animēto mākslas darbu avotu izmēģināt vispirms.</string>
+    <string name="canvas_content_order_desc">Izvēlieties, kuru animēto attēlu avotu izmēģināt vispirms.</string>
     <string name="canvas_source_youtube_music_video">YouTube mūzikas video</string>
     <string name="openrouter_auth_instruction">Ielīmējiet autorizācijas kodu, ko OpenRouter parāda pārlūkprogrammā.</string>
     <string name="openrouter_auth_code">Autorizācijas kods</string>
@@ -74,7 +71,6 @@
     <string name="statistics_chart_hour">Stunda</string>
     <string name="hide_from_library_local">Paslēpt lokāli</string>
     <string name="collection_sort_most_played">Visvairāk atskaņotās</string>
-    <string name="library_grid_columns">Bibliotēkas režģa kolonnas</string>
     <string name="artist_play_all">Atskaņot visu</string>
     <string name="play_next">Atskaņot nākamo</string>
     <string name="add_to_queue">Pievienot rindai</string>
@@ -93,7 +89,7 @@
     <string name="animated_artwork_cache">Animēto attēlu kešatmiņa</string>
     <string name="max_animated_artwork_cache_size">Maksimālais animēto attēlu kešatmiņas lielums</string>
     <string name="clear_animated_artwork_cache">Notīrīt animēto attēlu kešatmiņu</string>
-    <string name="clear_animated_artwork_cache_dialog">Dzēst visus kešatmiņā saglabātos animētos vāciņus un Canvas videoklipus? Tie būs jāielādē atkārtoti, kad būs savienojums ar internetu.</string>
+    <string name="clear_animated_artwork_cache_dialog">Dzēst visus kešatmiņā saglabātos animētos vākus un Canvas videoklipus? Tie būs jāielādē atkārtoti, kad būs savienojums ar internetu.</string>
     <string name="file_size_unit_byte">B</string>
     <string name="file_size_unit_kilobyte">kB</string>
     <string name="file_size_unit_megabyte">MB</string>
@@ -112,4 +108,6 @@
     <string name="upload_empty_file">Atlasītais fails ir tukšs vai tā izmērs nav pieejams.</string>
     <string name="upload_too_large">Pakalpojumā YouTube Music augšupielādētajiem failiem jābūt mazākiem par 300 MB.</string>
     <string name="upload_http_error">Augšupielāde neizdevās (%1$d).</string>
+    <string name="import_error_playlist_tracks_unavailable">Neizdevās ielādēt atskaņošanas saraksta dziesmas no %1$s. Eksportējiet atskaņošanas sarakstu un ielīmējiet dziesmu sarakstu.</string>
+    <string name="import_error_album_tracks_unavailable">Neizdevās ielādēt albuma dziesmas no %1$s. Eksportējiet albumu un ielīmējiet dziesmu sarakstu.</string>
 </resources>

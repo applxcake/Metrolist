@@ -32,7 +32,7 @@
     <string name="other_versions">Інші версії</string>
     <string name="liked_songs">Улюблені треки</string>
     <string name="downloaded_songs">Завантажена музика</string>
-    <string name="retry">Повторювати</string>
+    <string name="retry">Спробувати ще раз</string>
     <string name="shuffle">Перемішати</string>
     <string name="reset">Скинути</string>
     <string name="details">Детальніше</string>
@@ -119,7 +119,6 @@
     <string name="squiggly">Хвилястий</string>
     <string name="action_logout">Вийти</string>
     <string name="action_login">Увійти</string>
-    <string name="login">Логін</string>
     <string name="audio_quality">Якість аудіо</string>
     <string name="audio_quality_auto">Авто</string>
     <string name="audio_quality_high">Висока</string>
@@ -131,8 +130,8 @@
     <string name="skip_silence">Пропуск тиші в композиціях</string>
     <string name="audio_normalization">Нормалізація аудіо</string>
     <string name="auto_skip_next_on_error">Автоперехід до наступної пісні при помилці</string>
-    <string name="auto_skip_next_on_error_desc">Забезпечити безперервне відтворення</string>
-    <string name="stop_music_on_task_clear">Зупиняти музику при очищенні завдань</string>
+    <string name="auto_skip_next_on_error_desc">Переходить до наступної пісні після помилки відтворення</string>
+    <string name="stop_music_on_task_clear">Зупиняти музику після видалення застосунку зі списку останніх застосунків</string>
     <string name="storage">Сховище</string>
     <string name="image_cache">Кеш зображень</string>
     <string name="song_cache">Кеш аудіо</string>
@@ -156,7 +155,6 @@
     <string name="dismiss">Закрити</string>
     <string name="preview">Попередній перегляд</string>
     <string name="about">Про програму</string>
-    <string name="app_version">Версія застосунку</string>
     <string name="settings_content_title">Контент</string>
     <string name="appearance_title">Зовнішній вигляд</string>
     <string name="appearance_theme">Тема</string>
@@ -169,16 +167,14 @@
     <string name="lyrics_text_position_center">По центру</string>
     <string name="lyrics_text_position_right">Праворуч</string>
     <string name="privacy_settings_title">Конфіденційність</string>
-    <string name="backup_restore_title">Резервне Копіювання</string>
+    <string name="backup_restore_title">Резервне копіювання</string>
     <string name="import_playlist">Імпортувати плейлист</string>
     <string name="playlist_name">Назва плейлиста</string>
-    <string name="scrobble_login_failed">Помилка входу</string>
     <string name="equalizer">Еквалайзер</string>
     <string name="lyrics_timing_unsynced">Несинхронізований текст</string>
     <string name="lyrics_timing_line_synced">Текст із синхронізацією за рядками</string>
     <string name="lyrics_timing_word_synced">Текст із синхронізацією за словами</string>
     <string name="artist">Виконавець</string>
-    <string name="settings_storage_used">%1$s використано</string>
     <string name="liked">Вподобані</string>
     <string name="widget_music_player">Музичний плеєр</string>
     <string name="ai_deepl_formality_default">Стандартний</string>
@@ -188,9 +184,6 @@
     <string name="imported_playlist">Імпортований плейлист</string>
     <string name="bitrate_value">%1$d кбіт/с</string>
     <string name="sample_rate_value">%1$d Гц</string>
-    <string name="device_connect_confirm_pairing">Підтвердити сполучення</string>
-    <string name="device_connect_pairing_code">Код: %1$s</string>
-    <string name="device_connect_confirm">Коди збігаються</string>
     <string name="import_error_unsupported_playlist_entries">Цей плейліст містить локальні файли або прямі посилання, до яких Android не має доступу. Імпортуйте плейліст із посиланнями YouTube або виберіть локальні файли на комп’ютері.</string>
     <string name="import_error_local_files_require_local_playlist">Локальні аудіофайли можна імпортувати лише до локального плейліста.</string>
     <string name="import_error_file_read_failed">Не вдалося прочитати файл плейліста. Виберіть його ще раз і надайте доступ до файлу.</string>
@@ -228,7 +221,7 @@
     <string name="youtube_canvas_mode_full_video">Повне музичне відео</string>
     <string name="enable_animated_covers">Увімкнути анімовані обкладинки</string>
     <string name="canvas_content_order">Порядок вмісту Canvas</string>
-    <string name="canvas_content_order_desc">Виберіть, яке джерело анімаційного твору пробувати першим.</string>
+    <string name="canvas_content_order_desc">Виберіть, яке джерело анімованих зображень перевіряти першим.</string>
     <string name="canvas_source_youtube_music_video">Музичне відео YouTube</string>
     <string name="openrouter_auth_instruction">Вставте код авторизації, показаний OpenRouter у браузері.</string>
     <string name="openrouter_auth_code">Код авторизації</string>
@@ -269,7 +262,6 @@
     <string name="statistics_chart_hour">Година</string>
     <string name="hide_from_library_local">Приховати локально</string>
     <string name="collection_sort_most_played">Найчастіше відтворювані</string>
-    <string name="library_grid_columns">Стовпці сітки бібліотеки</string>
     <string name="artist_play_all">Відтворити все</string>
     <string name="subscribed_to_artist">Підписку на %1$s оформлено</string>
     <string name="subscribe">Підписатися</string>
@@ -307,5 +299,7 @@
     <string name="upload_too_large">Розмір файлів для завантаження в YouTube Music має бути меншим за 300 МБ.</string>
     <string name="upload_http_error">Не вдалося завантажити файл (%1$d).</string>
     <string name="like_all">Вподобати все</string>
-    <string name="dislike_all">Позначити все як не вподобане</string>
+    <string name="dislike_all">Прибрати всі вподобання</string>
+    <string name="import_error_playlist_tracks_unavailable">Не вдалося завантажити треки плейліста з %1$s. Експортуйте плейліст і вставте список треків.</string>
+    <string name="import_error_album_tracks_unavailable">Не вдалося завантажити треки альбому з %1$s. Експортуйте альбом і вставте список треків.</string>
 </resources>

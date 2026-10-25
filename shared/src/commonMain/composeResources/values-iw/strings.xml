@@ -113,20 +113,19 @@
     <string name="squiggly">מתפתל</string>
     <string name="action_logout">התנתקות</string>
     <string name="action_login">התחברות</string>
-    <string name="login">התחברות</string>
     <string name="audio_quality">איכות שמע</string>
     <string name="audio_quality_auto">אוטומטי</string>
     <string name="audio_quality_high">גבוה</string>
     <string name="audio_quality_low">נמוך</string>
     <string name="queue">תור</string>
     <string name="persistent_queue">תור קבוע</string>
-    <string name="persistent_queue_desc">שחזר את התור האחרון שלך כאשר האפליקציה נדלקת</string>
+    <string name="persistent_queue_desc">שחזור התור האחרון בעת הפעלת האפליקציה</string>
     <string name="auto_load_more">טעינה אוטומטית של שירים נוספים</string>
     <string name="skip_silence">דילוג על שקט</string>
     <string name="audio_normalization">נרמול שמע</string>
     <string name="auto_skip_next_on_error">דילוג אוטומטי לשיר הבא כאשר מתרחשת שגיאה</string>
-    <string name="auto_skip_next_on_error_desc">הבטיחו את חוויית ההשמעה הרציפה שלכם</string>
-    <string name="stop_music_on_task_clear">עצירת מוזיקה בעת ניקוי המשימה</string>
+    <string name="auto_skip_next_on_error_desc">המשך השמעה לאחר שגיאה</string>
+    <string name="stop_music_on_task_clear">עצירת המוזיקה בעת הסרת האפליקציה ממסך האפליקציות האחרונות</string>
     <string name="storage">אחסון</string>
     <string name="image_cache">מטמון תמונה</string>
     <string name="song_cache">מטמון שירים</string>
@@ -150,7 +149,6 @@
     <string name="dismiss">התעלמות</string>
     <string name="preview">תצוגה מקדימה</string>
     <string name="about">אודות</string>
-    <string name="app_version">גירסת אפליקציה</string>
     <string name="settings_content_title">תוכן</string>
     <string name="appearance_title">נראות</string>
     <string name="appearance_theme">עיצוב</string>
@@ -166,15 +164,13 @@
     <string name="backup_restore_title">גיבוי ושחזור</string>
     <string name="import_playlist">ייבוא פלייליסט</string>
     <string name="playlist_name">שם פלייליסט</string>
-    <string name="scrobble_login_failed">ההתחברות נכשלה</string>
     <string name="equalizer">אקלוייזר</string>
     <string name="lyrics_timing_unsynced">מילים לא מסונכרנות</string>
     <string name="lyrics_timing_line_synced">מילים מסונכרנות לפי שורה</string>
     <string name="lyrics_timing_word_synced">מילים מסונכרנות לפי מילה</string>
     <string name="artist">אמן</string>
-    <string name="settings_storage_used">%1$s בשימוש</string>
     <string name="liked">אהבתי</string>
-    <string name="widget_music_player">‪שירים שחיפשת</string>
+    <string name="widget_music_player">נגן מוזיקה</string>
     <string name="ai_deepl_formality_default">ברירת מחדל</string>
     <string name="downloading">מוריד</string>
     <string name="remove_from_playlist">הסר מהפלייליסט</string>
@@ -182,9 +178,6 @@
     <string name="imported_playlist">רשימת השמעה מיובאת</string>
     <string name="bitrate_value">%1$d קילוביט/שנייה</string>
     <string name="sample_rate_value">%1$d הרץ</string>
-    <string name="device_connect_confirm_pairing">אישור צימוד</string>
-    <string name="device_connect_pairing_code">קוד: %1$s</string>
-    <string name="device_connect_confirm">הקודים תואמים</string>
     <string name="import_error_unsupported_playlist_entries">רשימת ההשמעה הזו מכילה קבצים מקומיים או קישורים ישירים שאין ל-Android גישה אליהם. יש לייבא רשימה עם קישורי YouTube או לבחור את הקבצים המקומיים במחשב.</string>
     <string name="import_error_local_files_require_local_playlist">אפשר לייבא קובצי שמע מקומיים רק לרשימת השמעה מקומית.</string>
     <string name="import_error_file_read_failed">לא ניתן לקרוא את קובץ רשימת ההשמעה. יש לבחור אותו שוב ולהעניק גישה לקובץ.</string>
@@ -211,7 +204,7 @@
     <string name="apple_music_artist_video_quality_title">איכות סרטון פרופיל אמן</string>
     <string name="apple_music_artist_video_quality_description">בחר את הרזולוציה המקסימלית עבור סרטוני פרופיל אמן מונפש.</string>
     <string name="youtube_canvas_quality">איכות קנבס של YouTube</string>
-    <string name="youtube_canvas_quality_desc">רזולוציה המשמשת עבור סרטוני מוזיקה ב-YouTube המוצגים כרקע בד.</string>
+    <string name="youtube_canvas_quality_desc">רזולוציית סרטוני המוזיקה מ-YouTube המוצגים כרקע קנבס.</string>
     <string name="youtube_canvas_mode">השמעת קנבס של YouTube</string>
     <string name="youtube_video_canvas">קנבס וידאו של YouTube</string>
     <string name="play_music_videos">נגן סרטוני מוזיקה</string>
@@ -220,7 +213,7 @@
     <string name="youtube_canvas_mode_full_video">קליפ מלא</string>
     <string name="enable_animated_covers">אפשר עטיפות מונפשות</string>
     <string name="canvas_content_order">סדר תוכן קנבס</string>
-    <string name="canvas_content_order_desc">בחר איזה מקור גרפיקה מונפשת נוסה קודם.</string>
+    <string name="canvas_content_order_desc">בחר איזה מקור לעטיפות מונפשות לנסות קודם.</string>
     <string name="canvas_source_youtube_music_video">סרטון מוזיקה ביוטיוב</string>
     <string name="openrouter_auth_instruction">יש להדביק את קוד ההרשאה שמוצג על ידי OpenRouter בדפדפן שלך.</string>
     <string name="openrouter_auth_code">קוד הרשאה</string>
@@ -261,7 +254,6 @@
     <string name="statistics_chart_hour">שעה</string>
     <string name="hide_from_library_local">הסתרה מקומית</string>
     <string name="collection_sort_most_played">המושמעים ביותר</string>
-    <string name="library_grid_columns">עמודות ברשת הספרייה</string>
     <string name="artist_play_all">ניגון הכול</string>
     <string name="subscribed_to_artist">נרשמת כמנוי ל־%1$s</string>
     <string name="subscribe">הרשמה כמנוי</string>
@@ -300,4 +292,6 @@
     <string name="upload_http_error">ההעלאה נכשלה (%1$d).</string>
     <string name="like_all">אהוב הכל</string>
     <string name="dislike_all">סלוד הכל</string>
+    <string name="import_error_playlist_tracks_unavailable">לא ניתן לטעון את השירים ברשימת ההשמעה מ-%1$s. יש לייצא את רשימת ההשמעה ולהדביק את רשימת השירים.</string>
+    <string name="import_error_album_tracks_unavailable">לא ניתן לטעון את השירים באלבום מ-%1$s. יש לייצא את האלבום ולהדביק את רשימת השירים.</string>
 </resources>

@@ -12,7 +12,7 @@
     <string name="history">ਅਤੀਤ</string>
     <string name="mood_and_genres">ਮੂਡ ਅਤੇ ਸ਼ੈਲੀ</string>
     <string name="account">ਖਾਤਾ</string>
-    <string name="quick_picks">ਉਂਗਲਾਂ ਤੇ ਚੁਣੇ ਗੀਤ</string>
+    <string name="quick_picks">ਚੁਣੇ ਹੋਏ ਗੀਤ</string>
     <string name="forgotten_favorites">ਭੁੱਲੇ ਹੋਏ ਮਨਪਸੰਦ ਗਾਣੇ</string>
     <string name="keep_listening">ਸੁਣਦੇ ਰਹੋ</string>
     <string name="similar_to">ਇਹਦੇ ਵਰਗੇ</string>
@@ -27,7 +27,7 @@
     <string name="filter_videos">ਵੀਡੀਓ</string>
     <string name="filter_community_playlists">ਕਮਿਊਨਿਟੀ ਪਲੇਲਿਸਟਾਂ</string>
     <string name="filter_featured_playlists">ਪ੍ਰਦਰਸ਼ਿਤ ਪਲੇਲਿਸਟਾਂ</string>
-    <string name="other_versions">ਟੇਪ ਦ੍ਰਿਸ਼</string>
+    <string name="other_versions">ਹੋਰ ਸੰਸਕਰਣ</string>
     <string name="liked_songs">ਪਸੰਦ ਕੀਤੇ ਗੀਤ</string>
     <string name="downloaded_songs">ਡਾਊਨਲੋਡ ਕੀਤੇ ਗੀਤ</string>
     <string name="retry">ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ</string>
@@ -49,7 +49,7 @@
     <string name="share">ਸਾਂਝਾ ਕਰੋ</string>
     <string name="delete">ਮਿਟਾਓ</string>
     <string name="search_online">ਆਨਲਾਈਨ ਖੋਜ ਕਰੋ</string>
-    <string name="sort_by_create_date">ਮਿਤੀ</string>
+    <string name="sort_by_create_date">ਜੋੜਨ ਦੀ ਮਿਤੀ</string>
     <string name="sort_by_name">ਨਾਮ</string>
     <string name="sort_by_year">ਸਾਲ</string>
     <string name="media_id">ਮੀਡੀਆ ਆਈਡੀ</string>
@@ -101,7 +101,6 @@
     <string name="repeat_mode_all">ਕਤਾਰ ਨੂੰ ਦੁਹਰਾਓ</string>
     <string name="settings">ਸੈਟਿੰਗਾਂ</string>
     <string name="pure_black">ਸ਼ਾਹ ਕਾਲ੍ਹਾ</string>
-    <string name="login">ਲਾਗ-ਇਨ</string>
     <string name="audio_quality">ਆਡੀਓ ਕੁਆਲਿਟੀ</string>
     <string name="audio_quality_auto">ਆਟੋ</string>
     <string name="audio_quality_high">ਉੱਚ</string>
@@ -128,7 +127,6 @@
     <string name="backup_create_failed">ਬੈਕਅੱਪ ਨਹੀਂ ਬਣਾਇਆ ਜਾ ਸਕਿਆ</string>
     <string name="restore_failed">ਬੈਕਅੱਪ ਰੀਸਟੋਰ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ</string>
     <string name="about">ਐਪ ਦੇ ਬਾਰੇ</string>
-    <string name="app_version">ਐਪ ਸੰਸਕਰਣ</string>
     <string name="settings_content_title">ਸਮੱਗਰੀ</string>
     <string name="appearance_title">ਦਿੱਖ</string>
     <string name="app_font_system">ਸਿਸਟਮ ਡੀਫ਼ਾਲਟ</string>
@@ -146,7 +144,6 @@
     <string name="lyrics_timing_line_synced">ਹਰ ਲਾਈਨ ਅਨੁਸਾਰ ਸਮੇਂ ਨਾਲ ਮਿਲਾਏ ਬੋਲ</string>
     <string name="lyrics_timing_word_synced">ਹਰ ਸ਼ਬਦ ਅਨੁਸਾਰ ਸਮੇਂ ਨਾਲ ਮਿਲਾਏ ਬੋਲ</string>
     <string name="artist">ਕਲਾਕਾਰ</string>
-    <string name="settings_storage_used">%1$s ਵਰਤਿਆ ਗਿਆ</string>
     <string name="liked">ਪਸੰਦ ਕੀਤੇ</string>
     <string name="widget_music_player">ਸੰਗੀਤ ਪਲੇਅਰ</string>
     <string name="downloading">ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ</string>
@@ -154,9 +151,6 @@
     <string name="imported_playlist">ਇੰਪੋਰਟ ਕੀਤੀ ਪਲੇਲਿਸਟ</string>
     <string name="bitrate_value">%1$d ਕਿਲੋਬਿਟ/ਸਕਿੰਟ</string>
     <string name="sample_rate_value">%1$d ਹਰਟਜ਼</string>
-    <string name="device_connect_confirm_pairing">ਪੇਅਰਿੰਗ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ</string>
-    <string name="device_connect_pairing_code">ਕੋਡ: %1$s</string>
-    <string name="device_connect_confirm">ਕੋਡ ਮੇਲ ਖਾਂਦੇ ਹਨ</string>
     <string name="import_error_unsupported_playlist_entries">ਇਸ ਪਲੇਲਿਸਟ ਵਿੱਚ ਲੋਕਲ ਫ਼ਾਈਲਾਂ ਜਾਂ ਸਿੱਧੇ ਲਿੰਕ ਹਨ ਜਿਨ੍ਹਾਂ ਤੱਕ Android ਪਹੁੰਚ ਨਹੀਂ ਕਰ ਸਕਦਾ। YouTube ਲਿੰਕਾਂ ਵਾਲੀ ਪਲੇਲਿਸਟ ਇੰਪੋਰਟ ਕਰੋ ਜਾਂ ਡੈਸਕਟਾਪ ਉੱਤੇ ਲੋਕਲ ਫ਼ਾਈਲਾਂ ਚੁਣੋ।</string>
     <string name="import_error_local_files_require_local_playlist">ਲੋਕਲ ਆਡੀਓ ਫ਼ਾਈਲਾਂ ਸਿਰਫ਼ ਲੋਕਲ ਪਲੇਲਿਸਟ ਵਿੱਚ ਇੰਪੋਰਟ ਕੀਤੀਆਂ ਜਾ ਸਕਦੀਆਂ ਹਨ।</string>
     <string name="import_error_file_read_failed">ਪਲੇਲਿਸਟ ਫ਼ਾਈਲ ਪੜ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ। ਇਸ ਨੂੰ ਦੁਬਾਰਾ ਚੁਣੋ ਅਤੇ ਫ਼ਾਈਲ ਦੀ ਪਹੁੰਚ ਦਿਓ।</string>
@@ -223,7 +217,6 @@
     <string name="statistics_chart_hour">ਘੰਟਾ</string>
     <string name="hide_from_library_local">ਇਸ ਡਿਵਾਈਸ ਉੱਤੇ ਲੁਕਾਓ</string>
     <string name="collection_sort_most_played">ਸਭ ਤੋਂ ਵੱਧ ਚਲਾਏ ਗਏ</string>
-    <string name="library_grid_columns">ਲਾਇਬ੍ਰੇਰੀ ਗਰਿੱਡ ਦੇ ਕਾਲਮ</string>
     <string name="artist_play_all">ਸਾਰੇ ਚਲਾਓ</string>
     <string name="remove_from_playlist">ਪਲੇਲਿਸਟ ਵਿੱਚੋਂ ਹਟਾਓ</string>
     <string name="subscribed_to_artist">%1$s ਨੂੰ ਸਬਸਕ੍ਰਾਈਬ ਕੀਤਾ ਗਿਆ</string>
@@ -257,4 +250,6 @@
     <string name="upload_empty_file">ਚੁਣੀ ਗਈ ਫ਼ਾਈਲ ਖਾਲੀ ਹੈ ਜਾਂ ਇਸ ਦਾ ਆਕਾਰ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।</string>
     <string name="upload_too_large">YouTube Music ਉੱਤੇ ਅੱਪਲੋਡ ਕੀਤੀਆਂ ਜਾਣ ਵਾਲੀਆਂ ਫ਼ਾਈਲਾਂ ਦਾ ਆਕਾਰ 300 MB ਤੋਂ ਘੱਟ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ।</string>
     <string name="upload_http_error">ਅੱਪਲੋਡ ਅਸਫਲ ਰਿਹਾ (%1$d)।</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s ਤੋਂ ਪਲੇਲਿਸਟ ਦੇ ਗੀਤ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ। ਪਲੇਲਿਸਟ ਐਕਸਪੋਰਟ ਕਰੋ ਅਤੇ ਗੀਤਾਂ ਦੀ ਸੂਚੀ ਪੇਸਟ ਕਰੋ।</string>
+    <string name="import_error_album_tracks_unavailable">%1$s ਤੋਂ ਐਲਬਮ ਦੇ ਗੀਤ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ। ਐਲਬਮ ਐਕਸਪੋਰਟ ਕਰੋ ਅਤੇ ਗੀਤਾਂ ਦੀ ਸੂਚੀ ਪੇਸਟ ਕਰੋ।</string>
 </resources>

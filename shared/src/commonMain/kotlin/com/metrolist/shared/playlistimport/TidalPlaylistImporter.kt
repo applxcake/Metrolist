@@ -2,6 +2,9 @@ package com.metrolist.shared.playlistimport
 
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.import_error_album_tracks_unavailable
+import com.metrolist.shared.generated.resources.import_error_playlist_tracks_unavailable
+import com.metrolist.shared.generated.resources.import_provider_tidal
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.track
 import com.metrolist.shared.network.bodyAsTextLimited
@@ -169,8 +172,7 @@ object TidalPlaylistImporter {
         if (tracks.isEmpty()) {
             return Result.failure(
                 IllegalStateException(
-                    "Tidal track listing is not available via public API. " +
-                        "Please export the playlist from Tidal and paste the track list.",
+                    getString(Res.string.import_error_playlist_tracks_unavailable, getString(Res.string.import_provider_tidal)),
                 ),
             )
         }
@@ -254,8 +256,7 @@ object TidalPlaylistImporter {
         if (tracks.isEmpty()) {
             return Result.failure(
                 IllegalStateException(
-                    "Tidal album track listing is not available via public API. " +
-                        "Please export the album from Tidal and paste the track list.",
+                    getString(Res.string.import_error_album_tracks_unavailable, getString(Res.string.import_provider_tidal)),
                 ),
             )
         }

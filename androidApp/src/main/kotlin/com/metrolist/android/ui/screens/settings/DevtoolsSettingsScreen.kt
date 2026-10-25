@@ -42,7 +42,6 @@ import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.devtools_disable_message
 import com.metrolist.shared.generated.resources.devtools_disable_title
 import com.metrolist.shared.generated.resources.devtools_playback_benchmark_description
-import com.metrolist.shared.generated.resources.devtools_playback_benchmark_open
 import com.metrolist.shared.generated.resources.devtools_playback_benchmark_title
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic_description

@@ -9,7 +9,7 @@
         <item quantity="one">%1$d valgt</item>
         <item quantity="other">%1$d valgt</item>
     </plurals>
-    <string name="history">Historie</string>
+    <string name="history">Lyttehistorikk</string>
     <string name="mood_and_genres">Stemning og sjangrer</string>
     <string name="account">Konto</string>
     <string name="quick_picks">Hurtigvalg</string>
@@ -25,7 +25,7 @@
     <string name="filter_downloaded">Nedlastede</string>
     <string name="filter_all">Alle</string>
     <string name="filter_videos">Videoer</string>
-    <string name="filter_community_playlists">Gemenskapsspillelister</string>
+    <string name="filter_community_playlists">Fellesskapets spillelister</string>
     <string name="filter_featured_playlists">Utvalgte spillelister</string>
     <string name="other_versions">Andre utgaver</string>
     <string name="liked_songs">Likte sanger</string>
@@ -95,7 +95,7 @@
         <item quantity="other">%1$d år</item>
     </plurals>
     <string name="undo">Angre</string>
-    <string name="lyrics_not_found">Sangtekster funnet ikke</string>
+    <string name="lyrics_not_found">Fant ingen sangtekster</string>
     <string name="sleep_timer">Søvntidsur</string>
     <string name="error_unknown">Ukjent feil</string>
     <string name="action_like">Lik</string>
@@ -106,7 +106,6 @@
     <string name="pure_black">Ren svart</string>
     <string name="squiggly">Snirklete</string>
     <string name="action_logout">Logg ut</string>
-    <string name="login">Logg inn</string>
     <string name="audio_quality">Lydkvalitet</string>
     <string name="audio_quality_auto">Automatisk</string>
     <string name="audio_quality_high">Høy</string>
@@ -118,7 +117,7 @@
     <string name="skip_silence">Hopp over stillhet</string>
     <string name="audio_normalization">Lydnormalisering</string>
     <string name="auto_skip_next_on_error">Hopp til neste sang automatisk når en feil oppstår</string>
-    <string name="auto_skip_next_on_error_desc">Sørger for at avspillingen er fortløpende</string>
+    <string name="auto_skip_next_on_error_desc">Spill neste sang hvis det oppstår en feil</string>
     <string name="stop_music_on_task_clear">Stopp musikk når programmet dras bort</string>
     <string name="storage">Lagring</string>
     <string name="image_cache">Bildehurtiglager</string>
@@ -143,7 +142,6 @@
     <string name="dismiss">Avvis</string>
     <string name="preview">Forhåndsvisning</string>
     <string name="about">Om</string>
-    <string name="app_version">Programversjon</string>
     <string name="settings_content_title">Innhold</string>
     <string name="appearance_title">Utseende</string>
     <string name="appearance_theme">Drakt</string>
@@ -159,13 +157,11 @@
     <string name="backup_restore_title">Sikkerhetskopiering og gjenoppretting</string>
     <string name="import_playlist">Importer spilleliste</string>
     <string name="playlist_name">Spillelistenavn</string>
-    <string name="scrobble_login_failed">Innlogging mislyktes</string>
     <string name="equalizer">Tonekontroll</string>
     <string name="lyrics_timing_unsynced">Usynkronisert sangtekst</string>
     <string name="lyrics_timing_line_synced">Linjesynkronisert sangtekst</string>
     <string name="lyrics_timing_word_synced">Ordsynkronisert sangtekst</string>
     <string name="artist">Artist</string>
-    <string name="settings_storage_used">%1$s brukt</string>
     <string name="liked">Likte</string>
     <string name="widget_music_player">Musikkspiller</string>
     <string name="ai_deepl_formality_default">Forvalg</string>
@@ -175,9 +171,6 @@
     <string name="imported_playlist">Spilleliste importert</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Bekreft sammenkobling</string>
-    <string name="device_connect_pairing_code">Kode: %1$s</string>
-    <string name="device_connect_confirm">Kodene samsvarer</string>
     <string name="import_error_unsupported_playlist_entries">Denne spillelisten inneholder lokale filer eller direktekoblinger som Android ikke har tilgang til. Importer en spilleliste med YouTube-koblinger, eller velg de lokale filene på en datamaskin.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale lydfiler kan bare importeres til en lokal spilleliste.</string>
     <string name="import_error_file_read_failed">Kunne ikke lese spillelistefilen. Velg den på nytt og gi tilgang til filen.</string>
@@ -197,7 +190,7 @@
     <string name="animated_cover_resolution_medium">Middels (720p)</string>
     <string name="animated_cover_resolution_high">Høy (1080p)</string>
     <string name="animated_cover_resolution_original">Original</string>
-    <string name="apple_music_artist_images_title">Apple Music artistbilder</string>
+    <string name="apple_music_artist_images_title">Artistbilder fra Apple Music</string>
     <string name="apple_music_artist_images_description">Bruk høyoppløselige Apple Music-profilbilder på artistsider.</string>
     <string name="apple_music_artist_videos_title">Apple Music-artistprofilvideoer</string>
     <string name="apple_music_artist_videos_description">Spill av animerte Apple Music-profilvideoer på artistsider når det er tilgjengelig.</string>
@@ -213,8 +206,8 @@
     <string name="youtube_canvas_mode_full_video">Full musikkvideo</string>
     <string name="enable_animated_covers">Aktiver animerte omslag</string>
     <string name="canvas_content_order">Innholdsrekkefølge på lerret</string>
-    <string name="canvas_content_order_desc">Velg hvilken animert kunstkilde som skal prøves først.</string>
-    <string name="canvas_source_youtube_music_video">YouTube musikkvideo</string>
+    <string name="canvas_content_order_desc">Velg hvilken kilde til animerte bilder som skal prøves først.</string>
+    <string name="canvas_source_youtube_music_video">YouTube-musikkvideo</string>
     <string name="openrouter_auth_instruction">Lim inn autorisasjonskoden som OpenRouter viser i nettleseren.</string>
     <string name="openrouter_auth_code">Autorisasjonskode</string>
     <string name="tempo_and_pitch">Tempo og tonehøyde</string>
@@ -245,7 +238,6 @@
     <string name="statistics_chart_hour">Time</string>
     <string name="hide_from_library_local">Skjul lokalt</string>
     <string name="collection_sort_most_played">Mest spilte</string>
-    <string name="library_grid_columns">Kolonner i bibliotekrutenettet</string>
     <string name="artist_play_all">Spill alle</string>
     <string name="subscribed_to_artist">Abonnerer på %1$s</string>
     <string name="subscribe">Abonner</string>
@@ -283,5 +275,7 @@
     <string name="upload_too_large">Filer som lastes opp til YouTube Music, må være mindre enn 300 MB.</string>
     <string name="upload_http_error">Opplastingen mislyktes (%1$d).</string>
     <string name="like_all">Lik alt</string>
-    <string name="dislike_all">Mislik alt</string>
+    <string name="dislike_all">Fjern alle likerklikk</string>
+    <string name="import_error_playlist_tracks_unavailable">Kunne ikke laste inn sangene i spillelisten fra %1$s. Eksporter spillelisten og lim inn sanglisten.</string>
+    <string name="import_error_album_tracks_unavailable">Kunne ikke laste inn sangene i albumet fra %1$s. Eksporter albumet og lim inn sanglisten.</string>
 </resources>

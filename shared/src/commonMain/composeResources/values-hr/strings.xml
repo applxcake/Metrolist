@@ -66,7 +66,7 @@
     <string name="download_resume_all">Nastavi sve</string>
     <string name="download_cancel_all">Otkaži sve</string>
     <string name="remove_download">Ukloni preuzimanje</string>
-    <string name="add_to_playlist">Dodaj playlistu</string>
+    <string name="add_to_playlist">Dodaj u playlistu</string>
     <string name="view_artist">Prikaži izvođača</string>
     <string name="view_song_info">Pogledaj informacije o pjesmi</string>
     <string name="view_album">Prikaži album</string>
@@ -161,9 +161,8 @@
     <string name="action_logout">Odjavi se</string>
     <string name="action_login">Prijavi se</string>
     <string name="action_not_now">Ne sada</string>
-    <string name="login">Prijava</string>
     <string name="youtube_session_expired_title">Možda ste odjavljeni</string>
-    <string name="youtube_session_expired_message">Prijavite se opet kako biste vratili značajke Youtube računa. Možete nastaviti koristiti preuzeti i predmemorirani sadržaj offline.</string>
+    <string name="youtube_session_expired_message">Prijavite se opet kako biste vratili značajke YouTube računa. Možete nastaviti koristiti preuzeti i predmemorirani sadržaj offline.</string>
     <string name="audio_quality">Kvaliteta zvuka</string>
     <string name="audio_quality_auto">Automatski</string>
     <string name="audio_quality_high">Visoka</string>
@@ -176,15 +175,15 @@
     <string name="skip_silence">Preskoči tišinu</string>
     <string name="audio_normalization">Normalizacija zvuka</string>
     <string name="auto_skip_next_on_error">Automatski preskoči do sljedeće pjesme kada dođe do greške</string>
-    <string name="auto_skip_next_on_error_desc">Osigurajte vaše kontinuirano iskustvo reprodukcije</string>
-    <string name="stop_music_on_task_clear">Zaustavi glazbu nakon brisanja zadatka</string>
+    <string name="auto_skip_next_on_error_desc">Prijeđi na sljedeću pjesmu kada dođe do greške pri reprodukciji</string>
+    <string name="stop_music_on_task_clear">Zaustavi glazbu kada ukloniš aplikaciju iz nedavnih aplikacija</string>
     <string name="storage">Spremište</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kvaliteta glazbenog spota</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Zadana rezolucija glazbenih spotova</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatska (Preporučena)</string>
+    <string xmlns:tools="http://schemas.android.com/tools" name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatska (preporučena)</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezolucija videozapisa</string>
-    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Promjeni rezoluciju videozapisa</string>
+    <string xmlns:tools="http://schemas.android.com/tools" name="music_video_resolution_desc" tools:ignore="MissingTranslation">Promijeni rezoluciju videozapisa</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Trenutačna kvaliteta</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">Predmemorija glazbenih videozapisa</string>
     <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Očisti predmemoriju glazbenih videozapisa</string>
@@ -204,10 +203,10 @@
     <string name="song_cache_location_shared_media">Zajednička mapa medijskih datoteka</string>
     <string name="song_cache_location_shared_media_desc">Vidljivo pod Android/media za upravitelje datotekama i skenere medija</string>
     <string name="song_cache_directory">Mapa predmemorije pjesama</string>
-    <string name="size_used">%1$s korišćeno</string>
+    <string name="size_used">%1$s korišteno</string>
     <string name="storage_in_total">%1$s ukupno</string>
     <string name="downloads">Preuzimanja</string>
-    <string name="youtube_playlists">Youtube liste za reprodukciju</string>
+    <string name="youtube_playlists">YouTube liste za reprodukciju</string>
     <string name="podcasts">Podkasti</string>
     <string name="download_location">Odaberi lokaciju preuzimanja</string>
     <string name="animated_cover_resolution">Kvaliteta animirane naslovnice</string>
@@ -223,7 +222,7 @@
     <string name="search_history">Povijest pretrage</string>
     <string name="pause_search_history">Pauziraj povijest pretrage</string>
     <string name="clear_search_history">Izbriši povijest pretrage</string>
-    <string name="settings_clear_search_history_description">Obriši spremljene upite za pretraživanje s ovog uređaja i Youtubea.</string>
+    <string name="settings_clear_search_history_description">Obriši spremljene upite za pretraživanje s ovog uređaja i YouTubea.</string>
     <string name="settings_clear_search_history_confirm_message">Ovo uklanja sve spremljene upite za pretraživanje. Ova se radnja ne može povratiti.</string>
     <string name="settings_show_secret">Prikaži tajnu</string>
     <string name="settings_hide_secret">Sakrij tajnu</string>
@@ -232,7 +231,7 @@
     <string name="hidden_playlists">Skrivene stavke zbirke</string>
     <string name="hidden_playlists_desc">Vratite stavke koje ste sakrili iz svoje zbirke</string>
     <string name="hidden_playlists_empty">Nema skrivenih stavki u zbirci</string>
-    <string name="hidden_playlists_empty_desc">Stavke koje sakrijete iz Zbirke pojaviti će se ovdje.</string>
+    <string name="hidden_playlists_empty_desc">Stavke koje sakrijete iz Zbirke pojavit će se ovdje.</string>
     <string name="hide_from_library">Sakrij iz Zbirke</string>
     <string name="hide_from_library_local">Sakrij lokalno</string>
     <string name="hide_explicit">Sakrij eksplicitan sadržaj</string>
@@ -247,7 +246,6 @@
     <string name="dismiss">Odbaci</string>
     <string name="preview">Pregled</string>
     <string name="about">Informacije</string>
-    <string name="app_version">Verzija aplikacije</string>
     <string name="settings_content_title">Sadržaj</string>
     <string name="settings_about_title">O Metrolistu</string>
     <string name="settings_search_placeholder">Pretraži postavke</string>
@@ -265,8 +263,8 @@
     <string name="material_you_description">Koristi generiranu Material šemu boja</string>
     <string name="song_artwork_colors">Boje naslovnice</string>
     <string name="song_artwork_colors_description">Zamijeni boje aplikacije naslovnicom trenutne pjesme kada je dostupno</string>
-    <string name="theme_palette_style">Stil Palete</string>
-    <string name="theme_palette_style_system_description">Kontrolirano od Androida dok su boje sistema aktiviranje</string>
+    <string name="theme_palette_style">Stil palete</string>
+    <string name="theme_palette_style_system_description">Android upravlja paletom dok su boje sustava aktivne</string>
     <string name="app_icon_zenith_white">Zenit Bijela</string>
     <string name="app_font_choose">Odaberi font</string>
     <string name="app_font_picker_desc">Odaberi TTF ili OTF datoteku. Metrolist će ju kopirati u privatni prostor za pohranu aplikacije.</string>
@@ -295,7 +293,6 @@
     <string name="artwork_sources">Izvori naslovnica</string>
     <string name="immersive_player">Imerzivni player</string>
     <string name="immersive_player_description">Sakrij trake sustava dok je player proširen</string>
-    <string name="navigation">Navigacija</string>
     <string name="song_gestures">Geste za pjesme</string>
     <string name="appearance_enable_swipe_to_change_track">Povuci naslovnicu za promjenu pjesme</string>
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Reproduciraj video zapise u mini player-u</string>
@@ -308,20 +305,20 @@
     <string name="appearance_show_search_tab">Prikaži karticu Pretraživanje</string>
     <string name="appearance_show_library_tab">Prikaži karticu Zbirka</string>
     <string name="mysterious_fourth_tab">Misteriozna četvrta kartica</string>
-    <string name="mysterious_fourth_tab_description">Preostale kartice se sakrivaju. Otvorite meni profila uđite u Postavke i pozovite ih nazad.</string>
+    <string name="mysterious_fourth_tab_description">Ostale kartice su skrivene. Otvorite izbornik računa, idite u Postavke i ponovno ih uključite.</string>
     <string name="appearance_slim_bottom_nav">Tanka donja navigacijska traka</string>
     <string name="appearance_slim_bottom_nav_description">Ukloni oznake iz navigacijske trake</string>
     <string name="appearance_swipe_song_gesture">Pokret klizanja za pjesmu</string>
-    <string name="appearance_swipe_song_gesture_description">Povucite pjesmu prema ljevo kako bi ste je dodali u red čekanja ili u desno kako bi ste ju pustili sljedeću</string>
+    <string name="appearance_swipe_song_gesture_description">Povucite pjesmu ulijevo da je dodate u red čekanja ili udesno da je reproducirate sljedeću</string>
     <string name="appearance_swipe_song_gesture_playlists">Pokret povlačenja za pjesme na popisima za reprodukciju</string>
-    <string name="appearance_swipe_song_gesture_playlists_description">Povucite pjesmu kako bi ste ju uklonili iz popisa za reprodukciju</string>
+    <string name="appearance_swipe_song_gesture_playlists_description">Povucite pjesmu da je uklonite s popisa za reprodukciju</string>
     <string name="appearance_enable_haptic_feedback">Haptička povratna informacija</string>
     <string name="appearance_enable_haptic_feedback_description">Vibriraj na pritisak gumba i interakcije</string>
     <string name="appearance_auto_playlists">Automatski popisi pjesama</string>
     <string name="appearance_show_liked_playlist">Prikaži popis za reprodukciju \"Sviđa mi se\"</string>
     <string name="appearance_show_downloaded_playlist">Prikaži popis za reprodukciju \"Preuzeto\"</string>
     <string name="appearance_show_top_playlist">Prikaži popis za reprodukciju \"Top\"</string>
-    <string name="appearance_show_uploaded_playlist">Prikaži popis za reprodukciju \"Preneseno*</string>
+    <string name="appearance_show_uploaded_playlist">Prikaži popis za reprodukciju \u0022Preneseno\u0022</string>
     <string name="player_settings_title">Plejer i zvuk</string>
     <string name="lyrics_text_position_left">Lijevo</string>
     <string name="lyrics_text_position_center">Centar</string>
@@ -330,13 +327,11 @@
     <string name="backup_restore_title">Sigurnosna kopija i obnova</string>
     <string name="import_playlist">Uvezi playlistu</string>
     <string name="playlist_name">Ime playliste</string>
-    <string name="scrobble_login_failed">Prijava nije uspjela</string>
     <string name="equalizer">Ekvilajzer</string>
     <string name="lyrics_timing_unsynced">Nesinkronizirani stihovi</string>
     <string name="lyrics_timing_line_synced">Stihovi sinkronizirani po retcima</string>
     <string name="lyrics_timing_word_synced">Stihovi sinkronizirani po riječima</string>
     <string name="artist">Izvođač</string>
-    <string name="settings_storage_used">%1$s korišćeno</string>
     <string name="liked">Sviđa mi se</string>
     <string name="widget_music_player">Plejer glazbe</string>
     <string name="ai_deepl_formality_default">Zadano</string>
@@ -346,9 +341,6 @@
     <string name="imported_playlist">Uvezena playlista</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Potvrdite uparivanje</string>
-    <string name="device_connect_pairing_code">Kôd: %1$s</string>
-    <string name="device_connect_confirm">Kodovi se podudaraju</string>
     <string name="import_error_unsupported_playlist_entries">Ovaj popis za reprodukciju sadrži lokalne datoteke ili izravne poveznice kojima Android ne može pristupiti. Uvezite popis s poveznicama na YouTube ili odaberite lokalne datoteke na računalu.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne audiodatoteke mogu se uvesti samo u lokalni popis za reprodukciju.</string>
     <string name="import_error_file_read_failed">Datoteku popisa za reprodukciju nije moguće pročitati. Odaberite je ponovno i dopustite pristup datoteci.</string>
@@ -368,7 +360,7 @@
     <string name="apple_music_artist_videos_title">Videozapisi profila izvođača na Apple Musicu</string>
     <string name="apple_music_artist_videos_description">Reproducirajte animirane videozapise profila Apple Music na stranicama izvođača kada su dostupni.</string>
     <string name="apple_music_artist_video_quality_title">Kvaliteta videozapisa profila umjetnika</string>
-    <string name="apple_music_artist_video_quality_description">Odaberite maksimalnu razlučivost za videozapise profila animiranog izvođača.</string>
+    <string name="apple_music_artist_video_quality_description">Odaberite maksimalnu razlučivost za animirane videozapise profila izvođača.</string>
     <string name="youtube_canvas_quality">YouTube kvaliteta platna</string>
     <string name="youtube_canvas_quality_desc">Razlučivost koja se koristi za YouTube glazbene videozapise prikazane kao platnene pozadine.</string>
     <string name="youtube_canvas_mode">Reprodukcija YouTube platna</string>
@@ -378,7 +370,7 @@
     <string name="youtube_canvas_mode_short_clips">Kratki isječci</string>
     <string name="youtube_canvas_mode_full_video">Cijeli glazbeni video</string>
     <string name="canvas_content_order">Redoslijed sadržaja platna</string>
-    <string name="canvas_content_order_desc">Odaberite koji će se izvor animiranog umjetničkog djela prvi isprobati.</string>
+    <string name="canvas_content_order_desc">Odaberite koji će se izvor animiranih slika prvi provjeriti.</string>
     <string name="canvas_source_youtube_music_video">YouTube glazbeni video</string>
     <string name="openrouter_auth_instruction">Zalijepite autorizacijski kod koji OpenRouter prikazuje u pregledniku.</string>
     <string name="openrouter_auth_code">Autorizacijski kod</string>
@@ -409,7 +401,6 @@
     <string name="statistics_chart_more">Više</string>
     <string name="statistics_chart_hour">Sat</string>
     <string name="collection_sort_most_played">Najviše reproducirano</string>
-    <string name="library_grid_columns">Stupci mreže zbirke</string>
     <string name="artist_play_all">Reproduciraj sve</string>
     <string name="subscribed_to_artist">Pretplatili ste se na %1$s</string>
     <string name="subscribe">Pretplati se</string>
@@ -446,6 +437,8 @@
     <string name="upload_empty_file">Odabrana datoteka je prazna ili njezina veličina nije dostupna.</string>
     <string name="upload_too_large">Datoteke za prijenos na YouTube Music moraju biti manje od 300 MB.</string>
     <string name="upload_http_error">Prijenos nije uspio (%1$d).</string>
-    <string name="like_all">Slično svemu</string>
-    <string name="dislike_all">Ne volim sve</string>
+    <string name="like_all">Označi sve sa \u0022Sviđa mi se\u0022</string>
+    <string name="dislike_all">Ukloni sve oznake \u0022Sviđa mi se\u0022</string>
+    <string name="import_error_playlist_tracks_unavailable">Nije moguće učitati pjesme popisa za reprodukciju s usluge %1$s. Izvezite popis za reprodukciju i zalijepite popis pjesama.</string>
+    <string name="import_error_album_tracks_unavailable">Nije moguće učitati pjesme albuma s usluge %1$s. Izvezite album i zalijepite popis pjesama.</string>
 </resources>

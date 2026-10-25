@@ -3,12 +3,9 @@
     <!-- Translators: Option or section label for a custom download folder in the storage settings. -->
     <string name="song_cache_location_custom">Custom folder</string>
     <!-- Translators: Supporting text beneath the custom download folder option in the storage settings. -->
-    <string name="song_cache_location_custom_desc">Custom folder selected via Storage Access Framework</string>
+    <string name="song_cache_location_custom_desc">Folder selected with the Storage Access Framework</string>
     <string name="bitrate_value">%1$d kbps</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Confirm pairing</string>
-    <string name="device_connect_pairing_code">Code: %1$s</string>
-    <string name="device_connect_confirm">Codes match</string>
     <string name="import_error_unsupported_playlist_entries">This playlist contains local files or direct URLs that Android cannot access. Import a playlist containing YouTube links, or choose the local files on desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Local audio files can only be imported into a local playlist.</string>
     <string name="import_error_file_read_failed">Could not read the playlist file. Choose it again and grant file access.</string>
@@ -16,4 +13,6 @@
     <string name="credits_collaborators_section">Collaborators</string>
     <string name="credits_leads_section">Leads</string>
     <string name="credits_creator_section">Creator</string>
+    <string name="import_error_playlist_tracks_unavailable">Could not load the playlist's tracks from %1$s. Export the playlist and paste the track list.</string>
+    <string name="import_error_album_tracks_unavailable">Could not load the album's tracks from %1$s. Export the album and paste the track list.</string>
 </resources>

@@ -72,7 +72,7 @@
     <string name="create_playlist">プレイリストを作成</string>
     <string name="error_playlist_name_empty">プレイリストの名前は空白にできません。</string>
     <string name="duplicates">重複</string>
-    <string name="add_anyway">気にせず追加</string>
+    <string name="add_anyway">そのまま追加</string>
     <plurals name="n_artist">
         <item quantity="other">%1$d人のアーティスト</item>
     </plurals>
@@ -101,7 +101,6 @@
     <string name="squiggly">くねくね</string>
     <string name="action_logout">ログアウト</string>
     <string name="action_login">ログイン</string>
-    <string name="login">ログイン</string>
     <string name="audio_quality">音質</string>
     <string name="audio_quality_auto">自動</string>
     <string name="audio_quality_high">高</string>
@@ -110,10 +109,10 @@
     <string name="persistent_queue">再生キューを保持</string>
     <string name="persistent_queue_desc">アプリ起動時に前回のキューを復元</string>
     <string name="auto_load_more">曲を自動で追加</string>
-    <string name="skip_silence">無音の部分を早送り</string>
+    <string name="skip_silence">無音部分をスキップ</string>
     <string name="audio_normalization">音量を均一化</string>
     <string name="auto_skip_next_on_error">エラー発生時に自動で次の曲を再生</string>
-    <string name="auto_skip_next_on_error_desc">継続的な音楽体験を維持します</string>
+    <string name="auto_skip_next_on_error_desc">エラーが発生しても再生を続けます</string>
     <string name="stop_music_on_task_clear">タスクを削除したら再生を停止</string>
     <string name="storage">ストレージ</string>
     <string name="image_cache">画像のキャッシュ</string>
@@ -138,14 +137,13 @@
     <string name="dismiss">非表示</string>
     <string name="preview">プレビュー</string>
     <string name="about">アプリについて</string>
-    <string name="app_version">アプリのバージョン</string>
     <string name="settings_content_title">コンテンツ</string>
     <string name="appearance_title">外観</string>
     <string name="appearance_theme">テーマ</string>
     <string name="app_font_system">システムに従う</string>
     <string name="appearance_player">プレーヤー</string>
     <string name="appearance_misc">その他</string>
-    <string name="appearance_default_open_tab">アプリを起動時に開くタブ</string>
+    <string name="appearance_default_open_tab">起動時に開くタブ</string>
     <string name="player_settings_title">プレーヤーとオーディオ</string>
     <string name="lyrics_text_position_left">左</string>
     <string name="lyrics_text_position_center">中央</string>
@@ -154,13 +152,11 @@
     <string name="backup_restore_title">バックアップと復元</string>
     <string name="import_playlist">プレイリストをインポート</string>
     <string name="playlist_name">プレイリストの名前</string>
-    <string name="scrobble_login_failed">ログインに失敗しました</string>
     <string name="equalizer">イコライザー</string>
     <string name="lyrics_timing_unsynced">同期なしの歌詞</string>
     <string name="lyrics_timing_line_synced">行単位で同期した歌詞</string>
     <string name="lyrics_timing_word_synced">単語単位で同期した歌詞</string>
     <string name="artist">アーティスト</string>
-    <string name="settings_storage_used">%1$s使用中</string>
     <string name="liked">高評価済み</string>
     <string name="widget_music_player">音楽プレーヤー</string>
     <string name="ai_deepl_formality_default">標準</string>
@@ -170,9 +166,6 @@
     <string name="imported_playlist">インポートしたプレイリスト</string>
     <string name="bitrate_value">%1$d kbps</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">ペア設定を確認</string>
-    <string name="device_connect_pairing_code">コード: %1$s</string>
-    <string name="device_connect_confirm">コードが一致しています</string>
     <string name="import_error_unsupported_playlist_entries">このプレイリストには、Android からアクセスできないローカルファイルまたは直接リンクが含まれています。YouTube リンクを含むプレイリストを読み込むか、デスクトップ版でローカルファイルを選択してください。</string>
     <string name="import_error_local_files_require_local_playlist">ローカル音声ファイルはローカルプレイリストにのみ読み込めます。</string>
     <string name="import_error_file_read_failed">プレイリストファイルを読み取れませんでした。もう一度選択し、ファイルへのアクセスを許可してください。</string>
@@ -215,13 +208,13 @@
     <string name="playback_pitch">音程（半音）</string>
     <string name="widget_recognizer_name">楽曲認識</string>
     <string name="widget_recognizer_description">周囲で流れている曲を認識できるウィジェット</string>
-    <string name="widget_recognizer_tap_to_search">タップして開始</string>
+    <string name="widget_recognizer_tap_to_search">タップして曲を特定</string>
     <string name="widget_recognizer_processing">認識中…</string>
     <string name="widget_recognizer_no_match">一致する曲が見つかりませんでした。もう一度お試しください</string>
     <string name="widget_recognizer_mic_desc">音楽を特定します</string>
     <string name="widget_recognizer_channel_name">楽曲認識</string>
     <string name="widget_recognizer_channel_desc">ウィジェットから曲を認識している間、通知を表示します</string>
-    <string name="widget_recognizer_notification_text">音声を録音中…</string>
+    <string name="widget_recognizer_notification_text">曲を特定するために録音中…</string>
     <string name="language_hinglish">ヒングリッシュ（ラテン文字）</string>
     <string name="connected_devices">接続済みのデバイス</string>
     <string name="available_devices">利用可能なデバイス</string>
@@ -248,7 +241,6 @@
     <string name="statistics_chart_hour">時刻</string>
     <string name="hide_from_library_local">この端末で非表示</string>
     <string name="collection_sort_most_played">再生回数順</string>
-    <string name="library_grid_columns">ライブラリのグリッド列数</string>
     <string name="artist_play_all">すべて再生</string>
     <string name="subscribed_to_artist">%1$s を登録しました</string>
     <string name="subscribe">登録</string>
@@ -287,4 +279,6 @@
     <string name="upload_http_error">アップロードに失敗しました（%1$d）。</string>
     <string name="like_all">すべて高評価</string>
     <string name="dislike_all">すべて低評価</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s からプレイリストの曲を読み込めませんでした。プレイリストをエクスポートし、曲の一覧を貼り付けてください。</string>
+    <string name="import_error_album_tracks_unavailable">%1$s からアルバムの曲を読み込めませんでした。アルバムをエクスポートし、曲の一覧を貼り付けてください。</string>
 </resources>

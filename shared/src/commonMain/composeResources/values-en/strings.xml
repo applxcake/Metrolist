@@ -4,16 +4,13 @@
 <!-- See docs/translation-attribution.md for credits and licensing. -->
 <resources>
     <string name="song_cache_location_custom">Custom folder</string>
-    <string name="song_cache_location_custom_desc">Custom folder selected via Storage Access Framework</string>
+    <string name="song_cache_location_custom_desc">Folder selected with the Storage Access Framework</string>
     <string name="lyrics_timing_unsynced">Unsynced lyrics</string>
     <string name="lyrics_timing_line_synced">Line-synced lyrics</string>
     <string name="lyrics_timing_word_synced">Word-synced lyrics</string>
     <string name="app_language">App language</string>
     <string name="bitrate_value">%1$d kbps</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Confirm pairing</string>
-    <string name="device_connect_pairing_code">Code: %1$s</string>
-    <string name="device_connect_confirm">Codes match</string>
     <string name="import_error_unsupported_playlist_entries">This playlist contains local files or direct URLs that Android cannot access. Import a playlist containing YouTube links, or choose the local files on desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Local audio files can only be imported into a local playlist.</string>
     <string name="import_error_file_read_failed">Could not read the playlist file. Choose it again and grant file access.</string>
@@ -65,7 +62,6 @@
     <string name="cast_description">Play music on your TV, Chromecast or Sonos speakers using the same Wi-Fi</string>
     <string name="hide_from_library_local">Hide locally</string>
     <string name="collection_sort_most_played">Most played</string>
-    <string name="library_grid_columns">Library grid columns</string>
     <string name="artist_play_all">Play all</string>
     <string name="subscribed_to_artist">Subscribed to %1$s</string>
     <string name="add_to_playlist">Add to playlist</string>

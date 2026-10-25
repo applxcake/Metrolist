@@ -153,7 +153,6 @@
     <string name="action_logout">লগ আউট করুন</string>
     <string name="action_login">লগ ইন করুন</string>
     <string name="action_not_now">এখন নয়</string>
-    <string name="login">লগ ইন</string>
     <string name="youtube_session_expired_title">আপনার অ্যাকাউন্ট থেকে সাইন-আউট হয়ে গেছে</string>
     <string name="audio_quality">অডিও কোয়ালিটি</string>
     <string name="audio_quality_auto">অটো</string>
@@ -166,7 +165,7 @@
     <string name="skip_silence">নীরব সময়টুকু স্কিপ করুন</string>
     <string name="audio_normalization">অডিও নরমালাইজেশন</string>
     <string name="auto_skip_next_on_error">ত্রুটি ঘটলে স্বয়ংক্রিয়ভাবে পরবর্তী গানে চলে যাওয়া</string>
-    <string name="auto_skip_next_on_error_desc">আপনার অবিচ্ছিন্ন প্লেব্যাক অভিজ্ঞতা নিশ্চিত করুন</string>
+    <string name="auto_skip_next_on_error_desc">ত্রুটি হলে পরের গান চালান</string>
     <string name="stop_music_on_task_clear">টাস্ক ক্লিয়ার হলে মিউজিক বন্ধ করুন</string>
     <string name="storage">স্টোরেজ</string>
     <string name="image_cache">ইমেজ ক্যাশ</string>
@@ -191,7 +190,6 @@
     <string name="dismiss">বাতিল করুন</string>
     <string name="preview">প্রিভিউ</string>
     <string name="about">অ্যাপ সম্পর্কে</string>
-    <string name="app_version">অ্যাপ ভার্সন</string>
     <string name="settings_content_title">কনটেন্ট</string>
     <string name="appearance_title">স্টাইল</string>
     <string name="appearance_theme">থিম</string>
@@ -207,13 +205,11 @@
     <string name="backup_restore_title">ব্যাকআপ এবং রিস্টোর</string>
     <string name="import_playlist">প্লেলিস্ট ইমপোর্ট করুন</string>
     <string name="playlist_name">প্লেলিস্টের নাম</string>
-    <string name="scrobble_login_failed">লগইন ব্যর্থ হয়েছে</string>
     <string name="equalizer">অডিও টিউনার</string>
     <string name="lyrics_timing_unsynced">সময়চিহ্ন ছাড়া গানের কথা</string>
     <string name="lyrics_timing_line_synced">লাইন অনুযায়ী সমলয় গানের কথা</string>
     <string name="lyrics_timing_word_synced">শব্দ অনুযায়ী সমলয় গানের কথা</string>
     <string name="artist">আর্টিস্ট</string>
-    <string name="settings_storage_used">%1$s ব্যবহৃত</string>
     <string name="liked">লাইকড</string>
     <string name="widget_music_player">প্লেয়ার</string>
     <string name="ai_deepl_formality_default">ডিফল্ট</string>
@@ -223,9 +219,6 @@
     <string name="imported_playlist">ইমপোর্টেড করা প্লেলিস্ট</string>
     <string name="bitrate_value">%1$d কিলোবিট/সেকেন্ড</string>
     <string name="sample_rate_value">%1$d হার্টজ</string>
-    <string name="device_connect_confirm_pairing">পেয়ারিং নিশ্চিত করুন</string>
-    <string name="device_connect_pairing_code">কোড: %1$s</string>
-    <string name="device_connect_confirm">কোড মিলেছে</string>
     <string name="import_error_unsupported_playlist_entries">এই প্লেলিস্টে এমন স্থানীয় ফাইল বা সরাসরি লিংক আছে যা Android ব্যবহার করতে পারে না। YouTube লিংকসহ একটি প্লেলিস্ট আমদানি করুন, অথবা ডেস্কটপে স্থানীয় ফাইলগুলো বেছে নিন।</string>
     <string name="import_error_local_files_require_local_playlist">স্থানীয় অডিও ফাইল শুধু স্থানীয় প্লেলিস্টে আমদানি করা যায়।</string>
     <string name="import_error_file_read_failed">প্লেলিস্ট ফাইলটি পড়া যায়নি। আবার ফাইলটি বেছে নিয়ে প্রবেশাধিকার দিন।</string>
@@ -260,7 +253,7 @@
     <string name="youtube_canvas_mode_full_video">সম্পূর্ণ মিউজিক ভিডিও</string>
     <string name="enable_animated_covers">অ্যানিমেটেড কভার সক্ষম করুন</string>
     <string name="canvas_content_order">ক্যানভাস কন্টেন্ট অর্ডার</string>
-    <string name="canvas_content_order_desc">কোন অ্যানিমেটেড আর্টওয়ার্ক উত্সটি প্রথমে চেষ্টা করা হয়েছে তা চয়ন করুন৷</string>
+    <string name="canvas_content_order_desc">কোন অ্যানিমেটেড আর্টওয়ার্ক উৎসটি আগে ব্যবহার করা হবে তা বেছে নিন</string>
     <string name="canvas_source_youtube_music_video">ইউটিউব মিউজিক ভিডিও</string>
     <string name="openrouter_auth_instruction">আপনার ব্রাউজারে OpenRouter দেখানো অনুমোদন কোডটি পেস্ট করুন।</string>
     <string name="openrouter_auth_code">অনুমোদন কোড</string>
@@ -301,7 +294,6 @@
     <string name="statistics_chart_hour">ঘণ্টা</string>
     <string name="hide_from_library_local">স্থানীয়ভাবে লুকান</string>
     <string name="collection_sort_most_played">সবচেয়ে বেশি চালানো</string>
-    <string name="library_grid_columns">লাইব্রেরি গ্রিডের কলাম</string>
     <string name="artist_play_all">সব চালান</string>
     <string name="subscribed_to_artist">%1$s-এর সদস্যতা নেওয়া হয়েছে</string>
     <string name="subscribe">সদস্যতা নিন</string>
@@ -340,4 +332,6 @@
     <string name="upload_http_error">আপলোড ব্যর্থ হয়েছে (%1$d)।</string>
     <string name="like_all">সবগুলো লাইক করুন</string>
     <string name="dislike_all">সবগুলো ডিজলাইক করুন</string>
+    <string name="import_error_playlist_tracks_unavailable">%1$s থেকে প্লেলিস্টের গানগুলো লোড করা যায়নি। প্লেলিস্টটি এক্সপোর্ট করে গানের তালিকা পেস্ট করুন।</string>
+    <string name="import_error_album_tracks_unavailable">%1$s থেকে অ্যালবামের গানগুলো লোড করা যায়নি। অ্যালবামটি এক্সপোর্ট করে গানের তালিকা পেস্ট করুন।</string>
 </resources>
