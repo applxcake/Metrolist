@@ -1,3 +1,5 @@
+import org.gradle.api.Action
+import org.gradle.api.Task
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.InputDirectory
@@ -169,6 +171,136 @@ tasks
         dependsOn(":shared:verifyDesktopJarIntegrity")
     }
 
+private class VerifyReleaseDistributableAction(
+    private val appDirectory: File,
+    private val desktopClasses: File,
+    private val sharedClasses: File,
+    private val expectedSqlitePrefix: String,
+    private val keptNativePrefixes: List<String>,
+    private val expectedFfmpegPrefix: String,
+    private val jniPrefix: String,
+    private val jniExtension: String,
+    private val platform: String,
+    private val requireLinuxArm64WebView: Boolean,
+) : Action<Task> {
+    override fun execute(task: Task) {
+        val root = appDirectory
+        val runtimeRelease =
+            root.walkTopDown().single { it.name == "release" && it.parentFile.resolve("lib/modules").isFile }
+        val runtimeProperties = Properties().apply { runtimeRelease.inputStream().use(::load) }
+        check(Runtime.Version.parse(runtimeProperties.getProperty("JAVA_VERSION").trim('"')).feature() == 25) {
+            "Release distributable must bundle Java 25"
+        }
+        val baseArchive = runtimeRelease.parentFile.resolve("lib/server/classes_coh.jsa")
+        val windowsBaseArchive = runtimeRelease.parentFile.resolve("bin/server/classes_coh.jsa")
+        check(listOf(baseArchive, windowsBaseArchive).any { it.isFile && it.length() > 0 }) {
+            "Release distributable must contain a base CDS archive"
+        }
+        val launcherConfig = root.walkTopDown().single { it.name == "Metrolist.cfg" }.readText()
+        listOf(
+            "-Xshare:auto",
+            "-XX:+VerifySharedSpaces",
+            "-XX:+AutoCreateSharedArchive",
+            "-XX:SharedArchiveFile=",
+            "-Dmetrolist.cds.cache=",
+        ).forEach { option ->
+            check(launcherConfig.contains("java-options=$option")) { "Release launcher is missing $option" }
+        }
+        val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
+        if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
+
+        check(jars.none { it.name.contains("quickjs", ignoreCase = true) }) {
+            "Release distributable must not contain QuickJS JARs"
+        }
+        check(jars.none { it.name.startsWith("kotlin-reflect-") }) {
+            "Release distributable must not contain kotlin-reflect"
+        }
+        check(jars.none { it.name.startsWith("pinyin-") || it.name.startsWith("nlp-common-") || it.name.startsWith("heaven-") }) {
+            "Release distributable must use the in-tree Mandarin table"
+        }
+
+        URLClassLoader(jars.map { it.toURI().toURL() }.toTypedArray(), ClassLoader.getPlatformClassLoader()).use { loader ->
+            listOf(
+                "com.atilika.kuromoji.viterbi.ViterbiNode\$Type",
+                "javax.jmdns.ServiceInfo\$Fields",
+            ).forEach { className ->
+                check(loader.loadClass(className).enumConstants?.isNotEmpty() == true) {
+                    "Release enum $className must retain values() for EnumMap reflection"
+                }
+            }
+        }
+
+        val packagedEntries = mutableSetOf<String>()
+        jars.forEach { jar ->
+            ZipFile(jar).use { archive ->
+                val entries = archive.entries().asSequence().toList()
+                entries.forEach { packagedEntries += it.name }
+                entries.filterNot { it.isDirectory }.forEach { entry ->
+                    archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
+                }
+            }
+        }
+        check(packagedEntries.none { it.contains("quickjs", ignoreCase = true) }) {
+            "Release distributable must not contain QuickJS classes or natives"
+        }
+        check("kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class" !in packagedEntries) {
+            "Release distributable must not contain repackaged kotlin-reflect classes"
+        }
+        check("romanization/mandarin.bin" in packagedEntries) {
+            "Release distributable is missing the Mandarin table"
+        }
+        if (requireLinuxArm64WebView && "linux-aarch64/libcomposewebview_wry.so" !in packagedEntries) {
+            throw GradleException("Release distributable is missing the Linux ARM64 WebView native library")
+        }
+        val sqliteNatives = packagedEntries.filter { it.startsWith("org/sqlite/native/") && !it.endsWith('/') }
+        if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqlitePrefix) }) {
+            throw GradleException("Release distributable must contain only $expectedSqlitePrefix SQLite natives")
+        }
+        val ffmpegNatives =
+            packagedEntries.filter {
+                it.startsWith("org/bytedeco/ffmpeg/") && it.matches(Regex(".*\\.(so(\\..*)?|dylib|dll)$"))
+            }
+        check(ffmpegNatives.isNotEmpty() && ffmpegNatives.all { it.startsWith(expectedFfmpegPrefix) }) {
+            "Release distributable must contain only $expectedFfmpegPrefix FFmpeg natives"
+        }
+        for (library in listOf("avutil", "swresample", "avcodec", "avformat", "swscale", "avfilter", "avdevice")) {
+            check("$expectedFfmpegPrefix$jniPrefix$library.$jniExtension" in packagedEntries) {
+                "Release distributable is missing the FFmpeg $library JNI library"
+            }
+            val libraryPrefix = "$expectedFfmpegPrefix${if (platform == "win") "" else "lib"}$library"
+            check(ffmpegNatives.any { it.startsWith(libraryPrefix) }) {
+                "Release distributable is missing the FFmpeg $library shared library"
+            }
+        }
+        val foreignNatives =
+            packagedEntries.filter { entry ->
+                entry.matches(Regex(".*\\.(so|dll|dylib|jnilib)$")) &&
+                    (entry.startsWith("com/sun/jna/") || entry.startsWith("jni/") || entry.contains("composewebview_wry")) &&
+                    keptNativePrefixes.none(entry::startsWith)
+            }
+        check(foreignNatives.isEmpty()) {
+            "Release distributable must not contain other platforms' natives: ${foreignNatives.take(5)}"
+        }
+        check(listOf("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe").none { "$expectedFfmpegPrefix$it" in packagedEntries }) {
+            "Release distributable must not contain unused FFmpeg command-line tools"
+        }
+        val compiledClasses =
+            listOf(desktopClasses, sharedClasses)
+                .flatMap { classesDirectory ->
+                    classesDirectory
+                        .walkTopDown()
+                        .filter { it.isFile && it.extension == "class" }
+                        .map { it.relativeTo(classesDirectory).invariantSeparatorsPath }
+                        .toList()
+                }.toSet()
+        if (compiledClasses.isEmpty()) throw GradleException("Desktop compilation produced no application classes")
+        val missingClasses = compiledClasses - packagedEntries
+        if (missingClasses.isNotEmpty()) {
+            throw GradleException("Release distributable is missing ${missingClasses.size} compiled application classes")
+        }
+    }
+}
+
 val verifyReleaseDistributableJars =
     tasks.register("verifyReleaseDistributableJars") {
         group = "verification"
@@ -201,122 +333,20 @@ val verifyReleaseDistributableJars =
             }
         val requireLinuxArm64WebView = currentOperatingSystem.isLinux && isArm64
 
-        doLast {
-            val root = appDirectory.get().asFile
-            val runtimeRelease =
-                root.walkTopDown().single { it.name == "release" && it.parentFile.resolve("lib/modules").isFile }
-            val runtimeProperties = Properties().apply { runtimeRelease.inputStream().use(::load) }
-            check(Runtime.Version.parse(runtimeProperties.getProperty("JAVA_VERSION").trim('"')).feature() == 25) {
-                "Release distributable must bundle Java 25"
-            }
-            val baseArchive = runtimeRelease.parentFile.resolve("lib/server/classes_coh.jsa")
-            val windowsBaseArchive = runtimeRelease.parentFile.resolve("bin/server/classes_coh.jsa")
-            check(listOf(baseArchive, windowsBaseArchive).any { it.isFile && it.length() > 0 }) {
-                "Release distributable must contain a base CDS archive"
-            }
-            val launcherConfig = root.walkTopDown().single { it.name == "Metrolist.cfg" }.readText()
-            listOf(
-                "-Xshare:auto",
-                "-XX:+VerifySharedSpaces",
-                "-XX:+AutoCreateSharedArchive",
-                "-XX:SharedArchiveFile=",
-                "-Dmetrolist.cds.cache=",
-            ).forEach { option ->
-                check(launcherConfig.contains("java-options=$option")) { "Release launcher is missing $option" }
-            }
-            val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
-            if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
-
-            check(jars.none { it.name.contains("quickjs", ignoreCase = true) }) {
-                "Release distributable must not contain QuickJS JARs"
-            }
-            check(jars.none { it.name.startsWith("kotlin-reflect-") }) {
-                "Release distributable must not contain kotlin-reflect"
-            }
-            check(jars.none { it.name.startsWith("pinyin-") || it.name.startsWith("nlp-common-") || it.name.startsWith("heaven-") }) {
-                "Release distributable must use the in-tree Mandarin table"
-            }
-
-            URLClassLoader(jars.map { it.toURI().toURL() }.toTypedArray(), ClassLoader.getPlatformClassLoader()).use { loader ->
-                listOf(
-                    "com.atilika.kuromoji.viterbi.ViterbiNode\$Type",
-                    "javax.jmdns.ServiceInfo\$Fields",
-                ).forEach { className ->
-                    check(loader.loadClass(className).enumConstants?.isNotEmpty() == true) {
-                        "Release enum $className must retain values() for EnumMap reflection"
-                    }
-                }
-            }
-
-            val packagedEntries = mutableSetOf<String>()
-            jars.forEach { jar ->
-                ZipFile(jar).use { archive ->
-                    val entries = archive.entries().asSequence().toList()
-                    entries.forEach { packagedEntries += it.name }
-                    entries.filterNot { it.isDirectory }.forEach { entry ->
-                        archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
-                    }
-                }
-            }
-            check(packagedEntries.none { it.contains("quickjs", ignoreCase = true) }) {
-                "Release distributable must not contain QuickJS classes or natives"
-            }
-            check("kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class" !in packagedEntries) {
-                "Release distributable must not contain repackaged kotlin-reflect classes"
-            }
-            check("romanization/mandarin.bin" in packagedEntries) {
-                "Release distributable is missing the Mandarin table"
-            }
-            if (requireLinuxArm64WebView && "linux-aarch64/libcomposewebview_wry.so" !in packagedEntries) {
-                throw GradleException("Release distributable is missing the Linux ARM64 WebView native library")
-            }
-            val sqliteNatives = packagedEntries.filter { it.startsWith("org/sqlite/native/") && !it.endsWith('/') }
-            if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqlitePrefix) }) {
-                throw GradleException("Release distributable must contain only $expectedSqlitePrefix SQLite natives")
-            }
-            val ffmpegNatives =
-                packagedEntries.filter {
-                    it.startsWith("org/bytedeco/ffmpeg/") && it.matches(Regex(".*\\.(so(\\..*)?|dylib|dll)$"))
-                }
-            check(ffmpegNatives.isNotEmpty() && ffmpegNatives.all { it.startsWith(expectedFfmpegPrefix) }) {
-                "Release distributable must contain only $expectedFfmpegPrefix FFmpeg natives"
-            }
-            for (library in listOf("avutil", "swresample", "avcodec", "avformat", "swscale", "avfilter", "avdevice")) {
-                check("$expectedFfmpegPrefix$jniPrefix$library.$jniExtension" in packagedEntries) {
-                    "Release distributable is missing the FFmpeg $library JNI library"
-                }
-                val libraryPrefix = "$expectedFfmpegPrefix${if (platform == "win") "" else "lib"}$library"
-                check(ffmpegNatives.any { it.startsWith(libraryPrefix) }) {
-                    "Release distributable is missing the FFmpeg $library shared library"
-                }
-            }
-            val foreignNatives =
-                packagedEntries.filter { entry ->
-                    entry.matches(Regex(".*\\.(so|dll|dylib|jnilib)$")) &&
-                        (entry.startsWith("com/sun/jna/") || entry.startsWith("jni/") || entry.contains("composewebview_wry")) &&
-                        keptNativePrefixes.none(entry::startsWith)
-                }
-            check(foreignNatives.isEmpty()) {
-                "Release distributable must not contain other platforms' natives: ${foreignNatives.take(5)}"
-            }
-            check(listOf("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe").none { "$expectedFfmpegPrefix$it" in packagedEntries }) {
-                "Release distributable must not contain unused FFmpeg command-line tools"
-            }
-            val compiledClasses =
-                listOf(desktopClasses.get().asFile, sharedClasses.get().asFile)
-                    .flatMap { classesDirectory ->
-                        classesDirectory
-                            .walkTopDown()
-                            .filter { it.isFile && it.extension == "class" }
-                            .map { it.relativeTo(classesDirectory).invariantSeparatorsPath }
-                            .toList()
-                    }.toSet()
-            if (compiledClasses.isEmpty()) throw GradleException("Desktop compilation produced no application classes")
-            val missingClasses = compiledClasses - packagedEntries
-            if (missingClasses.isNotEmpty()) {
-                throw GradleException("Release distributable is missing ${missingClasses.size} compiled application classes")
-            }
-        }
+        doLast(
+            VerifyReleaseDistributableAction(
+                appDirectory = appDirectory.get().asFile,
+                desktopClasses = desktopClasses.get().asFile,
+                sharedClasses = sharedClasses.get().asFile,
+                expectedSqlitePrefix = expectedSqlitePrefix,
+                keptNativePrefixes = keptNativePrefixes,
+                expectedFfmpegPrefix = expectedFfmpegPrefix,
+                jniPrefix = jniPrefix,
+                jniExtension = jniExtension,
+                platform = platform,
+                requireLinuxArm64WebView = requireLinuxArm64WebView,
+            ),
+        )
     }
 
 tasks

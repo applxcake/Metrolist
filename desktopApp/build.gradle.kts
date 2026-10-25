@@ -804,7 +804,7 @@ val cdsCache =
 // Compose assigns launcherJvmArgs while registering its tasks after project evaluation.
 afterEvaluate {
     tasks.withType<AbstractJPackageTask>().configureEach {
-        if (name == "createReleaseDistributable" || name.startsWith("packageRelease")) {
+        if (name.startsWith("createReleaseDistributable") || name.startsWith("packageRelease")) {
             launcherJvmArgs.addAll(
                 "-Dmetrolist.cds.cache=$cdsCache",
                 "-Xshare:auto",
