@@ -2011,4 +2011,12 @@
     <string name="upload_http_error">Nabigo ang pag-upload (%1$d).</string>
     <string name="like_all">Ilike lahat</string>
     <string name="dislike_all">Idislike lahat</string>
+    <string name="downloads_empty">Walang kasalukuyang pag-download</string>
+    <string name="downloads_empty_hint">Dito lalabas habang dina-download ang mga kantang pinili mong i-save para mapakinggan offline.</string>
+    <string name="edit_playlist_cover">I-edit ang cover ng playlist</string>
+    <string name="edit_playlist_cover_note">Kailangang naka-link sa numero ng telepono at beripikado sa YouTube Music ang account mo para mapalitan ang cover ng playlist</string>
+    <string name="edit_playlist_cover_note_wait">Pagkatapos pumili ng larawan, maghintay sandali hanggang lumabas ang bagong cover sa playlist mo</string>
+    <string name="choose_from_library">Pumili mula sa gallery</string>
+    <string name="remove_custom_image">Alisin ang custom na larawan</string>
+    <string name="playlist_cover_updated">Na-update ang cover ng playlist</string>
 </resources>
