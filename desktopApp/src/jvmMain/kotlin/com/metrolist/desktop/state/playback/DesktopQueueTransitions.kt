@@ -11,11 +11,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration.Companion.milliseconds
 
 /** Owns the outgoing/incoming players, EOF suppression and preload tokens for the current playback instance. */
 internal class DesktopQueueTransitions(
@@ -30,7 +31,13 @@ internal class DesktopQueueTransitions(
     private var crossfadeJob: Job? = null
     var isCrossfading = false
         private set
-    private var pendingEof = false
+    private val pendingEofState = MutableStateFlow(false)
+    private var pendingEof: Boolean
+        get() = pendingEofState.value
+        set(value) {
+            pendingEofState.value = value
+        }
+    private var attemptedCrossfade: Pair<Long, Long?>? = null
     private var originalSong: SongItem? = null
     private var originalResource: PlaybackResource? = null
     private var originalInstanceId = 0L
@@ -103,6 +110,11 @@ internal class DesktopQueueTransitions(
     }
 
     private fun crossfade(next: SongItem) {
+        val state = queue.state.value
+        val target = state.entries.getOrNull(state.currentIndex + 1)?.key
+        val attempt = player.currentPlaybackInstanceId to target
+        if (attemptedCrossfade == attempt) return
+        attemptedCrossfade = attempt
         crossfadeJob?.cancel()
         originalSong = player.currentSong.value
         originalResource = player.currentPlaybackResource.value
@@ -139,17 +151,28 @@ internal class DesktopQueueTransitions(
                         abortCrossfade()
                         return@launch
                     }
+                    val sampledPosition = player.currentPosition.value
+                    val sampledPlaying = player.isPlaying.value
                     progress =
                         nextDesktopCrossfadeProgress(
                             progress,
-                            playbackCrossfadeProgress(startPosition, endPosition, player.currentPosition.value),
-                            player.isPlaying.value,
+                            playbackCrossfadeProgress(startPosition, endPosition, sampledPosition),
+                            sampledPlaying,
                             pendingEof,
                         )
                     val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
                     player.setTransitionVolume(outgoingGain * 100f)
                     player.setNextVolume(incomingGain * 100f)
-                    if (progress < 1f) delay(40.milliseconds)
+                    if (progress < 1f) {
+                        combine(
+                            player.currentPosition,
+                            player.isPlaying,
+                            player.playbackStateChanges,
+                            pendingEofState,
+                        ) { position, playing, _, eof ->
+                            position != sampledPosition || playing != sampledPlaying || eof || player.nextPlayerFailed
+                        }.first { it }
+                    }
                 }
                 player.setTransitionVolume(0f)
                 player.setNextVolume(100f)

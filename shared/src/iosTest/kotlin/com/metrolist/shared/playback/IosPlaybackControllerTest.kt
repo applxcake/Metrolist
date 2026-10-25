@@ -50,6 +50,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -66,6 +67,9 @@ import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
 import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
 import platform.AVFAudio.AVAudioSessionInterruptionTypeEnded
 import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
+import platform.AVFoundation.AVPlayer
+import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.currentItem
 import platform.Foundation.NSError
 import platform.Foundation.NSLocalizedDescriptionKey
 import platform.Foundation.NSNotificationCenter
@@ -76,6 +80,7 @@ import platform.Foundation.NSUnderlyingErrorKey
 import platform.MediaPlayer.MPRemoteCommandCenter
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusCommandFailed
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -89,8 +94,14 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
+import com.russhwolf.settings.Settings as KmpSettings
 
 class IosPlaybackControllerTest {
+    private fun TestScope.persistedState(settings: Settings): QueuePlaybackState {
+        runCurrent()
+        return decodeQueuePlaybackState(settings.persistentPlaybackState, settings.persistentPlaybackPosition)
+    }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -113,7 +124,14 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             val client = HttpClient(MockEngine { respond("", HttpStatusCode.OK) })
-            val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
+            val controller =
+                IosPlaybackController(
+                    player,
+                    fileResolver,
+                    database,
+                    backgroundScope,
+                    persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                )
             val playback = IosListenTogetherPlayback(controller, player, backgroundScope)
             val manager =
                 ListenTogetherManager(
@@ -256,7 +274,14 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             try {
-                val controller = IosPlaybackController(player, heldResolver, database, backgroundScope)
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        heldResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
                 val playback = IosListenTogetherPlayback(controller, player, backgroundScope)
                 val old = song("old")
                 val previousQueue = listOf(song("previous"), old, song("next"))
@@ -358,7 +383,16 @@ class IosPlaybackControllerTest {
             val repository = YouTubeRepository(InnerTube(client))
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
-            val controller = IosPlaybackController(player, heldResolver, database, backgroundScope) { repository }
+            val controller =
+                IosPlaybackController(
+                    player,
+                    heldResolver,
+                    database,
+                    backgroundScope,
+                    persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                ) {
+                    repository
+                }
             val playback = IosListenTogetherPlayback(controller, player, backgroundScope)
             val manager =
                 ListenTogetherManager(
@@ -385,7 +419,8 @@ class IosPlaybackControllerTest {
                 runCurrent()
                 val previousQueue = player.queueSnapshot()
                 val previousState = controller.state.value
-                val previousPersisted = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                val previousPersisted =
+                    persistedState(Settings.shared)
                 assertTrue(previousState.isShuffled)
                 assertTrue(previousState.queueChips.isNotEmpty())
                 assertTrue(previousState.suggestedTracks.isNotEmpty())
@@ -438,8 +473,9 @@ class IosPlaybackControllerTest {
                 assertEquals(previousState.queueTitle, controller.state.value.queueTitle)
                 assertEquals(previousState.queueChips, controller.state.value.queueChips)
                 assertEquals(previousState.suggestedTracks, controller.state.value.suggestedTracks)
-                val restored = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
-                assertEquals(previousPersisted.copy(positionMs = restored.positionMs), restored)
+                val restored = persistedState(Settings.shared)
+                // Revisions identify snapshot writes, not the restored playback state.
+                assertEquals(previousPersisted.copy(positionMs = restored.positionMs, revision = restored.revision), restored)
                 manager.leaveRoomAndWait()
                 runCurrent()
                 assertNull(controller.state.value.error)
@@ -472,7 +508,7 @@ class IosPlaybackControllerTest {
                     controller.state.value.suggestedTracks
                         .isEmpty(),
                 )
-                val remote = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                val remote = persistedState(Settings.shared)
                 assertNull(remote.radioSeedSongId)
                 assertNull(remote.radioPlaylistId)
                 assertNull(remote.radioParams)
@@ -522,7 +558,14 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             val client = HttpClient(MockEngine { respond("", HttpStatusCode.OK) })
-            val controller = IosPlaybackController(player, heldResolver, database, backgroundScope)
+            val controller =
+                IosPlaybackController(
+                    player,
+                    heldResolver,
+                    database,
+                    backgroundScope,
+                    persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                )
             val playback = IosListenTogetherPlayback(controller, player, backgroundScope)
             val manager =
                 ListenTogetherManager(
@@ -560,7 +603,8 @@ class IosPlaybackControllerTest {
                 controller.seekTo(12_000L)
                 runCurrent()
                 val localQueue = player.queueSnapshot()
-                val localPersisted = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                val localPersisted =
+                    persistedState(Settings.shared)
                 manager.handleReconnected(
                     ReconnectedPayload(
                         "ROOM1234",
@@ -618,7 +662,8 @@ class IosPlaybackControllerTest {
                 manager.leaveRoomAndWait()
                 runCurrent()
                 assertEquals(localQueue, player.queueSnapshot())
-                assertEquals(localPersisted, Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState))
+                val restored = persistedState(Settings.shared)
+                assertEquals(localPersisted.copy(revision = restored.revision), restored)
                 if (!localLoaded) resource.complete(fileResolver.resolve(old.id, ContentHints(), AudioQuality.MP4, old))
                 controller.seekTo(21_000L)
                 controller.addToQueue(listOf(song("local-added")))
@@ -671,7 +716,14 @@ class IosPlaybackControllerTest {
                 val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
                 val player = MusicPlayer()
                 try {
-                    val controller = IosPlaybackController(player, heldResolver, database, backgroundScope)
+                    val controller =
+                        IosPlaybackController(
+                            player,
+                            heldResolver,
+                            database,
+                            backgroundScope,
+                            persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                        )
                     controller.playQueue(listOf(song("old")), 0, "Local")
                     runCurrent()
                     val stale = launch { controller.playQueueFromListenTogether(listOf(incoming), 0, "Stale room") }
@@ -700,7 +752,8 @@ class IosPlaybackControllerTest {
                     assertEquals(!remoteReplacement, player.isPlaying.value)
                     assertFalse(controller.state.value.isLoading)
                     assertNull(controller.state.value.error)
-                    val persisted = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                    val persisted =
+                        persistedState(Settings.shared)
                     assertEquals(listOf(newer), persisted.queue.displayedItems)
                     assertEquals(controller.state.value.queueTitle, persisted.queueTitle)
                 } finally {
@@ -720,7 +773,14 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             try {
-                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
                 val incoming = song("incoming")
                 val loading =
                     launch(start = CoroutineStart.LAZY) {
@@ -761,6 +821,7 @@ class IosPlaybackControllerTest {
                 player.play(song, url)
                 val instanceId = assertNotNull(player.playbackInstance.value).first
                 player.updatePlaybackDuration(183_000L)
+                assertEquals(0L, player.bufferedPosition.value, "Duration alone must not claim loaded audio")
                 val updated = assertNotNull(player.playbackInstance.value)
                 assertEquals(instanceId, updated.first)
                 assertEquals(183L, updated.second.duration)
@@ -788,7 +849,15 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             try {
-                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope, timeSource = timeSource)
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        timeSource = timeSource,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
                 runCurrent()
                 val song = song("history").copy(duration = null)
                 val updated = song.copy(duration = 180L)
@@ -829,7 +898,15 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             try {
-                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope, timeSource = timeSource)
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        timeSource = timeSource,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
                 runCurrent()
                 val outgoing = song("outgoing")
                 val incoming = song("incoming")
@@ -859,7 +936,15 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             try {
-                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope, timeSource = timeSource)
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        timeSource = timeSource,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
                 runCurrent()
                 val outgoing = song("outgoing")
                 val incoming = song("incoming")
@@ -893,7 +978,15 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             try {
-                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope, timeSource = timeSource)
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        timeSource = timeSource,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
                 runCurrent()
                 val repeated = song("repeated")
                 controller.updateListeningPlayback(1L to repeated, playing = true)
@@ -932,6 +1025,9 @@ class IosPlaybackControllerTest {
                         audioQuality: AudioQuality,
                         sourceSong: SongItem?,
                     ): PlaybackResource {
+                        assertFalse(hints.wantVideo)
+                        assertFalse(hints.allowSabr)
+                        assertFalse(hints.allowBoundedRange)
                         requestedQualities += audioQuality
                         check(audioQuality != rejectedQuality) { "Test stream unavailable" }
                         return PlaybackResource(
@@ -953,8 +1049,15 @@ class IosPlaybackControllerTest {
                     ): PlaybackResource = resolve(videoId, hints, audioQuality, sourceSong)
                 }
             try {
-                val controller = IosPlaybackController(player, resolver, database, backgroundScope)
-                val song = song("quality")
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        resolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
+                val song = song("quality").copy(musicVideoType = "MUSIC_VIDEO_TYPE_UGC")
                 controller.play(song)
                 runCurrent()
                 assertEquals(listOf(AudioQuality.MP4), requestedQualities)
@@ -1008,7 +1111,14 @@ class IosPlaybackControllerTest {
             val player = MusicPlayer()
             val commands = MPRemoteCommandCenter.sharedCommandCenter()
             try {
-                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
                 runCurrent()
                 // Enabled skip-interval commands replace prev/next on the iOS lock screen.
                 assertFalse(commands.skipForwardCommand.enabled)
@@ -1065,7 +1175,7 @@ class IosPlaybackControllerTest {
             val songs = listOf(song("first"), song("resumed"))
             Settings.shared.persistentPlaybackState =
                 Json.encodeToString(
-                    IosPersistedPlaybackState(
+                    QueuePlaybackState(
                         MusicQueueSnapshot(songs, songs, 1, isShuffled = false),
                         positionMs = 12_000L,
                     ),
@@ -1090,9 +1200,16 @@ class IosPlaybackControllerTest {
                     ): PlaybackResource = resolve(videoId, hints, audioQuality, sourceSong)
                 }
 
-            fun persistedPosition() = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).positionMs
+            fun persistedPosition() = persistedState(Settings.shared).positionMs
             try {
-                val controller = IosPlaybackController(player, resolver, database, backgroundScope)
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        resolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
                 val resource = fileResolver.resolve(songs[1].id, ContentHints(), AudioQuality.MP4, songs[1])
                 runCurrent()
                 controller.skipToPrevious()
@@ -1284,12 +1401,19 @@ class IosPlaybackControllerTest {
                 requireBoundedRange = false,
             )
 
-        fun persistedQueue() = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).queue
+        fun persistedQueue() = persistedState(Settings.shared).queue
         try {
             player.setQueue(listOf(song("old-a"), song("old-b")), startPlaying = false)
             if (shuffled) player.toggleShuffle()
             val previous = player.queueSnapshot()
-            val controller = IosPlaybackController(player, resolver, database, backgroundScope)
+            val controller =
+                IosPlaybackController(
+                    player,
+                    resolver,
+                    database,
+                    backgroundScope,
+                    persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                )
             runCurrent()
             controller.play(songs[1], songs)
             runCurrent()
@@ -1450,7 +1574,13 @@ class IosPlaybackControllerTest {
             try {
                 val savingJob =
                     backgroundScope.launch {
-                        IosPlaybackController(player, resolver, database, this).apply {
+                        IosPlaybackController(
+                            player,
+                            resolver,
+                            database,
+                            this,
+                            persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                        ).apply {
                             toggleShuffle()
                             toggleRepeat()
                             toggleRepeat()
@@ -1463,7 +1593,7 @@ class IosPlaybackControllerTest {
                 assertNotEquals(savedQueue.displayedItems, savedQueue.originalItems)
                 advanceTimeBy(300L.milliseconds)
                 runCurrent()
-                val persisted = Json.decodeFromString<IosPersistedPlaybackState>(settings.persistentPlaybackState)
+                val persisted = persistedState(settings)
                 assertEquals(savedQueue, persisted.queue)
                 assertEquals(RepeatMode.ONE, persisted.repeatMode)
                 assertEquals(12_000L, persisted.positionMs)
@@ -1473,7 +1603,14 @@ class IosPlaybackControllerTest {
                 player.setQueue(songs.reversed(), 0, startPlaying = false)
                 player.seekTo(0L)
 
-                val controller = IosPlaybackController(player, resolver, database, backgroundScope)
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        resolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
                 runCurrent()
                 assertEquals(savedQueue.forRestore(rememberModes), player.queueSnapshot())
                 assertEquals(12_000L, player.currentPosition.value)
@@ -1575,6 +1712,132 @@ class IosPlaybackControllerTest {
         }
 
     @Test
+    fun backgroundCheckpointFailureDoesNotCrashAndCanRetry() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            var failWrites = false
+            var failedWrites = 0
+            val backing = MapSettings()
+            val storage =
+                object : KmpSettings by backing {
+                    override fun putString(
+                        key: String,
+                        value: String,
+                    ) {
+                        if (failWrites && key == "persistentPlaybackPosition") {
+                            failedWrites++
+                            error("Test checkpoint write failure")
+                        }
+                        backing.putString(key, value)
+                    }
+                }
+            val settings = Settings(storage)
+            Settings.replaceSharedForTest(settings)
+            settings.persistentQueue = true
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                player.setQueue(listOf(song("checkpoint")))
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = dispatcher,
+                    )
+                runCurrent()
+                failWrites = true
+                controller.seekTo(18_000L)
+                runCurrent()
+                NSNotificationCenter.defaultCenter.postNotificationName(UIApplicationDidEnterBackgroundNotification, null)
+                runCurrent()
+                assertTrue(failedWrites >= 2)
+
+                failWrites = false
+                NSNotificationCenter.defaultCenter.postNotificationName(UIApplicationDidEnterBackgroundNotification, null)
+                runCurrent()
+                assertEquals(18_000L, persistedState(settings).positionMs)
+            } finally {
+                failWrites = false
+                backgroundScope.cancel()
+                player.release()
+                runCurrent()
+                database.close()
+            }
+        }
+
+    @Test
+    fun nativeResumeRetriesFailedStreamAtSavedPosition() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            Settings.shared.autoLoadMore = false
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            var resolutions = 0
+            var invalidations = 0
+            val resolver =
+                object : StreamResolver by fileResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource {
+                        resolutions++
+                        return fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+                    }
+
+                    override suspend fun reportPlaybackFailure(
+                        videoId: String,
+                        clientName: String?,
+                        responseCode: Int?,
+                        profileId: String?,
+                        hints: ContentHints,
+                        category: PlaybackFailureCategory,
+                    ) {
+                        invalidations++
+                    }
+                }
+            try {
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        resolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = dispatcher,
+                    )
+                val songs = listOf(song("failed"), song("next"))
+                controller.play(songs.first(), songs)
+                runCurrent()
+                controller.seekTo(12_000L)
+                player.handlePlaybackFailed()
+                runCurrent()
+                assertNotNull(player.loadError.value)
+                assertFalse(player.isPlaying.value)
+
+                player.resume()
+                assertFalse(player.isPlaying.value)
+                runCurrent()
+                assertEquals(2, resolutions)
+                assertEquals(1, invalidations)
+                assertNull(player.loadError.value)
+                assertNull(controller.state.value.error)
+                assertEquals(songs.first(), player.currentSong.value)
+                assertEquals(12_000L, player.currentPosition.value)
+                assertTrue(player.isPlaying.value)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                runCurrent()
+                database.close()
+            }
+        }
+
+    @Test
     fun persistenceChangesApplyToPausedAndDisabledStartupQueues() {
         for (initiallyEnabled in listOf(false, true)) {
             runTest {
@@ -1583,7 +1846,7 @@ class IosPlaybackControllerTest {
                 val duplicate = song("saved")
                 val songs = listOf(duplicate, song("middle"), duplicate)
                 val saved =
-                    IosPersistedPlaybackState(
+                    QueuePlaybackState(
                         MusicQueue()
                             .apply {
                                 setQueue(songs, startIndex = 2)
@@ -1596,7 +1859,14 @@ class IosPlaybackControllerTest {
                 val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
                 val player = MusicPlayer()
                 try {
-                    val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
+                    val controller =
+                        IosPlaybackController(
+                            player,
+                            fileResolver,
+                            database,
+                            backgroundScope,
+                            persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                        )
                     runCurrent()
                     assertFalse(player.isPlaying.value)
                     assertEquals(if (initiallyEnabled) songs else emptyList(), controller.state.value.queue)
@@ -1610,7 +1880,7 @@ class IosPlaybackControllerTest {
                     if (initiallyEnabled) {
                         assertEquals(
                             saved.queue.forRestore(rememberShuffle = false),
-                            Json.decodeFromString<IosPersistedPlaybackState>(settings.persistentPlaybackState).queue,
+                            persistedState(settings).queue,
                         )
                     } else {
                         assertEquals("", settings.persistentPlaybackState)
@@ -1667,7 +1937,16 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             try {
-                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope) { repository }
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    ) {
+                        repository
+                    }
                 for (available in listOf(false, true)) {
                     for (action in listOf(null, "play", "cancel")) {
                         metadataAvailable = available
@@ -1740,7 +2019,16 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             try {
-                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope) { repository }
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    ) {
+                        repository
+                    }
                 for (autoLoad in listOf(false, true)) {
                     Settings.shared.autoLoadMore = autoLoad
                     requests = 0
@@ -1808,6 +2096,74 @@ class IosPlaybackControllerTest {
         }
 
     @Test
+    fun nativeCompletionAdvancesWithReadyOrPendingRadioRecommendationsWithoutUiSubscribers() {
+        for (recommendationsPending in listOf(false, true)) {
+            runTest {
+                val dispatcher = StandardTestDispatcher(testScheduler)
+                Dispatchers.setMain(dispatcher)
+                responseDecodeDispatcher = dispatcher
+                Settings.shared.autoLoadMore = true
+                val radioStarted = CompletableDeferred<Unit>()
+                val radioReply = CompletableDeferred<Unit>()
+                val client =
+                    HttpClient(
+                        MockEngine.create {
+                            this.dispatcher = dispatcher
+                            addHandler {
+                                radioStarted.complete(Unit)
+                                radioReply.await()
+                                respond(
+                                    radioResponse(listOf("seed", "next"), continuation = null),
+                                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                                )
+                            }
+                        },
+                    ) {
+                        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                    }
+                val repository = YouTubeRepository(InnerTube(client))
+                val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+                val nativePlayer = AVPlayer()
+                val player = MusicPlayer(initialPlayer = nativePlayer) { 1f }
+                try {
+                    val controller =
+                        IosPlaybackController(
+                            player,
+                            fileResolver,
+                            database,
+                            backgroundScope,
+                            persistenceDispatcher = dispatcher,
+                        ) { repository }
+                    controller.startRadio(song("seed"))
+                    runCurrent()
+                    assertTrue(radioStarted.isCompleted)
+                    assertEquals("seed", player.currentSong.value?.id)
+                    if (!recommendationsPending) {
+                        radioReply.complete(Unit)
+                        runCurrent()
+                    }
+                    NSNotificationCenter.defaultCenter.postNotificationName(
+                        AVPlayerItemDidPlayToEndTimeNotification,
+                        nativePlayer.currentItem,
+                    )
+                    runCurrent()
+                    if (recommendationsPending) assertEquals("seed", player.currentSong.value?.id)
+                    radioReply.complete(Unit)
+                    runCurrent()
+                    assertEquals("next", player.currentSong.value?.id)
+                    assertEquals(listOf("seed", "next"), player.songQueue.value.map { it.id })
+                } finally {
+                    radioReply.complete(Unit)
+                    backgroundScope.cancel()
+                    player.release()
+                    client.close()
+                    database.close()
+                }
+            }
+        }
+    }
+
+    @Test
     fun radioRetriesAndStationChangesRespectAutoLoadPreferences() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
@@ -1859,7 +2215,16 @@ class IosPlaybackControllerTest {
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             try {
-                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope) { repository }
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    ) {
+                        repository
+                    }
                 controller.playQueue(listOf(song("seed")), 0, "station")
                 runCurrent()
                 assertEquals(
@@ -1878,7 +2243,12 @@ class IosPlaybackControllerTest {
                 assertEquals("suggestion", player.currentSong.value?.id)
                 assertEquals(listOf("seed", "suggestion"), player.songQueue.value.map { it.id })
                 assertEquals(2, requests)
-                assertTrue(Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioQueueFinite)
+                assertTrue(
+                    decodeQueuePlaybackState(
+                        Settings.shared.persistentPlaybackState,
+                        Settings.shared.persistentPlaybackPosition,
+                    ).radioQueueFinite,
+                )
                 Snapshot.withMutableSnapshot { Settings.shared.autoLoadMore = false }
                 runCurrent()
                 assertFalse(controller.canSkipNext)
@@ -1901,7 +2271,12 @@ class IosPlaybackControllerTest {
                 runCurrent()
                 assertEquals("picked", player.currentSong.value?.id)
                 assertEquals(listOf("seed", "suggestion", "picked"), player.songQueue.value.map { it.id })
-                assertTrue(Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioQueueFinite)
+                assertTrue(
+                    decodeQueuePlaybackState(
+                        Settings.shared.persistentPlaybackState,
+                        Settings.shared.persistentPlaybackPosition,
+                    ).radioQueueFinite,
+                )
                 assertEquals(
                     listOf("remaining"),
                     controller.state.value.suggestedTracks
@@ -1937,7 +2312,7 @@ class IosPlaybackControllerTest {
                         .isEmpty(),
                 )
                 assertFalse(controller.state.value.isQueueLoading)
-                val saved = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                val saved = persistedState(Settings.shared)
                 assertNull(saved.radioSeedSongId)
                 assertNull(saved.radioPlaylistId)
                 assertNull(saved.radioParams)
@@ -1956,7 +2331,8 @@ class IosPlaybackControllerTest {
                     controller.state.value.suggestedTracks
                         .isNotEmpty(),
                 )
-                val previousStation = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                val previousStation =
+                    persistedState(Settings.shared)
                 controller.selectQueueChip("other")
                 runCurrent()
                 assertTrue(controller.state.value.isQueueLoading)
@@ -1978,7 +2354,8 @@ class IosPlaybackControllerTest {
                     controller.state.value.suggestedTracks
                         .map { it.id },
                 )
-                val retainedStation = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                val retainedStation =
+                    persistedState(Settings.shared)
                 assertEquals(previousStation.radioPlaylistId, retainedStation.radioPlaylistId)
                 assertEquals(previousStation.radioParams, retainedStation.radioParams)
                 assertTrue(retainedStation.radioQueueFinite)
@@ -1997,7 +2374,8 @@ class IosPlaybackControllerTest {
                     controller.state.value.suggestedTracks
                         .map { it.id },
                 )
-                val newStation = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                val newStation =
+                    persistedState(Settings.shared)
                 assertEquals(chips.single { it.id == "other" }.playlistId, newStation.radioPlaylistId)
                 assertFalse(newStation.radioQueueFinite)
 
@@ -2013,7 +2391,10 @@ class IosPlaybackControllerTest {
                                 .isEmpty(),
                         )
                         assertTrue(
-                            Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioQueueFinite,
+                            decodeQueuePlaybackState(
+                                Settings.shared.persistentPlaybackState,
+                                Settings.shared.persistentPlaybackPosition,
+                            ).radioQueueFinite,
                         )
                         controller.playQueueIndex(finiteQueue.lastIndex)
                         runCurrent()
@@ -2072,7 +2453,12 @@ class IosPlaybackControllerTest {
                 runCurrent()
                 assertEquals(listOf("seed", "stale"), player.songQueue.value.map { it.id })
                 assertEquals(9, requests)
-                assertFalse(Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioQueueFinite)
+                assertFalse(
+                    decodeQueuePlaybackState(
+                        Settings.shared.persistentPlaybackState,
+                        Settings.shared.persistentPlaybackPosition,
+                    ).radioQueueFinite,
+                )
 
                 for ((mode, enableViaSettings) in listOf(
                     RepeatMode.ONE to false,
@@ -2095,7 +2481,10 @@ class IosPlaybackControllerTest {
                     )
                     assertEquals(
                         album.first().id,
-                        Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioSeedSongId,
+                        decodeQueuePlaybackState(
+                            Settings.shared.persistentPlaybackState,
+                            Settings.shared.persistentPlaybackPosition,
+                        ).radioSeedSongId,
                     )
                     if (enableViaSettings) {
                         Snapshot.withMutableSnapshot {

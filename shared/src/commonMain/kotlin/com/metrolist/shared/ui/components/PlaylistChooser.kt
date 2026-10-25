@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -105,7 +106,7 @@ internal fun PlaylistChooser(
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (onCreatePlaylist != null) {
                 item {
@@ -132,44 +133,44 @@ internal fun PlaylistChooser(
                 }
             }
 
-            item {
-                Material3MenuGroup(
-                    items =
-                        playlists.map { playlist ->
-                            Material3MenuItemData(
-                                icon = {
-                                    if (!playlist.thumbnailUrl.isNullOrBlank()) {
-                                        AsyncImage(
-                                            url = playlist.thumbnailUrl,
-                                            contentDescription = null,
-                                            modifier =
-                                                Modifier
-                                                    .size(40.dp)
-                                                    .clip(ComponentShapes.SmallThumbnailShape),
-                                            contentScale = ContentScale.Crop,
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(24.dp),
-                                        )
-                                    }
-                                },
-                                title = { Text(playlist.title) },
-                                description = {
-                                    Text(
-                                        pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount),
+            itemsIndexed(playlists, key = { _, playlist -> playlist.id }) { index, playlist ->
+                Material3MenuGroupItem(
+                    item =
+                        Material3MenuItemData(
+                            icon = {
+                                if (!playlist.thumbnailUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        url = playlist.thumbnailUrl,
+                                        contentDescription = null,
+                                        modifier =
+                                            Modifier
+                                                .size(40.dp)
+                                                .clip(ComponentShapes.SmallThumbnailShape),
+                                        contentScale = ContentScale.Crop,
                                     )
+                                } else {
+                                    Icon(
+                                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            },
+                            title = { Text(playlist.title) },
+                            description = {
+                                Text(
+                                    pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount),
+                                )
+                            },
+                            onClick =
+                                if (busy) {
+                                    null
+                                } else {
+                                    { onChoosePlaylist(playlist) }
                                 },
-                                onClick =
-                                    if (busy) {
-                                        null
-                                    } else {
-                                        { onChoosePlaylist(playlist) }
-                                    },
-                            )
-                        },
+                        ),
+                    index = index,
+                    count = playlists.size,
                 )
             }
         }

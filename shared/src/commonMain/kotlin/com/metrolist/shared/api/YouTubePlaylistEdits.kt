@@ -226,7 +226,6 @@ internal class YouTubePlaylistEdits(
                 }
 
                 else -> {
-                    Unit
                 }
             }
         }
@@ -360,6 +359,26 @@ internal class YouTubePlaylistEdits(
             }
         }
     }
+
+    suspend fun addPlaylistToPlaylist(
+        playlistId: String,
+        sourcePlaylistId: String,
+    ): Result<Unit> =
+        try {
+            val destination = playlistId.removePrefix("VL")
+            val source = sourcePlaylistId.removePrefix("VL")
+            require(source.isNotBlank() && destination.isNotBlank() && source != destination)
+            runSessionPlaylistEdit { requestTube ->
+                val response = requestTube.addPlaylistToPlaylist(YouTubeClient.WEB_REMIX, destination, source)
+                check(response.status.isSuccess()) { "Copy playlist failed with HTTP ${response.status.value}" }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
 
     suspend fun addToPlaylist(
         playlistId: String,

@@ -8,11 +8,14 @@ package com.metrolist.android
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.webkit.WebView
+import androidx.compose.runtime.snapshots.Snapshot
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.metrolist.android.backup.BackupRestoreManager
@@ -27,7 +30,6 @@ import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
-import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
@@ -36,7 +38,10 @@ import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.android.utils.isAndroidTv
-import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.android.widget.MusicWidgetReceiver
+import com.metrolist.android.widget.PlaylistWidgetReceiver
+import com.metrolist.android.widget.RecognizerWidgetReceiver
+import com.metrolist.android.widget.TurntableWidgetReceiver
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
@@ -51,11 +56,16 @@ import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
-import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import okhttp3.OkHttp
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.setResourceReaderAndroidContext
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -64,6 +74,12 @@ import timber.log.Timber
 class App :
     Application(),
     SingletonImageLoader.Factory {
+    internal val startup = AppStartup()
+    internal var infrastructureReady = false
+        private set
+    internal var restoringBackup = false
+        private set
+
     val playbackNetworkMonitor by lazy { GlobalPlaybackNetworkMonitor(this) }
 
     lateinit var onboardingManager: OnboardingManager
@@ -98,8 +114,11 @@ class App :
         }
     }
 
+    @OptIn(ExperimentalResourceApi::class)
     override fun onCreate() {
         super.onCreate()
+        // Content providers initialize only in the main process; the crash UI also reads Compose resources.
+        setResourceReaderAndroidContext(applicationContext)
         val appStart = SystemClock.elapsedRealtime()
         instance = this
         AndroidContextProvider.applicationContext = applicationContext
@@ -110,10 +129,57 @@ class App :
             if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
             return
         }
-        if (getProcessName() == "$packageName:restore_restart") return
-        BackupRestoreManager.applyPendingRestore(this)
+        if (getProcessName() == "$packageName:restore_restart" || getProcessName() == "$packageName:crash") return
+        // Install before starting asynchronous restore so failures keep the existing crash UI.
+        CrashHandler.install(this)
+        val hasPendingRestore = BackupRestoreManager.hasPendingRestore(this)
+        restoringBackup = hasPendingRestore
+        CoroutineScope(Dispatchers.Main.immediate).launch(start = CoroutineStart.UNDISPATCHED) {
+            startup.initialize(
+                restore = {
+                    if (hasPendingRestore) {
+                        withContext(Dispatchers.IO) { BackupRestoreManager.applyPendingRestore(this@App) }
+                        Settings.shared.androidLastStorageAudit = 0L
+                        Settings.shared.androidLastTrackedPlaylistSync = 0L
+                    }
+                },
+                start = {
+                    initializeApp(appStart)
+                    infrastructureReady = true
+                    withContext(Dispatchers.IO) {
+                        Snapshot.withMutableSnapshot { SongLikeState.initialize() }
+                    }
+                    AuthManager().restorePersistedSession()
+                    if (onboardingManager.isComplete) startDatabaseDependentServices()
+                },
+            )
+            restoringBackup = false
+            if (hasPendingRestore) refreshWidgetsAfterRestore()
+        }
+    }
+
+    private fun refreshWidgetsAfterRestore() {
+        val manager = AppWidgetManager.getInstance(this)
+        listOf(
+            MusicWidgetReceiver::class.java,
+            PlaylistWidgetReceiver::class.java,
+            TurntableWidgetReceiver::class.java,
+            RecognizerWidgetReceiver::class.java,
+        ).forEach { receiver ->
+            val component = ComponentName(this, receiver)
+            val ids = manager.getAppWidgetIds(component)
+            if (ids.isNotEmpty()) {
+                sendBroadcast(
+                    Intent(
+                        AppWidgetManager.ACTION_APPWIDGET_UPDATE,
+                    ).setComponent(component).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+                )
+            }
+        }
+    }
+
+    private fun initializeApp(appStart: Long) {
         playbackNetworkMonitor.start()
-        SongLikeState.initialize()
         AppLocale.sync(this)
         onboardingManager = OnboardingManager(this)
         legacyInstallMigration = LegacyInstallMigration(this)
@@ -125,10 +191,7 @@ class App :
         migrateCleartextIntegrations()
         migrateLegacyEqualizerProfiles()
 
-        // Install the local crash UI before Sentry so Sentry can wrap and flush the handler chain.
-        CrashHandler.install(this)
         if (onboardingManager.isComplete) SentryManager.initialize(this)
-        AuthManager().restorePersistedSession()
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
@@ -136,9 +199,6 @@ class App :
 
         DiscordTokenStore.init(this)
         DiscordRpcManager.init(GlobalYouTube.client)
-        CoroutineScope(Dispatchers.IO).launch {
-            androidSpotifyImportManager.restorePersistedSession()
-        }
 
         val koinStart = SystemClock.elapsedRealtime()
         startKoin {
@@ -146,17 +206,12 @@ class App :
             modules(coreModule, sharedModule, appModule)
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
-        get<CoroutineScope>().launch {
-            val cache = PreprocessedPlayerCache(cacheDir.resolve("ejs"))
-            get<YouTubeCipherService>().setPreprocessedPlayerCache(cache::read, cache::write)
-        }
 
         IconUtils.setIcon(this, AppIcon.fromPreference(Settings.shared.appIcon))
 
         get<CoroutineScope>().launch {
             BlockedContent.refreshAiSlopBlocklist()
         }
-        if (onboardingManager.isComplete) startDatabaseDependentServices()
 
         val channel =
             NotificationChannel(
@@ -267,8 +322,26 @@ class App :
 
     private fun startDatabaseDependentServices() {
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
-        get<CoroutineScope>().launch { get<AudioCacheManager>().reconcileStorage() }
-        get<CoroutineScope>().launch { get<SongDownloadManager>().syncTrackedPlaylists() }
+        get<CoroutineScope>().launch {
+            val settings = Settings.shared
+            val location = Json.encodeToString(listOf(settings.audioCacheLocation, settings.downloadLocation, settings.customDownloadPath))
+            val now = System.currentTimeMillis()
+            if (startupMaintenanceDue(settings.androidLastStorageAudit, now, STORAGE_AUDIT_INTERVAL_MS) ||
+                settings.androidStorageAuditLocation != location
+            ) {
+                get<AudioCacheManager>().reconcileStorage()
+                settings.androidStorageAuditLocation = location
+                settings.androidLastStorageAudit = now
+            }
+        }
+        get<CoroutineScope>().launch {
+            val now = System.currentTimeMillis()
+            if (PlaybackNetworkStateStore.current.connected &&
+                startupMaintenanceDue(Settings.shared.androidLastTrackedPlaylistSync, now, TRACKED_PLAYLIST_SYNC_INTERVAL_MS)
+            ) {
+                if (get<SongDownloadManager>().syncTrackedPlaylists()) Settings.shared.androidLastTrackedPlaylistSync = now
+            }
+        }
         get<CoroutineScope>().launch {
             SongLikeState.newLikes.collect { song ->
                 if (Settings.shared.autoDownloadOnLike) get<SongDownloadManager>().download(song)

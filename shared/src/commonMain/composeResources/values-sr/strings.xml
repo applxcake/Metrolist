@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Početna</string>
     <string name="offline_mode">Režim bez interneta</string>
     <string name="songs">Pesme</string>
@@ -251,7 +251,6 @@
     <string name="sponsor_developer">Sponzor programer</string>
     <string name="credits_license_name">Licenca</string>
     <string name="yeah">Da!</string>
-    <string name="credits_collaborators_section">Saradnici</string>
     <string name="discord_rich_presence">Bogata prisutnost</string>
     <string name="discord_state">Status</string>
     <string name="discord_button2_text_default">Poseti Metrolist</string>
@@ -552,7 +551,6 @@
     <string name="see_all">Prikaži sve</string>
     <string name="select_all">Izaberi sve</string>
     <string name="select">Izaberi</string>
-    <string name="unselect">Poništi izbor</string>
     <string name="queue_selected">Izabrano</string>
     <string name="settings_storage_used">%1$s korišćeno</string>
     <string name="share_album">Deli album</string>
@@ -711,7 +709,6 @@
     <string name="spotify_import_selected_count">%1$d izabrano</string>
     <string name="spotify_import_review">Pregled (%1$d)</string>
     <string name="spotify_import_choose_destination">Odaberi destinaciju</string>
-    <string name="spotify_import_import_playlists">Uvezi plejliste</string>
     <string name="spotify_import_existing_playlists">Postojeće plejliste</string>
     <string name="settings_localization">Lokalizacija</string>
     <string name="settings_layouts">Rasporedi</string>
@@ -791,7 +788,6 @@
     <string name="exit_fullscreen">Izađi iz režima celog ekrana</string>
     <string name="fullscreen">Ceo ekran</string>
     <string name="go_back">Idi nazad</string>
-    <string name="go_forward">Idi napred</string>
     <string name="search_music">Pretraži muziku</string>
     <string name="downloading">Preuzima se</string>
     <string name="queued">U redu</string>

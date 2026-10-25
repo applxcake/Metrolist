@@ -6,7 +6,6 @@ import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
 import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.toFullResolution
-import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -164,7 +163,6 @@ class ArtistViewModel(
             items.filter { item ->
                 when (item) {
                     is SongItem -> item.duration == null
-                    is AlbumItem -> item.songCount == null
                     else -> false
                 } && requestedMetadata.add(item.id)
             }
@@ -187,19 +185,6 @@ class ArtistViewModel(
                                         item.copy(duration = durations[item.id]?.duration ?: item.duration)
                                     }
 
-                                    is AlbumItem -> {
-                                        val page = repository.getAlbum(item.id, loadAllPages = false)
-                                        item.copy(
-                                            songCount =
-                                                page?.album?.songCount
-                                                    ?: page
-                                                        ?.playlistPage
-                                                        ?.takeUnless { it.hasMore }
-                                                        ?.songs
-                                                        ?.size,
-                                        )
-                                    }
-
                                     else -> {
                                         item
                                     }
@@ -214,7 +199,6 @@ class ArtistViewModel(
                         entries.map { item ->
                             when (item) {
                                 is SongItem -> item.copy(duration = (updates[item.id] as? SongItem)?.duration ?: item.duration)
-                                is AlbumItem -> item.copy(songCount = (updates[item.id] as? AlbumItem)?.songCount ?: item.songCount)
                                 else -> item
                             }
                         }

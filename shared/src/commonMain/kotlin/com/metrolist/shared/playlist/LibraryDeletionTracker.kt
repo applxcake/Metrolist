@@ -3,12 +3,15 @@ package com.metrolist.shared.playlist
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.librarySearchKey
 import com.metrolist.shared.settings.Settings
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
 object LibraryDeletionTracker {
     private const val DELETION_SUPPRESSION_TIMEOUT_MILLIS = 10 * 60 * 1000L
+    private val lock = SynchronizedObject()
     private val deletedKeysWithTimestamp = mutableMapOf<String, Long>()
     private var loaded = false
 
@@ -50,7 +53,7 @@ object LibraryDeletionTracker {
     fun trackDeletedPlaylist(
         id: String,
         timestamp: Long = Clock.System.now().toEpochMilliseconds(),
-    ) {
+    ) = synchronized(lock) {
         ensureLoaded()
         deletedKeysWithTimestamp["playlist:${id.removePrefix("VL")}"] = timestamp
         persist()
@@ -59,16 +62,17 @@ object LibraryDeletionTracker {
     fun isDeleted(
         key: String,
         now: Long = Clock.System.now().toEpochMilliseconds(),
-    ): Boolean {
-        ensureLoaded()
-        val timestamp = deletedKeysWithTimestamp[key] ?: return false
-        if (now - timestamp > DELETION_SUPPRESSION_TIMEOUT_MILLIS) {
-            deletedKeysWithTimestamp.remove(key)
-            persist()
-            return false
+    ): Boolean =
+        synchronized(lock) {
+            ensureLoaded()
+            val timestamp = deletedKeysWithTimestamp[key] ?: return@synchronized false
+            if (now - timestamp > DELETION_SUPPRESSION_TIMEOUT_MILLIS) {
+                deletedKeysWithTimestamp.remove(key)
+                persist()
+                return@synchronized false
+            }
+            true
         }
-        return true
-    }
 
     fun isDeleted(
         item: YTItem,
@@ -78,31 +82,34 @@ object LibraryDeletionTracker {
     fun filterDeleted(
         items: List<YTItem>,
         now: Long = Clock.System.now().toEpochMilliseconds(),
-    ): List<YTItem> {
-        ensureLoaded()
-        return items.filterNot { isDeleted(it, now) }
-    }
+    ): List<YTItem> =
+        synchronized(lock) {
+            ensureLoaded()
+            items.filterNot { isDeleted(it, now) }
+        }
 
-    fun reconcile(currentRemoteKeys: Set<String>) {
-        ensureLoaded()
-        if (deletedKeysWithTimestamp.isEmpty()) return
-        val iterator = deletedKeysWithTimestamp.entries.iterator()
-        var changed = false
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-            if (entry.key !in currentRemoteKeys) {
-                iterator.remove()
-                changed = true
+    fun reconcile(currentRemoteKeys: Set<String>) =
+        synchronized(lock) {
+            ensureLoaded()
+            if (deletedKeysWithTimestamp.isEmpty()) return@synchronized
+            val iterator = deletedKeysWithTimestamp.entries.iterator()
+            var changed = false
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                if (entry.key !in currentRemoteKeys) {
+                    iterator.remove()
+                    changed = true
+                }
+            }
+            if (changed) {
+                persist()
             }
         }
-        if (changed) {
+
+    fun clear() =
+        synchronized(lock) {
+            ensureLoaded()
+            deletedKeysWithTimestamp.clear()
             persist()
         }
-    }
-
-    fun clear() {
-        ensureLoaded()
-        deletedKeysWithTimestamp.clear()
-        persist()
-    }
 }

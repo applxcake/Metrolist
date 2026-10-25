@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Avaleht</string>
     <string name="offline_mode">Võrguta režiim</string>
     <string name="songs">Lood</string>
@@ -258,7 +258,6 @@
     <string name="credits_license_name">Litsents</string>
     <string name="credits_license_desc">Metrolist on litsentsitud GPL-3.0 litsentsi all.</string>
     <string name="yeah">Jah!</string>
-    <string name="credits_collaborators_section">Panustajad</string>
     <string name="devmode_already_active" translatable="true">Devmood juva aktiveeritud</string>
     <string name="discord_enable_rich_presence">Luba Discord\u0027i Rich Presence</string>
     <string name="discord_listen_to_metrolist">Kuula Metrolist\u0027i</string>
@@ -425,4 +424,6 @@
     <string name="upload_empty_file">Valitud fail on tühi või selle suurus pole saadaval.</string>
     <string name="upload_too_large">YouTube Musicusse üleslaaditavad failid peavad olema väiksemad kui 300 MB.</string>
     <string name="upload_http_error">Üleslaadimine ebaõnnestus (%1$d).</string>
+    <string name="like_all">Märgi kõik meeldivaks</string>
+    <string name="dislike_all">Märgi kõik mittemeeldivaks</string>
 </resources>

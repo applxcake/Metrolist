@@ -4,14 +4,18 @@ import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.ExtractedStream
+import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
 import com.metrolist.innertubex.extraction.StreamDiagnostics
 import com.metrolist.innertubex.extraction.StreamExtractor
 import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
 import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.settings.Settings
@@ -562,6 +566,72 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun cdnForbiddenRotatesAttestationWhileOtherFailuresKeepIt() =
+        runBlocking {
+            val tokenProvider = RecordingTokenProvider()
+            val resolver =
+                DefaultStreamResolver(
+                    extractor = RecordingStreamExtractor(),
+                    innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
+                    tokenProvider = tokenProvider,
+                    networkStateFlow = null,
+                )
+
+            resolver.reportPlaybackFailure(
+                videoId = "video",
+                clientName = "client",
+                responseCode = 403,
+                profileId = "profile",
+                category = PlaybackFailureCategory.CDN_FORBIDDEN,
+            )
+            assertEquals(1, tokenProvider.invalidations)
+
+            resolver.reportPlaybackFailure(
+                videoId = "video",
+                clientName = "client",
+                responseCode = 404,
+                profileId = "profile",
+                category = PlaybackFailureCategory.URL_EXPIRED,
+            )
+            assertEquals(1, tokenProvider.invalidations)
+            resolver.close()
+        }
+
+    @Test
+    fun uploadsKeepTheirIdentityAndAccountHintThroughVideoModeAndClientRetries() =
+        runBlocking {
+            val extractor = RecordingStreamExtractor(listOf("WEB_REMIX" to "first", "WEB" to "second"))
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })).apply { cookie = "SAPISID=test" },
+                    musicVideoResolver = MusicVideoResolver(counterpartLookup = { error("Uploads must not look up a music video") }),
+                    networkStateFlow = null,
+                )
+            val song = SongItem("upload", "Recording", null, emptyList(), null, isUploaded = true)
+            try {
+                val hints = ContentHints(wantVideo = true)
+                val first = resolver.resolve(song.id, hints, sourceSong = song)
+                assertEquals(song.id, extractor.lastVideoId)
+                assertEquals(true, extractor.lastHints?.isUploaded)
+                assertEquals(false, extractor.lastHints?.wantVideo)
+                assertEquals(null, first.musicVideoId)
+                resolver.reportPlaybackFailure(song.id, first.clientName, 403, first.profileId, hints = extractor.lastHints!!)
+                val next = resolver.refresh(song.id, hints, sourceSong = song)
+                assertEquals("second", next.profileId)
+                assertEquals(song.id, extractor.lastVideoId)
+                assertEquals(true, extractor.lastHints?.isUploaded)
+                assertEquals(false, extractor.lastHints?.wantVideo)
+                assertEquals(null, next.musicVideoId)
+                resolver.resolveRemote("upload-without-metadata", ContentHints(isUploaded = true, wantVideo = true), AudioQuality.AUTO)
+                assertEquals(true, extractor.lastHints?.isUploaded)
+                assertEquals(false, extractor.lastHints?.wantVideo)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
     fun videoResolutionUsesExplicitSourceSongForCounterpartLookup() =
         runBlocking {
             val extractor = RecordingStreamExtractor()
@@ -615,7 +685,10 @@ class DefaultStreamResolverTest {
                     innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
                     musicVideoResolver =
                         MusicVideoResolver(
+                            search = { _, _ -> SearchResultPage(emptyList(), null) },
                             counterpartLookup = { null },
+                            albumLookup = { null },
+                            songLookup = { null },
                         ),
                     networkStateFlow = null,
                 )
@@ -643,6 +716,24 @@ class DefaultStreamResolverTest {
             assertEquals(false, resource.hasVideo)
             resolver.close()
         }
+
+    private class RecordingTokenProvider : TokenProvider {
+        var invalidations = 0
+
+        override val capabilities = TokenProviderCapabilities(providers = emptySet(), usesWebView = false)
+
+        override suspend fun getPoToken(
+            videoId: String,
+            visitorData: String,
+            cookie: String?,
+        ): PoTokenResult? = null
+
+        override suspend fun close() = Unit
+
+        override suspend fun invalidateAttestation() {
+            invalidations++
+        }
+    }
 
     private class RecordingStreamExtractor(
         private val profiles: List<Pair<String, String>> = listOf("client" to "profile"),

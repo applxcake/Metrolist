@@ -11,7 +11,7 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.withDatabaseTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,7 +19,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
-internal fun MusicDatabase.isArtistSubscribedFlow(artistId: String) = dao().artist(artistId).map { it?.artist?.bookmarkedAt != null }
+internal fun MusicDatabase.isArtistSubscribedFlow(artistId: String) = dao().isArtistBookmarked(artistId).distinctUntilChanged()
 
 @Composable
 fun rememberArtistSubscription(

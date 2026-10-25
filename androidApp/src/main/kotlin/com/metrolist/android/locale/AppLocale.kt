@@ -10,6 +10,7 @@ import android.os.LocaleList
 import androidx.core.content.edit
 import com.metrolist.android.BuildConfig
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.canonicalAppLanguageTag
 import java.util.Locale
 
 object AppLocale {
@@ -20,7 +21,7 @@ object AppLocale {
     fun normalize(value: String?): String {
         val raw = value.orEmpty().trim()
         if (raw.isEmpty() || raw.equals(SYSTEM, true) || raw.equals("SYSTEM_DEFAULT", true)) return SYSTEM
-        return Locale.forLanguageTag(raw.replace('_', '-')).toLanguageTag().takeUnless { it == "und" } ?: SYSTEM
+        return Locale.forLanguageTag(canonicalAppLanguageTag(raw.replace('_', '-'))).toLanguageTag().takeUnless { it == "und" } ?: SYSTEM
     }
 
     fun systemLocale(context: Context): Locale {

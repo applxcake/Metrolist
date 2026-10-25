@@ -33,28 +33,28 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 fun CrossfadeArtwork(
     currentUrl: String?,
     nextUrl: String?,
-    progress: Float,
+    progress: () -> Float,
     contentDescription: String?,
     contentScale: ContentScale,
     modifier: Modifier,
     animate: Boolean = true,
 ) {
-    val crossfadeProgress = if (nextUrl == null) 0f else progress.coerceIn(0f, 1f)
+    val crossfadeProgress = { if (nextUrl == null) 0f else progress().coerceIn(0f, 1f) }
     Box(modifier, contentAlignment = Alignment.Center) {
         LoadingArtwork(
             url = currentUrl,
             animate = animate,
             contentDescription = contentDescription,
             contentScale = contentScale,
-            modifier = Modifier.matchParentSize().alpha(1f - crossfadeProgress),
+            modifier = Modifier.matchParentSize().graphicsLayer { alpha = 1f - crossfadeProgress() },
         )
-        if (crossfadeProgress > 0f) {
+        if (nextUrl != null) {
             LoadingArtwork(
                 url = nextUrl,
                 animate = animate,
                 contentDescription = null,
                 contentScale = contentScale,
-                modifier = Modifier.matchParentSize().alpha(crossfadeProgress),
+                modifier = Modifier.matchParentSize().graphicsLayer { alpha = crossfadeProgress() },
             )
         }
     }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. -->
 <!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<!-- See docs/translation-attribution.md for credits and licensing. -->
 <resources>
     <string name="song_cache_location_custom">Custom folder</string>
     <string name="song_cache_location_custom_desc">Custom folder selected via Storage Access Framework</string>
@@ -97,4 +97,7 @@
     <string name="upload_empty_file">The selected file is empty or its size is unavailable.</string>
     <string name="upload_too_large">YouTube Music uploads must be smaller than 300 MB.</string>
     <string name="upload_http_error">Upload failed (%1$d).</string>
+    <string name="credits_collaborators_section">Collaborators</string>
+    <string name="credits_leads_section">Leads</string>
+    <string name="credits_creator_section">Creator</string>
 </resources>

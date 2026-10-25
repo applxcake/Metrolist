@@ -12,7 +12,6 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.test.platform.app.InstrumentationRegistry
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -48,7 +47,7 @@ class CanvasClipsTest {
                         key,
                     )
                 assertEquals(3000L, prepared.durationMs)
-                assertTrue(prepared.bytes.isNotEmpty())
+                assertNull(prepared.cached)
                 assertEquals(0L, cache.sizeBytes())
                 assertNull(cache.find(key))
                 assertTrue(mediaDirectory.listFiles().orEmpty().isEmpty())
@@ -119,9 +118,10 @@ class CanvasClipsTest {
                 )
             assertEquals(listOf(2000L, 14000L, 22000L, 8000L), seeks)
             assertEquals(12000L, prepared.durationMs)
-            assertTrue(prepared.bytes.size < sourceBytes.size / 2)
+            val preparedSize = cache.sizeBytes()
+            assertTrue(preparedSize in 1 until sourceBytes.size / 2)
             assertNotNull("Finished Canvas clips must be playable offline without the rest of the video", cache.find(key))
-            assertEquals(prepared.bytes.size.toLong(), cache.sizeBytes())
+            assertEquals(cache.find(key), prepared.cached)
             cache.release()
             cache = CanvasCache(directory, database, 2)
             val entry = requireNotNull(cache.find(key))
@@ -133,7 +133,7 @@ class CanvasClipsTest {
                 } finally {
                     dataSource.close()
                 }
-            assertArrayEquals(prepared.bytes, cached)
+            assertEquals(preparedSize, cached.size.toLong())
             val extractor = MediaExtractor()
             try {
                 extractor.setDataSource(

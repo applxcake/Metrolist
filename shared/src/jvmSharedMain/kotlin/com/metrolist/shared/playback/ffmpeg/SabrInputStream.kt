@@ -9,8 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -26,7 +24,7 @@ import java.nio.file.StandardOpenOption.DELETE_ON_CLOSE
 import java.nio.file.StandardOpenOption.READ
 import java.nio.file.StandardOpenOption.WRITE
 import java.util.concurrent.TimeUnit
-import kotlin.math.abs
+import java.util.concurrent.atomic.AtomicInteger
 
 internal interface SeekableMediaInput : SeekableMediaSource
 
@@ -53,11 +51,10 @@ class SabrInputStream(
     SeekableMediaInput,
     PlaybackPositionInput {
     private val stateLock = Object()
-    private val cacheLock = Object()
     private val playbackPositionLock = Object()
-    private val cache = createCache(tempDirectory, mediaSize)
-    private val cacheFile = cache.first
-    private val cacheChannel = cache.second
+    private var backing = CacheBacking(tempDirectory, mediaSize)
+    private val cacheLock get() = backing
+    private val cacheChannel get() = backing.channel
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var playbackPositionMs = 0L
@@ -74,61 +71,71 @@ class SabrInputStream(
     private var readPosition = 0L
     private var completed = false
     private var receivedMedia = false
+
+    @Volatile
     private var producerGeneration = 0L
     private var producer: Job? = null
+    private var producerSuspended = false
     private var producerInitialPlayerTimeMs = 0L
     private var startupDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(startupTimeoutMs)
 
     init {
+        require(mediaSize == null || mediaSize >= 0L) { "SABR media size must not be negative" }
         require(startupTimeoutMs > 0L) { "SABR startup timeout must be positive" }
         require(readTimeoutMs > 0L) { "SABR read timeout must be positive" }
         require(seekPrerollMs >= 0L) { "SABR seek preroll must not be negative" }
         if (startImmediately) startProducer(0L)
     }
 
-    /** Seed an unopened replacement with verified same-format bytes, without sharing stream ownership. */
-    suspend fun copyCachedDataFrom(source: SabrInputStream) {
-        check(synchronized(stateLock) { producer == null && !closed && cachedRanges.isEmpty() })
-        if (mediaSize != source.mediaSize) return
-        val (ranges, times, sourceComplete) =
+    /** Share verified same-format bytes; cursors, producer state and failures remain independent. */
+    fun shareCachedDataFrom(source: SabrInputStream) {
+        if (source === this || mediaSize != source.mediaSize) return
+        // Only unopened replacements can acquire backing; no replacement-to-source lock nesting.
+        val snapshot =
             synchronized(source.stateLock) {
                 if (source.closed || source.failure != null) return
-                Triple(source.cachedRanges.toList(), source.cachedChunkEndTimes.toMap(), source.completed)
+                source.backing.retain()
+                CacheSnapshot(source.backing, source.cachedRanges.toList(), source.cachedChunkEndTimes.toMap(), source.completed)
             }
-        val context = currentCoroutineContext()
-        for (range in ranges) {
-            var position = range.first
-            while (position <= range.last) {
-                context.ensureActive()
-                // Release the source lock between chunks so stopping playback does not wait for a full-file copy.
-                val copied =
-                    try {
-                        synchronized(source.cacheLock) {
-                            synchronized(cacheLock) {
-                                if (closed || source.closed) return
-                                cacheChannel.position(position)
-                                source.cacheChannel.transferTo(position, minOf(range.last - position + 1, 1_048_576L), cacheChannel)
-                            }
-                        }
-                    } catch (_: ClosedChannelException) {
-                        return
-                    }
-                if (copied <= 0L) throw IOException("SABR cache copy made no progress")
-                position += copied
-            }
+        try {
             synchronized(stateLock) {
-                addCachedRange(range)
-                receivedMedia = true
+                check(producer == null && !closed && cachedRanges.isEmpty())
+                backing.release()
+                backing = snapshot.backing
+                cachedRanges.addAll(snapshot.ranges)
+                cachedChunkEndTimes.putAll(snapshot.times)
+                receivedMedia = cachedRanges.isNotEmpty()
+                completed = isFullyCached() || (snapshot.completed && cachedRanges.singleOrNull()?.first == 0L)
             }
+        } catch (error: Throwable) {
+            snapshot.backing.release()
+            throw error
         }
+    }
+
+    fun suspendProducer() {
         synchronized(stateLock) {
-            cachedChunkEndTimes.putAll(times)
-            completed = isFullyCached() || (sourceComplete && ranges.singleOrNull()?.first == 0L)
+            if (closed || producerSuspended) return
+            producerSuspended = true
+            producerGeneration++
+            producer?.cancel()
+            producer = null
+            stateLock.notifyAll()
+        }
+    }
+
+    fun resumeProducer(positionMs: Long) {
+        updatePlaybackPosition(positionMs)
+        synchronized(stateLock) {
+            if (closed || !producerSuspended) return
+            producerSuspended = false
+            startIfNeeded(readPosition)
+            stateLock.notifyAll()
         }
     }
 
     private fun startIfNeeded(position: Long) {
-        if (producer != null || completed || closed) return
+        if (producer != null || completed || closed || producerSuspended || failure != null) return
         val target = synchronized(playbackPositionLock) { (playbackPositionMs - seekPrerollMs).coerceAtLeast(0L) }
         val prefixEnd = cachedEndAt(0L)
         startProducer(if (position == 0L && prefixEnd == null) 0L else maxOf(target, cachedChunkEndTimes[prefixEnd] ?: 0L))
@@ -214,7 +221,7 @@ class SabrInputStream(
         synchronized(stateLock) {
             startIfNeeded(position)
             var availableEnd = cachedEndAt(position)
-            val readDeadlineNanos =
+            var readDeadlineNanos =
                 if (receivedMedia) {
                     System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(readTimeoutMs)
                 } else {
@@ -222,6 +229,12 @@ class SabrInputStream(
                 }
             while (!closed && failure == null && !completed && availableEnd == null) {
                 try {
+                    if (producerSuspended) {
+                        stateLock.wait()
+                        readDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(readTimeoutMs)
+                        availableEnd = cachedEndAt(position)
+                        continue
+                    }
                     val remainingNanos = readDeadlineNanos - System.nanoTime()
                     if (remainingNanos <= 0L) {
                         failure =
@@ -248,7 +261,7 @@ class SabrInputStream(
             }
             if (availableEnd == null) {
                 // A finished sparse stream cannot fill this gap by replaying the same time range.
-                if (!closed && completed && failure == null && mediaSize != null) {
+                if (!closed && completed && failure == null && (mediaSize != null || cachedRanges.any { it.first > position })) {
                     failure = IOException("SABR stream ended before media byte $position")
                 }
                 failure?.let { error ->
@@ -287,6 +300,7 @@ class SabrInputStream(
             readPosition = position
             // A new bootstrap/client is required; reopening this source must not reset terminal protocol failures.
             if (failure?.findSabrProtocolException() != null) return position
+            if (producerSuspended) return position
             if (producer == null) {
                 if (position < (mediaSize ?: Long.MAX_VALUE)) startIfNeeded(position)
                 return position
@@ -341,20 +355,70 @@ class SabrInputStream(
         }
     }
 
-    override fun close() {
+    private fun cancelStream(): Boolean {
         synchronized(stateLock) {
-            if (closed) return
+            if (closed) return false
             closed = true
             stateLock.notifyAll()
         }
         scope.cancel()
-        synchronized(cacheLock) {
-            runCatching { cacheChannel.close() }
-            runCatching { cacheFile.delete() }
-        }
+        return true
     }
 
-    internal fun cacheFileForTest(): File = cacheFile
+    override fun close() {
+        if (cancelStream()) backing.release()
+    }
+
+    /** Cancel reads immediately; physical disposal must not block Android's application thread. */
+    fun closeAsync(): Job {
+        val dispose = cancelStream()
+        return CoroutineScope(Dispatchers.IO).launch { if (dispose) backing.release() }
+    }
+
+    internal fun cacheFileForTest(): File = synchronized(cacheLock) { backing.file }
+
+    internal fun cacheChannelForTest(): FileChannel = synchronized(cacheLock) { cacheChannel }
+
+    private data class CacheSnapshot(
+        val backing: CacheBacking,
+        val ranges: List<LongRange>,
+        val times: Map<Long, Long>,
+        val completed: Boolean,
+    )
+
+    private class CacheBacking(
+        private val directory: File,
+        private val size: Long?,
+    ) {
+        private val references = AtomicInteger(1)
+        private var cache: Pair<File, FileChannel>? = null
+        val channel: FileChannel get() = open().second
+        val file: File get() = open().first
+
+        // Called only by a reader/producer (or tests), never by source construction.
+        private fun open(): Pair<File, FileChannel> {
+            cache?.let { return it }
+            check(references.get() > 0)
+            return createCache(directory, size).also { cache = it }
+        }
+
+        fun retain() {
+            check(references.getAndIncrement() > 0)
+        }
+
+        fun release() {
+            val remaining = references.decrementAndGet()
+            check(remaining >= 0)
+            if (remaining != 0) return
+            synchronized(this) {
+                cache?.let { (file, channel) ->
+                    runCatching { channel.close() }
+                    runCatching { file.delete() }
+                }
+                cache = null
+            }
+        }
+    }
 
     private fun append(
         generation: Long,
@@ -370,7 +434,7 @@ class SabrInputStream(
             val source = ByteBuffer.wrap(chunk.data)
             var filePosition = chunk.startRange
             while (source.hasRemaining()) {
-                if (closed || !cacheChannel.isOpen || synchronized(stateLock) { producerGeneration != generation }) {
+                if (closed || !cacheChannel.isOpen || producerGeneration != generation) {
                     throw CancellationException("SABR stream generation changed")
                 }
                 val written =

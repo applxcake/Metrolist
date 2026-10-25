@@ -74,7 +74,7 @@ class PlaylistImportPreparationStoreTest {
         assertNull(store.current("stale-request"))
         assertEquals("prepared", store.current("request-1")?.result?.getOrThrow())
 
-        val destination = ImportedPlaylistData("destination", emptyList(), source = "Spotify")
+        val destination = ImportedPlaylistData("destination", emptyList(), source = "Spotify", sourcePlaylistCount = 2)
         store.replaceImportData(destination)
         assertEquals(PlaylistImportPreparationType.IMPORT_DATA, store.current("request-1")?.type)
         assertEquals(destination, store.current("request-1")?.result?.getOrThrow())

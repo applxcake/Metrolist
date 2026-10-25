@@ -72,6 +72,19 @@ interface SongDao {
     @Query("SELECT * FROM song WHERE liked ORDER BY rowId")
     fun likedSongsByRowIdAsc(): Flow<List<Song>>
 
+    @Query("SELECT id, thumbnailUrl FROM song WHERE liked ORDER BY likedDate LIMIT 1")
+    fun likedWidgetSong(): Flow<List<WidgetSong>>
+
+    @Query(
+        "SELECT id, thumbnailUrl FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY dateDownload LIMIT 1",
+    )
+    fun downloadedWidgetSong(): Flow<List<WidgetSong>>
+
+    @Query(
+        "SELECT s.id, s.thumbnailUrl FROM (SELECT songId, SUM(CASE WHEN playTimeKnown THEN playTime ELSE 0 END) AS total FROM event WHERE timestamp > 0 GROUP BY songId ORDER BY total DESC LIMIT 1) p JOIN song s ON s.id = p.songId",
+    )
+    fun topWidgetSong(): Flow<List<WidgetSong>>
+
     @Transaction
     @Query("SELECT * FROM song WHERE liked ORDER BY likedDate")
     fun likedSongsByCreateDateAsc(): Flow<List<Song>>
@@ -107,7 +120,7 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT song.* FROM song LEFT JOIN song_album_map ON song.id = song_album_map.songId AND song_album_map.albumId = :albumId WHERE (song_album_map.albumId = :albumId OR (song.albumId = :albumId AND song_album_map.songId IS NULL)) ORDER BY song_album_map.`index` IS NULL, song_album_map.`index`, song.rowid",
+        "SELECT song.* FROM (SELECT songId, `index` AS trackIndex FROM song_album_map WHERE albumId = :albumId UNION ALL SELECT id AS songId, NULL AS trackIndex FROM song WHERE albumId = :albumId AND NOT EXISTS (SELECT 1 FROM song_album_map m WHERE m.albumId = :albumId AND m.songId = song.id)) tracks JOIN song ON song.id = tracks.songId ORDER BY tracks.trackIndex IS NULL, tracks.trackIndex, song.rowid",
     )
     fun storedAlbumSongs(albumId: String): Flow<List<Song>>
 
@@ -180,26 +193,16 @@ interface SongDao {
     @Transaction
     @Query(
         """
-        SELECT song.*,
-               (SELECT COUNT(1)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS songCountListened,
-               (SELECT SUM(CASE WHEN event.playTimeKnown = 1 THEN event.playTime ELSE 0 END)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened
-        FROM song
-        JOIN (SELECT songId
-                     FROM event
-                      WHERE timestamp > :fromTimeStamp
-                      AND timestamp <= :toTimeStamp
-                      GROUP BY songId
-                      ORDER BY SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) DESC
-                      LIMIT :limit
-                      OFFSET :offset)
-        ON song.id = songId
-        ORDER BY timeListened DESC
+        SELECT song.*, plays.songCountListened, plays.timeListened
+        FROM (SELECT songId, COUNT(*) AS songCountListened,
+                     SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) AS timeListened
+              FROM event
+              WHERE timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp
+              GROUP BY songId
+              ORDER BY timeListened DESC
+              LIMIT :limit OFFSET :offset) plays
+        JOIN song ON song.id = plays.songId
+        ORDER BY plays.timeListened DESC
     """,
     )
     fun mostPlayedSongs(
@@ -338,6 +341,9 @@ interface SongDao {
         "SELECT *, (SELECT COUNT(1) FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = artist.id AND song.inLibrary IS NOT NULL) AS songCount FROM artist WHERE id = :id",
     )
     fun artist(id: String): Flow<Artist?>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM artist WHERE id = :id AND bookmarkedAt IS NOT NULL)")
+    fun isArtistBookmarked(id: String): Flow<Boolean>
 
     @Query("SELECT * FROM artist WHERE id = :id LIMIT 1")
     suspend fun getArtistById(id: String): ArtistEntity?
@@ -644,3 +650,8 @@ interface SongDao {
     @Delete
     suspend fun delete(albumArtistMap: AlbumArtistMap)
 }
+
+data class WidgetSong(
+    val id: String,
+    val thumbnailUrl: String?,
+)

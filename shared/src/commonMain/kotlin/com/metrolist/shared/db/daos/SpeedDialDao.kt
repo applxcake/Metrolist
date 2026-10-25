@@ -39,6 +39,12 @@ interface SpeedDialDao {
         title: String,
     )
 
+    @Query("UPDATE speed_dial SET thumbnailUrl = :thumbnail WHERE id = :id AND type = 'PLAYLIST'")
+    suspend fun updatePlaylistThumbnail(
+        id: String,
+        thumbnail: String,
+    )
+
     @Transaction
     suspend fun pin(item: SpeedDialItem) {
         val current = getAllOnce()

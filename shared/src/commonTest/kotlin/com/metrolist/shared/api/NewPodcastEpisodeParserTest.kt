@@ -42,7 +42,33 @@ class NewPodcastEpisodeParserTest {
         assertEquals("episode-one", episode.id)
         assertEquals("Episode one", episode.title)
         assertEquals("Podcast creator", episode.artists.single().name)
+        assertEquals(62L, episode.duration)
         assertEquals("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", episode.musicVideoType)
+    }
+
+    @Test
+    fun parsesMultiRowClockDurationWithOrWithoutAProgressSeparator() {
+        for (durationText in listOf(
+            """{"runs": [{"text": "1:02:03"}]}""",
+            """{"runs": [{"text": " • "}, {"text": "1:02:03"}]}""",
+            """{"runs": [{"text": " · "}, {"text": "1:02:03"}]}""",
+            """{"simpleText": "1:02:03"}""",
+        )) {
+            val item =
+                Json
+                    .parseToJsonElement(
+                        """
+                        {"musicMultiRowListItemRenderer": {
+                          "onTap": {"watchEndpoint": {"videoId": "ep", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}}}},
+                          "title": {"runs": [{"text": "Episode"}]},
+                          "playbackProgress": {"musicPlaybackProgressRenderer": {"durationText": $durationText}}
+                        }}
+                        """.trimIndent(),
+                    ).jsonObject
+
+            val episode = YouTubeResponseParser.parseItem(item) as EpisodeItem
+            assertEquals(3723L, episode.duration)
+        }
     }
 
     @Test

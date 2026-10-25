@@ -9,21 +9,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.Settings
@@ -33,11 +32,12 @@ import org.jetbrains.compose.resources.stringResource
 internal fun OpenRouterAuthSetting() {
     val settings = Settings.shared
     val controller = remember { OpenRouterAuthController(settings) }
-    var code by remember { mutableStateOf("") }
+    val codeState = remember { TextFieldState("") }
+    val code = codeState.text.toString()
     val connected = settings.lyricsOpenRouterOAuthKey.isNotBlank()
     DisposableEffect(controller) { onDispose { controller.dispose() } }
     LaunchedEffect(controller.awaitingCode) {
-        if (!controller.awaitingCode) code = ""
+        if (!controller.awaitingCode) codeState.clearText()
     }
     Column(
         Modifier
@@ -55,12 +55,10 @@ internal fun OpenRouterAuthSetting() {
     ) {
         if (controller.awaitingCode) {
             Text(stringResource(Res.string.openrouter_auth_instruction), style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(
-                value = code,
-                onValueChange = { code = it },
+            OutlinedSecureTextField(
+                state = codeState,
                 label = { Text(stringResource(Res.string.openrouter_auth_code)) },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true,
+                textObfuscationMode = TextObfuscationMode.Hidden,
                 enabled = !controller.busy,
                 modifier = Modifier.fillMaxWidth(),
             )

@@ -16,7 +16,7 @@ import java.io.File
 import java.nio.ByteBuffer
 
 internal data class PreparedCanvasClips(
-    val bytes: ByteArray,
+    val cached: CanvasCache.Entry?,
     val mimeType: String,
     val durationMs: Long,
 )
@@ -97,9 +97,10 @@ internal suspend fun prepareCanvasClips(
         writer.release()
         muxer = null
         cancellation.ensureActive()
-        return PreparedCanvasClips(output.readBytes(), if (webm) "video/webm" else "video/mp4", timelineUs / 1000).also {
-            cache.storeClips(cacheKey, it)
-        }
+        val mimeType = if (webm) "video/webm" else "video/mp4"
+        val durationMs = timelineUs / 1000
+        val cached = cache.storeClips(cacheKey, output, mimeType, durationMs)
+        return PreparedCanvasClips(cached, mimeType, durationMs)
     } finally {
         try {
             muxer?.release()

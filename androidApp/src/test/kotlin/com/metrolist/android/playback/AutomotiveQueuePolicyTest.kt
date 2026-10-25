@@ -1,6 +1,10 @@
 package com.metrolist.android.playback
 
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
+import com.metrolist.innertubex.extraction.StreamDiagnostics
+import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
@@ -22,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.lang.reflect.Proxy
+import java.net.ConnectException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
@@ -29,6 +34,41 @@ class AutomotiveQueuePolicyTest {
     private val songs =
         listOf("missing", "download", "missing2", "cache", "download").map {
             SongItem(id = it, title = it, artists = emptyList(), album = null, thumbnail = null)
+        }
+
+    @Test
+    fun authenticationResolutionRequiresAnExplicitLoginFailure() {
+        fun failure(outcome: String) =
+            StreamResolveException(
+                StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                "failed",
+                diagnostics = StreamDiagnostics(listOf(StreamAttemptDiagnostic("client", null, "agent", outcome)), false),
+            )
+        assertEquals(
+            PlaybackException.ERROR_CODE_AUTHENTICATION_EXPIRED,
+            automotivePlaybackErrorCode(failure("playability:LOGIN_REQUIRED")),
+        )
+        assertEquals(PlaybackException.ERROR_CODE_UNSPECIFIED, automotivePlaybackErrorCode(failure("playability:UNPLAYABLE")))
+        assertEquals(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, automotivePlaybackErrorCode(ConnectException()))
+    }
+
+    @Test
+    fun offlineTransitionsSkipMissingEntriesWithoutLoopingOrReplacingTheQueue() =
+        runBlocking {
+            val available: suspend (SongItem) -> Boolean = { it.id == "download" || it.id == "cache" }
+            assertEquals(3, nextOfflineQueueIndex(songs, 2, false, available))
+            assertNull(nextOfflineQueueIndex(songs, 4, false, available))
+            assertEquals(1, nextOfflineQueueIndex(songs, 4, true, available))
+            var probes = 0
+            assertNull(
+                nextOfflineQueueIndex(songs, 2, true) {
+                    probes++
+                    false
+                },
+            )
+            assertEquals(songs.size - 1, probes)
+            assertNull(nextOfflineQueueIndex(listOf(songs[0]), 0, true) { error("Must not retry the failed item") })
+            assertNull(nextOfflineQueueIndex(songs, -1, true, available))
         }
 
     @Test

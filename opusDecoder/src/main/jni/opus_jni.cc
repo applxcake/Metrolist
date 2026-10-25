@@ -91,9 +91,18 @@ jint opusDecode(JNIEnv* env, jobject thiz, jlong jContext, jlong jTimeUs,
   const uint8_t* inputBuffer = reinterpret_cast<const uint8_t*>(
       env->GetDirectBufferAddress(jInputBuffer));
 
+  // Empty input retains libopus packet-loss concealment at the maximum duration.
+  const int outputSamples = inputSize == 0
+      ? kMaxOpusOutputPacketSizeSamples
+      : opus_packet_get_nb_samples(inputBuffer, inputSize, 48000);
+  if (outputSamples < 0 || outputSamples > kMaxOpusOutputPacketSizeSamples) {
+    context->errorCode = outputSamples < 0 ? outputSamples : OPUS_INVALID_PACKET;
+    return context->errorCode;
+  }
+
   const int byteSizePerSample =
       context->outputFloat ? kBytesPerFloatSample : kBytesPerIntPcmSample;
-  const jint outputSize = kMaxOpusOutputPacketSizeSamples * byteSizePerSample *
+  const jint outputSize = outputSamples * byteSizePerSample *
                           context->channelCount;
 
   const jobject jOutputBufferData = env->CallObjectMethod(
@@ -109,13 +118,13 @@ jint opusDecode(JNIEnv* env, jobject thiz, jlong jContext, jlong jTimeUs,
         env->GetDirectBufferAddress(jOutputBufferData));
     sampleCount = opus_multistream_decode_float(
         decoder, inputBuffer, inputSize, outputBufferData,
-        kMaxOpusOutputPacketSizeSamples, 0);
+        outputSamples, 0);
   } else {
     int16_t* outputBufferData = reinterpret_cast<int16_t*>(
         env->GetDirectBufferAddress(jOutputBufferData));
     sampleCount = opus_multistream_decode(decoder, inputBuffer, inputSize,
                                           outputBufferData,
-                                          kMaxOpusOutputPacketSizeSamples, 0);
+                                          outputSamples, 0);
   }
 
   // record error code

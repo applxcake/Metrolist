@@ -29,9 +29,7 @@ fun List<SongItem>.presentCollection(
             this
         } else {
             filter { song ->
-                song.title.contains(normalized, ignoreCase = true) ||
-                    song.artists.any { it.name.contains(normalized, ignoreCase = true) } ||
-                    song.album?.name?.contains(normalized, ignoreCase = true) == true
+                song.matchesSongQuery(normalized)
             }
         }
     val sorted =

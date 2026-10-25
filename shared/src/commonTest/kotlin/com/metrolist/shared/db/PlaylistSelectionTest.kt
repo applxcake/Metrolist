@@ -8,6 +8,19 @@ import kotlin.test.assertEquals
 
 class PlaylistSelectionTest {
     @Test
+    fun storedPickerChoicesIncludeSyncedPlaylistsOnlyWhileSignedIn() {
+        val local = PlaylistEntity(id = "LPlocal", name = "Local", isLocal = true)
+        val synced = PlaylistEntity(id = "LPsynced", name = "Synced", browseId = "PLremote", customThumbnailUrl = "cover")
+        val readonly = synced.copy(id = "LPother", browseId = "PLother", isEditable = false)
+        val entries = listOf(local, synced, readonly, synced.copy(id = "LPduplicate"))
+        assertEquals(listOf("LPlocal"), entries.selectablePlaylistItems(false).map { it.id })
+        val choices = entries.selectablePlaylistItems(true)
+        assertEquals(listOf("LPlocal", "PLremote"), choices.map { it.id })
+        assertEquals(listOf(true, false), choices.map { it.isLocal })
+        assertEquals("cover", choices.last().thumbnail)
+    }
+
+    @Test
     fun selectablePlaylistDetailsPreservesCreationOrderAndSongCounts() {
         val first = Playlist(PlaylistEntity(id = "LPfirst", name = "Z", browseId = "PLsame"), 3)
         val duplicate = Playlist(PlaylistEntity(id = "LPduplicate", name = "Duplicate", browseId = "VLPLsame"), 5)

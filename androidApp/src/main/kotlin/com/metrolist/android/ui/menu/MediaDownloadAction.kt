@@ -1,11 +1,9 @@
 package com.metrolist.android.ui.menu
 
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,10 +25,15 @@ import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.removed_downloads
 import com.metrolist.shared.generated.resources.stored_remove_selected_message
 import com.metrolist.shared.generated.resources.stored_remove_selected_title
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -60,37 +63,40 @@ internal fun rememberMediaDownloadAction(
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     var refreshKey by remember { mutableIntStateOf(0) }
 
-    val downloadedIds by remember(item.id) {
-        database.dao().cachedAudioByKind(KIND_DOWNLOAD).map { entries ->
-            entries.mapTo(mutableSetOf()) { it.songId }
-        }
-    }.collectAsState(initial = emptySet())
-
-    val cachedSongIds by remember(item.id) {
-        if (item is PlaylistItem) {
-            database.dao().playlistSongs(item.id).map { songs ->
-                songs.mapTo(mutableSetOf()) { it.map.songId }
+    val allDownloaded by remember(item.id, refreshKey) {
+        when (item) {
+            is SongItem -> {
+                database.dao().isSongDownloaded(item.id)
             }
-        } else {
-            flowOf<Set<String>>(emptySet())
+
+            is PlaylistItem -> {
+                if (item.id.startsWith("auto:") && item.id != "auto:uploaded") {
+                    combine(
+                        flow { emit(loadSongs().mapTo(mutableSetOf()) { it.id }) },
+                        database.dao().cachedAudioIdsByKind(KIND_DOWNLOAD),
+                    ) { ids, downloaded ->
+                        areAllSongsDownloaded(ids, downloaded.toSet())
+                    }
+                } else {
+                    database.dao().isPlaylistDownloaded(item.id.removePrefix("VL"))
+                }
+            }
+
+            is AlbumItem -> {
+                database.dao().isAlbumDownloaded(item.id)
+            }
+
+            else -> {
+                flowOf(false)
+            }
         }
-    }.collectAsState(initial = emptySet())
-
-    var songIds by remember(item.id) { mutableStateOf(emptySet<String>()) }
+    }.collectAsState(initial = false)
     var pendingRemovalIds by remember(item.id) { mutableStateOf<Set<String>?>(null) }
-
-    LaunchedEffect(item.id, refreshKey) {
-        val songs = runCatching { loadSongs() }.getOrDefault(emptyList())
-        songIds = songs.mapTo(mutableSetOf()) { it.id }
-    }
-
-    val effectiveSongIds = songIds.ifEmpty { cachedSongIds }
-    val allDownloaded = areAllSongsDownloaded(effectiveSongIds, downloadedIds)
 
     fun remove(ids: Set<String>) {
         if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
         scope.launch {
-            val removed = removeMediaDownloads(ids, downloadedIds, audioCacheManager::removeDownload)
+            val removed = removeMediaDownloads(ids, audioCacheManager::removeDownload)
             Toast
                 .makeText(
                     context,
@@ -105,8 +111,31 @@ internal fun rememberMediaDownloadAction(
         isDownloaded = allDownloaded,
         invoke = {
             if (allDownloaded) {
-                val ids = effectiveSongIds intersect downloadedIds
-                if (item is SongItem) remove(ids) else pendingRemovalIds = ids
+                if (item is SongItem) {
+                    remove(setOf(item.id))
+                } else {
+                    scope.launch {
+                        pendingRemovalIds =
+                            when {
+                                item is PlaylistItem && !item.id.startsWith("auto:") -> {
+                                    database.dao().playlistDownloadIds(item.id.removePrefix("VL")).toSet()
+                                }
+
+                                item is AlbumItem -> {
+                                    database.dao().albumDownloadIds(item.id).toSet()
+                                }
+
+                                else -> {
+                                    loadSongs().mapTo(mutableSetOf()) { it.id } intersect
+                                        database
+                                            .dao()
+                                            .cachedAudioIdsByKind(KIND_DOWNLOAD)
+                                            .first()
+                                            .toSet()
+                                }
+                            }
+                    }
+                }
             } else {
                 requireDownloadNotifications {
                     if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
@@ -157,6 +186,5 @@ internal fun areAllSongsDownloaded(
 
 internal suspend fun removeMediaDownloads(
     songIds: Set<String>,
-    downloadedIds: Set<String>,
     removeDownload: suspend (String) -> Boolean,
-): Int = songIds.count { it in downloadedIds && removeDownload(it) }
+): Int = songIds.count { removeDownload(it) }

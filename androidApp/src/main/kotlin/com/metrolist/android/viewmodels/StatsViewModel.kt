@@ -81,12 +81,25 @@ class StatsViewModel(
                 _uiState.value = _uiState.value.copy(isLoading = true)
                 val (sinceMs, untilMs) = period.getRange()
 
-                val songs = repository.getMostPlayed(500, sinceMs, untilMs)
-                val artists = repository.getArtistStats(Int.MAX_VALUE, sinceMs, untilMs)
-                val albums = repository.getAlbumStats(Int.MAX_VALUE, sinceMs, untilMs)
-                val totals = repository.getHistoryTotals(sinceMs, untilMs)
-                val daily = repository.getScrobblesPerDay(sinceMs, untilMs)
-                val hourly = repository.getScrobblesPerHour(sinceMs, untilMs)
+                val snapshot = repository.getStatisticsSnapshot(sinceMs, untilMs)
+                val songs =
+                    snapshot.songs.take(500).map {
+                        HistorySongStat(
+                            it.songId,
+                            it.title,
+                            it.artists,
+                            it.album,
+                            it.thumbnailUrl,
+                            it.playCount,
+                            it.playTimeMs,
+                            it.lastPlayedAt,
+                        )
+                    }
+                val artists = snapshot.artists.map { HistoryArtistStat(it.name, it.playCount, it.playTimeMs, it.thumbnailUrl) }
+                val albums = snapshot.albums.map { HistoryAlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount, it.playTimeMs) }
+                val totals = snapshot.totals
+                val daily = snapshot.daily.associate { it.bucket to it.playCount }
+                val hourly = snapshot.hourly.associate { it.bucket.toInt() to it.playCount }
                 val recent = repository.getRecentHistory(20)
 
                 currentCoroutineContext().ensureActive()

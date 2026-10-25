@@ -5,8 +5,23 @@ import com.metrolist.shared.ui.theme.toHsv
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.random.Random
 
 class PlayerColorExtractorTest {
+    @Test
+    fun scalarColorPredicateMatchesPreviousHsvPolicy() {
+        val random = Random(42)
+        repeat(20_000) {
+            val argb = random.nextInt()
+            val hsv = Color(argb).toHsv()
+            val lightness = hsv[2] * (1f - hsv[1] / 2f)
+            val saturation = hsv[2] * hsv[1] / (1f - abs(2f * lightness - 1f))
+            val expected = lightness > 0.05f && lightness < 0.95f && (hsv[0] !in 10f..37f || saturation > 0.82f)
+            assertEquals(expected, PlayerColorExtractor.isAllowedColor(argb))
+        }
+    }
+
     private val channelTolerance = 0.5f / 255f + 0.00001f
     private val fallback = Color(0xFF6750A4)
 

@@ -97,7 +97,7 @@ class AudioRenderer private constructor(
                 val input = silenceSkipper.process(equalized, enabled, instant, positionClock::skipSilence)
                 val chunks =
                     buildList {
-                        if (tempoProcessor != null && processorPitch != playbackPitch) {
+                        if (tempoProcessor != null && (processorPitch != playbackPitch || (playbackSpeed == 1f && playbackPitch == 1f))) {
                             tempoProcessor?.process(null, ::add)
                             tempoProcessor?.close()
                             tempoProcessor = null
@@ -154,19 +154,15 @@ class AudioRenderer private constructor(
                         }
                         0
                     } else {
-                        try {
-                            if (outputSpeed != positionSpeed) {
-                                positionClock.changeSpeed(writtenFrameCount, outputSpeed)
-                                positionSpeed = outputSpeed
+                        if (outputSpeed != positionSpeed) {
+                            positionClock.changeSpeed(writtenFrameCount, outputSpeed)
+                            positionSpeed = outputSpeed
+                        }
+                        line.write(processedData, offset, writableBytes).also { writtenBytes ->
+                            if (writtenBytes > 0) {
+                                writtenFrameCount += writtenBytes / audioFormat.frameSize
+                                hasWrittenAudio = true
                             }
-                            line.write(processedData, offset, writableBytes).also { writtenBytes ->
-                                if (writtenBytes > 0) {
-                                    writtenFrameCount += writtenBytes / audioFormat.frameSize
-                                    hasWrittenAudio = true
-                                }
-                            }
-                        } catch (_: Exception) {
-                            return false
                         }
                     }
                 }
@@ -330,7 +326,12 @@ class AudioRenderer private constructor(
         // SourceDataLine.drain() cannot be interrupted reliably on every mixer.
         return awaitAudioDrain(
             shouldContinue = { generation == outputGeneration && shouldContinue() },
-            hasPendingAudio = { line.isOpen && line.available() < line.bufferSize },
+            hasPendingAudio = {
+                synchronized(safeLock) {
+                    while (generation == outputGeneration && line.isOpen && !isPlaying && shouldContinue()) safeLock.wait()
+                    line.isOpen && line.available() < line.bufferSize
+                }
+            },
         )
     }
 

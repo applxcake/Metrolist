@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.metrolist.android.App
 import com.metrolist.android.R
 import com.metrolist.android.widget.RecognizerWidgets
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +30,10 @@ class RecognitionWidgetService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        scope.launch { MusicRecognitionService.status.collectLatest { RecognizerWidgets.update(this@RecognitionWidgetService) } }
+        scope.launch {
+            (application as App).startup.await()
+            MusicRecognitionService.status.collectLatest { RecognizerWidgets.update(this@RecognitionWidgetService) }
+        }
     }
 
     override fun onStartCommand(
@@ -49,6 +53,7 @@ class RecognitionWidgetService : Service() {
                 }
             } else {
                 scope.launch {
+                    (application as App).startup.await()
                     MusicRecognitionService.recognize(this@RecognitionWidgetService)
                     finish()
                 }

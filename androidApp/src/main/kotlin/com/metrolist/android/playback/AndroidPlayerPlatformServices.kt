@@ -52,8 +52,11 @@ class AndroidPlayerPlatformServices(
             object : ComponentCallbacks2 {
                 override fun onConfigurationChanged(newConfig: Configuration) = Unit
 
+                @Deprecated("Required by ComponentCallbacks on Android versions before API 34")
                 override fun onLowMemory() = trim()
 
+                // API 28-33 still deliver running-low events; UI_HIDDEN alone would miss them.
+                @Suppress("DEPRECATION")
                 override fun onTrimMemory(level: Int) {
                     if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) trim()
                 }
@@ -64,17 +67,7 @@ class AndroidPlayerPlatformServices(
     override suspend fun extractArtworkColors(
         songId: String,
         thumbnailUrl: String,
-    ): PlayerArtworkColors? {
-        val request =
-            ImageRequest
-                .Builder(context)
-                .data(canonicalArtworkUrl(thumbnailUrl))
-                .size(128, 128)
-                .allowHardware(false)
-                .build()
-        val result = imageLoader.execute(request) as? SuccessResult ?: return null
-        return withContext(Dispatchers.Default) { PlayerColorExtractor.extractColors(result.image.toBitmap(), DefaultThemeColor) }
-    }
+    ): PlayerArtworkColors? = PlayerColorExtractor.extractColors(context, imageLoader, thumbnailUrl, DefaultThemeColor)
 
     override fun shareText(text: String) {
         val intent =
@@ -129,16 +122,15 @@ class AndroidPlayerPlatformServices(
         quality: MusicVideoQuality,
         preload: Boolean,
     ): MusicVideoCanvas {
+        if (preload) cachedMusicVideoCanvas(songId, mode, quality)?.let { return it }
         val cacheKey = CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}")
-        if (!preload) {
-            val streamingKey =
-                if (mode == YouTubeCanvasMode.SHORT_CLIPS) {
-                    CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}:stream")
-                } else {
-                    cacheKey
-                }
-            return canvas.copy(cacheKey = streamingKey)
-        }
+        val streamingKey =
+            if (mode == YouTubeCanvasMode.SHORT_CLIPS) {
+                CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}:stream")
+            } else {
+                cacheKey
+            }
+        if (!preload || Settings.shared.animatedArtworkCacheSize == 0) return canvas.copy(cacheKey = streamingKey)
         val resource = canvas.resource
         val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else checkNotNull(resource.videoUrl)
         return coroutineScope {
@@ -191,17 +183,11 @@ class AndroidPlayerPlatformServices(
                         cache = CanvasCache.get(context),
                         cacheKey = cacheKey,
                     )
-                val cached = CanvasCache.get(context).find(cacheKey)
+                val cached = prepared.cached
                 if (cached != null) {
                     canvas.copy(cacheKey = cacheKey, cachedUrl = cached.url)
                 } else {
-                    localMusicVideoCanvas(
-                        songId,
-                        cacheKey,
-                        prepared.mimeType,
-                        prepared.durationMs,
-                        cacheKey,
-                    ).copy(videoBytes = prepared.bytes)
+                    canvas.copy(cacheKey = streamingKey)
                 }
             } finally {
                 closeOnCancellation.cancel()

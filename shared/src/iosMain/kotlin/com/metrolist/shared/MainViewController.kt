@@ -34,6 +34,7 @@ import coil3.SingletonImageLoader
 import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.IosBackupRestoreManager
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.discord.IosDiscordPresenceEffect
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.import_playlist
@@ -50,6 +51,7 @@ import com.metrolist.shared.playback.IosPlayerPlatformServices
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.storage.IosStorageUsage
 import com.metrolist.shared.storage.ResizableImageDiskCache
@@ -67,6 +69,7 @@ import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.utils.ArtworkSizingInterceptor
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatHistoryMonth
 import com.metrolist.shared.youtube.playback.IosPageBoundTokenHost
@@ -102,7 +105,6 @@ import platform.Foundation.NSLocaleIdentifier
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
-import platform.Foundation.availableLocaleIdentifiers
 import platform.Foundation.countryCode
 import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
@@ -156,6 +158,7 @@ fun MetrolistIOSApp() {
                 audioStorage = downloadManager,
             )
         }
+    IosDiscordPresenceEffect(playbackController.state)
     val listenTogetherClient = remember(appScope) { createHttpClient() }
     val listenTogetherMessages by rememberUpdatedState(listenTogetherPresentationMessages())
     val listenTogetherManager =
@@ -428,7 +431,6 @@ fun MetrolistIOSApp() {
                             }
 
                             else -> {
-                                Unit
                             }
                         }
                     },
@@ -453,11 +455,8 @@ private fun iosContentLocaleChoices(): Pair<List<SettingsChoice>, List<SettingsC
             .map { code -> SettingsChoice(code, NSLocale(code).displayNameForKey(NSLocaleIdentifier, code) ?: code) }
             .sortedBy(SettingsChoice::label)
     val countries =
-        NSLocale.availableLocaleIdentifiers
+        contentCountryCodes
             .asSequence()
-            .filterIsInstance<String>()
-            .mapNotNull { identifier -> NSLocale(identifier).countryCode }
-            .distinct()
             .map { code -> SettingsChoice(code, locale.displayNameForKey(NSLocaleCountryCode, code) ?: code) }
             .sortedBy(SettingsChoice::label)
             .toList()
@@ -466,14 +465,18 @@ private fun iosContentLocaleChoices(): Pair<List<SettingsChoice>, List<SettingsC
 
 fun MainViewController(): UIViewController {
     SingletonImageLoader.setSafe { context ->
-        ImageLoader
-            .Builder(context)
-            .diskCache {
-                ResizableImageDiskCache(
-                    FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_disk_cache",
-                    Settings.shared.maxImageCacheSize * 1024L * 1024L,
-                )
-            }.build()
+        lateinit var imageLoader: ImageLoader
+        imageLoader =
+            ImageLoader
+                .Builder(context)
+                .components { add(ArtworkSizingInterceptor { imageLoader }) }
+                .diskCache {
+                    ResizableImageDiskCache(
+                        FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_disk_cache",
+                        Settings.shared.maxImageCacheSize * 1024L * 1024L,
+                    )
+                }.build()
+        imageLoader
     }
     return ComposeUIViewController { MetrolistIOSApp() }
 }

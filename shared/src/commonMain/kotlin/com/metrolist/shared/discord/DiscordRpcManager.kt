@@ -2,6 +2,8 @@
 
 package com.metrolist.shared.discord
 
+import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.MetrolistClock
 import io.ktor.client.*
@@ -63,7 +65,8 @@ object DiscordRpcManager {
     @Volatile private var presenceGeneration = 0L
     private val reconnectMutex = Mutex()
 
-    @Volatile private var lastFailedToken: String? = null
+    @Volatile private var refreshRetryJob: Job? = null
+    private val refreshBackoff = DiscordReconnectBackoff()
 
     private val _accessTokenFlow = MutableStateFlow<String?>(null)
     val accessTokenFlow: StateFlow<String?> = _accessTokenFlow
@@ -105,19 +108,68 @@ object DiscordRpcManager {
         currentIsPlaying = false
     }
 
-    fun init(httpClient: HttpClient) {
+    fun init(httpClient: HttpClient) = init(httpClient, Dispatchers.Default)
+
+    internal fun init(
+        httpClient: HttpClient,
+        dispatcher: CoroutineDispatcher,
+    ) {
         if (initialized && scope.isActive) return
-        if (!scope.isActive) scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope = CoroutineScope(SupervisorJob() + dispatcher)
 
         this.httpClient = httpClient
-        this.gateway = DiscordGateway(DISCORD_APP_ID, { "Bearer ${accessToken ?: ""}" }, scope, httpClient)
+        this.gateway =
+            DiscordGateway(
+                DISCORD_APP_ID,
+                { "Bearer ${accessToken ?: ""}" },
+                scope,
+                httpClient,
+                connectionAllowed = { Settings.shared.enableDiscordIntegration && !shuttingDown },
+            )
 
         presenceSender = DiscordPresenceSender(scope, send = { gateway?.sendAndAwait(it) == true })
+        refreshBackoff.reset()
         shuttingDown = false
         initialized = true
         _connectionStatus.value = Status.Disconnected
         startEventCollection()
 
+        val settings = Settings.shared
+        scope.launch {
+            snapshotFlow { settings.enableDiscordIntegration }.collect { enabled ->
+                if (enabled) {
+                    accessToken?.let(::reconnectWithToken)
+                } else {
+                    refreshRetryJob?.cancel()
+                    refreshRetryJob = null
+                    reconnectMutex.withLock {
+                        refreshBackoff.reset()
+                        val finalFrame =
+                            if (ready) {
+                                DiscordPresence.buildPresenceUpdate(
+                                    PresenceStatus.Online,
+                                    activities = emptyList(),
+                                )
+                            } else {
+                                null
+                            }
+                        presenceSender?.reset()
+                        imageResolutionJob?.cancel()
+                        imageResolutionJob = null
+                        presenceGeneration++
+                        pendingActivity = null
+                        pendingPresence = null
+                        lastActivity = null
+                        ready = false
+                        authorized = false
+                        flushDiscordPresenceBeforeClose(finalFrame != null) { clearPresence ->
+                            gateway?.suspendConnection(finalFrameJson = finalFrame.takeIf { clearPresence })
+                        }
+                        _connectionStatus.value = Status.Disconnected
+                    }
+                }
+            }
+        }
         scope.launch {
             val saved = DiscordTokenStore.retrieve()
             if (!saved.isNullOrEmpty()) {
@@ -151,15 +203,19 @@ object DiscordRpcManager {
         DiscordTokenStore.storeFull(accessToken, refreshToken, expiresInSec)
         this.accessToken = accessToken
         _accessTokenFlow.value = accessToken
+        refreshRetryJob?.cancel()
+        refreshRetryJob = null
 
         scope.launch {
             reconnectMutex.withLock {
+                refreshBackoff.reset()
                 performConnection(accessToken)
             }
         }
     }
 
     private suspend fun performConnection(token: String) {
+        if (!Settings.shared.enableDiscordIntegration || shuttingDown) return
         _connectionStatus.value = Status.Authorizing
         presenceSender?.setReady(false)
         ready = false
@@ -169,6 +225,8 @@ object DiscordRpcManager {
             gateway?.connect()
             gateway?.identify("Bearer $token")
             authorized = true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Logger.e(TAG, "Failed to connect", e)
             _connectionStatus.value = Status.Disconnected
@@ -207,7 +265,7 @@ object DiscordRpcManager {
         isPlaying: Boolean = true,
         status: PresenceStatus = PresenceStatus.Online,
     ) {
-        if (shuttingDown) return
+        if (shuttingDown || !Settings.shared.enableDiscordIntegration) return
         if (!isPlaying) {
             clear()
             return
@@ -243,8 +301,8 @@ object DiscordRpcManager {
             return
         }
 
-        // Send text-only first
-        sendPresence(activity, status, activityUrl, null, null, buttons)
+        // Retain artwork that already resolved while other images wait or back off.
+        sendPresence(activity, status, activityUrl, largeCached, smallCached, buttons)
 
         // Resolve images in background
         if (!currentActivityHadImages || accessToken == null || (samePending && imageResolutionJob?.isActive == true)) return
@@ -370,47 +428,64 @@ object DiscordRpcManager {
         if (!initialized || shuttingDown) return
         accessToken = token
         _accessTokenFlow.value = token
+        reconnect()
+    }
+
+    private fun reconnect(rejectedToken: String? = null) {
+        if (!Settings.shared.enableDiscordIntegration) return
         scope.launch {
             reconnectMutex.withLock {
+                if (!Settings.shared.enableDiscordIntegration || shuttingDown) return@withLock
+                val token = accessToken ?: return@withLock
+                if (rejectedToken != null && rejectedToken != token) return@withLock
+                refreshRetryJob?.cancel()
+                refreshRetryJob = null
                 val expiresAt = DiscordTokenStore.getExpiresAt()
                 val nowSec = MetrolistClock.nowMs() / 1000
-                if (expiresAt > 0 && (expiresAt - nowSec) < 3600) {
+                if (rejectedToken != null || (expiresAt > 0 && (expiresAt - nowSec) < 3600)) {
                     try {
                         val refreshToken = DiscordTokenStore.getRefreshToken()
                         if (refreshToken != null) {
                             val auth = DiscordAuth(httpClient!!)
                             val res = auth.refresh(refreshToken)
+                            if (accessToken != token || shuttingDown) return@withLock
                             DiscordTokenStore.storeFull(res.accessToken, res.refreshToken, res.expiresInSec)
                             accessToken = res.accessToken
                             _accessTokenFlow.value = res.accessToken
+                        } else if (rejectedToken != null) {
+                            setError("discord_error_token_refresh_failed")
+                            return@withLock
                         }
-                    } catch (e: Throwable) {
-                        Logger.e(TAG, "Token refresh failed", e)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: DiscordAuthException) {
+                        Logger.w(TAG, "Token refresh failed", e)
                         _connectionStatus.value = Status.Disconnected
                         setError("discord_error_token_refresh_failed", e.message)
+                        if (e is DiscordAuthException.NetworkFailure) scheduleRefreshRetry(token, rejectedToken)
                         return@withLock
                     }
                 }
 
+                refreshBackoff.reset()
                 gateway?.resetForFreshIdentify()
                 performConnection(accessToken ?: token)
             }
         }
     }
 
-    private suspend fun refreshAndReconnect() {
-        val refreshToken = DiscordTokenStore.getRefreshToken() ?: return
-        try {
-            val authClient = httpClient ?: return
-            val authService = DiscordAuth(authClient)
-            val res = authService.refresh(refreshToken)
-            DiscordTokenStore.storeFull(res.accessToken, res.refreshToken, res.expiresInSec)
-            reconnectWithToken(res.accessToken)
-        } catch (e: Throwable) {
-            Logger.e(TAG, "Token refresh failed", e)
-            _connectionStatus.value = Status.Disconnected
-            setError("discord_error_token_refresh_failed", e.message)
-        }
+    private fun scheduleRefreshRetry(
+        token: String,
+        rejectedToken: String?,
+    ) {
+        if (!Settings.shared.enableDiscordIntegration || shuttingDown || accessToken != token) return
+        refreshRetryJob?.cancel()
+        val retryDelayMs = refreshBackoff.nextDelayMs(rateLimited = false)
+        refreshRetryJob =
+            scope.launch {
+                delay(retryDelayMs.milliseconds)
+                if (accessToken == token) reconnect(rejectedToken)
+            }
     }
 
     fun refreshPresence(
@@ -424,14 +499,14 @@ object DiscordRpcManager {
     }
 
     private fun handleGatewayEvent(event: GatewayEvent) {
-        if (shuttingDown) return
+        if (shuttingDown || !Settings.shared.enableDiscordIntegration) return
         when (event) {
             is GatewayEvent.Ready, is GatewayEvent.Resumed -> {
                 gateway?.markReady()
                 ready = true
                 authorized = true
                 _connectionStatus.value = Status.Connected
-                lastFailedToken = null
+                clearLastError()
                 needsPresenceResend = true
                 pendingActivity?.let { setActivity(it.activity, it.songId, it.isPlaying, it.status) }
                 presenceSender?.setReady(true)
@@ -447,21 +522,10 @@ object DiscordRpcManager {
                 presenceSender?.setReady(false)
                 needsPresenceResend = pendingActivity != null
                 _connectionStatus.value = Status.Disconnected
-                if (event.code == 4004) {
-                    lastFailedToken = accessToken
-                }
             }
 
             is GatewayEvent.RefreshToken -> {
-                scope.launch {
-                    val token = accessToken
-                    if (token != null && token != lastFailedToken) {
-                        reconnectWithToken(token)
-                    } else if (token != null) {
-                        Logger.w(TAG, "Gateway loop detected for 4004, attempting refresh")
-                        refreshAndReconnect()
-                    }
-                }
+                accessToken?.let { reconnect(rejectedToken = it) }
             }
         }
     }
@@ -475,6 +539,8 @@ object DiscordRpcManager {
         if (!initialized || shuttingDown) return
         val shouldClear = ready
         shuttingDown = true
+        refreshRetryJob?.cancel()
+        refreshRetryJob = null
         ready = false
         authorized = false
         val activeGateway = gateway
@@ -513,11 +579,12 @@ object DiscordRpcManager {
         _accessTokenFlow.value = null
         _currentUser.value = null
         _lastError.value = null
-        lastFailedToken = null
         init(httpClient)
     }
 
     fun logout() {
+        refreshRetryJob?.cancel()
+        refreshRetryJob = null
         presenceSender?.reset()
         imageResolutionJob?.cancel()
         imageResolutionJob = null

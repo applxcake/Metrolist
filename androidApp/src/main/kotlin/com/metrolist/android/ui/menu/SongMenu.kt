@@ -178,7 +178,7 @@ fun SongMenu(
                     },
                 ),
         )
-    MediaMenuBottomSheet(onDismissRequest = onDismiss) {
+    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss) {
         MediaMenuSheetContent(model)
     }
 

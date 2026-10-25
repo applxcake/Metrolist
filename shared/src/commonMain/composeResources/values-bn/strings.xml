@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">হোম</string>
     <string name="offline_mode">অফলাইন মোড</string>
     <string name="songs">গান</string>
@@ -338,4 +338,6 @@
     <string name="upload_empty_file">নির্বাচিত ফাইলটি খালি অথবা এর আকার জানা যাচ্ছে না।</string>
     <string name="upload_too_large">YouTube Music-এ আপলোড করা ফাইলের আকার 300 MB-এর কম হতে হবে।</string>
     <string name="upload_http_error">আপলোড ব্যর্থ হয়েছে (%1$d)।</string>
+    <string name="like_all">সবগুলো লাইক করুন</string>
+    <string name="dislike_all">সবগুলো ডিজলাইক করুন</string>
 </resources>

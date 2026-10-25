@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,8 +66,7 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.toSongItem
-import com.metrolist.shared.db.historySongStats
-import com.metrolist.shared.db.visibleHistoryEvents
+import com.metrolist.shared.db.mostPlayedHistorySongs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cached_playlist
@@ -86,6 +83,7 @@ import com.metrolist.shared.generated.resources.new_playlist
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.podcasts
 import com.metrolist.shared.generated.resources.remove
+import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.stored_remove_selected_message
 import com.metrolist.shared.generated.resources.stored_remove_selected_title
@@ -106,23 +104,27 @@ import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.playlist.removeSongFromLocalPlaylist
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.storage.isAvailableDownload
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.SongSwipeActions
+import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
+import com.metrolist.shared.ui.playback.listState
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.PlaylistContent
@@ -131,11 +133,13 @@ import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.pluralStringResource
@@ -248,7 +252,7 @@ internal fun MobileLibrary(
             },
             state = pullToRefreshState,
             indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
+                RefreshIndicator(
                     state = pullToRefreshState,
                     isRefreshing = userRefreshing,
                     modifier = Modifier.align(Alignment.TopCenter),
@@ -304,7 +308,6 @@ internal fun MobileLibrary(
                             LibraryItemContainer(
                                 isGridView = isGridView,
                                 onMenuClick = onMenuClick,
-                                useLargeCorners = hiddenItem.type == HiddenLibraryItemType.AUTO,
                                 modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
                                 content = content,
                             )
@@ -364,9 +367,31 @@ internal fun MobileSongCollectionScreen(
     val isStoredCollection = localPlaylistId == null && type in setOf("downloaded", "cached")
     var collectionEntries by remember(type) { mutableStateOf<List<CachedAudioEntity>>(emptyList()) }
     var collectionQuery by remember(type) { mutableStateOf("") }
-    var collectionSort by remember(type) { mutableStateOf(CollectionSort.NEWEST) }
-    var collectionDirection by remember(type) { mutableStateOf(SortDirection.DESCENDING) }
-    val playCounts by remember(database) { database.collectionPlayCounts() }.collectAsState(emptyMap())
+    var collectionSort by remember(type, localPlaylistId) {
+        mutableStateOf(
+            if (localPlaylistId == null && type == "downloaded") {
+                Settings.shared.downloadedCollectionSort
+            } else {
+                CollectionSort.NEWEST
+            },
+        )
+    }
+    var collectionDirection by remember(type, localPlaylistId) {
+        mutableStateOf(
+            if (localPlaylistId == null && type == "downloaded") {
+                Settings.shared.downloadedCollectionSortDirection
+            } else {
+                SortDirection.DESCENDING
+            },
+        )
+    }
+    val countIds =
+        remember(isStoredCollection, collectionSort, collectionEntries) {
+            if (isStoredCollection && collectionSort == CollectionSort.MOST_PLAYED) collectionEntries.map { it.songId } else emptyList()
+        }
+    val playCounts by remember(database, countIds) {
+        if (countIds.isEmpty()) flowOf(emptyMap()) else database.collectionPlayCounts(countIds)
+    }.collectAsState(emptyMap())
     val metadata =
         remember(collectionEntries, playCounts) {
             collectionEntries.associate {
@@ -381,14 +406,15 @@ internal fun MobileSongCollectionScreen(
     var isLoading by remember(type, localPlaylistId) { mutableStateOf(true) }
     var loadError by remember(type, localPlaylistId) { mutableStateOf(false) }
     var retryGeneration by remember(type, localPlaylistId) { mutableIntStateOf(0) }
-    var likedSort by remember { mutableStateOf(Settings.shared.playlistSongSort) }
-    var likedSortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    var likedSort by remember { mutableStateOf(Settings.shared.likedSongSort) }
+    var likedSortDirection by remember { mutableStateOf(Settings.shared.likedSongSortDirection) }
     var likedReorderMode by remember(type, localPlaylistId) { mutableStateOf(false) }
-    var selectionMode by remember(localPlaylistId ?: type) { mutableStateOf(false) }
-    var selectedKeys by remember(localPlaylistId ?: type) { mutableStateOf(emptySet<String>()) }
+    val selection = rememberSelectionState(localPlaylistId ?: type)
     var selectionQuery by remember(localPlaylistId ?: type) { mutableStateOf("") }
     var confirmRemoveSelected by remember(type) { mutableStateOf(false) }
-    val playbackState by playbackController.state.collectAsState()
+    val playbackState by remember(playbackController) {
+        playbackController.listState
+    }.collectAsState(playbackController.state.value.listState())
     val blockedVersion by BlockedContent.version.collectAsState()
     val blocked = remember(blockedVersion) { BlockedContent.snapshot() }
 
@@ -442,8 +468,8 @@ internal fun MobileSongCollectionScreen(
                             }
 
                             "top100" -> {
-                                database.dao().events().visibleHistoryEvents().collect { events ->
-                                    loadedSongs = historySongStats(events).take(100).map { it.first.toSongItem() }
+                                database.mostPlayedHistorySongs().collect { songs ->
+                                    loadedSongs = songs
                                     isLoading = false
                                 }
                                 return@LaunchedEffect
@@ -615,11 +641,22 @@ internal fun MobileSongCollectionScreen(
                     else -> MetrolistIcons.AutoMirrored.Rounded.QueueMusic
                 }
 
-            val displayedSongs = songs.filterForPlaylistSearch(selectionQuery)
+            val metadataRevision by SongMetadataState.revision.collectAsState()
+            val displayedSongs = remember(songs, selectionQuery, metadataRevision) { songs.filterForPlaylistSearch(selectionQuery) }
 
             fun key(song: SongItem) = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
-            val selectedSongs = displayedSongs.filter { key(it) in selectedKeys }
-            val displayedKeys = displayedSongs.mapTo(mutableSetOf(), ::key)
+            val displayedRows =
+                remember(songs, displayedSongs) {
+                    val visible = displayedSongs.toSet()
+                    songs.mapIndexedNotNull { index, song ->
+                        if (song in visible) song to song.playlistOccurrenceKey(index) else null
+                    }
+                }
+            val selectedSongs =
+                remember(displayedRows, selection.active, selection.selectedIds) {
+                    if (selection.active) displayedRows.filter { selection.isSelected(it.second) }.map { it.first } else emptyList()
+                }
+            val displayedKeys = remember(displayedRows) { displayedRows.mapTo(mutableSetOf()) { it.second } }
 
             fun openSongMenu(song: SongItem) {
                 val mapping = playlistEntries.firstOrNull { it.first === song }?.second
@@ -628,12 +665,12 @@ internal fun MobileSongCollectionScreen(
                     mapping?.let { selected ->
                         {
                             scope.launch { removeSongFromLocalPlaylist(database, selected).onFailure { loadError = true } }
-                            Unit
                         }
                     },
                 )
             }
             PlaylistContent(
+                isTrackSelected = { selection.isSelected(key(it)) },
                 trackContainer = { song, _, content ->
                     SongSwipeActions(song, onSwipeFeedback, enabled = !likedReorderMode, content = content)
                 },
@@ -641,7 +678,7 @@ internal fun MobileSongCollectionScreen(
                 songs = displayedSongs,
                 searchQuery = selectionQuery,
                 onSearchQueryChange = { selectionQuery = it },
-                text = playlistContentText(),
+                text = playlistContentText(useTrackCount = localPlaylistId == null && type in setOf("podcasts", "SE")),
                 onPlayAll = {
                     if (songs.isNotEmpty()) playbackController.play(songs.first(), songs)
                 },
@@ -665,36 +702,24 @@ internal fun MobileSongCollectionScreen(
                             null
                         }
                     },
-                onTrackClick = { song, index ->
-                    if (selectionMode) {
-                        val songKey = key(song)
-                        selectedKeys = if (songKey in selectedKeys) selectedKeys - songKey else selectedKeys + songKey
+                onTrackClick = { _, index ->
+                    if (selection.active) {
+                        selection.toggle(displayedRows[index].second)
                     } else {
                         playbackController.playQueue(displayedSongs, index)
                     }
                 },
-                onTrackLongClick = { song ->
-                    selectionMode = true
-                    selectedKeys = selectedKeys + key(song)
-                },
+                onTrackLongClick = { song -> selection.begin(key(song)) },
                 selectionControls = {
-                    if (selectionMode) {
+                    if (selection.active) {
                         SongSelectionControls(
                             selectedCount = selectedSongs.size,
-                            allSelected = displayedKeys.isNotEmpty() && selectedKeys.containsAll(displayedKeys),
-                            onDone = {
-                                selectionMode = false
-                                selectedKeys = emptySet()
-                            },
-                            onSelectAll = {
-                                selectedKeys =
-                                    if (selectedKeys.containsAll(displayedKeys)) {
-                                        selectedKeys - displayedKeys
-                                    } else {
-                                        selectedKeys +
-                                            displayedKeys
-                                    }
-                            },
+                            selectedSongs = selectedSongs,
+                            onPlay = { selectedSongs.firstOrNull()?.let { playbackController.play(it, selectedSongs) } },
+                            onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playbackController.play(it, s) } } },
+                            allSelected = selection.allSelected(displayedKeys),
+                            onDone = selection::exit,
+                            onSelectAll = { selection.toggleAll(displayedKeys) },
                             onPlayNext = { playbackController.playNext(selectedSongs) },
                             onAddToQueue = { playbackController.addToQueue(selectedSongs) },
                             onDownload = { onDownload(selectedSongs) },
@@ -702,15 +727,14 @@ internal fun MobileSongCollectionScreen(
                             onRemove =
                                 when {
                                     isLikedCollection -> {
-                                        { selectedSongs.forEach { SongLikeState.removeLike(it.id) } }
+                                        { SongLikeState.removeLikes(selectedSongs.map { it.id }) }
                                     }
 
                                     localPlaylistId != null -> {
                                         {
                                             val keys = selectedSongs.mapTo(mutableSetOf(), ::key)
                                             val mappings = playlistEntries.filter { key(it.first) in keys }.map { it.second }
-                                            selectedKeys = emptySet()
-                                            selectionMode = false
+                                            selection.exit()
                                             scope.launch {
                                                 for (mapping in mappings) {
                                                     if (removeSongFromLocalPlaylist(database, mapping).isFailure) {
@@ -722,23 +746,32 @@ internal fun MobileSongCollectionScreen(
                                         }
                                     }
 
+                                    type == "downloaded" -> {
+                                        { confirmRemoveSelected = true }
+                                    }
+
                                     else -> {
                                         null
                                     }
                                 },
+                            removeLabel =
+                                if (type == "downloaded") {
+                                    stringResource(Res.string.remove_selected_count, selectedSongs.size)
+                                } else {
+                                    null
+                                },
                         )
                     }
                 },
-                trackTrailingContent = { song, _ ->
+                trackTrailingContent = { song, index ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (selectionMode) {
-                            Checkbox(checked = key(song) in selectedKeys, onCheckedChange = {
-                                val songKey = key(song)
-                                selectedKeys = if (songKey in selectedKeys) selectedKeys - songKey else selectedKeys + songKey
-                            })
-                        }
-                        IconButton(onClick = { openSongMenu(song) }) {
-                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                        if (selection.active) {
+                            val occurrenceKey = displayedRows[index].second
+                            Checkbox(checked = selection.isSelected(occurrenceKey), onCheckedChange = { selection.toggle(occurrenceKey) })
+                        } else {
+                            IconButton(onClick = { openSongMenu(song) }) {
+                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                            }
                         }
                     }
                 },
@@ -760,23 +793,18 @@ internal fun MobileSongCollectionScreen(
                                 onSortChange = {
                                     collectionSort = it
                                     collectionDirection = it.defaultDirection
+                                    if (type == "downloaded") {
+                                        Settings.shared.downloadedCollectionSort = it
+                                        Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
+                                    }
                                 },
                                 sortDirection = collectionDirection,
-                                onSortDirectionChange = { collectionDirection = it },
-                                selectedCount = selectedSongs.size,
-                                selectAllEnabled = displayedKeys.isNotEmpty(),
-                                allDisplayedSelected = displayedKeys.isNotEmpty() && selectedKeys.containsAll(displayedKeys),
-                                onSelectAll = {
-                                    selectionMode = true
-                                    selectedKeys =
-                                        if (selectedKeys.containsAll(displayedKeys)) {
-                                            selectedKeys - displayedKeys
-                                        } else {
-                                            selectedKeys +
-                                                displayedKeys
-                                        }
+                                onSortDirectionChange = {
+                                    collectionDirection = it
+                                    if (type == "downloaded") {
+                                        Settings.shared.downloadedCollectionSortDirection = it
+                                    }
                                 },
-                                onRemoveSelected = if (type == "downloaded") ({ confirmRemoveSelected = true }) else null,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
@@ -790,16 +818,15 @@ internal fun MobileSongCollectionScreen(
                                 canReorder = true,
                                 onSortChange = {
                                     likedSort = it
-                                    Settings.shared.playlistSongSort = it
+                                    Settings.shared.likedSongSort = it
                                 },
                                 onSortDirectionChange = {
                                     likedSortDirection = it
-                                    Settings.shared.playlistSongSortDirection = it
+                                    Settings.shared.likedSongSortDirection = it
                                 },
                                 onReorderModeChange = {
                                     likedReorderMode = it
-                                    selectionMode = false
-                                    selectedKeys = emptySet()
+                                    selection.exit()
                                 },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
@@ -809,7 +836,8 @@ internal fun MobileSongCollectionScreen(
                     },
                 onBackClick = onBack,
                 fallbackIcon = fallbackIcon,
-                currentSongId = playbackState.currentSong?.id,
+                cover = if (localPlaylistId == null) libraryCover(type) else null,
+                currentSongId = playbackState.currentSongId,
                 isPlaying = playbackState.isPlaying,
                 modifier = modifier.fillMaxSize(),
             )
@@ -826,8 +854,7 @@ internal fun MobileSongCollectionScreen(
                         TextButton(onClick = {
                             confirmRemoveSelected = false
                             onRemoveDownloads(selectedSongs.map(SongItem::id))
-                            selectionMode = false
-                            selectedKeys = emptySet()
+                            selection.exit()
                         }) { Text(stringResource(Res.string.remove), color = MaterialTheme.colorScheme.error) }
                     },
                     dismissButton = {

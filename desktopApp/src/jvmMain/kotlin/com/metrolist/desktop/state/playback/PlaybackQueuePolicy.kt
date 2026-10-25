@@ -28,6 +28,7 @@ internal fun decidePlaybackQueueTransition(
     queueItems: List<SongItem>,
     currentIndex: Int,
     repeatCurrentAttempted: Boolean = false,
+    autoLoadMore: Boolean = true,
 ): PlaybackQueueDecision {
     if (repeatMode == RepeatMode.ONE && fromEof && currentTrack != null && !repeatCurrentAttempted) {
         return PlaybackQueueDecision(PlaybackQueueAction.REPLAY_CURRENT, currentTrack)
@@ -41,7 +42,7 @@ internal fun decidePlaybackQueueTransition(
         return PlaybackQueueDecision(PlaybackQueueAction.RESTART_QUEUE, queueItems.first())
     }
 
-    return if (fromEof) {
+    return if (autoLoadMore && repeatMode == RepeatMode.OFF) {
         PlaybackQueueDecision(PlaybackQueueAction.AUTOPLAY)
     } else {
         PlaybackQueueDecision(PlaybackQueueAction.STOP)

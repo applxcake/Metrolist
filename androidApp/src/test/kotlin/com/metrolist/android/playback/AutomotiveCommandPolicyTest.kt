@@ -18,16 +18,20 @@ class AutomotiveCommandPolicyTest {
     fun automotiveControlsIncludeSelectionShuffleAndRepeat() {
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
         assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_BACK))
+        assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_FORWARD))
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_SHUFFLE_MODE))
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_REPEAT_MODE))
     }
 
     @Test
-    fun authorizedExternalControllersReceiveTransportButNotQueueCommands() {
+    fun authorizedExternalControllersCanSelectQueueItemsButCannotReplaceTheQueue() {
         assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_PLAY_PAUSE))
         assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
         assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
-        assertFalse(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        assertTrue(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        assertTrue(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_BACK))
+        assertTrue(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_FORWARD))
         assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SET_SHUFFLE_MODE))
         assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SET_REPEAT_MODE))
     }
@@ -93,6 +97,8 @@ class AutomotiveCommandPolicyTest {
                 Player.COMMAND_STOP,
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_BACK,
+                Player.COMMAND_SEEK_FORWARD,
                 Player.COMMAND_SEEK_TO_MEDIA_ITEM,
                 Player.COMMAND_SEEK_TO_NEXT,
                 Player.COMMAND_SEEK_TO_PREVIOUS,

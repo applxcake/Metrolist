@@ -3,6 +3,7 @@
 build/
 !gradle/wrapper/gradle-wrapper.jar
 .kotlin/
+.kotlin/errors/
 gradle/gradle-daemon-jvm.properties
 
 # IntelliJ IDEA
@@ -31,6 +32,17 @@ local.properties
 *.dylib
 *.class
 bin/
+!external/*.dll
+!external/*.so
+!external/*.dylib
+external/
+desktopApp/src/desktopMain/resources/windows/*.exe
+desktopApp/src/desktopMain/resources/windows/*.dll
+desktopApp/src/desktopMain/resources/linux/bgutil-ytdlp-pot-provider-rs
+desktopApp/src/desktopMain/resources/macos/bgutil-ytdlp-pot-provider-rs
+/desktopApp/src/jvmMain/proto/listentogether.proto
+metro-wv2-helper/bin/
+metro-wv2-helper/obj/
 
 # iOS / Xcode
 DerivedData/
@@ -41,10 +53,9 @@ xcuserdata/
 *.xcuserstate
 *.ipa
 
-# Native libraries
-!external/*.dll
-!external/*.so
-!external/*.dylib
+# Swift
+.swift-version
+swiftly-x86_64.tar.gz
 
 # Secrets
 secrets.properties
@@ -53,41 +64,33 @@ chucker-export-*
 # OS
 .DS_Store
 Thumbs.db
-.kotlin/errors/
-external/
-desktopApp/src/desktopMain/resources/windows/*.exe
-desktopApp/src/desktopMain/resources/windows/*.dll
-desktopApp/src/desktopMain/resources/linux/bgutil-ytdlp-pot-provider-rs
-desktopApp/src/desktopMain/resources/macos/bgutil-ytdlp-pot-provider-rs
-stuff
-.stuff/
+
+# Logs / dumps
 *.log
 *.har
 /*.txt
 !androidApp/src/main/baseline-prof.txt
 !opusDecoder/src/main/jni/CMakeLists.txt
 !opusDecoder/src/main/resources/META-INF/LICENSE-libopus.txt
-skills
+Screenshot_*.png
+
+# Local / scratch
+stuff
+.stuff/
 stuff/*
+skills
 dist/
 tools/
 scripts/.fonts/
-/desktopApp/src/jvmMain/proto/listentogether.proto
+scripts/__pycache__/
 /linter/
-metro-wv2-helper/bin/
-metro-wv2-helper/obj/
+HANDOFF.md
 
-# ai
+# AI tooling
 .cortexkit
 .cursor
 .claude
 .codex
 .codeium
 .opencode
-Screenshot_*.png
-HANDOFF.md
 .mcp.json
-#swift
-.swift-version
-swiftly-x86_64.tar.gz
-scripts/__pycache__/

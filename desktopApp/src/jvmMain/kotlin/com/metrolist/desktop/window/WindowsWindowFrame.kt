@@ -386,6 +386,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     val maxButtonRect = remember { mutableStateOf(Rect.Zero) }
     val minButtonRect = remember { mutableStateOf(Rect.Zero) }
     val closeButtonRect = remember { mutableStateOf(Rect.Zero) }
+    val backButtonRect = remember { mutableStateOf(Rect.Zero) }
     val captionBarRect = remember { mutableStateOf(Rect.Zero) }
     val layoutHitTestOwner = rememberLayoutHitTestOwner()
     val contentPaddingInset = remember { MutableWindowInsets() }
@@ -399,6 +400,8 @@ fun FrameWindowScope.WindowsWindowFrame(
                         maxButtonRect.value.contains(x, y) -> HTMAXBUTTON
                         minButtonRect.value.contains(x, y) -> HTMINBUTTON
                         closeButtonRect.value.contains(x, y) -> HTCLOSE
+                        PlayerState.isExpanded && backButtonRect.value.contains(x, y) -> HTCLIENT
+                        PlayerState.isExpanded && captionBarRect.value.contains(x, y) -> HTCAPTION
                         captionBarRect.value.contains(x, y) && !layoutHitTestOwner.hitTest(x, y) -> HTCAPTION
                         else -> HTCLIENT
                     }
@@ -540,6 +543,16 @@ fun FrameWindowScope.WindowsWindowFrame(
             procedure.isFullscreen = false
 
             user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, oldStyle.intValue)
+            // Refresh the non-client frame after restoring the window style.
+            user32.SetWindowPos(
+                procedure.windowHandle,
+                null,
+                0,
+                0,
+                0,
+                0,
+                WinUser.SWP_NOMOVE or WinUser.SWP_NOSIZE or WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED,
+            )
             user32.SetWindowPlacement(procedure.windowHandle, oldPlacement.value)
 
             if (oldPlacement.value.showCmd == WinUser.SW_SHOWMAXIMIZED) {
@@ -583,7 +596,7 @@ fun FrameWindowScope.WindowsWindowFrame(
                 },
                 slightlyBigger = true,
                 modifier =
-                    Modifier.pointerInput(Unit) {
+                    Modifier.onGloballyPositioned { backButtonRect.value = it.boundsInWindow() }.pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent()

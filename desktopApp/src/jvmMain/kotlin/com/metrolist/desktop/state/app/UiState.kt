@@ -65,6 +65,7 @@ object UiState {
     var isDeviceConnectPanelModal by mutableStateOf(false)
     var showVideoViewer by mutableStateOf(false)
     var showVideoFullscreen by mutableStateOf(false)
+    var videoFullscreenObscuresPlayer by mutableStateOf(false)
     private val videoFullscreenQueueState = mutableStateOf(false)
     var showVideoFullscreenQueue: Boolean
         get() = videoFullscreenQueueState.value
@@ -100,6 +101,7 @@ object UiState {
     var restartRequested by mutableStateOf(false)
 
     fun toggleDeviceConnectPanel() {
+        if (!Settings.shared.deviceConnectAvailable) return
         showDeviceConnectPanel = !showDeviceConnectPanel
         if (showDeviceConnectPanel) {
             PlayerState.exitExpanded()

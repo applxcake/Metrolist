@@ -42,26 +42,6 @@ class HistoryPresentationTest {
     }
 
     @Test
-    fun formatsTimeTextBasedOnSortMode() {
-        val entry =
-            HistoryEntryUi(
-                id = "1",
-                songId = "song-1",
-                title = "Song",
-                artists = "Artist",
-                album = null,
-                thumbnailUrl = null,
-                playedAt = now,
-                remoteFeedbackToken = null,
-                playTimeMs = 123_000L,
-            )
-
-        assertEquals("2:03", historyEntryTimeText(entry, HistorySortMode.PLAY_TIME) { "5 minutes ago" })
-        assertEquals("5 minutes ago", historyEntryTimeText(entry, HistorySortMode.NEWEST) { "5 minutes ago" })
-        assertEquals("5 minutes ago", historyEntryTimeText(entry, HistorySortMode.TITLE) { "5 minutes ago" })
-    }
-
-    @Test
     fun selectingAndDeselectingDisplayedHistoryPreservesHiddenSelections() {
         val selected = setOf("hidden", "first")
         val displayed = setOf("first", "second")

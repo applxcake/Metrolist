@@ -425,7 +425,7 @@ class ListenTogetherManagerLifecycleTest {
     }
 
     @Test
-    fun `host publishes paused seek and same ID occurrence once through negotiated websocket`() =
+    fun `host publishes paused seek and same ID occurrence once including after reconnect`() =
         runBlocking {
             val codec = MessageCodec()
             val actions = MutableStateFlow<List<PlaybackActionPayload>>(emptyList())
@@ -554,6 +554,42 @@ class ListenTogetherManagerLifecycleTest {
                 assertEquals(1, actions.value.count { it.action == PlaybackActions.SEEK })
                 assertEquals(2, actions.value.count { it.action == PlaybackActions.PAUSE })
                 assertTrue(actions.value.none { it.action == PlaybackActions.PLAY })
+
+                val offlineNext = song.copy(id = "offline-next")
+                playback.queue.value = listOf(song, song, offlineNext)
+                playback.volume.value = 0.4f
+                manager.handleReconnected(
+                    ReconnectedPayload(
+                        "ROOM123",
+                        "host",
+                        RoomState(
+                            roomCode = "ROOM123",
+                            hostId = "host",
+                            users = emptyList(),
+                            currentTrack = TrackInfo(song.id, song.title, "", duration = 180_000L),
+                            isPlaying = false,
+                            position = 0L,
+                            lastUpdate = 1L,
+                        ),
+                        true,
+                    ),
+                )
+                manager.publishHostPlaybackChange(trackChanged = false)
+                withTimeout(5_000L.milliseconds) {
+                    actions.first { messages ->
+                        messages.any { it.action == PlaybackActions.SET_VOLUME && it.volume == 0.4f }
+                    }
+                }
+                delay(1_000L.milliseconds)
+                assertEquals(2, actions.value.count { it.action == PlaybackActions.CHANGE_TRACK })
+                assertEquals(
+                    listOf("offline-next"),
+                    actions.value
+                        .last { it.action == PlaybackActions.SYNC_QUEUE }
+                        .queue
+                        .orEmpty()
+                        .map { it.id },
+                )
             } finally {
                 manager.close()
                 client.close()

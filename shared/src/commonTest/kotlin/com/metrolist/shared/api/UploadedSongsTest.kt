@@ -1,0 +1,217 @@
+package com.metrolist.shared.api
+
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.canSwitchToAudioTrack
+import com.metrolist.shared.model.canSwitchToMusicVideo
+import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class UploadedSongsTest {
+    @BeforeTest
+    fun setUp() = Settings.replaceSharedForTest(Settings(MapSettings()))
+
+    @AfterTest
+    fun tearDown() = Settings.replaceSharedForTest(null)
+
+    @Test
+    fun uploadRowsKeepPlayableIdsMetadataAndAccountHintsAcrossParsers() {
+        for (endpoint in listOf(
+            """"menu":{"queueAddEndpoint":{"queueTarget":{"videoId":"upload"}}}""",
+            """"playlistItemData":{"videoId":"upload","playlistSetVideoId":"entry"}""",
+            """"navigationEndpoint":{"watchEndpoint":{"videoId":"upload"}}""",
+            """"overlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{"playNavigationEndpoint":{"watchEndpoint":{"videoId":"upload"}}}}}}""",
+        )) {
+            val renderer = Json.parseToJsonElement(row("upload", endpoint)).jsonObject["musicResponsiveListItemRenderer"]!!.jsonObject
+            for (song in listOf(
+                YouTubeResponseParser.parseUploadedSongRenderer(renderer),
+                assertIs<SongItem>(YouTubeItemParser.parseItem(renderer)),
+            )) {
+                requireNotNull(song)
+                assertEquals("upload", song.id)
+                assertEquals("My recording", song.title)
+                assertEquals("My artist", song.artists.single().name)
+                assertEquals("My album", song.album?.name)
+                assertEquals(361L, song.duration)
+                assertEquals("entity-upload", song.uploadEntityId)
+                assertTrue(song.isUploaded)
+                assertFalse(song.isVideoSong)
+                assertFalse(song.canSwitchToAudioTrack)
+                assertFalse(song.canSwitchToMusicVideo)
+                assertTrue(song.toContentHints().isUploaded == true)
+                assertFalse(song.toContentHints(wantVideo = true).wantVideo)
+                val restored = Json.decodeFromString<SongItem>(Json.encodeToString(song))
+                assertEquals(song, restored)
+                assertTrue(restored.toContentHints().isUploaded == true)
+            }
+        }
+    }
+
+    @Test
+    fun searchCardsAndQueueRowsRecognizePrivateUploadType() {
+        for (renderer in listOf(
+            """{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Upload"}]},"navigationEndpoint":{"watchEndpoint":{"videoId":"upload","musicVideoType":"$UPLOAD_TYPE"}}}}""",
+            """{"musicMultiRowListItemRenderer":{"title":{"runs":[{"text":"Upload"}]},"onTap":{"watchEndpoint":{"videoId":"upload","musicVideoType":"$UPLOAD_TYPE"}}}}""",
+        )) {
+            val song = assertIs<SongItem>(YouTubeItemParser.parseItem(Json.parseToJsonElement(renderer).jsonObject))
+            assertTrue(song.isUploaded)
+            assertFalse(song.isVideoSong)
+            assertTrue(song.toContentHints().isUploaded == true)
+            // Older queue snapshots explicitly persisted false while retaining the endpoint type.
+            assertTrue(song.copy(isUploaded = false).toContentHints().isUploaded == true)
+            assertFalse(song.copy(isUploaded = false).canSwitchToMusicVideo)
+        }
+    }
+
+    @Test
+    fun queueMetadataKeepsUploadHintForPlaybackById() {
+        val content =
+            Json
+                .parseToJsonElement(
+                    """{"playlistPanelVideoRenderer":{"videoId":"upload","title":{"runs":[{"text":"My recording"}]},"navigationEndpoint":{"watchEndpoint":{"videoId":"upload","musicVideoType":"$UPLOAD_TYPE"}}}}""",
+                ).jsonObject
+        val song = requireNotNull(YouTubeRadioParser.parsePlaylistPanelItem(content))
+        assertTrue(song.isUploaded)
+        assertFalse(song.isVideoSong)
+        assertTrue(song.toContentHints().isUploaded == true)
+    }
+
+    @Test
+    fun completeLibraryIncludesUploadsAndBothShelfContinuationShapes() =
+        runBlocking {
+            for (continuationType in listOf("musicShelfContinuation", "musicPlaylistShelfContinuation")) {
+                val continuations = mutableListOf<String>()
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                            val browseId = body["browseId"]?.jsonPrimitive?.content
+                            val cursor = body["continuation"]?.jsonPrimitive?.content
+                            val response =
+                                when {
+                                    browseId == "FEmusic_library_privately_owned_tracks" -> {
+                                        assertTrue(request.headers[HttpHeaders.Authorization]?.startsWith("SAPISIDHASH ") == true)
+                                        assertEquals("1", request.headers["X-Goog-AuthUser"])
+                                        val firstRow = row("first")
+                                        """{"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{}},{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[$firstRow],"continuations":[{"nextContinuationData":{"continuation":"next"}}]}}]}}}}]}}}"""
+                                    }
+
+                                    cursor != null -> {
+                                        continuations += cursor
+                                        assertTrue(request.headers[HttpHeaders.Authorization]?.startsWith("SAPISIDHASH ") == true)
+                                        """{"continuationContents":{"$continuationType":{"contents":[${row("second")} ]}}}"""
+                                    }
+
+                                    else -> {
+                                        "{}"
+                                    }
+                                }
+                            respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                        },
+                    ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+                try {
+                    val tube =
+                        InnerTube(client, retryDelay = {}).apply {
+                            cookie = "SAPISID=test"
+                            authUser = "1"
+                            useLoginForBrowse = false
+                        }
+                    val result = YouTubeRepository(tube).getCompleteLibraryItemsResult()
+                    assertTrue(result.complete)
+                    assertEquals(listOf("first", "second"), result.items.map { it.id })
+                    assertTrue(result.items.filterIsInstance<SongItem>().all { it.isUploaded })
+                    assertEquals(listOf("next"), continuations)
+                } finally {
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun failedUploadBrowseDoesNotClaimACompleteLibrary() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val body = (request.body as TextContent).text
+                        respond(
+                            "{}",
+                            status = if ("privately_owned_tracks" in body) HttpStatusCode.Forbidden else HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" })
+                assertTrue(repository.getLibraryUploadSongsResult().isFailure)
+                assertFalse(repository.getCompleteLibraryItemsResult().complete)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun accountSwitchDuringUploadBrowseCancelsInsteadOfPublishingOldSongs() =
+        runBlocking {
+            lateinit var tube: InnerTube
+            val client =
+                HttpClient(
+                    MockEngine {
+                        tube.cookie = "SAPISID=other"
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+                assertFailsWith<CancellationException> { YouTubeRepository(tube).getLibraryUploadSongsResult() }
+                Unit
+            } finally {
+                client.close()
+            }
+        }
+
+    private companion object {
+        const val UPLOAD_TYPE = "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
+
+        fun row(
+            id: String,
+            endpoint: String = """"playlistItemData":{"videoId":"$id"}""",
+        ) = """
+            {"musicResponsiveListItemRenderer":{
+              "flexColumns":[
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"My recording"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"My artist"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"My album"}]}}}
+              ],
+              "fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":{"text":{"simpleText":"6:01"}}}],
+              "musicVideoType":"$UPLOAD_TYPE",
+              "delete":{"musicDeletePrivatelyOwnedEntityCommand":{"entityId":"entity-$id"}},
+              $endpoint
+            }}
+            """.trimIndent()
+    }
+}

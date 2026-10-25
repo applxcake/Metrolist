@@ -1,11 +1,14 @@
 package com.metrolist.shared.state
 
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.PodcastEntity
 import com.metrolist.shared.db.entities.SetVideoIdEntity
+import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
@@ -13,6 +16,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -37,35 +41,52 @@ object PodcastLibrary {
         episodes: List<EpisodeItem>,
     ) {
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-        podcasts.forEach { podcast ->
-            val existing = database.dao().podcast(podcast.id).first()
-            database.dao().upsert(
-                existing?.copy(
-                    title = podcast.title,
-                    author = podcast.author,
-                    thumbnailUrl = podcast.thumbnail ?: existing.thumbnailUrl,
-                    channelId = podcast.channelId ?: existing.channelId,
-                    bookmarkedAt = existing.bookmarkedAt ?: now,
-                ) ?: PodcastEntity(
-                    id = podcast.id,
-                    title = podcast.title,
-                    author = podcast.author,
-                    thumbnailUrl = podcast.thumbnail,
-                    channelId = podcast.channelId,
-                    bookmarkedAt = now,
-                ),
-            )
+        podcasts.chunked(100).forEach { batch ->
+            database.withDatabaseTransaction {
+                batch.forEach { podcast ->
+                    val existing = database.dao().podcast(podcast.id).first()
+                    val updated =
+                        existing?.copy(
+                            title = podcast.title,
+                            author = podcast.author,
+                            thumbnailUrl = podcast.thumbnail ?: existing.thumbnailUrl,
+                            channelId = podcast.channelId ?: existing.channelId,
+                            bookmarkedAt = existing.bookmarkedAt ?: now,
+                        ) ?: PodcastEntity(
+                            id = podcast.id,
+                            title = podcast.title,
+                            author = podcast.author,
+                            thumbnailUrl = podcast.thumbnail,
+                            channelId = podcast.channelId,
+                            bookmarkedAt = now,
+                        )
+                    if (updated != existing) database.dao().upsert(updated)
+                }
+            }
         }
-        episodes.forEach { upsertEpisode(database, it.copy(saved = true), now) }
+        episodes.chunked(100).forEach { batch ->
+            database.withDatabaseTransaction {
+                val existing = database.dao().getSongsByIds(batch.map { it.id }).associateBy { it.id }
+                val authors =
+                    existing.values
+                        .flatMap { it.artists }
+                        .associateBy { it.id }
+                        .toMutableMap()
+                batch.forEach { episode ->
+                    upsertEpisode(database, episode.copy(saved = true), now, existing[episode.id], authors)
+                }
+            }
+        }
     }
 
     suspend fun setEpisodeSaved(
         database: MusicDatabase,
         episode: EpisodeItem,
         saved: Boolean,
+        repository: YouTubeRepository = GlobalYouTubeRepository.instance,
     ): Result<EpisodeItem> {
         val result =
-            GlobalYouTubeRepository.instance.setEpisodeSaved(
+            repository.setEpisodeSavedWithToken(
                 episodeId = episode.id,
                 saved = saved,
                 playlistSetVideoId = episode.playlistSetVideoId,
@@ -73,17 +94,14 @@ object PodcastLibrary {
         if (result.isFailure) return Result.failure(result.exceptionOrNull()!!)
 
         val updated =
-            if (saved) {
-                GlobalYouTubeRepository.instance
-                    .getSavedEpisodes(limit = null)
-                    .firstOrNull { it.id == episode.id }
-                    ?.let { savedEpisode -> savedEpisode.copy(podcastId = episode.podcastId ?: savedEpisode.podcastId) }
-                    ?: episode.copy(saved = true)
-            } else {
-                episode.copy(saved = false, playlistSetVideoId = null)
-            }
+            episode.copy(
+                saved = saved,
+                playlistSetVideoId = if (saved) result.getOrNull() ?: episode.playlistSetVideoId else null,
+            )
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-        upsertEpisode(database, updated, if (saved) now else null)
+        database.withDatabaseTransaction {
+            upsertEpisode(database, updated, if (saved) now else null, database.dao().getSongById(episode.id))
+        }
         _libraryChanges.tryEmit(Unit)
         return Result.success(updated)
     }
@@ -157,9 +175,11 @@ object PodcastLibrary {
     private suspend fun upsertEpisode(
         database: MusicDatabase,
         episode: EpisodeItem,
-        inLibrary: kotlinx.datetime.LocalDateTime?,
+        inLibrary: LocalDateTime?,
+        existingSong: Song?,
+        authors: MutableMap<String, ArtistEntity> = mutableMapOf(),
     ) {
-        val existing = database.dao().getSongById(episode.id)?.song
+        val existing = existingSong?.song
         val song =
             existing?.copy(
                 title = episode.title,
@@ -179,12 +199,12 @@ object PodcastLibrary {
                 inLibrary = inLibrary,
                 isEpisode = true,
             )
-        database.dao().upsert(song)
+        if (song != existing) database.dao().upsert(song)
 
         episode.author?.let { author ->
             val artistId = author.id ?: return@let
-            val oldArtist = database.dao().getArtistById(artistId)
-            database.dao().upsert(
+            val oldArtist = authors[artistId] ?: database.dao().getArtistById(artistId)
+            val artist =
                 oldArtist?.copy(
                     name = author.name,
                     thumbnailUrl = author.thumbnail ?: oldArtist.thumbnailUrl,
@@ -195,9 +215,11 @@ object PodcastLibrary {
                     thumbnailUrl = author.thumbnail,
                     channelId = artistId,
                     isPodcastChannel = true,
-                ),
-            )
-            database.dao().upsert(SongArtistMap(episode.id, artistId, 0))
+                )
+            if (artist != oldArtist) database.dao().upsert(artist)
+            authors[artistId] = artist
+            val relation = SongArtistMap(episode.id, artistId, 0)
+            if (existingSong?.artistMaps?.contains(relation) != true) database.dao().upsert(relation)
         }
         episode.playlistSetVideoId?.let { database.dao().insert(SetVideoIdEntity(episode.id, it)) }
     }

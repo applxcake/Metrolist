@@ -3,6 +3,7 @@ package com.metrolist.shared.playlistimport
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.playlistSongOccurrences
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.ImportTrackMatch
@@ -90,6 +91,7 @@ class PlaylistImportManager(
         matches: List<Pair<CsvTrack, SongItem>>,
         destination: Destination,
         provider: ImportSourceType?,
+        sourceYouTubePlaylistId: String? = null,
         onProgress: (imported: Int, total: Int, currentSong: SongItem?) -> Unit = { _, _, _ -> },
     ): Result<ImportResult> {
         val songs = matches.map { it.second }.distinctBy(SongItem::id)
@@ -107,7 +109,7 @@ class PlaylistImportManager(
             if (songs.isNotEmpty() && newSongs.isEmpty() && existing?.playlist?.isEditable == true && name.isNotBlank()) {
                 Result.success(ImportResult(existing.playlist, 0))
             } else {
-                importVerbose(name, newSongs, destination, onProgress)
+                importVerbose(name, newSongs, destination, sourceYouTubePlaylistId, onProgress)
             }
         val playlist = result.getOrNull()?.playlist ?: (result.exceptionOrNull() as? IncompleteImportException)?.playlist
         if (provider != null && playlist != null) {
@@ -136,7 +138,7 @@ class PlaylistImportManager(
             val items = sections.values.flatten()
             val title =
                 items.filterIsInstance<PlaylistItem>().firstOrNull()?.title ?: fallbackTitle ?: getString(Res.string.imported_playlist)
-            val songs = items.filterIsInstance<SongItem>().distinctBy { it.id }
+            val songs = sections.playlistSongOccurrences().distinctBy { it.id }
             check(songs.isNotEmpty()) { "The playlist has no importable songs" }
             Result.success(title to songs.take(MAX_PLAYLIST_TRACKS))
         } catch (error: CancellationException) {
@@ -156,6 +158,7 @@ class PlaylistImportManager(
         name: String,
         songs: List<SongItem>,
         destination: Destination,
+        sourceYouTubePlaylistId: String? = null,
         onProgress: (imported: Int, total: Int, currentSong: SongItem?) -> Unit = { _, _, _ -> },
     ): Result<ImportResult> {
         var createdRemotePlaylistId: String? = null
@@ -296,6 +299,30 @@ class PlaylistImportManager(
                 }
             } else {
                 database.dao().upsert(playlist)
+                val selectedIds = uniqueSongs.map { it.id }
+                if (sourceYouTubePlaylistId != null && selectedIds.none { it in remoteSongIds }) {
+                    // Copy only an unchanged, complete selection with no duplicate occurrences.
+                    val sourceSongs = mutableListOf<SongItem>()
+                    try {
+                        repository.getPlaylistPages(sourceYouTubePlaylistId, applyContentFilters = false).collect { page ->
+                            sourceSongs.addAll(page.sections.playlistSongOccurrences())
+                        }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        sourceSongs.clear()
+                    }
+                    if (sourceSongs.map { it.id } == selectedIds) {
+                        val copied = repository.addPlaylistToPlaylist(remoteId, sourceYouTubePlaylistId)
+                        if (copied.isSuccess) {
+                            remoteSongIds.addAll(selectedIds)
+                        } else {
+                            // A lost response may have applied the copy. Reconcile before per-song fallback.
+                            remoteSongIds.clear()
+                            remoteSongIds.addAll(repository.playlistSongIds(remoteId))
+                        }
+                    }
+                }
                 var failedSongCount = 0
                 var firstFailure: Throwable? = null
                 uniqueSongs.forEachIndexed { index, song ->

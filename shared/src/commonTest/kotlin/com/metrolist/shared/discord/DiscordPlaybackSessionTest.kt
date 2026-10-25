@@ -1,0 +1,141 @@
+package com.metrolist.shared.discord
+
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.settings.IntegrationPlaybackState
+import com.metrolist.shared.ui.settings.buildMobileDiscordPlaybackUpdate
+import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DiscordPlaybackSessionTest {
+    private val settings = Settings(MapSettings()).apply { enableDiscordIntegration = true }
+    private val song =
+        SongItem(
+            id = "song",
+            title = "Title",
+            thumbnail = "cover",
+            album = null,
+            duration = 120,
+            artists = listOf(ArtistTiny("artist", "Artist", thumbnail = "portrait")),
+        )
+    private val playing = IntegrationPlaybackState(song, positionMs = 30_000, isPlaying = true)
+
+    private fun update(
+        playback: IntegrationPlaybackState? = playing,
+        foreground: Boolean = true,
+    ) = buildMobileDiscordPlaybackUpdate(
+        playback,
+        foreground,
+        settings,
+        "Unknown artist",
+        "Unknown album",
+        "Localized listen",
+        "Localized visit",
+        now = 100_000,
+    )
+
+    @Test
+    fun playbackPublishesMetadataAndSeekTimestampsAndHonorsSettings() {
+        val first = assertNotNull(update().activity)
+        assertEquals(70_000L, first.startTimestamp)
+        assertEquals(190_000L, first.endTimestamp)
+        assertEquals("cover", first.largeImage)
+        assertEquals("portrait", first.smallImage)
+        assertEquals("Localized listen", first.button1Label)
+        assertEquals(40_000L, update(playing.copy(positionMs = 60_000)).activity?.startTimestamp)
+        settings.discordAdvancedMode = true
+        settings.discordStateTemplate = "{album.name}"
+        settings.discordButton1Text = "Custom {song.name}"
+        settings.discordRpcShowArtistIcon = false
+        val changed = assertNotNull(update().activity)
+        assertEquals("Unknown album", changed.state)
+        assertEquals("Custom Title", changed.button1Label)
+        assertNull(changed.smallImage)
+        settings.enableDiscordIntegration = false
+        assertNull(update().activity)
+        assertFalse(update().keepConnected)
+        assertFalse(update(foreground = false).keepConnected)
+    }
+
+    @Test
+    fun disabledIntegrationConnectsOnlyForExplicitForegroundSettings() {
+        settings.enableDiscordIntegration = false
+        val update =
+            buildMobileDiscordPlaybackUpdate(
+                playing,
+                foreground = true,
+                settings = settings,
+                unknownArtist = "Unknown artist",
+                unknownAlbum = "Unknown album",
+                button1Default = "Listen",
+                button2Default = "Visit",
+                settingsVisible = true,
+            )
+        assertTrue(update.keepConnected)
+        assertNull(update.activity)
+    }
+
+    @Test
+    fun pausedIdleAndBackgroundPlaybackHaveDifferentLifetimes() {
+        assertTrue(update(foreground = false).keepConnected)
+        assertNotNull(update(foreground = false).activity)
+        val paused = update(playing.copy(isPlaying = false))
+        assertTrue(paused.keepConnected)
+        assertNull(paused.activity)
+        val background = update(playing.copy(isPlaying = false), foreground = false)
+        assertFalse(background.keepConnected)
+        assertNull(background.activity)
+        assertFalse(update(null, foreground = false).keepConnected)
+        assertTrue(update(null).keepConnected)
+    }
+
+    @Test
+    fun backgroundShutdownFinishesBeforeReconnectAndCancellationClosesSession() =
+        runTest {
+            val updates = Channel<DiscordPlaybackUpdate>(Channel.UNLIMITED)
+            val shutdown = CompletableDeferred<Unit>()
+            val events = mutableListOf<String>()
+            val job =
+                launch {
+                    maintainDiscordPlaybackSession(
+                        updates.consumeAsFlow(),
+                        connect = { events += "connect" },
+                        disconnect = {
+                            events += "closing"
+                            shutdown.await()
+                            delay(1)
+                            events += "closed"
+                        },
+                        publish = { events += if (it.activity == null) "clear" else "publish" },
+                    )
+                }
+            updates.send(update())
+            updates.send(update(playing.copy(isPlaying = false)))
+            updates.send(update(null, foreground = false))
+            updates.send(update())
+            runCurrent()
+            assertEquals(listOf("connect", "publish", "clear", "closing"), events)
+            shutdown.complete(Unit)
+            delay(2)
+            runCurrent()
+            assertEquals(listOf("connect", "publish", "clear", "closing", "closed", "connect", "publish"), events)
+            job.cancelAndJoin()
+            assertEquals(listOf("closing", "closed"), events.takeLast(2))
+        }
+}

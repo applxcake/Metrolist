@@ -44,6 +44,48 @@ class PortableMessageCodecTest {
     }
 
     @Test
+    fun negotiatedFeatureFieldsRoundTrip() {
+        val track = TrackInfo("song", "Song", "Artist", duration = 0)
+        listOf(
+            MessageTypes.PING to PingPayload(1, 2, true, "song", 3_000, 4_000, true, 0xFFFF_FFFFL),
+            MessageTypes.PONG to PongPayload(1, 2, 3, 4, true, -250, true),
+            MessageTypes.BUFFER_READY to BufferReadyPayload("song", 9),
+            MessageTypes.SYNC_PLAYBACK to
+                PlaybackActionPayload(
+                    PlaybackActions.CHANGE_TRACK,
+                    "song",
+                    position = 0,
+                    queue = emptyList(),
+                    volume = 1f,
+                    revision = 3,
+                    replaceQueue = true,
+                    originUserId = "host",
+                    hostSequence = 8,
+                ),
+            MessageTypes.CLIENT_CAPABILITIES to ClientCapabilities(true, true, "1", ProtocolFeatures.supported),
+            MessageTypes.SERVER_CAPABILITIES to ServerCapabilities(true, true, "2", listOf("request_id"), canHost = true),
+            MessageTypes.SERVER_RESTARTING to ServerRestartingPayload(5_000, "Server restarting"),
+            MessageTypes.SUGGESTION_SUBMITTED to SuggestionSubmittedPayload("sug_1", track),
+            MessageTypes.SYNC_STATE to SyncStatePayload(track, true, 1, 2, emptyList(), 0f, 3, "Mix"),
+        ).forEach { (type, payload) ->
+            val envelope = codec.decodeEnvelope(codec.encode(type, payload, requestId = 42))
+            assertEquals(42, envelope.requestId)
+            assertEquals(payload, codec.decodePayload(envelope.type, envelope.payload), type)
+        }
+        val ack = codec.decodeEnvelope(codec.encode(MessageTypes.ACK, null, requestId = 7))
+        assertEquals(7, ack.requestId)
+        assertNull(codec.decodePayload(ack.type, ack.payload))
+    }
+
+    @Test
+    fun roomStateHashMatchesServer() {
+        // Reference values computed by metroserver's roomStateHash.
+        val queue = listOf(TrackInfo("next", "", "", duration = 0), TrackInfo("später", "", "", duration = 0))
+        assertEquals(1_549_424_594L, roomStateHash("current", queue))
+        assertEquals(852_952_723L, roomStateHash(null, emptyList()))
+    }
+
+    @Test
     fun rejectsMalformedFieldsAndWrongPayloads() {
         listOf("00", "0a80", "0880808080808080808002", "0affffffffffffffffff01", "0d01", "0b").forEach { hex ->
             assertFailsWith<IllegalArgumentException>(hex) { codec.decodePayload(MessageTypes.PING, hex.hexToByteArray()) }

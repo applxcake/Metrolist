@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Главная</string>
     <string name="offline_mode">Офлайн-режим</string>
     <string name="songs">Песни</string>
@@ -274,7 +274,6 @@
     <string name="credits_license_name">Лицензия</string>
     <string name="credits_license_desc">Metrolist распространяется под лицензией GPL-3.0.</string>
     <string name="yeah">Да!</string>
-    <string name="credits_collaborators_section">Участники</string>
     <string name="devmode_already_active" translatable="true">Режим разработчика уже активен</string>
     <string name="discord_enable_rich_presence">Включить Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Слушает в Metrolist</string>
@@ -923,7 +922,6 @@
     <string name="see_all">Показать все</string>
     <string name="select_all">Выбрать все</string>
     <string name="select">Выбрать</string>
-    <string name="unselect">Отменить выбор</string>
     <string name="queue_selected">Выбрано</string>
     <string name="select_track_by_artist">Выбрать %1$s от %2$s</string>
     <string name="settings_storage_used">%1$s занято</string>
@@ -1391,15 +1389,9 @@
     <string name="spotify_import_picker_description">Выберите один плейлист чтобы добавить его в существующее место назначения, или выберите несколько чтобы создать их отдельно.</string>
     <string name="spotify_import_selected_count">%1$d выбрано</string>
     <string name="spotify_import_playlist_label">Плейлист Spotify</string>
-    <string name="spotify_import_song_count">%1$d песня</string>
-    <string name="spotify_import_song_count_plural">%1$d песен</string>
     <string name="spotify_import_review">Просмотр (%1$d)</string>
-    <string name="spotify_import_review_title">Просмотреть плейлисты Spotify</string>
-    <string name="spotify_import_playlist_count">%1$d плейлист / %2$d песен</string>
-    <string name="spotify_import_playlist_count_plural">%1$d плейлиста / %2$d песен</string>
     <string name="spotify_import_limit_warning">Импорт из Spotify ограничен первыми 5,000 элементами в каждом плейлисте.</string>
     <string name="spotify_import_choose_destination">Выберите место назначения</string>
-    <string name="spotify_import_import_playlists">Импорт плейлистов</string>
     <string name="spotify_import_destination_description">Создать синхронизированный плейлист YouTube Music, или добавить те песни которые вы можете редактировать.</string>
     <string name="spotify_import_create_new_playlist">Создать новый плейлист YouTube Music</string>
     <string name="spotify_import_existing_playlists">Существующие плейлисты</string>
@@ -1612,7 +1604,6 @@
     <string name="exit_fullscreen">Выйти из полноэкранного режима</string>
     <string name="fullscreen">Полноэкранный режим</string>
     <string name="go_back">Назад</string>
-    <string name="go_forward">Вперед</string>
     <string name="search_music">Искать музыку</string>
     <string name="clear_search">Очистить поиск</string>
     <string name="remove_from_search_history">Удалить %1$s из истории поиска</string>
@@ -1932,7 +1923,6 @@
     <string name="import_duplicate_playlist_message">Плейлист с названием \"%1$s\" и %2$d песнями уже существует. Все равно импортировать?</string>
     <string name="import_duplicate_playlist_import_anyway">Импорт в любом случае</string>
     <string name="import_duplicate_playlist_skip">Пропустить</string>
-    <string name="import_large_playlist_notice">Обнаружен большой плейлист (%1$d). Импорт проходит асинхронно и уведомит вас по завершении.</string>
     <string name="import_action_start">Начать импорт</string>
     <string name="import_action_choose_file">Выберите файл</string>
     <string name="import_cancel">Отменить импорт</string>
@@ -2100,4 +2090,6 @@
     <string name="upload_empty_file">Выбранный файл пуст или его размер недоступен.</string>
     <string name="upload_too_large">Размер файлов для загрузки в YouTube Music должен быть меньше 300 МБ.</string>
     <string name="upload_http_error">Загрузка не удалась (%1$d).</string>
+    <string name="like_all">Отметить все как «Нравится»</string>
+    <string name="dislike_all">Убрать все отметки «Нравится»</string>
 </resources>

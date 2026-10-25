@@ -27,12 +27,15 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -42,7 +45,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -56,8 +62,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
+import com.metrolist.shared.generated.resources.add_to_favorites
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.edit_playlist
+import com.metrolist.shared.generated.resources.remove_from_favorites
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -91,12 +99,12 @@ fun MediaHeaderActions(
         ) {
             val playModifier =
                 when {
-                    wrapContent -> Modifier.height(buttonHeight)
+                    wrapContent -> Modifier.heightIn(min = buttonHeight)
                     else -> Modifier.weight(1f).heightIn(min = buttonHeight)
                 }
             val shuffleModifier =
                 when {
-                    wrapContent -> Modifier.height(buttonHeight)
+                    wrapContent -> Modifier.heightIn(min = buttonHeight)
                     else -> Modifier.weight(1f).heightIn(min = buttonHeight)
                 }
 
@@ -104,7 +112,7 @@ fun MediaHeaderActions(
                 onClick = onPlayAll,
                 modifier = playModifier,
                 shape = RoundedCornerShape(100.dp),
-                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp),
+                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp, vertical = 8.dp),
                 colors =
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -130,7 +138,7 @@ fun MediaHeaderActions(
                 onClick = onShuffle,
                 modifier = shuffleModifier,
                 shape = RoundedCornerShape(100.dp),
-                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp),
+                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp, vertical = 8.dp),
                 colors =
                     ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
@@ -198,17 +206,21 @@ fun MediaHeaderActions(
             }
 
             if (onFavorite != null) {
-                FilledTonalIconButton(
-                    onClick = onFavorite,
+                FilledTonalIconToggleButton(
+                    checked = isFavorite,
+                    onCheckedChange = { onFavorite() },
                     modifier = Modifier.size(buttonHeight),
                     colors =
-                        IconButtonDefaults.filledTonalIconButtonColors(
+                        IconButtonDefaults.filledTonalIconToggleButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                         ),
                 ) {
                     Icon(
                         imageVector = if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                        contentDescription = null,
+                        contentDescription =
+                            stringResource(
+                                if (isFavorite) Res.string.remove_from_favorites else Res.string.add_to_favorites,
+                            ),
                     )
                 }
             }
@@ -295,6 +307,20 @@ fun CompactSearchBar(
     onClose: (() -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
 ) {
+    val textFieldState = rememberTextFieldState(initialText = query)
+    val latestValue by rememberUpdatedState(query)
+    val latestOnValueChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { text ->
+            if (text != latestValue) latestOnValueChange(text)
+        }
+    }
+
     Surface(
         modifier = modifier.height(46.dp),
         shape = RoundedCornerShape(100.dp),
@@ -328,9 +354,8 @@ fun CompactSearchBar(
                     )
                 }
                 BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
+                    state = textFieldState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle =
                         MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface,
@@ -341,7 +366,7 @@ fun CompactSearchBar(
                             .fillMaxWidth()
                             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
+                    onKeyboardAction = { onSearch?.invoke() },
                 )
             }
             if (query.isNotEmpty()) {

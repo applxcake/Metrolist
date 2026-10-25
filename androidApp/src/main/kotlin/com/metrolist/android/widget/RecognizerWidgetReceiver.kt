@@ -19,6 +19,7 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.metrolist.android.App
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.recognition.MusicRecognitionService
@@ -56,6 +57,7 @@ class RecognizerWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
+                (context.applicationContext as App).startup.await()
                 RecognizerWidgets.update(context)
             } catch (error: Exception) {
                 Timber.e(error, "Failed to refresh recognizer widgets")

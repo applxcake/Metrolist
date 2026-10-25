@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.deviceconnect.DeviceCrypto
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
@@ -25,6 +26,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.io.encoding.Base64
 
 data class AiModelInfo(
     val id: String,
@@ -52,7 +54,8 @@ class AiModelCatalog(
         baseUrl: String,
         refresh: Boolean = false,
     ): Result<List<AiModelInfo>> {
-        val cacheKey = "${preset.id}|$baseUrl|${apiKey.isNotBlank()}"
+        val credentialHash = Base64.encode(DeviceCrypto.sha256(apiKey.trim().encodeToByteArray()))
+        val cacheKey = "${preset.id}|$baseUrl|$credentialHash"
         if (!refresh) lock.withLock { cache[cacheKey] }?.let { return Result.success(it) }
         return try {
             val fromApi = if (preset.modelsEndpoint.isNotBlank()) fetchProviderModels(preset, apiKey, baseUrl) else null

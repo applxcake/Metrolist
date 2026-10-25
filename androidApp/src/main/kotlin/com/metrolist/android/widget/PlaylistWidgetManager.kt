@@ -39,7 +39,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistWidgetManager(
@@ -148,28 +147,20 @@ class PlaylistWidgetManager(
         val dao = database.dao()
         return combine(
             database.speedDialDao().getAll().map { items -> items.map { SpeedDialSnapshot(it.type, it.id, it.title, it.thumbnailUrl) } },
-            dao.playlistsByCreateDateAsc().map { playlists ->
+            dao.widgetPlaylists().map { playlists ->
                 playlists.map {
                     PlaylistSnapshot(
-                        it.playlist.id,
-                        it.playlist.browseId,
-                        it.playlist.name,
-                        it.playlist.thumbnailUrl,
-                        it.playlist.isLocal,
+                        it.id,
+                        it.browseId,
+                        it.name,
+                        it.thumbnailUrl,
+                        it.isLocal,
                     )
                 }
             },
-            dao.likedSongsByCreateDateAsc().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
-            dao.downloadedSongsByCreateDateAsc().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
-            dao
-                .mostPlayedSongs(
-                    fromTimeStamp = 0L,
-                    limit = 100,
-                    offset = 0,
-                    toTimeStamp = Clock.System.now().toEpochMilliseconds(),
-                ).map { songs ->
-                    songs.map { SongSnapshot(it.id, it.thumbnailUrl) }
-                },
+            dao.likedWidgetSong().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
+            dao.downloadedWidgetSong().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
+            dao.topWidgetSong().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
         ) { speedDial, playlists, likedSongs, downloadedSongs, topSongs ->
             QuickPickSnapshot(speedDial, playlists, likedSongs, downloadedSongs, topSongs)
         }.distinctUntilChanged()
@@ -353,11 +344,13 @@ class PlaylistWidgetManager(
             val seen = mutableSetOf<String>()
 
             fun add(item: QuickPick) {
-                if (seen.add(item.key)) result += item
+                if (result.size < 8 && seen.add(item.key)) result += item
             }
 
             snapshot.speedDial
+                .asSequence()
                 .filter { it.type == "PLAYLIST" || it.type == "LOCAL_PLAYLIST" }
+                .takeWhile { result.size < 8 }
                 .forEach { item ->
                     if (item.type == "LOCAL_PLAYLIST") {
                         add(
@@ -386,8 +379,16 @@ class PlaylistWidgetManager(
                     }
                 }
 
-            savedPlaylists.filter { it.browseId == null || it.isLocal }.forEach { add(it.toQuickPick()) }
-            savedPlaylists.filter { it.browseId != null && !it.isLocal }.forEach { add(it.toQuickPick()) }
+            savedPlaylists.asSequence().filter { it.browseId == null || it.isLocal }.takeWhile { result.size < 8 }.forEach {
+                add(
+                    it.toQuickPick(),
+                )
+            }
+            savedPlaylists.asSequence().filter { it.browseId != null && !it.isLocal }.takeWhile { result.size < 8 }.forEach {
+                add(
+                    it.toQuickPick(),
+                )
+            }
 
             snapshot.likedSongs.takeIf { it.isNotEmpty() }?.let { songs ->
                 add(

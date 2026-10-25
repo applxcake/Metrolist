@@ -1,11 +1,12 @@
 package com.metrolist.android.ui.player
 
 import android.content.Context
+import android.net.Uri
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
-import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheEvictor
@@ -124,19 +125,21 @@ class CanvasCache(
 
     internal suspend fun storeClips(
         key: String,
-        clips: PreparedCanvasClips,
-    ) {
-        if (!synchronized(this) { enabled && clips.bytes.size <= evictor.limit }) return
+        file: File,
+        mimeType: String,
+        durationMs: Long,
+    ): Entry? {
+        if (!synchronized(this) { enabled && file.length() <= evictor.limit }) return null
         val source =
             factory(
                 key,
-                DataSource.Factory { ByteArrayDataSource(clips.bytes) },
-                identity = hash(clips.bytes),
-                mimeType = clips.mimeType,
-                durationMs = clips.durationMs,
+                DataSource.Factory { FileDataSource() },
+                identity = file.name,
+                mimeType = mimeType,
+                durationMs = durationMs,
             ).createDataSource()
         try {
-            source.open(DataSpec.Builder().setUri(key).build())
+            source.open(DataSpec.Builder().setUri(Uri.fromFile(file)).build())
             val buffer = ByteArray(8192)
             val cancellation = currentCoroutineContext()
             while (true) {
@@ -146,6 +149,7 @@ class CanvasCache(
         } finally {
             source.close()
         }
+        return find(key)
     }
 
     @Synchronized
@@ -295,8 +299,7 @@ class CanvasCache(
 
         private fun hash(value: String): String = hash(value.toByteArray())
 
-        private fun hash(value: ByteArray): String =
-            MessageDigest.getInstance("SHA-256").digest(value).joinToString("") { "%02x".format(it) }
+        private fun hash(value: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(value).toHexString()
 
         fun isCachedUrl(url: String) = url.startsWith("canvas-cache:///")
     }

@@ -14,6 +14,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.size.Precision
+import com.metrolist.shared.utils.ArtworkSizingInterceptor
 import com.metrolist.shared.utils.bucketedArtworkUrl
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.runBlocking
@@ -40,6 +41,42 @@ import java.nio.file.Files
 class ArtworkSizingInterceptorTest {
     private val context = RuntimeEnvironment.getApplication()
     private val url = "https://lh3.googleusercontent.com/artwork=s1200"
+
+    @Test
+    fun expandedPlayerFetchesLargerArtworkAfterAListThumbnailWasCached() =
+        runBlocking {
+            val requests = mutableListOf<String>()
+            val loader = loader(requests)
+            val thumbnail = url.replace("s1200", "s100")
+            try {
+                assertTrue(loader.execute(request(96).newBuilder().data(thumbnail).build()) is SuccessResult)
+                val expanded = loader.execute(request(600).newBuilder().data(thumbnail).build())
+                assertTrue(expanded.toString(), expanded is SuccessResult)
+                assertEquals(600, (expanded as SuccessResult).image.width)
+                assertEquals(listOf(bucketedArtworkUrl(thumbnail, 96), bucketedArtworkUrl(thumbnail, 600)), requests)
+            } finally {
+                loader.shutdown()
+            }
+        }
+
+    @Test
+    fun smallCachedCoverServesExpandedPlayerOfflineWithoutAnotherNetworkRequest() =
+        runBlocking {
+            val requests = mutableListOf<String>()
+            var connected = true
+            val loader = loader(requests) { connected }
+            try {
+                assertTrue(loader.execute(request(256)) is SuccessResult)
+                loader.memoryCache!!.clear()
+                connected = false
+                val result = loader.execute(request(1200))
+                assertTrue(result.toString(), result is SuccessResult)
+                assertEquals(DataSource.DISK, (result as SuccessResult).dataSource)
+                assertEquals(listOf(bucketedArtworkUrl(url, 256)), requests)
+            } finally {
+                loader.shutdown()
+            }
+        }
 
     @Test
     fun largerMemoryEntryServesSmallArtworkWithoutNetwork() =
@@ -149,7 +186,10 @@ class ArtworkSizingInterceptorTest {
             .allowHardware(false)
             .build()
 
-    private fun loader(requests: MutableList<String>): ImageLoader {
+    private fun loader(
+        requests: MutableList<String>,
+        connected: () -> Boolean = { true },
+    ): ImageLoader {
         val bytes =
             ByteArrayOutputStream()
                 .also {
@@ -198,7 +238,7 @@ class ArtworkSizingInterceptorTest {
                         ).maxSizeBytes(16L * 1024 * 1024)
                         .build()
                 }.components {
-                    add(ArtworkSizingInterceptor { loader })
+                    add(ArtworkSizingInterceptor(isNetworkConnected = connected) { loader })
                     add(OkHttpNetworkFetcherFactory(callFactory = { client }))
                 }.build()
         return loader

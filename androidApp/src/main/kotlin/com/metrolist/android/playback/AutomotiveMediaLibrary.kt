@@ -21,6 +21,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.AutomotiveAutoPlaylist
@@ -48,6 +49,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal object AutomotiveMediaIds {
     const val ROOT = "auto:root"
     const val HOME = "auto:home"
+    const val COLLECTIONS = "auto:collections"
     const val HISTORY = "auto:history"
     const val LIKED = "auto:liked"
     const val DOWNLOADS = "auto:downloads"
@@ -62,6 +64,7 @@ internal object AutomotiveMediaIds {
     const val PODCASTS = "auto:podcasts"
     const val PINNED_PLAYLISTS = "auto:pinned-playlists"
 
+    private const val BROWSE_SONG_PREFIX = "auto:browse-song:"
     private const val SONG_PREFIX = "auto:song:"
     private const val ALBUM_PREFIX = "auto:album:"
     private const val ARTIST_PREFIX = "auto:artist:"
@@ -98,7 +101,29 @@ internal object AutomotiveMediaIds {
         songId: String,
     ): String = "$QUEUE_SONG_PREFIX$entryKey:${encode(songId)}"
 
-    fun songId(mediaId: String): String? = decodeAfterPrefix(mediaId, SONG_PREFIX)
+    data class BrowseSong(
+        val parentId: String,
+        val index: Int,
+        val songId: String,
+    )
+
+    fun browseSong(
+        parentId: String,
+        index: Int,
+        songId: String,
+    ): String = "$BROWSE_SONG_PREFIX${encode(parentId)}:$index:${encode(songId)}"
+
+    fun browseSong(mediaId: String): BrowseSong? {
+        if (!mediaId.startsWith(BROWSE_SONG_PREFIX)) return null
+        val parts = mediaId.removePrefix(BROWSE_SONG_PREFIX).split(':')
+        if (parts.size != 3) return null
+        val parent = decode(parts[0])?.takeIf(String::isNotEmpty) ?: return null
+        val index = parts[1].toIntOrNull()?.takeIf { it >= 0 } ?: return null
+        val song = decode(parts[2])?.takeIf(String::isNotEmpty) ?: return null
+        return BrowseSong(parent, index, song)
+    }
+
+    fun songId(mediaId: String): String? = browseSong(mediaId)?.songId ?: decodeAfterPrefix(mediaId, SONG_PREFIX)
 
     fun albumId(mediaId: String): String? = decodeAfterPrefix(mediaId, ALBUM_PREFIX)
 
@@ -173,11 +198,18 @@ internal data class AutomotivePinnedPlaylistQueue(
     val title: String,
     val songs: List<SongItem>,
     val shuffle: Boolean,
+    val playlistPage: PlaylistPage? = null,
+)
+
+internal data class AutomotiveVoiceQueue(
+    val songs: List<SongItem>,
+    val playlistPage: PlaylistPage? = null,
 )
 
 internal data class AutomotiveSongQueue(
     val songs: List<SongItem>,
     val startIndex: Int,
+    val playlistPage: PlaylistPage? = null,
 )
 
 internal suspend fun automotiveLikedSongs(
@@ -209,8 +241,10 @@ internal class AutomotiveMediaLibrary(
     private val database: MusicDatabase,
     private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
     private val isNetworkConnected: () -> Boolean = { PlaybackNetworkStateStore.current.connected },
+    private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     private data class RemotePlaylistState(
+        val identity: List<String>,
         var page: PlaylistPage? = null,
     ) {
         val songs: List<SongItem> get() = page?.songs.orEmpty()
@@ -221,11 +255,13 @@ internal class AutomotiveMediaLibrary(
     private val songsByMediaId = ConcurrentHashMap<String, SongItem>()
     private val songsByVideoId = ConcurrentHashMap<String, SongItem>()
     private val songQueuesByMediaId = ConcurrentHashMap<String, AutomotiveSongQueue>()
+    private val remoteQueueParents = ConcurrentHashMap<String, AutomotiveSongQueue>()
     private val songQueueParents = ConcurrentHashMap<String, String>()
     private val likedQueueContexts = mutableMapOf<String, AutomotiveSongQueue>()
     private val signedOutLocalLibrary: Boolean
         get() = Settings.shared.dataSyncId.isBlank() && !hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie)
     private var cachedLikeSource = likedQueueSource()
+    private var cachedIdentity = currentHomeIdentity()
 
     private fun likedQueueSource() =
         AutomotiveLikedQueueSource(
@@ -235,6 +271,19 @@ internal class AutomotiveMediaLibrary(
         )
 
     private fun invalidateChangedLikeQueues() {
+        val identity = currentHomeIdentity()
+        if (cachedIdentity != identity) {
+            cachedIdentity = identity
+            remotePlaylists.clear()
+            remoteQueueParents.clear()
+            songQueuesByMediaId.clear()
+            songQueueParents.clear()
+            likedQueueContexts.clear()
+            songsByMediaId.clear()
+            songsByVideoId.clear()
+            mediaItems.clear()
+            searchResults.clear()
+        }
         val source = likedQueueSource()
         if (invalidateLikedQueueContexts(songQueuesByMediaId, likedQueueContexts, cachedLikeSource, source)) {
             cachedLikeSource = source
@@ -249,6 +298,78 @@ internal class AutomotiveMediaLibrary(
     private val searchResults = ConcurrentHashMap<String, CachedSearch>()
     private val remotePlaylists = ConcurrentHashMap<String, RemotePlaylistState>()
     private val remotePlaylistLocks = ConcurrentHashMap<String, Mutex>()
+    private val homeLock = Mutex()
+    private var homeIdentity: List<String>? = null
+    private var homeItems = emptyList<YTItem>()
+    private var homeLoadedAtMs = 0L
+
+    private fun currentHomeIdentity() =
+        listOf(Settings.shared.dataSyncId, Settings.shared.innerTubeCookie, Settings.shared.contentLanguage, Settings.shared.contentCountry)
+
+    private suspend fun homeChildren(): List<MediaItem> =
+        homeLock.withLock {
+            val identity = currentHomeIdentity()
+            if (homeIdentity != identity) {
+                homeIdentity = identity
+                homeItems = emptyList()
+                homeLoadedAtMs = 0L
+            }
+            if (isNetworkConnected() && (homeItems.isEmpty() || nowMs() - homeLoadedAtMs >= SEARCH_CACHE_TTL_MS)) {
+                try {
+                    val items =
+                        repository
+                            .getHomePageData()
+                            .sections
+                            .flatMap { it.items }
+                            .distinctBy { it.id }
+                    if (identity != currentHomeIdentity()) return@withLock emptyList()
+                    if (items.isNotEmpty()) {
+                        homeItems = items
+                        homeLoadedAtMs = nowMs()
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    if (homeItems.isEmpty()) throw error
+                }
+            }
+            if (identity != currentHomeIdentity()) return@withLock emptyList()
+            BlockedContent.filterItems(homeItems).mapNotNull { item ->
+                when (item) {
+                    is SongItem -> {
+                        song(item)
+                    }
+
+                    is AlbumItem -> {
+                        folder(
+                            AutomotiveMediaIds.album(item.id),
+                            item.title,
+                            MediaMetadata.MEDIA_TYPE_ALBUM,
+                            item.thumbnail,
+                            item.artists.joinToString { it.displayName },
+                        )
+                    }
+
+                    is ArtistItem -> {
+                        folder(AutomotiveMediaIds.artist(item.id), item.title, MediaMetadata.MEDIA_TYPE_ARTIST, item.thumbnail)
+                    }
+
+                    is PlaylistItem -> {
+                        folder(
+                            AutomotiveMediaIds.youtubePlaylist(item.id),
+                            item.title,
+                            MediaMetadata.MEDIA_TYPE_PLAYLIST,
+                            item.thumbnail,
+                            item.author,
+                        )
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            }
+        }
 
     val rootItem: MediaItem =
         folder(
@@ -258,7 +379,17 @@ internal class AutomotiveMediaLibrary(
             childBrowsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_CATEGORY_LIST_ITEM,
         )
 
-    fun rootChildren(browsableOnly: Boolean = false): List<MediaItem> {
+    fun rootChildren(
+        browsableOnly: Boolean = true,
+        childLimit: Int = 4,
+    ): List<MediaItem> {
+        val items = allRootChildren(browsableOnly)
+        if (items.size <= childLimit) return items
+        return items.take((childLimit - 1).coerceAtLeast(0)) +
+            folder(AutomotiveMediaIds.COLLECTIONS, context.getString(R.string.library))
+    }
+
+    private fun allRootChildren(browsableOnly: Boolean): List<MediaItem> {
         val pins = Settings.shared.getAutomotivePinnedPlaylists()
         val pinnedItems =
             if (pins.isEmpty()) {
@@ -301,11 +432,12 @@ internal class AutomotiveMediaLibrary(
         parentId: String,
         page: Int,
         pageSize: Int,
-        rootBrowsableOnly: Boolean = false,
+        rootBrowsableOnly: Boolean = true,
+        rootChildLimit: Int = 4,
     ): List<MediaItem> {
         invalidateChangedLikeQueues()
         if (parentId == AutomotiveMediaIds.ROOT) {
-            return AutomotivePaging.page(rootChildren(rootBrowsableOnly), page, pageSize)
+            return AutomotivePaging.page(rootChildren(rootBrowsableOnly, rootChildLimit), page, pageSize)
         }
 
         AutomotiveMediaIds.youtubePlaylistId(parentId)?.let { playlistId ->
@@ -316,14 +448,12 @@ internal class AutomotiveMediaLibrary(
 
         val items =
             when (parentId) {
+                AutomotiveMediaIds.COLLECTIONS -> {
+                    allRootChildren(browsableOnly = true)
+                }
+
                 AutomotiveMediaIds.HOME -> {
-                    repository
-                        .getHomePageData()
-                        .sections
-                        .flatMap { it.items.filterIsInstance<SongItem>() }
-                        .distinctBy { it.id }
-                        .let(::filterSongs)
-                        .map(::song)
+                    homeChildren()
                 }
 
                 AutomotiveMediaIds.HISTORY -> {
@@ -443,16 +573,18 @@ internal class AutomotiveMediaLibrary(
                     collectionChildren(
                         parentId,
                         requiredCount = ((page.toLong() + 1L) * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                        refresh = page == 0,
                     )
                 }
             }
-        cacheSongQueue(items, liked = parentId == AutomotiveMediaIds.LIKED)
-        items.filter { it.mediaMetadata.isPlayable == true }.forEach { songQueueParents[it.mediaId] = parentId }
-        return AutomotivePaging.page(items, page, pageSize)
+        val contextualItems = cacheSongQueue(items, parentId, liked = parentId == AutomotiveMediaIds.LIKED)
+        return AutomotivePaging.page(contextualItems, page, pageSize)
     }
 
     suspend fun item(mediaId: String): MediaItem? {
+        invalidateChangedLikeQueues()
         if (mediaId == AutomotiveMediaIds.ROOT) return rootItem
+        if (mediaId == AutomotiveMediaIds.COLLECTIONS) return folder(mediaId, context.getString(R.string.library))
         mediaItems[mediaId]?.let { item ->
             val artwork = mediaArtworkUri(context, item.mediaMetadata.artworkUri?.toString())
             return item
@@ -464,8 +596,8 @@ internal class AutomotiveMediaLibrary(
                         .build(),
                 ).build()
         }
-        rootChildren().firstOrNull { it.mediaId == mediaId }?.let { return it }
-        rootChildren(browsableOnly = true).firstOrNull { it.mediaId == mediaId }?.let { return it }
+        allRootChildren(browsableOnly = false).firstOrNull { it.mediaId == mediaId }?.let { return it }
+        allRootChildren(browsableOnly = true).firstOrNull { it.mediaId == mediaId }?.let { return it }
         // Browsers can restore a subscription after the service's item cache has been lost.
         val parents =
             when {
@@ -499,9 +631,10 @@ internal class AutomotiveMediaLibrary(
         query: String,
         page: Int,
         pageSize: Int,
-    ): List<MediaItem> = AutomotivePaging.page(searchSongs(query).map(::song), page, pageSize).also(::cacheSongQueue)
+    ): List<MediaItem> = AutomotivePaging.page(cacheSongQueue(searchSongs(query).map(::song), "auto:search:$query"), page, pageSize)
 
     suspend fun searchSongs(query: String): List<SongItem> {
+        invalidateChangedLikeQueues()
         val key = query.trim().lowercase()
         if (key.isBlank()) return emptyList()
         searchResults[key]
@@ -542,7 +675,7 @@ internal class AutomotiveMediaLibrary(
         return resolveSong(mediaItem.mediaId)
     }
 
-    suspend fun resolveVoiceSearch(request: VoiceSearchRequest): List<SongItem> {
+    suspend fun resolveVoiceSearch(request: VoiceSearchRequest): AutomotiveVoiceQueue {
         if (request.matchQuery.isBlank()) {
             return database
                 .dao()
@@ -551,11 +684,16 @@ internal class AutomotiveMediaLibrary(
                 .map { it.toSongItem() }
                 .let(::filterSongs)
                 .shuffled()
+                .let(::AutomotiveVoiceQueue)
         }
         if (request.focus == VoiceSearchFocus.ANY || request.focus == VoiceSearchFocus.PLAYLIST) {
             val playlists = database.dao().playlistsByNameAsc().first()
             val local = playlists.firstOrNull { it.title.equals(request.matchQuery, ignoreCase = true) }
             if (local != null) {
+                if (!local.playlist.isLocal && local.playlist.browseId != null) {
+                    val queue = remoteVoicePlaylist(local.playlist.browseId!!)
+                    if (queue.songs.isNotEmpty()) return queue
+                }
                 val songs =
                     if (local.playlist.isLocal || local.playlist.browseId == null) {
                         database
@@ -564,9 +702,9 @@ internal class AutomotiveMediaLibrary(
                             .first()
                             .map { it.song.toSongItem() }
                     } else {
-                        remoteVoicePlaylist(local.playlist.browseId!!)
+                        emptyList()
                     }.let(::filterSongs)
-                if (songs.isNotEmpty()) return songs
+                if (songs.isNotEmpty()) return AutomotiveVoiceQueue(songs)
             }
         }
         if (request.focus == VoiceSearchFocus.ARTIST) {
@@ -586,7 +724,7 @@ internal class AutomotiveMediaLibrary(
                         .first()
                         .map { it.toSongItem() }
                         .let(::filterSongs)
-                if (songs.isNotEmpty()) return songs
+                if (songs.isNotEmpty()) return AutomotiveVoiceQueue(songs)
             }
         }
         if (request.focus == VoiceSearchFocus.ALBUM) {
@@ -604,7 +742,7 @@ internal class AutomotiveMediaLibrary(
                         .first()
                         .map { it.toSongItem() }
                         .let(::filterSongs)
-                if (songs.isNotEmpty()) return songs
+                if (songs.isNotEmpty()) return AutomotiveVoiceQueue(songs)
             }
         }
         if (request.focus == VoiceSearchFocus.SONG || request.focus == VoiceSearchFocus.ANY) {
@@ -616,10 +754,10 @@ internal class AutomotiveMediaLibrary(
                     .map { it.toSongItem() }
                     .let(::filterSongs)
             val candidates = filterSongs(localSongs + searchSongs(request.searchQuery)).distinctBy { it.id }
-            request.bestMatch(candidates)?.let { return listOf(it) }
-            if (request.focus == VoiceSearchFocus.SONG) return emptyList()
+            request.bestMatch(candidates)?.let { return AutomotiveVoiceQueue(listOf(it)) }
+            if (request.focus == VoiceSearchFocus.SONG) return AutomotiveVoiceQueue(emptyList())
         }
-        if (!isNetworkConnected()) return emptyList()
+        if (!isNetworkConnected()) return AutomotiveVoiceQueue(emptyList())
         val filters =
             when (request.focus) {
                 VoiceSearchFocus.ARTIST -> listOf(SearchFilter.ARTIST)
@@ -631,22 +769,19 @@ internal class AutomotiveMediaLibrary(
         return when (val match = request.bestMatch(candidates)) {
             is ArtistItem -> repository.startArtistRadio(match.id).ifEmpty { repository.getArtistSongs(match.id) }
             is AlbumItem -> repository.getAlbum(match.id)?.songs.orEmpty()
-            is PlaylistItem -> remoteVoicePlaylist(match.id)
+            is PlaylistItem -> return remoteVoicePlaylist(match.id)
             else -> emptyList()
-        }.let(::filterSongs)
+        }.let(::filterSongs).let(::AutomotiveVoiceQueue)
     }
 
-    private suspend fun remoteVoicePlaylist(id: String): List<SongItem> {
-        if (!isNetworkConnected()) return playlistSongs(id, null)
-        return repository
-            .getPlaylist(id)
-            .values
-            .flatten()
-            .filterIsInstance<SongItem>()
-            .distinctBy { it.id }
+    private suspend fun remoteVoicePlaylist(id: String): AutomotiveVoiceQueue {
+        if (!isNetworkConnected()) return AutomotiveVoiceQueue(playlistSongs(id, null).let(::filterSongs))
+        val page = repository.getPlaylistPages(id).first { it.songs.isNotEmpty() || !it.hasMore }
+        return AutomotiveVoiceQueue(page.songs, page)
     }
 
     suspend fun resolvePinnedPlaylist(mediaItem: MediaItem): AutomotivePinnedPlaylistQueue? {
+        invalidateChangedLikeQueues()
         val sourceAndId =
             AutomotiveMediaIds.pinnedLocalPlaylistId(mediaItem.mediaId)?.let { AutomotivePlaylistSource.LOCAL to it }
                 ?: AutomotiveMediaIds.pinnedYoutubePlaylistId(mediaItem.mediaId)?.let { AutomotivePlaylistSource.YOUTUBE to it }
@@ -661,34 +796,108 @@ internal class AutomotiveMediaLibrary(
         val songs =
             when (pinned.source) {
                 AutomotivePlaylistSource.LOCAL -> {
-                    storedPlaylistSongs(pinned.id, PINNED_PLAYLIST_INITIAL_SONGS)
+                    storedPlaylistSongs(pinned.id, PINNED_PLAYLIST_INITIAL_SONGS, refresh = true)
                 }
 
                 AutomotivePlaylistSource.YOUTUBE -> {
-                    playlistSongs(pinned.id, PINNED_PLAYLIST_INITIAL_SONGS)
+                    playlistSongs(pinned.id, PINNED_PLAYLIST_INITIAL_SONGS, refresh = true)
                 }
 
                 AutomotivePlaylistSource.AUTO -> {
                     AutomotiveAutoPlaylist.fromId(pinned.id)?.let { autoPlaylistSongs(it) }.orEmpty()
                 }
             }.let(::filterSongs)
+        val remoteId =
+            when (pinned.source) {
+                AutomotivePlaylistSource.YOUTUBE -> {
+                    pinned.id
+                }
+
+                AutomotivePlaylistSource.LOCAL -> {
+                    database
+                        .dao()
+                        .playlist(pinned.id)
+                        .first()
+                        ?.playlist
+                        ?.let(::automotiveStoredPlaylistMediaId)
+                        ?.let(AutomotiveMediaIds::youtubePlaylistId)
+                }
+
+                AutomotivePlaylistSource.AUTO -> {
+                    null
+                }
+            }
         return AutomotivePinnedPlaylistQueue(
             title = pinned.title,
             songs = songs,
             shuffle = shuffle,
+            playlistPage =
+                remoteId
+                    ?.let { remotePlaylists[it.removePrefix("VL")] }
+                    ?.takeIf { it.identity == currentHomeIdentity() }
+                    ?.page
+                    ?.takeIf { isNetworkConnected() && it.hasMore },
         )
     }
+
+    suspend fun resolveAddition(mediaItem: MediaItem): List<SongItem> =
+        resolvePinnedPlaylist(mediaItem)?.let { pinned ->
+            var page = pinned.playlistPage
+            while (page?.hasMore == true) page = repository.continuePlaylistPage(page, applyContentFilters = false)
+            page?.songs?.let(::filterSongs) ?: pinned.songs
+        } ?: listOfNotNull(resolveSong(mediaItem))
 
     fun playableItem(song: SongItem): MediaItem = song(song)
 
     suspend fun resolveSongQueue(mediaItem: MediaItem): AutomotiveSongQueue? {
         invalidateChangedLikeQueues()
-        if (!isNetworkConnected()) {
-            songQueueParents[mediaItem.mediaId]?.let { parent ->
-                val songs = children(parent, 0, Int.MAX_VALUE).mapNotNull { songsByMediaId[it.mediaId] }
-                if (songs.isEmpty()) return null
+        val selection = AutomotiveMediaIds.browseSong(mediaItem.mediaId)
+        val parent = songQueueParents[mediaItem.mediaId] ?: selection?.parentId?.takeUnless { it.startsWith("auto:search:") }
+        if (!isNetworkConnected() ||
+            (songQueuesByMediaId[mediaItem.mediaId] == null && parent?.let(remoteQueueParents::get) == null)
+        ) {
+            parent?.let { parent ->
+                val remotePlaylist = isNetworkConnected() && AutomotiveMediaIds.youtubePlaylistId(parent) != null
+                val pageSize =
+                    if (remotePlaylist) {
+                        ((selection?.index ?: 0).toLong() + 1)
+                            .coerceAtMost(
+                                Int.MAX_VALUE.toLong(),
+                            ).toInt()
+                    } else {
+                        Int.MAX_VALUE
+                    }
                 val selectedId = AutomotiveMediaIds.songId(mediaItem.mediaId)
-                return AutomotiveSongQueue(songs, songs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0))
+
+                suspend fun load(limit: Int): Pair<AutomotiveSongQueue?, List<SongItem>> {
+                    val items = children(parent, 0, limit)
+                    val remoteQueue = remoteQueueParents[parent].takeIf { remotePlaylist }
+                    return remoteQueue to (remoteQueue?.songs ?: items.mapNotNull { songsByMediaId[it.mediaId] })
+                }
+                var (remoteQueue, songs) = load(pageSize)
+                // The selection index counts filtered songs, but the page size limits raw entries.
+                if (remotePlaylist && songs.none { it.id == selectedId }) {
+                    load(Int.MAX_VALUE).let { (queue, loaded) ->
+                        remoteQueue = queue
+                        songs = loaded
+                    }
+                }
+                if (songs.isEmpty()) return null
+                val selectedIndex =
+                    AutomotiveMediaIds
+                        .browseSong(mediaItem.mediaId)
+                        ?.index
+                        ?.takeIf { songs.getOrNull(it)?.id == selectedId }
+                        ?: songs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+                return AutomotiveSongQueue(songs, selectedIndex, remoteQueue?.playlistPage)
+            }
+        }
+        parent?.let { parent ->
+            remoteQueueParents[parent]?.let { queue ->
+                val selection = AutomotiveMediaIds.browseSong(mediaItem.mediaId) ?: return null
+                return queue
+                    .takeIf { it.songs.getOrNull(selection.index)?.id == AutomotiveMediaIds.songId(mediaItem.mediaId) }
+                    ?.copy(startIndex = selection.index)
             }
         }
         return songQueuesByMediaId[mediaItem.mediaId]
@@ -717,8 +926,17 @@ internal class AutomotiveMediaLibrary(
     private suspend fun collectionChildren(
         parentId: String,
         requiredCount: Int,
+        refresh: Boolean,
     ): List<MediaItem> {
         AutomotiveMediaIds.albumId(parentId)?.let { albumId ->
+            if (homeItems.any { it is AlbumItem && it.id == albumId } && isNetworkConnected()) {
+                return repository
+                    .getAlbum(albumId)
+                    ?.songs
+                    .orEmpty()
+                    .let(::filterSongs)
+                    .map(::song)
+            }
             return database
                 .dao()
                 .albumSongs(albumId)
@@ -728,6 +946,9 @@ internal class AutomotiveMediaLibrary(
                 .map(::song)
         }
         AutomotiveMediaIds.artistId(parentId)?.let { artistId ->
+            if (homeItems.any { it is ArtistItem && it.id == artistId } && isNetworkConnected()) {
+                return repository.getArtistSongs(artistId).let(::filterSongs).map(::song)
+            }
             return database
                 .dao()
                 .artistSongsByNameAsc(artistId)
@@ -737,7 +958,7 @@ internal class AutomotiveMediaLibrary(
                 .map(::song)
         }
         AutomotiveMediaIds.localPlaylistId(parentId)?.let { playlistId ->
-            return storedPlaylistSongs(playlistId, requiredCount)
+            return storedPlaylistSongs(playlistId, requiredCount, refresh)
                 .let(::filterSongs)
                 .map(::song)
         }
@@ -747,6 +968,7 @@ internal class AutomotiveMediaLibrary(
     private suspend fun storedPlaylistSongs(
         playlistId: String,
         requiredCount: Int?,
+        refresh: Boolean = false,
     ): List<SongItem> {
         val playlist =
             database
@@ -763,16 +985,19 @@ internal class AutomotiveMediaLibrary(
                 .map { it.song.toSongItem() }
         if (remoteId == null || !isNetworkConnected()) return stored
         // Synced playlists may have no local membership; cached songs remain the offline fallback.
-        val remote =
-            try {
-                loadRemotePlaylistSongs(remoteId, requiredCount)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // Keep pages that loaded before a continuation failed.
-                remotePlaylists[remoteId]?.songs?.toList().orEmpty()
-            }
-        return remote.ifEmpty { stored }
+        return try {
+            loadRemotePlaylistSongs(remoteId, requiredCount, refresh)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Keep pages that loaded before a continuation failed.
+            remotePlaylists[remoteId.removePrefix("VL")]
+                ?.takeIf { it.identity == currentHomeIdentity() }
+                ?.songs
+                ?.toList()
+                .orEmpty()
+                .ifEmpty { stored }
+        }
     }
 
     private suspend fun autoPlaylistSongs(type: AutomotiveAutoPlaylist): List<SongItem> =
@@ -861,35 +1086,62 @@ internal class AutomotiveMediaLibrary(
     ): List<MediaItem> {
         if (page < 0 || pageSize <= 0) return emptyList()
         val requiredCount = ((page.toLong() + 1L) * pageSize.toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val items = filterSongs(playlistSongs(playlistId, requiredCount)).map(::song)
-        cacheSongQueue(items)
-        return AutomotivePaging.page(items, page, pageSize)
+        val songs = filterSongs(playlistSongs(playlistId, requiredCount, refresh = page == 0))
+        val parent = AutomotiveMediaIds.youtubePlaylist(playlistId)
+        val cursor = remotePlaylists[playlistId.removePrefix("VL")]?.page
+        remoteQueueParents[parent] = AutomotiveSongQueue(songs, 0, cursor)
+        val offset = (page.toLong() * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        return AutomotivePaging.page(songs, page, pageSize).mapIndexed { index, track ->
+            val mediaId = AutomotiveMediaIds.browseSong(parent, offset + index, track.id)
+            songQueueParents[mediaId] = parent
+            songsByMediaId[mediaId] = track
+            song(track)
+                .buildUpon()
+                .setMediaId(mediaId)
+                .build()
+                .also { mediaItems[mediaId] = it }
+        }
     }
 
     private suspend fun playlistSongs(
         playlistId: String,
         requiredCount: Int?,
+        refresh: Boolean = false,
     ): List<SongItem> {
         val stored = database.dao().findPlaylistEntity(playlistId)
-        return if (stored != null) storedPlaylistSongs(stored.id, requiredCount) else loadRemotePlaylistSongs(playlistId, requiredCount)
+        return if (stored !=
+            null
+        ) {
+            storedPlaylistSongs(stored.id, requiredCount, refresh)
+        } else {
+            loadRemotePlaylistSongs(playlistId, requiredCount, refresh)
+        }
     }
 
     private suspend fun loadRemotePlaylistSongs(
         playlistId: String,
         requiredCount: Int?,
+        refresh: Boolean = false,
     ): List<SongItem> {
-        if (!isNetworkConnected()) return remotePlaylists[playlistId]?.songs.orEmpty()
-        val state = remotePlaylists.getOrPut(playlistId) { RemotePlaylistState() }
-        val lock = remotePlaylistLocks.getOrPut(playlistId) { Mutex() }
-        lock.withLock {
+        val key = playlistId.removePrefix("VL")
+        val lock = remotePlaylistLocks.getOrPut(key) { Mutex() }
+        return lock.withLock {
+            val identity = currentHomeIdentity()
+            val previous = remotePlaylists[key]?.takeIf { it.identity == identity }
+            if (!isNetworkConnected()) return@withLock previous?.songs.orEmpty()
+            val state = if (refresh || previous == null) RemotePlaylistState(identity) else previous
+            remotePlaylists[key] = state
             var requests = 0
             while ((requiredCount == null || state.songs.size < requiredCount) && !state.complete && requests < MAX_REMOTE_PLAYLIST_PAGES) {
-                state.page = state.page?.let { repository.continuePlaylistPage(it) }
-                    ?: repository.getPlaylistPageData(playlistId)
+                val next =
+                    state.page?.let { repository.continuePlaylistPage(it, applyContentFilters = false) }
+                        ?: repository.getPlaylistPageData(playlistId, applyContentFilters = false)
+                if (identity != currentHomeIdentity()) return@withLock emptyList()
+                state.page = next
                 requests += 1
             }
+            state.songs.toList()
         }
-        return state.songs.toList()
     }
 
     private fun filterSongs(songs: List<SongItem>): List<SongItem> = BlockedContent.filterSongs(songs)
@@ -902,20 +1154,30 @@ internal class AutomotiveMediaLibrary(
 
     private fun cacheSongQueue(
         items: List<MediaItem>,
+        parentId: String,
         liked: Boolean = false,
-    ) {
+    ): List<MediaItem> {
         val songs = items.mapNotNull { songsByMediaId[it.mediaId] }
-        if (songs.isEmpty()) return
+        if (songs.isEmpty()) return items
         if (songQueuesByMediaId.size + songs.size > MAX_QUEUE_CONTEXT_SONGS) {
             songQueuesByMediaId.clear()
             songQueueParents.clear()
             likedQueueContexts.clear()
         }
-        songs.forEachIndexed { index, song ->
-            val mediaId = AutomotiveMediaIds.song(song.id)
-            val context = AutomotiveSongQueue(songs, index)
+        var index = 0
+        return items.map { item ->
+            val song = songsByMediaId[item.mediaId] ?: return@map item
+            val mediaId = AutomotiveMediaIds.browseSong(parentId, index, song.id)
+            val context = AutomotiveSongQueue(songs, index++)
             songQueuesByMediaId[mediaId] = context
+            if (!parentId.startsWith("auto:search:")) songQueueParents[mediaId] = parentId
+            songsByMediaId[mediaId] = song
             if (liked) likedQueueContexts[mediaId] = context else likedQueueContexts.remove(mediaId)
+            item
+                .buildUpon()
+                .setMediaId(mediaId)
+                .build()
+                .also { mediaItems[mediaId] = it }
         }
     }
 

@@ -151,6 +151,7 @@ val MusicVideoQuality.targetHeight: Int?
 enum class PlayerType {
     MODERN,
     VINTAGE,
+    CLASSIC,
 }
 
 enum class MiniPlayerType {

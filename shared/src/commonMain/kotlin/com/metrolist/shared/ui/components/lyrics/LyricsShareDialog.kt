@@ -35,6 +35,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -236,17 +237,19 @@ fun LyricsShareDialog(
                         if (artworkFailed) item { Text(stringResource(Res.string.lyrics_share_artwork_failed)) }
                         item {
                             Text(stringResource(Res.string.lyrics_share_text_size, (style.textScale * 100).roundToInt()))
+                            val textScaleState = rememberSliderState(value = style.textScale, trackRange = 0.5f..2f)
+                            textScaleState.value = style.textScale
                             Slider(
-                                value = style.textScale,
+                                state = textScaleState,
                                 onValueChange = { style = style.copy(textScale = it) },
-                                valueRange = 0.5f..2f,
                                 enabled = !busy,
                             )
                             Text(stringResource(Res.string.lyrics_share_content_scale, (style.contentScale * 100).roundToInt()))
+                            val contentScaleState = rememberSliderState(value = style.contentScale, trackRange = 0.6f..1.35f)
+                            contentScaleState.value = style.contentScale
                             Slider(
-                                value = style.contentScale,
+                                state = contentScaleState,
                                 onValueChange = { style = style.copy(contentScale = it) },
-                                valueRange = 0.6f..1.35f,
                                 enabled = !busy,
                             )
                             TextButton(enabled = !busy, onClick = { style = style.copy(textScale = 1f, contentScale = 1f) }) {

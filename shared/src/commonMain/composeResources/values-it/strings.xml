@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Home</string>
     <string name="offline_mode">Modalità offline</string>
     <string name="songs">Brani</string>
@@ -254,6 +254,7 @@
     <string name="credits_creator">Creatore di Metrolist</string>
     <string name="credits_android_developer">Sviluppatore Android</string>
     <string name="credits_desktop_developer">Sviluppatore Desktop</string>
+    <string name="credits_multiplatform_developer">Sviluppatore multipiattaforma</string>
     <string name="credits_macos_developer">sviluppatore macOS</string>
     <string name="credits_windows_developer">Sviluppatore Windows</string>
     <string name="credits_lyrics_ui_services">UI e funzionalità testi</string>
@@ -265,7 +266,6 @@
     <string name="credits_license_name">Licenza</string>
     <string name="credits_license_desc">Metrolist è concesso sotto licenza GPL-3.0</string>
     <string name="yeah">Oh sì!</string>
-    <string name="credits_collaborators_section">Team Eroi Metrolist</string>
     <string name="devmode_already_active" translatable="true">Modalità sviluppatore già attiva</string>
     <string name="discord_enable_rich_presence">Abilita Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Ascolta su Metrolist</string>
@@ -924,7 +924,6 @@
     <string name="see_all">Vedi tutto</string>
     <string name="select_all">Seleziona tutto</string>
     <string name="select">Seleziona</string>
-    <string name="unselect">Deseleziona</string>
     <string name="queue_selected">Selezionato</string>
     <string name="select_track_by_artist">Seleziona %1$s di %2$s</string>
     <string name="share_playlist">Condividi playlist</string>
@@ -1039,7 +1038,6 @@
     <string name="upload">Carica</string>
     <string name="repeat">Ripeti</string>
     <string name="account_logout_webview_failed">Disconnessione effettuata, ma non è stato possibile rimuovere il profilo di accesso di WebView.</string>
-    <string name="spotify_import_song_count_plural">%1$d brani</string>
     <string name="stop_downloading">Ferma il download</string>
     <string name="update_downloading_manager">Scaricando il gestore degli aggiornamenti</string>
     <string name="blocked_users">Utenti bloccati</string>
@@ -1047,7 +1045,6 @@
     <string name="token_login_sensitive_warning">Questo token permette di accedere al tuo account YouTube. Gli screenshot sono bloccati quando il token è visibile.</string>
     <string name="discord_account_section">Account</string>
     <string name="account_retry_cleanup">Riprova pulizia</string>
-    <string name="spotify_import_song_count">%1$d brano</string>
     <string name="create_backup_desc">Esporta tutte le impostazioni, account, credenziali e dati della libreria</string>
     <string name="downloading_count">Download in corso (%1$d)</string>
     <string name="account_downloading_update">Scaricando v%1$s</string>
@@ -1105,8 +1102,6 @@
     <string name="account_user_icon">Utente</string>
     <string name="account_webview_remove_failed">Impossibile rimuovere il profilo d\u0027accesso WebView.</string>
     <string name="account_login_with_token">Accedi con il token</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d brani</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlist / %2$d brani</string>
     <string name="playlist_reorder">Riordina</string>
     <string name="startup_error_title">Errore di avvio di Metrolist</string>
     <string name="lyrics_show_translations">Mostra traduzioni</string>
@@ -1411,10 +1406,8 @@
     <string name="spotify_import_picker_description">Scegli una playlist per aggiungerla ad una destinazione, oppure diverse per crearle separatamente.</string>
     <string name="spotify_import_playlist_label">Playlist Spotify</string>
     <string name="spotify_import_review">Controlla (%1$d)</string>
-    <string name="spotify_import_review_title">Controlla le playlist di Spotify</string>
     <string name="spotify_import_limit_warning">L\u0027importazione da Spotify è limitata ai primi 5.000 brani per ciascuna playlist.</string>
     <string name="spotify_import_choose_destination">Scegli destinazione</string>
-    <string name="spotify_import_import_playlists">Importa playlist</string>
     <string name="spotify_import_destination_description">Crea una playlist sincronizzata con YouTube Music o aggiungi questi brani ad una che puoi modificare.</string>
     <string name="spotify_import_create_new_playlist">Crea una nuova playlist YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlist esistenti</string>
@@ -1625,7 +1618,6 @@
     <string name="exit_fullscreen">Esci da schermo intero</string>
     <string name="fullscreen">Schermo intero</string>
     <string name="go_back">Vai indietro</string>
-    <string name="go_forward">Vai avanti</string>
     <string name="search_music">Cerca musica</string>
     <string name="queued">In coda</string>
     <string name="drag_to_reorder_x">Trascina per riordinare %1$s</string>
@@ -1922,7 +1914,6 @@
     <string name="import_duplicate_playlist_message">Una playlist nominata \"%1$s\" con %2$d brani esiste già. Importare comunque?</string>
     <string name="import_duplicate_playlist_import_anyway">Importa comunque</string>
     <string name="import_duplicate_playlist_skip">Salta</string>
-    <string name="import_large_playlist_notice">Rilevata playlist grande (%1$d brani). L\u0027importazione continuerà in maniera asincrona e ti notificheremo una volta finita.</string>
     <string name="import_action_start">Inizia Importazione</string>
     <string name="import_action_choose_file">Scegli file</string>
     <string name="import_cancel">Annulla importazione</string>
@@ -2165,17 +2156,22 @@
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Elaborate %1$d tracce su %2$d</string>
     <string name="playlist_add_stopped">%1$d tracce aggiunte o già presenti; %2$d in attesa di conferma. Le tracce aggiunte sono state mantenute.</string>
-    <string name="playlist_add_uncertain">L\'ultima richiesta potrebbe essere andata a buon fine. Controlla la playlist prima di riprovare.</string>
+    <string name="playlist_add_uncertain">L'ultima richiesta potrebbe essere andata a buon fine. Controlla la playlist prima di riprovare.</string>
     <string name="upload_sign_in_required">Accedi a YouTube Music prima di caricare brani.</string>
     <string name="upload_unsupported_type">Formato non supportato. Usa mp3, m4a, wma, flac o ogg.</string>
     <string name="upload_empty_file">Il file selezionato è vuoto o la sua dimensione non è disponibile.</string>
     <string name="upload_too_large">I file caricati su YouTube Music devono essere inferiori a 300 MB.</string>
     <string name="upload_http_error">Caricamento non riuscito (%1$d).</string>
+    <string name="like_all">Mi piace tutto</string>
+    <string name="dislike_all">Togli Mi piace a tutto</string>
+    <string name="credits_collaborators_section">Collaboratori</string>
+    <string name="credits_leads_section">Lead</string>
+    <string name="credits_creator_section">Creatore</string>
     <string name="downloads_empty">Nessun download in corso</string>
     <string name="downloads_empty_hint">I brani salvati per la riproduzione offline appariranno qui durante il download.</string>
     <string name="edit_playlist_cover">Modifica copertina playlist</string>
-    <string name="edit_playlist_cover_note">Il tuo account dev\'essere collegato ad un numero di telefono e verificato su YouTube Music per cambiare la cover della playlist</string>
-    <string name="edit_playlist_cover_note_wait">Dopo aver selezionato un\'immagine, attendi un momento per far mostrare la nuova copertina nella tua playlist</string>
+    <string name="edit_playlist_cover_note">Il tuo account dev\u0027essere collegato ad un numero di telefono e verificato su YouTube Music per cambiare la cover della playlist</string>
+    <string name="edit_playlist_cover_note_wait">Dopo aver selezionato un\u0027immagine, attendi un momento per far mostrare la nuova copertina nella tua playlist</string>
     <string name="choose_from_library">Scegli dalla libreria</string>
     <string name="remove_custom_image">Rimuovi immagine personalizzata</string>
     <string name="playlist_cover_updated">Copertina playlist caricata</string>
@@ -2183,8 +2179,8 @@
     <string name="playlist_cover_update_failed">Impossibile caricare la copertina per la playlist</string>
     <string name="bottom_sheet_pane_title">Riquadro inferiore</string>
     <string name="lyrics_provider_lrcred_description">Database di test con sincronizzazione per riga e per parola, con supporto a testi temporizzati e sincronizzati automaticamente.</string>
-    <string name="foreign_import_title">Importa da un\'altra app</string>
-    <string name="foreign_import_desc">Aggiungi Mi Piace, playlist e cronologia d\'ascolto da un backup di InnerTune, OuterTune, ViMusic, RiMusic, Kreate o SimpMusic. La libreria corrente viene mantenuta.</string>
+    <string name="foreign_import_title">Importa da un\u0027altra app</string>
+    <string name="foreign_import_desc">Aggiungi Mi Piace, playlist e cronologia d\u0027ascolto da un backup di InnerTune, OuterTune, ViMusic, RiMusic, Kreate o SimpMusic. La libreria corrente viene mantenuta.</string>
     <string name="foreign_import_success">Importati %1$d brani, %2$d Mi Piace, %3$d playlist e %4$d riproduzioni</string>
     <string name="foreign_import_unsupported">Il file non è un backup proveniente da un servizio musicale supportato</string>
     <string name="foreign_import_failed">Importazione non riuscita: %1$s</string>
@@ -2201,7 +2197,7 @@
     <string name="recognition_network_error">Impossibile collegarsi al servizio di riconoscimento. Controlla la tua connessione e riprova.</string>
     <string name="seek_seconds_addup">Avanzamento progressivo</string>
     <string name="seek_seconds_addup_desc">Incrementa il tempo di salto ad ogni tocco consecutivo</string>
-    <string name="pause_music_when_media_is_muted">Sospendi quando l\'audio è disattivato</string>
+    <string name="pause_music_when_media_is_muted">Sospendi quando l\u0027audio è disattivato</string>
     <string name="pause_music_when_media_is_muted_desc">Metti in pausa la riproduzione quando il volume è azzerato e riprendi quando è attivato</string>
     <string name="no_episode_description">Nessuna descrizione disponibile per questo episodio.</string>
     <plurals name="episode_duration_hours">
@@ -2214,11 +2210,11 @@
         <item quantity="many">%1$d min</item>
         <item quantity="other">%1$d min</item>
     </plurals>
-    <string name="database_newer_version">La tua libreria è stata creata da una nuova versione di Metrolist (database %1$d; quest\'app supporta %2$d). Installa la nuova app per accederci. La libreria non è stata modificata.</string>
+    <string name="database_newer_version">La tua libreria è stata creata da una nuova versione di Metrolist (database %1$d; quest\u0027app supporta %2$d). Installa la nuova app per accederci. La libreria non è stata modificata.</string>
     <string name="varispeed">Abilita varispeed</string>
     <string name="varispeed_description">Collega la tonalità alla velocità, con un effetto di accelerazione e rallentamento in stile nastro</string>
     <string name="audio_track_playback_params">Usa elaborazione audio hardware</string>
-    <string name="audio_track_playback_params_description">Usa l\'AudioTrack di Android per i cambiamenti in velocità/tonalità invece dell\'elaborazione software. Più affidabile per valori di tonalità estremi</string>
+    <string name="audio_track_playback_params_description">Usa l\u0027AudioTrack di Android per i cambiamenti in velocità/tonalità invece dell\u0027elaborazione software. Più affidabile per valori di tonalità estremi</string>
     <string name="no_other_devices_nearby">Nessun dispositivo nelle vicinanze</string>
     <string name="recognition_match_found">Corrispondenza trovata</string>
     <string name="recognition_listening_hint">Mantieni il telefono vicino alla musica</string>

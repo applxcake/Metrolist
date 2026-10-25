@@ -2,6 +2,7 @@ package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.shouldLoadPlaylistPage
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
@@ -19,6 +20,7 @@ import kotlinx.coroutines.withContext
 class AlbumViewModel(
     albumId: String? = null,
     private val scope: CoroutineScope,
+    private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
 ) {
     private val _selectedAlbumId = mutableStateOf(albumId)
     val selectedAlbumId: State<String?> = _selectedAlbumId
@@ -67,7 +69,7 @@ class AlbumViewModel(
                 try {
                     val albumPage =
                         withContext(Dispatchers.Default) {
-                            GlobalYouTubeRepository.instance.getAlbum(albumId, loadAllPages = false)
+                            repository.getAlbum(albumId, loadAllPages = false, applyContentFilters = false)
                         }
                     if (generation == loadGeneration) setAlbumPage(albumPage)
                 } catch (e: CancellationException) {
@@ -98,7 +100,7 @@ class AlbumViewModel(
                 try {
                     val next =
                         withContext(Dispatchers.Default) {
-                            GlobalYouTubeRepository.instance.continuePlaylistPage(cursor, applyContentFilters = false)
+                            repository.continuePlaylistPage(cursor, applyContentFilters = false)
                         }
                     if (generation == loadGeneration) setAlbumPage(initial.copy(songs = next.songs, playlistPage = next))
                 } catch (e: CancellationException) {
@@ -113,9 +115,9 @@ class AlbumViewModel(
 
     suspend fun allSongs(): List<SongItem> {
         val initial = unfilteredAlbumPage ?: return emptyList()
-        val cursor = initial.playlistPage ?: return initial.songs
+        val cursor = initial.playlistPage ?: return BlockedContent.filterSongs(initial.songs)
         return withContext(Dispatchers.Default) {
-            BlockedContent.filterSongs(GlobalYouTubeRepository.instance.completePlaylistPage(cursor, applyContentFilters = false).songs)
+            BlockedContent.filterSongs(repository.completePlaylistPage(cursor, applyContentFilters = false).songs)
         }
     }
 

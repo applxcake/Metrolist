@@ -190,7 +190,16 @@ fun AboutScreen(
             CollaboratorsList(
                 contributors = listOf(AboutContributors.lead),
                 text = text,
-                title = null,
+                title = text.creatorSection,
+                avatarSize = 64.dp,
+                colorScheme = colorScheme,
+                onContributorClick = { selectedContributor = it },
+            )
+
+            CollaboratorsList(
+                contributors = AboutContributors.leads,
+                text = text,
+                title = text.leadsSection,
                 avatarSize = 64.dp,
                 colorScheme = colorScheme,
                 onContributorClick = { selectedContributor = it },
@@ -354,7 +363,7 @@ private fun CollaboratorsList(
     text: AboutScreenText,
     colorScheme: ColorScheme,
     onContributorClick: (AboutContributor) -> Unit,
-    title: String? = text.contributors,
+    title: String? = text.collaborators,
     avatarSize: Dp = 48.dp,
 ) {
     Column(Modifier.fillMaxWidth()) {

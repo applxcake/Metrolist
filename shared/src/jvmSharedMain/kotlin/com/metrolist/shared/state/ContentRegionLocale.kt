@@ -3,6 +3,8 @@ package com.metrolist.shared.state
 import com.metrolist.shared.settings.Settings
 import java.util.Locale
 
+actual val contentCountryCodes: Set<String> by lazy { Locale.getISOCountries().toSet() }
+
 fun GlobalYouTube.applyContentRegion(
     contentCountry: String,
     contentLanguage: String,
@@ -12,11 +14,19 @@ fun GlobalYouTube.applyContentRegion(
     applyContentRegion(
         contentCountry = contentCountry,
         contentLanguage = contentLanguage,
-        systemCountry = systemLocale.country.ifBlank { likelyContentCountry(systemLocale) },
+        systemCountry =
+            systemLocale.country.takeIf { it in contentCountryCodes }
+                ?: likelyContentCountry(
+                    Locale
+                        .Builder()
+                        .setLocale(systemLocale)
+                        .setRegion("")
+                        .build(),
+                ),
         systemLanguage = systemLocale.language,
         settings = settings,
     )
 }
 
-// YouTube rejects an empty gl; use CLDR data for system locales without a region.
+// YouTube requires a country in gl; infer it from CLDR when the system region is missing or a macroregion.
 internal expect fun likelyContentCountry(locale: Locale): String

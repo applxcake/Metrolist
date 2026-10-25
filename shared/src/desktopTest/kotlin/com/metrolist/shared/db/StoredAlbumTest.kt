@@ -25,6 +25,26 @@ import kotlin.test.assertNull
 
 class StoredAlbumTest {
     @Test
+    fun unlinkedAlbumArtistsSurviveSparseCompleteRefreshAndDatabaseReopen() =
+        runBlocking {
+            val path = Files.createTempDirectory("album-artists").resolve("music.db")
+            var database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val album =
+                    AlbumItem("album", "Album", null, listOf(ArtistTiny(null, "Unlinked artist"), ArtistTiny("linked", "Linked artist")))
+                val songs = listOf(SongItem("song", "Song", null, emptyList(), AlbumTiny("album", "Album")))
+                database.storeAlbumPage(AlbumPage(album, songs))
+                database.storeAlbumPage(AlbumPage(album.copy(artists = emptyList()), songs))
+                database.close()
+                database = getDesktopDatabaseBuilder(path.toFile()).build()
+                assertEquals(album.artists, assertNotNull(database.loadStoredAlbum("album")).album.artists)
+            } finally {
+                database.close()
+                path.parent.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
     fun offlineRepositoryReturnsOrderedAlbumWithoutChangingMembershipOrEditIds() =
         runBlocking {
             val path = Files.createTempDirectory("offline-album").resolve("music.db")

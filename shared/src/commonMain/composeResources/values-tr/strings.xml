@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources>
     <string name="home">Ana Sayfa</string>
     <string name="offline_mode">Çevrimdışı mod</string>
     <string name="songs">Şarkılar</string>
@@ -262,7 +262,6 @@
     <string name="credits_license_name">Lisans</string>
     <string name="credits_license_desc">Metrolist, GPL-3.0 lisansı altında lisanslanmıştır.</string>
     <string name="yeah">Evet!</string>
-    <string name="credits_collaborators_section">Katkıda Bulunanlar</string>
     <string name="devmode_already_active">Geliştirici modu zaten etkin</string>
     <string name="discord_enable_rich_presence">Discord Zengin Durumunu Etkinleştir</string>
     <string name="discord_listen_to_metrolist">Metrolist Dinliyor</string>
@@ -901,7 +900,6 @@
     <string name="see_all">Tümünü gör</string>
     <string name="select_all">Tümünü seç</string>
     <string name="select">Seç</string>
-    <string name="unselect">Seçimi kaldır</string>
     <string name="queue_selected">Seçildi</string>
     <string name="select_track_by_artist">%2$s sanatçısından %1$s parçasını seç</string>
     <string name="settings_storage_used">%1$s kullanıldı</string>
@@ -1322,15 +1320,9 @@
     <string name="spotify_import_picker_description">Mevcut bir hedefe eklemek için bir çalma listesi seçin veya ayrı ayrı oluşturmak için birkaç tane seçin.</string>
     <string name="spotify_import_selected_count">%1$d seçildi</string>
     <string name="spotify_import_playlist_label">Spotify çalma listesi</string>
-    <string name="spotify_import_song_count">%1$d şarkı</string>
-    <string name="spotify_import_song_count_plural">%1$d şarkı</string>
     <string name="spotify_import_review">İncele (%1$d)</string>
-    <string name="spotify_import_review_title">Spotify çalma listelerini inceleyin</string>
-    <string name="spotify_import_playlist_count">%1$d çalma listesi / %2$d şarkı</string>
-    <string name="spotify_import_playlist_count_plural">%1$d çalma listesi / %2$d şarkı</string>
     <string name="spotify_import_limit_warning">Spotify içe aktarmaları her çalma listesindeki ilk 5.000 ögeyle sınırlıdır.</string>
     <string name="spotify_import_choose_destination">Hedef seçin</string>
-    <string name="spotify_import_import_playlists">Çalma listelerini içe aktar</string>
     <string name="spotify_import_destination_description">Eşitlenen bir YouTube Music çalma listesi oluşturun veya bu şarkıları düzenleyebileceğiniz bir listeye ekleyin.</string>
     <string name="spotify_import_create_new_playlist">Yeni bir YouTube Music çalma listesi oluştur</string>
     <string name="spotify_import_existing_playlists">Mevcut çalma listeleri</string>
@@ -1539,7 +1531,6 @@
     <string name="exit_fullscreen">Tam ekrandan çık</string>
     <string name="fullscreen">Tam ekran</string>
     <string name="go_back">Geri git</string>
-    <string name="go_forward">İleri git</string>
     <string name="search_music">Müzik ara</string>
     <string name="clear_search">Aramayı temizle</string>
     <string name="remove_from_search_history">%1$s arama geçmişinden kaldırılsın</string>
@@ -1872,7 +1863,6 @@
     <string name="import_duplicate_playlist_message">“%1$s” adlı bir çalma listesi zaten mevcut ve içinde %2$d şarkı bulunuyor. Yine de içe aktarmak istiyor musunuz?</string>
     <string name="import_duplicate_playlist_import_anyway">Yine de içe aktar</string>
     <string name="import_duplicate_playlist_skip">Geç</string>
-    <string name="import_large_playlist_notice">Büyük bir çalma listesi tespit edildi (%1$d şarkı). Aktarım eşzamansız olarak yürütülüyor ve tamamlandığında size bildirim gönderilecektir.</string>
     <string name="import_action_start">İçe Aktarmayı Başlat</string>
     <string name="import_action_choose_file">Dosya seçin</string>
     <string name="import_cancel">İçe aktarmayı iptal et</string>
@@ -1999,4 +1989,6 @@
     <string name="upload_empty_file">Seçilen dosya boş veya boyutu alınamıyor.</string>
     <string name="upload_too_large">YouTube Music'e yüklenen dosyalar 300 MB'tan küçük olmalıdır.</string>
     <string name="upload_http_error">Yükleme başarısız oldu (%1$d).</string>
+    <string name="like_all">Tümünü beğen</string>
+    <string name="dislike_all">Tümünü beğenme</string>
 </resources>

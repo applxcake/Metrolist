@@ -7,6 +7,8 @@ import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,6 +24,9 @@ internal class AndroidListeningHistory(
     private var listeningAccumulatedMs: Long = 0L
     private var listeningIsPlaying: Boolean = false
 
+    private val reportingEnabledState = MutableStateFlow(true)
+    val reportingEnabled = reportingEnabledState.asStateFlow()
+
     @Volatile
     var enabled = true
         private set
@@ -29,6 +34,7 @@ internal class AndroidListeningHistory(
     fun setEnabled(value: Boolean) {
         if (enabled == value) return
         enabled = value
+        reportingEnabledState.value = value
         if (!value) {
             listeningSongId = null
             lastListeningSong = null

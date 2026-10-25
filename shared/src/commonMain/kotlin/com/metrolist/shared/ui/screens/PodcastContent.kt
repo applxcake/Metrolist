@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +87,7 @@ import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ModalBottomSheet
@@ -123,6 +124,7 @@ fun PodcastContent(
     onChannelClick: ((String) -> Unit)? = null,
     /** Tapping an episode title opens its details: a dialog when true (desktop), a bottom sheet otherwise. */
     detailsInDialog: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
 ) {
     var detailsEpisode by remember { mutableStateOf<EpisodeItem?>(null) }
     detailsEpisode?.let { episode ->
@@ -217,6 +219,16 @@ fun PodcastContent(
                             onShare = { onShare(episode) },
                             onShowDetails = { detailsEpisode = episode },
                         )
+                    }
+                    if (page.continuation != null && onLoadMore != null) {
+                        item(key = "podcast_load_more") {
+                            LaunchedEffect(page.episodes.size, page.continuation) { onLoadMore() }
+                            if (error != null) {
+                                Button(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+                            } else {
+                                ContainedLoadingIndicator()
+                            }
+                        }
                     }
                 }
             }

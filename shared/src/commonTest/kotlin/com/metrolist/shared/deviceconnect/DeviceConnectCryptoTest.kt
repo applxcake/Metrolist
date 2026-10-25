@@ -505,6 +505,13 @@ class DeviceConnectCryptoTest {
             Settings.shared.innerTubeCookie = "SAPISID=test"
             Settings.shared.dataSyncId = "test-sync"
             val signedIn = AccountIdentity.snapshot()
+            assertTrue(signedIn === AccountIdentity.snapshot())
+            Settings.shared.innerTubeCookie = "SAPISID=rotated"
+            val rotated = AccountIdentity.snapshot()
+            assertNotEquals(signedIn.secret, rotated.secret)
+            assertEquals(signedIn.fingerprint, rotated.fingerprint)
+            Settings.shared.dataSyncId = "different-sync"
+            assertNotEquals(rotated.fingerprint, AccountIdentity.snapshot().fingerprint)
 
             assertTrue(anonymous.anonymous)
             assertFalse(signedIn.anonymous)
@@ -551,6 +558,40 @@ class DeviceConnectCryptoTest {
             Settings.shared.dataSyncId = oldDataSyncId
             Settings.shared.accountEmail = oldEmail
             Settings.shared.accountChannelHandle = oldChannelHandle
+        }
+    }
+
+    @Test
+    fun accountScopeMatchesFullAndNormalizedDataSyncIdsAcrossDevices() {
+        val oldCookie = Settings.shared.innerTubeCookie
+        val oldDataSyncId = Settings.shared.dataSyncId
+        try {
+            Settings.shared.innerTubeCookie = "SAPISID=device-a"
+            Settings.shared.dataSyncId = " channel-a||account-id "
+            val full = AccountIdentity.snapshot()
+
+            Settings.shared.dataSyncId = "channel-a"
+            assertEquals(full, AccountIdentity.snapshot())
+
+            Settings.shared.innerTubeCookie = "SAPISID=device-b"
+            val otherDevice = AccountIdentity.snapshot()
+            assertEquals(full.fingerprint, otherDevice.fingerprint)
+            assertNotEquals(full.secret, otherDevice.secret)
+
+            Settings.shared.dataSyncId = "channel-b||account-id"
+            assertNotEquals(full.fingerprint, AccountIdentity.snapshot().fingerprint)
+
+            Settings.shared.dataSyncId = "||account-id"
+            val personalAccount = AccountIdentity.snapshot()
+            Settings.shared.dataSyncId = "account-id"
+            assertEquals(personalAccount, AccountIdentity.snapshot())
+            assertNotEquals(full.fingerprint, personalAccount.fingerprint)
+
+            Settings.shared.dataSyncId = " || "
+            assertFalse(AccountIdentity.snapshot().resolved)
+        } finally {
+            Settings.shared.innerTubeCookie = oldCookie
+            Settings.shared.dataSyncId = oldDataSyncId
         }
     }
 

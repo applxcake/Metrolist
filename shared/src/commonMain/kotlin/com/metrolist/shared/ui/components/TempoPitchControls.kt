@@ -12,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,23 +61,23 @@ fun TempoPitchControls(
     Column {
         Text(speedLabel)
         Text(stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(speed)))
+        val speedState = rememberSliderState(value = speed.coerceIn(0.5f, 2f), trackRange = 0.5f..2f, steps = 29)
+        speedState.value = speed.coerceIn(0.5f, 2f)
         Slider(
-            value = speed.coerceIn(0.5f, 2f),
+            state = speedState,
             onValueChange = applySpeed,
             enabled = speedEnabled,
-            valueRange = 0.5f..2f,
-            steps = 29,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = speedLabel },
         )
         if (!varispeed) {
             Spacer(Modifier.height(16.dp))
             Text(pitchLabel)
             Text(formatPlaybackPitch(semitones))
+            val pitchState = rememberSliderState(value = semitones.toFloat(), trackRange = -12f..12f, steps = 23)
+            pitchState.value = semitones.toFloat()
             Slider(
-                value = semitones.toFloat(),
+                state = pitchState,
                 onValueChange = { onPitchChange(semitonesToPlaybackPitch(it.roundToInt())) },
-                valueRange = -12f..12f,
-                steps = 23,
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = pitchLabel },
             )
         }

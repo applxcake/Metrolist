@@ -67,6 +67,78 @@ class BrowsePageSectionsTest {
         }
 
     @Test
+    fun initialBrowseKeepsEmptyShelfCursorWithoutDrainingIt() =
+        runBlocking {
+            val responses = ArrayDeque(listOf(EMPTY_FIRST_PAGE_PLAYLIST_BROWSE, PLAYLIST_SHELF_CONTINUATION))
+            val engine = responseEngine(responses)
+            val client = client(engine)
+            try {
+                val repository = YouTubeRepository(InnerTube(client))
+                val initial = repository.getBrowsePageData("RDAMPLmoodmix", loadAllPages = false)
+                assertEquals(1, engine.requestHistory.size)
+                val shelf = initial.sections.single()
+                assertTrue(shelf.items.isEmpty())
+                val next = repository.getBrowseShelfContinuation(requireNotNull(shelf.continuation), setLogin = false)
+                assertEquals(listOf("track"), next.items.map { it.id })
+                assertEquals(2, engine.requestHistory.size)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun homeContinuationPreservesHeaderAndContinuationItemCursor() =
+        runBlocking {
+            val response = """{"continuationContents":{"sectionListContinuation":{"contents":[{
+          "musicShelfRenderer":{
+            "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Shelf title"}]}}},
+            "contents":[{"musicResponsiveListItemRenderer":{
+              "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Track"}]}}}],
+              "playlistItemData":{"videoId":"track"}
+            }},{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"next"}}}}]
+          }
+        }]}}}"""
+            val client = client(responseEngine(ArrayDeque(listOf(response))))
+            try {
+                val (sections, _) = YouTubeRepository(InnerTube(client)).getHomeSectionsContinuation("home", loadAllPages = false)
+                assertEquals("Shelf title", sections.single().title)
+                assertEquals("next", sections.single().continuation)
+                assertEquals(listOf("track"), sections.single().items.map { it.id })
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun homeContinuationKeepsShelfCursorAfterFourPages() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        val response =
+                            if (requests++ == 0) {
+                                """{"continuationContents":{"sectionListContinuation":{"contents":[{
+                    "musicShelfRenderer":{"title":{"runs":[{"text":"Tracks"}]},"contents":[],
+                    "continuations":[{"nextContinuationData":{"continuation":"shelf-1"}}]}
+                }]}}}"""
+                            } else {
+                                """{"continuationContents":{"musicShelfContinuation":{"contents":[],
+                    "continuations":[{"nextContinuationData":{"continuation":"shelf-$requests"}}]}}}"""
+                            }
+                        respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                val (sections, _) = YouTubeRepository(InnerTube(client)).getHomeSectionsContinuation("home-next")
+                assertEquals(5, requests)
+                assertEquals("shelf-5", sections.single().continuation)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun browsePagePropagatesRequestFailure() =
         runBlocking {
             val client =
@@ -197,7 +269,7 @@ class BrowsePageSectionsTest {
         }
 
     @Test
-    fun browsePageWithoutShelfContinuationStaysSinglePage() =
+    fun browsePageKeepsCursorWhenShelfContinuationFails() =
         runBlocking {
             val responses =
                 ArrayDeque(
@@ -222,7 +294,13 @@ class BrowsePageSectionsTest {
 
             val pageData = YouTubeRepository(InnerTube(client)).getBrowsePageData("RDAMPLmoodmix")
 
-            assertTrue(pageData.sections.isEmpty())
+            assertTrue(
+                pageData.sections
+                    .single()
+                    .items
+                    .isEmpty(),
+            )
+            assertTrue(pageData.sections.single().continuation != null)
             client.close()
         }
 

@@ -1,7 +1,6 @@
 package com.metrolist.android.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -35,21 +34,27 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
+import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.recognize_nearby_music
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
+import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
+import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.navigation.NavigationState
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.isNavigationBar
+import com.metrolist.shared.ui.navigation.visibleSidebarScreens
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -65,6 +70,9 @@ val Screen.labelRes: StringResource?
             Screen.Search -> Res.string.search
             Screen.EasterEgg -> Res.string.mysterious_fourth_tab
             Screen.Settings -> Res.string.settings
+            Screen.History -> Res.string.menu_history
+            Screen.Statistics -> Res.string.statistics
+            Screen.ListenTogether -> Res.string.listen_together
             else -> null
         }
 
@@ -75,6 +83,9 @@ val Screen.icon: ImageVector?
             Screen.Library -> MetrolistIcons.Outlined.LibraryMusic
             Screen.Search -> MetrolistIcons.Outlined.Search
             Screen.Settings -> MetrolistIcons.Outlined.Settings
+            Screen.History -> MetrolistIcons.Outlined.History
+            Screen.Statistics -> MetrolistIcons.Outlined.SsidChart
+            Screen.ListenTogether -> MetrolistIcons.Outlined.Group
             else -> null
         }
 
@@ -86,6 +97,9 @@ val Screen.iconFilled: ImageVector?
             Screen.Search -> MetrolistIcons.Filled.Search
             Screen.EasterEgg -> MetrolistIcons.Filled.QuestionMark
             Screen.Settings -> MetrolistIcons.Filled.Settings
+            Screen.History -> MetrolistIcons.Filled.History
+            Screen.Statistics -> MetrolistIcons.Filled.SsidChart
+            Screen.ListenTogether -> MetrolistIcons.Outlined.Group
             else -> null
         }
 
@@ -101,10 +115,17 @@ fun MetrolistNavigationScaffold(
     modifier: Modifier = Modifier,
     selectedItemFocusRequester: FocusRequester = FocusRequester.Default,
     bottomExitFocusRequester: FocusRequester = FocusRequester.Default,
+    contentFocusRequester: FocusRequester = FocusRequester.Default,
     onScrollToTop: (Screen) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    val screens = visibleNavigationItems()
+    val useDesktopUi = LocalUseDesktopUi.current
+    val screens =
+        if (useDesktopUi) {
+            (visibleSidebarScreens(Settings.shared.sidebarNavItems) + Screen.Search + Screen.Settings).distinct()
+        } else {
+            visibleNavigationItems()
+        }
     val items =
         screens.mapNotNull { screen ->
             val label = screen.labelRes?.let { stringResource(it) } ?: return@mapNotNull null
@@ -121,6 +142,8 @@ fun MetrolistNavigationScaffold(
     var suppressSearchClick by remember { mutableStateOf(false) }
     val recognizeNearbyMusic = stringResource(Res.string.recognize_nearby_music)
     val usesNavigationRail = !navigationSuiteType.isNavigationBar
+    val isTv = LocalIsTv.current
+    val itemFocusRequesters = remember(screens) { screens.map { FocusRequester() } }
 
     fun searchLongPressModifier(screen: Screen): Modifier =
         if (screen == Screen.Search && Settings.shared.voiceSearchEnabled) {
@@ -154,7 +177,7 @@ fun MetrolistNavigationScaffold(
     AdaptiveNavigationScaffold(
         layout = adaptiveLayout,
         items = items,
-        selectedKey = navigationState.topLevelRoute,
+        selectedKey = navigationState.currentRoute.takeIf { it in screens } ?: navigationState.topLevelRoute,
         onSelect = { screen ->
             if (screen == Screen.Search && suppressSearchClick) {
                 suppressSearchClick = false
@@ -176,16 +199,26 @@ fun MetrolistNavigationScaffold(
                 navigationRailContainerColor = Color.Transparent,
             ),
         containerColor = Color.Transparent,
+        isSidebarExpanded = false,
+        isSidebarExpandable = false,
         navigationItemVerticalArrangement = Arrangement.Center,
         itemModifier = { screen ->
             val index = screens.indexOf(screen)
             searchLongPressModifier(screen)
+                .focusProperties { canFocus = navigationVisible }
                 .tvFocusHighlight(
                     shape = RoundedCornerShape(16.dp),
                     scale = 1.04f,
                     bringIntoView = false,
                 ).then(
-                    if (usesNavigationRail && index == screens.lastIndex) {
+                    if (usesNavigationRail && isTv) {
+                        Modifier.focusRequester(itemFocusRequesters[index]).focusProperties {
+                            up = itemFocusRequesters.getOrNull(index - 1) ?: FocusRequester.Cancel
+                            down = itemFocusRequesters.getOrNull(index + 1) ?: FocusRequester.Cancel
+                            left = FocusRequester.Cancel
+                            right = contentFocusRequester
+                        }
+                    } else if (usesNavigationRail && index == screens.lastIndex) {
                         Modifier.focusProperties { down = bottomExitFocusRequester }
                     } else {
                         Modifier

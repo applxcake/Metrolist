@@ -27,6 +27,65 @@ class ContentRegionLocaleTest {
     private fun freshSettings(): Settings = Settings(MapSettings())
 
     @Test
+    fun invalidSavedCountriesReturnToSystemAndInvalidateStaleRegionData() {
+        for (country in listOf("150", "EU", "001")) {
+            val settings =
+                freshSettings().apply {
+                    contentCountry = country
+                    lastResolvedContentCountry = country
+                    visitorData = "stale-visitor"
+                    lastHomePageJson = "stale-home"
+                }
+            GlobalYouTube.innerTube.visitorData = "stale-visitor"
+
+            GlobalYouTube.applyContentRegion(
+                contentCountry = settings.contentCountry,
+                contentLanguage = "nl",
+                systemCountry = "NL",
+                systemLanguage = "pl",
+                settings = settings,
+            )
+
+            assertEquals(GlobalYouTube.SYSTEM, settings.contentCountry, country)
+            assertEquals("NL", GlobalYouTube.innerTube.locale.gl, country)
+            assertEquals("nl", GlobalYouTube.innerTube.locale.hl, country)
+            assertEquals("NL", settings.lastResolvedContentCountry, country)
+            assertEquals("", settings.visitorData, country)
+            assertNull(GlobalYouTube.innerTube.visitorData, country)
+            assertEquals("", settings.lastHomePageJson, country)
+
+            settings.visitorData = "fresh-visitor"
+            settings.lastHomePageJson = "fresh-home"
+            GlobalYouTube.applyContentRegion(
+                contentCountry = settings.contentCountry,
+                contentLanguage = "nl",
+                systemCountry = "NL",
+                systemLanguage = "pl",
+                settings = settings,
+            )
+            assertEquals("fresh-visitor", settings.visitorData, country)
+            assertEquals("fresh-home", settings.lastHomePageJson, country)
+        }
+    }
+
+    @Test
+    fun validSavedCountryRemainsIndependentOfSystemRegion() {
+        val settings = freshSettings().apply { contentCountry = "NL" }
+
+        GlobalYouTube.applyContentRegion(
+            contentCountry = settings.contentCountry,
+            contentLanguage = GlobalYouTube.SYSTEM,
+            systemCountry = "PL",
+            systemLanguage = "pl",
+            settings = settings,
+        )
+
+        assertEquals("NL", settings.contentCountry)
+        assertEquals("NL", GlobalYouTube.innerTube.locale.gl)
+        assertEquals("pl", GlobalYouTube.innerTube.locale.hl)
+    }
+
+    @Test
     fun systemLanguageAndCountryResolvesToSystemLocale() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(

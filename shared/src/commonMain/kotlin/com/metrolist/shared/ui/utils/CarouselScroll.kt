@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
@@ -27,8 +28,16 @@ fun Modifier.carouselScroll(
     flingBehavior: FlingBehavior? = null,
 ): Modifier {
     val layoutDirection = LocalLayoutDirection.current
+    val wheelScope = rememberCoroutineScope()
 
-    return pointerInput(state, layoutDirection, flingBehavior) {
+    return mouseWheelScroll(horizontal = true) { delta ->
+        if ((delta > 0f && state.canScrollForward) || (delta < 0f && state.canScrollBackward)) {
+            wheelScope.launch { state.scroll(MutatePriority.UserInput) { scrollBy(delta) } }
+            delta
+        } else {
+            0f
+        }
+    }.pointerInput(state, layoutDirection, flingBehavior) {
         coroutineScope {
             val pointerScope: CoroutineScope = this
             awaitEachGesture {

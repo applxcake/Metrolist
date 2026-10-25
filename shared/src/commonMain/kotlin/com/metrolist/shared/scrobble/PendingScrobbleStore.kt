@@ -1,6 +1,9 @@
 package com.metrolist.shared.scrobble
 
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -28,6 +31,8 @@ data class PendingScrobble(
 
 object PendingScrobbleStore {
     private val json = Json { ignoreUnknownKeys = true }
+    private val revision = MutableStateFlow(0L)
+    internal val changes = revision.asStateFlow()
     private val mutex = Mutex()
 
     suspend fun all(): List<PendingScrobble> = mutex.withLock { read() }
@@ -73,6 +78,7 @@ object PendingScrobbleStore {
 
     private fun write(entries: List<PendingScrobble>) {
         Settings.shared.pendingScrobblesJson = json.encodeToString(entries)
+        revision.update { it + 1L }
     }
 
     private const val MAX_PENDING = 200

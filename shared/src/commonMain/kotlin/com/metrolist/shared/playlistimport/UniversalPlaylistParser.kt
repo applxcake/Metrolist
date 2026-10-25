@@ -17,8 +17,10 @@ object UniversalPlaylistParser {
     private val bareYoutubeIdRegex = Regex("[A-Za-z0-9_-]{11}")
     private val youtubeHosts = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
 
-    fun parseImportable(text: String): List<PlaylistImportManager.CsvTrack> =
-        parse(text).also { tracks ->
+    fun parseImportable(text: String): List<PlaylistImportManager.CsvTrack> = importableTracks(parse(text))
+
+    internal fun importableTracks(tracks: List<PlaylistImportManager.CsvTrack>): List<PlaylistImportManager.CsvTrack> =
+        tracks.also {
             if (
                 tracks.any { track ->
                     val reference = track.directReference

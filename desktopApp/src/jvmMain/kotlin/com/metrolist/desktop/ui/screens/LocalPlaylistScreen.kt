@@ -72,6 +72,7 @@ import com.metrolist.shared.generated.resources.uploaded_songs_title
 import com.metrolist.shared.generated.resources.uploading_action
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
+import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HiddenLibraryItem
@@ -90,6 +91,7 @@ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -326,7 +328,11 @@ private fun LocalPlaylistLayout(
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
 ) {
     val database = remember { GlobalContext.get().get<MusicDatabase>() }
-    val playCounts by remember(database) { database.collectionPlayCounts() }.collectAsState(emptyMap())
+    var countSort by remember(type) { mutableStateOf(false) }
+    val countIds = remember(collectionMetadata, countSort) { if (countSort) collectionMetadata?.keys?.toList().orEmpty() else emptyList() }
+    val playCounts by remember(database, countIds) {
+        if (countIds.isEmpty()) flowOf(emptyMap()) else database.collectionPlayCounts(countIds)
+    }.collectAsState(emptyMap())
 
     val navigator = LocalNavigator.current
     val collectionMenu = rememberCursorContextMenuState()
@@ -350,7 +356,6 @@ private fun LocalPlaylistLayout(
             songs = songs,
             emptyContent = { EmptyState(icon, emptyMessage, emptyHint) },
             listState = HomeState.rememberListState("local_$type"),
-            onBackClick = navigator::goBack,
             onCollectionMenu = {
                 collectionMenu.open()
             },
@@ -374,6 +379,7 @@ private fun LocalPlaylistLayout(
                 },
             collectionMetadata = collectionMetadata,
             playCounts = playCounts,
+            onCollectionSortChange = { countSort = it == CollectionSort.MOST_PLAYED },
             onRemoveSongs = onRemoveSongs,
             onClearCollection = onClearCollection,
             onReorderSongs = onReorderSongs,

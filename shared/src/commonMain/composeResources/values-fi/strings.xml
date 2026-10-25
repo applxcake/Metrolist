@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Koti</string>
     <string name="offline_mode">Offline-tila</string>
     <string name="songs">Kappaleet</string>
@@ -258,7 +258,6 @@
     <string name="credits_license_name">Lisenssi</string>
     <string name="credits_license_desc">Metrolist on GPL-3.0-lisenssin alainen.</string>
     <string name="yeah">Toki!</string>
-    <string name="credits_collaborators_section">Kehittäjät</string>
     <string name="devmode_already_active" translatable="true">Devmode already active (Kehittäjätila)</string>
     <string name="discord_enable_rich_presence">Ota Discord Rich Presence käyttöön</string>
     <string name="discord_listen_to_metrolist">Kuuntele Metrolistillä</string>
@@ -890,7 +889,6 @@
     <string name="see_all">Näytä kaikki</string>
     <string name="select_all">Valitse kaikki</string>
     <string name="select">Valitse</string>
-    <string name="unselect">Poista valinta</string>
     <string name="queue_selected">Valittu</string>
     <string name="select_track_by_artist">Valitse %1$s ● %2$s</string>
     <string name="settings_storage_used">%1$s käytetty</string>
@@ -1153,10 +1151,8 @@
     <string name="device_connect_summary">Yhdistä samassa verkossa olevat samalle tilille kirjautuneet laitteesi. Yhteys on salattu.</string>
     <string name="simple_style">Yksinkertainen</string>
     <string name="downloaded_episodes">Ladatut jaksot</string>
-    <string name="spotify_import_song_count">%1$d kappale</string>
     <string name="no_downloaded_episodes">Ei ladattuja jaksoja</string>
     <string name="account_login_with_token_hint">Napauta nähdäksesi tai muokataksesi tokeniasi</string>
-    <string name="spotify_import_song_count_plural">%1$d kappaletta</string>
     <string name="invalid_room_code">Tällä koodilla ei löydy huonetta</string>
     <string name="discord_activity_type">Toiminnan tyyppi</string>
     <string name="listen_together_connected">Yhdistetty</string>
@@ -1332,11 +1328,7 @@
     <string name="spotify_import_loading_playlists">Ladataan Spotify-soittolistoja</string>
     <string name="spotify_import_picker_description">Valitse yksi soittolista lisätäksesi sen nykyiseen sijaintiin tai valitse useampi tuodaksesi ne erillisinä.</string>
     <string name="spotify_import_playlist_label">Spotify-soittolista</string>
-    <string name="spotify_import_review_title">Tarkista Spotify-soittolistat</string>
-    <string name="spotify_import_playlist_count">%1$d soittolista / %2$d kappaletta</string>
-    <string name="spotify_import_playlist_count_plural">%1$d soittolistaa / %2$d kappaletta</string>
     <string name="spotify_import_choose_destination">Valitse kohde</string>
-    <string name="spotify_import_import_playlists">Tuo soittolistat</string>
     <string name="spotify_import_create_new_playlist">Luo uusi Youtube Music-soittolista</string>
     <string name="spotify_import_existing_playlists">Nykyiset soittolistat</string>
     <string name="spotify_import_loading_library">Ladataan Spotify-kirjastoasi</string>
@@ -1589,7 +1581,6 @@
     <string name="exit_fullscreen">Poistu koko näytöstä</string>
     <string name="fullscreen">Koko näyttö</string>
     <string name="go_back">Takaisin</string>
-    <string name="go_forward">Eteenpäin</string>
     <string name="search_music">Hae musiikkia</string>
     <string name="clear_search">Tyhjennä haku</string>
     <string name="remove_from_search_history">Poista %1$s hakuhistoriastasi</string>
@@ -1898,7 +1889,6 @@
     <string name="import_duplicate_playlist_message">Soittolista nimeltä \"%1$s\" on jo olemassa. Siinä on %2$d kappaletta. Haluatko silti jatkaa tuontia?</string>
     <string name="import_duplicate_playlist_import_anyway">Tuo silti</string>
     <string name="import_duplicate_playlist_skip">Ohita</string>
-    <string name="import_large_playlist_notice">Suuri soittolista havaittu (%1$d kappaletta). Tuonti on toimii asynkronisesti ja sinulle ilmoitetaan, kun se valmistuu.</string>
     <string name="import_action_start">Aloita tuonti</string>
     <string name="import_action_choose_file">Valitse tiedosto</string>
     <string name="import_cancel">Peru tuonti</string>

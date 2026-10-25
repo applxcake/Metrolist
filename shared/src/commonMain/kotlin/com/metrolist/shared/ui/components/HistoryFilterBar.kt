@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,12 +20,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,11 +58,6 @@ data class HistoryFilterBarText(
     val searchLabel: String,
     val sortLabels: Map<HistorySortMode, String>,
     val sortOptions: String,
-    val select: String,
-    val unselect: String,
-    val selectAll: String,
-    val deselectAll: String,
-    val delete: (Int) -> String,
 )
 
 @Composable
@@ -73,19 +69,14 @@ fun HistoryFilterBar(
     onSortChange: (HistorySortMode) -> Unit,
     sortDirection: SortDirection,
     onSortDirectionChange: (SortDirection) -> Unit,
-    isSelectMode: Boolean,
-    onSelectModeChange: (Boolean) -> Unit,
-    selectedCount: Int,
-    selectAllEnabled: Boolean,
-    allDisplayedSelected: Boolean,
-    onSelectAll: () -> Unit,
-    onDeleteSelected: () -> Unit,
+    selectionActions: (@Composable () -> Unit)? = null,
     showSearch: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var sortExpanded by remember { mutableStateOf(false) }
     var sortMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
     val textFieldState = rememberTextFieldState(initialText = query)
+    val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val latestQuery by rememberUpdatedState(query)
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
 
@@ -114,13 +105,14 @@ fun HistoryFilterBar(
         verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
     ) {
         if (showSearch) {
-            SearchBar(
-                inputField = {
+            // Keep inline search editable; the collapsed SearchBar disables the keyboard.
+            Surface(
+                shape = SearchBarDefaults.inputFieldShape,
+                content = {
                     SearchBarDefaults.InputField(
-                        state = textFieldState,
+                        textFieldState = textFieldState,
+                        searchBarState = searchBarState,
                         onSearch = {},
-                        expanded = true,
-                        onExpandedChange = {},
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text(text.searchLabel) },
                         leadingIcon = {
@@ -142,14 +134,10 @@ fun HistoryFilterBar(
                         colors = searchBarColors.inputFieldColors,
                     )
                 },
-                expanded = false,
-                onExpandedChange = {},
                 modifier = Modifier.fillMaxWidth(),
-                colors = searchBarColors,
+                color = searchBarColors.containerColor,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
-                windowInsets = WindowInsets(0),
-                content = {},
             )
         }
         FlowRow(
@@ -158,102 +146,86 @@ fun HistoryFilterBar(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
-                SplitButtonLayout(
-                    leadingButton = {
-                        SplitButtonDefaults.TonalLeadingButton(
-                            onClick = { sortExpanded = true },
-                        ) {
-                            Text(
-                                text = text.sortLabels.getValue(sort),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    trailingButton = {
-                        SplitButtonDefaults.TrailingButton(
-                            colors = ButtonDefaults.filledTonalButtonColors(),
-                            elevation = ButtonDefaults.filledTonalButtonElevation(),
-                            onClick = {
-                                onSortDirectionChange(
-                                    if (sortDirection ==
-                                        SortDirection.ASCENDING
-                                    ) {
-                                        SortDirection.DESCENDING
-                                    } else {
-                                        SortDirection.ASCENDING
-                                    },
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
+                    SplitButtonLayout(
+                        leadingButton = {
+                            SplitButtonDefaults.TonalLeadingButton(
+                                onClick = { sortExpanded = true },
+                                modifier = Modifier.menuAnchorSemantics(sortExpanded),
+                            ) {
+                                Text(
+                                    text = text.sortLabels.getValue(sort),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                            },
-                            modifier =
-                                Modifier.clip(
-                                    RoundedCornerShape(
-                                        topStart = 4.dp,
-                                        bottomStart = 4.dp,
-                                        topEnd = 24.dp,
-                                        bottomEnd = 24.dp,
-                                    ),
-                                ),
-                            shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.SmallContainerHeight),
-                        ) {
-                            val rotation by animateFloatAsState(
-                                targetValue = if (sortDirection == SortDirection.ASCENDING) 180f else 0f,
-                                label = "History sort arrow",
-                            )
-                            Icon(
-                                imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
-                                contentDescription =
-                                    stringResource(
+                            }
+                        },
+                        trailingButton = {
+                            SplitButtonDefaults.TrailingButton(
+                                colors = ButtonDefaults.filledTonalButtonColors(),
+                                elevation = ButtonDefaults.filledTonalButtonElevation(),
+                                onClick = {
+                                    onSortDirectionChange(
                                         if (sortDirection ==
                                             SortDirection.ASCENDING
                                         ) {
-                                            Res.string.playlist_direction_descending
+                                            SortDirection.DESCENDING
                                         } else {
-                                            Res.string.playlist_direction_ascending
+                                            SortDirection.ASCENDING
                                         },
-                                    ),
+                                    )
+                                },
                                 modifier =
-                                    Modifier
-                                        .size(SplitButtonDefaults.TrailingIconSize)
-                                        .graphicsLayer { rotationZ = rotation },
-                            )
-                        }
-                    },
-                )
-                ExpressiveSelectionMenu(
-                    expanded = sortExpanded,
-                    onDismissRequest = { sortExpanded = false },
-                    anchorOffset = sortMenuOffset,
-                    options = HistorySortMode.entries,
-                    selectedOption = sort,
-                    optionLabel = { text.sortLabels.getValue(it) },
-                    onOptionSelected = { option -> onSortChange(option) },
-                )
-            }
-            TextButton(
-                onClick = { onSelectModeChange(!isSelectMode) },
-                enabled = selectAllEnabled,
-            ) {
-                Text(
-                    text = if (isSelectMode) text.unselect else text.select,
-                )
-            }
-            if (isSelectMode && selectAllEnabled) {
-                TextButton(onClick = onSelectAll) {
-                    Text(
-                        text = if (allDisplayedSelected) text.deselectAll else text.selectAll,
+                                    Modifier.clip(
+                                        RoundedCornerShape(
+                                            topStart = 4.dp,
+                                            bottomStart = 4.dp,
+                                            topEnd = 24.dp,
+                                            bottomEnd = 24.dp,
+                                        ),
+                                    ),
+                                shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.SmallContainerHeight),
+                            ) {
+                                val rotation by animateFloatAsState(
+                                    targetValue = if (sortDirection == SortDirection.ASCENDING) 180f else 0f,
+                                    label = "History sort arrow",
+                                )
+                                Icon(
+                                    imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                                    contentDescription =
+                                        stringResource(
+                                            if (sortDirection ==
+                                                SortDirection.ASCENDING
+                                            ) {
+                                                Res.string.playlist_direction_descending
+                                            } else {
+                                                Res.string.playlist_direction_ascending
+                                            },
+                                        ),
+                                    modifier =
+                                        Modifier
+                                            .size(SplitButtonDefaults.TrailingIconSize)
+                                            .graphicsLayer { rotationZ = rotation },
+                                )
+                            }
+                        },
+                    )
+                    ExpressiveSelectionMenu(
+                        expanded = sortExpanded,
+                        onDismissRequest = { sortExpanded = false },
+                        anchorOffset = sortMenuOffset,
+                        options = HistorySortMode.entries,
+                        selectedOption = sort,
+                        optionLabel = { text.sortLabels.getValue(it) },
+                        onOptionSelected = { option -> onSortChange(option) },
                     )
                 }
-            }
-            if (isSelectMode && selectedCount > 0) {
-                TextButton(onClick = onDeleteSelected) {
-                    Text(
-                        text = text.delete(selectedCount),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                selectionActions?.invoke()
             }
         }
     }

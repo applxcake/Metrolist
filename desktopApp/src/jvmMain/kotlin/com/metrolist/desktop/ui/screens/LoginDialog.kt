@@ -71,6 +71,7 @@ import com.metrolist.shared.generated.resources.youtube_signin_unavailable
 import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.hasAuthCookie
+import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.clearWebCookies
 import io.github.kdroidfilter.webview.cookie.Cookie
@@ -726,7 +727,7 @@ internal data class AuthData(
 internal fun AuthData.forAccount(account: AccountsListResponse.Account): AuthData? {
     if (account.isSelected) return this
     val selectedDataSyncId =
-        account.dataSyncId?.substringBefore("||")?.takeIf(String::isNotBlank)
+        account.dataSyncId?.let(::sanitizeDataSyncId)?.takeIf(String::isNotBlank)
             ?: account.pageId?.takeIf(String::isNotBlank)
             ?: return null
     return copy(dataSyncId = selectedDataSyncId)
@@ -839,7 +840,7 @@ internal suspend fun readWebViewAuthData(
     return AuthData(
         cookie = cookie,
         visitorData = config.visitorData,
-        dataSyncId = config.dataSyncId.substringBefore("||"),
+        dataSyncId = sanitizeDataSyncId(config.dataSyncId),
         authUser = config.authUser,
     )
 }

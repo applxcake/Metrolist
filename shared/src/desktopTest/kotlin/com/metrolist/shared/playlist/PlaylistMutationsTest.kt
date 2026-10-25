@@ -178,6 +178,24 @@ class PlaylistMutationsTest {
         }
 
     @Test
+    fun customPlaylistCanBeRenamedAndDeletedWithoutSigningIn() =
+        withDatabase { database ->
+            val engine = MockEngine { error("Local playlist edits must not use network") }
+            val repository = YouTubeRepository(InnerTube(HttpClient(engine)))
+            val playlist = createStoredLocalPlaylist(database, "Original").getOrThrow()
+            database.dao().insert(SongEntity(id = "local-edit-song", title = "Track"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "local-edit-song", position = 0))
+
+            assertTrue(renameStoredPlaylist(database, repository, playlist.id, " Renamed ").isSuccess)
+            assertEquals("Renamed", database.dao().findPlaylistEntity(playlist.id)?.name)
+            assertEquals(1, database.dao().playlistSongMaps(playlist.id, 0).size)
+            assertTrue(deleteStoredPlaylist(database, repository, playlist.id).isSuccess)
+            assertNull(database.dao().findPlaylistEntity(playlist.id))
+            assertTrue(database.dao().playlistSongMaps(playlist.id, 0).isEmpty())
+            assertTrue(engine.requestHistory.isEmpty())
+        }
+
+    @Test
     fun localPlaylistsNeverResolveToRemoteMutationIds() {
         assertNull(remotePlaylistId(PlaylistEntity(id = "LP123", name = "Local", isLocal = true), "LP123"))
         assertNull(remotePlaylistId(PlaylistEntity(id = "LP456", name = "Legacy local"), "LP456"))

@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.MusicQueueState
@@ -43,6 +44,7 @@ interface AndroidPlaybackPlayer {
     val streamFailure: SharedFlow<AndroidPlaybackRecoveryRequest>
     val shuffleEnabled: StateFlow<Boolean>
     val isShuffleEnabled: Boolean get() = shuffleEnabled.value
+    val playbackInstanceId: StateFlow<Long>
     val currentPlaybackInstanceId: Long
     val loadError: StateFlow<String?>
     var videoEnabled: Boolean
@@ -58,6 +60,8 @@ interface AndroidPlaybackPlayer {
         resource: PlaybackResource,
     )
 
+    fun setControllerPlayback(playback: DcLocalPlaybackState?)
+
     fun pause()
 
     fun resume()
@@ -66,7 +70,7 @@ interface AndroidPlaybackPlayer {
 
     fun seekTo(position: Long)
 
-    fun setVolume(level: Int)
+    fun setVolume(level: Float)
 
     fun setSleepTimerGain(gain: Float)
 
@@ -112,6 +116,8 @@ interface AndroidPlaybackPlayer {
         songs: List<SongItem>,
     )
 
+    fun appendPlaylistSongs(songs: List<SongItem>)
+
     fun queueSnapshot(): MusicQueueSnapshot
 
     fun restoreQueue(
@@ -149,6 +155,8 @@ interface AndroidPlaybackPlayer {
 
     fun replaceUpcomingQueue(songs: List<SongItem>)
 
+    var consumePreloadedNext: (() -> Boolean)?
+
     fun skipToNext()
 
     fun skipToPrevious()
@@ -181,7 +189,7 @@ interface AndroidPlaybackPlayer {
     fun release()
 
     fun retryPendingQueuePlayback(
-        positionMs: Long = 0L,
+        positionMs: Long = getRealtimePositionMs(),
         resumePlayback: Boolean = true,
     ): Boolean
 

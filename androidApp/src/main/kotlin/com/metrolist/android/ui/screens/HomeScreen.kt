@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -119,6 +118,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
@@ -294,19 +294,7 @@ fun HomeScreen(
             onLibraryClick = onNavigateToLibrary,
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
             onPlayAlbum = { album ->
-                scope.launch {
-                    val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getAlbum(album.id) }
-                    val albumSongs = page?.songs.orEmpty()
-                    if (albumSongs.isNotEmpty()) {
-                        playerConnection?.playQueue(
-                            albumSongs,
-                            0,
-                            page?.album?.title,
-                            finite = true,
-                            playlistPage = page?.playlistPage,
-                        )
-                    }
-                }
+                playerConnection?.playAlbum(album.id, album.title)
             },
             isItemEnabled = isHomeItemEnabled,
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
@@ -390,7 +378,7 @@ fun HomeScreen(
                 },
                 state = pullToRefreshState,
                 indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
+                    RefreshIndicator(
                         state = pullToRefreshState,
                         isRefreshing = isRefreshing,
                         modifier =
@@ -409,7 +397,7 @@ fun HomeScreen(
 
         if (!isTv) {
             AnimatedVisibility(
-                visible = showFloatingActions,
+                visible = (LocalIsTv.current || showFloatingActions),
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =
@@ -553,11 +541,9 @@ fun HomeScreen(
                 PlaylistMenu(
                     playlist = item,
                     onDismiss = { selectedMenuItem = null },
-                    onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                    onPlay = { playerConnection?.playPlaylist(item.id, item.title) },
                     onShuffle = {
-                        withCollectionSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
-                        }
+                        playerConnection?.playPlaylist(item.id, item.title, shuffle = true)
                     },
                     onShare = {
                         share(
@@ -575,11 +561,9 @@ fun HomeScreen(
                 AlbumMenu(
                     album = item,
                     onDismiss = { selectedMenuItem = null },
-                    onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                    onPlay = { playerConnection?.playAlbum(item.id, item.title) },
                     onShuffle = {
-                        withCollectionSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
-                        }
+                        playerConnection?.playAlbum(item.id, item.title, shuffle = true)
                     },
                     onShare = {
                         share(
@@ -675,16 +659,15 @@ private fun HomeSpeedDialSurpriseMenu(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
             ListItem(
-                headlineContent = {
-                    Text(stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial))
-                },
                 leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
                 modifier =
                     Modifier.clickable {
                         onSetPinned(!isPinned)
                         onDismiss()
                     },
-            )
+            ) {
+                Text(stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial))
+            }
         }
     }
 }

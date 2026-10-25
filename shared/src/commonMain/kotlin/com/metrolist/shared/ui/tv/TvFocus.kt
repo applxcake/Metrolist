@@ -36,9 +36,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun Modifier.tvFocusHighlight(
     shape: Shape = RoundedCornerShape(12.dp),
-    scale: Float = 1.04f,
+    scale: Float = 1f,
     bringIntoView: Boolean = true,
     borderWidth: Dp = 3.dp,
+    color: Color = MaterialTheme.colorScheme.primary,
 ): Modifier {
     if (!LocalIsTv.current) return this
 
@@ -57,7 +58,7 @@ fun Modifier.tvFocusHighlight(
         .scale(if (isFocused) scale else 1f)
         .border(
             width = borderWidth,
-            color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+            color = if (isFocused) color else Color.Transparent,
             shape = shape,
         ).clip(shape)
 }
@@ -69,7 +70,7 @@ fun RequestTvFocus(
 ) {
     val isTv = LocalIsTv.current
     var focusRequested by remember(isTv, focusRequester) { mutableStateOf(false) }
-    LaunchedEffect(isTv, enabled) {
+    LaunchedEffect(isTv, enabled, focusRequester) {
         if (isTv && enabled && !focusRequested) {
             withFrameNanos { }
             focusRequested = runCatching { focusRequester.requestFocus() }.getOrDefault(false)

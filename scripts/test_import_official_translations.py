@@ -14,10 +14,14 @@ from import_official_translations import (
     render_locale,
     resource_map,
     SOURCE_TRANSLATION_CORRECTIONS,
+    target_values_directory,
 )
 
 
 def main() -> None:
+    assert target_values_directory("values-hin") == "values-b+hi+Latn"
+    assert "values-b+hi+Latn" in KMP_TRANSLATIONS["translations"]
+    assert "values-hin" not in KMP_TRANSLATIONS["translations"]
     assert normalize_android_escapes(r"You're \"quoted\" \\still") == 'You\'re "quoted" \\still'
     assert normalize_android_escapes("Progress: %1$d%%") == "Progress: %1$d%"
     assert encode_android_compose_escapes("Jump to 10%") == r"Jump to 10\u0025"
@@ -48,13 +52,13 @@ def main() -> None:
         rendered, imported, count = render_locale({}, base, set(), "test", existing, path.parent.name)
         translated = ElementTree.fromstring(rendered)
         translations = KMP_TRANSLATIONS["translations"][path.parent.name]
-        expected_imports = 0 if translations is None else len(names)
+        expected_imports = 0 if translations is None else sum(translation is not None for translation in translations)
         assert imported == expected_imports
         assert count == len(existing) + expected_imports
         assert translated.find("./string[@name='app_name']").text == existing["app_name"].text
         for index, name in enumerate(names):
             item = translated.find(f"./string[@name='{name}']")
-            if translations is None:
+            if translations is None or translations[index] is None:
                 assert item is None
             else:
                 assert item.text == encode_android_compose_escapes(translations[index])
@@ -65,8 +69,9 @@ def main() -> None:
     kmp_only_locale = "values-da"
     rendered, imported, count = render_locale({}, base, set(), "test", {}, kmp_only_locale)
     translated = ElementTree.fromstring(rendered)
-    assert imported == len(names)
-    assert count == len(names)
+    translated_count = sum(translation is not None for translation in KMP_TRANSLATIONS["translations"][kmp_only_locale])
+    assert imported == translated_count
+    assert count == translated_count
     assert translated.find("./string[@name='lyrics_timing_unsynced']").text == encode_android_compose_escapes(
         KMP_TRANSLATIONS["translations"][kmp_only_locale][0]
     )

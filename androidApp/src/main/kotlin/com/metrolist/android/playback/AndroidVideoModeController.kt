@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.Player
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
@@ -35,6 +36,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -87,13 +90,30 @@ internal class AndroidVideoModeController(
         // A downswitch that never commits keeps the old rung playing; descend from the attempted rung next time.
         var failedDownswitch: Pair<PlaybackResource, Int>? = null
         while (true) {
+            combine(
+                player.currentPlaybackResource,
+                player.wantsPlaybackState,
+                _isVideoModeActive,
+                snapshotFlow { Settings.shared.musicVideoQuality },
+            ) { resource, wantsPlayback, videoActive, quality ->
+                wantsPlayback && videoActive && quality == MusicVideoQuality.AUTO &&
+                    resource?.hasSabrVideo == true && resource.videoHeight != null &&
+                    resource.sabrVideoBootstrap?.videoVariants?.isNotEmpty() == true
+            }.first { eligible ->
+                if (!eligible) {
+                    bufferingSinceMs = null
+                    lastPositionMs = -1L
+                }
+                eligible
+            }
             delay(AUTO_QUALITY_POLL_MS)
             val resource = player.currentPlaybackResource.value
             val song = player.currentSong.value
             val variants = resource?.sabrVideoBootstrap?.videoVariants.orEmpty()
             val currentHeight = failedDownswitch?.takeIf { it.first === resource }?.second ?: resource?.videoHeight
             if (
-                resource == null || song == null || currentHeight == null || !resource.hasSabrVideo || variants.isEmpty() ||
+                resource == null || song == null || !player.wantsPlayback || currentHeight == null || !resource.hasSabrVideo ||
+                variants.isEmpty() ||
                 !_isVideoModeActive.value || videoModeJob?.isActive == true ||
                 Settings.shared.musicVideoQuality != MusicVideoQuality.AUTO
             ) {
@@ -187,6 +207,7 @@ internal class AndroidVideoModeController(
     }
 
     fun setVideoMode(wantVideo: Boolean) {
+        if (AndroidDeviceConnect.manager.remote.isFollowing) return
         if (wantVideo && !Settings.shared.musicVideoPlaybackEnabled) return
         setVideoViewerVisible(wantVideo)
         if (!wantVideo && _isVideoModeResolving.value && !_isVideoModeActive.value) {

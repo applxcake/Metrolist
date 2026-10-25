@@ -18,10 +18,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -60,6 +60,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -77,6 +78,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -99,6 +103,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -219,7 +224,7 @@ internal fun SharedSettingsRegistryScreen(
                 }
             }
         SideEffect { latestBackProgress = gestureBackProgress }
-        val backProgress = if (isBackSettling) backSettleAnimation.value else gestureBackProgress
+        val backProgress = { if (isBackSettling) backSettleAnimation.value else gestureBackProgress }
         LaunchedEffect(selectedPageId) {
             if (suppressNextTransition) suppressNextTransition = false
         }
@@ -329,19 +334,19 @@ internal fun SharedSettingsRegistryScreen(
                     null
                 }
             val previousContent: @Composable () -> Unit = {
-                compactStateHolder.SaveableStateProvider(previousPageId?.name ?: "settingsRoot") {
-                    compactContent(previousPageId, null)
-                }
+                // The outgoing AnimatedContent may still own this page's saved-state key.
+                compactContent(previousPageId, null)
             }
             Box(Modifier.fillMaxSize()) {
-                if (backProgress > 0f && selectedPageId != null) {
+                if ((isBackSettling || gestureBackProgress > 0f) && selectedPageId != null) {
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    alpha = backProgress
-                                    val scale = 0.9f + (0.1f * backProgress)
+                                    val progress = backProgress()
+                                    alpha = progress
+                                    val scale = 0.9f + (0.1f * progress)
                                     scaleX = scale
                                     scaleY = scale
                                 },
@@ -363,12 +368,11 @@ internal fun SharedSettingsRegistryScreen(
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                if (backProgress > 0f) {
-                                    alpha = 1f - backProgress
-                                    val scale = 1f - (0.1f * backProgress)
-                                    scaleX = scale
-                                    scaleY = scale
-                                }
+                                val progress = backProgress()
+                                alpha = 1f - progress
+                                val scale = 1f - (0.1f * progress)
+                                scaleX = scale
+                                scaleY = scale
                             },
                 ) { pageId ->
                     compactStateHolder.SaveableStateProvider(pageId?.name ?: "settingsRoot") {
@@ -398,6 +402,8 @@ private fun CompactSettingsHome(
     onPageSelected: (SettingsPageId) -> Unit,
     onSearchResultSelected: (SettingsPageId, String?) -> Unit,
 ) {
+    val isTv = LocalIsTv.current
+    val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -413,7 +419,7 @@ private fun CompactSettingsHome(
                 },
                 navigationIcon = {
                     if (host.platform != SettingsPlatform.DESKTOP) {
-                        IconButton(onClick = host.onClose) {
+                        IconButton(onClick = host.onClose, modifier = Modifier.focusProperties { if (isTv) down = contentFocusRequester }) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
@@ -434,19 +440,21 @@ private fun CompactSettingsHome(
             )
         },
     ) { padding ->
-        SettingsHomeList(
-            registry = registry,
-            listState = listState,
-            customPageIcons = host.customPageIcons,
-            showIconContainers = host.showIconContainers,
-            onPageSelected = onPageSelected,
-            onSearchResultSelected = onSearchResultSelected,
-            contentPadding =
-                PaddingValues(
-                    top = padding.calculateTopPadding() + 12.dp,
-                    bottom = 24.dp + host.bottomContentPadding,
-                ),
-        )
+        Box(if (isTv) Modifier.focusRequester(contentFocusRequester).focusGroup() else Modifier) {
+            SettingsHomeList(
+                registry = registry,
+                listState = listState,
+                customPageIcons = host.customPageIcons,
+                showIconContainers = host.showIconContainers,
+                onPageSelected = onPageSelected,
+                onSearchResultSelected = onSearchResultSelected,
+                contentPadding =
+                    PaddingValues(
+                        top = padding.calculateTopPadding() + 12.dp,
+                        bottom = 24.dp + host.bottomContentPadding,
+                    ),
+            )
+        }
     }
 }
 
@@ -460,6 +468,8 @@ private fun CompactSettingsDetail(
     onNavigate: (SettingsPageId) -> Unit,
     onSettingValueChanged: () -> Unit,
 ) {
+    val isTv = LocalIsTv.current
+    val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -468,7 +478,7 @@ private fun CompactSettingsDetail(
             LargeTopAppBar(
                 title = { Text(page.title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.focusProperties { if (isTv) down = contentFocusRequester }) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                     }
                 },
@@ -481,28 +491,30 @@ private fun CompactSettingsDetail(
             )
         },
     ) { padding ->
-        if (page.custom) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(top = padding.calculateTopPadding(), bottom = host.bottomContentPadding),
-            ) {
-                host.pageContent(page.id)
+        Box(if (isTv) Modifier.focusRequester(contentFocusRequester).focusGroup() else Modifier) {
+            if (page.custom) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = padding.calculateTopPadding(), bottom = host.bottomContentPadding),
+                ) {
+                    host.pageContent(page.id)
+                }
+            } else {
+                SettingsPageList(
+                    page = page,
+                    listState = listState,
+                    highlightedItemId = highlightedItemId,
+                    onNavigate = onNavigate,
+                    onSettingValueChanged = onSettingValueChanged,
+                    contentPadding =
+                        PaddingValues(
+                            top = padding.calculateTopPadding() + 12.dp,
+                            bottom = 24.dp + host.bottomContentPadding,
+                        ),
+                )
             }
-        } else {
-            SettingsPageList(
-                page = page,
-                listState = listState,
-                highlightedItemId = highlightedItemId,
-                onNavigate = onNavigate,
-                onSettingValueChanged = onSettingValueChanged,
-                contentPadding =
-                    PaddingValues(
-                        top = padding.calculateTopPadding() + 12.dp,
-                        bottom = 24.dp + host.bottomContentPadding,
-                    ),
-            )
         }
     }
 }
@@ -569,6 +581,7 @@ private fun SettingsHomeList(
     contentPadding: PaddingValues,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    val searchResults = rememberSettingsSearchResults(registry, query)
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -586,6 +599,12 @@ private fun SettingsHomeList(
             registry.rootGroups.filter { it.pages.isNotEmpty() }.forEach { group ->
                 item(group.title) {
                     SettingsRootGroup(group, registry, customPageIcons, showIconContainers, onPageSelected)
+                }
+            }
+        } else if (searchResults.isNotEmpty()) {
+            items(searchResults.size, key = { "${searchResults[it].page.id}:${searchResults[it].item?.id}" }) { index ->
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    SearchResultRow(searchResults[index], query, index == 0, index == searchResults.lastIndex, onSearchResultSelected)
                 }
             }
         } else {
@@ -635,14 +654,23 @@ private fun SettingsPageList(
 ) {
     var dialogItem by remember { mutableStateOf<SettingsItemRegistration?>(null) }
     val groups = page.groups.filter { it.items.isNotEmpty() }
-    val highlightedGroupIndex = groups.indexOfFirst { group -> group.items.any { it.id == highlightedItemId } }
+    val highlightedGroupIndex =
+        groups.indexOfFirst { group -> group.items.any { it.id == highlightedItemId } }.let { index ->
+            if (index <
+                0
+            ) {
+                -1
+            } else {
+                groups.take(index).sumOf { it.items.size + 1 } + 1 + groups[index].items.indexOfFirst { it.id == highlightedItemId }
+            }
+        }
     LaunchedEffect(page.id, highlightedItemId, highlightedGroupIndex) {
         if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex)
     }
     val hasPreview = page.id == SettingsPageId.LYRICS
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (hasPreview) contentPadding.calculateTopPadding() else 0.dp)) {
         val previewHeight = minOf(300.dp, maxHeight * 0.4f)
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (hasPreview) 16.dp else 0.dp)) {
             if (hasPreview) {
                 LyricsSettingsPreview(Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 16.dp))
             }
@@ -652,52 +680,68 @@ private fun SettingsPageList(
                 contentPadding =
                     if (hasPreview) {
                         PaddingValues(
-                            top = 16.dp,
                             bottom = contentPadding.calculateBottomPadding(),
                         )
                     } else {
                         contentPadding
                     },
-                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                groups.forEach { group ->
-                    item(group.id) {
-                        SettingsItemGroup(
-                            group = group,
-                            highlightedItemId = highlightedItemId,
-                            onSettingValueChanged = onSettingValueChanged,
-                            onItemClick = { item ->
-                                when (item.control) {
-                                    SettingsControl.SWITCH -> {
-                                        item.onCheckedChange?.invoke(item.checked != true)
-                                        onSettingValueChanged()
-                                    }
-
-                                    SettingsControl.SLIDER, SettingsControl.TEXT -> {
-                                        dialogItem = item
-                                    }
-
-                                    SettingsControl.CHOICE -> {
-                                    }
-
-                                    SettingsControl.NAVIGATION -> {
-                                        item.destination?.let(onNavigate)
-                                    }
-
-                                    SettingsControl.ACTION -> {
-                                        if (item.confirmationMessage == null) {
-                                            item.onClick?.invoke()
+                groups.forEachIndexed { groupIndex, group ->
+                    item("heading_${group.id}", contentType = "heading") {
+                        Box(Modifier.padding(top = if (groupIndex == 0) 8.dp else 24.dp)) {
+                            SettingsItemGroup(group.copy(items = emptyList()), highlightedItemId, onSettingValueChanged, {})
+                        }
+                    }
+                    items(
+                        group.items.size,
+                        key = { "${group.id}:${group.items[it].id}" },
+                        contentType = { group.items[it].control },
+                    ) { index ->
+                        val item = group.items[index]
+                        Box(
+                            Modifier
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = if (index == group.items.lastIndex) 0.dp else 4.dp),
+                        ) {
+                            SettingsItemRow(
+                                item = if (group.enabled) item else item.copy(enabled = false),
+                                first = index == 0,
+                                last = index == group.items.lastIndex,
+                                highlighted = item.id == highlightedItemId,
+                                onSettingValueChanged = onSettingValueChanged,
+                                onClick = {
+                                    when (item.control) {
+                                        SettingsControl.SWITCH -> {
+                                            item.onCheckedChange?.invoke(item.checked != true)
                                             onSettingValueChanged()
-                                        } else {
+                                        }
+
+                                        SettingsControl.SLIDER, SettingsControl.TEXT -> {
                                             dialogItem = item
                                         }
-                                    }
 
-                                    SettingsControl.CUSTOM -> {
+                                        SettingsControl.CHOICE -> {
+                                        }
+
+                                        SettingsControl.NAVIGATION -> {
+                                            item.destination?.let(onNavigate)
+                                        }
+
+                                        SettingsControl.ACTION -> {
+                                            if (item.confirmationMessage == null) {
+                                                item.onClick?.invoke()
+                                                onSettingValueChanged()
+                                            } else {
+                                                dialogItem = item
+                                            }
+                                        }
+
+                                        SettingsControl.CUSTOM -> {
+                                        }
                                     }
-                                }
-                            },
-                        )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -812,7 +856,7 @@ internal fun SettingsNavigationRow(
                     width = if (focused) 3.dp else 0.dp,
                     color = if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
                     shape = shape,
-                ).clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
+                ).clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -958,7 +1002,7 @@ private fun SettingsItemRow(
                                 enabled = interactive,
                                 role = Role.Switch,
                                 interactionSource = interactionSource,
-                                indication = LocalIndication.current,
+                                indication = ripple(),
                                 onValueChange = {
                                     item.onCheckedChange?.invoke(it)
                                     onSettingValueChanged()
@@ -968,7 +1012,7 @@ private fun SettingsItemRow(
                             Modifier.clickable(
                                 enabled = interactive,
                                 interactionSource = interactionSource,
-                                indication = LocalIndication.current,
+                                indication = ripple(),
                                 onClick =
                                     if (item.control == SettingsControl.CHOICE) {
                                         { choiceMenuExpanded = true }

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.utils.playSong
+import com.metrolist.shared.constants.GridCaptionSafeSpace
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
@@ -86,6 +87,8 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.theme.gridCellInset
+import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import kotlinx.coroutines.CoroutineScope
@@ -285,6 +288,9 @@ fun YtGridItem(
     isPlaying: Boolean = false,
     onAlbumPlay: (() -> Unit)? = null,
 ) {
+    // The inset is carved out of the cell, not added to it, so the cell keeps the same outer size as the tile.
+    val inset = gridCellInset()
+    val artworkSize = (imageSize - inset * 2).coerceAtLeast(0.dp)
     val shape =
         imageShape
             ?: when (item) {
@@ -296,25 +302,26 @@ fun YtGridItem(
     Column(
         modifier =
             modifier
-                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
-                .focusedItemBorder(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
+                .clip(gridCellShape())
+                .focusedItemBorder(gridCellShape())
                 .then(
                     if (onClick != null || onLongClick != null) {
                         Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
                     } else {
                         Modifier
                     },
-                ).padding(contentPadding),
+                ).padding(inset)
+                .padding(contentPadding),
     ) {
         // The artwork always sits in a square slot: a 16:9 video thumbnail is centered inside it, so its title lines
         // up with the titles of the square song covers next to it.
         Box(
-            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize),
+            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize),
             contentAlignment = Alignment.Center,
         ) {
             Box {
                 if (item.thumbnail.isAutoPlaylistIcon()) {
-                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
+                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize)
                     AutoPlaylistThumbnail(
                         iconIdentifier = item.thumbnail,
                         modifier = base.shadow(8.dp, shape),
@@ -326,7 +333,7 @@ fun YtGridItem(
                         if (fillWidth) {
                             Modifier.fillMaxWidth().aspectRatio(aspectRatio)
                         } else {
-                            Modifier.width(imageSize).aspectRatio(aspectRatio)
+                            Modifier.width(artworkSize).aspectRatio(aspectRatio)
                         }
                     val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
 
@@ -408,5 +415,7 @@ fun YtGridItem(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+
+        Spacer(modifier = Modifier.height(GridCaptionSafeSpace))
     }
 }

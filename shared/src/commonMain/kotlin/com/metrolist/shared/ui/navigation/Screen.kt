@@ -177,3 +177,12 @@ fun screenForNavigationId(id: String): Screen? =
         NavigationId.LISTEN_TOGETHER -> Screen.ListenTogether
         else -> null
     }
+
+fun visibleSidebarScreens(configuration: String): List<Screen> =
+    configuration
+        .split(',')
+        .mapNotNull { item ->
+            val parts = item.split(':')
+            if (parts.getOrNull(1)?.toBooleanStrictOrNull() != true) return@mapNotNull null
+            screenForNavigationId(parts[0])
+        }.distinct()

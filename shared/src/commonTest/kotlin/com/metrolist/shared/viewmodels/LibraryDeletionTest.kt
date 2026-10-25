@@ -14,6 +14,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LibraryDeletionTest {
+    @Test
+    fun sparseRemoteAlbumKeepsKnownArtists() {
+        val local = AlbumItem("album", "Album", null, listOf(ArtistTiny(null, "Unlinked artist")))
+        val sparse = local.copy(artists = emptyList())
+        assertEquals(local.artists, (mergeLibraryItems(listOf(local), listOf(sparse)).single() as AlbumItem).artists)
+        val refreshed = local.copy(artists = listOf(ArtistTiny("artist", "Updated artist")))
+        assertEquals(refreshed.artists, (mergeLibraryItems(listOf(local), listOf(refreshed)).single() as AlbumItem).artists)
+    }
+
     @AfterTest
     fun tearDown() {
         LibraryDeletionTracker.clear()

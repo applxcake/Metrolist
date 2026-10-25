@@ -1,51 +1,27 @@
 # Desktop Mandarin data
 
-Run `python3 scripts/generate_mandarin_table.py` from any directory to reproduce
-`desktopApp/src/desktopMain/resources/romanization/mandarin.bin`. Downloads and
-scratch output stay in `build/desktop-slim`; both inputs are pinned by SHA-256.
-No network access or third-party romanization library is needed at runtime.
-The shared desktop JAR packages this resource directory, including both licenses
-and the attribution notice. Android and iOS implementations are unchanged.
+Regenerate `desktopApp/src/desktopMain/resources/romanization/mandarin.bin` with:
 
-The base readings come from [Unicode Unihan 17.0.0](https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip)
-`kMandarin`, distributed under the [Unicode License V3](https://www.unicode.org/license.txt).
-The complete reachable phrase dictionary and compatibility readings come from
-[pinyin 0.4.0](https://github.com/houbb/pinyin), whose published POM declares
-Apache License 2.0. Its [license](https://github.com/houbb/pinyin/blob/master/LICENSE.txt)
-and a modification/attribution notice are included with the generated data.
-The generator retains the old BMP repertoire, selects the old first reading
-where it differs from Unihan (210 overrides), and retains missing legacy
-readings. It does not substitute frequency-based defaults: doing that would
-change existing lyrics.
+```bash
+python3 scripts/generate_mandarin_table.py
+```
 
-The 264,352-byte **uncompressed** table includes 26,736 character readings and
-42,985 reachable phrases. It preserves the old longest-phrase-first selection,
-tone marks, neutral tones, separators, punctuation cleanup, traditional readings,
-and treatment of non-CJK runs. It retains all reachable phrase keys, even when
-pronunciation is identical to individual characters: removing such keys can
-change segmentation at the next phrase boundary.
+The generator pins downloads by SHA-256 and caches them under `build/desktop-slim`. Runtime needs neither network access nor a third-party romanization library. Keep the licenses and attribution notice packaged with the table.
 
-Compatibility also retains known limitations: traditional phrases are not first
-simplified, some Latin/non-CJK runs split into characters, and supplementary
-characters (including emoji) split into UTF-16 surrogate units. These are
-intentional compatibility choices, not claims of linguistically ideal output.
-Improving them requires an explicit behavior change and revised expectations.
+## Sources and compatibility
 
-## Binary format (MPY1)
+Base readings come from [Unicode Unihan 17.0.0](https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip) `kMandarin`, under the [Unicode License V3](https://www.unicode.org/license.txt). Phrases and compatibility readings come from [pinyin 0.4.0](https://github.com/houbb/pinyin), whose published POM declares Apache License 2.0. Its [license](https://github.com/houbb/pinyin/blob/master/LICENSE.txt) and modification notice accompany the generated data.
 
-All multi-byte header fields are big-endian. The header contains the magic,
-16-bit syllable count and length-prefixed UTF-8 syllables, 16-bit phrase alphabet
-count and UTF-16 characters, 8-bit syllable/alphabet index widths, 16-bit character
-run count, and 32-bit phrase count. Syllables contain no NUL or supplementary
-characters, so Java `readUTF` reads their ordinary UTF-8 encoding.
+Preserve the old BMP repertoire, first readings, longest-phrase-first selection, tone marks and punctuation behavior. Do not substitute frequency-based readings or remove phrases whose pronunciation matches individual characters; either change can alter segmentation and existing lyrics.
 
-The remaining bits are MSB-first, with zero padding only at EOF. Character runs
-contain a 16-bit start and length followed by syllable indices. Sorted phrases
-contain 4-bit shared-prefix and suffix lengths, alphabet indices for the suffix,
-and one bit per character indicating whether a syllable index overrides the
-character's default. This preserves the entire dictionary without bundling
-alternate readings, a tokenizer library, or the unused word-frequency database.
+Traditional phrases remain unsimplified. Some non-CJK runs split into characters, and supplementary characters split into UTF-16 surrogate units. Fixing these requires an explicit behavior change and updated expectations in `MandarinRomanizerTest`.
 
-The core test corpus was captured and passed against the old dependency before
-replacement. It includes polyphonic words, traditional text, mixed scripts,
-astral text, whitespace, punctuation, and empty input.
+## Binary format MPY1
+
+Header fields are big-endian. They contain the magic, 16-bit syllable count with length-prefixed UTF-8 syllables, 16-bit phrase-alphabet count with UTF-16 characters, 8-bit index widths, 16-bit character-run count and 32-bit phrase count. Syllables exclude NUL and supplementary characters so Java `readUTF` can read their encoding.
+
+The remaining bits are MSB-first with zero padding only at EOF. Character runs store 16-bit start/length followed by syllable indices. Sorted phrases store 4-bit shared-prefix and suffix lengths, suffix alphabet indices, and per-character bits for syllable overrides.
+
+## Verification
+
+The generator validates downloads, produces identical hashes on repeated runs and asserts a size below 300,000 bytes. Run `./gradlew :shared:desktopTest --tests '*MandarinRomanizerTest'` after changes. Treat output differences as behavior changes, including after shrinking. `:desktopApp:verifyReleaseDistributableJars` requires the table and rejects old pinyin, nlp-common and heaven JARs.

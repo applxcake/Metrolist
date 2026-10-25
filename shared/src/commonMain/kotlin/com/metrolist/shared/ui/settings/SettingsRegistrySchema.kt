@@ -14,6 +14,7 @@ package com.metrolist.shared.ui.settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.AnnotatedString
@@ -406,6 +407,10 @@ class SettingsGroupRegistryBuilder internal constructor(
             )
     }
 
+    fun items(registrations: List<SettingsItemRegistration>) {
+        items.addAll(registrations)
+    }
+
     internal fun build() = SettingsGroupRegistration(id, title, description, items.toList(), enabled)
 }
 
@@ -424,7 +429,9 @@ internal class SettingsUiRegistryBuilder {
     ) {
         val builder = SettingsPageRegistryBuilder()
         builder.content()
-        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, builder.build().prioritized(id))
+        val groups = builder.build()
+        val orderedGroups = remember(id, groups) { groups.prioritized(id) }
+        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, orderedGroups)
     }
 
     fun customPage(

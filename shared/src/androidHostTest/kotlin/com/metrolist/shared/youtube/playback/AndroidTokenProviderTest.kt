@@ -51,6 +51,42 @@ class AndroidTokenProviderTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
+    fun cachedTokenDoesNotWaitForUnrelatedMint() =
+        runTest {
+            val context = ServiceContext()
+            val provider = AndroidTokenProvider(context)
+            val cached = assertNotNull(mint(provider))
+            context.respond = false
+            val stalled = async { provider.getPoToken("next", "visitor", "cookie") }
+            runCurrent()
+            looper.idle()
+            assertFalse(stalled.isCompleted)
+            val hit = async { provider.getPoToken("video", "visitor", "cookie") }
+            runCurrent()
+            assertTrue(hit.isCompleted)
+            assertEquals(cached, hit.await())
+            assertEquals(2, context.requests)
+            stalled.cancel()
+            runCurrent()
+            provider.close()
+        }
+
+    @Test
+    fun concurrentMissesRecheckCacheAfterMintCompletes() =
+        runTest {
+            val context = ServiceContext()
+            val provider = AndroidTokenProvider(context)
+            val first = async { provider.getPoToken("video", "visitor", "cookie") }
+            val second = async { provider.getPoToken("video", "visitor", "cookie") }
+            runCurrent()
+            looper.idle()
+            runCurrent()
+            assertEquals(assertNotNull(first.await()), second.await())
+            assertEquals(1, context.requests)
+            provider.close()
+        }
+
+    @Test
     fun cachedTokensSurviveIdleUnbindAndMissesRestartTheService() =
         runTest {
             val context = ServiceContext()

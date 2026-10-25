@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Início</string>
     <string name="offline_mode">Modo offline</string>
     <string name="songs">Músicas</string>
@@ -264,7 +264,6 @@
     <string name="credits_license_name">Licença</string>
     <string name="credits_license_desc">O Metrolist está licenciado sobre a licença GPL-3.0.</string>
     <string name="yeah">Sim!</string>
-    <string name="credits_collaborators_section">Contribuidores</string>
     <string name="devmode_already_active" translatable="true">Devmode já está ativado</string>
     <string name="discord_enable_rich_presence">Ativar Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Ouvir Metrolist</string>
@@ -729,4 +728,6 @@
     <string name="upload_empty_file">O ficheiro selecionado está vazio ou o seu tamanho não está disponível.</string>
     <string name="upload_too_large">Os ficheiros carregados para o YouTube Music devem ter menos de 300 MB.</string>
     <string name="upload_http_error">O carregamento falhou (%1$d).</string>
+    <string name="like_all">Gostar de tudo</string>
+    <string name="dislike_all">Remover gostar de tudo</string>
 </resources>

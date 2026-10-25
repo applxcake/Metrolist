@@ -11,12 +11,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
-import java.awt.Component
 import java.awt.Point
 import java.awt.Window
 import java.awt.event.MouseAdapter
@@ -34,6 +34,8 @@ object WindowRestore {
     ) {
         var titlebarHeight by remember { mutableStateOf(0) }
         val isWayland = remember { WaylandScale.isWayland() }
+        val currentIsMaximized by rememberUpdatedState(isMaximized)
+        val currentOnRestoreFromMaximized by rememberUpdatedState(onRestoreFromMaximized)
 
         Box(
             modifier =
@@ -62,10 +64,6 @@ object WindowRestore {
                         // Leave a generous dead zone for native macOS traffic light buttons.
                         // 120px covers the three buttons + a few px of slop regardless of notch.
                         if (OsUtil.isMac && Settings.shared.enableSystemWindowFrame && e.x <= 120) return
-
-                        if (isWayland) {
-                            if (tryStartNativeMove(window)) return
-                        }
 
                         dragStartScreen = Point(e.xOnScreen, e.yOnScreen)
                         windowOriginOnDrag = Point(window.x, window.y)
@@ -97,8 +95,15 @@ object WindowRestore {
                             val slopPx = if (OsUtil.isMac && Settings.shared.enableSystemWindowFrame) 8 else 4
                             if (dx * dx + dy * dy < slopPx * slopPx) return
 
-                            if (isMaximized) {
-                                onRestoreFromMaximized()
+                            if (isWayland && LinuxWindowMove.start(window)) {
+                                isPressing = false
+                                dragStartScreen = null
+                                windowOriginOnDrag = null
+                                return
+                            }
+
+                            if (currentIsMaximized) {
+                                currentOnRestoreFromMaximized()
                                 val newStart = Point(e.xOnScreen, e.yOnScreen)
                                 dragStartScreen = newStart
                                 start = newStart
@@ -126,16 +131,6 @@ object WindowRestore {
                 window.removeMouseListener(pressAdapter)
                 window.removeMouseMotionListener(moveAdapter)
             }
-        }
-    }
-
-    private fun tryStartNativeMove(window: Window): Boolean {
-        return try {
-            val peer = Component::class.java.getMethod("getPeer").invoke(window) ?: return false
-            peer::class.java.getMethod("startMove").invoke(peer)
-            true
-        } catch (_: Exception) {
-            false
         }
     }
 }

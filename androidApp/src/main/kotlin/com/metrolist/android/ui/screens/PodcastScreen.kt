@@ -23,17 +23,23 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PodcastMenu
+import com.metrolist.android.viewmodels.collectPodcastPages
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.removed_from_library
 import com.metrolist.shared.generated.resources.saved_to_library
 import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.generated.resources.unable_to_update_podcast
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.screens.PodcastContent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
@@ -58,16 +64,42 @@ fun PodcastScreen(
     var showPodcastMenu by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val loadMore = remember(podcastId, reloadKey) { Channel<Unit>(Channel.CONFLATED) }
     LaunchedEffect(podcastId, reloadKey) {
+        page = null
         isLoading = true
         error = null
         try {
-            page = GlobalYouTubeRepository.instance.getPodcast(podcastId)
-            if (page == null) error = getString(Res.string.unable_to_load_podcast)
-        } catch (throwable: Throwable) {
+            val saved =
+                database.dao().savedPodcastEpisodesByCreateDateAsc().first().map {
+                    EpisodeItem(id = it.id, title = it.title, thumbnail = it.thumbnailUrl, saved = true)
+                }
+            collectPodcastPages(GlobalYouTubeRepository.instance.getPodcastPages(podcastId, saved), { loadMore.receive() }) { delta ->
+                page = delta.copy(episodes = page?.episodes.orEmpty() + delta.episodes, saved = page?.saved ?: delta.saved)
+                isLoading = false
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (throwable: Exception) {
             error = throwable.message ?: getString(Res.string.unable_to_load_podcast)
         } finally {
             isLoading = false
+        }
+    }
+
+    fun withAllEpisodes(action: (List<SongItem>) -> Unit) {
+        scope.launch {
+            try {
+                val songs = mutableListOf<SongItem>()
+                GlobalYouTubeRepository.instance.getPodcastPages(podcastId).collect { delta ->
+                    songs += delta.episodes.map { it.toSongItem(delta.podcast.title) }
+                }
+                action(songs)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                snackbarHostState.showSnackbar(failure.message ?: getString(Res.string.unable_to_load_podcast))
+            }
         }
     }
 
@@ -83,14 +115,10 @@ fun PodcastScreen(
             onBackClick = onNavigateBack,
             onChannelClick = onChannelClick,
             onRetry = { reloadKey++ },
+            onLoadMore = { loadMore.trySend(Unit) },
             currentEpisodeId = currentSong?.id,
             isPlaying = isPlaying,
-            onPlay = {
-                currentPage?.let { loaded ->
-                    val songs = loaded.episodes.map { it.toSongItem(loaded.podcast.title) }
-                    if (songs.isNotEmpty()) playerConnection?.playQueue(songs, 0, loaded.podcast.title, finite = true)
-                }
-            },
+            onPlay = { withAllEpisodes { playerConnection?.playQueue(it, queueTitle = currentPage?.podcast?.title, finite = true) } },
             onToggleSaved = {
                 currentPage?.let { loaded ->
                     scope.launch {
@@ -149,43 +177,13 @@ fun PodcastScreen(
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
 
         if (showPodcastMenu && currentPage != null) {
-            val songs = currentPage.episodes.map { it.toSongItem(currentPage.podcast.title) }
             PodcastMenu(
                 podcast = currentPage.podcast,
                 onDismiss = { showPodcastMenu = false },
-                onPlay =
-                    songs.takeIf { it.isNotEmpty() }?.let {
-                        {
-                            playerConnection?.playQueue(
-                                it,
-                                0,
-                                currentPage.podcast.title,
-                                finite = true,
-                            )
-                        }
-                    },
-                onShuffle =
-                    songs.takeIf { it.isNotEmpty() }?.let {
-                        {
-                            playerConnection?.shuffleQueue(
-                                it,
-                                currentPage.podcast.title,
-                                finite = true,
-                            )
-                        }
-                    },
-                onPlayNext =
-                    songs.takeIf { it.isNotEmpty() }?.let {
-                        {
-                            playerConnection?.addToQueue(it, playNext = true)
-                        }
-                    },
-                onAddToQueue =
-                    songs.takeIf { it.isNotEmpty() }?.let {
-                        {
-                            playerConnection?.addToQueue(it)
-                        }
-                    },
+                onPlay = { withAllEpisodes { playerConnection?.playQueue(it, queueTitle = currentPage.podcast.title, finite = true) } },
+                onShuffle = { withAllEpisodes { playerConnection?.shuffleQueue(it, currentPage.podcast.title, finite = true) } },
+                onPlayNext = { withAllEpisodes { playerConnection?.addToQueue(it, playNext = true) } },
+                onAddToQueue = { withAllEpisodes { playerConnection?.addToQueue(it) } },
                 onShare = {
                     context.startActivity(
                         Intent.createChooser(

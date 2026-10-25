@@ -634,8 +634,11 @@ object DownloadManager {
                                         }
                                     }
                                 }
+                                val cachedSource = fileInDownloadDir("${song.id}.source.${System.nanoTime()}.tmp")
                                 downloadedAudioPath =
-                                    if (resource.isSabr) {
+                                    if (SongCacheManager.copyCachedAudio(resource, cachedSource)) {
+                                        cachedSource.absolutePath
+                                    } else if (resource.isSabr) {
                                         val source = fileInDownloadDir("${song.id}.source.${System.nanoTime()}.tmp")
                                         downloadSabrAudio(resource, source, onProgress = onProgress)
                                         source.absolutePath
@@ -709,10 +712,6 @@ object DownloadManager {
                         // Enrich thumbnail & lyrics in background without slowing down the download queue
                         val targetSongId = song.id
                         val targetSongThumbnail = song.thumbnail
-                        val targetSongTitle = song.title
-                        val targetSongArtists = song.artists
-                        val targetSongDuration = song.duration
-                        val targetSongAlbum = song.album?.name
 
                         val enrichmentJob =
                             scope.launch(start = CoroutineStart.LAZY) {
@@ -763,14 +762,7 @@ object DownloadManager {
                                                 LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
                                                 LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
                                             )
-                                        lyricsRepo?.getLyrics(
-                                            videoId = targetSongId,
-                                            title = targetSongTitle,
-                                            artist = targetSongArtists.joinToString(", ") { it.name },
-                                            duration = targetSongDuration,
-                                            album = targetSongAlbum,
-                                            preferredProviders = preferred,
-                                        )
+                                        lyricsRepo?.prefetchDownloadLyrics(song, preferred)
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (_: Exception) {

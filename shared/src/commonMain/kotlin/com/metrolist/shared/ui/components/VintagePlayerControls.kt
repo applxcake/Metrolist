@@ -36,7 +36,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.times
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -66,6 +68,11 @@ fun VintagePlayerControls(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     sideButtonColor: Color = MaterialTheme.colorScheme.onSurface,
+    buttonSize: Dp = 80.dp,
+    iconSize: Dp = 64.dp,
+    playButtonSize: Dp = buttonSize,
+    playIconSize: Dp = iconSize,
+    spacing: Dp = 28.dp,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -110,7 +117,7 @@ fun VintagePlayerControls(
             modifier =
                 Modifier
                     .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Previous button
@@ -118,12 +125,12 @@ fun VintagePlayerControls(
                 onClick = { onSkipPrevious?.invoke() },
                 enabled = enabled && onSkipPrevious != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
-                modifier = Modifier.size(80.dp),
+                modifier = Modifier.size(buttonSize),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipPrevious,
                     contentDescription = text.previous,
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(iconSize),
                 )
             }
 
@@ -135,7 +142,7 @@ fun VintagePlayerControls(
                 },
                 modifier =
                     Modifier
-                        .size(80.dp)
+                        .size(playButtonSize)
                         .scale(scale.value),
                 enabled = enabled && !isLoading,
                 interactionSource = interactionSource,
@@ -143,14 +150,18 @@ fun VintagePlayerControls(
                 if (isLoading) {
                     val loadingText = stringResource(Res.string.loading)
                     LoadingIndicator(
-                        modifier = Modifier.size(40.dp).semantics { contentDescription = loadingText },
+                        modifier =
+                            Modifier
+                                .size(
+                                    (playIconSize * 0.6f).coerceIn(20.dp, 40.dp),
+                                ).semantics { contentDescription = loadingText },
                         color = sideButtonColor,
                     )
                 } else {
                     Icon(
                         imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                         contentDescription = if (isPlaying) text.pause else text.play,
-                        modifier = Modifier.size(64.dp),
+                        modifier = Modifier.size(playIconSize),
                         tint = sideButtonColor,
                     )
                 }
@@ -161,12 +172,12 @@ fun VintagePlayerControls(
                 onClick = { onSkipNext?.invoke() },
                 enabled = enabled && onSkipNext != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
-                modifier = Modifier.size(80.dp),
+                modifier = Modifier.size(buttonSize),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipNext,
                     contentDescription = text.next,
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(iconSize),
                 )
             }
         }

@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalCoroutinesApi::class, DelicateCoilApi::class)
+@file:OptIn(ExperimentalCoroutinesApi::class, DelicateCoilApi::class, ExperimentalForeignApi::class)
 
 package com.metrolist.shared.playback
 
@@ -14,6 +14,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -25,6 +26,11 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import platform.AVFoundation.AVPlayer
+import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.AVPlayerItemFailedToPlayToEndTimeNotification
+import platform.AVFoundation.currentItem
+import platform.Foundation.NSNotificationCenter
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -142,6 +148,39 @@ class IosMusicPlayerLifecycleTest {
         }
 
     @Test
+    fun nativeCompletionAdvancesOnlyTheCurrentItemAndIsDeduplicated() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val nativePlayer = AVPlayer()
+            val player = MusicPlayer(initialPlayer = nativePlayer) { 1f }
+            var completions = 0
+            backgroundScope.launch { player.onEOF.collect { completions++ } }
+            try {
+                player.play(song, "https://example.invalid/first")
+                val previousItem = nativePlayer.currentItem
+                runCurrent()
+                player.play(song.copy(id = "replacement"), "https://example.invalid/replacement")
+                runCurrent()
+                val notifications = NSNotificationCenter.defaultCenter
+                notifications.postNotificationName(AVPlayerItemDidPlayToEndTimeNotification, previousItem)
+                notifications.postNotificationName(AVPlayerItemFailedToPlayToEndTimeNotification, previousItem)
+                runCurrent()
+                assertEquals(0, completions)
+                assertTrue(player.isPlaying.value)
+                assertEquals(null, player.loadError.value)
+
+                repeat(2) {
+                    notifications.postNotificationName(AVPlayerItemDidPlayToEndTimeNotification, nativePlayer.currentItem)
+                }
+                runCurrent()
+                assertEquals(1, completions)
+                assertFalse(player.isPlaying.value)
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
     fun durationProximityDoesNotEmitEofBeforeNativeCompletionAndCompletionIsDeduplicated() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -159,6 +198,31 @@ class IosMusicPlayerLifecycleTest {
                 player.notifyPlaybackEnded()
                 runCurrent()
                 assertEquals(1, completions)
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
+    fun queuedCompletionCannotAdvanceReplacementPlayback() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val player = MusicPlayer()
+            val completions = mutableListOf<Long>()
+            backgroundScope.launch { player.onEOF.collect { completions += it } }
+            try {
+                player.play(song, "https://example.invalid/first")
+                runCurrent()
+                player.notifyPlaybackEnded()
+                player.play(song.copy(id = "replacement"), "https://example.invalid/replacement")
+                runCurrent()
+                assertEquals(1, completions.size)
+                assertFalse(player.consumePendingEof(completions.single()))
+
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertTrue(player.consumePendingEof(completions.last()))
+                assertFalse(player.consumePendingEof(completions.last()))
             } finally {
                 player.release()
             }

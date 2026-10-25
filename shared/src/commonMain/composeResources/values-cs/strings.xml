@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Domů</string>
     <string name="offline_mode">Offline režim</string>
     <string name="songs">Skladby</string>
@@ -274,7 +274,6 @@
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist je licencován pod GPL-3.0</string>
     <string name="yeah">Ano!</string>
-    <string name="credits_collaborators_section">Tým Metrolist Heroes</string>
     <string name="devmode_already_active" translatable="true">Vývojářský režim je již aktivní</string>
     <string name="discord_enable_rich_presence">Povolit Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Poslouchej Metrolist</string>
@@ -918,7 +917,6 @@
     <string name="see_all">Zobrazit vše</string>
     <string name="select_all">Vybrat vše</string>
     <string name="select">Vybrat</string>
-    <string name="unselect">Zrušit výběr</string>
     <string name="queue_selected">Vybráno</string>
     <string name="select_track_by_artist">Vybrat %1$s od %2$s</string>
     <string name="settings_storage_used">Využito %1$s</string>
@@ -1385,15 +1383,9 @@
     <string name="spotify_import_picker_description">Vyberte jeden z playlistu a přidejte ji do existujícího cíle nebo vyberte víc, abyste je vytvořili samostatně.</string>
     <string name="spotify_import_selected_count">%1$d vybraný</string>
     <string name="spotify_import_playlist_label">Spotify playlist</string>
-    <string name="spotify_import_song_count">%1$d skladba</string>
-    <string name="spotify_import_song_count_plural">%1$d skladby</string>
     <string name="spotify_import_review">Kontrola (%1$d)</string>
-    <string name="spotify_import_review_title">Kontrola Spotify playlistu</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d skladby</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlisty / %2$d skladby</string>
     <string name="spotify_import_limit_warning">Importy z Spotify jsou omezení na prvních 5,000 položek v každém playlistu.</string>
     <string name="spotify_import_choose_destination">Vyberte cíl</string>
-    <string name="spotify_import_import_playlists">Importovat playlisty</string>
     <string name="spotify_import_destination_description">Vytvořte synchronizovaný Youtube Music playlist nebo přidejte tyto skladby do těch které můžete upravovat.</string>
     <string name="spotify_import_create_new_playlist">Vytvořit nový Youtube Music playlist</string>
     <string name="spotify_import_existing_playlists">Existujicí playlisty</string>
@@ -1691,7 +1683,6 @@
     <string name="change_playlist_name">Změnit název playlistu</string>
     <string name="detail_remove_token">Odstranit token</string>
     <string name="go_back">Zpět</string>
-    <string name="go_forward">Dopředu</string>
     <string name="clear_search">Vymazat vyhledávání</string>
     <string name="downloading_count">Stahování (%1$d)</string>
     <string name="backup_picker_title">Obnovit Metrolist zálohu</string>
@@ -1921,7 +1912,6 @@
     <string name="import_error_load_failed">Nepodařilo se načíst playlist: %1$s</string>
     <string name="import_error_details_title">Detaily importu a chyby</string>
     <string name="import_error_details_summary">%1$d skladeb nelze načíst nebo spárovat:</string>
-    <string name="import_large_playlist_notice">Byl zjištěn velký playlist (%1$d skladeb). Import probíhá na pozadí a po dokončení tě upozorníme.</string>
     <string name="import_error_empty_input">Vstup nesmí být prázdný</string>
     <string name="import_error_youtube_dedicated_flow">YouTube playlisty musí být importováný přes vyhrazený YouTube import postup</string>
     <string name="import_error_no_tracks_recognized">Žádné skladby nebyly rozpoznány z poskytnutého textu nebo odkazu</string>
@@ -2220,6 +2210,8 @@
     <string name="upload_empty_file">Vybraný soubor je prázdný nebo jeho velikost není dostupná.</string>
     <string name="upload_too_large">Soubory nahrávané do YouTube Music musí být menší než 300 MB.</string>
     <string name="upload_http_error">Nahrávání selhalo (%1$d).</string>
+    <string name="like_all">Vše do oblíbených</string>
+    <string name="dislike_all">Nelíbí se u všeho</string>
     <string name="downloads_empty">Právě neprobíhá žádné stahování</string>
     <string name="edit_playlist_cover">Upravit obal playlistu</string>
     <string name="choose_from_library">Vybrat z knihovny</string>

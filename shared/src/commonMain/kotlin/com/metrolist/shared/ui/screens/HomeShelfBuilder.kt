@@ -23,147 +23,162 @@ object HomeShelfBuilder {
             val seenItemKeys = mutableSetOf<String>()
             val seenShelfTitles = mutableSetOf<String>()
 
-            // Speed Dial
             val userPlaylistIds = state.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
-            val uniqueSpeedDial =
-                state.speedDialItems
-                    .distinctBy(::canonicalHomeItemId)
-                    .filter { item ->
-                        val isPinned = item.id in state.speedDialPinnedIds
-                        isPinned || !(item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in userPlaylistIds))
-                    }
-            if (uniqueSpeedDial.isNotEmpty()) {
-                text.speedDial
-                    .trim()
-                    .lowercase()
-                    .takeIf { it.isNotBlank() }
-                    ?.let { seenShelfTitles.add(it) }
-                add(
-                    HomeShelf(
-                        key = "speed_dial",
-                        title = text.speedDial,
-                        items = uniqueSpeedDial,
-                        style = HomeShelfStyle.SPEED_DIAL,
-                        rows = 3,
-                        speedDialPinnedIds = state.speedDialPinnedIds,
-                        speedDialSurprisePinned = state.speedDialSurprisePinned,
-                    ),
-                )
+            // Speed Dial
+            if (sectionVisibility[text.speedDial] != false) {
+                val uniqueSpeedDial =
+                    state.speedDialItems
+                        .distinctBy(::canonicalHomeItemId)
+                        .filter { item ->
+                            val isPinned = item.id in state.speedDialPinnedIds
+                            isPinned || !(item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in userPlaylistIds))
+                        }
+                if (uniqueSpeedDial.isNotEmpty()) {
+                    text.speedDial
+                        .trim()
+                        .lowercase()
+                        .takeIf { it.isNotBlank() }
+                        ?.let { seenShelfTitles.add(it) }
+                    add(
+                        HomeShelf(
+                            key = "speed_dial",
+                            title = text.speedDial,
+                            items = uniqueSpeedDial,
+                            style = HomeShelfStyle.SPEED_DIAL,
+                            rows = 3,
+                            speedDialPinnedIds = state.speedDialPinnedIds,
+                            speedDialSurprisePinned = state.speedDialSurprisePinned,
+                        ),
+                    )
+                }
             }
 
             // Keep Listening / Listen Again
-            val uniqueKeepListening =
-                (
-                    state.keepListening +
-                        state.sections.filter { it.browseId?.startsWith("FEmusic_listen_again") == true }.flatMap { it.items }
-                ).distinctBy(::canonicalHomeItemId)
-                    .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-            if (uniqueKeepListening.isNotEmpty() && seenShelfTitles.add(text.keepListening.trim().lowercase())) {
-                add(
-                    HomeShelf(
-                        key = "keep_listening",
-                        title = text.keepListening,
-                        items = uniqueKeepListening,
-                        style = HomeShelfStyle.SONG_GRID,
-                        headerAction = HomeShelfHeaderAction.BROWSE,
-                        rows = 2,
-                        browseId = "FEmusic_listen_again",
-                    ),
-                )
+            if (sectionVisibility[text.keepListening] != false) {
+                val uniqueKeepListening =
+                    (
+                        state.keepListening +
+                            state.sections.filter { it.browseId?.startsWith("FEmusic_listen_again") == true }.flatMap { it.items }
+                    ).distinctBy(::canonicalHomeItemId)
+                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueKeepListening.isNotEmpty() && seenShelfTitles.add(text.keepListening.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "keep_listening",
+                            title = text.keepListening,
+                            items = uniqueKeepListening,
+                            style = HomeShelfStyle.SONG_GRID,
+                            headerAction = HomeShelfHeaderAction.BROWSE,
+                            rows = 2,
+                            browseId = "FEmusic_listen_again",
+                        ),
+                    )
+                }
             }
 
             // Quick Picks (Grid)
-            val uniqueQuickPicks =
-                state.quickPicks
-                    .distinctBy(::canonicalHomeItemId)
-                    .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-            if (uniqueQuickPicks.isNotEmpty() && seenShelfTitles.add(text.quickPicks.trim().lowercase())) {
-                add(
-                    HomeShelf(
-                        key = "quick_picks",
-                        title = text.quickPicks,
-                        items = uniqueQuickPicks,
-                        style = HomeShelfStyle.SONG_GRID,
-                        headerAction = HomeShelfHeaderAction.SHUFFLE,
-                        rows = 4,
-                        browseId = "FEmusic_quickpicks",
-                    ),
-                )
+            if (sectionVisibility[text.quickPicks] != false) {
+                val uniqueQuickPicks =
+                    state.quickPicks
+                        .distinctBy(::canonicalHomeItemId)
+                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueQuickPicks.isNotEmpty() && seenShelfTitles.add(text.quickPicks.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "quick_picks",
+                            title = text.quickPicks,
+                            items = uniqueQuickPicks,
+                            style = HomeShelfStyle.SONG_GRID,
+                            headerAction = HomeShelfHeaderAction.SHUFFLE,
+                            rows = 4,
+                            browseId = "FEmusic_quickpicks",
+                        ),
+                    )
+                }
             }
 
             // Forgotten Favorites
-            val uniqueForgottenFavorites =
-                state.forgottenFavorites
-                    .distinctBy(::canonicalHomeItemId)
-                    .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-            if (uniqueForgottenFavorites.isNotEmpty() && seenShelfTitles.add(text.forgottenFavorites.trim().lowercase())) {
-                add(
-                    HomeShelf(
-                        key = "forgotten_favorites",
-                        title = text.forgottenFavorites,
-                        items = uniqueForgottenFavorites,
-                        style = HomeShelfStyle.SONG_GRID,
-                        headerAction = HomeShelfHeaderAction.SHUFFLE,
-                        rows = 4,
-                        browseId = "FEmusic_forgotten_favorites",
-                    ),
-                )
+            if (sectionVisibility[text.forgottenFavorites] != false) {
+                val uniqueForgottenFavorites =
+                    state.forgottenFavorites
+                        .distinctBy(::canonicalHomeItemId)
+                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueForgottenFavorites.isNotEmpty() && seenShelfTitles.add(text.forgottenFavorites.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "forgotten_favorites",
+                            title = text.forgottenFavorites,
+                            items = uniqueForgottenFavorites,
+                            style = HomeShelfStyle.SONG_GRID,
+                            headerAction = HomeShelfHeaderAction.SHUFFLE,
+                            rows = 4,
+                            browseId = "FEmusic_forgotten_favorites",
+                        ),
+                    )
+                }
             }
 
             // New Releases
-            val uniqueNewReleases =
-                state.newReleases
-                    .distinctBy(::canonicalHomeItemId)
-                    .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-            if (uniqueNewReleases.isNotEmpty() && seenShelfTitles.add(text.newReleases.trim().lowercase())) {
-                add(
-                    HomeShelf(
-                        key = "new_releases",
-                        title = text.newReleases,
-                        items = uniqueNewReleases,
-                        style = HomeShelfStyle.CAROUSEL,
-                        headerAction = HomeShelfHeaderAction.BROWSE,
-                        browseId = "FEmusic_new_releases",
-                    ),
-                )
+            if (sectionVisibility[text.newReleases] != false) {
+                val uniqueNewReleases =
+                    state.newReleases
+                        .distinctBy(::canonicalHomeItemId)
+                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueNewReleases.isNotEmpty() && seenShelfTitles.add(text.newReleases.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "new_releases",
+                            title = text.newReleases,
+                            items = uniqueNewReleases,
+                            style = HomeShelfStyle.CAROUSEL,
+                            headerAction = HomeShelfHeaderAction.BROWSE,
+                            browseId = "FEmusic_new_releases",
+                        ),
+                    )
+                }
             }
 
             // Trending / Charts
-            val uniqueTrending =
-                state.trending
-                    .distinctBy(::canonicalHomeItemId)
-                    .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-            if (uniqueTrending.isNotEmpty() && seenShelfTitles.add(text.charts.trim().lowercase())) {
-                add(
-                    HomeShelf(
-                        key = "trending",
-                        title = text.charts,
-                        items = uniqueTrending,
-                        style = HomeShelfStyle.CAROUSEL,
-                        browseId = "FEmusic_charts",
-                    ),
-                )
+            if (sectionVisibility[text.charts] != false) {
+                val uniqueTrending =
+                    state.trending
+                        .distinctBy(::canonicalHomeItemId)
+                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueTrending.isNotEmpty() && seenShelfTitles.add(text.charts.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "trending",
+                            title = text.charts,
+                            items = uniqueTrending,
+                            style = HomeShelfStyle.CAROUSEL,
+                            browseId = "FEmusic_charts",
+                        ),
+                    )
+                }
             }
 
             // Album Charts
-            val uniqueAlbumCharts =
-                state.albumCharts
-                    .distinctBy(::canonicalHomeItemId)
-                    .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-            if (uniqueAlbumCharts.isNotEmpty() && seenShelfTitles.add(text.albumCharts.trim().lowercase())) {
-                add(
-                    HomeShelf(
-                        key = "album_charts",
-                        title = text.albumCharts,
-                        items = uniqueAlbumCharts,
-                        style = HomeShelfStyle.ALBUM_CAROUSEL,
-                        browseId = "FEmusic_charts",
-                    ),
-                )
+            if (sectionVisibility[text.albumCharts] != false) {
+                val uniqueAlbumCharts =
+                    state.albumCharts
+                        .distinctBy(::canonicalHomeItemId)
+                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueAlbumCharts.isNotEmpty() && seenShelfTitles.add(text.albumCharts.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "album_charts",
+                            title = text.albumCharts,
+                            items = uniqueAlbumCharts,
+                            style = HomeShelfStyle.ALBUM_CAROUSEL,
+                            browseId = "FEmusic_charts",
+                        ),
+                    )
+                }
             }
 
             // Similar To
             state.similarRecommendations.forEachIndexed { index, recommendation ->
+                if (sectionVisibility["${text.similarTo} ${recommendation.artist.title}"] == false) return@forEachIndexed
                 val uniqueSimilar =
                     recommendation.items
                         .distinctBy(::canonicalHomeItemId)
@@ -189,57 +204,63 @@ object HomeShelfBuilder {
             }
 
             // Community Playlists
-            val uniqueCommunity =
-                state.communityPlaylist
-                    .distinctBy(::canonicalHomeItemId)
-                    .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-            if (uniqueCommunity.isNotEmpty() && seenShelfTitles.add(text.editorialPlaylists.trim().lowercase())) {
-                add(
-                    HomeShelf(
-                        key = "community_playlists",
-                        title = text.editorialPlaylists,
-                        items = uniqueCommunity,
-                        style = HomeShelfStyle.CAROUSEL,
-                        headerAction = HomeShelfHeaderAction.BROWSE,
-                        browseId = "FEmusic_community",
-                    ),
-                )
+            if (sectionVisibility[text.editorialPlaylists] != false) {
+                val uniqueCommunity =
+                    state.communityPlaylist
+                        .distinctBy(::canonicalHomeItemId)
+                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueCommunity.isNotEmpty() && seenShelfTitles.add(text.editorialPlaylists.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "community_playlists",
+                            title = text.editorialPlaylists,
+                            items = uniqueCommunity,
+                            style = HomeShelfStyle.CAROUSEL,
+                            headerAction = HomeShelfHeaderAction.BROWSE,
+                            browseId = "FEmusic_community",
+                        ),
+                    )
+                }
             }
 
             // Recap Playlists
-            val uniqueRecap =
-                state.recapPlaylists
-                    .distinctBy(::canonicalHomeItemId)
-                    .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-            if (uniqueRecap.isNotEmpty() && seenShelfTitles.add(text.recapPlaylists.trim().lowercase())) {
-                add(
-                    HomeShelf(
-                        key = "recap_playlists",
-                        title = text.recapPlaylists,
-                        items = uniqueRecap,
-                        style = HomeShelfStyle.CAROUSEL,
-                        browseId = "FEmusic_listening_review",
-                    ),
-                )
+            if (sectionVisibility[text.recapPlaylists] != false) {
+                val uniqueRecap =
+                    state.recapPlaylists
+                        .distinctBy(::canonicalHomeItemId)
+                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueRecap.isNotEmpty() && seenShelfTitles.add(text.recapPlaylists.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "recap_playlists",
+                            title = text.recapPlaylists,
+                            items = uniqueRecap,
+                            style = HomeShelfStyle.CAROUSEL,
+                            browseId = "FEmusic_listening_review",
+                        ),
+                    )
+                }
             }
 
             // Podcasts
-            val uniquePodcasts =
-                state.podcasts
-                    .distinctBy(::canonicalHomeItemId)
-                    .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-            if (uniquePodcasts.isNotEmpty() && seenShelfTitles.add(text.podcastsForYou.trim().lowercase())) {
-                add(
-                    HomeShelf(
-                        key = "podcasts",
-                        title = text.podcastsForYou,
-                        items = uniquePodcasts,
-                        style = HomeShelfStyle.SONG_GRID,
-                        headerAction = HomeShelfHeaderAction.BROWSE,
-                        rows = 2,
-                        browseId = "FEmusic_immersive",
-                    ),
-                )
+            if (sectionVisibility[text.podcastsForYou] != false) {
+                val uniquePodcasts =
+                    state.podcasts
+                        .distinctBy(::canonicalHomeItemId)
+                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniquePodcasts.isNotEmpty() && seenShelfTitles.add(text.podcastsForYou.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "podcasts",
+                            title = text.podcastsForYou,
+                            items = uniquePodcasts,
+                            style = HomeShelfStyle.SONG_GRID,
+                            headerAction = HomeShelfHeaderAction.BROWSE,
+                            rows = 2,
+                            browseId = "FEmusic_immersive",
+                        ),
+                    )
+                }
             }
 
             state.sections

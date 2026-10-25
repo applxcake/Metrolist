@@ -31,6 +31,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -39,12 +43,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -53,6 +62,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -63,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -72,8 +83,25 @@ internal fun SettingsSearchField(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textFieldState = rememberTextFieldState(initialText = query)
+    val latestValue by rememberUpdatedState(query)
+    val latestOnValueChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { text ->
+            if (text != latestValue) latestOnValueChange(text)
+        }
+    }
+
     val searchLabel = stringResource(Res.string.settings_search_placeholder)
     val focusManager = LocalFocusManager.current
+    val isTv = LocalIsTv.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var tvKeyboardRequested by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
     Surface(
@@ -104,16 +132,24 @@ internal fun SettingsSearchField(
                     )
                 }
                 BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
+                    state = textFieldState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     interactionSource = interactionSource,
+                    keyboardOptions = KeyboardOptions(showKeyboardOnFocus = !isTv || tvKeyboardRequested),
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .onFocusChanged { if (!it.isFocused) tvKeyboardRequested = false }
                             .onPreviewKeyEvent { event ->
+                                if (isTv && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                                    if (event.type == KeyEventType.KeyUp) {
+                                        tvKeyboardRequested = true
+                                        keyboardController?.show()
+                                    }
+                                    return@onPreviewKeyEvent true
+                                }
                                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                 when (event.key) {
                                     Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
@@ -132,7 +168,7 @@ internal fun SettingsSearchField(
     }
 }
 
-private data class SettingsSearchResult(
+internal data class SettingsSearchResult(
     val page: SettingsPageRegistration,
     val item: SettingsItemRegistration?,
     val context: String? = null,
@@ -146,51 +182,7 @@ internal fun SettingsSearchResults(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val normalized = query.trim().lowercase()
-    val results =
-        remember(registry, normalized) {
-            if (normalized.isBlank()) {
-                emptyList()
-            } else {
-                registry.pages
-                    .flatMap { page ->
-                        buildList {
-                            if (page.title.lowercase().contains(normalized) || page.subtitle.lowercase().contains(normalized)) {
-                                add(SettingsSearchResult(page, null))
-                            }
-                            if (!page.custom) {
-                                page.groups.forEach { group ->
-                                    group.items.forEach { item ->
-                                        if (
-                                            page.id == SettingsPageId.HIDDEN_LIBRARY_ITEMS ||
-                                            page.id == SettingsPageId.BLOCKED_SONGS ||
-                                            page.id == SettingsPageId.BLOCKED_ARTISTS
-                                        ) {
-                                            return@forEach
-                                        }
-                                        val titleMatches = item.title.lowercase().contains(normalized)
-                                        val descriptionMatches =
-                                            item.description
-                                                .orEmpty()
-                                                .lowercase()
-                                                .contains(normalized)
-                                        val groupMatches = group.title.lowercase().contains(normalized)
-                                        if (titleMatches || descriptionMatches || groupMatches) {
-                                            val context =
-                                                when {
-                                                    descriptionMatches -> item.description
-                                                    groupMatches -> group.title
-                                                    else -> item.description
-                                                }
-                                            add(SettingsSearchResult(page, item, context))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }.distinctBy { it.page.id to it.item?.id }
-            }
-        }
+    val results = rememberSettingsSearchResults(registry, query)
     if (results.isEmpty()) {
         Column(
             modifier = modifier.fillMaxWidth().padding(vertical = 32.dp),
@@ -235,7 +227,7 @@ internal fun SettingsSearchResults(
 }
 
 @Composable
-private fun SearchResultRow(
+internal fun SearchResultRow(
     result: SettingsSearchResult,
     query: String,
     first: Boolean,
@@ -310,6 +302,57 @@ private fun highlightSearchMatches(
                 append(text.substring(matchIndex, matchIndex + match.length))
             }
             currentIndex = matchIndex + match.length
+        }
+    }
+}
+
+@Composable
+internal fun rememberSettingsSearchResults(
+    registry: SettingsUiRegistry,
+    query: String,
+): List<SettingsSearchResult> {
+    val normalized = query.trim().lowercase()
+    return remember(registry, normalized) {
+        if (normalized.isBlank()) {
+            emptyList()
+        } else {
+            registry.pages
+                .flatMap { page ->
+                    buildList {
+                        if (page.title.lowercase().contains(normalized) || page.subtitle.lowercase().contains(normalized)) {
+                            add(SettingsSearchResult(page, null))
+                        }
+                        if (!page.custom) {
+                            page.groups.forEach { group ->
+                                group.items.forEach { item ->
+                                    if (
+                                        page.id == SettingsPageId.HIDDEN_LIBRARY_ITEMS ||
+                                        page.id == SettingsPageId.BLOCKED_SONGS ||
+                                        page.id == SettingsPageId.BLOCKED_ARTISTS
+                                    ) {
+                                        return@forEach
+                                    }
+                                    val titleMatches = item.title.lowercase().contains(normalized)
+                                    val descriptionMatches =
+                                        item.description
+                                            .orEmpty()
+                                            .lowercase()
+                                            .contains(normalized)
+                                    val groupMatches = group.title.lowercase().contains(normalized)
+                                    if (titleMatches || descriptionMatches || groupMatches) {
+                                        val context =
+                                            when {
+                                                descriptionMatches -> item.description
+                                                groupMatches -> group.title
+                                                else -> item.description
+                                            }
+                                        add(SettingsSearchResult(page, item, context))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.distinctBy { it.page.id to it.item?.id }
         }
     }
 }

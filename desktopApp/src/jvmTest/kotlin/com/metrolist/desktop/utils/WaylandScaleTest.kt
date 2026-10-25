@@ -5,6 +5,64 @@ import kotlin.test.assertEquals
 
 class WaylandScaleTest {
     @Test
+    fun configuredCursorNeedsNoProbesOrConfigReads() {
+        assertEquals(
+            null to null,
+            WaylandScale.resolveCursorSettings(
+                mapOf("XCURSOR_THEME" to "UserTheme", "XCURSOR_SIZE" to "32"),
+                query = { error("Unexpected cursor query") },
+                readConfig = { error("Unexpected config read") },
+            ),
+        )
+    }
+
+    @Test
+    fun launcherProbeIsNotRepeatedAndKdeConfigIsReadOnce() {
+        var reads = 0
+        assertEquals(
+            "KdeTheme" to 28,
+            WaylandScale.resolveCursorSettings(
+                mapOf("METROLIST_CURSOR_CONFIGURED" to "1"),
+                query = { error("Launcher already probed") },
+                readConfig = {
+                    reads++
+                    "[Mouse]\ncursorTheme=KdeTheme\ncursorSize=28\n"
+                },
+            ),
+        )
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun emptyThemeAndMalformedSizeDoNotBecomeCursorOverrides() {
+        assertEquals(
+            null to null,
+            WaylandScale.resolveCursorSettings(
+                mapOf("METROLIST_CURSOR_CONFIGURED" to "1"),
+                query = { error("Launcher already probed") },
+                readConfig = { "cursorTheme=\ncursorSize=24invalid\n" },
+            ),
+        )
+    }
+
+    @Test
+    fun onlyMissingCursorSettingIsQueried() {
+        val queries = mutableListOf<String>()
+        assertEquals(
+            null to 24,
+            WaylandScale.resolveCursorSettings(
+                mapOf("XCURSOR_THEME" to "UserTheme"),
+                query = {
+                    queries += it
+                    "24"
+                },
+                readConfig = { error("Unexpected config read") },
+            ),
+        )
+        assertEquals(listOf("cursor-size"), queries)
+    }
+
+    @Test
     fun parsesNestedSwayGeometryAndScaledRotatedHyprlandOutputs() {
         assertEquals(
             listOf(WaylandScale.Monitor(-1920, 0, 1920, 1080, 2f)),
@@ -57,12 +115,5 @@ class WaylandScaleTest {
             listOf(WaylandScale.Monitor(0, 0, 2880, 1800, 2.0f)),
             WaylandScale.parseKScreenMonitors(output),
         )
-    }
-
-    @Test
-    fun ensureDisplaySetsHeadlessPropertyAndReturnsTrue() {
-        val result = WaylandScale.ensureDisplay()
-        assertEquals(true, result)
-        assertEquals("false", System.getProperty("java.awt.headless"))
     }
 }

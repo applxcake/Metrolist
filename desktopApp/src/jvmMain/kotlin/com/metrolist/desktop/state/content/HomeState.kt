@@ -151,9 +151,10 @@ object HomeState {
 }
 
 internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.HomeUiState {
+    val userPlaylistIds = userPlaylists.mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
     val discovery =
-        mergeAndDeduplicateHomeSections(data.orEmpty() + discoverySections)
-            .filter { it.isDesktopHomeDiscoverySection() }
+        mergeAndDeduplicateHomeSections(data.orEmpty() + discoverySections, userPlaylistIds)
+            .filter { it.isDesktopHomeDiscoverySection(userPlaylistIds) }
 
     fun items(prefix: String): List<YTItem> = discovery.filter { it.browseId?.startsWith(prefix) == true }.flatMap(HomeSection::items)
 

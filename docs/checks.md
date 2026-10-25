@@ -1,0 +1,82 @@
+# Checks and CI
+
+Run the commands for each platform your change affects. Changes to common code require Android, desktop and iOS verification.
+
+## Platform checks
+
+```bash
+# Android
+./gradlew :androidApp:assembleDebug :androidApp:lintDebug :androidApp:testDebugUnitTest :shared:testAndroidHostTest :androidApp:ktlintCheck
+
+# Desktop and shared
+./gradlew :desktopApp:build :shared:desktopTest :shared:ktlintCheck :listenTogetherProto:ktlintCheck
+
+# Shared iOS tests, on macOS with Xcode
+./gradlew :shared:iosSimulatorArm64Test
+```
+
+Run debug verification separately from release packaging. Shared `BuildConfig.DEBUG` depends on requested task names, so adding a release task disables logging that some backend tests expect.
+
+`:desktopApp:build` includes desktop ktlint and backend tests, but not shared tests. `:shared:desktopTest` also runs `:shared:testServerWithoutReflection`; that task owns three embedded-server suites and removes them from the general test filter to avoid duplicate runs. To select one of those suites, use `:shared:testServerWithoutReflection --tests <suite>`.
+
+Android lint uses `androidApp/lint-baseline.xml`. Translation and resource checks cannot see all shared Compose accessors, so lint disables `MissingTranslation`, `MissingQuantity`, `PluralsCandidate` and `UnusedResources`.
+
+Live YouTube tests are opt-in and never run in CI. See [InnerTube live tests](innertube.md#live-tests).
+
+## Repository scripts
+
+Run the relevant tests when changing scripts, translations, hooks or packaging:
+
+```bash
+python3 scripts/check_compose_resource_escapes.py
+python3 scripts/test_compose_resource_escapes.py
+python3 scripts/test_hooks.py
+python3 scripts/test_build_ios.py
+python3 scripts/test_build_appimage.py
+python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
+python3 .github/tests/test_desktop_launcher.py
+python3 scripts/test_import_official_translations.py
+python3 -m unittest discover -s scripts -p 'test_collect_android_apks.py'
+
+# Not run in CI
+python3 scripts/test_find_unused_strings.py
+python3 -m unittest scripts/test_tester_release_version.py
+```
+
+The escape check rejects Android-only `\'` and `%%`, which Compose renders literally. Translation import and pruning are described in [strings.md](strings.md). Dictionary verification commands are in [japanese-romanization.md](japanese-romanization.md#verification).
+
+## Pre-commit hook
+
+Enable both hooks with `./scripts/setup-hooks.sh` in each checkout. Python 3 must be on `PATH`.
+
+`pre-commit` runs `git diff --cached --check`, then validates changed `shared/src/commonMain/composeResources/values*/strings.xml` files from the Git index. It rejects malformed XML and Android-only `\'` or `%%` escapes. Unstaged edits do not affect the result; deleted files are skipped. It never formats, stages, stashes or discards work. Builds and formatting checks remain separate.
+
+## Commit-message hook
+
+`commit-msg` requires a Conventional Commit subject in the form `<type>[optional scope][!]: <description>`, with a nonempty description and no trailing period or whitespace. Allowed types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` and `revert`. Bodies and footers are allowed.
+
+The check is strict. Git-generated `fixup!`, `squash!`, `amend!` and plain merge/revert subjects are rejected too. The hook reports an error without rewriting the message.
+
+`scripts/test_hooks.py` exercises both hooks in a temporary repository, including partial staging and alternate indexes, without committing or touching the real worktree.
+
+## Packaging failures
+
+Normal build tasks run their integrity checks automatically. If one fails, inspect its diagnostic rather than bypassing it:
+
+- Android string generation rejects referenced keys missing from the shared catalog. APK verification requires the Compose `strings.commonMain.cvr` asset.
+- Desktop checks require compiled application classes, readable JARs, the correct platform's natives and the Java 25 runtime with its CDS archive and launcher options. They reject removed QuickJS, reflection and pinyin dependencies. See [desktop.md](desktop.md) and [kotlin-reflect.md](kotlin-reflect.md).
+- Kuromoji checks reject bundled dictionary payloads or changed vendored engine assets. See [japanese-romanization.md](japanese-romanization.md).
+
+The platform workflow YAML files under `.github/workflows/` define triggers and the full check lists. Documentation-only changes do not trigger every platform build.
+
+## CI cache rules
+
+Preserve these rules when changing workflows:
+
+- Verification builds use `-Pmetrolist.sourceRevision=` to avoid invalidating Kotlin compilation on every commit. Published packages retain the real revision. On iOS, clear it only for backend tests, not the Xcode archive.
+- Give each distinct task graph its own `prepare-ci-gradle` cache scope. Android debug and release, and iOS tests and packaging, must not overwrite each other's caches.
+- Do not persist the configuration cache for builds that read credentials during configuration. Release Android and desktop packaging use `--no-configuration-cache` to avoid serializing secrets into a cache entry.
+- Pull requests may restore caches but must not save them. Keep native cache keys specific to runner architecture, OS and toolchain. iOS caches `~/.konan` separately; test and packaging jobs must both pass.
+- Release Android skips `lintVitalRelease` with `-x` because debug verification already runs lint. Do not replace this with `checkReleaseBuilds = false`, which unregisters the task.
+
+Measure cache changes on hosted runners with cold and repeated warm runs. Local timings do not establish CI speedups.

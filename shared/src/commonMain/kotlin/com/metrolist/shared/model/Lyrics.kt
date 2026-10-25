@@ -17,6 +17,8 @@ data class WordTimestamp(
      * as the main words; renderers can style them differently (smaller, italic).
      */
     val isBackground: Boolean = false,
+    /** True when this interval was synthesized from the containing line rather than supplied as word timing. */
+    val isLineTimed: Boolean = false,
 )
 
 //  Line entry ─
@@ -77,6 +79,7 @@ data class MlxMeta(
     val version: String = "1.0",
     val lyricSource: String? = null,
     val lastFetched: String? = null,
+    val ignoreRetiming: Boolean = false,
     val provider: String? = null,
     val subprovider: String? = null,
     val sourceFormat: String? = null,
@@ -148,6 +151,7 @@ fun lyricsProviderLabel(
 data class LyricsWithProvider(
     val lyrics: String,
     val provider: String,
+    val isComplete: Boolean = true,
 )
 
 enum class LyricsTimingKind {

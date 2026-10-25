@@ -31,11 +31,12 @@ import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear_selection
+import com.metrolist.shared.generated.resources.import_playlists
 import com.metrolist.shared.generated.resources.select_all
-import com.metrolist.shared.generated.resources.spotify_import_import_playlists
-import com.metrolist.shared.generated.resources.spotify_import_song_count
+import com.metrolist.shared.generated.resources.spotify_playlist_track_count
 import com.metrolist.shared.ui.components.images.AsyncImage
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal data class DesktopImportPlaylist(
@@ -161,7 +162,11 @@ internal fun DesktopAccountPlaylistPickerDialog(
                                     )
                                     Text(
                                         if (playlist.trackCount > 0) {
-                                            stringResource(Res.string.spotify_import_song_count, playlist.trackCount)
+                                            pluralStringResource(
+                                                Res.plurals.spotify_playlist_track_count,
+                                                playlist.trackCount,
+                                                playlist.trackCount,
+                                            )
                                         } else {
                                             ""
                                         },
@@ -187,7 +192,7 @@ internal fun DesktopAccountPlaylistPickerDialog(
                         onClick = onReview,
                         enabled = selectedIds.isNotEmpty(),
                     ) {
-                        Text(stringResource(Res.string.spotify_import_import_playlists))
+                        Text(pluralStringResource(Res.plurals.import_playlists, selectedIds.size))
                     }
                 }
             }

@@ -329,48 +329,60 @@ object WaylandScale {
         fallbackScale.set(monitors.maxOf { it.scale })
     }
 
+    internal fun resolveCursorSettings(
+        environment: Map<String, String>,
+        query: (String) -> String?,
+        readConfig: () -> String?,
+    ): Pair<String?, Int?> {
+        val needsTheme = environment["XCURSOR_THEME"].isNullOrBlank()
+        val needsSize = environment["XCURSOR_SIZE"].isNullOrBlank()
+        if (!needsTheme && !needsSize) return null to null
+        val alreadyProbed = environment["METROLIST_CURSOR_CONFIGURED"] == "1"
+        var theme = if (needsTheme && !alreadyProbed) query("cursor-theme")?.trim()?.removeSurrounding("'") else null
+        var size = if (needsSize && !alreadyProbed) query("cursor-size")?.trim()?.toIntOrNull()?.takeIf { it > 0 } else null
+        if ((needsTheme && theme.isNullOrBlank()) || (needsSize && size == null)) {
+            val config = readConfig().orEmpty()
+            if (needsTheme && theme.isNullOrBlank()) {
+                theme =
+                    Regex("""(?m)^[\t ]*cursorTheme[\t ]*=[\t ]*(.*)$""")
+                        .find(config)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.trim()
+            }
+            if (needsSize && size == null) {
+                size =
+                    Regex("""(?m)^[\t ]*cursorSize[\t ]*=[\t ]*(\d+)[\t ]*$""")
+                        .find(config)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.toIntOrNull()
+                        ?.takeIf { it > 0 }
+            }
+        }
+        return theme?.takeIf(String::isNotBlank) to size
+    }
+
     private fun applyCursorTheme() {
         try {
-            var theme =
-                runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
-                    ?.trim()
-                    ?.removePrefix("'")
-                    ?.removeSuffix("'")
-            if (theme.isNullOrBlank()) {
-                val kcminputrc = File(System.getProperty("user.home"), ".config/kcminputrc")
-                if (kcminputrc.exists()) {
-                    theme =
-                        Regex("""cursorTheme\s*=\s*(.*)""")
-                            .find(kcminputrc.readText())
-                            ?.groupValues
-                            ?.get(1)
-                            ?.trim()
-                }
-            }
-            var size =
-                runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")
-                    ?.trim()
-                    ?.toIntOrNull()
-            if (size == null) {
-                val kcminputrc = File(System.getProperty("user.home"), ".config/kcminputrc")
-                if (kcminputrc.exists()) {
-                    size =
-                        Regex("""cursorSize\s*=\s*(.*)""")
-                            .find(kcminputrc.readText())
-                            ?.groupValues
-                            ?.get(1)
-                            ?.trim()
-                            ?.toIntOrNull()
-                }
-            }
+            val (theme, size) =
+                resolveCursorSettings(
+                    environment = System.getenv(),
+                    query = { runCommand("gsettings", "get", "org.gnome.desktop.interface", it) },
+                    readConfig = {
+                        val configHome =
+                            System.getenv("XDG_CONFIG_HOME")?.takeIf(String::isNotBlank)?.let(::File)
+                                ?: File(System.getProperty("user.home"), ".config")
+                        File(configHome, "kcminputrc").takeIf(File::isFile)?.readText()
+                    },
+                )
+            if (theme == null && size == null) return
             val libc = Native.load("c", LibC::class.java) as LibC
-            if (!theme.isNullOrBlank() && System.getenv("XCURSOR_THEME") == null) {
+            if (theme != null) {
                 libc.setenv("XCURSOR_THEME", theme, 1)
                 libc.setenv("GDK_CURSOR_THEME", theme, 1)
             }
-            if (size != null && size > 0 && System.getenv("XCURSOR_SIZE") == null) {
-                libc.setenv("XCURSOR_SIZE", size.toString(), 1)
-            }
+            if (size != null) libc.setenv("XCURSOR_SIZE", size.toString(), 1)
         } catch (_: Throwable) {
         }
     }
@@ -484,16 +496,24 @@ object WaylandScale {
                             }
                         }
                     }
-                }.apply { start() }
+                }.apply {
+                    isDaemon = true
+                    start()
+                }
 
             if (!process.waitFor(2, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
-                process.inputStream.close()
-                readerThread.join(500)
+                readerThread.join(100)
                 null
             } else {
-                readerThread.join()
-                output.toString()
+                readerThread.join(100)
+                if (readerThread.isAlive) {
+                    null
+                } else if (process.exitValue() == 0) {
+                    output.toString()
+                } else {
+                    null
+                }
             }
         } catch (_: Exception) {
             null

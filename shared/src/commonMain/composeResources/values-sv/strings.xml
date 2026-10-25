@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Hem</string>
     <string name="offline_mode">Offline-läge</string>
     <string name="songs">Låtar</string>
@@ -258,7 +258,6 @@
     <string name="credits_license_name">Licens</string>
     <string name="credits_license_desc">Metrolist är licensierad under GPL-3.0-licensen.</string>
     <string name="yeah">Ja!</string>
-    <string name="credits_collaborators_section">Medarbetare</string>
     <string name="devmode_already_active" translatable="true">Utvecklarläget är redan aktiverat</string>
     <string name="discord_enable_rich_presence">Aktivera Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Lyssna på Metrolist</string>
@@ -897,7 +896,6 @@
     <string name="see_all">Visa alla</string>
     <string name="select_all">Markera alla</string>
     <string name="select">Välj</string>
-    <string name="unselect">Avmarkera</string>
     <string name="queue_selected">Välj</string>
     <string name="select_track_by_artist">Välj %1$s av %2$s</string>
     <string name="settings_storage_used">%1$s används</string>
@@ -1317,15 +1315,9 @@
     <string name="spotify_import_picker_description">Välj en spellista för att lägga till den i en befintlig destination, eller välj flera för att skapa dem var för sig.</string>
     <string name="spotify_import_selected_count">%1$d vald</string>
     <string name="spotify_import_playlist_label">Spotify-spellista</string>
-    <string name="spotify_import_song_count">%1$d låt</string>
-    <string name="spotify_import_song_count_plural">%1$d låtar</string>
     <string name="spotify_import_review">Granska (%1$d)</string>
-    <string name="spotify_import_review_title">Granska Spotify-spellistor</string>
-    <string name="spotify_import_playlist_count">%1$d spellista / %2$d låtar</string>
-    <string name="spotify_import_playlist_count_plural">%1$d spellistor / %2$d låtar</string>
     <string name="spotify_import_limit_warning">Spotify-importer begränsas till de första 5 000 objekten i varje spellista.</string>
     <string name="spotify_import_choose_destination">Välj destination</string>
-    <string name="spotify_import_import_playlists">Importera spellistor</string>
     <string name="spotify_import_destination_description">Skapa en synkroniserad YouTube Music-spellista eller lägg till dessa låtar i en som du kan redigera.</string>
     <string name="spotify_import_create_new_playlist">Skapa en ny YouTube Music-spellista</string>
     <string name="spotify_import_existing_playlists">Befintliga spellistor</string>
@@ -1447,7 +1439,6 @@
     <string name="exit_fullscreen">Lämna fullskärm</string>
     <string name="fullscreen">Fullskärm</string>
     <string name="go_back">Gå tillbaka</string>
-    <string name="go_forward">Gå frammåt</string>
     <string name="search_music">Sök musik</string>
     <string name="clear_search">Rensa sökning</string>
     <string name="remove_from_search_history">Ta bort %1$s från sökhistoriken</string>

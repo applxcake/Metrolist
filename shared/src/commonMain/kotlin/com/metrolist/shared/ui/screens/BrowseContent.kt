@@ -1,18 +1,17 @@
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -48,11 +47,9 @@ import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.nothing_to_show
 import com.metrolist.shared.generated.resources.retry
-import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.EpisodeItem
-import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
@@ -74,7 +71,6 @@ fun BrowseContent(
     onBackClick: (() -> Unit)?,
     onItemClick: (YTItem, List<SongItem>) -> Unit,
     onItemLongClick: ((YTItem) -> Unit)?,
-    onSectionClick: (HomeSection) -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = page.title,
@@ -105,16 +101,7 @@ fun BrowseContent(
                             if (expanded) {
                                 Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (categoriesOnly) {
-                                            Modifier.padding(end = 8.dp).background(
-                                                MaterialTheme.colorScheme.surfaceContainerLow,
-                                                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
-                                    ).padding(horizontal = if (categoriesOnly) 6.dp else 0.dp, vertical = 16.dp)
+                                    .padding(horizontal = if (categoriesOnly) 6.dp else 0.dp, vertical = 16.dp)
                             } else {
                                 Modifier
                             },
@@ -152,22 +139,29 @@ fun BrowseContent(
 
             isLoading && page.sections.isEmpty() -> {
                 val loadingLabel = stringResource(Res.string.loading)
-                LazyColumn(
-                    Modifier.fillMaxSize().semantics { contentDescription = loadingLabel },
-                    contentPadding = padding,
+                LazyVerticalGrid(
+                    columns = currentGridCells(),
+                    modifier = Modifier.fillMaxSize().semantics { contentDescription = loadingLabel },
+                    contentPadding =
+                        PaddingValues(
+                            start = padding.calculateLeftPadding(layoutDirection) + 16.dp,
+                            top = padding.calculateTopPadding(),
+                            end = padding.calculateRightPadding(layoutDirection) + 16.dp,
+                            bottom = padding.calculateBottomPadding(),
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
+                    verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
                     userScrollEnabled = false,
                 ) {
-                    items(3) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.55f).height(28.dp).clip(RoundedCornerShape(4.dp)))
-                            repeat(4) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    ImageLoadingPlaceholder(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)))
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
-                                        ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(12.dp))
-                                    }
-                                }
+                    repeat(3) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            ImageLoadingPlaceholder(Modifier.padding(vertical = 8.dp).fillMaxWidth(0.55f).height(28.dp))
+                        }
+                        items(12) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ImageLoadingPlaceholder(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)))
+                                ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
+                                ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(12.dp))
                             }
                         }
                     }
@@ -183,17 +177,7 @@ fun BrowseContent(
             else -> {
                 LazyVerticalGrid(
                     columns = currentGridCells(),
-                    modifier =
-                        Modifier.fillMaxSize().then(
-                            if (categoriesOnly) {
-                                Modifier
-                                    .padding(
-                                        horizontal = 16.dp,
-                                    ).background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = if (categoriesOnly) 16.dp else 0.dp),
                     contentPadding =
                         PaddingValues(
                             start = padding.calculateLeftPadding(layoutDirection) + if (categoriesOnly) 0.dp else 16.dp,
@@ -221,32 +205,32 @@ fun BrowseContent(
                                             ).padding(top = 15.dp, bottom = 10.dp),
                                 )
                             }
-                            section.items.chunked(2).forEachIndexed { row, items ->
-                                item(key = "section_${sectionIndex}_row_$row", span = { GridItemSpan(maxLineSpan) }) {
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                horizontal = if (categoriesOnly) 6.dp else 22.dp,
-                                            ).padding(bottom = if (row == (section.items.size - 1) / 2) 0.dp else 3.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        items.forEachIndexed { column, item ->
-                                            val lastRow = row == (section.items.size - 1) / 2
-                                            GenreCard(
-                                                title = item.title,
-                                                onClick = { onItemClick(item, songs) },
-                                                shape =
-                                                    RoundedCornerShape(
-                                                        topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
-                                                        topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
-                                                        bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
-                                                        bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
-                                                    ),
-                                                modifier = Modifier.weight(1f),
-                                            )
+                            item(key = "section_${sectionIndex}_categories", span = { GridItemSpan(maxLineSpan) }) {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = if (categoriesOnly) 6.dp else 22.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    section.items.chunked(2).forEachIndexed { row, items ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            items.forEachIndexed { column, item ->
+                                                val lastRow = row == (section.items.size - 1) / 2
+                                                GenreCard(
+                                                    title = item.title,
+                                                    onClick = { onItemClick(item, songs) },
+                                                    shape =
+                                                        RoundedCornerShape(
+                                                            topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
+                                                            topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
+                                                            bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
+                                                            bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
+                                                        ),
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                            if (items.size == 1) Spacer(Modifier.weight(1f))
                                         }
-                                        if (items.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -255,7 +239,6 @@ fun BrowseContent(
                                 item(key = "section_${sectionIndex}_title", span = { GridItemSpan(maxLineSpan) }) {
                                     SectionTitle(
                                         title = section.title,
-                                        onClick = if (section.browseId != null) ({ onSectionClick(section) }) else null,
                                         modifier = Modifier.padding(vertical = 8.dp),
                                     )
                                 }
@@ -272,17 +255,12 @@ fun BrowseContent(
                                         item = item,
                                         onClick = { onItemClick(item, songs) },
                                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-                                        onShowMenu =
-                                            onItemLongClick?.takeUnless { item is AlbumItem }?.let { callback ->
-                                                { callback(item) }
-                                            },
                                     )
                                 } else {
                                     YTGridItem(
                                         item = item,
                                         onClick = { onItemClick(item, songs) },
                                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-                                        onShowMenu = onItemLongClick?.takeUnless { item is AlbumItem },
                                         modifier = Modifier.fillMaxWidth(),
                                         fillWidth = true,
                                     )

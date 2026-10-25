@@ -7,6 +7,32 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PcmSilenceSkipperTest {
+    @Test
+    fun batchedNoisePreservesPcmAndSkipClockAcrossChunkBoundaries() {
+        val noise = ByteArray(1_000 * 4) { if (it % 2 == 1) 16 else 7 }
+        val input = noise + ByteArray(150 * 4) + noise + ByteArray(250 * 4) + noise
+
+        fun process(chunkBytes: Int): Pair<ByteArray, List<Pair<Long, Long>>> {
+            val skipper = PcmSilenceSkipper(1_000, 2)
+            val skips = mutableListOf<Pair<Long, Long>>()
+            val output = mutableListOf<Byte>()
+            for (offset in input.indices step chunkBytes) {
+                output +=
+                    skipper
+                        .process(input.copyOfRange(offset, minOf(input.size, offset + chunkBytes)), true, true) { at, count ->
+                            skips += at to count
+                        }.toList()
+            }
+            output += skipper.drain().toList()
+            return output.toByteArray() to skips
+        }
+        val whole = process(input.size)
+        val split = process(124)
+        assertContentEquals(whole.first, split.first)
+        assertEquals(whole.second, split.second)
+        assertEquals(listOf(1_020L to 80L, 2_090L to 80L, 2_110L to 80L), whole.second)
+    }
+
     @Test fun preservesShortGapsAndNoiseInEitherChannelAcrossBuffers() {
         val skipper = PcmSilenceSkipper(1_000, 2)
         val silence = ByteArray(99 * 4)

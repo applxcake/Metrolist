@@ -6,7 +6,9 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 
@@ -18,6 +20,7 @@ interface LyricsFetcher {
         album: String? = null,
         videoId: String? = null,
         provider: LyricsProvider = LyricsProvider.AUTO,
+        isVideoContext: Boolean = false,
     ): LyricsWithProvider?
 
     suspend fun getLyricsResults(
@@ -27,7 +30,8 @@ interface LyricsFetcher {
         album: String? = null,
         videoId: String? = null,
         provider: LyricsProvider = LyricsProvider.AUTO,
-    ): List<LyricsWithProvider> = listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider))
+        isVideoContext: Boolean = false,
+    ): List<LyricsWithProvider> = listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider, isVideoContext))
 }
 
 class LyricsClient(
@@ -54,13 +58,14 @@ class LyricsClient(
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
+        isVideoContext: Boolean,
     ): LyricsWithProvider? {
         val durationMs = duration ?: 0L
         val durationSec = durationMs / 1000
         return when (provider) {
             LyricsProvider.LYPRIO -> {
                 val lyprio = checkNotNull(lyprioLyricsProvider) { "Lyprio is not configured" }
-                result("Lyprio") { lyprio.getLyrics(title, artist, duration, album, videoId) }
+                lyprio.getLyrics(title, artist, duration, album, videoId)
             }
 
             LyricsProvider.BETTERLYRICS -> {
@@ -72,7 +77,7 @@ class LyricsClient(
             }
 
             LyricsProvider.UNISON -> {
-                result("Unison") { unisonLyricsProvider.getLyrics(title, artist, duration, album, videoId) }
+                result("Unison") { unisonLyricsProvider.getLyrics(title, artist, duration, album, videoId, isVideoContext) }
             }
 
             LyricsProvider.SIMPMUSIC -> {
@@ -109,17 +114,31 @@ class LyricsClient(
 
             LyricsProvider.AUTO -> {
                 var failure: Exception? = null
-                val lyrics =
-                    defaultProviderOrder.firstNotNullOfOrNull { candidate ->
-                        try {
-                            getLyrics(title, artist, duration, album, videoId, candidate)
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Exception) {
-                            failure = error
-                            null
+                var lyrics: LyricsWithProvider? = null
+                var bestTimingKind = LyricsTimingKind.UNSYNCED
+                val providers =
+                    LyricsProvider.preferredProvidersForFetch(
+                        LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+                        LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+                    )
+                for (candidate in providers) {
+                    try {
+                        for (result in listOfNotNull(getLyrics(title, artist, duration, album, videoId, candidate, isVideoContext))) {
+                            val parsed = LyricsUtils.parseLyrics(result.lyrics)
+                            if (parsed.none { it.text.isNotBlank() }) continue
+                            val timingKind = lyricsTimingKind(parsed)
+                            if (lyrics == null || timingKind > bestTimingKind) {
+                                lyrics = result
+                                bestTimingKind = timingKind
+                            }
                         }
+                        if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) break
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        failure = error
                     }
+                }
                 if (lyrics == null) failure?.let { throw it }
                 lyrics
             }
@@ -133,33 +152,17 @@ class LyricsClient(
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
+        isVideoContext: Boolean,
     ): List<LyricsWithProvider> =
         if (provider == LyricsProvider.LYPRIO) {
             val lyprio = checkNotNull(lyprioLyricsProvider) { "Lyprio is not configured" }
             lyprio.getLyricsResults(title, artist, duration, album, videoId).map { LyricsWithProvider(it, "Lyprio") }
         } else {
-            listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider))
+            listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider, isVideoContext))
         }
 
     private suspend fun result(
         provider: String,
         fetch: suspend () -> String?,
     ): LyricsWithProvider? = fetch()?.let { LyricsWithProvider(it, provider) }
-
-    private companion object {
-        val defaultProviderOrder =
-            listOf(
-                LyricsProvider.LYPRIO,
-                LyricsProvider.BETTERLYRICS,
-                LyricsProvider.LRCRED,
-                LyricsProvider.UNISON,
-                LyricsProvider.LRCLIB,
-                LyricsProvider.KUGOU,
-                LyricsProvider.PAXSENIX,
-                LyricsProvider.LYRICSPLUS,
-                LyricsProvider.ZEMER,
-                LyricsProvider.YOUTUBESUBTITLE,
-                LyricsProvider.YOUTUBE,
-            )
-    }
 }

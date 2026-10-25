@@ -21,6 +21,24 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class MobileWorkflowsTest {
     @Test
+    fun failedBrowserLaunchClearsOnlyTheSessionThatAttemptedIt() {
+        val errors = mutableListOf<String>()
+        val workflow = MobileAccountWorkflow(error = { errors += it })
+        val first = DiscordAuthSession("https://discord.com/oauth2/authorize", "metrolist-auth://discord/callback", "verifier", "first")
+        val second = first.copy(state = "second")
+        workflow.startDiscordLogin(first)
+        workflow.startDiscordLogin(second)
+        workflow.failDiscordLogin(first)
+        assertEquals(second, workflow.pendingSession)
+        assertTrue(workflow.loginInProgress)
+        assertTrue(errors.isEmpty())
+        workflow.failDiscordLogin(second)
+        assertNull(workflow.pendingSession)
+        assertFalse(workflow.loginInProgress)
+        assertEquals(listOf("discord_error_no_browser"), errors)
+    }
+
+    @Test
     fun discordRejectsWrongStateAndStaleExchange() =
         runTest {
             val pending = CompletableDeferred<DiscordAuthResult>()
@@ -53,6 +71,42 @@ class MobileWorkflowsTest {
             login.expire(second)
             assertFalse(login.loginInProgress)
             assertEquals("discord_error_timeout", errors.last())
+        }
+
+    @Test
+    fun discordOAuthCallbackExchangesOnceAndRejectsForeignRedirects() =
+        runTest {
+            val session =
+                DiscordAuthSession("https://discord.com/oauth2/authorize", "metrolist-auth://discord/callback", "verifier", "state")
+            val exchanged = mutableListOf<Pair<String, DiscordAuthSession>>()
+            val connected = mutableListOf<String>()
+            val errors = mutableListOf<String>()
+            val login =
+                MobileAccountWorkflow(
+                    exchange = { code, pending ->
+                        exchanged += code to pending
+                        DiscordAuthResult("access", "refresh", 3600, "")
+                    },
+                    connect = { connected += it.accessToken },
+                    error = { errors += it },
+                )
+            login.startDiscordLogin(session)
+            assertFalse(login.handleDiscordCallback("metrolist-auth://discord/callback/other?code=wrong&state=state"))
+            assertTrue(login.loginInProgress)
+            val callback = "metrolist-auth://discord/callback?code=authorization%20code&state=state"
+            assertTrue(login.handleDiscordCallback(callback))
+            assertEquals(listOf("authorization code" to session), exchanged)
+            assertEquals(listOf("access"), connected)
+            assertFalse(login.handleDiscordCallback(callback))
+            assertNull(login.pendingSession)
+            assertFalse(login.loginInProgress)
+            assertTrue(errors.isEmpty())
+
+            login.startDiscordLogin(session)
+            assertTrue(login.handleDiscordCallback("metrolist-auth://discord/callback?error=access_denied&state=state"))
+            assertEquals(listOf("discord_error_denied"), errors)
+            assertFalse(login.loginInProgress)
+            assertEquals(1, exchanged.size)
         }
 
     @Test
@@ -154,6 +208,7 @@ class MobileWorkflowsTest {
             workflow.addTo(playlist)
             runCurrent()
             assertEquals(listOf("first", "second", "first"), saved)
+            assertEquals(PlaylistAddCompletion("Queue", 3), workflow.completion)
             assertNull(workflow.song)
             assertFalse(workflow.failed)
         }
@@ -181,6 +236,7 @@ class MobileWorkflowsTest {
             workflow.addTo(playlist, allowDuplicate = true)
             runCurrent()
             assertEquals(listOf(song, song), saved)
+            assertEquals(PlaylistAddCompletion("Queue", 2), workflow.completion)
             assertTrue(workflow.songs.isEmpty())
         }
 }

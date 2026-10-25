@@ -7,14 +7,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntSize
 import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,7 +28,11 @@ fun AnimatedCover(
     url: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    active: Boolean = true,
 ) {
+    val latestActive by rememberUpdatedState(active)
+    var loaded by remember(url) { mutableStateOf(false) }
+    var viewport by remember(url) { mutableStateOf(IntSize.Zero) }
     var frame by remember(url) { mutableStateOf<VideoFrame?>(null, neverEqualPolicy()) }
     val player =
         remember(url) {
@@ -36,7 +43,7 @@ fun AnimatedCover(
         }
 
     LaunchedEffect(player, url) {
-        val loaded =
+        loaded =
             withContext(Dispatchers.IO) {
                 player.load(
                     url = url,
@@ -45,7 +52,19 @@ fun AnimatedCover(
             }
         if (loaded) {
             player.setVolume(0f)
-            player.play()
+            if (latestActive) player.play()
+        }
+    }
+
+    LaunchedEffect(player, loaded, active) {
+        if (loaded) {
+            if (active) player.play() else player.pause()
+        }
+    }
+    LaunchedEffect(player, viewport, contentScale) {
+        if (viewport.width > 0 && viewport.height > 0) {
+            delay(320)
+            player.setTargetSize(viewport.width, viewport.height, fillViewport = contentScale == ContentScale.Crop)
         }
     }
 
@@ -60,7 +79,7 @@ fun AnimatedCover(
         contentScale = contentScale,
         frameProvider = { frame },
         onViewportSizeChanged = { width, height ->
-            player.setTargetSize(width, height, fillViewport = contentScale == ContentScale.Crop)
+            viewport = IntSize(width, height)
         },
     )
 }

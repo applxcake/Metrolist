@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.menu
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.provider.OpenableColumns
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -33,6 +35,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,7 +48,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalPlaylistAdder
@@ -180,9 +186,9 @@ fun PlayerMenu(
                         putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
                         putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
                     }
-                if (audioSessionId > 0 && intent.resolveActivity(context.packageManager) != null) {
+                try {
                     context.startActivity(intent)
-                } else {
+                } catch (_: ActivityNotFoundException) {
                     Toast.makeText(context, equalizerNotFoundText, Toast.LENGTH_SHORT).show()
                 }
             },
@@ -282,8 +288,24 @@ fun PlayerMenu(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
+                                val percentSymbol = stringResource(Res.string.percent_symbol)
+                                val volumeLabelStyle =
+                                    MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum",
+                                    )
+                                val textMeasurer = rememberTextMeasurer()
+                                val volumeLabelWidth =
+                                    with(LocalDensity.current) {
+                                        textMeasurer
+                                            .measure(100.toString() + percentSymbol, volumeLabelStyle)
+                                            .size.width
+                                            .toDp()
+                                    }
+                                val sliderState = rememberSliderState(value = volume)
+                                sliderState.value = volume
                                 Slider(
-                                    value = volume,
+                                    state = sliderState,
                                     onValueChange = onVolumeChange,
                                     modifier = Modifier.weight(1f),
                                     colors =
@@ -295,11 +317,10 @@ fun PlayerMenu(
                                 )
 
                                 Text(
-                                    text =
-                                        "${(volume.coerceIn(0f, 1f) * 100).roundToInt()}" +
-                                            stringResource(Res.string.percent_symbol),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
+                                    text = (volume.coerceIn(0f, 1f) * 100).roundToInt().toString() + percentSymbol,
+                                    modifier = Modifier.width(volumeLabelWidth),
+                                    style = volumeLabelStyle,
+                                    textAlign = TextAlign.End,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }

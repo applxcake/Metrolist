@@ -7,6 +7,7 @@ import com.metrolist.shared.api.YouTubeResponseParser.findAllObjects
 import com.metrolist.shared.api.YouTubeResponseParser.findFirstObject
 import com.metrolist.shared.api.YouTubeResponseParser.parseItem
 import com.metrolist.shared.api.YouTubeResponseParser.runText
+import com.metrolist.shared.api.YouTubeSearchParser.parseCardShelfItem
 import com.metrolist.shared.api.YouTubeSearchParser.parseSearchResponse
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -35,7 +36,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -54,128 +54,147 @@ internal class YouTubeSearchOperations(
         query: String,
         recordSearchHistory: Boolean,
     ): List<YTItem>? =
-        try {
-            val response =
-                innerTube
-                    .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
-                    .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
-            BlockedContent.filterItems(parseSearchResponse(response))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
+        withContext(responseDecodeDispatcher) {
+            try {
+                val response =
+                    innerTube
+                        .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
+                        .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
+                BlockedContent.filterItems(parseSearchResponse(response))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
         }
 
     suspend fun getSearchSummary(
         query: String,
         recordSearchHistory: Boolean,
     ): SearchSummaryPage? =
-        try {
-            val response =
-                innerTube
-                    .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
-                    .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
-            // Keyed by title so the API shelves and the inferred categories don't produce
-            // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
-            // because both rendered the same `header_<title>` key). Insertion order is
-            // preserved so the section order matches the search results.
-            val blockSnapshot = lazy { BlockedContent.snapshot() }
-            val summaries = LinkedHashMap<String, MutableList<YTItem>>()
+        withContext(responseDecodeDispatcher) {
+            try {
+                val response =
+                    innerTube
+                        .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
+                        .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
+                // Keyed by title so the API shelves and the inferred categories don't produce
+                // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
+                // because both rendered the same `header_<title>` key). Insertion order is
+                // preserved so the section order matches the search results.
+                val blockSnapshot = lazy { BlockedContent.snapshot() }
+                val summaries = LinkedHashMap<String, MutableList<YTItem>>()
 
-            val sectionList =
-                response["contents"]
-                    ?.jsonObject
-                    ?.get("tabbedSearchResultsRenderer")
-                    ?.jsonObject
-                    ?.get("tabs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("tabRenderer")
-                    ?.jsonObject
-                    ?.get("content")
-                    ?.jsonObject
-                    ?.get("sectionListRenderer")
-                    ?.jsonObject
-                    ?.get("contents")
-                    ?.jsonArray
-                    ?: response["contents"]
+                val sectionList =
+                    response["contents"]
+                        ?.jsonObject
+                        ?.get("tabbedSearchResultsRenderer")
+                        ?.jsonObject
+                        ?.get("tabs")
+                        ?.jsonArray
+                        ?.getOrNull(0)
+                        ?.jsonObject
+                        ?.get("tabRenderer")
+                        ?.jsonObject
+                        ?.get("content")
                         ?.jsonObject
                         ?.get("sectionListRenderer")
                         ?.jsonObject
                         ?.get("contents")
                         ?.jsonArray
+                        ?: response["contents"]
+                            ?.jsonObject
+                            ?.get("sectionListRenderer")
+                            ?.jsonObject
+                            ?.get("contents")
+                            ?.jsonArray
 
-            val allItems = mutableListOf<Pair<YTItem, String?>>()
-            val shelfSummaries = mutableListOf<Pair<String, List<YTItem>>>()
+                val allItems = mutableListOf<Pair<YTItem, String?>>()
+                val shelfSummaries = mutableListOf<Pair<String, List<YTItem>>>()
 
-            sectionList?.forEach { sectionElement ->
-                val sectionObj = sectionElement.jsonObject
+                sectionList?.forEach { sectionElement ->
+                    val sectionObj = sectionElement.jsonObject
 
-                val cardShelf = sectionObj["musicCardShelfRenderer"]?.jsonObject
-                if (cardShelf != null) {
-                    val cardItem =
-                        parseItem(
-                            buildJsonObject {
-                                cardShelf["title"]?.jsonObject?.let { put("title", it) }
-                                val nav =
-                                    cardShelf["onTap"]?.jsonObject
-                                        ?: cardShelf["title"]
-                                            ?.jsonObject
-                                            ?.get("runs")
-                                            ?.jsonArray
-                                            ?.getOrNull(0)
-                                            ?.jsonObject
-                                            ?.get("navigationEndpoint")
-                                            ?.jsonObject
-                                if (nav != null) put("navigationEndpoint", nav)
-                                cardShelf["thumbnail"]?.jsonObject?.let { put("thumbnail", it) }
-                                cardShelf["subtitle"]?.jsonObject?.let { put("subtitle", it) }
-                            },
-                        )
-                    if (cardItem != null) {
-                        allItems.add(cardItem to "Top result")
-                    }
-                    cardShelf["contents"]?.jsonArray?.forEach { item ->
-                        val itemObj = item.jsonObject
-                        val ytItem =
-                            parseItem(
-                                itemObj["musicResponsiveListItemRenderer"]?.jsonObject
-                                    ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
-                                    ?: itemObj,
-                            )
-                        if (ytItem is SongItem && ytItem.artists.isEmpty() && cardItem is ArtistItem) {
-                            allItems.add(
-                                ytItem.copy(
-                                    artists =
-                                        listOf(
-                                            ArtistTiny(
-                                                id = cardItem.id,
-                                                name = cardItem.title,
-                                                thumbnail = cardItem.thumbnail,
-                                            ),
-                                        ),
-                                ) to "Top result related",
-                            )
-                        } else if (ytItem != null) {
-                            allItems.add(ytItem to "Top result related")
+                    val cardShelf = sectionObj["musicCardShelfRenderer"]?.jsonObject
+                    if (cardShelf != null) {
+                        val cardItem = parseCardShelfItem(cardShelf)
+                        if (cardItem != null) {
+                            allItems.add(cardItem to "Top result")
                         }
+                        cardShelf["contents"]?.jsonArray?.forEach { item ->
+                            val itemObj = item.jsonObject
+                            val ytItem =
+                                parseItem(
+                                    itemObj["musicResponsiveListItemRenderer"]?.jsonObject
+                                        ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
+                                        ?: itemObj,
+                                )
+                            if (ytItem is SongItem && ytItem.artists.isEmpty() && cardItem is ArtistItem) {
+                                allItems.add(
+                                    ytItem.copy(
+                                        artists =
+                                            listOf(
+                                                ArtistTiny(
+                                                    id = cardItem.id,
+                                                    name = cardItem.title,
+                                                    thumbnail = cardItem.thumbnail,
+                                                ),
+                                            ),
+                                    ) to "Top result related",
+                                )
+                            } else if (ytItem != null) {
+                                allItems.add(ytItem to "Top result related")
+                            }
+                        }
+                        return@forEach
                     }
-                    return@forEach
-                }
 
-                val itemSection = sectionObj["itemSectionRenderer"]?.jsonObject
-                val actualContents =
-                    itemSection?.get("contents")?.jsonArray
-                        ?: JsonArray(listOf(sectionElement))
+                    val itemSection = sectionObj["itemSectionRenderer"]?.jsonObject
+                    val actualContents =
+                        itemSection?.get("contents")?.jsonArray
+                            ?: JsonArray(listOf(sectionElement))
 
-                actualContents.forEach { contentElement ->
-                    val contentObj = contentElement.jsonObject
+                    actualContents.forEach { contentElement ->
+                        val contentObj = contentElement.jsonObject
 
-                    val oldShelf = contentObj["musicShelfRenderer"]?.jsonObject
-                    if (oldShelf != null) {
-                        val title =
-                            oldShelf["title"]
+                        val oldShelf = contentObj["musicShelfRenderer"]?.jsonObject
+                        if (oldShelf != null) {
+                            val title =
+                                oldShelf["title"]
+                                    ?.jsonObject
+                                    ?.get("runs")
+                                    ?.jsonArray
+                                    ?.getOrNull(0)
+                                    ?.jsonObject
+                                    ?.get("text")
+                                    ?.jsonPrimitive
+                                    ?.contentOrNull
+                                    ?: ""
+                            val items = mutableListOf<YTItem>()
+                            oldShelf["contents"]?.jsonArray?.forEach { item ->
+                                val itemObj = item.jsonObject
+                                parseItem(
+                                    itemObj["musicResponsiveListItemRenderer"]?.jsonObject
+                                        ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
+                                        ?: itemObj,
+                                )?.let { items.add(it) }
+                            }
+                            if (items.isNotEmpty() && !title.equals("Profiles", ignoreCase = true)) {
+                                shelfSummaries.add(title to items)
+                            }
+                            return@forEach
+                        }
+
+                        val typeLabel =
+                            contentObj["musicResponsiveListItemRenderer"]
+                                ?.jsonObject
+                                ?.get("flexColumns")
+                                ?.jsonArray
+                                ?.getOrNull(1)
+                                ?.jsonObject
+                                ?.get("musicResponsiveListItemFlexColumnRenderer")
+                                ?.jsonObject
+                                ?.get("text")
                                 ?.jsonObject
                                 ?.get("runs")
                                 ?.jsonArray
@@ -184,104 +203,71 @@ internal class YouTubeSearchOperations(
                                 ?.get("text")
                                 ?.jsonPrimitive
                                 ?.contentOrNull
-                                ?: ""
-                        val items = mutableListOf<YTItem>()
-                        oldShelf["contents"]?.jsonArray?.forEach { item ->
-                            val itemObj = item.jsonObject
+
+                        val ytItem =
                             parseItem(
-                                itemObj["musicResponsiveListItemRenderer"]?.jsonObject
-                                    ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
-                                    ?: itemObj,
-                            )?.let { items.add(it) }
-                        }
-                        if (items.isNotEmpty() && !title.equals("Profiles", ignoreCase = true)) {
-                            shelfSummaries.add(title to items)
-                        }
-                        return@forEach
-                    }
-
-                    val typeLabel =
-                        contentObj["musicResponsiveListItemRenderer"]
-                            ?.jsonObject
-                            ?.get("flexColumns")
-                            ?.jsonArray
-                            ?.getOrNull(1)
-                            ?.jsonObject
-                            ?.get("musicResponsiveListItemFlexColumnRenderer")
-                            ?.jsonObject
-                            ?.get("text")
-                            ?.jsonObject
-                            ?.get("runs")
-                            ?.jsonArray
-                            ?.getOrNull(0)
-                            ?.jsonObject
-                            ?.get("text")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-
-                    val ytItem =
-                        parseItem(
-                            contentObj["musicResponsiveListItemRenderer"]?.jsonObject
-                                ?: contentObj["musicTwoRowItemRenderer"]?.jsonObject
-                                ?: contentObj,
-                        )
-                    if (ytItem != null) {
-                        if (typeLabel != "Profile") {
-                            allItems.add(ytItem to typeLabel)
+                                contentObj["musicResponsiveListItemRenderer"]?.jsonObject
+                                    ?: contentObj["musicTwoRowItemRenderer"]?.jsonObject
+                                    ?: contentObj,
+                            )
+                        if (ytItem != null) {
+                            if (typeLabel != "Profile") {
+                                allItems.add(ytItem to typeLabel)
+                            }
                         }
                     }
                 }
-            }
 
-            val topItems = mutableListOf<YTItem>()
-            val unlabeledItems = mutableListOf<YTItem>()
-            val categoryItems = mutableMapOf<String, MutableList<YTItem>>()
-            for ((item, label) in allItems) {
-                when (label) {
-                    "Top result", "Top result related" -> topItems.add(item)
-                    "Single" -> categoryItems.getOrPut("Album") { mutableListOf() }.add(item)
-                    null -> unlabeledItems.add(item)
-                    else -> categoryItems.getOrPut(label) { mutableListOf() }.add(item)
+                val topItems = mutableListOf<YTItem>()
+                val unlabeledItems = mutableListOf<YTItem>()
+                val categoryItems = mutableMapOf<String, MutableList<YTItem>>()
+                for ((item, label) in allItems) {
+                    when (label) {
+                        "Top result", "Top result related" -> topItems.add(item)
+                        "Single" -> categoryItems.getOrPut("Album") { mutableListOf() }.add(item)
+                        null -> unlabeledItems.add(item)
+                        else -> categoryItems.getOrPut(label) { mutableListOf() }.add(item)
+                    }
                 }
-            }
 
-            if (topItems.isNotEmpty()) {
-                mergeSummary(blockSnapshot, summaries, "", topItems)
-            }
-
-            shelfSummaries.forEach { (title, items) ->
-                mergeSummary(blockSnapshot, summaries, title, items)
-            }
-
-            if (unlabeledItems.isNotEmpty()) {
-                groupItemsByType(unlabeledItems).forEach { mergeSummary(blockSnapshot, summaries, it.title, it.items) }
-            }
-            val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast")
-            val categoryTitles =
-                mapOf(
-                    "Song" to "Songs",
-                    "Video" to "Videos",
-                    "Album" to "Albums",
-                    "Artist" to "Artists",
-                    "Playlist" to "Playlists",
-                    "Podcast" to "Podcasts",
-                )
-            for (type in categoryOrder) {
-                val items = categoryItems.remove(type)
-                if (items != null) {
-                    mergeSummary(blockSnapshot, summaries, categoryTitles[type] ?: type, items)
+                if (topItems.isNotEmpty()) {
+                    mergeSummary(blockSnapshot, summaries, "", topItems)
                 }
-            }
-            categoryItems.forEach { (label, items) ->
-                mergeSummary(blockSnapshot, summaries, label, items)
-            }
 
-            SearchSummaryPage(summaries.map { (title, items) -> SearchSummary(title, items.toList()) })
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Logger.e("YouTubeSearch", "Search summary failed", e)
-            null
+                shelfSummaries.forEach { (title, items) ->
+                    mergeSummary(blockSnapshot, summaries, title, items)
+                }
+
+                if (unlabeledItems.isNotEmpty()) {
+                    groupItemsByType(unlabeledItems).forEach { mergeSummary(blockSnapshot, summaries, it.title, it.items) }
+                }
+                val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast")
+                val categoryTitles =
+                    mapOf(
+                        "Song" to "Songs",
+                        "Video" to "Videos",
+                        "Album" to "Albums",
+                        "Artist" to "Artists",
+                        "Playlist" to "Playlists",
+                        "Podcast" to "Podcasts",
+                    )
+                for (type in categoryOrder) {
+                    val items = categoryItems.remove(type)
+                    if (items != null) {
+                        mergeSummary(blockSnapshot, summaries, categoryTitles[type] ?: type, items)
+                    }
+                }
+                categoryItems.forEach { (label, items) ->
+                    mergeSummary(blockSnapshot, summaries, label, items)
+                }
+
+                SearchSummaryPage(summaries.map { (title, items) -> SearchSummary(title, items.toList()) })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("YouTubeSearch", "Search summary failed", e)
+                null
+            }
         }
 
     /**

@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +37,8 @@ import com.metrolist.innertubex.extraction.strategy.PlaybackClientManifest
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.cd_devtools
+import com.metrolist.shared.generated.resources.device_connect_summary
+import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.devtools_disable_message
 import com.metrolist.shared.generated.resources.devtools_disable_title
 import com.metrolist.shared.generated.resources.devtools_playback_benchmark_description
@@ -57,6 +59,7 @@ import com.metrolist.shared.generated.resources.devtools_switch_description
 import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.CapabilityStatusKey
 import com.metrolist.shared.ui.settings.ClientAccessKey
@@ -117,6 +120,22 @@ fun DevtoolsSettingsScreen(
     ) {
         DevtoolsMasterCard(
             onTurnOff = { showDisableConfirmation = true },
+        )
+        Material3SettingsGroup(
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text(stringResource(Res.string.device_connect_title)) },
+                        description = { Text(stringResource(Res.string.device_connect_summary)) },
+                        trailingContent = {
+                            Switch(checked = Settings.shared.deviceConnectExperimentalEnabled, onCheckedChange = null)
+                        },
+                        checked = Settings.shared.deviceConnectExperimentalEnabled,
+                        onClick = {
+                            Settings.shared.deviceConnectExperimentalEnabled = !Settings.shared.deviceConnectExperimentalEnabled
+                        },
+                    ),
+                ),
         )
         PlaybackEventLogSection()
         PlaybackBenchmarkEntry(onOpen = onNavigateToPlaybackBenchmark)

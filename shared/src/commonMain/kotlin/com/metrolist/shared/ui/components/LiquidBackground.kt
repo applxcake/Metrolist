@@ -64,6 +64,8 @@ fun LiquidBackground(
     modifier: Modifier = Modifier,
     isLyricsVisible: Boolean = false,
     animate: Boolean = true,
+    isPlaying: Boolean = true,
+    visible: Boolean = true,
 ) {
     val context = LocalPlatformContext.current
     val request =
@@ -120,8 +122,9 @@ fun LiquidBackground(
 
     // Rotations take over a minute per turn, so 20fps is visually identical and lets the display idle between frames.
     val rotationTimeMs = remember { mutableLongStateOf(globalLiquidRotationTimeMs) }
-    LaunchedEffect(animate) {
-        if (!animate) return@LaunchedEffect
+    val rotationEnabled = animate && isPlaying && visible
+    LaunchedEffect(rotationEnabled) {
+        if (!rotationEnabled) return@LaunchedEffect
         val origin = withFrameMillis { it } - rotationTimeMs.longValue
         while (true) {
             withPlaybackAnimationFrame(50.milliseconds) {

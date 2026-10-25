@@ -42,6 +42,7 @@ import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.PlaylistInfo
 import com.metrolist.shared.ui.player.QueueEvent
@@ -123,11 +124,14 @@ internal fun DesktopQueueContent(
 
     val tracks =
         queueState.entries.mapIndexed { index, entry ->
-            entry.song.toQueueTrack(entry.key, index, isActive = index == queueState.currentIndex, isSuggested = false)
+            SongMetadataState
+                .apply(
+                    entry.song,
+                ).toQueueTrack(entry.key, index, isActive = index == queueState.currentIndex, isSuggested = false)
         }
     val suggestedTracks =
         relatedSongs.mapIndexed { index, song ->
-            song.toQueueTrack(relatedEntryKey(index), -1, isActive = false, isSuggested = true)
+            SongMetadataState.apply(song).toQueueTrack(relatedEntryKey(index), -1, isActive = false, isSuggested = true)
         }
     val queueSongs = queueState.entries.map { it.song }
     val totalDuration = queueSongs.sumOf { it.duration ?: 0L }.takeIf { queueSongs.all { song -> song.duration != null } }
@@ -244,7 +248,7 @@ internal fun DesktopQueueContent(
                         }
 
                         QueueEvent.LikeSelected -> {
-                            selectedSongs().forEach(SongLikeState::addLike)
+                            SongLikeState.addLikes(selectedSongs())
                             selectedEntryKeys = emptySet()
                         }
 

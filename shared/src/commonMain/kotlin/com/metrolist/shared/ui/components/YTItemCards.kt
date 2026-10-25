@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.GridCaptionSafeSpace
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
@@ -104,6 +105,8 @@ import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.theme.gridCellInset
+import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.formatDuration
@@ -404,6 +407,9 @@ fun YTGridItem(
             lineHeight = if (largeText) 16.sp else 12.sp,
             fontWeight = FontWeight.Medium,
         )
+    // The inset is carved out of the cell, not added to it, so the cell keeps the same outer size as the tile.
+    val inset = gridCellInset()
+    val artworkSize = (imageSize - inset * 2).coerceAtLeast(0.dp)
     val shape =
         imageShape
             ?: when (item) {
@@ -416,18 +422,19 @@ fun YTGridItem(
         modifier =
             modifier
                 .alpha(if (enabled) 1f else 0.38f)
-                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
+                .clip(gridCellShape())
                 .combinedClickable(
                     enabled = enabled,
                     onClick = onClick ?: {},
                     onLongClick = onLongClick,
                 ).onSecondaryClick(onLongClick ?: onShowMenu?.let { show -> { show(item) } })
+                .padding(inset)
                 .padding(contentPadding),
     ) {
         // The artwork always sits in a square slot: a 16:9 video thumbnail is centered inside it, so its title lines
         // up with the titles of the square song covers next to it.
         Box(
-            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize),
+            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize),
             contentAlignment = Alignment.Center,
         ) {
             val aspectRatio = if (squareArtwork) 1f else (item as? SongItem)?.previewAspectRatio ?: 1f
@@ -435,7 +442,7 @@ fun YTGridItem(
                 if (fillWidth) {
                     Modifier.fillMaxWidth().aspectRatio(aspectRatio)
                 } else {
-                    Modifier.width(imageSize).aspectRatio(aspectRatio)
+                    Modifier.width(artworkSize).aspectRatio(aspectRatio)
                 }
 
             Box(
@@ -562,7 +569,7 @@ fun YTGridItem(
         if (subtitle.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.Start,
             ) {
                 ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
@@ -571,42 +578,41 @@ fun YTGridItem(
                         text = subtitleOverride,
                         style = subtitleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 } else if (item is SongItem || item is AlbumItem) {
                     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                     if (item is SongItem) {
-                        SongSubtitle(SongMetadataState.apply(item), onArtistClick, clickableMetadata, subtitleStyle, Modifier.weight(1f))
+                        SongSubtitle(
+                            SongMetadataState.apply(item),
+                            onArtistClick,
+                            clickableMetadata,
+                            subtitleStyle,
+                            Modifier.weight(1f),
+                            stacked = true,
+                        )
                     } else if (item is AlbumItem) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        // Two lines: artists first, then the album type and track count or year.
+                        Column(modifier = Modifier.weight(1f)) {
                             val type = item.type ?: stringResource(Res.string.album_type)
-                            Text(
-                                text = "$type • ",
-                                style = subtitleStyle,
-                                color = subtitleColor,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
                             ArtistSubtitle(
                                 artists = item.artists,
                                 onArtistClick = onArtistClick,
                                 style = subtitleStyle,
                                 color = subtitleColor,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.fillMaxWidth(),
                                 clickable = clickableMetadata,
                             )
                             val detail = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) } ?: item.year
-                            if (detail != null) {
-                                Text(
-                                    text = " • $detail",
-                                    style = subtitleStyle,
-                                    color = subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
+                            Text(
+                                text = listOfNotNull(type, detail).joinToString(" • "),
+                                style = subtitleStyle,
+                                color = subtitleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 } else {
@@ -614,12 +620,15 @@ fun YTGridItem(
                         text = subtitle,
                         style = subtitleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
+
+        // Safe space under the caption so descenders / Arabic marks are never clipped by the cell.
+        Spacer(modifier = Modifier.height(GridCaptionSafeSpace))
     }
 }
 
@@ -817,30 +826,44 @@ private fun SongSubtitle(
     style: TextStyle,
     modifier: Modifier,
     showCount: Boolean = true,
+    stacked: Boolean = false,
 ) {
     val fullSuffix = song.duration?.let { formatDuration(it * 1000) } ?: song.playCountText.takeIf { showCount }.orEmpty()
     val compactSuffix = fullSuffix.withoutPlaybackCountLabel()
     val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val artistLine: @Composable () -> Unit = {
+        if (song.artists.isNotEmpty()) {
+            ArtistSubtitle(song.artists, onArtistClick, style = style, clickable = clickable)
+        } else {
+            Text(
+                stringResource(
+                    when {
+                        song.isOfficialMusicVideo -> Res.string.music_video_type
+                        song.isVideoSong -> Res.string.video_type
+                        else -> Res.string.song_type
+                    },
+                ),
+                style = style,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+    // Grid tiles: artist on the first line, plays or duration on the second.
+    if (stacked) {
+        Column(modifier) {
+            artistLine()
+            if (fullSuffix.isNotEmpty()) {
+                Text(fullSuffix, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
     Layout(
         modifier = modifier,
         content = {
-            if (song.artists.isNotEmpty()) {
-                ArtistSubtitle(song.artists, onArtistClick, style = style, clickable = clickable)
-            } else {
-                Text(
-                    stringResource(
-                        when {
-                            song.isOfficialMusicVideo -> Res.string.music_video_type
-                            song.isVideoSong -> Res.string.video_type
-                            else -> Res.string.song_type
-                        },
-                    ),
-                    style = style,
-                    color = color,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            artistLine()
             for (suffix in listOf(fullSuffix, compactSuffix)) {
                 Text(
                     if (suffix.isEmpty()) "" else " • $suffix",
@@ -876,7 +899,6 @@ fun GridCard(
     icon: ImageVector?,
     isArtist: Boolean = false,
     artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(uiEnhanced(6.dp, 12.dp)),
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
@@ -898,8 +920,8 @@ fun GridCard(
                 cover = cover,
                 localArtwork = localArtwork,
                 iconSize = 56.dp,
-                cornerRadius = 12.dp,
-                shape = artworkShape,
+                // Match the rest of the app's grid cells (4.dp, or 12.dp with UI enhancements).
+                cornerRadius = uiEnhanced(ThumbnailCornerRadius, 12.dp),
                 iconModifier = iconModifier,
                 overlay = artworkOverlay,
             )
@@ -920,12 +942,13 @@ fun GridCard(
                 subtitle,
                 style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
                 modifier = subtitleModifier,
             )
         }
+        Spacer(Modifier.height(GridCaptionSafeSpace))
     }
 }
 
@@ -935,9 +958,7 @@ fun ListCard(
     subtitle: String,
     thumbnail: String?,
     icon: ImageVector?,
-    isArtist: Boolean = false,
     artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(4.dp),
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
@@ -957,8 +978,7 @@ fun ListCard(
             iconSize = 24.dp,
             cover = cover,
             localArtwork = localArtwork,
-            cornerRadius = 4.dp,
-            shape = artworkShape,
+            cornerRadius = ThumbnailCornerRadius,
             iconModifier = iconModifier,
             overlay = artworkOverlay,
         )

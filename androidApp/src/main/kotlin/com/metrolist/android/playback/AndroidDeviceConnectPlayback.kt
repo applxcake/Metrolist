@@ -50,6 +50,7 @@ internal class AndroidDeviceConnectPlayback(
         syncTargetLoaded = true
     }
 
+    private var controllerPlayback: DcLocalPlaybackState? = null
     private var appliedSyncSessionId: String? = null
     private var appliedSyncTrackRevision: Long? = null
     val port: DeviceConnectPlaybackPort =
@@ -57,8 +58,9 @@ internal class AndroidDeviceConnectPlayback(
             override suspend fun snapshot(): DcLocalPlaybackState =
                 withContext(Dispatchers.Main.immediate) {
                     check(!playbackReleased)
+                    controllerPlayback?.let { return@withContext it.copy(positionMs = player.getRealtimePositionMs()) }
                     DcLocalPlaybackState(
-                        queue = player.queueSnapshot(),
+                        queue = player.queueSnapshots.value,
                         title = queue.queueTitle.value,
                         repeatMode = repeatMode.value.toDeviceConnectRepeatMode(),
                         playing = player.wantsPlayback,
@@ -194,6 +196,34 @@ internal class AndroidDeviceConnectPlayback(
                     }
                     queue.extendRadioQueue { !playbackReleased && shouldCommit() }
                     if (!playbackReleased && shouldCommit()) snapshot() else null
+                }
+
+            override suspend fun setControllerPlayback(playback: DcLocalPlaybackState?) =
+                withContext(Dispatchers.Main.immediate) {
+                    if (playbackReleased) return@withContext
+                    if (playback != null && controllerPlayback?.queue != playback.queue) {
+                        transitions.cancelNextTrackPreload()
+                        video.clearVideoMode()
+                        queue.resetQueueSession(
+                            playback.queue.originalItems
+                                .firstOrNull()
+                                ?.id,
+                            playback.title,
+                            playback.finite,
+                        )
+                        queue.setTitle(playback.title)
+                        repeatMode.value = playback.repeatMode.toPlayerRepeatMode()
+                        if (player.queueSnapshots.value != playback.queue) player.restoreQueue(playback.queue)
+                        shuffleModeEnabled.value = playback.queue.isShuffled
+                        syncTargetLoaded = false
+                    }
+                    controllerPlayback = playback
+                    player.setControllerPlayback(playback)
+                    if (playback !=
+                        null
+                    ) {
+                        scrobbleManager.setReportingEnabled(false, player.currentSong.value, playback.playing, playback.scrobbleSession)
+                    }
                 }
 
             override suspend fun setPlaying(playing: Boolean) =

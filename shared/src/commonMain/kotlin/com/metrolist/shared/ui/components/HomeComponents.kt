@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,12 +25,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.see_all
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.artistArtworkShape
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun GenreCard(
@@ -85,10 +90,14 @@ fun SectionTitle(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(rowHeight)
+                .heightIn(min = rowHeight)
                 .then(
                     if (onClick != null) {
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(
+                            role = Role.Button,
+                            onClickLabel = seeAllLabel ?: stringResource(Res.string.see_all),
+                            onClick = onClick,
+                        )
                     } else {
                         Modifier
                     },
@@ -116,7 +125,7 @@ fun SectionTitle(
                     text = label,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -126,7 +135,7 @@ fun SectionTitle(
                 text = title,
                 style = titleStyle,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -146,8 +155,7 @@ fun SectionTitle(
                 }
                 SectionActionButton(
                     icon = MetrolistIcons.Outlined.ChevronRight,
-                    contentDescription = seeAllLabel,
-                    onClick = onClick,
+                    contentDescription = null,
                     isWide = isWide,
                 )
             }
@@ -174,7 +182,7 @@ fun SectionTitle(
 private fun SectionActionButton(
     icon: ImageVector,
     contentDescription: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)? = null,
     isWide: Boolean = false,
 ) {
     val boxSize = if (isWide) 56.dp else 48.dp
@@ -185,12 +193,7 @@ private fun SectionActionButton(
         modifier = Modifier.size(boxSize),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            modifier = surfaceSize,
-            shape = RoundedCornerShape(100.dp),
-            color = MaterialTheme.colorScheme.primary,
-            onClick = onClick,
-        ) {
+        val content: @Composable () -> Unit = {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
@@ -199,6 +202,22 @@ private fun SectionActionButton(
                     modifier = Modifier.size(iconSize),
                 )
             }
+        }
+        if (onClick != null) {
+            Surface(
+                modifier = surfaceSize,
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.primary,
+                onClick = onClick,
+                content = content,
+            )
+        } else {
+            Surface(
+                modifier = surfaceSize,
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.primary,
+                content = content,
+            )
         }
     }
 }

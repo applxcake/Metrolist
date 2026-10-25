@@ -63,12 +63,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -112,6 +114,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -160,7 +166,10 @@ import com.metrolist.shared.recognition.toSongItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.HistoryEntryGroupPosition
+import com.metrolist.shared.ui.components.sliders.rememberWavePhase
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.LocalContentObscured
+import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.Dispatchers
@@ -172,6 +181,7 @@ import kotlinx.datetime.toInstant
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -382,6 +392,7 @@ fun RecognitionHistoryContent(
     onDelete: (RecognitionHistory) -> Unit,
 ) {
     val textFieldState = rememberTextFieldState(initialText = query)
+    val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val latestQuery by rememberUpdatedState(query)
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
 
@@ -404,9 +415,29 @@ fun RecognitionHistoryContent(
         SearchBarDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
-    val nowMs = remember { Clock.System.now().toEpochMilliseconds() }
+    var nowMs by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                nowMs = Clock.System.now().toEpochMilliseconds()
+                val zone = ZoneId.systemDefault()
+                val nextDay =
+                    Instant
+                        .ofEpochMilli(
+                            nowMs,
+                        ).atZone(zone)
+                        .toLocalDate()
+                        .plusDays(1)
+                        .atStartOfDay(zone)
+                        .toInstant()
+                        .toEpochMilli()
+                delay((nextDay - nowMs).coerceAtLeast(1))
+            }
+        }
+    }
     val grouped =
-        remember(history) {
+        remember(history, nowMs) {
             history.groupBy { entry ->
                 historyDateBucket(entry.recognizedAt.toInstant(TimeZone.UTC).toEpochMilliseconds(), nowMs)
             }
@@ -421,10 +452,9 @@ fun RecognitionHistoryContent(
                 tonalElevation = 0.dp,
             ) {
                 SearchBarDefaults.InputField(
-                    state = textFieldState,
+                    textFieldState = textFieldState,
+                    searchBarState = searchBarState,
                     onSearch = {},
-                    expanded = false,
-                    onExpandedChange = {},
                     modifier = Modifier.fillMaxSize(),
                     placeholder = {
                         Text(stringResource(Res.string.search_recognized_songs))
@@ -505,7 +535,7 @@ private fun RecognitionHistoryRow(
             DateTimeFormatter
                 .ofLocalizedTime(FormatStyle.SHORT)
                 .format(
-                    java.time.Instant
+                    Instant
                         .ofEpochMilli(millis)
                         .atZone(ZoneId.systemDefault()),
                 )
@@ -639,6 +669,8 @@ private fun RecognitionHero(
     isListening: Boolean,
     onCapture: () -> Unit,
 ) {
+    if (kind == HeroKind.None) return
+    val motionActive = recognitionMotionActive()
     val audioLevel by MusicRecognitionService.audioLevel.collectAsState()
     val smoothLevel by animateFloatAsState(
         targetValue = if (kind == HeroKind.Capture) audioLevel else 0f,
@@ -655,33 +687,10 @@ private fun RecognitionHero(
         }
     }
 
-    val twoPi = (2.0 * PI).toFloat()
-    val transition = rememberInfiniteTransition(label = "hero")
-    val outerRotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(20_000, easing = LinearEasing)),
-        label = "outer_rotation",
-    )
-    val innerRotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = -360f,
-        animationSpec = infiniteRepeatable(tween(15_000, easing = LinearEasing)),
-        label = "inner_rotation",
-    )
-    val morphA by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = twoPi,
-        animationSpec = infiniteRepeatable(tween(8_000, easing = LinearEasing)),
-        label = "morph_a",
-    )
-    val morphB by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = twoPi,
-        animationSpec = infiniteRepeatable(tween(10_000, easing = LinearEasing)),
-        label = "morph_b",
-    )
-
+    val outerPhase by rememberWavePhase(motionActive, 20_000L)
+    val innerPhase by rememberWavePhase(motionActive, 15_000L)
+    val phaseA by rememberWavePhase(motionActive, 8_000L)
+    val phaseB by rememberWavePhase(motionActive, 10_000L)
     // When the result shows, the blob is removed at once instead of shrinking into an empty circle.
     val heroHeight by animateDpAsState(
         targetValue = if (kind == HeroKind.None) 0.dp else HeroTotalHeight,
@@ -763,31 +772,35 @@ private fun RecognitionHero(
                         Modifier
                             .size(outerSize)
                             .graphicsLayer {
-                                rotationZ = outerRotation
+                                rotationZ = outerPhase * 360f
                                 scaleX = 1f + smoothLevel * 0.06f
                                 scaleY = 1f + smoothLevel * 0.06f
-                            }.clip(
-                                MorphingBlobShape(
-                                    amplitude2 = 0.035f + 0.02f * smoothLevel,
-                                    amplitude3 = 0.03f + 0.02f * smoothLevel,
-                                    phase2 = morphA,
-                                    phase3 = -morphB,
-                                ),
-                            ).background(outerColor),
+                            }.graphicsLayer {
+                                clip = true
+                                shape =
+                                    MorphingBlobShape(
+                                        amplitude2 = 0.035f + 0.02f * smoothLevel,
+                                        amplitude3 = 0.03f + 0.02f * smoothLevel,
+                                        phase2 = phaseA * (2 * PI).toFloat(),
+                                        phase3 = -phaseB * (2 * PI).toFloat(),
+                                    )
+                            }.background(outerColor),
                 )
                 Box(
                     modifier =
                         Modifier
                             .size(innerSize)
-                            .graphicsLayer { rotationZ = innerRotation }
-                            .clip(
-                                MorphingBlobShape(
-                                    amplitude2 = 0.02f + 0.015f * smoothLevel,
-                                    amplitude3 = 0.025f + 0.015f * smoothLevel,
-                                    phase2 = -morphB,
-                                    phase3 = morphA,
-                                ),
-                            ).background(MaterialTheme.colorScheme.primary)
+                            .graphicsLayer {
+                                rotationZ = -innerPhase * 360f
+                                clip = true
+                                shape =
+                                    MorphingBlobShape(
+                                        amplitude2 = 0.02f + 0.015f * smoothLevel,
+                                        amplitude3 = 0.025f + 0.015f * smoothLevel,
+                                        phase2 = -phaseB * (2 * PI).toFloat(),
+                                        phase3 = phaseA * (2 * PI).toFloat(),
+                                    )
+                            }.background(MaterialTheme.colorScheme.primary)
                             .then(
                                 if (kind == HeroKind.Capture) {
                                     Modifier.tvFocusHighlight(CircleShape).clickable(onClick = onCapture)
@@ -848,13 +861,7 @@ private fun RecognitionCaptureFooter(
             levels.add(latestLevel)
         }
     }
-    val transition = rememberInfiniteTransition(label = "footer")
-    val idlePhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2_400, easing = LinearEasing)),
-        label = "idle_wave",
-    )
+    val idlePhase = rememberWavePhase(isListening && recognitionMotionActive(), 2_400L)
 
     Box(
         modifier = Modifier.fillMaxWidth().height(152.dp),
@@ -880,7 +887,7 @@ private fun RecognitionCaptureFooter(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 RecognitionWaveform(
                     levels = levels,
-                    idlePhase = idlePhase,
+                    idlePhase = { idlePhase.value * (2 * PI).toFloat() },
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                 )
@@ -927,7 +934,7 @@ private fun RecognitionProcessingFooter() {
 @Composable
 private fun RecognitionWaveform(
     levels: List<Float>,
-    idlePhase: Float,
+    idlePhase: () -> Float,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -942,7 +949,7 @@ private fun RecognitionWaveform(
             val position = index / (count - 1).coerceAtLeast(1).toFloat()
             // Idle wave keeps the bars alive even in a quiet room; real audio rides on top of it.
             val idle =
-                0.18f + 0.22f * (0.5f + 0.5f * sin(position * 2f * PI.toFloat() * 1.5f + idlePhase)) *
+                0.18f + 0.22f * (0.5f + 0.5f * sin(position * 2f * PI.toFloat() * 1.5f + idlePhase())) *
                     (0.6f + 0.4f * sin(position * PI.toFloat()))
             val amount = maxOf(idle, level.coerceIn(0f, 1f))
             val barHeight = minHeight + (size.height - minHeight) * amount
@@ -962,6 +969,18 @@ private fun RecognitionWaveform(
  * A softly morphing blob: a circle distorted by two low-frequency harmonics whose phases
  * are animated, so the outline breathes instead of looking like a star or a cookie.
  */
+private val blobBasis =
+    Array(241) { index ->
+        val angle = 2.0 * PI * index / 240
+        doubleArrayOf(cos(angle), sin(angle), cos(2 * angle), sin(2 * angle), cos(3 * angle), sin(3 * angle))
+    }
+
+@Composable
+private fun recognitionMotionActive(): Boolean {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    return lifecycle == Lifecycle.State.RESUMED && LocalRootContentActive.current && !LocalContentObscured.current
+}
+
 private data class MorphingBlobShape(
     val amplitude2: Float,
     val amplitude3: Float,
@@ -978,12 +997,16 @@ private data class MorphingBlobShape(
         val baseRadius = minOf(size.width, size.height) / 2f
         val steps = 240
         val path = Path()
+        val cos2 = cos(phase2.toDouble())
+        val sin2 = sin(phase2.toDouble())
+        val cos3 = cos(phase3.toDouble())
+        val sin3 = sin(phase3.toDouble())
         for (i in 0..steps) {
-            val angle = 2.0 * PI * i / steps
-            val deviation = amplitude2 * cos(2 * angle + phase2) + amplitude3 * cos(3 * angle + phase3)
+            val basis = blobBasis[i]
+            val deviation = amplitude2 * (basis[2] * cos2 - basis[3] * sin2) + amplitude3 * (basis[4] * cos3 - basis[5] * sin3)
             val radius = baseRadius * (1f - amplitude2 - amplitude3 + deviation.toFloat())
-            val x = centerX + radius * cos(angle).toFloat()
-            val y = centerY + radius * sin(angle).toFloat()
+            val x = centerX + radius * basis[0].toFloat()
+            val y = centerY + radius * basis[1].toFloat()
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         path.close()
@@ -1102,7 +1125,7 @@ private fun connectedShapes(
     count: Int,
 ): ToggleButtonShapes =
     when {
-        count == 1 -> ToggleButtonDefaults.shapes()
+        count == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size)
         index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
         index == count - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
@@ -1169,14 +1192,14 @@ private fun RecognitionResultActions(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val primaryColors =
-        ToggleButtonDefaults.toggleButtonColors(
+        ToggleButtonDefaults.colors(
             containerColor = colorScheme.primary,
             contentColor = colorScheme.onPrimary,
             checkedContainerColor = colorScheme.primary,
             checkedContentColor = colorScheme.onPrimary,
         )
     val tonalColors =
-        ToggleButtonDefaults.toggleButtonColors(
+        ToggleButtonDefaults.colors(
             containerColor = colorScheme.secondaryContainer,
             contentColor = colorScheme.onSecondaryContainer,
             checkedContainerColor = colorScheme.primary,

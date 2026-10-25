@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import com.metrolist.shared.api.PlaylistPage
+import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.api.shouldLoadPlaylistPage
@@ -19,6 +20,7 @@ import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.loadAndCachePlaylistPage
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.added_song
 import com.metrolist.shared.generated.resources.could_not_finish_adding_song
@@ -48,11 +50,13 @@ import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -118,6 +122,7 @@ class PlaylistViewModel(
         private set
 
     private var preparedSongs: List<SongItem>? = null
+    private var preparedMetadataRevision = -1L
     private var preparedOptions: PlaylistPresentationOptions? = null
 
     private suspend fun publishLoadedSongs(
@@ -126,6 +131,7 @@ class PlaylistViewModel(
         metadata: () -> Unit,
     ) {
         val options = presentationOptions.value
+        val metadataRevision = SongMetadataState.revision.value
         val loaded =
             withContext(Dispatchers.Default) {
                 prepareLoadedPlaylist(BlockedContent.filterSongs(songs), BlockedContent.filterSongs(suggestions), options)
@@ -139,6 +145,7 @@ class PlaylistViewModel(
                 _presentation.value = loaded.presentation
                 preparedSongs = loaded.songs
                 preparedOptions = options
+                preparedMetadataRevision = metadataRevision
             }
             _isLoading.value = false
         }
@@ -153,8 +160,11 @@ class PlaylistViewModel(
             }
         }
         viewModelScope.launch {
-            snapshotFlow { _songs.value to presentationOptions.value }.collectLatest { (songs, options) ->
-                if (songs === preparedSongs && options == preparedOptions) return@collectLatest
+            combine(
+                snapshotFlow { _songs.value to presentationOptions.value },
+                SongMetadataState.revision,
+            ) { (songs, options), revision -> Triple(songs, options, revision) }.collectLatest { (songs, options, revision) ->
+                if (songs === preparedSongs && options == preparedOptions && revision == preparedMetadataRevision) return@collectLatest
                 val (prepared, indices) =
                     withContext(Dispatchers.Default) {
                         preparePlaylistPresentation(songs, options) to
@@ -163,6 +173,9 @@ class PlaylistViewModel(
                 if (_songs.value !== songs || presentationOptions.value != options) return@collectLatest
                 sourceIndices = indices
                 _presentation.value = prepared
+                preparedSongs = songs
+                preparedOptions = options
+                preparedMetadataRevision = revision
             }
         }
         loadPlaylist()
@@ -215,16 +228,17 @@ class PlaylistViewModel(
                         }
 
                         val hadCachedPlaylist = loadLocalPlaylist(id, preferBrowseId = true)
-                        if (!hadCachedPlaylist) {
+                        if (!hadCachedPlaylist || _songs.value.isEmpty()) {
                             _isLoading.value = true
                         }
 
                         val page =
                             withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.getPlaylistPageData(
-                                    localEntity?.browseId ?: id,
-                                    applyContentFilters = false,
-                                )
+                                if (localEntity?.browseId != null) {
+                                    database.loadAndCachePlaylistPage(GlobalYouTubeRepository.instance, id)
+                                } else {
+                                    GlobalYouTubeRepository.instance.getPlaylistPageData(id, applyContentFilters = false)
+                                }
                             }
                         val data = page.sections
                         if (data.isEmpty()) {
@@ -244,7 +258,7 @@ class PlaylistViewModel(
                             _playlistTrackCount.value = songs.size
                         }
                         // Never replace a complete offline playlist with an unfinished page.
-                        if (!page.hasMore) cachePlaylist(id, playlistInfo, songs)
+                        if (localEntity?.browseId == null && !page.hasMore && !page.isOffline) cachePlaylist(id, playlistInfo, songs)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (t: Throwable) {
@@ -354,10 +368,8 @@ class PlaylistViewModel(
         id: String,
         preferBrowseId: Boolean = false,
     ): Boolean {
-        val playlist =
-            database.dao().playlist(id).first()
-                ?: (if (preferBrowseId) database.dao().playlistByBrowseId(id).first() else null)
-                ?: return false
+        val localId = if (preferBrowseId) database.dao().findPlaylistEntity(id)?.id ?: return false else id
+        val playlist = database.dao().playlist(localId).first() ?: return false
         val playlistSongs = database.dao().playlistSongs(playlist.id).first()
         val songs =
             withContext(Dispatchers.Default) {
@@ -392,9 +404,8 @@ class PlaylistViewModel(
             _operationState.value = PlaylistOperationState(inProgressSongIds = songs.mapTo(mutableSetOf()) { it.id })
             mutationMutex.withLock {
                 try {
-                    if (_page.value?.hasMore == true) completePage()
                     if (playlistId == "liked") {
-                        songs.forEach { SongLikeState.removeLike(it.id) }
+                        SongLikeState.removeLikes(songs.map { it.id })
                         if (_playlistId.value == playlistId) {
                             _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
                         }
@@ -406,17 +417,20 @@ class PlaylistViewModel(
                             songs = songs,
                         ).getOrThrow()
 
-                        val localPlaylist = localPlaylistFor(playlistId)
-                        if (localPlaylist != null) {
-                            if (_playlistId.value == playlistId) loadLocalPlaylist(playlistId, preferBrowseId = true)
-                        } else if (_playlistId.value == playlistId) {
-                            val removedSongIds = songs.mapTo(mutableSetOf()) { it.id }
-                            val setVideoIds = songs.mapNotNullTo(mutableSetOf()) { it.playlistSetVideoId }
-                            _songs.value =
-                                _songs.value.filterNot {
-                                    (it.playlistSetVideoId != null && it.playlistSetVideoId in setVideoIds) ||
-                                        it.id in removedSongIds
+                        if (_playlistId.value == playlistId) {
+                            val local = localPlaylistFor(playlistId)?.playlist
+                            val remoteId =
+                                if (local != null) {
+                                    local.browseId.takeUnless { local.isLocal }
+                                } else {
+                                    playlistId.takeUnless { it.startsWith("LP") }
                                 }
+                            if (remoteId != null) {
+                                // An edit invalidates the server cursor; refresh without draining the old one.
+                                loadPlaylist(playlistId)
+                            } else {
+                                loadLocalPlaylist(playlistId, preferBrowseId = true)
+                            }
                         }
                     }
                     _operationState.value =
@@ -455,7 +469,6 @@ class PlaylistViewModel(
             _operationState.value = PlaylistOperationState(inProgressSongIds = setOf(song.id))
             mutationMutex.withLock {
                 try {
-                    if (_page.value?.hasMore == true) completePage()
                     if (!allowDuplicate && _songs.value.any { it.id == song.id }) {
                         _operationState.value = PlaylistOperationState(message = getString(Res.string.skipped_duplicate))
                         return@withLock
@@ -480,7 +493,7 @@ class PlaylistViewModel(
                             }
                             if (_playlistId.value == playlistId) loadLocalPlaylist(playlistId, preferBrowseId = true)
                         } else if (remoteId != null) {
-                            GlobalYouTubeRepository.instance.addToPlaylist(remoteId, song.id).getOrThrow()
+                            GlobalYouTubeRepository.instance.addToPlaylist(remoteId, song.id, allowDuplicate = allowDuplicate).getOrThrow()
                         }
                         if (remoteId != null && _playlistId.value == playlistId) loadPlaylist(remoteId)
                     }
@@ -491,6 +504,8 @@ class PlaylistViewModel(
                 } catch (e: CancellationException) {
                     _operationState.value = PlaylistOperationState()
                     throw e
+                } catch (e: PlaylistSongAlreadyPresentException) {
+                    _operationState.value = PlaylistOperationState(message = getString(Res.string.skipped_duplicate))
                 } catch (e: Exception) {
                     _operationState.value =
                         PlaylistOperationState(
@@ -803,7 +818,7 @@ class PlaylistViewModel(
     }
 
     private suspend fun localPlaylistFor(id: String): Playlist? =
-        database.dao().playlist(id).first() ?: database.dao().playlistByBrowseId(id).first()
+        database.dao().findPlaylistEntity(id)?.let { database.dao().playlist(it.id).first() }
 
     private suspend fun cachePlaylist(
         requestedId: String,

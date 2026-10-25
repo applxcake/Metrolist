@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.innertubex.extraction.PlaybackTrackingData
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.models.YouTubeClient
@@ -7,6 +8,7 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.YouTubeRepository.PlaybackTrackingSession
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -17,9 +19,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.TimeSource
@@ -509,20 +514,56 @@ class YouTubePlaybackReporter internal constructor(
     private fun startPendingDrain() {
         synchronized(pendingDrainLock) {
             if (pendingDrainJob?.isActive == true) return
+            val settings = Settings.shared
             val firstAttempt = CompletableDeferred<Unit>()
             pendingDrainAttempt = firstAttempt
             pendingDrainJob =
                 scope.launch {
+                    val changes = Channel<Unit>(Channel.CONFLATED)
+                    val observer =
+                        launch {
+                            combine(
+                                PendingYouTubePlaybackReportStore.changes,
+                                PlaybackNetworkStateStore.state,
+                                snapshotFlow {
+                                    with(settings) {
+                                        listOf(
+                                            queueYouTubeHistoryWhenOffline,
+                                            pauseListenHistory,
+                                            innerTubeCookie,
+                                            dataSyncId,
+                                            innerTubeAuthUser,
+                                        )
+                                    }
+                                },
+                            ) { _, _, _ -> Unit }.collect { changes.trySend(Unit) }
+                        }
                     var attempt = firstAttempt
                     try {
                         while (true) {
                             val nextDelay = drainPending()
                             attempt.complete(Unit)
-                            retryDelay(nextDelay ?: BASE_RETRY_MS)
+                            if (nextDelay == null) {
+                                changes.receive()
+                            } else {
+                                coroutineScope {
+                                    val deadline = launch { retryDelay(nextDelay) }
+                                    try {
+                                        select<Unit> {
+                                            changes.onReceive { }
+                                            deadline.onJoin { }
+                                        }
+                                    } finally {
+                                        deadline.cancel()
+                                    }
+                                }
+                            }
                             attempt = CompletableDeferred()
                             synchronized(pendingDrainLock) { pendingDrainAttempt = attempt }
                         }
                     } finally {
+                        observer.cancel()
+                        changes.close()
                         attempt.complete(Unit)
                     }
                 }
@@ -530,6 +571,7 @@ class YouTubePlaybackReporter internal constructor(
     }
 
     private suspend fun drainPending(): Long? {
+        if (!PlaybackNetworkStateStore.current.connected) return null
         val accountKey = repository.playbackReportingAccountKey() ?: return null
         if (!Settings.shared.queueYouTubeHistoryWhenOffline || !repository.isPlaybackReportingEnabled()) return null
         for (report in PendingYouTubePlaybackReportStore.all()) {
@@ -597,7 +639,7 @@ class YouTubePlaybackReporter internal constructor(
         return PendingYouTubePlaybackReportStore
             .all()
             .filter { it.accountKey == accountKey && it.pings.isNotEmpty() }
-            .minOfOrNull { (it.nextAttemptAtMs - epochTimeMs()).coerceAtLeast(BASE_RETRY_MS) }
+            .minOfOrNull { (it.nextAttemptAtMs - epochTimeMs()).takeIf { remaining -> remaining > 0L } ?: BASE_RETRY_MS }
     }
 
     private fun isReplayCurrent(

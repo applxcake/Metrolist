@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -33,6 +35,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.time.TimeSource
 
@@ -48,16 +51,36 @@ private const val DEFAULT_FLIP_DURATION_MS = 400L
 private const val MIN_FLIP_DISTANCE_PX = 0.5f
 private const val SHIFT_RING = 32
 
-private val springCache = HashMap<Int, LyPlusSpring>()
+private val springCache = LinkedHashMap<Long, LyPlusSpring>(64)
+private val springCacheLock = SynchronizedObject()
 
-internal fun lyPlusSpringFor(durationMs: Long): LyPlusSpring {
-    val key = ((durationMs.coerceAtLeast(1L) + 5L) / 10L * 10L).toInt().coerceAtLeast(10)
-    return springCache.getOrPut(key) { LyPlusSpring(key.toFloat()) }
+internal fun lyPlusSpringFor(
+    durationMs: Long,
+    zeta: Float = SPRING_ZETA_DEFAULT,
+): LyPlusSpring {
+    val durKey = ((durationMs.coerceAtLeast(1L) + 5L) / 10L * 10L).toInt().coerceAtLeast(10)
+    val clampedZeta = (kotlin.math.round(zeta.coerceIn(0.3f, 0.97f) * 50f) / 50f)
+    val zetaKey = (clampedZeta * 100f).roundToInt()
+    val cacheKey = (durKey.toLong() shl 16) or (zetaKey.toLong() and 0xFFFFL)
+    synchronized(springCacheLock) {
+        springCache.remove(cacheKey)?.let {
+            springCache[cacheKey] = it
+            return it
+        }
+        if (springCache.size >= 64) {
+            val eldest = springCache.entries.iterator()
+            if (eldest.hasNext()) {
+                eldest.next()
+                eldest.remove()
+            }
+        }
+        return LyPlusSpring(durKey.toFloat(), clampedZeta).also { springCache[cacheKey] = it }
+    }
 }
 
 internal class LyPlusSpring(
     private val peakMs: Float,
-    zeta: Float = 0.78f,
+    zeta: Float = SPRING_ZETA_DEFAULT,
     settleRatio: Float = 1.5f,
 ) {
     private val tailMs = peakMs * settleRatio
@@ -69,7 +92,14 @@ internal class LyPlusSpring(
         val omegaD = PI / peakS
         val omega0 = omegaD / sqrt(1.0 - zeta * zeta)
         val decayRate = zeta * omega0
-        peakValue = (1.0 + exp(-decayRate * peakS)).toFloat()
+        val dt = 1.0 / 120.0
+        var pv = 1.0
+        var t = 0.0
+        while (t <= peakS) {
+            pv = 1.0 - exp(-decayRate * t) * (cos(omegaD * t) + (decayRate / omegaD) * sin(omegaD * t))
+            t += dt
+        }
+        peakValue = pv.toFloat()
     }
 
     fun value(tMs: Float): Float =
@@ -99,21 +129,26 @@ internal class LyricsScrollStagger(
     val durationMs: Long,
     val delayIncrementMs: Float,
     private val linesBefore: IntArray,
+    private val staggerAfterIndex: Int = referenceIndex,
+    val zeta: Float = SPRING_ZETA_DEFAULT,
 ) {
     fun steps(index: Int): Int {
         val last = linesBefore.size - 1
+        if (last < 0) return 0
         val steps =
             if (scrollingDown) {
-                if (index <= referenceIndex) {
+                if (index <= staggerAfterIndex) {
                     0
                 } else {
-                    linesBefore[index.coerceAtMost(last)] - linesBefore[referenceIndex.coerceIn(0, last)]
+                    linesBefore[(index + 1).coerceAtMost(last)] -
+                        linesBefore[(staggerAfterIndex + 1).coerceIn(0, last)]
                 }
             } else {
                 if (index >= referenceIndex) {
                     0
                 } else {
-                    linesBefore[(referenceIndex + 1).coerceAtMost(last)] - linesBefore[(index + 1).coerceAtMost(last)]
+                    linesBefore[(referenceIndex + 1).coerceAtMost(last)] -
+                        linesBefore[(index + 1).coerceAtMost(last)]
                 }
             }
         return steps.coerceIn(0, MAX_STAGGER_STEPS)
@@ -195,10 +230,11 @@ internal class LyricsScrollShifter {
     private var stagger: LyricsScrollStagger? = null
     private var txStartMs = 0f
     private var txEndMs = 0f
-    private var txDeltaPx = 0f
     private var lastDurationMs = DEFAULT_FLIP_DURATION_MS
+    private var lastZeta = SPRING_ZETA_DEFAULT
 
     val scrollDurationMs: Long get() = lastDurationMs
+    val scrollZeta: Float get() = lastZeta
 
     var reflowSignal by mutableLongStateOf(0L)
         private set
@@ -212,17 +248,14 @@ internal class LyricsScrollShifter {
 
     fun translationFor(flip: LyricsItemFlip): Float = flip.translation()
 
-    fun arm(
-        stagger: LyricsScrollStagger,
-        deltaPx: Float = 0f,
-    ) {
+    fun arm(stagger: LyricsScrollStagger) {
         lastDurationMs = stagger.durationMs
+        lastZeta = stagger.zeta
         val now = nowMs()
         if (now < suppressedUntilMs) return
         this.stagger = stagger
         txStartMs = now
-        txDeltaPx = deltaPx
-        txEndMs = now + MAX_STAGGER_STEPS * stagger.delayIncrementMs + lyPlusSpringFor(stagger.durationMs).totalMs
+        txEndMs = now + MAX_STAGGER_STEPS * stagger.delayIncrementMs + lyPlusSpringFor(stagger.durationMs, stagger.zeta).totalMs
     }
 
     fun recordLayoutShift(
@@ -250,15 +283,6 @@ internal class LyricsScrollShifter {
         return sum
     }
 
-    private fun remainingStaggerMs(
-        index: Int,
-        now: Float,
-    ): Float {
-        val st = stagger ?: return 0f
-        if (now >= txEndMs) return 0f
-        return (st.steps(index) * st.delayIncrementMs - (now - txStartMs)).coerceAtLeast(0f)
-    }
-
     fun onPlacedWhileScrolling(
         flip: LyricsItemFlip,
         index: Int,
@@ -272,13 +296,12 @@ internal class LyricsScrollShifter {
         }
         val shift = consumeLayoutShift(flip, index)
         if (abs(shift) < MIN_FLIP_DISTANCE_PX) return
-        scope?.let { flip.add(it, -shift, 0f, lyPlusSpringFor(lastDurationMs)) }
+        scope?.let { flip.add(it, -shift, 0f, lyPlusSpringFor(lastDurationMs, lastZeta)) }
     }
 
     fun suppress(forMs: Long) {
         suppressedUntilMs = nowMs() + forMs + SUPPRESS_TAIL_MS
         stagger = null
-        txDeltaPx = 0f
     }
 
     fun onPlaced(
@@ -305,7 +328,17 @@ internal class LyricsScrollShifter {
         if (abs(delta) < MIN_FLIP_DISTANCE_PX) return
 
         val running = stagger?.takeIf { now < txEndMs }
-        flip.add(sc, delta, remainingStaggerMs(index, now), lyPlusSpringFor(running?.durationMs ?: lastDurationMs))
+        val delayMs = if (running != null) running.steps(index) * running.delayIncrementMs else 0f
+        val elapsedMs = if (running != null) (now - txStartMs).coerceAtLeast(0f) else 0f
+        val duration = running?.durationMs ?: lastDurationMs
+        val zeta = running?.zeta ?: lastZeta
+        flip.add(
+            scope = sc,
+            offset = delta,
+            delayMs = delayMs,
+            spring = lyPlusSpringFor(duration, zeta),
+            elapsedMs = elapsedMs,
+        )
     }
 
     suspend fun runClock() {

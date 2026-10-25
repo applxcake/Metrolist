@@ -14,6 +14,7 @@ import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,7 +76,11 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
                     val focusRequester = remember { FocusRequester() }
                     val initiallyFocused = if (selectedOption == null) index == 0 else option == selectedOption
                     if (initiallyFocused) RequestTvFocus(focusRequester)
-                    val itemModifier = Modifier.focusRequester(focusRequester).tvFocusHighlight(shapes.shape)
+                    val itemModifier =
+                        Modifier.focusRequester(focusRequester).tvFocusHighlight(
+                            shape = if (option == selectedOption) shapes.selectedShape else shapes.shape,
+                            scale = 1f,
+                        )
                     if (selectedOption == null) {
                         DropdownMenuItem(
                             onClick = onClick,
@@ -87,7 +92,7 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
                             enabled = optionEnabled(option),
                         )
                     } else {
-                        DropdownMenuItem(
+                        SelectableDropdownMenuItem(
                             selected = option == selectedOption,
                             onClick = onClick,
                             text = text,

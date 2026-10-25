@@ -481,6 +481,7 @@ internal object YouTubeResponseParser {
             isUploaded = true,
             explicitness = renderer.hasExplicitBadge(),
             uploadEntityId = renderer.uploadEntityId(),
+            playlistSetVideoId = renderer["playlistItemData"].asObject()?.get("playlistSetVideoId").primitiveText(),
             musicVideoType = renderer.musicVideoType(),
         )
     }
@@ -504,13 +505,13 @@ internal object YouTubeResponseParser {
                 contents?.sectionListRenderer,
                 contents?.twoColumnBrowseResultsRenderer?.get("secondaryContents").asObject(),
                 continuationContents?.sectionListContinuation,
-                continuationContents?.musicShelfContinuation,
             )
         return roots
             .flatMap { root ->
                 root.findAllObjects("musicShelfRenderer") +
                     root.findAllObjects("musicPlaylistShelfRenderer")
-            }.distinctBy { it.toString() }
+            }.plus(listOfNotNull(continuationContents?.musicShelfContinuation, continuationContents?.musicPlaylistShelfContinuation))
+            .distinct()
     }
 
     internal fun processShelfToSections(

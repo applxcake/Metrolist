@@ -37,7 +37,7 @@ object MusicVideoLyricsRetimer {
         lyrics: MlxDocument,
         positionMap: CounterpartPositionMap,
     ): MlxDocument {
-        if (positionMap.segments.isEmpty()) {
+        if (lyrics.meta.ignoreRetiming || positionMap.segments.isEmpty()) {
             return lyrics
         }
         val retimedLines =
@@ -66,7 +66,7 @@ object MusicVideoLyricsRetimer {
         lyrics: MlxDocument,
         cues: List<YouTubeTranscriptCue>,
     ): RetimedLyricsResult? {
-        if (cues.isEmpty()) {
+        if (lyrics.meta.ignoreRetiming || cues.isEmpty()) {
             return null
         }
 
@@ -92,7 +92,7 @@ object MusicVideoLyricsRetimer {
         }
 
         val score = matches.size.toFloat() / lyricTokens.size.coerceAtLeast(1).toFloat()
-        val retimed = applyOffsets(lyrics, blocks)
+        val retimed = applyOffsets(lyrics, matches, blocks)
 
         return RetimedLyricsResult(
             document = retimed,
@@ -454,45 +454,84 @@ object MusicVideoLyricsRetimer {
 
     private fun applyOffsets(
         lyrics: MlxDocument,
+        matches: List<MatchedPair>,
         blocks: List<OffsetBlock>,
     ): MlxDocument {
-        if (blocks.isEmpty()) return lyrics
+        if (matches.isEmpty()) return lyrics
+        val anchorMatches = matches.filter(MatchedPair::isAnchor)
+        val offsetPoints =
+            if (anchorMatches.isNotEmpty()) {
+                val rawPoints =
+                    anchorMatches
+                        .groupBy(MatchedPair::audioStartMs)
+                        .map { (time, pairs) -> time to median(pairs.map { it.videoStartMs - it.audioStartMs }) }
+                        .sortedBy { it.first }
+                smoothAnchorOffsets(rawPoints, blocks)
+            } else {
+                blocks.map { block ->
+                    val midpoint = block.audioStartMs + (block.audioEndMs - block.audioStartMs) / 2L
+                    midpoint to block.offsetMs
+                }
+            }
+        val offsetAt: (Long) -> Long = { audioTimeMs -> interpolatedOffset(audioTimeMs, offsetPoints) }
         val retimedLines =
             lyrics.lines.map { entry ->
-                val block = findBlock(entry.time, blocks)
-                entry.retime(block.offsetMs)
+                entry.retime(offsetAt)
             }
         val retimedSongParts =
             lyrics.songParts.map { part ->
-                val block = findBlock(part.startMs, blocks)
-                val newStart = (part.startMs + block.offsetMs).coerceAtLeast(0L)
-                val newEnd = part.endMs?.let { (it + block.offsetMs).coerceAtLeast(newStart + 1L) }
+                val newStart = (part.startMs + offsetAt(part.startMs)).coerceAtLeast(0L)
+                val newEnd =
+                    part.endMs?.let {
+                        (it + offsetAt(it)).coerceAtLeast(newStart + 1L)
+                    }
                 part.copy(startMs = newStart, endMs = newEnd)
             }
         return lyrics.copy(lines = retimedLines, songParts = retimedSongParts)
     }
 
-    private fun findBlock(
-        audioTimeMs: Long,
+    private fun smoothAnchorOffsets(
+        points: List<Pair<Long, Long>>,
         blocks: List<OffsetBlock>,
-    ): OffsetBlock {
-        if (blocks.size <= 1) return blocks.first()
-        for (i in 0 until blocks.size - 1) {
-            val nextBlock = blocks[i + 1]
-            val splitTime = (blocks[i].audioEndMs + nextBlock.audioStartMs) / 2
-            if (audioTimeMs < splitTime) {
-                return blocks[i]
+    ): List<Pair<Long, Long>> =
+        points.map { (time, offset) ->
+            val block = blocks.lastOrNull { time in it.audioStartMs..it.audioEndMs }
+            val blockPoints =
+                if (block == null) {
+                    points
+                } else {
+                    points.filter { it.first in block.audioStartMs..block.audioEndMs }
+                }
+            if (blockPoints.size < MIN_ANCHORS_FOR_SMOOTHING) {
+                time to offset
+            } else {
+                val blockIndex = blockPoints.indexOfFirst { it.first == time }
+                val start = (blockIndex - 1).coerceAtLeast(0)
+                val end = (blockIndex + 1).coerceAtMost(blockPoints.lastIndex)
+                time to median(blockPoints.subList(start, end + 1).map { it.second })
             }
         }
-        return blocks.last()
+
+    private fun interpolatedOffset(
+        audioTimeMs: Long,
+        points: List<Pair<Long, Long>>,
+    ): Long {
+        if (points.size == 1 || audioTimeMs <= points.first().first) return points.first().second
+        if (audioTimeMs >= points.last().first) return points.last().second
+
+        val rightIndex = points.indexOfFirst { it.first >= audioTimeMs }
+        val left = points[rightIndex - 1]
+        val right = points[rightIndex]
+        val span = (right.first - left.first).coerceAtLeast(1L)
+        val progress = (audioTimeMs - left.first).toDouble() / span
+        return (left.second + (right.second - left.second) * progress).roundToLong()
     }
 
-    private fun LyricsEntry.retime(offsetMs: Long): LyricsEntry {
-        val newTime = (time + offsetMs).coerceAtLeast(0L)
-        val newEndTime = endTime?.let { (it + offsetMs).coerceAtLeast(newTime + 1L) }
-        val offsetSec = offsetMs / 1000.0
-        val newWords = words?.map { it.retime(offsetSec) }
-        val newRomanWords = romanizedWords?.map { it.retime(offsetSec) }
+    private fun LyricsEntry.retime(offsetAt: (Long) -> Long): LyricsEntry {
+        val newTime = (time + offsetAt(time)).coerceAtLeast(0L)
+        val newEndTime = endTime?.let { (it + offsetAt(it)).coerceAtLeast(newTime + 1L) }
+        val newWords = words?.retimeSyllables(offsetAt)
+        val newRomanWords = romanizedWords?.retimeSyllables(offsetAt)
         return copy(
             time = newTime,
             endTime = newEndTime,
@@ -501,10 +540,25 @@ object MusicVideoLyricsRetimer {
         )
     }
 
-    private fun WordTimestamp.retime(offsetSec: Double): WordTimestamp =
+    private fun List<WordTimestamp>.retimeSyllables(offsetAt: (Long) -> Long): List<WordTimestamp> {
+        var wordOffsetSec = 0.0
+        var startsWord = true
+        return map { syllable ->
+            if (startsWord) {
+                wordOffsetSec = offsetAt((syllable.startTime * 1000.0).roundToLong()) / 1000.0
+            }
+            startsWord = syllable.hasTrailingSpace || syllable.text.endsWith(' ')
+            syllable.retime(wordOffsetSec)
+        }
+    }
+
+    private fun WordTimestamp.retime(
+        startOffsetSec: Double,
+        endOffsetSec: Double = startOffsetSec,
+    ): WordTimestamp =
         copy(
-            startTime = (startTime + offsetSec).coerceAtLeast(0.0),
-            endTime = (endTime + offsetSec).coerceAtLeast(0.0),
+            startTime = (startTime + startOffsetSec).coerceAtLeast(0.0),
+            endTime = (endTime + endOffsetSec).coerceAtLeast(0.0),
         )
 
     private fun WordTimestamp.retime(positionMap: CounterpartPositionMap): WordTimestamp {
@@ -654,13 +708,15 @@ object MusicVideoLyricsRetimer {
         return if (sorted.size % 2 == 0) (sorted[mid - 1] + sorted[mid]) / 2L else sorted[mid]
     }
 
-    private const val BLOCK_SPLIT_THRESHOLD_MS = 3000L
+    private const val BLOCK_SPLIT_THRESHOLD_MS = 1000L
     private const val OUTLIER_TOLERANCE_MS = 4000L
+    private const val MIN_ANCHORS_FOR_SMOOTHING = 3
     private const val MIN_BLOCK_MATCHES = 6
     private const val MIN_BLOCK_ANCHORS = 2
     private const val MATCH_SIMILARITY_THRESHOLD = 0.75
     private const val DUP_TOKEN_WINDOW_MS = 300L
 
     const val SCORE_HIGH_CONFIDENCE = 0.50f
+    const val SCORE_PRECISE_CONFIDENCE = 0.85f
     const val SCORE_MEDIUM_CONFIDENCE = 0.25f
 }

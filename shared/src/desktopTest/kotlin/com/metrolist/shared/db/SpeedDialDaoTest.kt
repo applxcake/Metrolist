@@ -15,6 +15,71 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class SpeedDialDaoTest {
     @Test
+    fun libraryArtworkAndFreshPinsAvoidBrowsesUntilExpiry() =
+        withDatabase { database ->
+            val dao = database.speedDialDao()
+            dao.pin(SpeedDialItem("VLknown", title = "Known", type = "PLAYLIST", thumbnailUrl = "old.jpg"))
+            dao.pin(SpeedDialItem("unknown", title = "Unknown", type = "PLAYLIST", thumbnailUrl = "saved.jpg"))
+            val refreshed = mutableMapOf("unknown" to 1_000L)
+            val calls = mutableListOf<String>()
+            val load: suspend (String) -> PlaylistItem? = { id ->
+                calls += id
+                PlaylistItem(id, id, "fresh.jpg")
+            }
+            database.refreshSpeedDialArtwork(mapOf("known" to "library.jpg"), refreshed, 2_000, load)
+            assertEquals(emptyList(), calls)
+            assertEquals("library.jpg", dao.getAllOnce().first { it.id == "VLknown" }.thumbnailUrl)
+            database.refreshSpeedDialArtwork(mapOf("known" to "library.jpg"), refreshed, 86_402_000, load)
+            assertEquals(listOf("unknown"), calls)
+            database.refreshSpeedDialArtwork(emptyMap(), refreshed, 86_403_000, load)
+            assertEquals(listOf("unknown"), calls)
+        }
+
+    @Test
+    fun refreshRepairsMissingAndExpiredArtworkWithoutChangingPins() =
+        withDatabase { database ->
+            val dao = database.speedDialDao()
+            val pins =
+                listOf(
+                    SpeedDialItem("missing", title = "Missing", type = "PLAYLIST"),
+                    SpeedDialItem("expired", title = "Expired", type = "PLAYLIST", thumbnailUrl = "expired.jpg"),
+                    SpeedDialItem("offline", title = "Offline", type = "PLAYLIST", thumbnailUrl = "saved.jpg"),
+                    SpeedDialItem("removed", title = "Removed", type = "PLAYLIST"),
+                    SpeedDialItem("local", title = "Local", type = "LOCAL_PLAYLIST"),
+                )
+            pins.forEach { dao.pin(it) }
+            val before = dao.getAllOnce()
+            val requested = mutableListOf<String>()
+            database.refreshSpeedDialArtwork { id ->
+                requested += id
+                when (id) {
+                    "local" -> {
+                        error("Local playlists must not be fetched")
+                    }
+
+                    "offline" -> {
+                        error("Offline")
+                    }
+
+                    "removed" -> {
+                        dao.unpin(id)
+                        PlaylistItem(id, id, "removed.jpg")
+                    }
+
+                    else -> {
+                        PlaylistItem(id, id, "$id-fresh.jpg")
+                    }
+                }
+            }
+            val restored = dao.getAllOnce()
+            assertEquals(listOf("missing", "expired", "offline", "removed"), requested)
+            assertEquals(listOf("missing", "expired", "offline", "local"), restored.map { it.id })
+            assertEquals(listOf("missing-fresh.jpg", "expired-fresh.jpg", "saved.jpg", null), restored.map { it.thumbnailUrl })
+            assertEquals(before.take(3).map { it.createDate }, restored.take(3).map { it.createDate })
+            assertEquals("missing-fresh.jpg", (restored.first().toYTItem() as PlaylistItem).thumbnail)
+        }
+
+    @Test
     fun mutationsKeepAContiguousDeterministicOrder() =
         withDatabase { database ->
             val dao = database.speedDialDao()

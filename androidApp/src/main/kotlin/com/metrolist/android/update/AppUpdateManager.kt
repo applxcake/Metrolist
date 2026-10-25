@@ -146,8 +146,7 @@ object AppUpdateManager {
             return check(context, notify = Settings.shared.updateNotifications)
         }
 
-        val cached = cachedAvailableRelease()
-        mutableReleases.value = cachedReleases().ifEmpty { listOfNotNull(cached) }
+        val cached = withContext(Dispatchers.IO) { cachedAvailableRelease() }
         mutableState.value =
             if (cached == null) {
                 AppUpdateState.UpToDate(Settings.shared.lastUpdateCheckTimestamp)
@@ -156,6 +155,13 @@ object AppUpdateManager {
             }
         return cached
     }
+
+    suspend fun loadReleaseHistory() =
+        withContext(Dispatchers.IO) {
+            operationMutex.withLock {
+                if (mutableReleases.value.isEmpty()) mutableReleases.value = cachedReleases()
+            }
+        }
 
     suspend fun check(
         context: Context,

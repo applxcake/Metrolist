@@ -18,7 +18,7 @@ internal fun resolveAppLanguageTag(
         .trim()
         .replace('_', '-')
         .takeIf(String::isNotBlank)
-        ?.let { Locale(it).toLanguageTag() }
+        ?.let { Locale(canonicalAppLanguageTag(it)).toLanguageTag() }
         .orEmpty()
 }
 

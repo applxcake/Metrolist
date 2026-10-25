@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">ホーム</string>
     <string name="songs">曲</string>
     <string name="artists">アーティスト</string>
@@ -285,4 +285,6 @@
     <string name="upload_empty_file">選択したファイルが空か、サイズを取得できません。</string>
     <string name="upload_too_large">YouTube Music にアップロードするファイルは 300 MB 未満である必要があります。</string>
     <string name="upload_http_error">アップロードに失敗しました（%1$d）。</string>
+    <string name="like_all">すべて高評価</string>
+    <string name="dislike_all">すべて低評価</string>
 </resources>

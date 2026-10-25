@@ -13,11 +13,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -60,7 +60,6 @@ class YouTubePlaybackReplayTest {
             val report = report(repository)
             PendingYouTubePlaybackReportStore.upsert(report)
             val retry = Channel<Unit>()
-            val retried = CompletableDeferred<Unit>()
             var now = 0L
             val waits = mutableListOf<Long>()
             val scope = CoroutineScope(coroutineContext + SupervisorJob())
@@ -72,7 +71,6 @@ class YouTubePlaybackReplayTest {
                         epochTimeMs = { now },
                         replayDelay = { waits += it },
                         retryDelay = { wait ->
-                            if (PendingYouTubePlaybackReportStore.all().isEmpty()) retried.complete(Unit)
                             retry.receive()
                             now += wait
                         },
@@ -82,7 +80,8 @@ class YouTubePlaybackReplayTest {
                 assertEquals(1, remaining.attemptCount)
                 assertTrue(remaining.pings.none { it is PendingYouTubePlaybackPing.Start })
                 retry.send(Unit)
-                withTimeout(5_000) { retried.await() }
+                // An empty queue no longer schedules another retry, so wait for the drain itself.
+                withTimeout(5_000) { PendingYouTubePlaybackReportStore.changes.first { PendingYouTubePlaybackReportStore.all().isEmpty() } }
                 assertTrue(PendingYouTubePlaybackReportStore.all().isEmpty())
                 assertEquals(1, requests.count { it.encodedPath.endsWith("playback") })
                 assertEquals(2, requests.count { it.encodedPath.endsWith("watchtime") })

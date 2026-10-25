@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.mobile
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -12,6 +13,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -51,11 +52,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -112,6 +114,7 @@ import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.downloaded
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.export_logs
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
@@ -162,6 +165,8 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
@@ -178,11 +183,13 @@ import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.AccountPopupDialog
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.MiniPlayer
+import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -191,6 +198,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
+import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.navigationEnterTransition
@@ -206,6 +214,7 @@ import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.screens.searchScreenText
 import com.metrolist.shared.ui.settings.DevtoolsEnabledSwitch
+import com.metrolist.shared.ui.settings.IntegrationPlaybackState
 import com.metrolist.shared.ui.settings.IosPlayerVisibilityEffect
 import com.metrolist.shared.ui.settings.PlaybackEventLogSection
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -218,6 +227,7 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
 import com.metrolist.shared.ui.settings.applyIosAppLanguage
+import com.metrolist.shared.ui.settings.rememberIosAppIconActions
 import com.metrolist.shared.ui.settings.rememberIosFontActions
 import com.metrolist.shared.ui.settings.rememberIosLogExportAction
 import com.metrolist.shared.ui.theme.MdSpacing
@@ -229,6 +239,7 @@ import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.openUrl
 import com.metrolist.shared.utils.parseYouTubeUrl
+import com.metrolist.shared.utils.tryOpenUrl
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import com.metrolist.shared.viewmodels.PlayerPlatformServices
@@ -381,6 +392,27 @@ fun MobileApp(
 
     var menuItem by remember { mutableStateOf<Pair<YTItem, (() -> Unit)?>?>(null) }
     val playlistWorkflow = rememberMobilePlaylistWorkflow(database, scope)
+    val playlistEditor =
+        remember(database, scope) {
+            MobilePlaylistEditor(
+                scope = scope,
+                rename = { id, name ->
+                    renameStoredPlaylist(database, GlobalYouTubeRepository.instance, id, name).onSuccess {
+                        routeStack.indices.forEach { index ->
+                            val route = routeStack[index]
+                            if (route is MobileRoute.SongCollection && route.localPlaylistId == id) {
+                                routeStack[index] = route.copy(title = name)
+                            }
+                        }
+                    }
+                },
+                delete = { id ->
+                    deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, id).onSuccess {
+                        routeStack.removeAll { it is MobileRoute.SongCollection && it.localPlaylistId == id }
+                    }
+                },
+            )
+        }
     val playlistCompletion = playlistWorkflow.completion
     LaunchedEffect(playlistCompletion) {
         playlistCompletion?.let { completion ->
@@ -473,9 +505,8 @@ fun MobileApp(
     LaunchedEffect(oauthCallbackUrls) {
         oauthCallbackUrls.collect { callback ->
             val link = resolveMobileDeepLink(callback)
-            if (account.handleDiscordCallback(callback)) {
-                Unit
-            } else if (link != null) {
+            if (account.handleDiscordCallback(callback)) return@collect
+            if (link != null) {
                 when (link) {
                     is MobileDeepLink.Tab -> {
                         selectTab(link.route)
@@ -566,8 +597,6 @@ fun MobileApp(
         playbackController.setPlaybackPitch(Settings.shared.playbackPitch)
         GlobalYouTubeRepository.streamResolver?.prewarm()
         runCatching { UploadNotificationState.refreshOnAppOpen(GlobalYouTubeRepository.instance) }
-        homeViewModel.refresh {}
-        libraryViewModel.refresh()
     }
 
     LaunchedEffect(homeState.isLoading, homeState.sections.isEmpty()) {
@@ -631,6 +660,9 @@ fun MobileApp(
             ),
         ).filter { it.key in visibleTabRoutes }
 
+    val playerVisibility = remember { MutableTransitionState(false) }
+    playerVisibility.targetState = showPlayer && playerState.currentSong != null
+    var playerSheetSettled by remember { mutableStateOf(false) }
     val playbackState = playerState
     val artworkSeedColor =
         rememberArtworkSeedColor(
@@ -643,7 +675,11 @@ fun MobileApp(
         darkTheme = darkTheme,
         pureBlack = pureBlack,
     ) {
-        CompositionLocalProvider(LocalPlaybackController provides playbackController) {
+        CompositionLocalProvider(
+            LocalPlaybackController provides playbackController,
+            LocalContentObscured provides
+                (playerVisibility.currentState && playerVisibility.targetState && playerVisibility.isIdle && playerSheetSettled),
+        ) {
             val isTopLevelRoute =
                 routeStack.isEmpty() &&
                     (
@@ -904,7 +940,7 @@ fun MobileApp(
                                             },
                                             state = pullToRefreshState,
                                             indicator = {
-                                                PullToRefreshDefaults.LoadingIndicator(
+                                                RefreshIndicator(
                                                     state = pullToRefreshState,
                                                     isRefreshing = isRefreshing,
                                                     modifier = Modifier.align(Alignment.TopCenter),
@@ -1124,6 +1160,7 @@ fun MobileApp(
                             }
 
                             MobileRoute.Integrations -> {
+                                val integrationPlayback by playbackController.state.collectAsState()
                                 SharedIntegrationsScreen(
                                     host =
                                         SharedIntegrationsHost(
@@ -1131,10 +1168,22 @@ fun MobileApp(
                                             onClose = ::back,
                                             bottomContentPadding = padding.calculateBottomPadding(),
                                             discordLoginInProgress = account.loginInProgress,
+                                            playback =
+                                                integrationPlayback.currentSong?.let { song ->
+                                                    IntegrationPlaybackState(
+                                                        song = song,
+                                                        positionMs = integrationPlayback.positionMs,
+                                                        durationMs = integrationPlayback.durationMs,
+                                                        isPlaying = integrationPlayback.isPlaying,
+                                                    )
+                                                },
+                                            onMessage = onSwipeFeedback,
                                             onOpenListenTogether = { open(MobileRoute.ListenTogether()) },
                                             onStartDiscordLogin = { session ->
                                                 account.startDiscordLogin(session)
-                                                openUrl(session.authorizeUrl)
+                                                tryOpenUrl(session.authorizeUrl) { opened ->
+                                                    if (!opened) account.failDiscordLogin(session)
+                                                }
                                             },
                                             onOpenUrl = ::openUrl,
                                         ),
@@ -1143,6 +1192,8 @@ fun MobileApp(
                             }
 
                             is MobileRoute.Settings -> {
+                                val iconError = stringResource(Res.string.error_unknown)
+                                val appIcons = rememberIosAppIconActions { onSwipeFeedback(iconError) }
                                 val systemDefaultLabel = stringResource(Res.string.app_language_system)
                                 val deviceLanguageLabel = stringResource(Res.string.device_language)
                                 val languageChoices =
@@ -1259,13 +1310,13 @@ fun MobileApp(
                                                 }
 
                                                 else -> {
-                                                    Unit
                                                 }
                                             }
                                         },
                                         onOpenPage = { page -> if (page == SettingsPageId.ABOUT) open(MobileRoute.About) },
                                         hostChoices =
                                             mapOf(
+                                                SettingsHostChoice.APP_ICON to appIcons.choices,
                                                 SettingsHostChoice.CONTENT_LANGUAGE to languageChoices,
                                                 SettingsHostChoice.CONTENT_COUNTRY to countryChoices,
                                                 SettingsHostChoice.APP_LANGUAGE to
@@ -1280,6 +1331,10 @@ fun MobileApp(
                                             ),
                                         onHostChoiceSelected = { choice, selected ->
                                             when (choice) {
+                                                SettingsHostChoice.APP_ICON -> {
+                                                    appIcons.select(selected)
+                                                }
+
                                                 SettingsHostChoice.CONTENT_LANGUAGE -> {
                                                     Settings.shared.contentLanguage = selected
                                                 }
@@ -1392,7 +1447,6 @@ fun MobileApp(
                                             else -> openItem(item)
                                         }
                                     },
-                                    onOpenDestination = { open(MobileRoute.Browse(it)) },
                                     onSongMenu = { menuItem = it to null },
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
@@ -1419,6 +1473,8 @@ fun MobileApp(
                             is MobileRoute.Album -> {
                                 MobileAlbumScreen(
                                     onSwipeFeedback = onSwipeFeedback,
+                                    onDownload = downloadSongs,
+                                    onAddToPlaylist = playlistWorkflow::select,
                                     albumId = route.id,
                                     fallbackTitle = route.title,
                                     playbackController = playbackController,
@@ -1510,12 +1566,7 @@ fun MobileApp(
                     SwipeBackLayout(
                         enabled = routeStack.isNotEmpty(),
                         onBack = ::back,
-                        previousContent =
-                            previousRoute?.let { prev ->
-                                {
-                                    RenderRoute(prev)
-                                }
-                            },
+                        previousContent = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) },
                     ) {
                         AnimatedContent(
                             targetState = currentRoute,
@@ -1534,6 +1585,8 @@ fun MobileApp(
                 MobileItemMenu(
                     item = item,
                     removeFromPlaylist = removeFromPlaylist,
+                    onRenamePlaylist = { playlistEditor.show(it, deleting = false) },
+                    onDeletePlaylist = { playlistEditor.show(it, deleting = true) },
                     database = database,
                     playbackController = playbackController,
                     listenTogetherManager = listenTogetherManager,
@@ -1554,6 +1607,8 @@ fun MobileApp(
                     scope = scope,
                 )
             }
+
+            MobilePlaylistEditDialog(playlistEditor)
 
             videoLookup.failedVideoId?.let { videoId ->
                 AlertDialog(
@@ -1638,7 +1693,7 @@ fun MobileApp(
             }
 
             AnimatedVisibility(
-                visible = showPlayer && playerState.currentSong != null,
+                visibleState = playerVisibility,
                 enter = slideInVertically(tween(260)) { it },
                 exit = slideOutVertically(tween(220)) { it },
             ) {
@@ -1656,7 +1711,10 @@ fun MobileApp(
                 BoxWithConstraints {
                     val sheetState =
                         rememberBottomSheetState(dismissedBound = 0.dp, expandedBound = maxHeight, initialAnchor = EXPANDED_ANCHOR)
+                    SideEffect { playerSheetSettled = sheetState.isSettledExpanded }
+                    DisposableEffect(Unit) { onDispose { playerSheetSettled = false } }
                     CompositionLocalProvider(
+                        LocalContentObscured provides false,
                         LocalPlayerSession provides playerSession,
                         LocalPlayerPlatform provides playerPlatform,
                     ) {

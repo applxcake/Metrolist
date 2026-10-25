@@ -18,8 +18,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.AiProviderPresets
@@ -440,14 +442,14 @@ private fun SettingsGroupRegistryBuilder.lyricsStyleSlider(
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(valueLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            val sliderState = remember(range, steps) { SliderState(value = value, trackRange = range, steps = steps) }
+            sliderState.value = value
             Slider(
-                value = value,
+                state = sliderState,
                 onValueChange = {
                     onValueChange(it)
                     onSettingValueChanged()
                 },
-                valueRange = range,
-                steps = steps,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

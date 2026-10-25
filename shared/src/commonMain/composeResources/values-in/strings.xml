@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Beranda</string>
     <string name="offline_mode">Mode offline</string>
     <string name="songs">Lagu</string>
@@ -242,7 +242,6 @@
     <string name="credits_license_name">Lisensi</string>
     <string name="credits_license_desc">Metrolist dilisensikan di bawah lisensi GPL-3.0</string>
     <string name="yeah">Ya!</string>
-    <string name="credits_collaborators_section">Kontributor</string>
     <string name="devmode_already_active" translatable="true">Mode pengembang sudah aktif</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
     <string name="discord_login_description">Hubungkan akun Discord Anda</string>
@@ -754,7 +753,6 @@
     <string name="see_all">Lihat semua</string>
     <string name="select_all">Pilih semua</string>
     <string name="select">Pilih</string>
-    <string name="unselect">Batalkan pilihan</string>
     <string name="queue_selected">Dipilih</string>
     <string name="select_track_by_artist">Pilih %1$s oleh %2$s</string>
     <string name="settings_storage_used">%1$s terpakai</string>
@@ -930,15 +928,9 @@
     <string name="spotify_import_picker_description">Pilih satu playlist untuk menambahkannya ke tujuan yang sudah ada, atau pilih beberapa playlist untuk membuatnya secara terpisah.</string>
     <string name="spotify_import_selected_count">%1$d dipilih</string>
     <string name="spotify_import_playlist_label">Playlist Spotify</string>
-    <string name="spotify_import_song_count">%1$d lagu</string>
-    <string name="spotify_import_song_count_plural">%1$d lagu</string>
     <string name="spotify_import_review">Tinjau (%1$d)</string>
-    <string name="spotify_import_review_title">Tinjau playlist Spotify</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d lagu</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlist / %2$d lagu</string>
     <string name="spotify_import_limit_warning">Impor Spotify dibatasi hingga 5,000 item pertama dalam setiap playlist.</string>
     <string name="spotify_import_choose_destination">Pilih tujuan</string>
-    <string name="spotify_import_import_playlists">Impor playlist</string>
     <string name="spotify_import_destination_description">Buat playlist YouTube Music yang tersinkronisasi atau tambahkan lagu-lagu ini ke playlist yang dapat Anda edit.</string>
     <string name="spotify_import_create_new_playlist">Buat playlist YouTube Music baru</string>
     <string name="spotify_import_existing_playlists">Daftar putar yang ada</string>
@@ -1678,4 +1670,6 @@
     <string name="upload_empty_file">File yang dipilih kosong atau ukurannya tidak tersedia.</string>
     <string name="upload_too_large">File yang diunggah ke YouTube Music harus berukuran kurang dari 300 MB.</string>
     <string name="upload_http_error">Gagal mengunggah (%1$d).</string>
+    <string name="like_all">Sukai semua</string>
+    <string name="dislike_all">Tidak sukai semua</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.GridScreenPadding
 import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.currentGridThumbnailHeight
+import com.metrolist.shared.constants.gridCaptionHeight
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
@@ -47,6 +49,7 @@ import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 
 enum class HomeShelfStyle {
@@ -393,8 +396,7 @@ private fun HomeCarouselShelf(
 ) {
     val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
     val itemWidth = imageSize
-    val itemHeight =
-        imageSize + 4.dp + with(LocalDensity.current) { if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp) }
+    val itemHeight = imageSize + gridCaptionHeight(isWide)
 
     HomeGallery(shelf, 1, itemWidth, itemHeight, if (isWide) 12.dp else GridTileSpacing, isWide = isWide) { _, item ->
         CarouselItem(
@@ -467,10 +469,7 @@ private fun HomeGridShelf(
     val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
     val rowHeight =
         if (useCards) {
-            imageSize + 4.dp +
-                with(LocalDensity.current) {
-                    if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp)
-                }
+            imageSize + gridCaptionHeight(isWide)
         } else {
             maxOf(48.dp, with(LocalDensity.current) { 36.sp.toDp() })
         }
@@ -620,7 +619,37 @@ private fun HomeGallery(
     isWide: Boolean,
     content: @Composable (Int, YTItem) -> Unit,
 ) {
-    val state = rememberPagerState { (shelf.items.size + rows - 1) / rows }
+    val pageCount = (shelf.items.size + rows - 1) / rows
+    val galleryModifier =
+        Modifier.fillMaxWidth().height(rowHeight * rows + rowSpacing * (rows - 1)).clipToBounds()
+    val contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else GridScreenPadding)
+    val pageContent: @Composable (Int) -> Unit = { page ->
+        Column(Modifier.width(itemWidth), verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
+            repeat(rows) { row ->
+                val index = page * rows + row
+                shelf.items.getOrNull(index)?.let { item ->
+                    Box(Modifier.fillMaxWidth().height(rowHeight).clipToBounds()) {
+                        content(index, item)
+                    }
+                }
+            }
+        }
+    }
+    if (isDesktop) {
+        val state = rememberLazyListState()
+        LazyRow(
+            state = state,
+            horizontalArrangement = Arrangement.spacedBy(pageSpacing),
+            contentPadding = contentPadding,
+            modifier = galleryModifier.carouselScroll(state),
+        ) {
+            items(pageCount, key = { page -> shelf.items[page * rows].homeKey(shelf.key, page * rows) }) { page ->
+                pageContent(page)
+            }
+        }
+        return
+    }
+    val state = rememberPagerState { pageCount }
     val flingBehavior = PagerDefaults.flingBehavior(state)
     HorizontalPager(
         state = state,
@@ -630,22 +659,10 @@ private fun HomeGallery(
         key = { page -> shelf.items[page * rows].homeKey(shelf.key, page * rows) },
         verticalAlignment = Alignment.Top,
         // Content padding (instead of outer padding) lets the next item peek in at the screen edge.
-        contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else GridScreenPadding),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(rowHeight * rows + rowSpacing * (rows - 1))
-                .clipToBounds()
-                .carouselScroll(state, flingBehavior),
+        contentPadding = contentPadding,
+        modifier = galleryModifier.carouselScroll(state, flingBehavior),
     ) { page ->
-        Column(Modifier.width(itemWidth), verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
-            repeat(rows) { row ->
-                val index = page * rows + row
-                shelf.items.getOrNull(index)?.let { item ->
-                    Box(Modifier.fillMaxWidth().height(rowHeight).clipToBounds()) { content(index, item) }
-                }
-            }
-        }
+        pageContent(page)
     }
 }
 

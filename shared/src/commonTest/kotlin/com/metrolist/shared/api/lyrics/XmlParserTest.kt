@@ -5,6 +5,19 @@ import kotlin.test.assertEquals
 
 class XmlParserTest {
     @Test
+    fun whitespaceAroundAttributeEqualsPreservesValuesAndEntities() {
+        val root =
+            parseXml(
+                """<p begin = "1s" end=
+ '2s' title = "A &amp; B">plain text</p>""",
+            )
+        assertEquals("1s", root.getAttribute("begin"))
+        assertEquals("2s", root.getAttribute("end"))
+        assertEquals("A & B", root.getAttribute("title"))
+        assertEquals("plain text", root.textContent)
+    }
+
+    @Test
     fun namespacesInheritShadowAndIgnoreAttributeOrder() {
         val root =
             parseXml(

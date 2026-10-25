@@ -18,6 +18,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -45,6 +46,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,6 +89,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -103,6 +108,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
@@ -136,8 +142,6 @@ import com.metrolist.shared.generated.resources.downloading_count
 import com.metrolist.shared.generated.resources.edit_sidebar
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.fullscreen
-import com.metrolist.shared.generated.resources.go_back
-import com.metrolist.shared.generated.resources.go_forward
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.next
@@ -159,9 +163,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
-import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.delay
@@ -200,9 +202,7 @@ fun WindowScope.CustomTitleBar(
     val isMacOS = OsUtil.isMac
 
     val navItems: @Composable () -> Unit = {
-        ConnectedTopBarNavButtons(
-            onRefresh = onRefresh,
-        )
+        TopBarRefreshButton(onRefresh)
     }
     val titlebarContent: @Composable () -> Unit = {
         Row(
@@ -307,20 +307,14 @@ fun WindowScope.TopBarWithPlayer(
 ) {
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
-    val position by PlayerState.playbackPosition.collectAsState()
-    val duration by PlayerState.playbackDuration.collectAsState()
     val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
-    val rawTopBarProgress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
-    val progress = if (PlayerState.isCrossfading) rawTopBarProgress.coerceIn(0f, 0.995f) else rawTopBarProgress.coerceIn(0f, 1f)
     val swapControls = PlayerState.swapPlayerControls
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val isMacOS = OsUtil.isMac
     var showAccountPanel by remember { mutableStateOf(false) }
     val navItems: @Composable () -> Unit = {
-        ConnectedTopBarNavButtons(
-            onRefresh = onRefresh,
-        )
+        TopBarRefreshButton(onRefresh)
     }
     val backInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -587,7 +581,10 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.basicMarquee(),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else 1,
+                                                ),
                                         )
                                         Text(
                                             currentTrack.artists.joinToString { it.displayName },
@@ -595,25 +592,14 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                            modifier = Modifier.basicMarquee(),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else 1,
+                                                ),
                                         )
                                     }
                                 }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(3.dp)
-                                            .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(progress)
-                                                .background(colorScheme.onPrimaryContainer),
-                                    )
-                                }
+                                TopBarPlaybackProgress(colorScheme.onPrimaryContainer)
                             }
                         }
                     }
@@ -652,26 +638,28 @@ fun WindowScope.TopBarWithPlayer(
 
                             val isDeviceConnectActive =
                                 UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null
-                            IconButton(
-                                onClick = UiState::toggleDeviceConnectPanel,
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    imageVector =
-                                        if (isDeviceConnectActive) {
-                                            MetrolistIcons.Filled.Devices
-                                        } else {
-                                            MetrolistIcons.Outlined.Devices
-                                        },
-                                    contentDescription = stringResource(Res.string.device_connect_title),
-                                    tint =
-                                        if (isDeviceConnectActive) {
-                                            colorScheme.primary
-                                        } else {
-                                            colorScheme.onSurfaceVariant
-                                        },
-                                    modifier = Modifier.size(18.dp),
-                                )
+                            if (Settings.shared.deviceConnectAvailable) {
+                                IconButton(
+                                    onClick = UiState::toggleDeviceConnectPanel,
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Icon(
+                                        imageVector =
+                                            if (isDeviceConnectActive) {
+                                                MetrolistIcons.Filled.Devices
+                                            } else {
+                                                MetrolistIcons.Outlined.Devices
+                                            },
+                                        contentDescription = stringResource(Res.string.device_connect_title),
+                                        tint =
+                                            if (isDeviceConnectActive) {
+                                                colorScheme.primary
+                                            } else {
+                                                colorScheme.onSurfaceVariant
+                                            },
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
 
                             IconButton(
@@ -758,55 +746,15 @@ fun WindowScope.TopBarWithPlayer(
 }
 
 @Composable
-fun ConnectedTopBarNavButtons(onRefresh: (() -> Unit)? = null) {
-    val iconSize = 20.dp
-    val navigator = LocalNavigator.current
-
-    val navActions =
-        listOfNotNull(
-            PlayerControlAction(
-                MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft,
-                stringResource(Res.string.go_back),
-                { navigator.goBack() },
-                enabled = navigator.canGoBack,
-            ),
-            PlayerControlAction(
-                MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
-                stringResource(Res.string.go_forward),
-                { navigator.goForward() },
-                enabled = navigator.canGoForward,
-            ),
-            onRefresh?.let {
-                PlayerControlAction(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.refresh), it)
-            },
+fun TopBarRefreshButton(onRefresh: (() -> Unit)?) {
+    if (onRefresh == null) return
+    IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp)) {
+        Icon(
+            MetrolistIcons.Outlined.Refresh,
+            contentDescription = stringResource(Res.string.refresh),
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        navActions.forEach { action ->
-            IconButton(
-                onClick = { action.onClick() },
-                enabled = action.enabled,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    action.icon,
-                    contentDescription = action.contentDescription,
-                    modifier = Modifier.size(iconSize),
-                    tint =
-                        if (action.enabled) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                                .copy(
-                                    alpha = 0.38f,
-                                )
-                        },
-                )
-            }
-        }
     }
 }
 
@@ -1199,10 +1147,11 @@ fun ExpressiveDownloadIndicatorPill(
             states.filter { it.value == DownloadState.DOWNLOADING || it.value == DownloadState.QUEUED }
         }
 
+    val activeDownloadEntries = remember(activeDownloads) { activeDownloads.entries.toList() }
     val isVisible = activeDownloads.isNotEmpty()
 
     val totalInQueue = activeDownloads.size
-    val downloadingItems = activeDownloads.filter { it.value == DownloadState.DOWNLOADING }
+    val downloadingItems = remember(activeDownloads) { activeDownloads.filter { it.value == DownloadState.DOWNLOADING } }
     val currentSongProgress =
         if (downloadingItems.isNotEmpty()) {
             downloadingItems.keys
@@ -1340,11 +1289,12 @@ fun ExpressiveDownloadIndicatorPill(
                         }
                     }
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
+                    LazyColumn(
+                        // DropdownMenu queries intrinsic height while measuring width; lazy lists require an explicit height.
+                        modifier = Modifier.fillMaxWidth().height(200.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        activeDownloads.entries.forEach { entry ->
+                        items(activeDownloadEntries, key = { it.key }) { entry ->
                             val songId = entry.key
                             val state = entry.value
                             val songTitle = LibraryState.downloadTitles[songId] ?: songId
@@ -1441,5 +1391,22 @@ fun ExpressiveDownloadIndicatorPill(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TopBarPlaybackProgress(color: Color) {
+    if (UiState.videoFullscreenObscuresPlayer) return
+    val position = PlayerState.playbackPosition.collectAsState()
+    val duration = PlayerState.playbackDuration.collectAsState()
+    Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+        val fraction = if (duration.value > 0L) position.value.toFloat() / duration.value else 0f
+        val progress = fraction.coerceIn(0f, if (PlayerState.isCrossfading) 0.995f else 1f)
+        drawRect(color.copy(alpha = 0.2f))
+        drawRect(
+            color,
+            topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width * (1f - progress) else 0f, 0f),
+            size = Size(size.width * progress, size.height),
+        )
     }
 }

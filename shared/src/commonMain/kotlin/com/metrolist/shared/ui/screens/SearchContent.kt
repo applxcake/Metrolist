@@ -48,7 +48,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,6 +69,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -106,6 +107,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.AlbumPlayButton
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -119,6 +121,8 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.tv.RequestTvFocus
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.formatDuration
@@ -550,12 +554,12 @@ private fun ConfirmDeleteDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = onConfirm, modifier = Modifier.tvFocusHighlight(CircleShape)) {
                 Text(textData.delete)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) {
                 Text(textData.cancel)
             }
         },
@@ -921,6 +925,11 @@ private fun SearchResultsList(
     val searchSummary = uiState.searchSummary
     val filteredResults = uiState.filteredResults
     val hasSearched = uiState.hasSearched
+    val resultsFocusRequester = remember(uiState.query) { FocusRequester() }
+    RequestTvFocus(
+        resultsFocusRequester,
+        enabled = hasSearched && !isSearching && listState.layoutInfo.visibleItemsInfo.isNotEmpty(),
+    )
 
     val summaries = searchSummary?.summaries.orEmpty()
     val filteredItems = filteredResults?.items.orEmpty()
@@ -940,7 +949,12 @@ private fun SearchResultsList(
 
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxWidth().focusGroup().focusRestorer(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .focusRequester(resultsFocusRequester)
+                .focusGroup()
+                .focusRestorer(),
         contentPadding = PaddingValues(bottom = 24.dp + bottomContentPadding),
     ) {
         item(key = "search_filter_top_safe_space") {
@@ -1000,12 +1014,22 @@ private fun SearchResultsList(
         }
 
         if (showingFilteredResults) {
-            item(key = "filtered_results") {
+            itemsIndexed(filteredItems, key = {
+                index,
+                item,
+                ->
+                "filtered_${item::class.simpleName}_${item.id}_$index"
+            }, contentType = {
+                _,
+                item,
+                ->
+                item::class.simpleName
+            }) { _, item ->
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
                         SearchEnterMotion {
                             SearchResultGroup(
-                                items = filteredItems,
+                                items = listOf(item),
                                 onItemClick = onItemClick,
                                 onItemLongClick = onItemLongClick,
                                 currentSongId = currentSongId,

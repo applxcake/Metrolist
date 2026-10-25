@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +27,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -59,6 +62,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
@@ -120,40 +124,42 @@ fun AnimatedCoverVideo(
     val currentOnError = rememberUpdatedState(onError)
     val currentOnReadyChanged = rememberUpdatedState(onReadyChanged)
     val currentOnFrame = rememberUpdatedState(onFrame)
-    val session = remember(url, headers, playbackResource, cacheKey, dataSourceFactory, clips) { ArtworkVideoSession() }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // Release (not just pause) when backgrounded so the loader stops fetching.
+    val active = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val session = remember(url, headers, playbackResource, cacheKey, dataSourceFactory, clips, active) { ArtworkVideoSession() }
     var hasRenderedFrame by remember(session) { mutableStateOf(false) }
     var videoAspectRatio by remember(session) { mutableStateOf(1f) }
 
     DisposableEffect(session) {
-        session.prepare(
-            context,
-            url,
-            headers,
-            playbackResource,
-            cacheKey,
-            clips,
-            dataSourceFactory,
-            onReady = {
-                hasRenderedFrame = true
-                currentOnReadyChanged.value?.invoke(true)
-            },
-            onAspectRatio = { videoAspectRatio = it },
-            onError = {
-                hasRenderedFrame = false
-                currentOnReadyChanged.value?.invoke(false)
-                currentOnError.value?.invoke()
-            },
-        )
+        if (active) {
+            session.prepare(
+                context,
+                url,
+                headers,
+                playbackResource,
+                cacheKey,
+                clips,
+                dataSourceFactory,
+                onReady = {
+                    hasRenderedFrame = true
+                    currentOnReadyChanged.value?.invoke(true)
+                },
+                onAspectRatio = { videoAspectRatio = it },
+                onError = {
+                    hasRenderedFrame = false
+                    currentOnReadyChanged.value?.invoke(false)
+                    currentOnError.value?.invoke()
+                },
+            )
+        }
         onDispose {
             currentOnReadyChanged.value?.invoke(false)
             currentOnFrame.value?.invoke(null)
             session.release()
         }
     }
-    LifecycleStartEffect(session, playing) {
-        session.setPlaying(playing)
-        onStopOrDispose { session.setPlaying(false) }
-    }
+    LaunchedEffect(session, playing) { session.setPlaying(active && playing) }
     key(session) {
         AndroidView(
             factory = { viewContext ->
@@ -302,6 +308,7 @@ private class ArtworkVideoSession {
                         cachedAvailable = !CanvasCache.isCachedUrl(url) || CanvasCache.get(context).find(url) != null,
                     )
                 var fallback = sources.second
+                val clockPlaying = MutableStateFlow(videoPlayer.playWhenReady)
                 var clockJob: Job? = null
                 var watchdogJob: Job? = null
 
@@ -340,7 +347,7 @@ private class ArtworkVideoSession {
                                     clips = source.clips,
                                     currentPositionMs = { videoPlayer.currentPosition },
                                     isPlaying = { videoPlayer.isPlaying },
-                                    playWhenReady = { videoPlayer.playWhenReady },
+                                    playWhenReady = clockPlaying,
                                     isEnded = { videoPlayer.playbackState == Player.STATE_ENDED },
                                     updatePlaybackPosition = { position -> openSources.forEach { it.updatePlaybackPosition(position) } },
                                     seekTo = videoPlayer::seekTo,
@@ -350,6 +357,13 @@ private class ArtworkVideoSession {
                 }
                 videoPlayer.addListener(
                     object : Player.Listener {
+                        override fun onPlayWhenReadyChanged(
+                            playWhenReady: Boolean,
+                            reason: Int,
+                        ) {
+                            clockPlaying.value = playWhenReady
+                        }
+
                         override fun onRenderedFirstFrame() {
                             if (!failed) notify(onReady)
                         }

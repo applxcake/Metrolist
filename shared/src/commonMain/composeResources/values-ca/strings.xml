@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Inici</string>
     <string name="offline_mode">Mode fora de línia</string>
     <string name="songs">Cançons</string>
@@ -223,7 +223,7 @@
     <string name="search_history">Historial de cerques</string>
     <string name="pause_search_history">Pausa l’historial de cerques</string>
     <string name="clear_search_history">Neteja l’historial de cerques</string>
-    <string name="settings_clear_search_history_description">Elimina les consultes de cerca guardades d\'aquest dispositiu i de YouTube</string>
+    <string name="settings_clear_search_history_description">Elimina les consultes de cerca guardades d\u0027aquest dispositiu i de YouTube</string>
     <string name="settings_clear_search_history_confirm_message">Això elimina totes les consultes de cerca guardades. Aquesta acció no es pot desfer.</string>
     <string name="settings_show_secret">Mostra secret</string>
     <string name="settings_hide_secret">Amaga secret</string>
@@ -264,7 +264,6 @@
     <string name="credits_license_name">Llicència</string>
     <string name="credits_license_desc">Metrolist està sota la llicència GPL-3.0.</string>
     <string name="yeah">Sí!</string>
-    <string name="credits_collaborators_section">Equip dels Herois de Metrolist</string>
     <string name="devmode_already_active" translatable="true">Devmode ja actiu</string>
     <string name="discord_enable_rich_presence">Habilita Rich Presence de Discord</string>
     <string name="discord_listen_to_metrolist">Escolta Metrolist</string>
@@ -307,7 +306,7 @@
     <string name="settings_privacy_description">Historial, restriccions de captures de pantalla</string>
     <string name="settings_storage_data">Emmagatzematge i Dades</string>
     <string name="settings_storage_description">Gestió de l\u0027emmagatzematge i la memòria cau</string>
-    <string name="settings_backup_restore_description">Desa la teva biblioteca o importa-la des d\'altres aplicacions</string>
+    <string name="settings_backup_restore_description">Desa la teva biblioteca o importa-la des d\u0027altres aplicacions</string>
     <string name="settings_application_about">Aplicació i Informació</string>
     <string name="settings_open_supported_links_title">Obre enllaços compatibles</string>
     <string name="settings_open_supported_links_description">Permet a l\u0027aplicació obrir enllaços compatibles</string>
@@ -403,19 +402,19 @@
     <string name="player_settings_title">Reproductor i àudio</string>
     <string name="lyrics_settings_title">Lletra</string>
     <string name="sources">Fonts</string>
-    <string name="lyrics_provider_better_lyrics_description">TTML sincronitzat paraula per paraula amb rols de cantant, vocals d\'acompanyament i transliteracions quan estiguin disponibles.</string>
-    <string name="lyrics_provider_unison_description">Emparellament de fonts realitzat per la comunitat mitjançant l\'ID de YouTube o les metadades que pot retornar lletra sincronitzada per paraula, per línia o sense sincronització</string>
+    <string name="lyrics_provider_better_lyrics_description">TTML sincronitzat paraula per paraula amb rols de cantant, vocals d\u0027acompanyament i transliteracions quan estiguin disponibles.</string>
+    <string name="lyrics_provider_unison_description">Emparellament de fonts realitzat per la comunitat mitjançant l\u0027ID de YouTube o les metadades que pot retornar lletra sincronitzada per paraula, per línia o sense sincronització</string>
     <string name="lyrics_provider_lrclib_description">Base de dades de la comunitat amb lletra sincronitzada per línia o sense sincronització</string>
     <string name="lyrics_provider_kugou_description">LRC sincronitzada per línia amb ajust de durada, especialment útil per a música xinesa i asiàtica.</string>
-    <string name="lyrics_provider_paxsenix_description">Cerca a Apple Music i recupera lletra sincronitzada per paraula, vocals d\'acompanyament i transliteracions</string>
-    <string name="lyrics_provider_lyrics_plus_description">Font multi-backend amb sincronització per paraula o per línia, roles dels cantants, vocals d\'acompanyament i transliteracions</string>
-    <string name="lyrics_provider_zemer_description">Lletra per a música jueva, emparellada per l\'ID de vídeo exacte</string>
+    <string name="lyrics_provider_paxsenix_description">Cerca a Apple Music i recupera lletra sincronitzada per paraula, vocals d\u0027acompanyament i transliteracions</string>
+    <string name="lyrics_provider_lyrics_plus_description">Font multi-backend amb sincronització per paraula o per línia, roles dels cantants, vocals d\u0027acompanyament i transliteracions</string>
+    <string name="lyrics_provider_zemer_description">Lletra per a música jueva, emparellada per l\u0027ID de vídeo exacte</string>
     <string name="lyrics_provider_unknown_description">Font de lletra addicional</string>
     <string name="lyrics_text_position_left">Esquerra</string>
     <string name="lyrics_text_position_center">Centre</string>
     <string name="lyrics_text_position_right">Dreta</string>
     <string name="lyrics_respect_agent_positioning">Respecta la posició de l\u0027agent</string>
-    <string name="lyrics_respect_agent_positioning_desc">Alinea la lletra segons el rol de l\'agent (p. ex. vocals d\'acompanyament)</string>
+    <string name="lyrics_respect_agent_positioning_desc">Alinea la lletra segons el rol de l\u0027agent (p. ex. vocals d\u0027acompanyament)</string>
     <string name="lyrics_alignment">Alineació de la lletra</string>
     <string name="lyrics_behavior">Comportament de la lletra</string>
     <string name="lyrics_hide_status_bar_fullscreen">Amaga els controls multimèdics en pantalla completa</string>
@@ -457,7 +456,7 @@
     <string name="my_top_100">El meu top 100</string>
     <string name="uploaded_playlist_name">Carregat</string>
     <string name="prompt_continue_playback">Pregunta abans de continuar la reproducció</string>
-    <string name="prompt_continue_playback_desc">Restaura la cua anterior en pausa i pregunta abans de continuar la reproducció quan s\'obre l\'aplicació</string>
+    <string name="prompt_continue_playback_desc">Restaura la cua anterior en pausa i pregunta abans de continuar la reproducció quan s\u0027obre l\u0027aplicació</string>
     <string name="continue_playback_title">Continuar la reproducció?</string>
     <string name="continue_playback_message">Continuar la reproducció de “%1$s”?</string>
     <string name="yes">Sí</string>
@@ -499,7 +498,7 @@
         <item quantity="many">S\u0027han importat %1$d pistes</item>
         <item quantity="other">S\u0027han importat %1$d pistes</item>
     </plurals>
-    <string name="backup_restore_export_desc">Exporta la configuració, la base de dades de la biblioteca, les llistes de reproducció, els m\'agrada i l\'historial a un fitxer zip</string>
+    <string name="backup_restore_export_desc">Exporta la configuració, la base de dades de la biblioteca, les llistes de reproducció, els m\u0027agrada i l\u0027historial a un fitxer zip</string>
     <string name="backup_restore_import_desc">Restaura una còpia de seguretat de Metrolist. L’aplicació es reiniciarà després d’una restauració correcta.</string>
     <string name="backup_restore_busy">Treballant…</string>
     <string name="backup_sensitive_title">Còpia de seguretat sensible</string>
@@ -663,7 +662,7 @@
     <string name="ai_provider_compatible">%1$s compatible</string>
     <string name="ai_provider_keyless">%1$s (sense clau)</string>
     <string name="ai_runtime">Temps d\u0027execució</string>
-    <string name="ai_api_key_label">Clau API d\'IA</string>
+    <string name="ai_api_key_label">Clau API d\u0027IA</string>
     <string name="ai_system_prompt_label">Prompt del sistema</string>
     <string name="ai_translation_enable">Tradueix les lletres</string>
     <string name="ai_translation_enable_description">Mostra les lletres en el teu idioma sota les paraules originals.</string>
@@ -900,7 +899,6 @@
     <string name="see_all">Mostra-ho tot</string>
     <string name="select_all">Selecciona tot</string>
     <string name="select">Selecciona</string>
-    <string name="unselect">Desselecciona</string>
     <string name="queue_selected">Seleccionat</string>
     <string name="select_track_by_artist">Selecciona %1$s per %2$s</string>
     <string name="settings_storage_used">%1$s utilitzat</string>
@@ -1320,15 +1318,9 @@
     <string name="spotify_import_picker_description">Selecciona una llista de reproducció per afegir-la a una destinació existent, o selecciona\u0027n diverses per crear-les per separat.</string>
     <string name="spotify_import_selected_count">%1$d seleccionades</string>
     <string name="spotify_import_playlist_label">llista de reproducció de Spotify</string>
-    <string name="spotify_import_song_count">%1$d cançó</string>
-    <string name="spotify_import_song_count_plural">%1$d cançons</string>
     <string name="spotify_import_review">Revisar (%1$d)</string>
-    <string name="spotify_import_review_title">Revisar llistes de reproducció de Spotify</string>
-    <string name="spotify_import_playlist_count">%1$d llista de reproducció / %2$d cançons</string>
-    <string name="spotify_import_playlist_count_plural">%1$d llistes de reproducció / %2$d cançons</string>
     <string name="spotify_import_limit_warning">Les importacions de Spotify estan limitades als primers 5.000 elements de cada llista.</string>
     <string name="spotify_import_choose_destination">Tria destí</string>
-    <string name="spotify_import_import_playlists">Importa llistes de reproducció</string>
     <string name="spotify_import_destination_description">Crea una llista de reproducció sincronitzada de YouTube Music o afegeix aquestes cançons a una que pugis editar.</string>
     <string name="spotify_import_create_new_playlist">Crea una nova llista de reproducció de YouTube Music</string>
     <string name="spotify_import_existing_playlists">Llistes de reproducció existents</string>
@@ -1537,7 +1529,6 @@
     <string name="exit_fullscreen">Sortir de pantalla completa</string>
     <string name="fullscreen">Pantalla completa</string>
     <string name="go_back">Enrere</string>
-    <string name="go_forward">Endavant</string>
     <string name="search_music">Cerca música…</string>
     <string name="clear_search">Neteja la cerca</string>
     <string name="remove_from_search_history">Elimina %1$s de la història de cerca</string>
@@ -1765,11 +1756,11 @@
     <string name="link_copied_to_clipboard">Enllaç copiat al porta-retalls</string>
     <string name="downloaded">Descarregat</string>
     <string name="apple_music_artist_images_title">Imatges d\u0027artistes d\u0027Apple Music</string>
-    <string name="apple_music_artist_images_description">Utilitza imatges de perfil d\'alta resolució d\'Apple Music a les pàgines d\'artistes</string>
+    <string name="apple_music_artist_images_description">Utilitza imatges de perfil d\u0027alta resolució d\u0027Apple Music a les pàgines d\u0027artistes</string>
     <string name="apple_music_artist_videos_title">Vídeos de perfil d\u0027artista d\u0027Apple Music</string>
-    <string name="apple_music_artist_videos_description">Reprodueix vídeos de perfil animats d\'Apple Music a les pàgines d\'artistes quan estiguin disponibles</string>
+    <string name="apple_music_artist_videos_description">Reprodueix vídeos de perfil animats d\u0027Apple Music a les pàgines d\u0027artistes quan estiguin disponibles</string>
     <string name="apple_music_artist_video_quality_title">Qualitat del vídeo de perfil d\u0027artista</string>
-    <string name="apple_music_artist_video_quality_description">Tria la resolució màxima per als vídeos animats de perfil d\'artista</string>
+    <string name="apple_music_artist_video_quality_description">Tria la resolució màxima per als vídeos animats de perfil d\u0027artista</string>
     <string name="playback_error_sabr_attestation">YouTube ha rebutjat l\u0027autenticació del flux SABR.</string>
     <string name="playback_error_explicit_signed_in">Aquesta pista explícita no es pot reproduir amb la sessió actual de YouTube.</string>
     <string name="playback_error_explicit_sign_in">Inicia sessió a YouTube Music per reproduir aquesta pista explícita.</string>
@@ -1855,7 +1846,6 @@
     <string name="import_duplicate_playlist_message">Una llista de reproducció anomenada \"%1$s\" ja existeix amb %2$d pistes. Importar igualment?</string>
     <string name="import_duplicate_playlist_import_anyway">Importar igualment</string>
     <string name="import_duplicate_playlist_skip">Salta</string>
-    <string name="import_large_playlist_notice">S\u0027ha detectat una llista de reproducció gran (%1$d pistes). La importació s\u0027està executant de manera asincrònica i us notificarà quan s\u0027acabi.</string>
     <string name="import_action_start">Inicia la importació</string>
     <string name="import_action_choose_file">Selecciona fitxer</string>
     <string name="import_cancel">Cancel·la la importació</string>
@@ -1954,7 +1944,7 @@
     <string name="youtube_canvas_mode_short_clips">Clips curts</string>
     <string name="youtube_canvas_mode_full_video">Vídeo musical complet</string>
     <string name="canvas_content_order">Ordre del contingut de Canvas</string>
-    <string name="canvas_content_order_desc">Trieu quina font d\'imatge animada es prova primer</string>
+    <string name="canvas_content_order_desc">Trieu quina font d\u0027imatge animada es prova primer</string>
     <string name="canvas_source_youtube_music_video">Vídeo musical de YouTube</string>
     <string name="seek_duration_description_android">Segons a saltar amb doble toc a la portada o mitjançant els controls de salt</string>
     <string name="seek_duration_description_skip_controls">Segons a saltar amb els controls de salt</string>
@@ -2093,6 +2083,8 @@
     <string name="upload_empty_file">El fitxer seleccionat és buit o no se'n pot determinar la mida.</string>
     <string name="upload_too_large">Els fitxers que pugis a YouTube Music han de tenir una mida inferior a 300 MB.</string>
     <string name="upload_http_error">Ha fallat la pujada (%1$d).</string>
+    <string name="like_all">Agrada tot</string>
+    <string name="dislike_all">Desagrada a tot</string>
     <plurals name="download_queue_pending">
         <item quantity="other">%1$d cançons a la cua de descàrrega</item>
     </plurals>
@@ -2100,21 +2092,21 @@
     <string name="downloads_empty">Cap descàrrega en curs</string>
     <string name="downloads_empty_hint">Les cançons que guardes per escoltar sense connexió apareixeran aquí mentre es descarreguen.</string>
     <string name="edit_playlist_cover">Edita la portada de la llista</string>
-    <string name="edit_playlist_cover_note">El teu compte ha d\'estar vinculat a un número de telèfon i verificat a YouTube Music per canviar la portada de la llista.</string>
+    <string name="edit_playlist_cover_note">El teu compte ha d\u0027estar vinculat a un número de telèfon i verificat a YouTube Music per canviar la portada de la llista.</string>
     <string name="edit_playlist_cover_note_wait">Després de seleccionar una imatge, espera un moment perquè la nova portada aparegui a la teva llista.</string>
     <string name="choose_from_library">Tria de la biblioteca</string>
     <string name="remove_custom_image">Elimina la imatge personalitzada</string>
     <string name="playlist_cover_updated">Portada de la llista actualitzada</string>
     <string name="playlist_cover_removed">Portada personalitzada eliminada</string>
-    <string name="playlist_cover_update_failed">No s\'ha pogut actualitzar la portada de la llista</string>
+    <string name="playlist_cover_update_failed">No s\u0027ha pogut actualitzar la portada de la llista</string>
     <string name="bottom_sheet_pane_title">Fulla inferior</string>
     <string name="ui_enhancements">Millores de la UI</string>
     <string name="ui_enhancements_description">Artwork més rodó, formes expressives dels artistes i indicadors de reproducció en lloc de botons de reproducció</string>
     <string name="lyrics_provider_lrcred_description">Base de dades de lletra a nivell de línia i paraula per paraula, que ofereix tant lletra amb marca de temps com sincronitzada automàticament.</string>
-    <string name="foreign_import_title">Importa des d\'una altra aplicació</string>
-    <string name="foreign_import_desc">Afegeix m\'agrada, llistes de reproducció i l\'historial d\'escolta d\'una còpia de seguretat d\'InnerTune, OuterTune, ViMusic, RiMusic, Kreate o SimpMusic. La teva biblioteca actual es conserva.</string>
-    <string name="foreign_import_success">S\'han importat %1$d cançons, %2$d m\'agrada, %3$d llistes de reproducció i %4$d reproduccions</string>
-    <string name="foreign_import_unsupported">Aquest fitxer no és una còpia de seguretat d\'una aplicació de música compatible.</string>
+    <string name="foreign_import_title">Importa des d\u0027una altra aplicació</string>
+    <string name="foreign_import_desc">Afegeix m\u0027agrada, llistes de reproducció i l\u0027historial d\u0027escolta d\u0027una còpia de seguretat d\u0027InnerTune, OuterTune, ViMusic, RiMusic, Kreate o SimpMusic. La teva biblioteca actual es conserva.</string>
+    <string name="foreign_import_success">S\u0027han importat %1$d cançons, %2$d m\u0027agrada, %3$d llistes de reproducció i %4$d reproduccions</string>
+    <string name="foreign_import_unsupported">Aquest fitxer no és una còpia de seguretat d\u0027una aplicació de música compatible.</string>
     <string name="foreign_import_failed">Ha fallat la importació: %1$s</string>
     <string name="listen_together_description">Escolta música amb els teus amics en temps real. Crea una sala per allotjar-la, o uneix-te a una sala existent amb un codi</string>
     <string name="listen_together_host_card_title">Allotja una sala</string>
@@ -2126,39 +2118,39 @@
     <string name="listen_together_room">Sala</string>
     <string name="listen_together_now_playing">Reproduint per a tothom</string>
     <string name="together">Junts</string>
-    <string name="updates_installing_title">S\'instal·la l\'actualització</string>
-    <string name="updates_installing_description">Descarregant i instal·lant l\'actualització</string>
+    <string name="updates_installing_title">S\u0027instal·la l\u0027actualització</string>
+    <string name="updates_installing_description">Descarregant i instal·lant l\u0027actualització</string>
     <string name="ai_provider_group_gateways">Passarel·les</string>
     <string name="ai_provider_group_direct">Proveïdors directes</string>
     <string name="ai_provider_group_custom">Punts finals personalitzats</string>
     <string name="ai_provider_group_services">Serveis de traducció</string>
     <string name="ai_connection">Connectant…</string>
     <string name="ai_models">Model</string>
-    <string name="ai_openrouter_oauth_active">S\'ha iniciat la sessió amb OpenRouter. La clau API de sota s\'ignora mentre esteu iniciat de sessió.</string>
+    <string name="ai_openrouter_oauth_active">S\u0027ha iniciat la sessió amb OpenRouter. La clau API de sota s\u0027ignora mentre esteu iniciat de sessió.</string>
     <string name="ai_model_same_as_translation">El mateix que el model de traducció</string>
     <string name="ai_model_search">Cerca models</string>
-    <string name="ai_model_custom_id">Utilitza l\'ID del model personalitzat</string>
+    <string name="ai_model_custom_id">Utilitza l\u0027ID del model personalitzat</string>
     <string name="ai_model_price">%1$s entrada / %2$s sortida per 1M tokens</string>
     <string name="ai_model_free">Gratuït</string>
     <string name="ai_model_speed">~%1$s tokens/s</string>
-    <string name="ai_model_load_failed">No s\'han pogut carregar els models</string>
+    <string name="ai_model_load_failed">No s\u0027han pogut carregar els models</string>
     <string name="ai_model_api_key_needed">Afegeix una clau API per carregar la llista de models</string>
     <string name="ai_model_none_found">Cap model coincideix amb la teva cerca</string>
     <string name="openrouter_sign_in_title">Inici de sessió al navegador</string>
     <string name="openrouter_sign_in_description">Inicia la sessió al navegador, o introdueix una clau API a continuació</string>
     <string name="ai_test_connection">Prova la connexió</string>
     <string name="ai_test_connection_running">Provant…</string>
-    <string name="ai_test_connection_description">Envia una sol·licitud de lletra d\'exemple utilitzant la teva configuració actual</string>
+    <string name="ai_test_connection_description">Envia una sol·licitud de lletra d\u0027exemple utilitzant la teva configuració actual</string>
     <string name="ai_test_connection_success">Connexió reeixida.</string>
     <string name="ai_test_connection_failed">Connexió fallida. Comprova les teves credencials i els models.</string>
     <string name="ai_test_missing_credentials">Afegeix les credencials abans de provar.</string>
     <string name="ai_test_detection_result">Detecció: necessita traducció = %1$s</string>
     <string name="ai_test_translation_result">Exemple de traducció: %1$s</string>
-    <string name="openrouter_signed_in_description">Sessió iniciada. La teva clau API s\'ignora mentre mantinguis la sessió iniciada.</string>
+    <string name="openrouter_signed_in_description">Sessió iniciada. La teva clau API s\u0027ignora mentre mantinguis la sessió iniciada.</string>
     <string name="lyrics_translation_unavailable">La traducció de lletres no està disponible</string>
     <string name="export_as_format">Exporta com a “%1$s”</string>
     <string name="exporting_collection">Exporta %1$s</string>
-    <string name="recognition_network_error">No s\'ha pogut connectar amb el servei de reconeixement. Comproveu la connexió a Internet i torneu-ho a intentar.</string>
+    <string name="recognition_network_error">No s\u0027ha pogut connectar amb el servei de reconeixement. Comproveu la connexió a Internet i torneu-ho a intentar.</string>
     <string name="seek_seconds_addup">Cerca progressiva</string>
     <string name="seek_seconds_addup_desc">Augmenta la quantitat de salt en cada cerca ràpida</string>
     <string name="pause_music_when_media_is_muted">Pausa quan els mitjans estan silenciats</string>
@@ -2171,17 +2163,17 @@
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>
     </plurals>
-    <string name="database_newer_version">La teva biblioteca va ser creada per una versió més nova de Metrolist (base de dades %1$d; aquesta aplicació admet %2$d). Instal·la l\'aplicació més nova per obrir-la. La teva biblioteca no ha estat modificada.</string>
+    <string name="database_newer_version">La teva biblioteca va ser creada per una versió més nova de Metrolist (base de dades %1$d; aquesta aplicació admet %2$d). Instal·la l\u0027aplicació més nova per obrir-la. La teva biblioteca no ha estat modificada.</string>
     <string name="device_connect_pair_hint">Per emparellar un dispositiu nou, obre Integracions a Configuració.</string>
     <string name="varispeed">Activa varispeed</string>
-    <string name="varispeed_description">Enllaça el to a la velocitat de reproducció, resultant en efectes d\'acceleració i alentiment d\'estil de cinta</string>
-    <string name="audio_track_playback_params">Utilitza el processament d\'àudio de maquinari</string>
-    <string name="audio_track_playback_params_description">Utilitza l\'AudioTrack d\'Android per als canvis de velocitat i to en lloc del processament de programari. Més fiable per a valors de to extrems</string>
+    <string name="varispeed_description">Enllaça el to a la velocitat de reproducció, resultant en efectes d\u0027acceleració i alentiment d\u0027estil de cinta</string>
+    <string name="audio_track_playback_params">Utilitza el processament d\u0027àudio de maquinari</string>
+    <string name="audio_track_playback_params_description">Utilitza l\u0027AudioTrack d\u0027Android per als canvis de velocitat i to en lloc del processament de programari. Més fiable per a valors de to extrems</string>
     <string name="no_other_devices_nearby">No hi ha altres dispositius a prop</string>
     <string name="playlist_order_original">Ordre de la llista</string>
     <string name="tap_to_recognize">Toca per reconèixer</string>
     <string name="processing">Processant…</string>
-    <string name="no_match_found">No s\'ha trobat cap coincidència</string>
+    <string name="no_match_found">No s\u0027ha trobat cap coincidència</string>
     <string name="recognition_error">Error de reconeixement</string>
     <string name="try_again">Torna-ho a intentar</string>
     <string name="play_on_app">Reprodueix a Metrolist</string>
@@ -2192,7 +2184,7 @@
     <string name="no_recognized_songs_hint">Les cançons que identifiquis apareixeran aquí.</string>
     <string name="recognition_history_earlier">Abans</string>
     <string name="recognition_no_match_message">No hem pogut identificar aquesta cançó.</string>
-    <string name="recognition_tip_move_closer">Apropa\'t a la música</string>
+    <string name="recognition_tip_move_closer">Apropa\u0027t a la música</string>
     <string name="recognition_tip_reduce_noise">Redueix el soroll de fons</string>
     <string name="recognition_tip_clearer_part">Prova una part més sonora o clara</string>
 </resources>

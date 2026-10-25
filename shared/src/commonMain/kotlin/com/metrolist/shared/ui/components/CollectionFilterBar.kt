@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -22,12 +21,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,9 +60,6 @@ data class CollectionFilterBarText(
     val searchLabel: String,
     val sortLabels: Map<CollectionSort, String>,
     val sortOptions: String,
-    val selectAll: String,
-    val deselectAll: String,
-    val removeSelected: @Composable (Int) -> String,
     val clear: String? = null,
 )
 
@@ -74,11 +72,6 @@ fun CollectionFilterBar(
     onSortChange: (CollectionSort) -> Unit,
     sortDirection: SortDirection,
     onSortDirectionChange: (SortDirection) -> Unit,
-    selectedCount: Int = 0,
-    selectAllEnabled: Boolean = false,
-    allDisplayedSelected: Boolean = false,
-    onSelectAll: (() -> Unit)? = null,
-    onRemoveSelected: (() -> Unit)? = null,
     onClear: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     // False when the screen exposes search through its header button instead of an inline field.
@@ -87,6 +80,7 @@ fun CollectionFilterBar(
     var sortExpanded by remember { mutableStateOf(false) }
     var sortMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
     val textFieldState = rememberTextFieldState(initialText = query)
+    val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val latestQuery by rememberUpdatedState(query)
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
 
@@ -116,15 +110,16 @@ fun CollectionFilterBar(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (showSearch) {
-            SearchBar(
-                inputField = {
+            // Keep inline search editable; the collapsed SearchBar disables the keyboard.
+            Surface(
+                shape = SearchBarDefaults.inputFieldShape,
+                content = {
                     SearchBarDefaults.InputField(
-                        state = textFieldState,
+                        textFieldState = textFieldState,
+                        searchBarState = searchBarState,
                         onSearch = {},
-                        expanded = true,
-                        onExpandedChange = {},
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(text.searchLabel) },
+                        placeholder = { Text(text.searchLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = {
                             Icon(
                                 imageVector = MetrolistIcons.Default.Search,
@@ -144,14 +139,10 @@ fun CollectionFilterBar(
                         colors = searchBarColors.inputFieldColors,
                     )
                 },
-                expanded = false,
-                onExpandedChange = {},
                 modifier = Modifier.fillMaxWidth(),
-                colors = searchBarColors,
+                color = searchBarColors.containerColor,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
-                windowInsets = WindowInsets(0),
-                content = {},
             )
         }
         Row(
@@ -168,6 +159,7 @@ fun CollectionFilterBar(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
                             onClick = { sortExpanded = true },
+                            modifier = Modifier.menuAnchorSemantics(sortExpanded),
                         ) {
                             Text(
                                 text = text.sortLabels.getValue(sort),
@@ -231,35 +223,11 @@ fun CollectionFilterBar(
                     expanded = sortExpanded,
                     onDismissRequest = { sortExpanded = false },
                     anchorOffset = sortMenuOffset,
-                    options = CollectionSort.entries,
+                    options = text.sortLabels.keys.toList(),
                     selectedOption = sort,
                     optionLabel = { text.sortLabels.getValue(it) },
                     onOptionSelected = { option -> onSortChange(option) },
                 )
-            }
-            if (onSelectAll != null) {
-                TextButton(
-                    onClick = onSelectAll,
-                    enabled = selectAllEnabled,
-                ) {
-                    Text(
-                        text = if (allDisplayedSelected && selectAllEnabled) text.deselectAll else text.selectAll,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (selectedCount > 0 && onRemoveSelected != null) {
-                    TextButton(onClick = onRemoveSelected) {
-                        Text(
-                            text = text.removeSelected(selectedCount),
-                            color = MaterialTheme.colorScheme.error,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
             }
             if (onClear != null) {
                 TextButton(onClick = onClear) {

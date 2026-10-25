@@ -51,11 +51,12 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.continue_action
+import com.metrolist.shared.generated.resources.import_provider_spotify
+import com.metrolist.shared.generated.resources.import_review_playlists
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.spotify_choose_playlists_supporting
 import com.metrolist.shared.generated.resources.spotify_import_picker_title
 import com.metrolist.shared.generated.resources.spotify_import_review
-import com.metrolist.shared.generated.resources.spotify_import_review_title
 import com.metrolist.shared.generated.resources.spotify_playlist_count
 import com.metrolist.shared.generated.resources.spotify_playlist_track_count
 import com.metrolist.shared.generated.resources.spotify_preview_summary
@@ -211,7 +212,7 @@ internal fun SpotifyPlaylistPickerSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpotifyPlaylistPreviewSheet(
-    title: String = stringResource(Res.string.spotify_import_review_title),
+    title: String? = null,
     playlists: List<SpotifyImportManager.LoadedPlaylist>,
     selectedPlaylistUri: String?,
     onPlaylistSelected: (String) -> Unit,
@@ -233,7 +234,12 @@ internal fun SpotifyPlaylistPreviewSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    title,
+                    title
+                        ?: pluralStringResource(
+                            Res.plurals.import_review_playlists,
+                            playlists.size,
+                            stringResource(Res.string.import_provider_spotify),
+                        ),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )

@@ -21,6 +21,15 @@ class WebViewAccountSelectionTest {
         }
 
     @Test
+    fun personalAccountSelectionUsesItsDataSyncIdInsteadOfThePreviousChannel() =
+        runTest {
+            val validated = mutableListOf<AuthData>()
+            val personal = account().copy(dataSyncId = "||personal-account")
+            assertTrue(selectWebViewAccount(session, personal, { validated += it }, { error("Unexpected navigation") }))
+            assertEquals(listOf(session.copy(dataSyncId = "personal-account")), validated)
+        }
+
+    @Test
     fun selectedChannelUsesCapturedCredentialsWithoutWaitingForAnotherPageLoad() =
         runTest {
             val validated = mutableListOf<AuthData>()

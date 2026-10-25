@@ -24,6 +24,8 @@ internal fun activeSabrCacheTargets(
         }
     }
 
+private const val MAX_DEFERRED_CACHE_SONGS = 32
+
 internal suspend fun cacheWhenSabrReleased(
     song: SongItem,
     deferred: MutableMap<String, SongItem>,
@@ -31,11 +33,25 @@ internal suspend fun cacheWhenSabrReleased(
     resolve: suspend () -> PlaybackResource?,
     store: suspend (PlaybackResource) -> Boolean,
 ) {
-    deferred[song.id] = song
-    if (song.id in activeIds()) return
+    fun defer() {
+        deferred[song.id] = song
+        while (deferred.size > MAX_DEFERRED_CACHE_SONGS) deferred.remove(deferred.keys.first())
+    }
+
+    if (song.id in activeIds()) {
+        defer()
+        return
+    }
     val resource = resolve() ?: return
     // Resolution may suspend while playback takes ownership of this stream.
     val active = activeIds()
-    if (resource.isSabr && (song.id in active || resource.videoId in active || resource.musicVideoId in active)) return
+    if (resource.isSabr) {
+        if (song.id in active || resource.videoId in active || resource.musicVideoId in active) {
+            defer()
+            return
+        }
+        // A failed SABR transfer is retried after its source is released.
+        defer()
+    }
     if (store(resource)) deferred.remove(song.id)
 }

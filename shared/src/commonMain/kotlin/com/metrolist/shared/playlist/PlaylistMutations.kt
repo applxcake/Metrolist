@@ -83,9 +83,11 @@ suspend fun removeSongsFromStoredPlaylist(
         val matchedPairs =
             songs.map { song ->
                 val occurrence =
-                    song.playlistSetVideoId?.let { setVideoId ->
-                        available.firstOrNull { it.map.setVideoId == setVideoId }
-                    } ?: available.firstOrNull { it.map.songId == song.id }
+                    if (remoteId != null && song.playlistSetVideoId != null) {
+                        available.firstOrNull { it.map.setVideoId == song.playlistSetVideoId }
+                    } else {
+                        available.firstOrNull { it.map.songId == song.id }
+                    }
                 occurrence?.also { available.remove(it) }
                 song to occurrence
             }
@@ -102,7 +104,7 @@ suspend fun removeSongsFromStoredPlaylist(
         }
 
         val matchedEntities = matchedPairs.mapNotNull { it.second }
-        if (matchedEntities.isNotEmpty()) {
+        if (entity != null || matchedEntities.isNotEmpty()) {
             val targetLocalId = entity?.id ?: localId
             playlistAddMutex.withLock {
                 database.withDatabaseTransaction {
@@ -116,7 +118,13 @@ suspend fun removeSongsFromStoredPlaylist(
                     }
                     dao.update(
                         currentEntity.copy(
-                            remoteSongCount = currentEntity.remoteSongCount?.let { (it - currentMappings.size).coerceAtLeast(0) },
+                            remoteSongCount =
+                                if (remoteId != null && currentMappings.size != songs.size) {
+                                    // A missing occurrence means this cached membership is incomplete.
+                                    null
+                                } else {
+                                    currentEntity.remoteSongCount?.let { (it - currentMappings.size).coerceAtLeast(0) }
+                                },
                             lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
                         ),
                     )
@@ -277,19 +285,21 @@ suspend fun deleteStoredPlaylist(
         if (remoteId != null && canManageRemote) {
             repository.deletePlaylist(remoteId).getOrThrow()
         }
-        if (entity != null) {
-            database.dao().clearPlaylist(entity.id)
-            database.dao().delete(entity)
-        }
-        val normalizedId = id.removePrefix("VL")
-        database.dao().clearPlaylist(id)
-        database.dao().clearPlaylist(normalizedId)
-        database.dao().deletePlaylistById(normalizedId)
-        database.dao().deletePlaylistById(id)
-        database.dao().deletePlaylistById("VL$normalizedId")
-        if (remoteId != null && canManageRemote) {
-            LibraryDeletionTracker.trackDeletedPlaylist(id)
-            LibraryDeletionTracker.trackDeletedPlaylist(remoteId)
+        database.withDatabaseTransaction {
+            if (remoteId != null && canManageRemote) {
+                LibraryDeletionTracker.trackDeletedPlaylist(id)
+                LibraryDeletionTracker.trackDeletedPlaylist(remoteId)
+            }
+            if (entity != null) {
+                database.dao().clearPlaylist(entity.id)
+                database.dao().delete(entity)
+            }
+            val normalizedId = id.removePrefix("VL")
+            database.dao().clearPlaylist(id)
+            database.dao().clearPlaylist(normalizedId)
+            database.dao().deletePlaylistById(normalizedId)
+            database.dao().deletePlaylistById(id)
+            database.dao().deletePlaylistById("VL$normalizedId")
         }
     }
 

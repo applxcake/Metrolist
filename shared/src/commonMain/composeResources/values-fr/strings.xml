@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Accueil</string>
     <string name="offline_mode">Mode hors ligne</string>
     <string name="songs">Titres</string>
@@ -257,7 +257,7 @@
     <string name="credits_macos_developer">Développeur·euse macOS</string>
     <string name="credits_windows_developer">Développeur·euse Windows</string>
     <string name="credits_lyrics_ui_services">Interface et services d\u0027affichage des paroles</string>
-    <string name="credits_android_designer">Designer·euse d\'interface</string>
+    <string name="credits_android_designer">Designer·euse d\u0027interface</string>
     <string name="credits_wearos_designer">Designer·euse WearOS</string>
     <string name="open_website">Ouvrir le site web</string>
     <string name="open_github_profile">Ouvrir le profil GitHub</string>
@@ -265,7 +265,6 @@
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist est distribué sous GPL-3.0</string>
     <string name="yeah">Ouais!</string>
-    <string name="credits_collaborators_section">Contributeur·rice·s</string>
     <string name="devmode_already_active" translatable="true">Mode développement déjà actif</string>
     <string name="discord_enable_rich_presence">Activer Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Écoute Metrolist</string>
@@ -308,7 +307,7 @@
     <string name="settings_privacy_description">Historique et restrictions</string>
     <string name="settings_storage_data">Stockage et données</string>
     <string name="settings_storage_description">Gestion du stockage et du cache</string>
-    <string name="settings_backup_restore_description">Sauvegardez votre bibliothèque ou importez-la dans d\'autres applications</string>
+    <string name="settings_backup_restore_description">Sauvegardez votre bibliothèque ou importez-la dans d\u0027autres applications</string>
     <string name="settings_application_about">Application et informations</string>
     <string name="settings_open_supported_links_title">Ouvrir les liens compatibles</string>
     <string name="settings_open_supported_links_description">Permet à l\u0027application d\u0027ouvrir les liens compatibles</string>
@@ -944,7 +943,6 @@
     <string name="switch_youtube_channel">Changer de compte YouTube</string>
     <string name="select_all">Tout sélectionner</string>
     <string name="select">Sélectionner</string>
-    <string name="unselect">Annuler</string>
     <string name="deselect_all">Tout déséléctionner</string>
     <string name="song_mix_title">Mix de %1$s</string>
     <string name="title">Titre</string>
@@ -1020,7 +1018,6 @@
     <string name="solid_black">Noir uni</string>
     <string name="themed">Suivre le thème</string>
     <string name="skip_silence_desc">Accélère les parties silencieuses des titres</string>
-    <string name="go_forward">Avancer</string>
     <string name="seek_duration">Durée de l\u0027avance rapide</string>
     <string name="seek_duration_description">Durée à sauter en utilisant les flèches du clavier</string>
     <string name="crossfade_gapless">Désactiver dans les albums gapless</string>
@@ -1080,13 +1077,8 @@
     <string name="spotify_import_picker_title">Sélectionnez des playlists Spotify</string>
     <string name="spotify_import_selected_count">%1$d sélectionnées</string>
     <string name="spotify_import_playlist_label">Playlist Spotify</string>
-    <string name="spotify_import_song_count">%1$d titre</string>
-    <string name="spotify_import_song_count_plural">%1$d titres</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d titres</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlists / %2$d titres</string>
     <string name="spotify_import_limit_warning">Les importations depuis Spotify sont limitées aux 5000 premiers titres de chaque playlist.</string>
     <string name="spotify_import_choose_destination">Choisir la destination</string>
-    <string name="spotify_import_import_playlists">Importer les playlists</string>
     <string name="spotify_import_destination_description">Créez une playlist synchronisée avec YouTube Music ou ajoutez ces titres à une playlist que vous pouvez modifier.</string>
     <string name="spotify_import_create_new_playlist">Créer une nouvelle playlist YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlists existantes</string>
@@ -1945,8 +1937,6 @@
     <string name="import_action_start">Importer</string>
     <string name="import_status_fetching_metadata">Récupération des playlists…</string>
     <string name="import_status_fetching_tracks">Chargement des titres : %1$d / %2$s…</string>
-    <string name="spotify_import_review_title">Vérification du contenu</string>
-    <string name="import_large_playlist_notice">La playlist contient beaucoup de titres (%1$d). L\u0027importation va s\u0027exécuter en arrière-plan et vous notifier quand elle sera terminée.</string>
     <string name="import_destination_favorites">Favoris</string>
     <string name="favorites">Favoris</string>
     <string name="import_duplicate_playlist_message">Une playlist nommée \"%1$s\" existe déjà et contient %2$d titres. Importer quand même?</string>
@@ -2165,11 +2155,13 @@
     <string name="upload_empty_file">Le fichier sélectionné est vide ou sa taille est indisponible.</string>
     <string name="upload_too_large">Les fichiers téléversés sur YouTube Music doivent faire moins de 300 Mo.</string>
     <string name="upload_http_error">Échec du téléversement (%1$d).</string>
+    <string name="like_all">Aimer tout</string>
+    <string name="dislike_all">Ne pas aimer tout</string>
     <string name="downloads_empty">Aucun téléchargement en cours</string>
-    <string name="downloads_empty_hint">Les pistes sauvegardées pour l\'écoute hors-ligne apparaîtront ici lorsqu\'elles sont en cours de téléchargement.</string>
+    <string name="downloads_empty_hint">Les pistes sauvegardées pour l\u0027écoute hors-ligne apparaîtront ici lorsqu\u0027elles sont en cours de téléchargement.</string>
     <string name="edit_playlist_cover">Modifier la pochette de la playlist</string>
     <string name="edit_playlist_cover_note">Votre compte doit être associé à un numéro de téléphone et validé sur YouTube Music pour modifier la pochette de la playlist</string>
-    <string name="edit_playlist_cover_note_wait">Après avoir sélectionné une image, veuillez patienter quelques instants pour qu\'elle s\'affiche dans votre playlist</string>
+    <string name="edit_playlist_cover_note_wait">Après avoir sélectionné une image, veuillez patienter quelques instants pour qu\u0027elle s\u0027affiche dans votre playlist</string>
     <string name="choose_from_library">Sélectionner dans la bibliothèque</string>
     <string name="remove_custom_image">Supprimer la pochette personnalisée</string>
     <string name="playlist_cover_updated">Pochette de la liste de lecture mise à jour</string>

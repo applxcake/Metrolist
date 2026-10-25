@@ -30,8 +30,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,11 +40,11 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,12 +61,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -121,7 +131,10 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.LibraryItemContainer
+import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
@@ -564,11 +577,9 @@ fun LibraryScreen(
                 AlbumMenu(
                     album = item,
                     onDismiss = { menuItem = null },
-                    onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
+                    onPlay = { playerConnection?.playAlbum(item.id, item.title) },
                     onShuffle = {
-                        withSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
-                        }
+                        playerConnection?.playAlbum(item.id, item.title, shuffle = true)
                     },
                     onShare = { share("https://music.youtube.com/browse/${item.id}", shareAlbumText) },
                     onPlayNext = { queue(item, playNext = true) },
@@ -598,10 +609,18 @@ fun LibraryScreen(
                 PlaylistMenu(
                     playlist = item,
                     onDismiss = { menuItem = null },
-                    onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
+                    onPlay = {
+                        if (item.isLocal) {
+                            withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) }
+                        } else {
+                            playerConnection?.playPlaylist(item.id, item.title)
+                        }
+                    },
                     onShuffle = {
-                        withSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
+                        if (item.isLocal) {
+                            withSongs(item) { playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true) }
+                        } else {
+                            playerConnection?.playPlaylist(item.id, item.title, shuffle = true)
                         }
                     },
                     onShare =
@@ -650,7 +669,6 @@ fun LibraryScreen(
                 AdaptiveModalBottomSheet(onDismissRequest = { menuItem = null }) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
                         ListItem(
-                            headlineContent = { Text(stringResource(Res.string.hide_from_library)) },
                             leadingContent = { Icon(MetrolistIcons.Filled.VisibilityOff, contentDescription = null) },
                             modifier =
                                 Modifier
@@ -659,8 +677,8 @@ fun LibraryScreen(
                                         hideFromLibrary()
                                         menuItem = null
                                     }.padding(horizontal = 4.dp),
-                            tonalElevation = 0.dp,
-                        )
+                            elevation = ListItemDefaults.elevation(elevation = 0.dp),
+                        ) { Text(stringResource(Res.string.hide_from_library)) }
                     }
                 }
             }
@@ -726,7 +744,7 @@ fun LibraryScreen(
                 },
                 state = refreshState,
                 indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
+                    RefreshIndicator(
                         state = refreshState,
                         isRefreshing = userRefreshing,
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = topPadding),
@@ -737,7 +755,7 @@ fun LibraryScreen(
         }
 
         AnimatedVisibility(
-            visible = showFloatingActions,
+            visible = (LocalIsTv.current || showFloatingActions),
             enter = fadeIn() + slideInVertically { it / 2 },
             exit = fadeOut() + slideOutVertically { it / 2 },
             modifier =
@@ -750,6 +768,7 @@ fun LibraryScreen(
                     onClick = { showNewPlaylistMenu = true },
                     icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
                     text = { Text(stringResource(Res.string.new_playlist)) },
+                    modifier = Modifier.tvFocusHighlight(CircleShape),
                 )
                 DropdownMenu(
                     expanded = rootActive && showNewPlaylistMenu,
@@ -846,12 +865,65 @@ private fun PlaylistNameDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val isTv = LocalIsTv.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value, onValueChange, label = { Text(stringResource(Res.string.playlist_name)) }, singleLine = true) },
-        confirmButton = { TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        text = {
+            val focusManager = LocalFocusManager.current
+            val keyboardController = LocalSoftwareKeyboardController.current
+            var tvKeyboardRequested by remember { mutableStateOf(false) }
+            OutlinedTextField(
+                value,
+                onValueChange,
+                label = { Text(stringResource(Res.string.playlist_name)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(showKeyboardOnFocus = !isTv || tvKeyboardRequested),
+                modifier =
+                    Modifier.onFocusChanged { if (!it.isFocused) tvKeyboardRequested = false }.onPreviewKeyEvent { event ->
+                        if (!isTv) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionCenter, Key.Enter -> {
+                                if (event.type == KeyEventType.KeyUp) {
+                                    tvKeyboardRequested = true
+                                    keyboardController?.show()
+                                }
+                                true
+                            }
+
+                            Key.DirectionDown, Key.DirectionRight, Key.DirectionUp, Key.DirectionLeft -> {
+                                if (event.type == KeyEventType.KeyDown) {
+                                    keyboardController?.hide()
+                                    focusManager.moveFocus(
+                                        if (event.key == Key.DirectionDown ||
+                                            event.key == Key.DirectionRight
+                                        ) {
+                                            FocusDirection.Next
+                                        } else {
+                                            FocusDirection.Previous
+                                        },
+                                    )
+                                }
+                                true
+                            }
+
+                            else -> {
+                                false
+                            }
+                        }
+                    },
+            )
+        },
+        confirmButton = {
+            TextButton(
+                enabled = value.isNotBlank(),
+                onClick = onConfirm,
+                modifier = Modifier.tvFocusHighlight(CircleShape),
+            ) { Text(confirmLabel) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) { Text(stringResource(Res.string.cancel)) }
+        },
     )
 }
 

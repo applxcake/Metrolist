@@ -20,6 +20,28 @@ import kotlin.test.assertTrue
 
 class DesktopPlatformSettingsTest {
     @Test
+    fun largeAtomicWritesDoNotRequirePayloadSizedDirectBuffers() {
+        val root = createTempDirectory("desktop-settings-direct-memory").toFile()
+        val output = File(root, "process.log")
+        val process =
+            ProcessBuilder(
+                File(System.getProperty("java.home"), "bin/java").absolutePath,
+                "-XX:MaxDirectMemorySize=1m",
+                "-cp",
+                System.getProperty("java.class.path"),
+                javaClass.name,
+                root.absolutePath,
+            ).redirectErrorStream(true).redirectOutput(output).start()
+        try {
+            assertTrue(process.waitFor(30, TimeUnit.SECONDS), "Settings write timed out")
+            assertEquals(0, process.exitValue(), output.readText())
+        } finally {
+            process.destroyForcibly()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun failedBlobMigrationRetainsTheLegacyValue() {
         val root = createTempDirectory("desktop-blob-migration").toFile()
         try {
@@ -30,8 +52,9 @@ class DesktopPlatformSettingsTest {
             val secrets = UnavailableSecretStore(File(root, "secrets.properties"), RuntimeException("Test fallback"))
             val settings = DesktopFileSettings(file, public, secrets)
             assertEquals("legacy", settings.getStringOrNull("persistentPlaybackState"))
-            assertFails { settings.putString("persistentPlaybackState", "new") }
-            assertEquals("legacy", settings.getStringOrNull("persistentPlaybackState"))
+            settings.putString("persistentPlaybackState", "new")
+            assertFails { settings.flush() }
+            assertEquals("new", settings.getStringOrNull("persistentPlaybackState"))
             assertEquals("legacy", loadPublicProperties(file).getProperty("persistentPlaybackState"))
         } finally {
             root.deleteRecursively()
@@ -61,6 +84,7 @@ class DesktopPlatformSettingsTest {
             assertTrue(settings.hasKey("persistentPlaybackState"))
             assertTrue("persistentPlaybackState" in settings.keys)
             settings.putString("persistentPlaybackState", "updated")
+            settings.flush()
             val reopened = DesktopFileSettings(file, loadPublicProperties(file), secrets)
             assertEquals("updated", reopened.getStringOrNull("persistentPlaybackState"))
             reopened.remove("persistentPlaybackState")
@@ -96,6 +120,71 @@ class DesktopPlatformSettingsTest {
             assertEquals("external", loadPublicProperties(file).getProperty("queue"))
         } finally {
             tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun checkpointsAndCoalescedBlobsNeverRewriteThePublicStore() {
+        val root = createTempDirectory("desktop-checkpoints").toFile()
+        try {
+            val file = File(root, "settings.properties")
+            val secrets = UnavailableSecretStore(File(root, "secrets.properties"), RuntimeException("test"))
+            val settings = DesktopFileSettings(file, Properties(), secrets)
+            settings.putString("theme", "dark")
+            settings.putString("likedSongsJson", "large catalog")
+            settings.flush()
+            file.setLastModified(1_600_000_000_000L)
+            val modified = file.lastModified()
+            repeat(100) {
+                settings.putString("persistentPlaybackState", "queue-$it")
+                settings.putString("persistentPlaybackPosition", "position-$it")
+                assertEquals("queue-$it", settings.getStringOrNull("persistentPlaybackState"))
+            }
+            settings.flush()
+            assertEquals(modified, file.lastModified())
+            assertFalse(file.readText().contains("large catalog"))
+            val reopened = DesktopFileSettings(file, loadPublicProperties(file), secrets)
+            assertEquals("queue-99", reopened.getStringOrNull("persistentPlaybackState"))
+            assertEquals("position-99", reopened.getStringOrNull("persistentPlaybackPosition"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun absentSecretsAndUnchangedBatchesDoNotWriteAndFailedBatchRollsBack() {
+        val root = createTempDirectory("desktop-secret-batch").toFile()
+        try {
+            val backing = UnavailableSecretStore(File(root, "secrets.properties"), RuntimeException("test"))
+            var writes = 0
+            var fail = false
+            val secrets =
+                object : SecretStore by backing {
+                    override fun flush() {
+                        writes++
+                        if (fail) error("write failed")
+                        backing.flush()
+                    }
+                }
+            val settings = DesktopFileSettings(File(root, "settings.properties"), Properties(), secrets)
+            settings.remove("listenTogetherPairedRoomCode")
+            assertEquals(0, writes)
+            val credentials =
+                listOf(
+                    PortableSetting("innerTubeCookie", SettingType.STRING, "cookie"),
+                    PortableSetting("visitorData", SettingType.STRING, "visitor"),
+                )
+            settings.applyBatch(credentials, emptySet())
+            settings.applyBatch(credentials, emptySet())
+            assertEquals(1, writes)
+            fail = true
+            assertFails { settings.applyBatch(listOf(credentials.first().copy(value = "new")), setOf("visitorData")) }
+            assertEquals("cookie", settings.getStringOrNull("innerTubeCookie"))
+            assertEquals("visitor", settings.getStringOrNull("visitorData"))
+            assertEquals("cookie", backing.get("innerTubeCookie"))
+            assertEquals("visitor", backing.get("visitorData"))
+        } finally {
+            root.deleteRecursively()
         }
     }
 
@@ -190,6 +279,7 @@ class DesktopPlatformSettingsTest {
             assertEquals(setOf("position", "persistentPlaybackState", "innerTubeCookie"), settings.keys)
             assertEquals(3, settings.size)
             settings.clear()
+            settings.flush()
             assertTrue(settings.keys.isEmpty())
             assertFalse(File(tempDir, "settings-blobs/persistentPlaybackState").exists())
             assertNull(settings.getStringOrNull("persistentPlaybackState"))
@@ -232,6 +322,23 @@ class DesktopPlatformSettingsTest {
             assertNull(clearedStore.get("discordAccessToken"))
         } finally {
             tempDir.deleteRecursively()
+        }
+    }
+
+    companion object {
+        @JvmStatic
+        fun main(args: Array<String>) {
+            val root = File(args.single())
+            val file = File(root, "settings.properties")
+            val secrets = UnavailableSecretStore(File(root, "secrets.properties"), RuntimeException("Test fallback"))
+            val settings = DesktopFileSettings(file, Properties(), secrets)
+            val payload = "queue-東京\n".repeat(256 * 1024)
+            settings.putString("queue", payload)
+            settings.putString("persistentPlaybackState", payload)
+            settings.flush()
+            assertEquals(payload, loadPublicProperties(file).getProperty("queue"))
+            assertEquals(payload, File(root, "settings-blobs/persistentPlaybackState").readText())
+            assertTrue(root.walkTopDown().none { it.extension == "tmp" })
         }
     }
 }

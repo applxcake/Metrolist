@@ -2,10 +2,14 @@ package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.diagnosticSummary
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.models.automaticVideoMaxHeight
+import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import com.russhwolf.settings.MapSettings
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,6 +17,32 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ContentHintsTest {
+    @Test
+    fun audioOnlyPlaybackOfVideoTracksKeepsContentMetadataWithoutRequiringVideoClients() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        try {
+            for (type in listOf("MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_UGC", "MUSIC_VIDEO_TYPE_LIVE")) {
+                val song =
+                    SongItem(
+                        id = "video",
+                        title = "Video",
+                        thumbnail = null,
+                        artists = emptyList(),
+                        album = null,
+                        musicVideoType = type,
+                        isExplicit = true,
+                        endpointParams = "playback-params",
+                    )
+                val defaultHints = song.toContentHints()
+                assertTrue(defaultHints.wantVideo)
+                assertEquals(defaultHints.copy(wantVideo = false), song.toContentHints(wantVideo = false))
+                assertEquals(defaultHints, song.toContentHints(wantVideo = true))
+            }
+        } finally {
+            Settings.replaceSharedForTest(null)
+        }
+    }
+
     @AfterTest
     fun resetNetworkState() {
         PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "wifi", connected = true))

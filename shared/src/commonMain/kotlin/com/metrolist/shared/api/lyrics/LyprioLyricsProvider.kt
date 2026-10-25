@@ -7,6 +7,7 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.api.parseRetryAfter
 import com.metrolist.shared.deviceconnect.DeviceCrypto
+import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.network.TextResponse
 import com.metrolist.shared.network.readTextLimited
 import io.ktor.client.HttpClient
@@ -23,6 +24,7 @@ import io.ktor.http.Url
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -30,6 +32,7 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 class LyprioLyricsProvider private constructor(
     httpClient: HttpClient,
@@ -61,7 +64,10 @@ class LyprioLyricsProvider private constructor(
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
-    ): String? = requestLyrics(title, artist, duration, album, videoId, allSources = false).firstOrNull()
+    ): LyricsWithProvider? {
+        val result = requestLyrics(title, artist, duration, album, videoId, allSources = false)
+        return result.lyrics.firstOrNull()?.let { LyricsWithProvider(it, "Lyprio", result.complete) }
+    }
 
     suspend fun getLyricsResults(
         title: String,
@@ -69,7 +75,7 @@ class LyprioLyricsProvider private constructor(
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
-    ): List<String> = requestLyrics(title, artist, duration, album, videoId, allSources = true)
+    ): List<String> = requestLyrics(title, artist, duration, album, videoId, allSources = true).lyrics
 
     private suspend fun requestLyrics(
         title: String,
@@ -78,7 +84,7 @@ class LyprioLyricsProvider private constructor(
         album: String?,
         videoId: String?,
         allSources: Boolean,
-    ): List<String> {
+    ): SearchResult {
         val request =
             LyprioLyricsRequest(
                 title = title,
@@ -90,7 +96,7 @@ class LyprioLyricsProvider private constructor(
             )
         val body = json.encodeToString(request)
         return withTimeout(SEARCH_TIMEOUT_MS) {
-            if (isV2Unsupported()) return@withTimeout requestV1(body, title, artist)
+            if (isV2Unsupported()) return@withTimeout SearchResult(requestV1(body, title, artist), complete = true)
             requestV2(body, title, artist)
         }
     }
@@ -106,17 +112,18 @@ class LyprioLyricsProvider private constructor(
         body: String,
         title: String,
         artist: String,
-    ): List<String> {
-        var retries = 0
+    ): SearchResult {
+        val results = linkedMapOf<String, LyprioLyricsResult>()
         var totalWaitMs = 0L
+        var response = sendRequest(V2_SEARCH_PATH, body)
+        val pollingStarted = TimeSource.Monotonic.markNow()
         while (true) {
-            val response = sendRequest(V2_SEARCH_PATH, body)
             val protocol = response.headers[PROTOCOL_HEADER]
             if ((response.status == HttpStatusCode.NotFound && protocol == null) ||
                 response.status == HttpStatusCode.MethodNotAllowed
             ) {
                 rememberV2Unsupported()
-                return requestV1(body, title, artist)
+                return SearchResult(requestV1(body, title, artist), complete = true)
             }
             check(protocol == PROTOCOL_VERSION) { "Lyprio returned an invalid protocol marker" }
             v2UnsupportedUntil = null
@@ -129,15 +136,21 @@ class LyprioLyricsProvider private constructor(
             when (response.status) {
                 HttpStatusCode.OK -> {
                     check(responseStatus == "ready") { "Lyprio returned an invalid ready response" }
-                    val results = payload.toMlxResults(title, artist)
-                    check(results.isNotEmpty()) { "Lyprio returned no usable lyrics" }
-                    return results
+                    val usable = payload.results.filter { it.toMlx(title, artist) != null }
+                    check(usable.isNotEmpty()) { "Lyprio returned no usable lyrics" }
+                    for (result in usable) {
+                        val previous = results[result.subprovider]
+                        if (previous == null || result.syncQuality() >= previous.syncQuality()) {
+                            results[result.subprovider] = result
+                        }
+                    }
+                    if (payload.complete) return SearchResult(results.values.toMlxResults(title, artist), complete = true)
                 }
 
                 HttpStatusCode.NotFound -> {
                     check(responseStatus == "not_found" && payload.complete) { "Lyprio returned an invalid miss response" }
                     check(payload.results.isEmpty()) { "Lyprio returned results with a miss status" }
-                    return emptyList()
+                    return SearchResult(results.values.toMlxResults(title, artist), complete = true)
                 }
 
                 HttpStatusCode.Accepted, HttpStatusCode.TooManyRequests, HttpStatusCode.ServiceUnavailable -> {
@@ -149,19 +162,28 @@ class LyprioLyricsProvider private constructor(
                             responseStatus == "unavailable" && !payload.complete
                         },
                     ) { "Lyprio returned an invalid temporary response" }
-                    check(retries < MAX_RETRIES) { "Lyprio retry limit reached" }
-                    val waitMs = retryDelayMs(payload.retryAfterMs, response.headers[HttpHeaders.RetryAfter])
-                    check(waitMs <= MAX_TOTAL_WAIT_MS - totalWaitMs) { "Lyprio retry delay exceeds the wait budget" }
-                    delayMillis(waitMs)
-                    totalWaitMs += waitMs
-                    retries++
                 }
 
                 else -> {
                     error("Lyprio request failed with ${response.status.value}")
                 }
             }
+
+            val remainingMs = MAX_TOTAL_WAIT_MS - maxOf(totalWaitMs, pollingStarted.elapsedNow().inWholeMilliseconds)
+            val waitMs =
+                retryDelayMs(
+                    payload.retryAfterMs ?: READY_POLL_INTERVAL_MS.takeIf { response.status == HttpStatusCode.OK },
+                    response.headers[HttpHeaders.RetryAfter],
+                )
+            if (waitMs > remainingMs) break
+            response = withTimeoutOrNull(remainingMs) {
+                delayMillis(waitMs)
+                sendRequest(V2_SEARCH_PATH, body)
+            } ?: break
+            totalWaitMs += waitMs
         }
+        check(results.isNotEmpty()) { "Lyprio polling budget exhausted without usable lyrics" }
+        return SearchResult(results.values.toMlxResults(title, artist), complete = false)
     }
 
     private fun retryDelayMs(
@@ -191,7 +213,7 @@ class LyprioLyricsProvider private constructor(
         val baseDelay = listOfNotNull(headerDelay, bodyDelay).maxOrNull() ?: error("Lyprio omitted its retry delay")
         val jitter = nextJitterMs()
         check(jitter in 1..MAX_JITTER_MS) { "Lyprio retry jitter is invalid" }
-        check(baseDelay <= MAX_TOTAL_WAIT_MS - jitter) { "Lyprio retry delay exceeds the wait budget" }
+        check(baseDelay <= Long.MAX_VALUE - jitter) { "Lyprio retry delay is too large" }
         return baseDelay + jitter
     }
 
@@ -209,7 +231,7 @@ class LyprioLyricsProvider private constructor(
         val responseBody = response.body ?: error("Lyprio response is too large")
         if (response.status == HttpStatusCode.NotFound) return emptyList()
         check(response.status == HttpStatusCode.OK) { "Lyprio request failed with ${response.status.value}" }
-        return json.decodeFromString<LyprioLyricsResponse>(responseBody).toMlxResults(title, artist)
+        return json.decodeFromString<LyprioLyricsResponse>(responseBody).results.toMlxResults(title, artist)
     }
 
     private suspend fun sendRequest(
@@ -227,11 +249,11 @@ class LyprioLyricsProvider private constructor(
             }.readTextLimited(MAX_RESPONSE_BYTES)
     }
 
-    private fun LyprioLyricsResponse.toMlxResults(
+    private fun Collection<LyprioLyricsResult>.toMlxResults(
         title: String,
         artist: String,
     ): List<String> =
-        results
+        this
             .sortedByDescending { it.syncQuality() }
             .mapNotNull { result -> result.toMlx(title, artist) }
 
@@ -278,6 +300,11 @@ class LyprioLyricsProvider private constructor(
         }
     }
 
+    private data class SearchResult(
+        val lyrics: List<String>,
+        val complete: Boolean,
+    )
+
     companion object {
         private const val V2_SEARCH_PATH = "/v2/lyrics/search"
         private const val V1_SEARCH_PATH = "/v1/lyrics/search"
@@ -288,10 +315,10 @@ class LyprioLyricsProvider private constructor(
         private const val REQUEST_TIMEOUT_MS = 25_000L
         internal const val SEARCH_TIMEOUT_MS = 50_000L
         private const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
-        private const val MAX_RETRIES = 5
 
-        // ponytail: 20s polling wait ceiling, raise only with a larger repository lookup budget.
+        // Polling plus the first request must fit within the repository lookup budget.
         private const val MAX_TOTAL_WAIT_MS = 20_000L
+        private const val READY_POLL_INTERVAL_MS = 2_000L
         private const val MAX_JITTER_MS = 1_000L
         private const val UNSUPPORTED_TTL_SECONDS = 600L
 

@@ -1,0 +1,88 @@
+# Development
+
+## Set up a checkout
+
+Use Eclipse Temurin 25, including for the IDE's Gradle JVM. The build requires the `ADOPTIUM` vendor. Java and Kotlin bytecode target 21; the desktop runtime is Java 25. For a custom JDK location, set Gradle's `org.gradle.java.installations.paths`.
+
+From the repository root:
+
+```bash
+git submodule update --init --recursive
+./scripts/setup-hooks.sh
+```
+
+`metroproto` supplies the shared protocol definitions; coordinate schema changes in its upstream repository. `opusDecoder` needs its `libopus` submodule for native builds.
+
+Install the Android SDK required by `androidApp/build.gradle.kts`, accept its licenses and set `sdk.dir` in the untracked `local.properties`. `./scripts/deps.sh` can provision Temurin 25 and an Android SDK. With SDK command-line tools available, `buildOpusJni` installs its pinned NDK and CMake when missing.
+
+## Build and run
+
+### Android
+
+```bash
+./gradlew :androidApp:assembleDebug
+adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
+```
+
+Use a connected device or booted emulator running Android 9 or later. Open Metrolist from its launcher after installing. Releases use one universal APK; ABI splits are unsupported.
+
+Debug APKs include unshrunk code and debugging dependencies. Compare release APKs when measuring shipped size. Incremental ZIP packaging can retain unused bytes, so delete the APK output directory and package again before comparing sizes.
+
+### Desktop
+
+```bash
+./gradlew :desktopApp:run
+./gradlew :desktopApp:build
+```
+
+The second command runs desktop checks but does not run shared tests. Linux login needs system WebKitGTK libraries. See [desktop.md](desktop.md) for platform prerequisites, packaging and troubleshooting. Audio decoding uses the bundled FFmpeg libraries.
+
+### iOS
+
+Use macOS with Xcode, its command-line tools and an installed iOS Simulator runtime. Boot a simulator before using `--run`.
+
+```bash
+./scripts/build_ios.sh --sim --run
+```
+
+The script builds the shared Kotlin framework through the Xcode project and copies the simulator app to `dist/Metrolist.app`. Open `iosApp/iosApp.xcodeproj` to debug the Swift host or configure signing for device development.
+
+```bash
+./scripts/build_ios.sh --ipa
+```
+
+This produces `dist/Metrolist.ipa` without signing. It needs signing or a suitable sideloading tool before device installation. Linux can compile shared iOS sources, but it cannot build or run the Xcode app.
+
+## Find the code for a change
+
+See [AGENTS.md](../AGENTS.md#modules) for modules and source sets. Put reusable logic in `shared`; keep platform APIs and native lifecycle handling in their platform source sets.
+
+| Change | Start here |
+| --- | --- |
+| Screens and components | `androidApp/src/main/kotlin/com/metrolist/android/ui/`, `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/`, and `shared/src/commonMain/kotlin/com/metrolist/shared/ui/` |
+| Screen state and loading | `shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/`; Android also has wrappers under `androidApp/.../viewmodels/` |
+| YouTube requests and parsing | `shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt` and the adjacent API operations; stream extraction is under `shared/.../youtube/` |
+| Database entities and queries | `shared/src/commonMain/kotlin/com/metrolist/shared/db/`, starting with `MusicDatabase.kt` |
+| Preferences | `shared/.../constants/PreferenceKeys.kt` and `shared/.../settings/Settings.kt` |
+| Playback | Shared `ui/playback/PlaybackController.kt`, Android `playback/PlayerConnection.kt`, desktop `state/playback/`, and shared `iosMain/.../playback/` |
+
+For example, Android's `ui/screens/HomeScreen.kt` uses the Android `HomeViewModel`, which wraps the shared `HomeViewModel`. The shared class loads API data through `YouTubeRepository` and reads local state through `MusicDatabase`. Follow a screen's imports rather than assuming every platform uses the same wrapper. Koin registrations are in the platform `di/` directories and shared `youtube/di/SharedModule.kt`.
+
+Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belong in `desktopApp/src/desktopMain/resources/`. The iOS Swift host is under `iosApp/`; its shared Compose entry point is `shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt`.
+
+## Make and check a change
+
+- Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.
+- Add UI text to the shared catalog and follow [strings.md](strings.md). Derive content locale from settings or the system, never a hardcoded language fallback.
+- Update tests for changed backend behavior. Shared tests live under `shared/src/commonTest/` and `shared/src/desktopTest/`; Android and desktop app tests are under their respective `src/test/` and `src/jvmTest/` directories. Do not add UI tests.
+- Run the affected platform's [checks](checks.md). Format changed Kotlin with `ktlint --format` or the module's `ktlintFormat` task, then review the result.
+- Use Conventional Commits and descriptive `<type>/<short-kebab-case-description>` branch names. Do not bump `appVersion` in a feature or fix; it triggers releases.
+
+When changing persistence, preserve duplicate queue occurrences and revision-bound checkpoints. Commit the full queue before its checkpoint so interrupted writes cannot combine different queues. Backup restore must roll back to the exact prior settings, and exports must reject destinations pointing at the live database or its SQLite sidecars. Keep migrations compatible with existing installs.
+
+## Troubleshooting
+
+- For missing desktop resources, check the source directory and filename case.
+- For protobuf errors, initialize `metroproto` and run `./gradlew :shared:desktopTest` to regenerate and test the codecs.
+- If the configuration cache is stale, rerun the failing command with `--no-configuration-cache`.
+- Never commit heap dumps, traces, account tokens or local configuration. They can contain private data.

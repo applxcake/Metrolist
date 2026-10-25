@@ -17,6 +17,45 @@ class CanvasPreloaderTest {
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)
 
     @Test
+    fun hiddenQueueCancelsDownloadsAndRetainsCompletedNeighborsForReopening() =
+        runTest {
+            val pending = CompletableDeferred<Unit>()
+            val requests = mutableListOf<String>()
+            val preloader =
+                CanvasPreloader(backgroundScope) { song ->
+                    requests += song.id
+                    if (song.id == "previous") pending.await()
+                    song.id
+                }
+            preloader.update("current", song("next"), song("previous"), enabled = false)
+            runCurrent()
+            assertTrue(requests.isEmpty())
+            preloader.update("current", song("next"), song("previous"))
+            runCurrent()
+            assertEquals(listOf("next", "previous"), requests)
+            preloader.pause()
+            pending.complete(Unit)
+            runCurrent()
+            assertEquals(mapOf("next" to "next"), preloader.ready.value)
+            preloader.update("current", song("next"), song("previous"))
+            runCurrent()
+            assertEquals(listOf("next", "previous", "previous"), requests)
+            assertEquals(setOf("next", "previous"), preloader.ready.value.keys)
+        }
+
+    @Test
+    fun repeatingTheOnlySongNeverPreloadsItAgain() =
+        runTest {
+            val preloader = CanvasPreloader<String>(backgroundScope) { error("Current canvas must be reused") }
+            repeat(10) {
+                preloader.update("current", song("current"), song("current"))
+                preloader.rememberCurrent("current", "cached")
+                runCurrent()
+            }
+            assertEquals(mapOf("current" to "cached"), preloader.ready.value)
+        }
+
+    @Test
     fun advancesWithoutRefetchingAndRetainsOnlyCurrentAndNext() =
         runTest {
             val requests = mutableListOf<String>()

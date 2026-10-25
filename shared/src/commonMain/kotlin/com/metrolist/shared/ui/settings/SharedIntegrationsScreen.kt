@@ -21,17 +21,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,7 +52,6 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,8 +62,10 @@ import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordErrorInfo
+import com.metrolist.shared.discord.DiscordPlaybackUpdate
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordUser
+import com.metrolist.shared.discord.discordSettingsVisible
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.SongItem
@@ -69,11 +73,14 @@ import com.metrolist.shared.scrobble.ScrobbleProvider
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.playback.wholeSecondPosition
 import com.metrolist.shared.utils.MetrolistClock
 import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -87,6 +94,8 @@ data class SharedIntegrationsHost(
     val initialPage: SettingsPageId? = null,
     val discordLoginInProgress: Boolean = false,
     val playback: IntegrationPlaybackState? = null,
+    val playbackPosition: StateFlow<Long>? = null,
+    val currentPositionMs: () -> Long = { playback?.positionMs ?: 0L },
     val onStartDiscordLogin: (DiscordAuthSession) -> Unit,
     val onDiscordSettingsChanged: () -> Unit = {},
     val onOpenDeviceConnect: (() -> Unit)? = null,
@@ -115,6 +124,10 @@ fun SharedIntegrationsScreen(
     host: SharedIntegrationsHost,
     modifier: Modifier = Modifier,
 ) {
+    DisposableEffect(host.platform) {
+        if (host.platform == SettingsPlatform.IOS) discordSettingsVisible = true
+        onDispose { if (host.platform == SettingsPlatform.IOS) discordSettingsVisible = false }
+    }
     val scope = rememberCoroutineScope()
     val accessToken by DiscordRpcManager.accessTokenFlow.collectAsState()
     val connectionStatus by DiscordRpcManager.connectionStatus.collectAsState()
@@ -140,7 +153,7 @@ fun SharedIntegrationsScreen(
             initialPage = host.initialPage,
             onOpenPage = { page ->
                 when (page) {
-                    SettingsPageId.DEVICE_CONNECT -> host.onOpenDeviceConnect?.invoke()
+                    SettingsPageId.DEVICE_CONNECT -> if (Settings.shared.deviceConnectAvailable) host.onOpenDeviceConnect?.invoke()
                     SettingsPageId.LISTEN_TOGETHER -> host.onOpenListenTogether?.invoke()
                     else -> Unit
                 }
@@ -288,17 +301,22 @@ private fun buildIntegrationsRegistry(
             }
             host.playback?.let { playback ->
                 custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
+                    val position =
+                        host.playbackPosition?.let { source ->
+                            remember(source) { source.wholeSecondPosition() }.collectAsState(source.value).value
+                        } ?: playback.positionMs
+                    val previewPlayback = playback.copy(positionMs = position)
                     DiscordPresencePreview(
                         activity =
                             buildDiscordActivity(
-                                playback,
+                                previewPlayback,
                                 settings,
                                 unknownArtist = stringResource(Res.string.unknown_artist),
                                 unknownAlbum = stringResource(Res.string.discord_unknown_album),
                                 button1Default = stringResource(Res.string.discord_button1_text_default),
                                 button2Default = stringResource(Res.string.discord_button2_text_default),
                             ),
-                        playback = playback,
+                        playback = previewPlayback,
                         onOpenUrl = host.onOpenUrl,
                     )
                 }
@@ -313,7 +331,7 @@ private fun buildIntegrationsRegistry(
                 description = stringResource(Res.string.discord_refresh_rpc_description),
                 enabled = discordLoggedIn && settings.enableDiscordIntegration && host.playback != null,
             ) {
-                val playback = host.playback
+                val playback = host.playback?.copy(positionMs = host.currentPositionMs())
                 val result =
                     if (playback == null) {
                         DiscordRpcManager.RefreshResult.NotReady
@@ -496,12 +514,6 @@ private fun buildIntegrationsRegistry(
                     description = stringResource(Res.string.lastfm_show_on_home_description),
                     checked = settings.lastFmShowOnHome,
                 ) { settings.lastFmShowOnHome = it }
-                switch(
-                    id = "lastFmShowFriends",
-                    title = stringResource(Res.string.lastfm_friends_title),
-                    description = stringResource(Res.string.lastfm_friends_description),
-                    checked = settings.lastFmShowFriends,
-                ) { settings.lastFmShowFriends = it }
             }
             group("lastFmSensitivity", stringResource(Res.string.scrobble_sensitivity)) {
                 slider(
@@ -597,7 +609,7 @@ private fun buildIntegrationsRegistry(
         }
     }
 
-    if (host.onOpenDeviceConnect != null) {
+    if (Settings.shared.deviceConnectAvailable && host.onOpenDeviceConnect != null) {
         builder.customPage(
             SettingsPageId.DEVICE_CONNECT,
             stringResource(Res.string.device_connect_title),
@@ -621,30 +633,58 @@ private fun buildIntegrationsRegistry(
             SettingsPageId.DISCORD,
             SettingsPageId.LAST_FM,
             SettingsPageId.LISTEN_BRAINZ,
-            SettingsPageId.DEVICE_CONNECT.takeIf { host.onOpenDeviceConnect != null },
+            SettingsPageId.DEVICE_CONNECT.takeIf { Settings.shared.deviceConnectAvailable && host.onOpenDeviceConnect != null },
             SettingsPageId.LISTEN_TOGETHER.takeIf { host.onOpenListenTogether != null },
         ).toTypedArray(),
     )
     return builder.build()
 }
 
-private fun buildDiscordActivity(
+internal fun buildMobileDiscordPlaybackUpdate(
+    playback: IntegrationPlaybackState?,
+    foreground: Boolean,
+    settings: Settings,
+    unknownArtist: String,
+    unknownAlbum: String,
+    button1Default: String,
+    button2Default: String,
+    now: Long = MetrolistClock.nowMs(),
+    settingsVisible: Boolean = false,
+): DiscordPlaybackUpdate =
+    DiscordPlaybackUpdate(
+        keepConnected =
+            (foreground && settingsVisible) || (settings.enableDiscordIntegration && (foreground || playback?.isPlaying == true)),
+        songId = playback?.song?.id,
+        activity =
+            if (settings.enableDiscordIntegration && playback?.isPlaying == true) {
+                buildDiscordActivity(playback, settings, unknownArtist, unknownAlbum, button1Default, button2Default, now)
+            } else {
+                null
+            },
+    )
+
+internal fun buildDiscordActivity(
     playback: IntegrationPlaybackState,
     settings: Settings,
     unknownArtist: String = "",
     unknownAlbum: String = "",
     button1Default: String,
     button2Default: String,
+    now: Long = MetrolistClock.nowMs(),
 ): DiscordActivity {
     val song = playback.song
     val artist = song.artists.joinToString { it.name }.ifBlank { unknownArtist }
     val duration = playback.durationMs.takeIf { it > 0 } ?: song.duration?.times(1000L).orEmptyDuration()
-    val now = MetrolistClock.nowMs()
     return DiscordActivityBuilder.build(
         song = song,
         artistName = artist,
         albumName = song.album?.name,
-        artistThumbnail = playback.artistArtworkUrl ?: song.artists.firstOrNull()?.thumbnail,
+        artistThumbnail =
+            if (settings.discordRpcShowArtistIcon) {
+                playback.artistArtworkUrl ?: song.artists.firstOrNull()?.thumbnail
+            } else {
+                null
+            },
         songTitle = song.title,
         startTimestamp = if (playback.isPlaying) now - playback.positionMs else 0,
         endTimestamp = if (playback.isPlaying && duration > 0) now + (duration - playback.positionMs).coerceAtLeast(0) else null,
@@ -661,6 +701,7 @@ private fun buildDiscordActivity(
         btn2Url = settings.discordButton2Url,
         basicBtn1Label = button1Default,
         basicBtn2Label = button2Default,
+        unknownAlbum = unknownAlbum,
     )
 }
 
@@ -782,7 +823,8 @@ private fun ScrobbleLoginDialog(
 ) {
     val scope = rememberCoroutineScope()
     var username by remember(provider) { mutableStateOf("") }
-    var credential by remember(provider) { mutableStateOf("") }
+    val credentialState = remember(provider) { TextFieldState("") }
+    val credential = credentialState.text.toString()
     var connecting by remember(provider) { mutableStateOf(false) }
     var error by remember(provider) { mutableStateOf<String?>(null) }
     val isLastFm = provider == ScrobbleLoginProvider.LAST_FM
@@ -812,11 +854,10 @@ private fun ScrobbleLoginDialog(
                         enabled = !connecting,
                     )
                 }
-                OutlinedTextField(
-                    value = credential,
+                OutlinedSecureTextField(
+                    state = credentialState,
                     modifier = Modifier.semantics { contentType = ContentType.Password },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    onValueChange = { credential = it },
                     label = {
                         Text(
                             stringResource(
@@ -824,9 +865,8 @@ private fun ScrobbleLoginDialog(
                             ),
                         )
                     },
-                    singleLine = true,
                     enabled = !connecting,
-                    visualTransformation = PasswordVisualTransformation(),
+                    textObfuscationMode = TextObfuscationMode.Hidden,
                 )
                 if (!isLastFm) {
                     TextButton(onClick = { onOpenUrl("https://listenbrainz.org/settings/") }) {

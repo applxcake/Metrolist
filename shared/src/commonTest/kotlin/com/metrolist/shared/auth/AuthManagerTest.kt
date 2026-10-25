@@ -23,6 +23,94 @@ import kotlin.test.assertTrue
 
 class AuthManagerTest {
     @Test
+    fun visitorDataFromStartupCannotOverwriteANewerLoginOrLogout() =
+        runBlocking {
+            val previous = GlobalInnerTube.instance.sessionSnapshot()
+            try {
+                for (signIn in listOf(false, true)) {
+                    Settings.replaceSharedForTest(Settings(MapSettings()))
+                    val auth = AuthManager()
+                    auth.saveCredentials("SAPISID=old", "", "old-sync", AccountInfo("Old", null, null, null), "0")
+                    val started = CompletableDeferred<Unit>()
+                    val visitorData = CompletableDeferred<String?>()
+                    val restore =
+                        launch {
+                            auth.restoreSession {
+                                started.complete(Unit)
+                                visitorData.await()
+                            }
+                        }
+                    started.await()
+                    if (signIn) {
+                        auth.saveCredentials("SAPISID=new", "new-visitor", "new-sync", AccountInfo("New", null, null, null), "1")
+                    } else {
+                        invalidateYouTubeSession(GlobalInnerTube.instance)
+                    }
+                    val expectedSession = GlobalInnerTube.instance.sessionSnapshot()
+                    val expectedVisitorData = Settings.shared.visitorData
+                    visitorData.complete("stale-visitor")
+                    restore.join()
+
+                    assertEquals(expectedSession, GlobalInnerTube.instance.sessionSnapshot())
+                    assertEquals(expectedVisitorData, Settings.shared.visitorData)
+                }
+            } finally {
+                GlobalInnerTube.instance.replaceSession(
+                    previous.cookie,
+                    previous.visitorData,
+                    previous.dataSyncId,
+                    previous.authUser,
+                    previous.useLoginForBrowse,
+                )
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun cancelledVisitorDataFetchDoesNotContinueSessionRestoration() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val previous = GlobalInnerTube.instance.sessionSnapshot()
+            try {
+                assertFailsWith<CancellationException> {
+                    AuthManager().restoreSession { throw CancellationException("Startup cancelled") }
+                }
+                assertEquals("", Settings.shared.visitorData)
+            } finally {
+                GlobalInnerTube.instance.replaceSession(
+                    previous.cookie,
+                    previous.visitorData,
+                    previous.dataSyncId,
+                    previous.authUser,
+                    previous.useLoginForBrowse,
+                )
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun visitorDataFromStartupIsPersistedForTheUnchangedSession() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val previous = GlobalInnerTube.instance.sessionSnapshot()
+            try {
+                AuthManager().restoreSession { "fresh-visitor" }
+
+                assertEquals("fresh-visitor", Settings.shared.visitorData)
+                assertEquals("fresh-visitor", GlobalInnerTube.instance.visitorData)
+            } finally {
+                GlobalInnerTube.instance.replaceSession(
+                    previous.cookie,
+                    previous.visitorData,
+                    previous.dataSyncId,
+                    previous.authUser,
+                    previous.useLoginForBrowse,
+                )
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
     fun candidateSessionUsesTheResolvedContentLocaleWithoutTouchingTheActiveSession() {
         val previous = GlobalInnerTube.instance.sessionSnapshot()
         try {

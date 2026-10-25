@@ -1,0 +1,71 @@
+package com.metrolist.shared.deviceconnect
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** One ordered, bounded writer per peer; a stalled socket cannot block the playback event processor. */
+internal class DeviceConnectPlaybackOutbox(
+    scope: CoroutineScope,
+    private val send: suspend (DcSyncMessage) -> Boolean,
+    private val disconnect: () -> Unit,
+    private val timeoutMs: Long = 5_000L,
+) {
+    private val mutex = Mutex()
+    private val pending = ArrayDeque<DcSyncMessage>()
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val worker: Job =
+        scope.launch {
+            for (signal in wake) {
+                while (true) {
+                    val message = mutex.withLock { pending.removeFirstOrNull() } ?: break
+                    val delivered =
+                        try {
+                            withTimeoutOrNull(timeoutMs) { send(message) } == true
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            false
+                        }
+                    if (!delivered) {
+                        disconnect()
+                        return@launch
+                    }
+                }
+            }
+        }
+
+    suspend fun offer(message: DcSyncMessage): Boolean {
+        val accepted =
+            mutex.withLock {
+                if (!worker.isActive) return@withLock false
+                val last = pending.lastOrNull()
+                // Only redundant samples of the very same state can replace each other; never cross a command or seek.
+                if (last != null && message.type == DcSyncMessageType.UPDATE && last.type == message.type &&
+                    !message.seek && !last.seek && message.sessionId == last.sessionId &&
+                    message.revision == last.revision && message.queueRevision == last.queueRevision &&
+                    message.trackRevision == last.trackRevision && message.index == last.index &&
+                    message.playing == last.playing && message.ready == last.ready && message.speed == last.speed &&
+                    message.repeatMode == last.repeatMode && message.queueStateId == last.queueStateId
+                ) {
+                    pending.removeLast()
+                } else if (pending.size >= 16) {
+                    return@withLock false
+                }
+                pending.addLast(message)
+                true
+            }
+        if (accepted) wake.trySend(Unit) else disconnect()
+        return accepted
+    }
+
+    fun close() {
+        wake.close()
+        worker.cancel()
+    }
+}

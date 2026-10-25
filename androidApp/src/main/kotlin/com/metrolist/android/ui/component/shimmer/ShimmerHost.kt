@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.metrolist.shared.ui.navigation.LocalContentObscured
+import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.valentinilk.shimmer.shimmer
 
 @Composable
@@ -25,7 +27,7 @@ fun ShimmerHost(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val animate = lifecycleState == Lifecycle.State.RESUMED
+    val animate = lifecycleState == Lifecycle.State.RESUMED && LocalRootContentActive.current && !LocalContentObscured.current
     Column(
         horizontalAlignment = horizontalAlignment,
         verticalArrangement = verticalArrangement,

@@ -41,7 +41,7 @@ private const val DEFAULT_ESTIMATED_MEDIA_SIZE = 100_000_000L
 private const val MAX_CONCURRENT_CHUNK_REQUESTS = 3
 private const val MAX_CACHED_CHUNKS = 4
 
-private val directMediaHttpClient =
+internal val directMediaHttpClient =
     sharedOkHttpClient
         .newBuilder()
         .followRedirects(false)
@@ -56,11 +56,14 @@ class HttpRangeInputStream(
     private val requestHeaders: Map<String, String>,
     mediaSize: Long = DEFAULT_ESTIMATED_MEDIA_SIZE,
     private val chunkSize: Int = DEFAULT_CHUNK_SIZE,
+    initialChunkSize: Int? = null,
     private val startupRequestTimeoutMs: Long = DEFAULT_STARTUP_REQUEST_TIMEOUT_MS,
     private val requestTimeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS,
     private val prefetchAhead: Boolean = false,
     private val onResponseStatus: (Int) -> Unit = {},
     private val onStreamExpired: ((Int?) -> Unit)? = null,
+    private val cacheCapture: DirectPlaybackCache.Capture? = null,
+    private val cacheCapturePrefetch: Boolean = false,
 ) : InputStream(),
     SeekableMediaInput,
     PlaybackPositionInput {
@@ -71,7 +74,8 @@ class HttpRangeInputStream(
     private val inFlightChunks = mutableMapOf<Long, Deferred<ByteArray>>()
     private var activeChunkStart = -1L
     private var activeChunkBytes = byteArrayOf()
-    private var nextDemandChunkSize = minOf(STARTUP_PROBE_CHUNK_SIZE, chunkSize)
+    private var nextDemandChunkSize = minOf(initialChunkSize ?: STARTUP_PROBE_CHUNK_SIZE, chunkSize)
+    private var hasFetchedChunk = false
     private var prefetchJob: Job? = null
     private val activeCalls = mutableSetOf<Call>()
     private val createdAtMs = System.currentTimeMillis()
@@ -85,6 +89,9 @@ class HttpRangeInputStream(
     private var closed = false
 
     @Volatile
+    private var reachedEof = false
+
+    @Volatile
     override var mediaSize: Long = mediaSize
         private set
 
@@ -94,6 +101,7 @@ class HttpRangeInputStream(
     init {
         require(mediaSize >= 0L) { "Direct media size cannot be negative" }
         require(chunkSize > 0) { "Direct media chunk size must be positive" }
+        require(initialChunkSize == null || initialChunkSize > 0) { "Direct media initial chunk size must be positive" }
         require(startupRequestTimeoutMs > 0L) { "Direct media startup timeout must be positive" }
         require(requestTimeoutMs > 0L) { "Direct media request timeout must be positive" }
         if (this.mediaSize <= 0L) {
@@ -158,7 +166,10 @@ class HttpRangeInputStream(
         if (count > 0) {
             synchronized(this) {
                 position += count
+                if (mediaSize > 0L && position >= mediaSize) reachedEof = true
             }
+        } else if (count < 0) {
+            reachedEof = true
         }
         return count
     }
@@ -175,7 +186,10 @@ class HttpRangeInputStream(
             "Direct media read position is outside the stream"
         }
         if (length == 0) return 0
-        if (mediaSize > 0L && position >= mediaSize) return -1
+        if (mediaSize > 0L && position >= mediaSize) {
+            reachedEof = true
+            return -1
+        }
 
         synchronized(this) {
             val cacheOffset = (position - activeChunkStart).toInt()
@@ -187,6 +201,7 @@ class HttpRangeInputStream(
                         if (mediaSize > 0L) mediaSize - position else Long.MAX_VALUE,
                     ).toInt()
                 if (count > 0) {
+                    if (mediaSize > 0L && position + count >= mediaSize) reachedEof = true
                     activeChunkBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
                     return count
                 }
@@ -209,7 +224,11 @@ class HttpRangeInputStream(
                     (activeChunkBytes.size - cacheOffset).toLong(),
                     if (mediaSize > 0L) mediaSize - position else Long.MAX_VALUE,
                 ).toInt()
-            if (count <= 0) return -1
+            if (count <= 0) {
+                reachedEof = true
+                return -1
+            }
+            if (mediaSize > 0L && position + count >= mediaSize) reachedEof = true
             activeChunkBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
             return count
         }
@@ -221,6 +240,7 @@ class HttpRangeInputStream(
         val bounded = if (mediaSize > 0L) position.coerceAtMost(mediaSize) else position
         synchronized(this) {
             this.position = bounded
+            if (mediaSize > 0L && bounded >= mediaSize) reachedEof = true
             if (bounded < activeChunkStart || bounded >= activeChunkStart + activeChunkBytes.size) {
                 prefetchJob?.cancel()
                 activeChunkBytes = byteArrayOf()
@@ -249,7 +269,12 @@ class HttpRangeInputStream(
     }
 
     override fun close() {
-        closed = true
+        synchronized(this) {
+            if (closed) return
+            closed = true
+        }
+        val isCompleted = reachedEof || (mediaSize > 0L && position >= mediaSize)
+        cacheCapture?.close(cacheCapturePrefetch, playbackCompleted = isCompleted)
         prefetchScope.cancel()
         synchronized(activeCalls) { activeCalls.toList() }.forEach(Call::cancel)
         synchronized(inFlightChunks) {
@@ -315,10 +340,11 @@ class HttpRangeInputStream(
             synchronized(this) {
                 val sequential =
                     activeChunkStart >= 0L && requestedPosition == activeChunkStart + activeChunkBytes.size
-                if (!sequential) {
+                if (!sequential && hasFetchedChunk) {
                     prefetchJob?.cancel()
                     nextDemandChunkSize = minOf(STARTUP_PROBE_CHUNK_SIZE, chunkSize)
                 }
+                hasFetchedChunk = true
                 nextDemandChunkSize
             }
         val bytes = runBlocking { getOrDownloadChunk(requestedPosition, effectiveSize, acquirePermit = false) }
@@ -389,8 +415,13 @@ class HttpRangeInputStream(
                 start + sizeToFetch.toLong() - 1L
             }
         val expected = (end - start + 1L).toInt()
-        val timeoutMs = if (activeChunkStart < 0L) startupRequestTimeoutMs else requestTimeoutMs
         val reqNum = ++chunkRequestCount
+        cacheCapture?.read(start, expected)?.let { bytes ->
+            Logger.d("HttpRange", "Chunk #$reqNum LOCAL: range=$start-$end size=${bytes.size}")
+            failure = null
+            return bytes
+        }
+        val timeoutMs = if (activeChunkStart < 0L) startupRequestTimeoutMs else requestTimeoutMs
         val elapsedSec = (System.currentTimeMillis() - createdAtMs) / 1000.0
         var lastError: Throwable? = null
 
@@ -464,7 +495,9 @@ class HttpRangeInputStream(
                                     if (bytes.isEmpty() || (responseSize >= 0L && bytes.size.toLong() != responseSize)) {
                                         throw IOException("Direct media response is truncated")
                                     }
-                                    (total ?: bytes.size.toLong().takeIf { response.code == 200 })?.let { mediaSize = it }
+                                    val verifiedTotal = total ?: bytes.size.toLong().takeIf { response.code == 200 }
+                                    verifiedTotal?.let { mediaSize = it }
+                                    cacheCapture?.record(start, bytes, verifiedTotal ?: -1L)
                                     bytes
                                 }
                             } finally {

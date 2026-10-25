@@ -219,7 +219,7 @@ internal fun calculateAdaptiveLayout(
     val navigationSuiteType =
         when (formFactor) {
             AdaptiveFormFactor.TELEVISION -> {
-                NavigationSuiteType.WideNavigationRailExpanded
+                NavigationSuiteType.WideNavigationRailCollapsed
             }
 
             AdaptiveFormFactor.AUTOMOTIVE -> {
@@ -300,11 +300,11 @@ fun <T> AdaptiveNavigationScaffold(
                     ) { isSelected ->
                         Icon(
                             imageVector = if (isSelected) item.selectedIcon else item.icon,
-                            contentDescription = item.label,
+                            contentDescription = null,
                         )
                     }
                 },
-                label = { Text(item.label) },
+                label = { Text(item.label, fontFamily = MaterialTheme.typography.labelLarge.fontFamily) },
                 modifier = itemModifier(item.key),
                 navigationSuiteType = navigationSuiteType,
             )
@@ -468,7 +468,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                             item = item,
                                             onToggleVisibility = { onToggleVisibility(item.key) },
                                             expanded = isSidebarExpanded,
-                                            modifier = Modifier.draggableHandle(),
+                                            modifier = Modifier.longPressDraggableHandle(),
                                         )
                                     }
                                 }
@@ -482,7 +482,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) item.selectedIcon else item.icon,
-                                            contentDescription = item.label,
+                                            contentDescription = null,
                                         )
                                     },
                                     label = {
@@ -592,7 +592,7 @@ private fun <T> SlimNavigationBarContent(
                 icon = {
                     Icon(
                         imageVector = if (selected) item.selectedIcon else item.icon,
-                        contentDescription = item.label,
+                        contentDescription = if (selected) null else item.label,
                     )
                 },
                 label =

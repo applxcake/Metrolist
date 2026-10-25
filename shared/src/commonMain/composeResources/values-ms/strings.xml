@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Utama</string>
     <string name="offline_mode">Mod luar talian</string>
     <string name="songs">Lagu</string>
@@ -245,7 +245,6 @@
     <string name="credits_license_name">Lesen</string>
     <string name="credits_license_desc">Metrolist dilesenkan di bawah lesen GPL-3.0.</string>
     <string name="yeah">Ya!</string>
-    <string name="credits_collaborators_section">Penyumbang</string>
     <string name="devmode_already_active" translatable="true">Mod Pembangun sudah aktif</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Dengar Metrolist</string>
@@ -858,7 +857,6 @@
     <string name="see_all">Lihat semua</string>
     <string name="select_all">Pilih semua</string>
     <string name="select">Pilih</string>
-    <string name="unselect">Nyahpilih</string>
     <string name="queue_selected">Dipilih</string>
     <string name="select_track_by_artist">Pilih %1$s oleh %2$s</string>
     <string name="settings_storage_used">%1$s digunakan</string>
@@ -1024,4 +1022,6 @@
     <string name="upload_empty_file">Fail yang dipilih kosong atau saiznya tidak tersedia.</string>
     <string name="upload_too_large">Fail yang dimuat naik ke YouTube Music mestilah lebih kecil daripada 300 MB.</string>
     <string name="upload_http_error">Muat naik gagal (%1$d).</string>
+    <string name="like_all">Suka semua</string>
+    <string name="dislike_all">Nyahsuka semua</string>
 </resources>

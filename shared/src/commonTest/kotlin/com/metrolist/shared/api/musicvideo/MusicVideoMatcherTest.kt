@@ -8,6 +8,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class MusicVideoMatcherTest {
+    @Test
+    fun variantPatternsPreserveWordBoundariesAndExistingVariants() {
+        assertEquals(false, MusicVideoMatcher.isDisqualifiedVariant("Song", "Song recovered"))
+        assertEquals(true, MusicVideoMatcher.isDisqualifiedVariant("Song", "Song (fan-made)"))
+        assertEquals(false, MusicVideoMatcher.isDisqualifiedVariant("Song fan made", "Song (fan-made)"))
+        assertEquals(true, MusicVideoMatcher.titleMatches("Song part 2", "Song"))
+        assertEquals("Song", MusicVideoMatcher.stripArtistPrefix("Artist • Song", setOf("Artist")))
+    }
+
     private fun song(
         id: String,
         title: String,

@@ -287,6 +287,37 @@ class PlaybackStatePersistenceTest {
         assertEquals(1234L, restored.positionMs)
     }
 
+    @Test
+    fun trackAdvanceWritesOnlyCheckpointAndOldFormatStillRestores() {
+        val store = InMemoryPlaybackStateStore()
+        store.persistentPlaybackState =
+            """{"queue":{"displayedItems":[{"id":"old","title":"Old","thumbnail":null,"artists":[],"album":null}],
+                "currentIndex":0},"positionMs":123}"""
+        assertEquals(
+            "old",
+            PlaybackStatePersistence(store)
+                .restore()
+                ?.queue
+                ?.displayedItems
+                ?.single()
+                ?.id,
+        )
+        assertEquals(123L, PlaybackStatePersistence(store).restore()?.positionMs)
+        val queue = MusicQueueSnapshot(listOf(song("one"), song("two")), listOf(song("one"), song("two")), 0)
+        val persistence = PlaybackStatePersistence(store)
+        persistence.persist(queue, 100, RepeatMode.OFF)
+        val writes = store.writeCount
+        persistence.persist(queue.copy(currentIndex = 1), 900, RepeatMode.ONE)
+        assertEquals(writes, store.writeCount)
+        val restored = PlaybackStatePersistence(store).restore()!!
+        assertEquals(1, restored.queue.currentIndex)
+        assertEquals(900L, restored.positionMs)
+        assertEquals(RepeatMode.ONE, restored.repeatMode)
+        store.persistentPlaybackPosition = ""
+        assertEquals(0, PlaybackStatePersistence(store).restore()?.queue?.currentIndex)
+        assertEquals(100L, PlaybackStatePersistence(store).restore()?.positionMs)
+    }
+
     private fun snapshot() =
         MusicQueueSnapshot(
             displayedItems = listOf(song("song")),

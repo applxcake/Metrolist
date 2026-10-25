@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -91,6 +90,7 @@ import com.metrolist.shared.generated.resources.device_connect_this_device_label
 import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ConnectedDevicesContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
@@ -129,8 +129,10 @@ fun PlayerDeviceConnectSheet(
         }
 
     LaunchedEffect(Unit) {
-        manager.refreshPairingState()
-        if (Settings.shared.deviceConnectEnabled && permissionGranted && !manager.state.value.enabled) {
+        if (Settings.shared.deviceConnectAvailable) manager.refreshPairingState()
+        if (Settings.shared.deviceConnectAvailable && Settings.shared.deviceConnectEnabled && permissionGranted &&
+            !manager.state.value.enabled
+        ) {
             manager.restoreIfEnabled(context.applicationContext)
         }
     }
@@ -148,7 +150,7 @@ fun PlayerDeviceConnectSheet(
             castState = castState,
             onDeviceClick = { playerConnection?.castTo(it) },
             onDisconnectCast = { playerConnection?.disconnectCast() },
-            deviceState = state,
+            deviceState = state.takeIf { Settings.shared.deviceConnectAvailable },
             syncState = playbackState,
             onEnableDeviceConnect = {
                 if (permissionGranted || requiredPermission == null) {
@@ -159,7 +161,7 @@ fun PlayerDeviceConnectSheet(
             },
             onTransferTo = manager.remote::transferTo,
             onClose = onDismissRequest,
-            permissionRequired = !permissionGranted && requiredPermission != null,
+            permissionRequired = Settings.shared.deviceConnectAvailable && !permissionGranted && requiredPermission != null,
             onOpenIntegrations = onNavigateToIntegrations,
         )
     }
@@ -577,9 +579,6 @@ private fun DeviceConnectOfflinePairedRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         ListItem(
-            headlineContent = {
-                Text(pairedDevice.deviceName.ifBlank { pairedDevice.deviceId })
-            },
             supportingContent = { Text(offlineDescription) },
             leadingContent = {
                 DeviceConnectDeviceTypeIcon(pairedDevice.deviceType, tint = unavailableColor)
@@ -590,6 +589,8 @@ private fun DeviceConnectOfflinePairedRow(
                 }
             },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        )
+        ) {
+            Text(pairedDevice.deviceName.ifBlank { pairedDevice.deviceId })
+        }
     }
 }

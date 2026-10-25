@@ -3,13 +3,70 @@ package com.metrolist.android.playback
 import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
+import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RadioQueueBootstrapTest {
+    @Test
+    fun ordinaryPlaybackRespectsAutoLoadWhileExplicitRadioCanBootstrap() {
+        assertFalse(shouldBootstrapQueueRecommendations(finiteQueue = true, autoLoadMore = false, hasMorePlaylistPages = false))
+        assertTrue(shouldBootstrapQueueRecommendations(finiteQueue = true, autoLoadMore = true, hasMorePlaylistPages = false))
+        assertTrue(shouldBootstrapQueueRecommendations(finiteQueue = false, autoLoadMore = false, hasMorePlaylistPages = false))
+    }
+
+    @Test
+    fun playlistPagesPrecedeGeneratedSongsAndRetainTheirOccurrences() =
+        runTest {
+            val queue = MusicQueue().apply { setQueue(listOf(song("first"), song("repeat"))) }
+            var hasMorePages = true
+            var requests = 0
+
+            suspend fun bootstrap() =
+                bootstrapRadioQueue(
+                    loadPage = {
+                        requests++
+                        page(listOf("recommendation"), null)
+                    },
+                    isCurrent = {
+                        shouldBootstrapQueueRecommendations(
+                            finiteQueue = true,
+                            autoLoadMore = true,
+                            hasMorePlaylistPages = hasMorePages,
+                        )
+                    },
+                    applyPage = { page, _ ->
+                        val additions =
+                            buildRadioQueueRecommendations(
+                                page.songs,
+                                queue.items.value.mapTo(mutableSetOf(), SongItem::id),
+                                QUEUE_SOURCE_AUTO_MIX,
+                                { false },
+                            )
+                        queue.addToQueue(additions)
+                        additions.isNotEmpty()
+                    },
+                )
+            bootstrap()
+            assertEquals(0, requests)
+            queue.appendPage(listOf(song("repeat"), song("last")))
+            hasMorePages = false
+            bootstrap()
+            assertEquals(listOf("first", "repeat", "repeat", "last", "recommendation"), queue.items.value.map(SongItem::id))
+            assertEquals(
+                QUEUE_SOURCE_AUTO_MIX,
+                queue.items.value
+                    .last()
+                    .queueSourceTitle,
+            )
+        }
+
     @Test
     fun seedOnlyAndFilteredPagesStillLoadTheMixAndSuggestions() =
         runTest {

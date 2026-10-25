@@ -4,6 +4,7 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -45,13 +46,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
@@ -78,7 +81,6 @@ import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_video_fullscreen
 import com.metrolist.shared.generated.resources.copy_debug_info
@@ -106,10 +108,7 @@ import com.metrolist.shared.ui.menu.CursorDropdownMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.formatDuration
-import dev.nucleusframework.share.ShareException
-import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Point
 import java.awt.Toolkit
@@ -122,13 +121,17 @@ fun VideoFullscreenOverlay(
     toggleWindowFullscreen: () -> Unit,
 ) {
     val visible = UiState.showVideoFullscreen && PlayerState.isVideoAvailable && PlayerState.currentTrack != null
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = visible
+    SideEffect { UiState.videoFullscreenObscuresPlayer = visibility.isIdle && visibility.currentState && visible }
+    DisposableEffect(Unit) { onDispose { UiState.videoFullscreenObscuresPlayer = false } }
     val showQueue = UiState.showVideoFullscreenQueue
     val showLyrics = UiState.showVideoFullscreenLyrics
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
     var showDetailsDialog by remember { mutableStateOf(false) }
 
     AnimatedVisibility(
-        visible = visible,
+        visibleState = visibility,
         enter = fadeIn(tween(220)),
         exit = fadeOut(tween(220)),
     ) {
@@ -521,7 +524,6 @@ private fun FullscreenVideoControls(
     val playerMenu = rememberCursorContextMenuState()
     val swapControls = PlayerState.swapPlayerControls
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
-    val scope = rememberCoroutineScope()
 
     // Lampcord-style bottom gradient: fades from transparent over the video into a solid black control bar.
     BoxWithConstraints(
@@ -678,16 +680,7 @@ private fun FullscreenVideoControls(
                                         },
                                         onShareClick = {
                                             onUserInteract()
-                                            scope.launch {
-                                                try {
-                                                    ShareSheet.share {
-                                                        title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
-                                                        url("https://music.youtube.com/watch?v=${track.id}")
-                                                    }
-                                                } catch (e: ShareException) {
-                                                    AppLogger.warning("Main", "${e.error}: ${e.message}")
-                                                }
-                                            }
+                                            AppState.shareLink("https://music.youtube.com/watch?v=${track.id}", track.title)
                                         },
                                         onMoreClick = {
                                             onUserInteract()
@@ -728,7 +721,9 @@ private fun FullscreenVideoControls(
                         contentAlignment = if (swapControls) Alignment.CenterStart else Alignment.Center,
                     ) {
                         if (!isListenTogetherGuest) {
-                            if (Settings.shared.playerType == PlayerType.VINTAGE) {
+                            if (Settings.shared.playerType == PlayerType.VINTAGE ||
+                                Settings.shared.playerType == PlayerType.CLASSIC
+                            ) {
                                 VintagePlayerControls(
                                     text =
                                         VintagePlayerControlsText(
@@ -751,7 +746,12 @@ private fun FullscreenVideoControls(
                                         onUserInteract()
                                         PlayerState.skipNext()
                                     },
-                                    modifier = Modifier.widthIn(max = if (isWideControls) 280.dp else 200.dp),
+                                    buttonSize = if (isWideControls) 64.dp else 52.dp,
+                                    playButtonSize = if (isWideControls) 72.dp else 60.dp,
+                                    iconSize = if (isWideControls) 48.dp else 38.dp,
+                                    playIconSize = if (isWideControls) 56.dp else 46.dp,
+                                    spacing = if (isWideControls) 20.dp else 12.dp,
+                                    modifier = Modifier.widthIn(max = if (isWideControls) 320.dp else 240.dp),
                                 )
                             } else {
                                 PlayerPrimaryControls(
@@ -867,6 +867,14 @@ private fun VideoFullscreenDisplay(
     onTogglePlay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var videoViewport by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(videoViewport) {
+        if (videoViewport.width > 0 && videoViewport.height > 0) {
+            delay(320)
+            PlayerState.setVideoTargetSize(videoViewport.width, videoViewport.height)
+        }
+    }
+
     var showContextMenu by remember { mutableStateOf(false) }
     var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
     val density = LocalDensity.current
@@ -924,7 +932,7 @@ private fun VideoFullscreenDisplay(
         VideoRenderer(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Fit,
-            onViewportSizeChanged = PlayerState::setVideoTargetSize,
+            onViewportSizeChanged = { width, height -> videoViewport = IntSize(width, height) },
         )
 
         VideoContextMenu(

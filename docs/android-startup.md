@@ -1,0 +1,31 @@
+# Android startup and playback binding
+
+Start with `App`, `playback/PlayerConnection.kt` and `playback/MusicService.kt` under `androidApp/src/main/kotlin/com/metrolist/android/`.
+
+## Startup order
+
+Every process initializes the Compose resource reader with its application context. The `:crash` process exits ordinary startup early, but still needs shared strings because Android does not run the resource content provider there.
+
+`App.infrastructureReady` permits construction of platform/session objects after Koin, locale, migration checks and notification channels are ready. `App.startup.await()` also waits for liked-song loading, saved account restoration and database-dependent setup. Modern controllers, browse requests, queue restoration, downloads, widgets and activity content must wait for that completion.
+
+Backup restore finishes before infrastructure and database readers initialize. Keep legacy migration recovery and SQLite identity checks synchronous until an alternative preserves Android's service-binding requirements. An onboarding flag cannot detect a database replaced by a legacy install.
+
+Account-restoration requests may apply visitor data only if their original credentials and visitor data are unchanged. Login, logout or another update invalidates the result; cancellation stops restoration.
+
+## Service binding
+
+Browsing creates `PlayerConnection` without creating `MusicService`. It restores paused metadata and a queue summary on IO. The preview has no live occurrence keys and must connect before exposing an editable queue. Dismissing it clears saved playback without creating the service.
+
+Playback commands request one `BIND_AUTO_CREATE` connection and keep their order until queue restoration finishes. Android Auto, Media3, active room recovery and authenticated Device Connect peers can also require binding. A saved queue alone never starts playback. Preserve the selected position and the latest seek/play/pause intent while resolving media.
+
+Legacy browser `onConnectAsync` authorization must complete immediately. Those browsers block the main thread waiting for the result, so routing completion through main-thread startup jobs deadlocks. Modern connections keep their startup wait. Retain widget and notification broadcasts while waiting rather than dropping them.
+
+## Optional work and maintenance
+
+Reading the Listen Together guest-lock state must not create its network client. Create its full manager for room screens, invitations or persisted sessions. Restore Spotify only when an import needs it. Keep file/font validation and large decoding work off the main thread.
+
+Successful storage reconciliation is reused for a day and tracked-playlist reconciliation for an hour. Offline or failed checks do not advance their timestamps; storage changes and backup restore invalidate them. These are launch-triggered checks. Per-playback file validation still detects missing media between checks.
+
+## Verification
+
+Run the [Android checks](checks.md#platform-checks). On a device, cover cold browse without service creation, rapid play/seek/pause, process-death resumption, Android Auto, widgets, pending backup restore and remote playback. Backend tests cannot verify Android's actual service and media-button lifecycle.

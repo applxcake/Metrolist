@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +24,8 @@ import com.metrolist.shared.generated.resources.updates_release_notes_title
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.State
+import com.mikepenz.markdown.model.rememberMarkdownState
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -30,6 +34,11 @@ fun ReleaseNotesSheet(
     release: GitHubRelease,
     onDismiss: () -> Unit,
 ) {
+    val linkedMentions = remember(release.body) { linkGitHubMentions(release.body.orEmpty()) }
+    val markdownState by rememberMarkdownState(linkedMentions).state.collectAsState()
+    // Measure the parsed notes before choosing the sheet's opening anchor.
+    if (markdownState is State.Loading) return
+
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -47,7 +56,7 @@ fun ReleaseNotesSheet(
                     fontWeight = FontWeight.Bold,
                 )
             }
-            item { GitHubMarkdown(release.body.orEmpty()) }
+            item { GitHubMarkdown(markdownState) }
             item {
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(Res.string.close))
@@ -63,8 +72,17 @@ fun GitHubMarkdown(
     modifier: Modifier = Modifier,
 ) {
     val linkedMentions = remember(content) { linkGitHubMentions(content) }
+    val markdownState by rememberMarkdownState(linkedMentions).state.collectAsState()
+    GitHubMarkdown(markdownState, modifier)
+}
+
+@Composable
+private fun GitHubMarkdown(
+    state: State,
+    modifier: Modifier = Modifier,
+) {
     Markdown(
-        content = linkedMentions,
+        state = state,
         modifier = modifier.fillMaxWidth(),
         imageTransformer = Coil3ImageTransformerImpl,
         typography =

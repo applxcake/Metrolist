@@ -1,0 +1,29 @@
+# Contributing to Metrolist
+
+Start with [development.md](development.md) to build the app and find the code for your change. Then run the relevant [checks](checks.md). Read [strings.md](strings.md) when adding UI text or changing translations.
+
+Contributor rules are in [AGENTS.md](../AGENTS.md).
+
+## References for specific changes
+
+Read these when working on the corresponding feature. They are not prerequisites for a first contribution.
+
+| Area | Reference |
+| --- | --- |
+| Desktop packaging, login, logs and runtime | [Desktop](desktop.md) |
+| Artwork, animated covers and system colors | [Rendering](rendering.md) |
+| YouTube integration, pagination and live tests | [InnerTube](innertube.md) |
+| Cache, downloads and storage safety | [Audio caching](audio-cache.md) |
+| Android service binding and startup | [Android startup](android-startup.md) |
+| Device pairing and remote playback | [Device Connect](device-connect.md) |
+| Shared rooms, codecs and invitation links | [Listen Together](listen-together.md) |
+
+## Maintainer references
+
+- [Releasing](releasing.md) covers version changes, tester builds and stable releases.
+- [Running without kotlin-reflect](kotlin-reflect.md) lists restrictions on the embedded server.
+- [Test fixtures](test-fixtures.md) records provenance and regeneration commands.
+- [Japanese romanization](japanese-romanization.md) and [desktop Mandarin data](desktop-mandarin.md) cover dictionary sources, packaging and compatibility.
+- [Translation attribution](translation-attribution.md) records imported translation credits and revisions.
+
+Stable release history is in [changelog.md](changelog.md).

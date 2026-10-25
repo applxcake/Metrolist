@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import java.net.InetAddress
 
 @RunWith(RobolectricTestRunner::class)
-@Config(manifest = Config.NONE, sdk = [33])
+@Config(manifest = Config.NONE, sdk = [34])
 class AndroidMdnsCastDiscoveryTest {
     @Test
     fun backgroundCallbacksAreSerializedAndOldSessionsCannotAffectRestart() {
@@ -39,7 +39,7 @@ class AndroidMdnsCastDiscoveryTest {
             NsdServiceInfo().apply {
                 serviceName = "Living room"
                 serviceType = "_fcast._tcp."
-                host = InetAddress.getLoopbackAddress()
+                hostAddresses = listOf(InetAddress.getLoopbackAddress())
                 port = 46899
             }
         background { old.onServiceFound(service) }

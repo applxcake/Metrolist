@@ -128,7 +128,7 @@ fun MiniPlayer(
     val useBlur = bgStyle == "BLURRED_ARTWORK" && song.thumbnail != null
     val useGradient = bgStyle == "GRADIENT"
     val baseSeedColor = MaterialTheme.colorScheme.primary
-    val artworkSeedColor = rememberArtworkSeedColor(song.thumbnail)
+    val artworkSeedColor = if (useGradient && active) rememberArtworkSeedColor(song.thumbnail) else null
     val effectiveSeedColor = artworkSeedColor ?: baseSeedColor
     val gradientColors = remember(effectiveSeedColor) { getGradientColors(effectiveSeedColor) }
 

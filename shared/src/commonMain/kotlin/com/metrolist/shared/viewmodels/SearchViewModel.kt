@@ -1,6 +1,7 @@
 package com.metrolist.shared.viewmodels
 
 import com.metrolist.innertubex.utils.YouTubeUrlParser
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
@@ -29,6 +30,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class SearchViewModel(
     private val scope: CoroutineScope,
+    private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -45,10 +47,12 @@ class SearchViewModel(
     private var nextSearchHistoryRevision = 0L
     private var loadingContinuation: String? = null
     private var loadMoreGeneration = 0
+    private var unfilteredRecentSearchItems = emptyList<YTItem>()
 
     init {
         scope.launch {
             BlockedContent.version.drop(1).collect {
+                _uiState.update { it.copy(recentSearchItems = BlockedContent.filterItems(unfilteredRecentSearchItems)) }
                 val state = _uiState.value
                 val updatedState =
                     state.clearUnavailableSearchFilter(
@@ -76,9 +80,8 @@ class SearchViewModel(
             _uiState.update { it.copy(searchHistory = history) }
         }
         if (saved.isNotBlank() && !SearchHistoryCodec.isJson(saved)) persistSearchHistory(history)
-        loadRecentPlayedSearchSongs()?.let { items ->
-            _uiState.update { it.copy(recentSearchItems = items) }
-        }
+        unfilteredRecentSearchItems = loadRecentPlayedSearchSongs().orEmpty()
+        _uiState.update { it.copy(recentSearchItems = BlockedContent.filterItems(unfilteredRecentSearchItems)) }
     }
 
     private fun persistSearchHistory(history: List<String>) {
@@ -95,7 +98,7 @@ class SearchViewModel(
             suggestionsJob =
                 scope.launch {
                     delay(300L.milliseconds)
-                    val result = GlobalYouTubeRepository.instance.getSearchSuggestions(newQuery)
+                    val result = repository.getSearchSuggestions(newQuery)
                     if (isCurrentSearchRequest(_uiState.value, newQuery, submitted = false)) {
                         _uiState.update { state ->
                             state.copy(
@@ -105,23 +108,6 @@ class SearchViewModel(
                                     ),
                             )
                         }
-                    }
-                    try {
-                        val summary =
-                            GlobalYouTubeRepository.instance.getSearchSummary(
-                                newQuery,
-                                recordSearchHistory = false,
-                            )
-                        if (isCurrentSearchRequest(_uiState.value, newQuery, filter = null, submitted = false)) {
-                            _uiState.update { state ->
-                                state.copy(
-                                    unfilteredSearchSummary = summary,
-                                    searchSummary = summary.withoutBlockedSongs(),
-                                    isSearching = false,
-                                )
-                            }
-                        }
-                    } catch (_: Exception) {
                     }
                 }
         } else {
@@ -170,7 +156,7 @@ class SearchViewModel(
 
                 try {
                     val summary =
-                        GlobalYouTubeRepository.instance.getSearchSummary(
+                        repository.getSearchSummary(
                             currentQuery,
                             recordSearchHistory = recordSearchHistory,
                         )
@@ -211,7 +197,7 @@ class SearchViewModel(
 
                 try {
                     val result =
-                        GlobalYouTubeRepository.instance.searchFiltered(
+                        repository.searchFiltered(
                             currentQuery,
                             filter,
                             recordSearchHistory = recordSearchHistory,
@@ -260,7 +246,7 @@ class SearchViewModel(
                 _uiState.update { it.copy(isLoadingMore = true) }
                 try {
                     val nextPage =
-                        GlobalYouTubeRepository.instance.searchFiltered(
+                        repository.searchFiltered(
                             query,
                             filter,
                             continuation,
@@ -339,7 +325,7 @@ class SearchViewModel(
         historySyncJob =
             scope.launch {
                 pendingMutation?.join()
-                val remoteHistory = GlobalYouTubeRepository.instance.getSearchHistory() ?: return@launch
+                val remoteHistory = repository.getSearchHistory() ?: return@launch
                 _uiState.update { state ->
                     val syncedHistory = remoteHistory.map { it.query }.distinctBy(String::lowercase).take(10)
                     persistSearchHistory(syncedHistory)
@@ -374,7 +360,7 @@ class SearchViewModel(
             scope.launch {
                 historyMutationMutex.withLock {
                     try {
-                        GlobalYouTubeRepository.instance.clearSearchHistory(remoteTokens)
+                        repository.clearSearchHistory(remoteTokens)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -405,7 +391,7 @@ class SearchViewModel(
             scope.launch {
                 historyMutationMutex.withLock {
                     try {
-                        GlobalYouTubeRepository.instance.removeSearchHistoryItems(
+                        repository.removeSearchHistoryItems(
                             versionedItems.values.map { it.first },
                         )
                     } catch (e: CancellationException) {
@@ -424,25 +410,22 @@ class SearchViewModel(
     }
 
     fun removeRecentPlayedSearchSong(song: YTItem) {
-        _uiState.update { state ->
-            val updated = state.recentSearchItems.filter { it.id != song.id }
-            saveRecentPlayedSearchSongs(updated)
-            state.copy(recentSearchItems = updated)
-        }
+        updateRecentPlayedSearchSongs(unfilteredRecentSearchItems.filterNot { it.id == song.id })
     }
 
     fun clearRecentPlayedSearchSongs() {
-        _uiState.update { it.copy(recentSearchItems = emptyList()) }
-        saveRecentPlayedSearchSongs(emptyList())
+        updateRecentPlayedSearchSongs(emptyList())
     }
 
     fun addPlayedSearchSong(song: SongItem) {
-        _uiState.update { state ->
-            val updated = listOf(song) + state.recentSearchItems.filter { it.id != song.id }
-            val limited = updated.take(12)
-            saveRecentPlayedSearchSongs(limited)
-            state.copy(recentSearchItems = limited)
-        }
+        val updated = listOf(song) + unfilteredRecentSearchItems.filterNot { it.id == song.id }
+        updateRecentPlayedSearchSongs(updated.take(12))
+    }
+
+    private fun updateRecentPlayedSearchSongs(items: List<YTItem>) {
+        unfilteredRecentSearchItems = items
+        saveRecentPlayedSearchSongs(items)
+        _uiState.update { it.copy(recentSearchItems = BlockedContent.filterItems(items)) }
     }
 
     private fun loadRecentPlayedSearchSongs(): List<YTItem>? {

@@ -251,7 +251,7 @@ class HistorySongTest {
                 libraryAddToken = "add",
                 libraryRemoveToken = "remove",
                 isUploaded = true,
-                isVideo = true,
+                isVideo = false,
                 uploadEntityId = "upload",
                 explicitness = true,
             ),

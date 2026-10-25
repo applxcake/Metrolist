@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -35,7 +36,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,11 +50,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
@@ -62,9 +72,10 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.viewmodels.SearchViewModel
-import androidx.compose.material3.SearchBar as MaterialSearchBar
 
 data class SearchScreenText(
     val contentText: SearchContentText,
@@ -212,11 +223,14 @@ fun SearchBar(
     onHistoryItemClick: (String) -> Unit = {},
     onRemoveHistoryItem: (String) -> Unit = {},
 ) {
+    val isTv = LocalIsTv.current
     val textFieldState = rememberTextFieldState(initialText = query)
+    val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val currentQuery by rememberUpdatedState(query)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var isFocused by remember { mutableStateOf(false) }
+    var tvKeyboardRequested by remember { mutableStateOf(false) }
     val submitSearch: (String) -> Unit = {
         onSearch(it)
         keyboardController?.hide()
@@ -243,18 +257,19 @@ fun SearchBar(
     ) {
         val isWide = maxWidth > 480.dp
 
-        if (!isWide) {
+        if (!isWide && !isTv) {
             val searchBarColors =
                 SearchBarDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 )
-            MaterialSearchBar(
-                inputField = {
+            // Keep inline search editable; the collapsed SearchBar disables the keyboard.
+            Surface(
+                shape = SearchBarDefaults.inputFieldShape,
+                content = {
                     SearchBarDefaults.InputField(
-                        state = textFieldState,
+                        textFieldState = textFieldState,
+                        searchBarState = searchBarState,
                         onSearch = submitSearch,
-                        expanded = true,
-                        onExpandedChange = {},
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -295,17 +310,13 @@ fun SearchBar(
                         colors = searchBarColors.inputFieldColors,
                     )
                 },
-                expanded = false,
-                onExpandedChange = {},
                 modifier = Modifier.fillMaxWidth(),
-                colors = searchBarColors,
+                color = searchBarColors.containerColor,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
-                windowInsets = WindowInsets(0),
-                content = {},
             )
         } else {
-            val barHeight = 40.dp
+            val barHeight = if (isTv) 48.dp else 40.dp
             val iconSize = 18.dp
             val fontSize = 14.sp
 
@@ -317,49 +328,80 @@ fun SearchBar(
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                BasicTextField(
-                    state = textFieldState,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester)
-                            .onFocusChanged { isFocused = it.isFocused },
-                    textStyle =
-                        MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = fontSize,
-                        ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    onKeyboardAction = { submitSearch(textFieldState.text.toString()) },
-                    decorator = { innerTextField ->
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (isQuerySubmitted) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.size(barHeight).tvFocusHighlight(CircleShape, scale = 1f),
                         ) {
-                            if (isQuerySubmitted) {
-                                IconButton(
-                                    onClick = onBack,
-                                    modifier = Modifier.size(barHeight),
-                                ) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = backLabel,
-                                        modifier = Modifier.size(iconSize),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            } else {
-                                Icon(
-                                    imageVector = MetrolistIcons.Default.Search,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(iconSize),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            Icon(
+                                imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = backLabel,
+                                modifier = Modifier.size(iconSize),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(iconSize),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
 
-                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    BasicTextField(
+                        state = textFieldState,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .height(barHeight)
+                                .focusRequester(focusRequester)
+                                .tvFocusHighlight(scale = 1f)
+                                .onFocusChanged {
+                                    isFocused = it.isFocused
+                                    if (!it.isFocused) tvKeyboardRequested = false
+                                }.onPreviewKeyEvent { event ->
+                                    if (isTv && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                                        if (event.type == KeyEventType.KeyUp) {
+                                            tvKeyboardRequested = true
+                                            keyboardController?.show()
+                                        }
+                                        true
+                                    } else if (isTv) {
+                                        val direction =
+                                            when (event.key) {
+                                                Key.DirectionLeft -> FocusDirection.Left
+                                                Key.DirectionRight -> FocusDirection.Right
+                                                Key.DirectionUp -> FocusDirection.Up
+                                                Key.DirectionDown -> FocusDirection.Down
+                                                else -> null
+                                            }
+                                        if (direction != null) {
+                                            if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    } else {
+                                        false
+                                    }
+                                },
+                        keyboardOptions = KeyboardOptions(showKeyboardOnFocus = !isTv || tvKeyboardRequested),
+                        textStyle =
+                            MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = fontSize,
+                            ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        onKeyboardAction = { submitSearch(textFieldState.text.toString()) },
+                        decorator = { innerTextField ->
+                            Box(contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) {
                                     Text(
                                         text = placeholder,
@@ -371,43 +413,41 @@ fun SearchBar(
                                 }
                                 innerTextField()
                             }
+                        },
+                    )
 
-                            if (query.isNotEmpty()) {
-                                IconButton(
-                                    onClick = {
-                                        onClear()
-                                    },
-                                    modifier = Modifier.size(barHeight),
-                                ) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Default.Clear,
-                                        contentDescription = clearLabel,
-                                        modifier = Modifier.size(iconSize),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            } else if (onMicrophoneClick != null) {
-                                IconButton(
-                                    onClick = onMicrophoneClick,
-                                    modifier = Modifier.size(barHeight),
-                                ) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Rounded.Mic,
-                                        contentDescription = microphoneContentDescription,
-                                        modifier = Modifier.size(iconSize),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                    if (query.isNotEmpty()) {
+                        IconButton(
+                            onClick = onClear,
+                            modifier = Modifier.size(barHeight).tvFocusHighlight(CircleShape, scale = 1f),
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.Default.Clear,
+                                contentDescription = clearLabel,
+                                modifier = Modifier.size(iconSize),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                    },
-                )
+                    } else if (onMicrophoneClick != null) {
+                        IconButton(
+                            onClick = onMicrophoneClick,
+                            modifier = Modifier.size(barHeight).tvFocusHighlight(CircleShape, scale = 1f),
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.Rounded.Mic,
+                                contentDescription = microphoneContentDescription,
+                                modifier = Modifier.size(iconSize),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
         }
 
         // Dropdown Suggestion Overlay
         DropdownMenu(
-            expanded = isFocused && history.isNotEmpty() && query.isEmpty(),
+            expanded = !isTv && isFocused && history.isNotEmpty() && query.isEmpty(),
             onDismissRequest = { isFocused = false },
             offset = DpOffset(0.dp, 4.dp),
             modifier =

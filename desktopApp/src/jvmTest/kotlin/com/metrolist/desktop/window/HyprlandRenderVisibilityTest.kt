@@ -2,12 +2,18 @@ package com.metrolist.desktop.window
 
 import com.sun.jna.Platform
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assume.assumeTrue
@@ -29,6 +35,72 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HyprlandRenderVisibilityTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun hidingWaitsForTheAnimationAndRechecksTheCompositor() =
+        runTest {
+            val events = MutableSharedFlow<Unit>()
+            var visible = false
+            var queries = 0
+            val applied = mutableListOf<Boolean>()
+            backgroundScope.launch {
+                collectHyprlandVisibility(events, {
+                    queries++
+                    visible
+                }, { applied.add(it) })
+            }
+            runCurrent()
+            events.emit(Unit)
+            runCurrent()
+            advanceTimeBy(999)
+            assertTrue(applied.isEmpty())
+            visible = true // Recheck even when a return-to-workspace event was missed.
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals(listOf(true), applied)
+            assertEquals(2, queries)
+
+            visible = false
+            events.emit(Unit)
+            runCurrent()
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(listOf(true, false), applied)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun returningToTheWorkspaceCancelsPendingHidingAndRestoresImmediately() =
+        runTest {
+            val events = MutableSharedFlow<Unit>()
+            var visible = false
+            val applied = mutableListOf<Boolean>()
+            backgroundScope.launch {
+                collectHyprlandVisibility(events, { visible }, { applied.add(it) })
+            }
+            runCurrent()
+            events.emit(Unit)
+            runCurrent()
+            advanceTimeBy(500)
+            visible = true
+            events.emit(Unit)
+            runCurrent()
+            assertEquals(listOf(true), applied)
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(listOf(true), applied)
+
+            visible = false
+            events.emit(Unit)
+            runCurrent()
+            advanceTimeBy(1_000)
+            runCurrent()
+            visible = true
+            events.emit(Unit)
+            runCurrent()
+            assertEquals(listOf(true, false, true), applied)
+        }
+
     private val monitors =
         """[
         {"activeWorkspace":{"id":1},"specialWorkspace":{"id":0}},

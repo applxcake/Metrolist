@@ -16,11 +16,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.carouselScroll
 
 /** M3 XSmall chips with 8.dp breathing room above and below the visible pill. */
@@ -97,20 +105,29 @@ private fun ShelfChip(
         checked = selected,
         onCheckedChange = { onClick() },
         shapes =
-            ToggleButtonDefaults.shapes(
-                shape = ToggleButtonDefaults.roundShape,
-                pressedShape = ToggleButtonDefaults.extraSmallPressedShape,
-                checkedShape = ToggleButtonDefaults.roundShape,
+            ToggleButtonShapes(
+                shape = ToggleButtonDefaults.shape,
+                pressedShape = ToggleButtonDefaults.shapesFor(ButtonDefaults.ExtraSmallContainerHeight).pressedShape,
+                checkedShape = ToggleButtonDefaults.shape,
             ),
         colors =
-            ToggleButtonDefaults.toggleButtonColors(
+            ToggleButtonDefaults.colors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
         contentPadding = ButtonDefaults.ExtraSmallContentPadding,
-        modifier = Modifier.height(containerHeight),
+        modifier =
+            Modifier.height(containerHeight).tvFocusHighlight(ToggleButtonDefaults.shape).clearAndSetSemantics {
+                contentDescription = text
+                role = Role.Button
+                this.selected = selected
+                onClick {
+                    onClick()
+                    true
+                }
+            },
     ) {
         Text(
             text = text,

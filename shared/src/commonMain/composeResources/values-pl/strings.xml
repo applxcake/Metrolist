@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Główna</string>
     <string name="offline_mode">Tryb offline</string>
     <string name="songs">Utwory</string>
@@ -274,7 +274,6 @@
     <string name="credits_license_name">Licencja</string>
     <string name="credits_license_desc">Aplikacja Metrolist jest dostępna na licencji GPL-3.0</string>
     <string name="yeah">Jasne!</string>
-    <string name="credits_collaborators_section">Współtwórcy</string>
     <string name="devmode_already_active" translatable="true">Tryb programisty jest już aktywny</string>
     <string name="discord_enable_rich_presence">Włącz Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Słucha Metrolist</string>
@@ -924,7 +923,6 @@
     <string name="see_all">Pokaż wszystko</string>
     <string name="select_all">Zaznacz wszystko</string>
     <string name="select">Zaznacz</string>
-    <string name="unselect">Odznacz</string>
     <string name="queue_selected">Zaznaczone</string>
     <string name="select_track_by_artist">Zaznacz %1$s — %2$s</string>
     <string name="settings_storage_used">%1$s w użyciu</string>
@@ -1392,15 +1390,9 @@
     <string name="spotify_import_picker_description">Wybierz jedną playlistę, aby dodać ją do istniejącego miejsca docelowego, lub kilka, aby utworzyć je osobno.</string>
     <string name="spotify_import_selected_count">%1$d wybrane</string>
     <string name="spotify_import_playlist_label">Playlista Spotify</string>
-    <string name="spotify_import_song_count">%1$d utwór</string>
-    <string name="spotify_import_song_count_plural">%1$d utworów</string>
     <string name="spotify_import_review">Przejrzyj (%1$d)</string>
-    <string name="spotify_import_review_title">Przejrzyj playlisty Spotify</string>
-    <string name="spotify_import_playlist_count">%1$d playlista / %2$d utwór</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlisty / %2$d utwory</string>
     <string name="spotify_import_limit_warning">Import ze Spotify jest ograniczony do pierwszych 5000 utworów w każdej playliście.</string>
     <string name="spotify_import_choose_destination">Wybierz miejsce docelowe</string>
-    <string name="spotify_import_import_playlists">Importuj playlisty</string>
     <string name="spotify_import_destination_description">Utwórz zsynchronizowaną playlistę YouTube Music lub dodaj te utwory do jednej, którą możesz edytować.</string>
     <string name="spotify_import_create_new_playlist">Utwórz nową playlistę YouTube Music</string>
     <string name="spotify_import_existing_playlists">Istniejące playlisty</string>
@@ -1613,7 +1605,6 @@
     <string name="exit_fullscreen">Wyjdź z trybu pełnoekranowego</string>
     <string name="fullscreen">Tryb pełnoekranowy</string>
     <string name="go_back">Wróć</string>
-    <string name="go_forward">Dalej</string>
     <string name="search_music">Szukaj utworów</string>
     <string name="clear_search">Wyczyść wyszukiwanie</string>
     <string name="remove_from_search_history">Usuń %1$sz historii wyszukiwania</string>
@@ -1933,7 +1924,6 @@
     <string name="import_duplicate_playlist_message">Playlista o nazwie \"%1$s\" już istnieje z utworami w ilości %2$d. Czy importować mimo tego?</string>
     <string name="import_duplicate_playlist_import_anyway">Importuj mimo to</string>
     <string name="import_duplicate_playlist_skip">Pomiń</string>
-    <string name="import_large_playlist_notice">Wykryto dużą playlistę (liczba utworów: %1$d). Import trwa asynchronicznie i powiadomimy Cię po zakończeniu.</string>
     <string name="import_action_start">Rozpocznij import</string>
     <string name="import_action_choose_file">Wybierz plik</string>
     <string name="import_cancel">Anuluj import</string>
@@ -2223,6 +2213,8 @@
     <string name="upload_empty_file">Wybrany plik jest pusty lub jego rozmiar jest niedostępny.</string>
     <string name="upload_too_large">Pliki przesyłane do YouTube Music muszą mieć rozmiar mniejszy niż 300 MB.</string>
     <string name="upload_http_error">Przesyłanie nie powiodło się (%1$d).</string>
+    <string name="like_all">Polub wszystko</string>
+    <string name="dislike_all">Odlajkuj wszystko</string>
     <string name="downloads_empty">Brak aktywnych pobierań</string>
     <string name="downloads_empty_hint">Utwory dostępne w trybie offline pojawią się tutaj podczas pobierania.</string>
     <string name="edit_playlist_cover">Edytuj okładkę playlisty</string>

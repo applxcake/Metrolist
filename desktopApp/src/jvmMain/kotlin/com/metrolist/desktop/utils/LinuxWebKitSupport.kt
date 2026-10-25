@@ -2,10 +2,15 @@ package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.utils.WaylandScale.LibC
 import com.sun.jna.Native
+import com.sun.jna.NativeLibrary
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 internal const val LINUX_WEBKIT_SONAME = "libwebkit2gtk-4.1.so.0"
 internal const val LINUX_JAVASCRIPTCORE_SONAME = "libjavascriptcoregtk-4.1.so.0"
+
+// WebKit constructors can start native threads; keep their code mapped for the process lifetime.
+private val linuxWebKitLibraries = ConcurrentHashMap<String, NativeLibrary>()
 
 internal fun configureLinuxWebKitRenderer(
     osName: String = System.getProperty("os.name"),
@@ -28,13 +33,23 @@ internal fun isLinuxWebKitAvailable(
     osName: String = System.getProperty("os.name"),
     librarySearchPaths: List<File> = linuxWebKitLibrarySearchPaths(),
     ldconfigOutput: () -> String? = ::readLdconfigCache,
+    loadLibrary: (String) -> Unit = { linuxWebKitLibraries.computeIfAbsent(it, NativeLibrary::getInstance) },
 ): Boolean {
     if (!osName.lowercase().contains("linux")) return true
     val hasWebKit = librarySearchPaths.any { File(it, LINUX_WEBKIT_SONAME).isFile }
     val hasJavaScriptCore = librarySearchPaths.any { File(it, LINUX_JAVASCRIPTCORE_SONAME).isFile }
-    if (hasWebKit && hasJavaScriptCore) return true
-    val cache = ldconfigOutput() ?: return false
-    return cache.contains(LINUX_WEBKIT_SONAME) && cache.contains(LINUX_JAVASCRIPTCORE_SONAME)
+    if (!hasWebKit || !hasJavaScriptCore) {
+        val cache = ldconfigOutput() ?: return false
+        if (!cache.contains(LINUX_WEBKIT_SONAME) || !cache.contains(LINUX_JAVASCRIPTCORE_SONAME)) return false
+    }
+    return try {
+        // Present libraries can still fail to load when a transitive system dependency is missing.
+        loadLibrary(LINUX_WEBKIT_SONAME)
+        loadLibrary(LINUX_JAVASCRIPTCORE_SONAME)
+        true
+    } catch (_: UnsatisfiedLinkError) {
+        false
+    }
 }
 
 internal fun linuxWebKitLibrarySearchPaths(

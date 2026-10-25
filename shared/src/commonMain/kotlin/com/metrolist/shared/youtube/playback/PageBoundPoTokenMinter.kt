@@ -38,12 +38,17 @@ internal class PageBoundPoTokenMinter private constructor(
     suspend fun generate(identifier: String): String {
         runtime.evaluate(
             """
-            globalThis.__metrolistPoToken = { state: "running" };
-            obtainPoToken(${stringToU8(identifier)}).then(function(token) {
-                globalThis.__metrolistPoToken = { state: "ready", value: Array.from(token).join(",") };
-            }).catch(function(error) {
-                globalThis.__metrolistPoToken = { state: "error", value: String(error) };
-            });
+            (function() {
+                const result = { state: "running" };
+                globalThis.__metrolistPoToken = result;
+                obtainPoToken(${stringToU8(identifier)}).then(function(token) {
+                    result.value = Array.from(token).join(",");
+                    result.state = "ready";
+                }).catch(function(error) {
+                    result.value = String(error);
+                    result.state = "error";
+                });
+            })();
             "started";
             """.trimIndent(),
         )

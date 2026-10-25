@@ -13,10 +13,11 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -159,13 +160,21 @@ fun BottomSheet(
                     val onDismiss = currentPrepareDismissal?.invoke()
                     val dragStartValue = state.value
                     velocityTracker.resetTracking()
+                    var verticalGesture: Boolean? = null
                     val drag =
-                        awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
-                            focusManager.clearFocus(force = true)
-                            keyboardController?.hide()
-                            velocityTracker.addPointerInputChange(change)
-                            change.consume()
-                            state.dispatchRawDelta(overSlop)
+                        awaitTouchSlopOrCancellation(down.id) { change, overSlop ->
+                            // Lock the initial direction so a horizontal artwork swipe cannot become a dismissal.
+                            if (verticalGesture == null) {
+                                val direction = if (overSlop == Offset.Zero) change.position - down.position else overSlop
+                                verticalGesture = abs(direction.y) > abs(direction.x)
+                            }
+                            if (verticalGesture == true) {
+                                focusManager.clearFocus(force = true)
+                                keyboardController?.hide()
+                                velocityTracker.addPointerInputChange(change)
+                                change.consume()
+                                state.dispatchRawDelta(overSlop.y)
+                            }
                         } ?: return@awaitEachGesture
                     state.isDragging = true
                     val completed =
@@ -244,7 +253,10 @@ fun BottomSheet(
                                 if (!state.isCollapsed && !state.isDismissed) placeable.placeRelative(0, 0)
                             }
                         }.fillMaxSize()
-                        .focusProperties { canFocus = state.isExpanded }
+                        .focusProperties {
+                            onEnter = { if (!state.isExpanded) cancelFocusChange() }
+                            onExit = { if (state.isExpanded) cancelFocusChange() }
+                        }.focusGroup()
                         .graphicsLayer {
                             // Mid-motion the content is static: cache it as a texture and only fade/translate that.
                             compositingStrategy =
@@ -263,13 +275,12 @@ fun BottomSheet(
                         layout(placeable.width, placeable.height) {
                             if (!state.isExpanded) placeable.placeRelative(0, 0)
                         }
-                    }.focusProperties { canFocus = false }
-                    .graphicsLayer {
+                    }.graphicsLayer {
                         compositingStrategy = fadeStrategy
                         alpha = collapsedContentAlpha(state.progress).coerceIn(0f, 1f)
                     }.then(
                         if (isCollapsedContentClickable) {
-                            Modifier.clickable(
+                            Modifier.focusProperties { canFocus = false }.clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = { if (isExpandable) state.expandSoft() },

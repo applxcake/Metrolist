@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.net.NetworkInterface
@@ -17,6 +19,12 @@ class JvmPlaybackNetworkMonitor(
     private val snapshot: () -> PlaybackNetworkState = ::snapshotNetworkState,
     private val onNetworkChanged: () -> Unit = {},
 ) {
+    private val playbackActive = MutableStateFlow(true)
+
+    fun setPlaybackActive(active: Boolean) {
+        playbackActive.value = active
+    }
+
     private var job: Job? = null
     private var lastState: PlaybackNetworkState? = null
 
@@ -25,22 +33,24 @@ class JvmPlaybackNetworkMonitor(
         job =
             scope.launch(Dispatchers.IO) {
                 var failureLogged = false
-                while (isActive) {
-                    val state =
-                        try {
-                            snapshot().also { failureLogged = false }
-                        } catch (error: Exception) {
-                            if (!failureLogged) Logger.w("PlaybackNetworkMonitor", "Network snapshot failed; retrying", error)
-                            failureLogged = true
-                            null
+                playbackActive.collectLatest { active ->
+                    while (isActive) {
+                        val state =
+                            try {
+                                snapshot().also { failureLogged = false }
+                            } catch (error: Exception) {
+                                if (!failureLogged) Logger.w("PlaybackNetworkMonitor", "Network snapshot failed; retrying", error)
+                                failureLogged = true
+                                null
+                            }
+                        if (state != null) {
+                            val changed = lastState?.let { it != state } == true
+                            lastState = state
+                            PlaybackNetworkStateStore.publish(state)
+                            if (changed) onNetworkChanged()
                         }
-                    if (state != null) {
-                        val changed = lastState?.let { it != state } == true
-                        lastState = state
-                        PlaybackNetworkStateStore.publish(state)
-                        if (changed) onNetworkChanged()
+                        delay((if (active) pollIntervalMs else 60_000L).milliseconds)
                     }
-                    delay(pollIntervalMs.milliseconds)
                 }
             }
     }

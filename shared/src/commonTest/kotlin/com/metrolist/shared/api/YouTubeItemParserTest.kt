@@ -14,6 +14,26 @@ import kotlin.test.assertNull
 
 class YouTubeItemParserTest {
     @Test
+    fun explicitTitleRequiresAnExplicitBadge() {
+        for (badge in listOf("", "MUSIC_EXPLICIT_BADGE")) {
+            val song =
+                assertIs<SongItem>(
+                    YouTubeItemParser.parseItem(
+                        renderer(
+                            """{
+                "title":{"runs":[{"text":"An explicit title"}]},
+                "navigationEndpoint":{"watchEndpoint":{"videoId":"track"}},
+                "badges":[{"musicInlineBadgeRenderer":{"icon":{"iconType":"$badge"}}}]
+            }""",
+                        ),
+                    ),
+                )
+            assertEquals(badge.isNotEmpty(), song.isExplicit)
+            assertEquals(badge.isNotEmpty(), song.explicitness)
+        }
+    }
+
+    @Test
     fun localizedCountsAndEmptyFragmentsDoNotReplaceArtistsOrDropTracks() {
         for ((runs, artist, album) in listOf(
             Triple("1,2 Mio. Aufrufe", null, null),
@@ -97,6 +117,34 @@ class YouTubeItemParserTest {
 
         assertEquals("Artist", metadata.artists.single().name)
         assertNull(metadata.album)
+    }
+
+    @Test
+    fun preservesLinkedArtistAndAlbumNamesThatResembleDates() {
+        for (name in listOf("1989", "Today", "Yesterday")) {
+            val metadata =
+                YouTubeItemParser.extractMetadata(
+                    Json
+                        .parseToJsonElement(
+                            """
+                            [
+                              {"text": "$name", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCartist"}}},
+                              {"text": " • "},
+                              {"text": "$name", "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREbalbum"}}},
+                              {"text": " • "}, {"text": "2026"},
+                              {"text": " • "}, {"text": "3:45"}
+                            ]
+                            """,
+                        ).jsonArray,
+                )
+
+            assertEquals("UCartist", metadata.artists.single().id)
+            assertEquals(name, metadata.artists.single().name)
+            assertEquals("MPREbalbum", metadata.album?.id)
+            assertEquals(name, metadata.album?.name)
+            assertEquals(225L, metadata.duration)
+            assertNull(metadata.playCountText)
+        }
     }
 
     @Test

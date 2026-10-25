@@ -6,6 +6,7 @@ import com.metrolist.shared.generated.resources.file_size_unit_gigabyte
 import com.metrolist.shared.generated.resources.file_size_unit_kilobyte
 import com.metrolist.shared.generated.resources.file_size_unit_megabyte
 import com.metrolist.shared.generated.resources.file_size_unit_terabyte
+import com.metrolist.shared.generated.resources.home
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
@@ -13,6 +14,20 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LocaleFormatUtilsTest {
+    @Test
+    fun canonicalLanguageCodesResolveBundledTranslations() =
+        runTest {
+            val previous = Locale.getDefault()
+            try {
+                for ((tag, translatedHome) in listOf("id-ID" to "Beranda", "he-IL" to "בית")) {
+                    Locale.setDefault(Locale.forLanguageTag(tag))
+                    assertEquals(translatedHome, getString(Res.string.home), tag)
+                }
+            } finally {
+                Locale.setDefault(previous)
+            }
+        }
+
     @Test
     fun decimalFormattingUsesTheSystemLocale() {
         val previous = Locale.getDefault()

@@ -698,6 +698,7 @@
     <string name="credits_android_developer">Android developer</string>
     <!-- Translators: Label for credits desktop developer in the About screen. -->
     <string name="credits_desktop_developer">Desktop developer</string>
+    <string name="credits_multiplatform_developer">Multiplatform developer</string>
     <!-- Translators: Label for credits macOS developer in the About screen. -->
     <string name="credits_macos_developer">macOS developer</string>
     <!-- Translators: Label for credits windows developer in the About screen. -->
@@ -731,7 +732,9 @@
     <!-- Translators: Message explaining yeah; retained for translation compatibility but not currently referenced by app code. -->
     <string name="yeah">Yeah!</string>
     <!-- Translators: Label for credits collaborators section in the About screen. -->
-    <string name="credits_collaborators_section">Metrolist Heroes Team</string>
+    <string name="credits_collaborators_section">Collaborators</string>
+    <string name="credits_leads_section">Leads</string>
+    <string name="credits_creator_section">Creator</string>
     <!-- Translators: Label for community and info in the About screen. -->
     <!-- Translators: Label for buy mo a coffee; retained for translation compatibility but not currently referenced by app code. -->
 
@@ -1339,7 +1342,7 @@
     <!-- Translators: Title of the Backup & Restore option that imports a backup made by a different YouTube Music app. -->
     <string name="foreign_import_title">Import from another app</string>
     <!-- Translators: Supporting text beneath the import-from-another-app option in the Backup & Restore. App names are product names. -->
-    <string name="foreign_import_desc">Add likes, playlists and listening history from an InnerTune, OuterTune, ViMusic, RiMusic, Kreate or SimpMusic backup. Your current library is kept.</string>
+    <string name="foreign_import_desc">Add likes, playlists and listening history from an InnerTune, OuterTune, ViMusic, RiMusic, Kreate, SimpMusic or Prism backup. Your current library is kept.</string>
     <!-- Translators: Result message after importing another app's backup. %1$d songs, %2$d newly liked songs, %3$d playlists, %4$d history plays. -->
     <string name="foreign_import_success">Imported %1$d songs, %2$d likes, %3$d playlists and %4$d plays</string>
     <!-- Translators: Error shown when the selected file is not a backup from a supported music app. -->
@@ -1554,6 +1557,8 @@
     <string name="player_type_modern">Modern</string>
     <!-- Translators: Option or section label for player type vintage in the settings. -->
     <string name="player_type_vintage">Vintage</string>
+    <!-- Translators: Option or section label for player type classic in the settings. -->
+    <string name="player_type_classic">Classic</string>
     <!-- Translators: Supporting text for the player Canvas switch in the settings. -->
     <!-- Translators: Option or section label for player thumbnail style in the settings. -->
     <string name="player_thumbnail_style">Thumbnail</string>
@@ -1563,6 +1568,8 @@
     <string name="themed">Themed</string>
     <!-- Translators: Option or section label for slider style in the settings. -->
     <string name="slider_style">Slider style</string>
+    <!-- Translators: Slider style using the stock Material 3 component. -->
+    <string name="slider_standard">Standard</string>
     <!-- Translators: Option or section label for wavy in the settings. -->
     <string name="wavy">Wavy</string>
     <!-- Translators: Option or section label for slim in the settings. -->
@@ -2451,8 +2458,6 @@
     <string name="select_all">Select all</string>
     <!-- Translators: Imperative action label for select in the listening history. -->
     <string name="select">Select</string>
-    <!-- Translators: Label for unselect in the listening history. -->
-    <string name="unselect">Unselect</string>
     <!-- Translators: Label for selected in the playback queue. -->
     <string name="queue_selected">Selected</string>
     <!-- Translators: Imperative action label for select track by artist in the playback queue. %1$s is the track title; %2$s is the artist name. -->
@@ -2654,6 +2659,16 @@
     <string name="playlist_direction_ascending">Direction: ascending</string>
     <!-- Translators: Label for playlist direction descending in the Home and browse screens. -->
     <string name="playlist_direction_descending">Direction: descending</string>
+    <!-- Translators: Label for the listening period that covers the whole listening history in the My top playlist. -->
+    <string name="top_period_all_time">All time</string>
+    <!-- Translators: Label for the listening period of the last 24 hours in the My top playlist. -->
+    <string name="top_period_past_24_hours">Past 24 hours</string>
+    <!-- Translators: Label for the listening period of the last week in the My top playlist. -->
+    <string name="top_period_past_week">Past week</string>
+    <!-- Translators: Label for the listening period of the last month in the My top playlist. -->
+    <string name="top_period_past_month">Past month</string>
+    <!-- Translators: Label for the listening period of the last year in the My top playlist. -->
+    <string name="top_period_past_year">Past year</string>
     <!-- Translators: Label for playlist reorder in the Home and browse screens. -->
     <string name="playlist_reorder">Reorder</string>
     <!-- Translators: Label for no data in the listening statistics. -->
@@ -3443,24 +3458,12 @@
     <string name="spotify_import_selected_count">%1$d selected</string>
     <!-- Translators: Field or option label for playlist in the Spotify playlist import. -->
     <string name="spotify_import_playlist_label">Spotify playlist</string>
-    <!-- Translators: Label for song count in the Spotify playlist import. %1$d is the song count. -->
-    <string name="spotify_import_song_count">%1$d song</string>
-    <!-- Translators: Label for song count plural in the Spotify playlist import. %1$d is the song count. -->
-    <string name="spotify_import_song_count_plural">%1$d songs</string>
     <!-- Translators: Label for review in the Spotify playlist import. %1$d is the selected playlist count. -->
     <string name="spotify_import_review">Review (%1$d)</string>
-    <!-- Translators: Heading for review in the Spotify playlist import. -->
-    <string name="spotify_import_review_title">Review Spotify playlists</string>
-    <!-- Translators: Label for playlist count in the Spotify playlist import. %1$d is the playlist count; %2$d is the song count. -->
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d songs</string>
-    <!-- Translators: Label for playlist count plural in the Spotify playlist import. %1$d is the playlist count; %2$d is the song count. -->
-    <string name="spotify_import_playlist_count_plural">%1$d playlists / %2$d songs</string>
     <!-- Translators: Message explaining limit warning in the Spotify playlist import. -->
     <string name="spotify_import_limit_warning">Spotify imports are limited to the first 5,000 items in each playlist.</string>
     <!-- Translators: Imperative action label for choose destination in the Spotify playlist import. -->
     <string name="spotify_import_choose_destination">Choose destination</string>
-    <!-- Translators: Imperative action label for import playlists in the Spotify playlist import. -->
-    <string name="spotify_import_import_playlists">Import playlists</string>
     <!-- Translators: Supporting text beneath the destination option in the Spotify playlist import. -->
     <string name="spotify_import_destination_description">Create a synced YouTube Music playlist or add these songs to one you can edit.</string>
     <!-- Translators: Imperative action label for create new playlist in the Spotify playlist import. -->
@@ -3993,7 +3996,6 @@
     <!-- Translators: Label for go back in the desktop app. -->
     <string name="go_back">Go back</string>
     <!-- Translators: Label for go forward in the desktop app. -->
-    <string name="go_forward">Go forward</string>
     <!-- Translators: Imperative action label for music in the search. -->
     <string name="search_music">Search music</string>
     <!-- Translators: Imperative action label for clear search in the media headers. -->
@@ -4813,8 +4815,6 @@
     <string name="import_duplicate_playlist_import_anyway">Import anyway</string>
     <!-- Translators: Imperative action label for duplicate playlist skip in the playlist import. -->
     <string name="import_duplicate_playlist_skip">Skip</string>
-    <!-- Translators: Message explaining large playlist notice in the playlist import. %1$d is the song count. -->
-    <string name="import_large_playlist_notice">Large playlist detected (%1$d songs). The import is running asynchronously and will notify you when finished.</string>
     <!-- Translators: Heading for review tracks; retained for translation compatibility but not currently referenced by app code. %1$d is the track count. -->
     <!-- Translators: Imperative action label for action start in the playlist import. -->
     <string name="import_action_start">Start Import</string>
@@ -5081,4 +5081,25 @@
     <string name="upload_empty_file">The selected file is empty or its size is unavailable.</string>
     <string name="upload_too_large">YouTube Music uploads must be smaller than 300 MB.</string>
     <string name="upload_http_error">Upload failed (%1$d).</string>
+    <string name="like_all">Like all</string>
+    <string name="dislike_all">Dislike all</string>
+    <!-- Translators: Review heading. Quantity is the number of selected playlists; %1$s is the provider name. -->
+    <plurals name="import_review_playlists">
+        <item quantity="one">Review %1$s playlist</item>
+        <item quantity="other">Review %1$s playlists</item>
+    </plurals>
+    <!-- Translators: Import action or destination heading. Quantity is the number of source playlists. -->
+    <plurals name="import_playlists">
+        <item quantity="one">Import playlist</item>
+        <item quantity="other">Import playlists</item>
+    </plurals>
+    <!-- Translators: Background import notice. Quantity is the number of source playlists; %1$s is the localized song count; %2$d is the playlist count. -->
+    <plurals name="import_playlists_notice">
+        <item quantity="one">Importing %1$s from one playlist. The import will run in the background and notify you when finished.</item>
+        <item quantity="other">Importing %1$s from %2$d playlists. The import will run in the background and notify you when finished.</item>
+    </plurals>
+    <string name="settings_storage_summary">%1$s used • %2$s free</string>
+    <string name="new_badge">NEW</string>
+    <string name="playback_event_log_raw_description">Always-on playback diagnostics. Copy or export this raw log when playback breaks.</string>
+    <string name="playback_event_log_raw_empty">No playback events recorded yet. Play a track to capture diagnostics.</string>
 </resources>

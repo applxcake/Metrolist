@@ -111,7 +111,6 @@ import com.metrolist.shared.generated.resources.import_error_no_tracks_to_import
 import com.metrolist.shared.generated.resources.import_error_unsupported_link
 import com.metrolist.shared.generated.resources.import_error_unsupported_playlist_entries
 import com.metrolist.shared.generated.resources.import_error_youtube_dedicated_flow
-import com.metrolist.shared.generated.resources.import_large_playlist_notice
 import com.metrolist.shared.generated.resources.import_paste_amazon_hint
 import com.metrolist.shared.generated.resources.import_paste_amazon_prompt
 import com.metrolist.shared.generated.resources.import_paste_apple_music_hint
@@ -125,6 +124,8 @@ import com.metrolist.shared.generated.resources.import_paste_tidal_prompt
 import com.metrolist.shared.generated.resources.import_paste_youtube_hint
 import com.metrolist.shared.generated.resources.import_paste_youtube_link
 import com.metrolist.shared.generated.resources.import_playlist
+import com.metrolist.shared.generated.resources.import_playlists
+import com.metrolist.shared.generated.resources.import_playlists_notice
 import com.metrolist.shared.generated.resources.import_provider_amazon
 import com.metrolist.shared.generated.resources.import_provider_amazon_desc
 import com.metrolist.shared.generated.resources.import_provider_apple_music
@@ -147,6 +148,7 @@ import com.metrolist.shared.generated.resources.import_tracks_found
 import com.metrolist.shared.generated.resources.import_youtube_playlist
 import com.metrolist.shared.generated.resources.local_playlist
 import com.metrolist.shared.generated.resources.menu_paste
+import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.generated.resources.or
 import com.metrolist.shared.generated.resources.or_choose_existing_playlist
 import com.metrolist.shared.generated.resources.playlist_imports_title
@@ -188,6 +190,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.awt.Toolkit
@@ -427,6 +430,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             tracks = data.tracks,
                             destination = destination,
                             provider = data.provider,
+                            sourceYouTubePlaylistId = data.sourceYouTubePlaylistId,
                         ) { state ->
                             liveProgressState = state
                             PlaylistImportStatusManager.updateProgress(statusId, state)
@@ -507,6 +511,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                     title = title,
                                     tracks = tracks,
                                     source = getString(Res.string.youtube_music),
+                                    sourceYouTubePlaylistId = ytId,
                                 )
                             showDestinationPicker = true
                             PlaylistImportStatusManager.clear(statusId)
@@ -1069,7 +1074,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                 pendingImportData = null
                 selectedDestinationPlaylist = null
             },
-            title = { Text(stringResource(Res.string.import_playlist)) },
+            title = { Text(pluralStringResource(Res.plurals.import_playlists, data.sourcePlaylistCount)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -1080,7 +1085,12 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
 
                     if (data.tracks.size >= 1000) {
                         Text(
-                            stringResource(Res.string.import_large_playlist_notice, data.tracks.size),
+                            pluralStringResource(
+                                Res.plurals.import_playlists_notice,
+                                data.sourcePlaylistCount,
+                                pluralStringResource(Res.plurals.n_song, data.tracks.size, data.tracks.size),
+                                data.sourcePlaylistCount,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.error,
                         )

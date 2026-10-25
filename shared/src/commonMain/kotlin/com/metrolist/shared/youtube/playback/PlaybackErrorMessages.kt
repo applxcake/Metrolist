@@ -3,6 +3,7 @@ package com.metrolist.shared.youtube.playback
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.SabrProtocolException
+import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
 import kotlinx.coroutines.CancellationException
 
 object PlaybackErrorMessages {
@@ -197,6 +198,9 @@ object PlaybackErrorMessages {
             }
 
             else -> {
+                if (error is PlaybackHttpStatusCarrier) {
+                    error.playbackHttpStatusCode?.let { return httpStatus(it) }
+                }
                 val name = error::class.simpleName.orEmpty()
                 when (name) {
                     "UnknownHostException", "UnresolvedAddressException" -> {

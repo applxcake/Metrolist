@@ -14,6 +14,7 @@ class PortableMessageCodec(
     override fun encode(
         msgType: String,
         payload: Any?,
+        requestId: Long,
     ): ByteArray {
         require(msgType in knownMessageTypes) { "Unsupported Listen Together message type: $msgType" }
         require(payloadMatchesMessageType(msgType, payload)) { "Invalid Listen Together payload: $msgType" }
@@ -31,10 +32,11 @@ class PortableMessageCodec(
             string(1, msgType)
             bytes(2, bytes)
             bool(3, compressed)
+            long(4, requestId)
         }.also { require(it.size <= MAX_ENVELOPE_BYTES) { "Listen Together envelope exceeds the size limit" } }
     }
 
-    override fun decode(data: ByteArray): Pair<String, ByteArray> {
+    override fun decodeEnvelope(data: ByteArray): ListenTogetherEnvelope {
         require(data.size <= MAX_ENVELOPE_BYTES) { "Listen Together envelope exceeds the size limit" }
         val envelope = ProtoFields(data)
         val type = envelope.string(1)
@@ -42,7 +44,7 @@ class PortableMessageCodec(
         val encoded = envelope.bytes(2)
         val payload = if (envelope.bool(3)) decompressListenTogetherPayload(encoded, MAX_PAYLOAD_BYTES) else encoded
         require(payload.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
-        return type to payload
+        return ListenTogetherEnvelope(type, payload, envelope.long(4))
     }
 
     override fun decodePayload(
@@ -52,7 +54,7 @@ class PortableMessageCodec(
         require(msgType in knownMessageTypes) { "Unsupported Listen Together message type: $msgType" }
         require(payloadBytes.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
         if (payloadBytes.isEmpty()) {
-            require(msgType == MessageTypes.LEAVE_ROOM || msgType == MessageTypes.REQUEST_SYNC) { "Listen Together payload required" }
+            require(msgType in payloadlessMessageTypes) { "Listen Together payload required" }
             return null
         }
         val f = ProtoFields(payloadBytes)
@@ -86,11 +88,14 @@ class PortableMessageCodec(
                     serverTime = f.long(9).takeIf { it > 0 },
                     revision = f.long(10),
                     capturedAtServerTime = f.long(11).takeIf { it > 0 },
+                    replaceQueue = f.bool(12),
+                    originUserId = f.optionalString(13),
+                    hostSequence = f.long(14),
                 )
             }
 
             MessageTypes.BUFFER_READY -> {
-                BufferReadyPayload(f.string(1))
+                BufferReadyPayload(f.string(1), f.long(2))
             }
 
             MessageTypes.KICK_USER -> {
@@ -102,7 +107,7 @@ class PortableMessageCodec(
             }
 
             MessageTypes.PING -> {
-                PingPayload(f.long(1), f.long(2))
+                PingPayload(f.long(1), f.long(2), f.bool(3), f.optionalString(4), f.long(5), f.long(6), f.bool(7), f.long(8))
             }
 
             MessageTypes.RECONNECT -> {
@@ -158,7 +163,7 @@ class PortableMessageCodec(
             }
 
             MessageTypes.PONG -> {
-                PongPayload(f.long(1), f.long(2), f.long(3), f.long(4))
+                PongPayload(f.long(1), f.long(2), f.long(3), f.long(4), f.bool(5), f.long(6), f.bool(7))
             }
 
             MessageTypes.HOST_CHANGED -> {
@@ -178,6 +183,7 @@ class PortableMessageCodec(
                     f.repeated(5).map { it.track() },
                     f.float(6),
                     f.long(7),
+                    f.optionalString(8),
                 )
             }
 
@@ -206,11 +212,19 @@ class PortableMessageCodec(
             }
 
             MessageTypes.CLIENT_CAPABILITIES -> {
-                ClientCapabilities(f.bool(1), f.bool(2), f.string(3))
+                ClientCapabilities(f.bool(1), f.bool(2), f.string(3), f.strings(4))
             }
 
             MessageTypes.SERVER_CAPABILITIES -> {
-                ServerCapabilities(f.bool(1), f.bool(2), f.string(3))
+                ServerCapabilities(f.bool(1), f.bool(2), f.string(3), f.strings(4), f.bool(5))
+            }
+
+            MessageTypes.SERVER_RESTARTING -> {
+                ServerRestartingPayload(f.long(1), f.optionalString(2))
+            }
+
+            MessageTypes.SUGGESTION_SUBMITTED -> {
+                SuggestionSubmittedPayload(f.string(1), f.nested(2).orEmpty().track())
             }
 
             else -> {
@@ -252,15 +266,25 @@ class PortableMessageCodec(
                     long(9, payload.serverTime ?: 0)
                     long(10, payload.revision)
                     long(11, payload.capturedAtServerTime ?: 0)
+                    bool(12, payload.replaceQueue)
+                    string(13, payload.originUserId)
+                    long(14, payload.hostSequence)
                 }
 
                 is PingPayload -> {
                     long(1, payload.clientTime)
                     long(2, payload.sequence)
+                    bool(3, payload.hasPosition)
+                    string(4, payload.trackId)
+                    long(5, payload.position)
+                    long(6, payload.positionCapturedAtServerTime)
+                    bool(7, payload.hasStateHash)
+                    long(8, payload.stateHash)
                 }
 
                 is BufferReadyPayload -> {
                     string(1, payload.trackId)
+                    long(2, payload.trackRevision)
                 }
 
                 is KickUserPayload -> {
@@ -293,12 +317,25 @@ class PortableMessageCodec(
                     bool(1, payload.supportsProtobuf)
                     bool(2, payload.supportsCompression)
                     string(3, payload.clientVersion)
+                    payload.features.forEach { string(4, it) }
                 }
 
                 is ServerCapabilities -> {
                     bool(1, payload.supportsProtobuf)
                     bool(2, payload.supportsCompression)
                     string(3, payload.serverVersion)
+                    payload.features.forEach { string(4, it) }
+                    bool(5, payload.canHost)
+                }
+
+                is ServerRestartingPayload -> {
+                    long(1, payload.etaMs)
+                    string(2, payload.reason)
+                }
+
+                is SuggestionSubmittedPayload -> {
+                    string(1, payload.suggestionId)
+                    nested(2, encodeTrack(payload.trackInfo))
                 }
 
                 is RoomCreatedPayload -> {
@@ -352,6 +389,9 @@ class PortableMessageCodec(
                     long(2, payload.serverReceiveTime)
                     long(3, payload.serverSendTime)
                     long(4, payload.sequence)
+                    bool(5, payload.driftValid)
+                    long(6, payload.driftMs)
+                    bool(7, payload.stateMismatch)
                 }
 
                 is HostChangedPayload -> {
@@ -371,6 +411,7 @@ class PortableMessageCodec(
                     payload.queue?.forEach { nested(5, encodeTrack(it)) }
                     float(6, payload.volume ?: 0f)
                     long(7, payload.revision)
+                    string(8, payload.queueTitle)
                 }
 
                 is ReconnectedPayload -> {
@@ -446,6 +487,7 @@ class PortableMessageCodec(
             float(8, room.volume)
             room.queue.forEach { nested(9, encodeTrack(it)) }
             long(10, room.revision)
+            string(11, room.queueTitle)
         }
 
     private fun ProtoFields.track() =
@@ -463,6 +505,7 @@ class PortableMessageCodec(
             float(8),
             repeated(9).map { it.track() },
             long(10),
+            optionalString(11),
         )
 }
 

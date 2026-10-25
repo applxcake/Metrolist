@@ -11,8 +11,10 @@
 
 package com.metrolist.shared.deviceconnect
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.ClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocketSession
@@ -37,6 +39,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -70,6 +74,7 @@ class DeviceConnectManager
         private val localInfoProvider: () -> DeviceInfoPayload,
         private val advertisedPlaybackVersion: Int = DEVICE_CONNECT_PLAYBACK_VERSION,
         private val supportsCodePairing: Boolean = true,
+        private val supportsPlaybackClock: Boolean = true,
         private val requestedServerPort: Int = 0,
         private val localAddressProvider: () -> Set<String> = { getLocalIpV4Addresses().toSet() },
     ) {
@@ -143,7 +148,9 @@ class DeviceConnectManager
         private val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state.asStateFlow()
 
-        private var context: Any? = null
+        @Volatile private var context: Any? = null
+
+        @Volatile private var canUseLocalNetwork = true
         private var server: LocalDeviceServer? = null
         private var discovery: DeviceDiscoveryController? = null
         private var httpClient: HttpClient? = null
@@ -195,9 +202,29 @@ class DeviceConnectManager
                 parentScope = scope,
                 localDeviceId = { localInfo?.deviceId ?: localInfoProvider().deviceId },
                 send = ::sendPlayback,
+                enabled = { settings.deviceConnectAvailable },
             )
 
         init {
+            val initiallyAvailable = settings.deviceConnectAvailable
+            scope.launch {
+                var previouslyAvailable = initiallyAvailable
+                settings.deviceConnectAvailability.collect { available ->
+                    if (available && !previouslyAvailable && context != null) {
+                        try {
+                            restoreIfEnabled(context, canUseLocalNetwork)
+                        } catch (error: Exception) {
+                            if (error is CancellationException) throw error
+                            logError("Could not restore Device Connect: ${error.message}", error)
+                        }
+                    } else if (!available) {
+                        lifecycleMutex.withLock {
+                            if (_state.value.enabled || server != null || stateMutex.withLock { connections.isNotEmpty() }) disposeLocked()
+                        }
+                    }
+                    previouslyAvailable = available
+                }
+            }
             scope.launch {
                 var previousMembers = emptySet<String>()
                 remote.state.collect { playback ->
@@ -225,6 +252,9 @@ class DeviceConnectManager
 
         /** Persist the desired state before attempting to bind network resources. */
         suspend fun enable(context: Any?) {
+            if (!settings.deviceConnectAvailable) return
+            this.context = context
+            canUseLocalNetwork = true
             settings.deviceConnectEnabled = true
             enableRuntime(context)
         }
@@ -234,7 +264,9 @@ class DeviceConnectManager
             context: Any?,
             canUseLocalNetwork: Boolean = true,
         ) {
-            if (!settings.deviceConnectEnabled) return
+            this.context = context
+            this.canUseLocalNetwork = canUseLocalNetwork
+            if (!settings.deviceConnectAvailable || !settings.deviceConnectEnabled) return
             if (!canUseLocalNetwork) {
                 stateMutex.withLock {
                     _state.value = _state.value.copy(requiresPermission = true)
@@ -247,7 +279,7 @@ class DeviceConnectManager
 
         private suspend fun enableRuntime(context: Any?) =
             lifecycleMutex.withLock {
-                if (!settings.deviceConnectEnabled) return@withLock
+                if (!settings.deviceConnectAvailable || !settings.deviceConnectEnabled) return@withLock
                 if (_state.value.enabled) return@withLock
                 stateMutex.withLock {
                     autoConnectNotBeforeMs.clear()
@@ -285,6 +317,10 @@ class DeviceConnectManager
                             pairedDevices = pairedDevices,
                         )
                 }
+                if (!settings.deviceConnectAvailable) {
+                    disposeLocked()
+                    return@withLock
+                }
                 startDiscovery(local, actualPort)
                 startHeartbeat()
                 logInfo("DeviceConnect enabled on port $actualPort (id=${local.deviceId}).")
@@ -295,7 +331,7 @@ class DeviceConnectManager
             scope.launch {
                 val disposed =
                     lifecycleMutex.withLock {
-                        if (settings.deviceConnectEnabled) {
+                        if (settings.deviceConnectAvailable && settings.deviceConnectEnabled) {
                             false
                         } else {
                             disposeLocked()
@@ -363,6 +399,7 @@ class DeviceConnectManager
          * connect on their own through [autoConnect].
          */
         fun pair(deviceId: String) {
+            if (!settings.deviceConnectAvailable) return
             scope.launch {
                 val peer =
                     stateMutex.withLock {
@@ -404,28 +441,31 @@ class DeviceConnectManager
             }
         }
 
+        private val playbackEncodingMutex = Mutex()
+        private var encodedPlayback: Pair<DcSyncMessage, ByteArray>? = null
+
+        private suspend fun encodePlayback(message: DcSyncMessage): ByteArray =
+            playbackEncodingMutex.withLock {
+                encodedPlayback?.takeIf { it.first === message }?.second ?: DcJson.encodeToString(message).encodeToByteArray().also {
+                    encodedPlayback = message to it
+                }
+            }
+
         internal suspend fun sendPlayback(
             deviceId: String,
             message: DcSyncMessage,
         ): Boolean {
+            if (!settings.deviceConnectAvailable) return false
             val session =
                 stateMutex.withLock {
                     connections.values.firstOrNull { it.device.id == deviceId && it.supportsPlayback() }
                 } ?: return false
-            val bytes =
-                runCatching { DcJson.encodeToString(message).encodeToByteArray() }.getOrElse {
-                    remote.reportError(DcSyncError.INVALID_MESSAGE)
-                    return false
-                }
-            if (bytes.size > DEVICE_CONNECT_MAX_PLAYBACK_BYTES) {
-                remote.reportError(DcSyncError.TOO_LARGE)
-                return false
-            }
-            return session.sendPlayback(bytes)
+            return session.queuePlayback(message)
         }
 
         /** Confirm a pending grant. Anonymous pairing requires this on both devices. */
         fun approvePairing(requestId: String) {
+            if (!settings.deviceConnectAvailable) return
             scope.launch {
                 pairingSessionFor(requestId)?.approvePairing()
             }
@@ -493,6 +533,7 @@ class DeviceConnectManager
 
         /** Re-run discovery/registration to pick up peers that may have appeared or changed. */
         fun rescan() {
+            if (!settings.deviceConnectAvailable) return
             val running = _state.value.serverRunning
             val port = _state.value.serverPort
             if (!running || port <= 0 || localInfo == null) {
@@ -630,7 +671,7 @@ class DeviceConnectManager
                     val info = localInfo ?: return@withLock
                     val state = _state.value
                     if (
-                        !settings.deviceConnectEnabled ||
+                        !settings.deviceConnectAvailable || !settings.deviceConnectEnabled ||
                         !state.enabled ||
                         !state.serverRunning ||
                         state.serverPort !in 1..65535
@@ -772,6 +813,10 @@ class DeviceConnectManager
         }
 
         private suspend fun handleIncomingChannel(channel: DeviceChannel) {
+            if (!settings.deviceConnectAvailable) {
+                channel.close()
+                return
+            }
             val identity = refreshAccountIdentity()
             val connId = "in-${stateMutex.withLock { ++connectionCounter }}"
             val remote = channel.remoteHost
@@ -798,7 +843,7 @@ class DeviceConnectManager
                     }
             val registered =
                 stateMutex.withLock {
-                    if (!_state.value.serverRunning) {
+                    if (!settings.deviceConnectAvailable || !_state.value.serverRunning) {
                         false
                     } else {
                         connections[connId] = session
@@ -833,7 +878,7 @@ class DeviceConnectManager
             val shouldConnect =
                 stateMutex.withLock {
                     val existing = peerById[deviceId]
-                    if (!_state.value.enabled || existing?.state?.isLiveConnectionState() == true) {
+                    if (!settings.deviceConnectAvailable || !_state.value.enabled || existing?.state?.isLiveConnectionState() == true) {
                         false
                     } else {
                         peerById[deviceId] =
@@ -919,11 +964,36 @@ class DeviceConnectManager
 
         private fun startHeartbeat() {
             heartbeatJob?.cancel()
+            var network = PlaybackNetworkStateStore.current
+            var pairs = settings.deviceConnectPairedDevices
             heartbeatJob =
                 scope.launch {
                     stateMutex.withLock { discoveryRetry.reset(nowMs()) }
                     while (isActive && _state.value.serverRunning) {
-                        delay(PING_INTERVAL.milliseconds)
+                        val identity = accountIdentity ?: identityProvider()
+                        val hasPeers =
+                            stateMutex.withLock {
+                                connections.isNotEmpty() || _state.value.pairedDevices.isNotEmpty() ||
+                                    _state.value.peers.isNotEmpty()
+                            }
+
+                        suspend fun awaitMaintenanceChange() {
+                            combine(
+                                _state,
+                                PlaybackNetworkStateStore.state,
+                                snapshotFlow { identityProvider() to settings.deviceConnectPairedDevices },
+                            ) { state, currentNetwork, account ->
+                                !state.serverRunning || currentNetwork != network || account != (identity to pairs) ||
+                                    (!hasPeers && (state.peers.isNotEmpty() || state.pairedDevices.isNotEmpty()))
+                            }.first { it }
+                        }
+                        if (hasPeers) {
+                            withTimeoutOrNull(PING_INTERVAL) { awaitMaintenanceChange() }
+                        } else {
+                            awaitMaintenanceChange()
+                        }
+                        network = PlaybackNetworkStateStore.current
+                        pairs = settings.deviceConnectPairedDevices
                         refreshDiscoveryAfterNetworkChange()
                         if (!_state.value.serverRunning) break
                         refreshAccountIdentity()
@@ -1049,6 +1119,20 @@ class DeviceConnectManager
 
             // Replay protection: per-direction monotonic counters.
             private val sendMutex = Mutex()
+            private val playbackOutbox = DeviceConnectPlaybackOutbox(scope, ::encodeAndSendPlayback, { close() })
+
+            suspend fun queuePlayback(message: DcSyncMessage): Boolean =
+                supportsPlayback() && ensureSessionIdentityCurrent() && playbackOutbox.offer(message)
+
+            private suspend fun encodeAndSendPlayback(message: DcSyncMessage): Boolean {
+                val bytes = encodePlayback(message)
+                if (bytes.size > DEVICE_CONNECT_MAX_PLAYBACK_BYTES) {
+                    remote.reportError(DcSyncError.TOO_LARGE)
+                    return false
+                }
+                return sendPlayback(bytes)
+            }
+
             private val pairingMutex = Mutex()
             private var outSeq = 0L
             private var lastInSeq = -1L
@@ -1141,6 +1225,10 @@ class DeviceConnectManager
 
             private suspend fun handleText(text: String) {
                 if (closing) return
+                if (!settings.deviceConnectAvailable) {
+                    close(intentional = true)
+                    return
+                }
                 if (text.length.toLong() > DEVICE_CONNECT_MAX_FRAME_BYTES ||
                     text.encodeToByteArray().size > DEVICE_CONNECT_MAX_FRAME_BYTES
                 ) {
@@ -1991,7 +2079,8 @@ class DeviceConnectManager
                 stateMutex.withLock {
                     playbackVersion = payload.playbackVersion
                     if (supportsPlayback()) {
-                        if (playbackPeers.add(device.id)) remote.onPeerConnected(device.id)
+                        playbackPeers.add(device.id)
+                        remote.onPeerConnected(device.id, supportsPlaybackClock && payload.supportsPlaybackClock)
                     } else if (connections.values.none { it.device.id == device.id && it.supportsPlayback() }) {
                         playbackPeers.remove(device.id)
                         remote.onPeerDisconnected(device.id, intentional = true)
@@ -2076,7 +2165,10 @@ class DeviceConnectManager
             suspend fun sendDeviceInfo() {
                 if (device.state != PeerState.CONNECTED) return
                 val info = localInfo ?: return
-                sendPostAuthEncrypted(DcMessageTypes.DEVICE_INFO, info.copy(playbackVersion = advertisedPlaybackVersion))
+                sendPostAuthEncrypted(
+                    DcMessageTypes.DEVICE_INFO,
+                    info.copy(playbackVersion = advertisedPlaybackVersion, supportsPlaybackClock = supportsPlaybackClock),
+                )
             }
 
             private suspend inline fun <reified T> sendPostAuthEncrypted(
@@ -2145,6 +2237,7 @@ class DeviceConnectManager
                     sendBye && device.state == PeerState.CONNECTED &&
                         isCurrentDeviceConnectIdentity(identity, identityProvider())
                 closing = true
+                playbackOutbox.close()
                 if (!notifyPeer) collectJob?.cancel()
                 handshakeTimeoutJob?.cancel()
                 pairingTimeoutJob?.cancel()
@@ -2168,6 +2261,7 @@ class DeviceConnectManager
 
             private suspend fun onClosed() {
                 closing = true
+                playbackOutbox.close()
                 playbackTimeoutJob?.cancel()
                 playbackReceiveMutex.withLock { playbackAssembler.clear() }
                 pairingMutex.withLock { rollbackUnconfirmedPair() }

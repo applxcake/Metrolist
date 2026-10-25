@@ -37,8 +37,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -55,7 +57,6 @@ import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,10 +70,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -103,7 +113,6 @@ import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.queue_current_paused
 import com.metrolist.shared.generated.resources.queue_current_playing
 import com.metrolist.shared.generated.resources.queue_loading
-import com.metrolist.shared.generated.resources.queue_selected
 import com.metrolist.shared.generated.resources.queue_source_started_from
 import com.metrolist.shared.generated.resources.queue_track_count_duration
 import com.metrolist.shared.generated.resources.removed_from_queue
@@ -111,7 +120,6 @@ import com.metrolist.shared.generated.resources.repeat_mode_all
 import com.metrolist.shared.generated.resources.repeat_mode_off
 import com.metrolist.shared.generated.resources.repeat_mode_one
 import com.metrolist.shared.generated.resources.saved_to_library
-import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.select_track_by_artist
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sleep_timer
@@ -120,8 +128,12 @@ import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.pendingQueueReorder
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.ReorderMenu
+import com.metrolist.shared.ui.components.consumeReorderHandleTouches
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.haptics.HapticType
@@ -274,6 +286,9 @@ fun QueueScreen(
     val lazyListState = session?.listState ?: rememberLazyListState()
     val hapticManager = rememberHapticManager()
     val hasSelection = state.selectedEntryKeys.isNotEmpty()
+    val isTv = LocalIsTv.current
+    val queueFocusRequester = remember { FocusRequester() }
+    val toolbarFocusRequester = remember { FocusRequester() }
     val canControlPlayback = state.canControlPlayback && !isListenTogetherGuest
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val allTracks = state.tracks + state.suggestedTracks
@@ -333,6 +348,10 @@ fun QueueScreen(
                     playlist = state.playlist,
                     isQueueLoading = state.isQueueLoading,
                     selectedCount = state.selectedEntryKeys.size,
+                    allSelected =
+                        state.tracks.map { it.entryKey }.filter { it >= 0 }.let { keys ->
+                            keys.isNotEmpty() && state.selectedEntryKeys.containsAll(keys)
+                        },
                     onClearSelection = { onEvent(QueueEvent.ClearSelection) },
                     onSelectAll = { onEvent(QueueEvent.SelectAll) },
                     actions = headerActions,
@@ -391,7 +410,18 @@ fun QueueScreen(
 
                     LazyColumn(
                         state = lazyListState,
-                        modifier = listModifier.focusGroup().focusRestorer(),
+                        modifier =
+                            listModifier
+                                .focusRequester(queueFocusRequester)
+                                .focusRestorer()
+                                .onPreviewKeyEvent { event ->
+                                    if (isTv && !hasSelection && canControlPlayback && event.key == Key.DirectionRight) {
+                                        if (event.type == KeyEventType.KeyDown) toolbarFocusRequester.requestFocus()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }.focusGroup(),
                         verticalArrangement = Arrangement.spacedBy(1.dp),
                         contentPadding =
                             PaddingValues(
@@ -407,74 +437,93 @@ fun QueueScreen(
                         itemsIndexed(
                             items = state.tracks,
                             key = { _, item -> item.uniqueKey },
-                        ) { _, track ->
+                        ) { index, track ->
                             val queueIndex = track.queueIndex
                             val isSelected = track.entryKey in state.selectedEntryKeys
 
-                            Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                                ReorderableItem(
-                                    state = reorderableState,
-                                    key = track.uniqueKey,
-                                ) {
-                                    // The handle stays composed while a committed move awaits the player;
-                                    // only the gesture is disabled, so the row layout never shifts.
-                                    val dragModifier =
-                                        if (canControlPlayback && track.canRemove) {
-                                            Modifier.draggableHandle(
+                            ReorderableItem(
+                                state = reorderableState,
+                                key = track.uniqueKey,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            ) {
+                                // The handle stays composed while a committed move awaits the player;
+                                // only the gesture is disabled, so the row layout never shifts.
+                                val dragModifier =
+                                    if (canControlPlayback && track.canRemove) {
+                                        Modifier
+                                            .longPressDraggableHandle(
                                                 enabled = reorderEnabled,
                                                 onDragStarted = {
                                                     hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                 },
-                                            )
-                                        } else {
-                                            Modifier
+                                            ).consumeReorderHandleTouches()
+                                    } else {
+                                        Modifier
+                                    }
+                                QueueTrackSwipeToDismissBox(
+                                    trackKey = track.uniqueKey,
+                                    enabled = track.canRemove && !hasSelection && canControlPlayback && !isDragging,
+                                    onDismiss = {
+                                        if (canControlPlayback) {
+                                            onEvent(QueueEvent.RemoveTrack(track.entryKey))
                                         }
-                                    QueueTrackSwipeToDismissBox(
-                                        trackKey = track.uniqueKey,
-                                        enabled = track.canRemove && !hasSelection && canControlPlayback && !isDragging,
-                                        onDismiss = {
-                                            if (canControlPlayback) {
-                                                onEvent(QueueEvent.RemoveTrack(track.entryKey))
+                                    },
+                                ) {
+                                    TrackItem(
+                                        track = track,
+                                        trackIndex = queueIndex,
+                                        isSelected = isSelected,
+                                        showSelectionCheckbox = hasSelection,
+                                        isReorderable = canControlPlayback && track.canRemove,
+                                        onMoveUp =
+                                            if (reorderEnabled && index > 0) {
+                                                {
+                                                    onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index - 1].entryKey))
+                                                    onEvent(QueueEvent.CommitReorder)
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        onMoveDown =
+                                            if (reorderEnabled && index < state.tracks.lastIndex) {
+                                                {
+                                                    onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index + 1].entryKey))
+                                                    onEvent(QueueEvent.CommitReorder)
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        onEvent = onEvent,
+                                        onClick = {
+                                            if (hasSelection) {
+                                                onEvent(
+                                                    if (isSelected) {
+                                                        QueueEvent.DeselectTrack(track.entryKey)
+                                                    } else {
+                                                        QueueEvent.SelectTrack(track.entryKey)
+                                                    },
+                                                )
+                                            } else {
+                                                onEvent(
+                                                    if (track.isActive) {
+                                                        QueueEvent.TogglePlayPause
+                                                    } else {
+                                                        QueueEvent.PlayTrack(track.entryKey)
+                                                    },
+                                                )
                                             }
                                         },
-                                    ) {
-                                        TrackItem(
-                                            track = track,
-                                            trackIndex = queueIndex,
-                                            isSelected = isSelected,
-                                            isReorderable = canControlPlayback && track.canRemove,
-                                            onEvent = onEvent,
-                                            onClick = {
-                                                if (hasSelection) {
-                                                    onEvent(
-                                                        if (isSelected) {
-                                                            QueueEvent.DeselectTrack(track.entryKey)
-                                                        } else {
-                                                            QueueEvent.SelectTrack(track.entryKey)
-                                                        },
-                                                    )
-                                                } else {
-                                                    onEvent(
-                                                        if (track.isActive) {
-                                                            QueueEvent.TogglePlayPause
-                                                        } else {
-                                                            QueueEvent.PlayTrack(track.entryKey)
-                                                        },
-                                                    )
+                                        onLongClick =
+                                            if (hasSelection) {
+                                                null
+                                            } else {
+                                                {
+                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                    onEvent(QueueEvent.SelectTrack(track.entryKey))
                                                 }
                                             },
-                                            onLongClick =
-                                                if (hasSelection) {
-                                                    null
-                                                } else {
-                                                    {
-                                                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                                        onEvent(QueueEvent.SelectTrack(track.entryKey))
-                                                    }
-                                                },
-                                            dragHandleModifier = dragModifier,
-                                        )
-                                    }
+                                        dragHandleModifier = dragModifier,
+                                    )
                                 }
                             }
                         }
@@ -533,7 +582,17 @@ fun QueueScreen(
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = navigationBarBottomPadding + 6.dp),
+                        .padding(bottom = navigationBarBottomPadding + 6.dp)
+                        .focusRequester(toolbarFocusRequester)
+                        .focusProperties {
+                            onExit = {
+                                if (isTv &&
+                                    (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Left)
+                                ) {
+                                    queueFocusRequester.requestFocus()
+                                }
+                            }
+                        }.focusGroup(),
             )
         }
 
@@ -646,7 +705,7 @@ private fun QueueBottomToolbar(
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         onEvent(QueueEvent.ToggleSleepTimer)
                     },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.Bedtime,
@@ -659,7 +718,7 @@ private fun QueueBottomToolbar(
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         onEvent(QueueEvent.ToggleShuffle)
                     },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Rounded.Shuffle,
@@ -672,7 +731,7 @@ private fun QueueBottomToolbar(
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         onEvent(QueueEvent.CycleRepeat)
                     },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
                 ) {
                     Icon(
                         imageVector = if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
@@ -692,7 +751,7 @@ private fun QueueBottomToolbar(
 
         Surface(
             onClick = { onEvent(QueueEvent.Dismiss) },
-            modifier = Modifier.size(56.dp),
+            modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp), scale = 1f),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.tertiaryFixedDim,
             contentColor = MaterialTheme.colorScheme.onTertiaryFixedVariant,
@@ -713,6 +772,7 @@ private fun PlaylistHeader(
     playlist: PlaylistInfo?,
     isQueueLoading: Boolean,
     selectedCount: Int,
+    allSelected: Boolean,
     onClearSelection: () -> Unit,
     onSelectAll: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
@@ -751,8 +811,11 @@ private fun PlaylistHeader(
                     )
                 }
 
-                TextButton(onClick = onSelectAll) {
-                    Text(stringResource(Res.string.select_all))
+                if (selectedCount > 0) {
+                    Checkbox(
+                        checked = allSelected,
+                        onCheckedChange = { checked -> if (checked) onSelectAll() else onClearSelection() },
+                    )
                 }
                 if (selectedCount > 0) {
                     Surface(
@@ -764,7 +827,7 @@ private fun PlaylistHeader(
                             modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
-                                imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
+                                imageVector = MetrolistIcons.Filled.Close,
                                 contentDescription = stringResource(Res.string.clear_selection),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(24.dp),
@@ -912,9 +975,12 @@ private fun TrackItem(
     isReorderable: Boolean,
     onEvent: (QueueEvent) -> Unit,
     onClick: () -> Unit,
+    showSelectionCheckbox: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val hapticManager = rememberHapticManager()
     val shape = RoundedCornerShape(8.dp)
@@ -950,13 +1016,17 @@ private fun TrackItem(
             }
         }
 
+    val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val secondaryContentColor = if (isSelected) contentColor else MaterialTheme.colorScheme.secondary
+
     Surface(
         color = backgroundColor,
+        contentColor = contentColor,
         shape = shape,
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(60.dp)
+                .heightIn(min = 60.dp)
                 .tvFocusHighlight(shape)
                 .cursorContextMenu(contextMenu)
                 .combinedClickable(
@@ -970,20 +1040,24 @@ private fun TrackItem(
                 },
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isReorderable) {
-                Box(
-                    modifier = Modifier.size(36.dp).then(dragHandleModifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.DragIndicator,
-                        contentDescription = stringResource(Res.string.drag_to_reorder),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
+                if (LocalIsTv.current) {
+                    ReorderMenu(onMoveUp = onMoveUp, onMoveDown = onMoveDown, modifier = Modifier.size(36.dp))
+                } else {
+                    Box(
+                        modifier = Modifier.size(36.dp).then(dragHandleModifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.DragIndicator,
+                            contentDescription = stringResource(Res.string.drag_to_reorder),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(6.dp))
             }
@@ -1055,7 +1129,7 @@ private fun TrackItem(
                         ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = contentColor,
                 )
                 Row(
                     modifier = Modifier.height(18.dp),
@@ -1082,24 +1156,29 @@ private fun TrackItem(
                                 lineHeight = 18.sp,
                                 letterSpacing = 0.1.sp,
                             ),
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = secondaryContentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!track.sourceTitle.isNullOrBlank()) {
+                    Text(
+                        text = track.sourceTitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            if (isSelected) {
+            if (showSelectionCheckbox || isSelected) {
+                // Same empty / filled checkbox as every other screen; the row click toggles it.
                 Box(
                     modifier = Modifier.size(40.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Filled.Check,
-                        contentDescription = stringResource(Res.string.queue_selected),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Checkbox(checked = isSelected, onCheckedChange = null)
                 }
             } else {
                 IconButton(
@@ -1433,7 +1512,12 @@ fun QueueScreen(
                         mutable.add(to, item)
                         reorderableTracks = mutable.mapIndexed { index, track -> track.copy(queueIndex = index) }
                         awaitingReorder = false
-                        pendingReorder = (pendingReorder?.first ?: event.fromEntryKey) to event.toEntryKey
+                        pendingReorder =
+                            pendingQueueReorder(
+                                tracks.map(QueueTrack::entryKey),
+                                reorderableTracks.map(QueueTrack::entryKey),
+                                event.fromEntryKey,
+                            )
                     }
                 }
 

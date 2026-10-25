@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +49,7 @@ import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.size_used
 import com.metrolist.shared.generated.resources.storage_in_total
 import com.metrolist.shared.storage.storageUsageFraction
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import org.jetbrains.compose.resources.stringResource
 
@@ -239,12 +240,12 @@ fun StorageSliderRow(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             key(value, revision) {
                 var draft by remember { mutableStateOf(value) }
+                val sliderState = remember(steps) { SliderState(value = draft, trackRange = 0f..steps.toFloat(), steps = steps - 1) }
+                sliderState.value = draft
                 Slider(
-                    value = draft,
+                    state = sliderState,
                     onValueChange = { draft = it },
                     onValueChangeFinished = { onValueChangeFinished(draft) },
-                    valueRange = 0f..steps.toFloat(),
-                    steps = steps - 1,
                     enabled = enabled,
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
                 )

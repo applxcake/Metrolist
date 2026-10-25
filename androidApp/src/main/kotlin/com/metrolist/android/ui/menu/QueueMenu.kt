@@ -43,12 +43,14 @@ import com.metrolist.shared.generated.resources.add_to_queue
 import com.metrolist.shared.generated.resources.add_to_queue_desc
 import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.details_desc
+import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.download_desc
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.play_next
 import com.metrolist.shared.generated.resources.play_next_desc
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.refetch_desc
+import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.start_radio
@@ -85,6 +87,8 @@ fun QueueMenu(
     onShowInfo: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
     onNavigateToListenTogether: (() -> Unit)? = null,
+    isDisliked: Boolean = false,
+    onDislike: (() -> Unit)? = null,
 ) {
     val artistAction = artistNavigationMenuAction(artists, onGoToArtist, onDismiss)
     MediaMenuBottomSheet(
@@ -161,6 +165,20 @@ fun QueueMenu(
                 Material3CardsGroup(
                     items =
                         listOfNotNull(
+                            onDislike?.let { action ->
+                                Material3CardItem(
+                                    icon = if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
+                                    title = {
+                                        Text(
+                                            stringResource(if (isDisliked) Res.string.remove_dislike else Res.string.dislike_song),
+                                        )
+                                    },
+                                    onClick = {
+                                        action()
+                                        onDismiss()
+                                    },
+                                )
+                            },
                             onRemoveFromQueue?.let { action ->
                                 Material3CardItem(
                                     icon = MetrolistIcons.Outlined.Delete,

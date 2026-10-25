@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Hjem</string>
     <string name="songs">Sanger</string>
     <string name="artists">Artister</string>
@@ -282,4 +282,6 @@
     <string name="upload_empty_file">Den valgte filen er tom, eller størrelsen er utilgjengelig.</string>
     <string name="upload_too_large">Filer som lastes opp til YouTube Music, må være mindre enn 300 MB.</string>
     <string name="upload_http_error">Opplastingen mislyktes (%1$d).</string>
+    <string name="like_all">Lik alt</string>
+    <string name="dislike_all">Mislik alt</string>
 </resources>

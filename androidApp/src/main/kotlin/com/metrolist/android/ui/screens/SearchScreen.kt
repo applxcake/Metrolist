@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -99,6 +100,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalPlayerExpanded
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
@@ -224,6 +226,8 @@ fun SearchScreen(
     var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
     var predictiveBackInProgress by remember { mutableStateOf(false) }
     var suppressNextContentTransition by remember { mutableStateOf(false) }
+    val isPlayerExpanded = LocalPlayerExpanded.current
+    var hasRequestedInitialFocus by rememberSaveable { mutableStateOf(false) }
     var showFloatingAction by remember { mutableStateOf(true) }
 
     val dismissKeyboardAndFocus = {
@@ -258,6 +262,7 @@ fun SearchScreen(
 
     val returnToMainSearch = {
         dismissKeyboardAndFocus()
+        hasRequestedInitialFocus = false
         selectedFilterState?.let { searchViewModel.shared.clearFilter() }
         searchViewModel.shared.resetSearch()
     }
@@ -373,23 +378,21 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(isQuerySubmitted, initialQuery, isTv) {
-        if (isTv) {
+    LaunchedEffect(isQuerySubmitted, initialQuery, isTv, isPlayerExpanded) {
+        if (isTv || isPlayerExpanded) {
             keyboardController?.hide()
         } else if (!isQuerySubmitted && initialQuery.isNullOrBlank()) {
-            focusRequester.requestFocus()
+            if (!hasRequestedInitialFocus && query.isEmpty()) {
+                hasRequestedInitialFocus = true
+                focusRequester.requestFocus()
+            }
         }
     }
 
     LaunchedEffect(isQuerySubmitted) {
         if (isQuerySubmitted) {
-            if (isTv) {
-                focusRequester.requestFocus()
-                keyboardController?.hide()
-            } else {
-                keyboardController?.hide()
-                focusManager.clearFocus(force = true)
-            }
+            keyboardController?.hide()
+            focusManager.clearFocus(force = true)
         } else {
             predictiveBackProgress = 0f
             predictiveBackInProgress = false
@@ -630,7 +633,7 @@ fun SearchScreen(
             }
 
             AnimatedVisibility(
-                visible = showFloatingAction && !isImeVisible,
+                visible = (LocalIsTv.current || showFloatingAction) && !isImeVisible,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =
@@ -687,9 +690,12 @@ fun SearchScreen(
             onAddToQueue = {
                 showAlbumMenu = null
                 scope.launch {
-                    GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs.orEmpty().forEach {
-                        playerConnection?.addToQueue(it)
-                    }
+                    playerConnection?.addToQueue(
+                        GlobalYouTubeRepository.instance
+                            .getAlbum(album.id)
+                            ?.songs
+                            .orEmpty(),
+                    )
                 }
             },
             onShare = {

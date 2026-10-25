@@ -8,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
@@ -112,7 +111,6 @@ object ComposeTrayManager {
             val window = mainWindow?.takeIf { it.isDisplayable } ?: return@invokeLater
             windowState?.let { state ->
                 state.isMinimized = false
-                if (state.placement == WindowPlacement.Fullscreen) state.placement = WindowPlacement.Floating
                 isWindowVisible.value = true
             }
             window.isVisible = true

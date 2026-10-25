@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">홈</string>
     <string name="songs">노래</string>
     <string name="artists">아티스트</string>
@@ -285,4 +285,6 @@
     <string name="upload_empty_file">선택한 파일이 비어 있거나 크기를 확인할 수 없습니다.</string>
     <string name="upload_too_large">YouTube Music에 업로드하는 파일은 300 MB보다 작아야 합니다.</string>
     <string name="upload_http_error">업로드하지 못했습니다(%1$d).</string>
+    <string name="like_all">모두 좋아요</string>
+    <string name="dislike_all">모두 싫어요</string>
 </resources>

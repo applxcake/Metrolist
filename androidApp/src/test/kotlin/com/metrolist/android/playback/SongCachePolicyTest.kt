@@ -4,6 +4,7 @@ import androidx.media3.common.Player
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -208,16 +209,45 @@ class SongCachePolicyTest {
     }
 
     @Test
-    fun preCacheWindowIncludesCurrentAndOnlyTwoSuccessors() {
-        val queue = (1..5).map { createDummySong("song$it") }
-        assertEquals(listOf("song1", "song2", "song3"), upcomingPreCacheTracks(queue, 0).map { it.id })
-        assertEquals(listOf("song4", "song5"), upcomingPreCacheTracks(queue, 3).map { it.id })
-        assertEquals(listOf("song5"), upcomingPreCacheTracks(queue, 4).map { it.id })
-        assertTrue(upcomingPreCacheTracks(queue, -1).isEmpty())
-        assertTrue(upcomingPreCacheTracks(queue, 5).isEmpty())
-        assertTrue(upcomingPreCacheTracks(emptyList(), 0).isEmpty())
-        assertTrue(upcomingPreCacheTracks(queue, 0, 0).isEmpty())
+    fun automaticCacheSelectsThePlayingTrackImmediately() {
+        val song = createDummySong("song1")
+        val resource =
+            PlaybackResource(
+                videoId = song.id,
+                url = "https://audio.example/song1",
+                headers = emptyMap(),
+                loudnessDb = null,
+                expiresAt = null,
+            )
+        assertEquals(listOf(song), automaticCacheTracks(song, resource, true))
+        assertTrue(automaticCacheTracks(song, resource, false).isEmpty())
+        assertTrue(automaticCacheTracks(createDummySong("song2"), resource, true).isEmpty())
     }
+
+    @Test
+    fun sequentialCacheSkipsCachedTracksAndFetchesTheRestInOrder() =
+        runBlocking {
+            val queue = (1..5).map { createDummySong("song$it") }
+            val fetched = mutableListOf<String>()
+            repeat(10) {
+                cacheQueueSequentially(
+                    queue.take(1),
+                    { true },
+                    { it == "song1" },
+                    { fetched += it.id },
+                    { _, error -> throw error },
+                )
+            }
+            assertTrue(fetched.isEmpty())
+            cacheQueueSequentially(
+                queue.take(3),
+                { true },
+                { it == "song1" },
+                { fetched += it.id },
+                { _, error -> throw error },
+            )
+            assertEquals(listOf("song2", "song3"), fetched)
+        }
 
     @Test
     fun cacheWindowRunsInOrderOnceEvenIfEarlierSongsAreEvicted() =
@@ -225,14 +255,14 @@ class SongCachePolicyTest {
             val queue = (1..5).map { createDummySong("song$it") }
             val completed = mutableListOf<String>()
             var cachedId: String? = null
-            cacheQueueSequentially(upcomingPreCacheTracks(queue, 0), { true }, { it == cachedId }, {
+            cacheQueueSequentially(queue.take(3), { true }, { it == cachedId }, {
                 cachedId = it.id
                 completed += it.id
             }, { _, error -> throw error })
             assertEquals(listOf("song1", "song2", "song3"), completed)
             completed.clear()
             var current = true
-            cacheQueueSequentially(upcomingPreCacheTracks(queue, 0), { current }, { it == "song1" }, {
+            cacheQueueSequentially(queue.take(3), { current }, { it == "song1" }, {
                 completed += it.id
                 current = false
             }, { _, error -> throw error })

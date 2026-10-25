@@ -78,7 +78,13 @@ internal fun CanvasContentOrderSetting(
     val settings = Settings.shared
     val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
     val availableSources =
-        contentOrder.filter { platform == SettingsPlatform.ANDROID || it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO }
+        contentOrder.filter {
+            when (platform) {
+                SettingsPlatform.ANDROID -> true
+                SettingsPlatform.DESKTOP -> it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO
+                SettingsPlatform.IOS -> it == CanvasContentSource.APPLE_MUSIC
+            }
+        }
     val enabledSources = CanvasContentSource.parseEnabled(settings.canvasEnabledSources)
 
     fun move(
@@ -334,7 +340,7 @@ internal fun sliderStyleChoices(): List<SettingsChoice> =
     listOf(
         SettingsChoice(
             SliderStyle.DEFAULT.name,
-            stringResource(Res.string.settings_default),
+            stringResource(Res.string.slider_standard),
             preview = { SliderStylePreview(SliderStyle.DEFAULT) },
         ),
         SettingsChoice(
@@ -376,6 +382,7 @@ internal fun SliderStylePreview(
         style = style,
         colors = colors,
         isPlaying = true,
+        animate = false,
         enabled = false,
     )
 }

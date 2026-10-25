@@ -24,25 +24,43 @@ internal class BrowseContinuationPager<T>(
         initialToken: String?,
         maxPages: Int,
         setLogin: Boolean,
-    ): List<T> {
+    ): List<T> = collectPage(initialToken, maxPages, setLogin).items
+
+    suspend fun loadPage(
+        token: String,
+        setLogin: Boolean,
+    ): ParsedPage<T> {
+        val items = mutableListOf<T>()
+        val next = parsePage(pageSource.load(token, setLogin), items).normalizedContinuation()
+        return ParsedPage(items, next)
+    }
+
+    suspend fun collectPage(
+        initialToken: String?,
+        maxPages: Int,
+        setLogin: Boolean,
+    ): ParsedPage<T> {
         val items = mutableListOf<T>()
         var token = initialToken.normalizedContinuation()
         val seen = mutableSetOf<String>()
         var pages = 0
-
-        while (token != null && seen.add(token) && pages < maxPages) {
-            val nextToken =
+        while (token != null && pages < maxPages) {
+            if (!seen.add(token)) return ParsedPage(items, null, continuationAmbiguous = true)
+            val page =
                 try {
-                    parsePage(pageSource.load(token, setLogin), items)
+                    loadPage(token, setLogin)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    null
+                    // Keep the failed cursor so callers can retry without losing the shelf.
+                    return ParsedPage(items, token)
                 }
+            items += page.items
             pages++
-            token = nextToken
+            token = page.continuation
         }
-        return items
+        if (token != null && token in seen) return ParsedPage(items, null, continuationAmbiguous = true)
+        return ParsedPage(items, token)
     }
 
     private fun parsePage(

@@ -12,12 +12,16 @@ import androidx.media3.common.AdPlaybackState
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.DeviceInfo
+import androidx.media3.common.FlagSet
+import androidx.media3.common.HeartRating
 import androidx.media3.common.IllegalSeekPositionException
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Rating
+import androidx.media3.common.ThumbRating
 import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
@@ -25,6 +29,8 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.metrolist.android.deviceconnect.toDeviceConnectRepeatMode
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.cast.CastState
@@ -37,6 +43,7 @@ import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -79,6 +86,21 @@ private fun SongItem.toMediaItem(
                 .setArtworkUri(artworkUri(thumbnail))
                 .build(),
         ).build()
+
+internal fun setMediaSessionRating(
+    song: SongItem?,
+    rating: Rating,
+): Int {
+    if (song == null) return SessionError.ERROR_BAD_VALUE
+    val liked =
+        when (rating) {
+            is ThumbRating -> rating.isRated && rating.isThumbsUp
+            is HeartRating -> rating.isRated && rating.isHeart
+            else -> return SessionError.ERROR_NOT_SUPPORTED
+        }
+    if (liked) SongLikeState.addLike(song) else SongLikeState.removeLike(song.id)
+    return SessionResult.RESULT_SUCCESS
+}
 
 internal class MediaSessionItemCache(
     private val artworkUri: (String?) -> Uri? = { it?.let(::canonicalArtworkUrl)?.toUri() },
@@ -311,6 +333,7 @@ class MediaSessionPlayer(
     private val isAutomotiveSongBlocked: (SongItem) -> Boolean = BlockedContent::isBlocked,
     private val deviceConnectInterceptor: (DcPlaybackCommand, MusicQueueSnapshot?) -> Boolean = { _, _ -> false },
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
+    private val awaitLikes: suspend () -> Unit = {},
 ) : Player {
     companion object {
         const val TAG = "MediaSessionPlayer"
@@ -330,6 +353,30 @@ class MediaSessionPlayer(
         command: DcPlaybackCommand,
         expectedQueue: MusicQueueSnapshot? = null,
     ): Boolean = deviceConnectInterceptor(command, expectedQueue)
+
+    private var terminalError: PlaybackException? = null
+
+    internal fun setTerminalError(error: PlaybackException?) {
+        if (terminalError === error) return
+        terminalError = error
+        listeners.forEach { listener ->
+            listener.onPlayerErrorChanged(error)
+            if (error != null) listener.onPlayerError(error)
+            listener.onPlaybackStateChanged(playbackState)
+            listener.onIsPlayingChanged(isPlaying)
+            listener.onEvents(
+                this,
+                Player.Events(
+                    FlagSet
+                        .Builder()
+                        .add(Player.EVENT_PLAYER_ERROR)
+                        .add(Player.EVENT_PLAYBACK_STATE_CHANGED)
+                        .add(Player.EVENT_IS_PLAYING_CHANGED)
+                        .build(),
+                ),
+            )
+        }
+    }
 
     private val musicPlayerListener =
         object : Player.Listener {
@@ -402,6 +449,13 @@ class MediaSessionPlayer(
                     publishTimeline(Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
                 }
             }
+        }
+        scope.launch {
+            awaitLikes()
+            combine(musicPlayer.currentSong, SongLikeState.likedSongsFlow) { song, songs ->
+                songs.any { it.id == song?.id }
+            }.distinctUntilChanged()
+                .collect { listeners.forEach { it.onMediaMetadataChanged(getMediaMetadata()) } }
         }
         scope.launch {
             musicPlayer.queueState.collectLatest {
@@ -477,6 +531,7 @@ class MediaSessionPlayer(
     override fun play() {
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.PLAY))) return
+        setTerminalError(null)
         if (remotePlaybackState?.value?.isConnected == true) {
             onRemotePlaybackChange(true)
         } else if (!musicPlayer.retryPendingQueuePlayback()) {
@@ -529,6 +584,7 @@ class MediaSessionPlayer(
 
     override fun getPlaybackState(): Int =
         when {
+            terminalError != null -> Player.STATE_IDLE
             remotePlaybackState?.value?.isConnected == true -> Player.STATE_READY
             musicPlayer.playbackState == Player.STATE_IDLE && musicPlayer.playbackTransitionPending.value -> Player.STATE_BUFFERING
             else -> musicPlayer.playbackState
@@ -642,7 +698,17 @@ class MediaSessionPlayer(
     }
 
     override fun getMediaMetadata(): MediaMetadata =
-        metadataItemCache.get(musicPlayer.currentSong.value)?.mediaMetadata ?: MediaMetadata.EMPTY
+        metadataItemCache
+            .get(musicPlayer.currentSong.value)
+            ?.mediaMetadata
+            ?.buildUpon()
+            ?.setUserRating(
+                ThumbRating(
+                    musicPlayer.currentSong.value
+                        ?.id
+                        ?.let(SongLikeState::isLiked) == true,
+                ),
+            )?.build() ?: MediaMetadata.EMPTY
 
     override fun getPlaylistMetadata(): MediaMetadata = MediaMetadata.EMPTY
 
@@ -799,7 +865,7 @@ class MediaSessionPlayer(
     }
 
     override fun setVolume(volume: Float) {
-        musicPlayer.setVolume((volume * 100).toInt())
+        musicPlayer.setVolume(volume)
     }
 
     override fun getVolume(): Float = musicPlayer.volume.value
@@ -831,6 +897,8 @@ class MediaSessionPlayer(
                 Player.COMMAND_STOP,
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_BACK,
+                Player.COMMAND_SEEK_FORWARD,
                 Player.COMMAND_SEEK_TO_NEXT,
                 Player.COMMAND_SEEK_TO_PREVIOUS,
                 Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
@@ -1211,9 +1279,10 @@ class MediaSessionPlayer(
 
     override fun getPlaybackSuppressionReason(): Int = Player.PLAYBACK_SUPPRESSION_REASON_NONE
 
-    override fun isPlaying(): Boolean = remotePlaybackState?.value?.takeIf { it.isConnected }?.isPlaying ?: musicPlayer.isPlaying.value
+    override fun isPlaying(): Boolean =
+        terminalError == null && (remotePlaybackState?.value?.takeIf { it.isConnected }?.isPlaying ?: musicPlayer.isPlaying.value)
 
-    override fun getPlayerError(): PlaybackException? = null
+    override fun getPlayerError(): PlaybackException? = terminalError
 
     override fun getSeekBackIncrement(): Long = Settings.shared.seekDurationSeconds * 1000L
 

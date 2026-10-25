@@ -208,7 +208,7 @@ actual fun PlayerConnectedButtonGroup(
                                 PaddingValues(0.dp)
                             },
                         colors =
-                            ToggleButtonDefaults.toggleButtonColors(
+                            ToggleButtonDefaults.colors(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 checkedContainerColor = MaterialTheme.colorScheme.primary,

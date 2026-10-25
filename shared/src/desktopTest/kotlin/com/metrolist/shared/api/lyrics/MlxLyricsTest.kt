@@ -10,7 +10,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MlxLyricsTest {
@@ -313,5 +315,81 @@ class MlxLyricsTest {
         assertEquals(false, line.words[3].hasTrailingSpace)
         assertEquals("nya", line.words[4].text)
         assertEquals(false, line.words[4].hasTrailingSpace)
+    }
+
+    @Test
+    fun mlxBuilderAndParserSupportLastFetchedAndIgnoreRetiming() {
+        val mlx =
+            MlxBuilder()
+                .meta(source = "BetterLyrics", ignoreRetiming = true)
+                .song(title = "あぶく - Bubble", artist = "Yorushika")
+                .line(1000L, "test line")
+                .build()
+
+        assertTrue(mlx.contains("mlx_version=1.0"))
+        assertTrue(mlx.contains("lyric_source=BetterLyrics"))
+        assertTrue(mlx.contains("ignore_retiming=true"))
+        assertTrue(mlx.contains("last_fetched="))
+        // Verify last_fetched has an ISO timestamp and is not empty
+        val lastFetchedLine = mlx.lines().first { it.startsWith("last_fetched=") }
+        assertTrue(lastFetchedLine.substringAfter("last_fetched=").isNotBlank())
+
+        val doc = MlxParser.parse(mlx)
+        assertNotNull(doc)
+        assertTrue(doc.meta.ignoreRetiming)
+        assertNotNull(doc.meta.lastFetched)
+        assertTrue(doc.meta.lastFetched.isNotBlank())
+
+        val mlxNormal =
+            MlxBuilder()
+                .meta(source = "Unison", ignoreRetiming = false)
+                .song(title = "Song", artist = "Artist")
+                .line(1000L, "line")
+                .build()
+
+        assertTrue(mlxNormal.contains("ignore_retiming=false"))
+        val docNormal = MlxParser.parse(mlxNormal)
+        assertNotNull(docNormal)
+        assertFalse(docNormal.meta.ignoreRetiming)
+    }
+
+    @Test
+    fun musicVideoLyricsRetimerRespectsIgnoreRetiming() {
+        val doc =
+            MlxParser.parse(
+                """
+                [meta]
+                mlx_version=1.0
+                lyric_source=Unison
+                ignore_retiming=true
+
+                [song]
+                title=Test
+                artist=Artist
+
+                [lyrics]
+                [00:10.000]Test line
+                """.trimIndent(),
+            )
+        assertTrue(doc.meta.ignoreRetiming)
+
+        val positionMap =
+            CounterpartPositionMap(
+                segments =
+                    listOf(
+                        CounterpartSegment(
+                            sourceStartMs = 0L,
+                            targetStartMs = 5000L,
+                            durationMs = 20000L,
+                        ),
+                    ),
+            )
+
+        val mapped = MusicVideoLyricsRetimer.retimeLyricsWithPositionMap(doc, positionMap)
+        assertEquals(10000L, mapped.lines[0].time)
+
+        val cue = YouTubeTranscriptCue(text = "Test line", startMs = 15000L, durationMs = 3000L)
+        val retimedResult = MusicVideoLyricsRetimer.retimeLyrics(doc, listOf(cue))
+        assertNull(retimedResult)
     }
 }

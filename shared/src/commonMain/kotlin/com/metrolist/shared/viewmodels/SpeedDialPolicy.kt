@@ -8,7 +8,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 
-internal const val SPEED_DIAL_ITEM_LIMIT = 27
+// Reserve the 27th tile for Surprise.
+internal const val SPEED_DIAL_ITEM_LIMIT = 26
 
 fun shouldShowSpeedDialSurprise(
     mediaItemCount: Int,
@@ -88,7 +89,7 @@ internal fun enrichSpeedDialPins(
             pin is PlaylistItem && stored is PlaylistItem -> {
                 stored.copy(
                     title = stored.title.ifBlank { pin.title },
-                    thumbnail = stored.thumbnail.orFallback(pin.thumbnail),
+                    thumbnail = pin.thumbnail.orFallback(stored.thumbnail),
                     author = stored.author.orFallback(pin.author),
                     songCount = stored.songCount.orFallback(pin.songCount),
                     playEndpointParams = stored.playEndpointParams.orFallback(pin.playEndpointParams),

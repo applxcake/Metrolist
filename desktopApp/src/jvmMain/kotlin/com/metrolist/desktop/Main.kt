@@ -135,7 +135,6 @@ import com.metrolist.desktop.window.ObserveHyprlandRenderVisibility
 import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
-import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
@@ -155,6 +154,7 @@ import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.flushDesktopSettings
@@ -174,12 +174,10 @@ import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.di.sharedModule
-import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -259,7 +257,15 @@ private fun WindowScope.AppContent(
                 UiState.seedColor
             },
     ) {
-        checkDarkMode(!MaterialTheme.colorScheme.background.isLight())
+        val colorScheme = MaterialTheme.colorScheme
+        val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
+        checkDarkMode(
+            if (isExpandedPlayerVisible && !UiState.showSettings && !UiState.isRefreshingApp) {
+                Settings.shared.playerBackgroundStyle != PlayerBackgroundStyle.SOLID || !colorScheme.surfaceContainer.isLight()
+            } else {
+                !colorScheme.background.isLight()
+            },
+        )
         var onboardingComplete by remember { mutableStateOf(Settings.shared.desktopOnboardingComplete) }
         if (!onboardingComplete) {
             DesktopOnboarding { sendCrashReports, openLogin ->
@@ -276,11 +282,9 @@ private fun WindowScope.AppContent(
             }
             return@MetrolistTheme
         }
-        val colorScheme = MaterialTheme.colorScheme
         val rootFocusRequester = remember { FocusRequester() }
         var isRootFocused by remember { mutableStateOf(false) }
         var isPlayerBackgroundFocused by remember { mutableStateOf(false) }
-        val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
         setSingletonImageLoaderFactory { context ->
             DesktopImageLoader.create(context)
         }
@@ -662,6 +666,8 @@ private fun installGracefulShutdownSignals() {
 
 fun main() {
     NativeMemoryTrimmer.limitArenasByReexec()
+    // CDS is written at normal JVM exit; the cache directory need not exist at startup.
+    runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
     try {
         runDesktopApp()
     } catch (error: Throwable) {
@@ -759,11 +765,6 @@ private fun runDesktopApp() {
     }
     SongMetadataState.bind(GlobalContext.get().get<MusicDatabase>(), applicationScope)
 
-    applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-        val cache = PreprocessedPlayerCache(File(XdgUtils.getXdgCacheHome(), "metrolist/ejs"))
-        GlobalContext.get().get<YouTubeCipherService>().setPreprocessedPlayerCache(cache::read, cache::write)
-    }
-
     SystemMediaManager.onQuit = {
         AppLogger.info("Main", "Media controls requested quit, shutting down")
         shutdownApp { exitProcess(0) }
@@ -847,7 +848,6 @@ private fun runDesktopApp() {
         val savedHeight = Settings.shared.savedHeight
 
         val windowPlacement = WindowPlacement.Floating
-        UiState.isMaximized = false
 
         val windowState =
             rememberWindowState(
@@ -856,13 +856,25 @@ private fun runDesktopApp() {
                 size = DpSize(savedWidth.dp, savedHeight.dp),
             )
 
+        DisposableEffect(windowState) {
+            onDispose {
+                Settings.shared.savedWidth =
+                    windowState.size.width.value
+                        .toInt()
+                Settings.shared.savedHeight =
+                    windowState.size.height.value
+                        .toInt()
+            }
+        }
+
         val lastNormalPlacement = remember { mutableStateOf(windowPlacement) }
 
         LaunchedEffect(windowState.placement) {
             if (windowState.placement != WindowPlacement.Fullscreen) {
                 lastNormalPlacement.value = windowState.placement
             }
-            UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
+            UiState.isMaximized =
+                windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
             UiState.isNativeFullscreen = windowState.placement == WindowPlacement.Fullscreen
         }
 
@@ -950,7 +962,17 @@ private fun runDesktopApp() {
                     else -> Screen.Home
                 }
             }
-        val topLevelRoutes = remember(startRoute) { setOf(startRoute) }
+        // All nav-rail destinations are top-level; none of them should show the global back arrow.
+        val topLevelRoutes =
+            remember {
+                setOf(
+                    Screen.Home,
+                    Screen.Library,
+                    Screen.History,
+                    Screen.Statistics,
+                    Screen.ListenTogether,
+                )
+            }
         val navigationState = rememberNavigationState(startRoute, topLevelRoutes)
         val navigator = remember(navigationState) { Navigator(navigationState) }
         DisposableEffect(navigator) {
@@ -960,12 +982,6 @@ private fun runDesktopApp() {
 
         Window(
             onCloseRequest = {
-                Settings.shared.savedWidth =
-                    windowState.size.width.value
-                        .toInt()
-                Settings.shared.savedHeight =
-                    windowState.size.height.value
-                        .toInt()
                 shutdownApp { exitProcess(0) }
             },
             title = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist",
@@ -1045,12 +1061,6 @@ private fun runDesktopApp() {
                         placementBeforeMinimize.value = null
                     }
                 }
-            }
-
-            LaunchedEffect(windowState.placement) {
-                UiState.isMaximized =
-                    windowState.placement == WindowPlacement.Maximized || windowState.placement == WindowPlacement.Fullscreen
-                UiState.isNativeFullscreen = windowState.placement == WindowPlacement.Fullscreen
             }
 
             ObserveHyprlandRenderVisibility(window)
@@ -1154,13 +1164,7 @@ private fun runDesktopApp() {
 
             LaunchedEffect(window) {
                 SystemMediaManager.initialize()
-                SystemMediaManager.onRaise = {
-                    try {
-                        window.toFront()
-                        window.requestFocus()
-                    } catch (_: Exception) {
-                    }
-                }
+                SystemMediaManager.onRaise = ComposeTrayManager::showWindow
             }
 
             LaunchedEffect(window) {
@@ -1189,12 +1193,6 @@ private fun runDesktopApp() {
             }
 
             fun onClose() {
-                Settings.shared.savedWidth =
-                    windowState.size.width.value
-                        .toInt()
-                Settings.shared.savedHeight =
-                    windowState.size.height.value
-                        .toInt()
                 AppLogger.info("Main", "Application shutting down")
                 shutdownApp { exitProcess(0) }
             }

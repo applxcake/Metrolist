@@ -134,4 +134,33 @@ class CsvPlaylistTest {
         assertNull(json.csv)
         assertEquals("Song", json.tracks.single().title)
     }
+
+    @Test
+    fun mappedFileRejectsUnresolvedLocalReferences() {
+        val remote =
+            UniversalPlaylistParser.prepareFile(
+                "Artist,URL,Title\nArtist,https://youtu.be/abcdefghijk,Song",
+                "playlist.csv",
+                "Playlist",
+                "File",
+            )
+        val remoteCsv = assertNotNull(remote.csv)
+        val remoteTrack = UniversalPlaylistParser.importableTracks(remoteCsv.tracks(remoteCsv.guessMapping())).single()
+        assertEquals("Song", remoteTrack.title)
+        assertEquals("abcdefghijk", remoteTrack.videoId)
+
+        val data =
+            UniversalPlaylistParser.prepareFile(
+                "Title,URL\nLocal song,../song.mp3",
+                "playlist.csv",
+                "Playlist",
+                "File",
+            )
+        val csv = assertNotNull(data.csv)
+        val error =
+            assertFailsWith<ImportException> {
+                UniversalPlaylistParser.importableTracks(csv.tracks(csv.guessMapping()))
+            }
+        assertEquals(ImportErrorKey.UnsupportedPlaylistEntries, error.errorKey)
+    }
 }

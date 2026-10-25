@@ -63,6 +63,7 @@ import com.metrolist.shared.generated.resources.desktop_navigation_together
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit_sidebar
 import com.metrolist.shared.generated.resources.filter_library
+import com.metrolist.shared.generated.resources.go_back
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.statistics
@@ -362,7 +363,11 @@ private fun ColumnScope.MainLayoutContent(
         val overlayWidth = maxWidth
         val deviceConnectWidth = deviceConnectSideSheetWidth(maxWidth)
         val deviceConnectOverlaysContent = maxWidth - deviceConnectWidth < LayoutConstants.MinimumPrimaryPaneWidth
-        SideEffect { UiState.isDeviceConnectPanelModal = deviceConnectOverlaysContent }
+        val deviceConnectAvailable = Settings.shared.deviceConnectAvailable
+        SideEffect {
+            UiState.isDeviceConnectPanelModal = deviceConnectOverlaysContent
+            if (!deviceConnectAvailable) UiState.showDeviceConnectPanel = false
+        }
         Box(Modifier.fillMaxSize()) {
             Row(
                 modifier =
@@ -391,7 +396,7 @@ private fun ColumnScope.MainLayoutContent(
                     )
                 }
 
-                if (!deviceConnectOverlaysContent) {
+                if (deviceConnectAvailable && !deviceConnectOverlaysContent) {
                     DeviceConnectSideSheet(panelWidth = deviceConnectWidth)
                 }
             }
@@ -403,7 +408,7 @@ private fun ColumnScope.MainLayoutContent(
                 }
             }
 
-            if (deviceConnectOverlaysContent) {
+            if (deviceConnectAvailable && deviceConnectOverlaysContent) {
                 DeviceConnectModalSideSheet(panelWidth = deviceConnectWidth)
             }
         }
@@ -423,12 +428,26 @@ private fun StandardContentSurface(
         color = colorScheme.surfaceContainer,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            val navigator = LocalNavigator.current
             AppContentHost(
                 route = route,
                 onSearchChange = layoutState.onSearchChange,
                 colorScheme = colorScheme,
                 modifier = Modifier.fillMaxSize(),
             )
+            // Material 3: detail pages carry their own back action; top-level destinations do not.
+            if (route != navigator.state.topLevelRoute) {
+                IconButton(
+                    onClick = { navigator.goBack() },
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp),
+                ) {
+                    Icon(
+                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(Res.string.go_back),
+                        tint = colorScheme.onSurface,
+                    )
+                }
+            }
             VideoMiniViewer(
                 colorScheme = colorScheme,
                 modifier =

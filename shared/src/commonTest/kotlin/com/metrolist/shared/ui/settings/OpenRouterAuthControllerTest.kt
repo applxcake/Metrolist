@@ -18,6 +18,27 @@ import kotlin.test.assertTrue
 
 class OpenRouterAuthControllerTest {
     @Test
+    fun browserResultArrivesAfterStartAndDisposalWithoutLosingTheVerifier() {
+        val settings = Settings(MapSettings())
+        var complete: ((Boolean) -> Unit)? = null
+        val controller =
+            OpenRouterAuthController(
+                settings,
+                HttpClient(MockEngine { respond("{}") }),
+                CoroutineScope(SupervisorJob()),
+            ) { _, result -> complete = result }
+        controller.start()
+        assertTrue(controller.busy)
+        assertFalse(controller.awaitingCode)
+        val verifier = settings.lyricsOpenRouterOAuthSession
+        assertTrue(verifier.isNotBlank())
+        controller.dispose()
+        checkNotNull(complete)(true)
+        assertFalse(controller.busy)
+        assertEquals(verifier, settings.lyricsOpenRouterOAuthSession)
+    }
+
+    @Test
     fun disposedControllerFinishesExchangeAndConsumesVerifierBeforeRequest() =
         runBlocking {
             val settings = Settings(MapSettings())
@@ -32,7 +53,12 @@ class OpenRouterAuthControllerTest {
                         respond("""{"key":"persisted-key"}""")
                     },
                 )
-            val controller = OpenRouterAuthController(settings, client, CoroutineScope(SupervisorJob() + Dispatchers.Default)) { true }
+            val controller =
+                OpenRouterAuthController(
+                    settings,
+                    client,
+                    CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                ) { _, result -> result(true) }
             controller.start()
             assertTrue(controller.awaitingCode)
             assertTrue(settings.lyricsOpenRouterOAuthSession.isNotBlank())
@@ -56,7 +82,7 @@ class OpenRouterAuthControllerTest {
                 settings,
                 HttpClient(MockEngine { respond("{}") }),
                 CoroutineScope(SupervisorJob()),
-            ) { true }
+            ) { _, result -> result(true) }
 
         val first = controller()
         first.start()
@@ -75,14 +101,20 @@ class OpenRouterAuthControllerTest {
     fun cancelAndFailedBrowserLaunchDiscardVerifier() {
         val settings = Settings(MapSettings())
         val client = HttpClient(MockEngine { respond("""{"key":"unused"}""") })
-        val controller = OpenRouterAuthController(settings, client, CoroutineScope(SupervisorJob() + Dispatchers.Default)) { true }
+        val controller =
+            OpenRouterAuthController(settings, client, CoroutineScope(SupervisorJob() + Dispatchers.Default)) { _, result -> result(true) }
         controller.start()
         controller.cancel()
         assertFalse(controller.awaitingCode)
         assertEquals("", settings.lyricsOpenRouterOAuthSession)
         controller.dispose()
 
-        val failed = OpenRouterAuthController(settings, HttpClient(MockEngine { respond("{}") }), CoroutineScope(SupervisorJob())) { false }
+        val failed =
+            OpenRouterAuthController(
+                settings,
+                HttpClient(MockEngine { respond("{}") }),
+                CoroutineScope(SupervisorJob()),
+            ) { _, result -> result(false) }
         failed.start()
         assertTrue(failed.failed)
         assertEquals("", settings.lyricsOpenRouterOAuthSession)

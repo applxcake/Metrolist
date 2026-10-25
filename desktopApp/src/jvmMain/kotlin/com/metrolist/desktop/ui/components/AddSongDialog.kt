@@ -56,6 +56,8 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -69,6 +71,7 @@ fun AddSongDialog(
     var isSearching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     val scope = rememberCoroutineScope()
+    var searchJob by remember { mutableStateOf<Job?>(null) }
     var duplicateSong by remember { mutableStateOf<SongItem?>(null) }
 
     AlertDialog(
@@ -106,18 +109,23 @@ fun AddSongDialog(
                     Button(
                         onClick = {
                             if (query.isBlank()) return@Button
-                            scope.launch {
-                                isSearching = true
-                                results =
-                                    GlobalYouTubeRepository.instance
-                                        .searchFiltered(
-                                            query,
-                                            SearchFilter.SONG,
-                                            recordSearchHistory = !Settings.shared.pauseSearchHistory,
-                                        ).items
-                                        .filterIsInstance<SongItem>()
-                                isSearching = false
-                            }
+                            val submittedQuery = query
+                            searchJob?.cancel()
+                            searchJob =
+                                scope.launch {
+                                    isSearching = true
+                                    val found =
+                                        GlobalYouTubeRepository.instance
+                                            .searchFiltered(
+                                                submittedQuery,
+                                                SearchFilter.SONG,
+                                                recordSearchHistory = !Settings.shared.pauseSearchHistory,
+                                            ).items
+                                            .filterIsInstance<SongItem>()
+                                    ensureActive()
+                                    results = found
+                                    isSearching = false
+                                }
                         },
                     ) {
                         Text(stringResource(Res.string.search))

@@ -58,6 +58,8 @@ object AndroidListenTogetherManager {
     val isGuestPlaybackLocked: Boolean
         get() = _isGuestPlaybackLocked.value
 
+    val currentManager: ListenTogetherManager? get() = sharedManager
+
     private var managerObserverJob: Job? = null
     private var notifications: ListenTogetherNotifications? = null
 
@@ -99,6 +101,7 @@ object AndroidListenTogetherManager {
         playerConnection: PlayerConnection,
     ): ListenTogetherManager {
         val applicationContext = context.applicationContext
+        playerConnection.ensureConnected()
         val replacedPlayer = playback.replace(playerConnection)
         val manager =
             sharedManager ?: synchronized(this) {
@@ -115,6 +118,7 @@ object AndroidListenTogetherManager {
             manager.isInRoom.value
         ) {
             scope.launch {
+                playerConnection.ensureConnected()
                 val connected =
                     withTimeoutOrNull(5_000L.milliseconds) {
                         while (!playerConnection.isConnected.value && playback.currentPlayer === playerConnection) {
@@ -218,7 +222,6 @@ private class AndroidListenTogetherPlayback(
                 }
             }
         collectionJobs += scope.launch { player.isPlaying.collect { playing.value = it } }
-        collectionJobs += scope.launch { player.currentPosition.collect { positionMs.value = it } }
         collectionJobs += scope.launch { player.duration.collect { durationMs.value = it } }
         collectionJobs += scope.launch { player.volume.collect { volume.value = it } }
         collectionJobs +=

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Acasă</string>
     <string name="offline_mode">Mod offline</string>
     <string name="songs">Melodii</string>
@@ -266,7 +266,6 @@
     <string name="credits_license_name">Licență</string>
     <string name="credits_license_desc">Metrolist este licențiat sub GPL-3.0</string>
     <string name="yeah">Da!</string>
-    <string name="credits_collaborators_section">Echipa eroilor Metrolist</string>
     <string name="devmode_already_active" translatable="true">Modul dezvoltator este deja activat</string>
     <string name="discord_enable_rich_presence">Activează Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Ascultă pe Metrolist</string>
@@ -911,7 +910,6 @@
     <string name="see_all">Vezi toate</string>
     <string name="select_all">Selectează tot</string>
     <string name="select">Selectează</string>
-    <string name="unselect">Deselectează</string>
     <string name="queue_selected">Selectată</string>
     <string name="select_track_by_artist">Selectează %1$s de %2$s</string>
     <string name="settings_storage_used">%1$s utilizat</string>
@@ -1356,15 +1354,9 @@
     <string name="spotify_import_picker_description">Selectează un playlist pentru a-l adăuga într-o destinație existentă sau selectează mai multe pentru a le crea separat.</string>
     <string name="spotify_import_selected_count">%1$d selectate</string>
     <string name="spotify_import_playlist_label">playlist Spotify</string>
-    <string name="spotify_import_song_count">%1$d melodie</string>
-    <string name="spotify_import_song_count_plural">%1$d (de) melodii</string>
     <string name="spotify_import_review">Verifică (%1$d)</string>
-    <string name="spotify_import_review_title">Verifică playlisturi Spotify</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d (de) melodii</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlisturi / %2$d (de) melodii</string>
     <string name="spotify_import_limit_warning">Importurile Spotify sunt limitate la primele 5.000 de elemente din fiecare playlist.</string>
     <string name="spotify_import_choose_destination">Alege destinația</string>
-    <string name="spotify_import_import_playlists">Importă playlisturi</string>
     <string name="spotify_import_destination_description">Creează un playlist YouTube Music sincronizat sau adaugă aceste melodii într-unul pe care îl poți edita.</string>
     <string name="spotify_import_create_new_playlist">Creează un playlist nou YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlisturi existente</string>
@@ -1570,7 +1562,6 @@
     <string name="exit_fullscreen">Ieși din modul ecran complet</string>
     <string name="fullscreen">Ecran complet</string>
     <string name="go_back">Mergi înapoi</string>
-    <string name="go_forward">Mergi înainte</string>
     <string name="search_music">Caută muzică</string>
     <string name="clear_search">Elimină căutarea</string>
     <string name="remove_from_search_history">Elimină %1$s din istoricul căutărilor</string>
@@ -1904,7 +1895,6 @@
     <string name="import_duplicate_playlist_message">Există deja un playlist cu numele \"%1$s\" ce conține %2$d melodii. Vrei să-l importezi oricum?</string>
     <string name="import_duplicate_playlist_import_anyway">Importă oricum</string>
     <string name="import_duplicate_playlist_skip">Omite</string>
-    <string name="import_large_playlist_notice">Playlist mare detectat (%1$d melodii). Importul se desfășoară în fundal și vei fi notificat când se finalizează.</string>
     <string name="import_action_start">Începe importul</string>
     <string name="import_action_choose_file">Alege un fișier</string>
     <string name="import_cancel">Anulează importul</string>
@@ -2193,6 +2183,8 @@
     <string name="upload_empty_file">Fișierul selectat este gol sau dimensiunea lui nu este disponibilă.</string>
     <string name="upload_too_large">Fișierele încărcate pe YouTube Music trebuie să fie mai mici de 300 MB.</string>
     <string name="upload_http_error">Încărcarea a eșuat (%1$d).</string>
+    <string name="like_all">Apreciază toate</string>
+    <string name="dislike_all">Apreciază negativ toate</string>
     <string name="downloads_empty">Nicio descărcare în progres</string>
     <string name="downloads_empty_hint">Melodiile pe care le salvezi pentru ascultare offline vor apărea aici în timp ce se descarcă.</string>
     <string name="edit_playlist_cover">Editează coperta playlistului</string>

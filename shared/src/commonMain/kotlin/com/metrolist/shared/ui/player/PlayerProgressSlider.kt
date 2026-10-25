@@ -94,17 +94,20 @@ internal fun PlayerProgressSlider(
     }
 
     if (showTimers) {
+        val displayedSecond = (sliderDisplayValue * duration).toLong() / 1_000L
+        val elapsedText = remember(displayedSecond) { formatDuration(displayedSecond * 1_000L) }
+        val durationText = remember(duration) { formatDuration(duration) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = formatDuration((sliderDisplayValue * duration).toLong()),
+                text = elapsedText,
                 style = MaterialTheme.typography.labelMedium,
                 color = textBackgroundColor,
             )
             Text(
-                text = formatDuration(duration),
+                text = durationText,
                 style = MaterialTheme.typography.labelMedium,
                 color = textBackgroundColor,
             )

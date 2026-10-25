@@ -580,6 +580,39 @@ class SabrInputStreamTest {
     }
 
     @Test
+    fun unknownLengthSparseStreamReportsGapsAndCanRestartAfterSeek() {
+        val starts = CopyOnWriteArrayList<Long>()
+        val input =
+            SabrInputStream(
+                mediaSize = null,
+                readTimeoutMs = 250L,
+                streamFactory = { initial, _ ->
+                    starts += initial
+                    if (initial == 0L) {
+                        flowOf(chunk("abc", 0), chunk("XYZ", 9))
+                    } else {
+                        flowOf(chunk("defghi", 3))
+                    }
+                },
+            )
+        try {
+            assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+            val error = assertFailsWith<IOException> { input.read() }
+            assertFalse(error.cause is SocketTimeoutException)
+            val tail = ByteArray(3)
+            assertEquals(3, input.readAtMediaPosition(9L, tail, 0, tail.size))
+            assertContentEquals("XYZ".encodeToByteArray(), tail)
+            input.updatePlaybackPosition(70_000L)
+            input.seekToMediaPosition(3L)
+            assertContentEquals("defghiXYZ".encodeToByteArray(), input.readNBytes(9))
+            assertEquals(-1, input.read())
+            assertEquals(listOf(0L, 60_000L), starts)
+        } finally {
+            input.close()
+        }
+    }
+
+    @Test
     fun bufferedBytePositionTracksContiguousDownloadedChunks() {
         val input =
             SabrInputStream(
@@ -603,7 +636,7 @@ class SabrInputStreamTest {
     }
 
     @Test
-    fun replacementCopiesBufferedAudioAndStartsAfterItsCachedPrefix() =
+    fun replacementSharesBufferedAudioAndStartsAfterItsCachedPrefix() =
         runBlocking {
             val original =
                 SabrInputStream(12L, { _, _ ->
@@ -629,7 +662,7 @@ class SabrInputStreamTest {
                 }, startImmediately = false)
             try {
                 assertContentEquals("abcdefghi".encodeToByteArray(), original.readNBytes(9))
-                replacement.copyCachedDataFrom(original)
+                replacement.shareCachedDataFrom(original)
                 original.close()
                 replacement.updatePlaybackPosition(15_000L)
                 replacement.seekToMediaPosition(0L)
@@ -666,7 +699,7 @@ class SabrInputStreamTest {
                 assertContentEquals("abc".encodeToByteArray(), original.readNBytes(3))
                 val tail = ByteArray(3)
                 assertEquals(3, original.readAtMediaPosition(9L, tail, 0, 3))
-                replacement.copyCachedDataFrom(original)
+                replacement.shareCachedDataFrom(original)
                 original.close()
                 assertContentEquals("abcdefghiXYZ".encodeToByteArray(), replacement.readNBytes(12))
                 assertEquals(listOf(0L), starts)
@@ -686,7 +719,7 @@ class SabrInputStreamTest {
                 try {
                     assertContentEquals("abc".encodeToByteArray(), original.readNBytes(3))
                     assertEquals(-1, original.read())
-                    replacement.copyCachedDataFrom(original)
+                    replacement.shareCachedDataFrom(original)
                     original.close()
                     assertContentEquals("abc".encodeToByteArray(), replacement.readNBytes(3))
                     assertEquals(-1, replacement.read())
@@ -694,6 +727,95 @@ class SabrInputStreamTest {
                     original.close()
                     replacement.close()
                 }
+            }
+        }
+
+    @Test
+    fun sharedBackingHasIndependentCursorsAndSurvivesEitherCloseOrder() =
+        runBlocking {
+            for (closeOriginalFirst in listOf(true, false)) {
+                val original = SabrInputStream(6L, { _, _ -> flowOf(chunk("abcdef", 0)) })
+                val replacement = SabrInputStream(6L, { _, _ -> error("Fully cached") }, startImmediately = false)
+                try {
+                    assertContentEquals("abcdef".encodeToByteArray(), original.readNBytes(6))
+                    replacement.shareCachedDataFrom(original)
+                    assertEquals(original.cacheFileForTest(), replacement.cacheFileForTest())
+                    val channel = original.cacheChannelForTest()
+                    assertTrue(channel === replacement.cacheChannelForTest())
+                    original.seekToMediaPosition(2)
+                    assertEquals('a'.code, replacement.read())
+                    assertEquals('c'.code, original.read())
+                    val survivor = if (closeOriginalFirst) replacement else original
+                    val retired = if (closeOriginalFirst) original else replacement
+                    retired.closeAsync().join()
+                    retired.close()
+                    survivor.seekToMediaPosition(0)
+                    assertContentEquals("abcdef".encodeToByteArray(), survivor.readNBytes(6))
+                    assertTrue(channel.isOpen)
+                    survivor.closeAsync().join()
+                    assertFalse(channel.isOpen)
+                } finally {
+                    original.close()
+                    replacement.close()
+                }
+            }
+        }
+
+    @Test
+    fun constructionAndUnopenedDisposalDoNotTouchFilesystem() =
+        runBlocking {
+            val directory = Files.createTempDirectory("metrolist-lazy-sabr")
+            try {
+                val input =
+                    SabrInputStream(
+                        null,
+                        { _, _ -> flow { awaitCancellation() } },
+                        startImmediately = false,
+                        tempDirectory = directory.resolve("missing").toFile(),
+                    )
+                input.closeAsync().join()
+                assertEquals(0L, Files.list(directory).use { it.count() })
+            } finally {
+                Files.delete(directory)
+            }
+        }
+
+    @Test
+    fun suspendedProducerStopsAndResumesAtCurrentPlaybackWithoutTimingOutReaders() =
+        runBlocking {
+            val firstStopped = CompletableDeferred<Unit>()
+            val restart = CompletableDeferred<Long>()
+            val input =
+                SabrInputStream(6L, { initial, _ ->
+                    flow {
+                        if (initial == 0L) {
+                            try {
+                                emit(chunk("abc", 0))
+                                awaitCancellation()
+                            } finally {
+                                firstStopped.complete(Unit)
+                            }
+                        } else {
+                            restart.complete(initial)
+                            emit(chunk("def", 3, initial))
+                        }
+                    }
+                }, readTimeoutMs = 50L)
+            val executor = Executors.newSingleThreadExecutor()
+            try {
+                assertContentEquals("abc".encodeToByteArray(), input.readNBytes(3))
+                input.suspendProducer()
+                withTimeout(5_000) { firstStopped.await() }
+                val pending = executor.submit<Int> { input.read() }
+                Thread.sleep(100)
+                assertFalse(pending.isDone)
+                assertNull(input.streamFailure)
+                input.resumeProducer(40_000)
+                assertEquals(30_000L, withTimeout(5_000) { restart.await() })
+                assertEquals('d'.code, pending.get(5, TimeUnit.SECONDS))
+            } finally {
+                input.closeAsync().join()
+                executor.shutdownNow()
             }
         }
 

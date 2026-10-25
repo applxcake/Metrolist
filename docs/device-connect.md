@@ -1,0 +1,39 @@
+# Device Connect
+
+Device Connect uses its own authenticated, encrypted JSON protocol under `shared/.../deviceconnect/`. It does not use `metroproto` or Listen Together codecs. The audible device owns playback; controllers send commands and display its state.
+
+Device Connect is currently experimental and off by default on Android and desktop. Unlock Devtools, turn on **Device Connect** there, then enable it in Integrations (or the player device picker). The old `deviceConnectEnabled` preference alone does not grant access. Turning the Devtools switch off, or disabling Devtools, closes discovery, listeners, sessions and remote control without deleting paired devices or changing the normal enable preference. Re-enabling the experimental switch restores the prior normal enable preference when local-network permission is available. iOS does not expose Device Connect; its cryptography is not implemented.
+
+## Trust and playback ownership
+
+Pairing is mutual and non-transitive. Controllers A and C may both control B without trusting each other. Every new pair still needs approval.
+
+Before transferring playback to another target, release existing controllers. They retain paused queues and must connect directly to the new target. Do not relay trust through a controller. Release messages apply only to their matching session.
+
+Controllers stop local audio, video and preloads instead of decoding muted media. They publish metadata and a monotonic playback clock for artwork and lyrics. Only the audible target records scrobbles/history and publishes external presence.
+
+`DeviceConnectPlaybackPort.setControllerPlayback` applies received state without loading media. Null exits controller mode with the queue paused and is a no-op on an audible target. A disconnect or rejected pull-back request must not start local playback. Failed unconfirmed transfers restore the saved position without counting time spent waiting as played audio. Keep playback speed consistent while retaining local pitch settings.
+
+## Compatibility and queues
+
+Peers require exact playback version 3. The authenticated optional `supportsPlaybackClock` capability defaults to false when absent. Never infer support from unauthenticated state.
+
+Capable peers may use scalar `UPDATE` messages referencing an accepted `queueRevision` and nonempty `queueStateId`. Validate indices and scalar values. A cache miss requests full `STATE`; new queues still need song, occurrence, shareability and transport-size validation. Preserve duplicate occurrences and revision checks for indexed commands.
+
+Legacy peers receive full state on track or scrobble-session changes and one-second progress updates. Capable peers use immediate changes and less frequent clock corrections. Clocks honor speed, stop while paused/buffering and stay within track duration. Keep the scrobble session available for transfer.
+
+Queue replacement still requires a complete snapshot. First-page-only replacement needs negotiated continuation ownership, cancellation and acknowledgement support before it can be introduced.
+
+## Transport and account identity
+
+Each peer has a bounded outgoing queue. Replace only adjacent redundant clock samples; preserve state, seek and command ordering. Assign encrypted sequence numbers and send chunks under the send mutex. Disconnect a stalled or overloaded peer instead of blocking playback. Local queue acceptance is not proof of remote delivery, so retain transfer timeouts and disconnect recovery.
+
+Personal data-sync IDs such as `||account-id` normalize to `account-id`; channel IDs such as `channel-id||account-id` normalize to `channel-id`. Use the same helper for web/token login and pairing. Cached account identity must be keyed by the exact cookie and data-sync ID and invalidated by logout, credential rotation or account changes.
+
+## Verification
+
+```bash
+./gradlew :shared:desktopTest --tests 'com.metrolist.shared.deviceconnect.*'
+```
+
+Compile Android, desktop and shared iOS code after changing the playback port. Test mixed versions, multiple controllers, rejected transfers, pause/buffering and disconnect on devices. Confirm controllers open no local media streams.

@@ -547,23 +547,23 @@ class LargeQueuePlaybackTest {
 
                 withContext(Dispatchers.Main) {
                     val activePlayer = requireNotNull(player)
-                    activePlayer.setVolume(35)
-                    assertEquals(0.35f, rendererVolumes.last(), 0f)
+                    activePlayer.setVolume(0.355f)
+                    assertEquals(0.355f, rendererVolumes.last(), 0f)
 
                     activePlayer.setAudioOutputEnabled(false)
                     assertTrue(activePlayer.wantsPlayback)
-                    assertEquals(0.35f, activePlayer.volume.value, 0f)
+                    assertEquals(0.355f, activePlayer.volume.value, 0f)
                     assertEquals(0f, rendererVolumes.last(), 0f)
 
-                    activePlayer.setVolume(72)
+                    activePlayer.setVolume(0.725f)
                     assertTrue(activePlayer.wantsPlayback)
-                    assertEquals(0.72f, activePlayer.volume.value, 0f)
+                    assertEquals(0.725f, activePlayer.volume.value, 0f)
                     assertEquals(0f, rendererVolumes.last(), 0f)
 
                     activePlayer.setAudioOutputEnabled(true)
                     assertTrue(activePlayer.wantsPlayback)
-                    assertEquals(0.72f, activePlayer.volume.value, 0f)
-                    assertEquals(0.72f, rendererVolumes.last(), 0f)
+                    assertEquals(0.725f, activePlayer.volume.value, 0f)
+                    assertEquals(0.725f, rendererVolumes.last(), 0f)
                 }
             } finally {
                 withContext(Dispatchers.Main) { player?.release() }

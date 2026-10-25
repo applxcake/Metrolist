@@ -1,0 +1,92 @@
+# InnerTube integration
+
+## Dependency development
+
+InnerTubeX lives in [its own repository](https://github.com/MetrolistGroup/innertubex). `innerTubeXVersion` in `gradle.properties` pins the hosted JitPack artifact. Normal app builds do not need a source checkout.
+
+For local dependency work, use one of these mutually exclusive options:
+
+- `-PuseLocalInnerTubeX` substitutes the sibling `../innertubex` composite build.
+- `-PuseMavenLocalInnerTubeX -PinnerTubeXVersion=<local-version>` uses Maven local.
+
+With the composite build, add `-PuseLocalQuackJS` to substitute InnerTubeX's QuackJS dependency from `../quackjs`. These flags do not change hosted pins.
+
+QuackJS handles player signature and throttling transforms. Unsupported transforms fail closed. It does not replace WebView/PO-token/BotGuard attestation. The old EJS startup and cache APIs are compatibility no-ops; existing EJS cache files remain untouched.
+
+## Repository and pagination rules
+
+App callers use `YouTubeRepository` under `shared/src/commonMain/kotlin/com/metrolist/shared/api/`. Preserve these behaviors when changing loading or synchronization:
+
+- `getPlaylistPages` and `playlistPages` are cold flows without prefetch. `first()` must not request a continuation. Retain the last successful cursor to resume through `playlistPages(cursor).drop(1)`.
+- Each playlist emission contains a page delta. Preserve duplicate occurrences using `(id, playlistSetVideoId)`, not song ID alone. Album deltas need the existing cumulative/final decoration helpers.
+- `getPodcastPages` emits episode deltas deduplicated by episode ID. Supply saved membership when needed; it does not fetch that membership itself. Request errors, account changes and cancellation must propagate.
+- Pass `loadAllPages = false` to `getBrowsePageData` or `getHomeSectionsContinuation` for interactive shelf loading. Their defaults remain `true`. Fetch shelf continuations with the originating login policy and retain retryable cursors.
+- `PlaylistPage.isOffline` marks an incomplete local snapshot. Never replace full stored membership, remote counts or account likes with it. Liked-song sync disables offline fallback. Stored playlists replace membership only after a successful complete load.
+- A playlist queue finishes its continuations before adding recommendations. Respect Auto load more, including in-flight results. Listen Together guest requests and Device Connect replacements still require complete wire snapshots.
+
+`addPlaylistToPlaylist` copies a complete unchanged selection only when the source has no duplicates or destination overlap. If acknowledgement fails, refresh destination membership before a per-song fallback so an applied copy is not repeated.
+
+Content language and country follow user settings or the system locale. Country choices must be ISO countries, not locale macroregions. The selective JSON decoder must preserve continuations, menu tokens, occurrence IDs and unknown fields, and syntax-check skipped data. Use its existing decoder fallback for unsupported syntax.
+
+## Uploads and playback
+
+Upload library loading uses authenticated `FEmusic_library_privately_owned_tracks`, independent of the general browse-login preference. Load every upload continuation before treating the result as complete. HTTP failures or account changes must not become successful empty lists.
+
+Preserve upload flags and entity IDs through parsing, storage, queues and retries. Uploaded tracks require account-authenticated audio extraction and must never fall back to a catalogue song or music video. A successful transfer acknowledgement does not mean YouTube has finished processing the upload. Offline fixtures cannot establish visibility or CDN playback for a real account; see [test-fixtures.md](test-fixtures.md#uploaded-song-response-shapes).
+
+Artist radio uses the header's `startRadioButton` endpoint, including its playlist ID, parameters and optional seed video. Do not invent radio playlist IDs from channel IDs. iOS requests audio even for items that also have video, because its controller does not render video.
+
+## PO tokens and attestation
+
+Web SABR requires a video-bound GVS token from current webpage attestation. Pair the challenge with `EVENT_ID` from the same page. Use that token only in the SABR streamer context; profiles needing player attestation mint a separate visitor-bound token.
+
+Desktop advertises `WEBPAGE_ATTESTATION` only while its hidden app-owned WebView is mounted. Generic sidecar tokens do not supply that capability. For an external provider, pass both `-DinnerTubePoTokenProviderUrl=http://127.0.0.1:<port>` and `-DinnerTubePoTokenProviderCapabilities=WEBPAGE_ATTESTATION`, or their environment equivalents. Overrides accept loopback HTTP only and require declared capabilities.
+
+Token callbacks must retain request-local results. Cancelling Kotlin polling does not cancel the WebView promise, so late callbacks must not overwrite another request. Check this without a WebView or network using `node --test scripts/test_page_bound_po_token.mjs`.
+
+## SABR and Android playback constraints
+
+`SabrInputStream.shareCachedDataFrom` requires an unopened replacement with the same encoded representation. Android checks `PlaybackResource.hasSameSabrAudio`. Storage is reference-counted, but each stream owns its cursor, cached ranges, producer and failure state. Closing one owner must leave the other usable; only the last release deletes the file. A gap before a downloaded range is an incomplete stream, not EOF, even when total length is unknown.
+
+Android closes storage asynchronously off the playback thread. Hidden video production may pause only after the initial container probe finishes, so audio preparation cannot deadlock. Reattachment resumes from the audio clock with seek preroll and retained bytes. Test hiding, seeking and quality replacement together when changing this behavior.
+
+Media3 1.11.1 needs dynamic scheduling disabled for accurate lyrics positions; see [the upstream position issue](https://github.com/androidx/media/issues/3286). Hardware offload remains disabled while libopus produces PCM and audio effects need that processing chain. Any change requires device-format and power measurements.
+
+Apply crossfade gain through each player's output volume, including before incoming playback starts. Applying it to decoded PCM before silence skipping and tempo processing miscounts rendered progress and leaves preloaded audio unfaded.
+
+## Live tests
+
+Tests named `Live*` under `shared/src/desktopTest/kotlin/com/metrolist/shared/youtube/innertube/` contact YouTube. They are opt-in and never run in CI. Base64-encode the text exported by the app's token-login screen and supply it as `INNERTUBE_TOKEN_BASE64` through the environment or untracked `local.properties`. Use `-DinnerTubeSignedOut=true` for signed-out runs. Never commit credentials or unsanitized traces.
+
+```bash
+# Client matrix; fail only if a stream has no usable client
+./gradlew :shared:desktopTest --tests '*LiveInnerTubeClientMatrixTest' -DrunLiveInnerTubeClientTests=true
+
+# Also fail on each individual client incompatibility
+./gradlew :shared:desktopTest --tests '*LiveInnerTubeClientMatrixTest' -DrunLiveInnerTubeClientTests=true -DfailLiveInnerTubeClientFailures=true
+
+# Signed-in, read-only repository parser checks
+./gradlew :shared:desktopTest --tests '*LiveYouTubeRepositorySmokeTest' -DrunLiveInnerTubeClientTests=true
+
+# Player-request benchmark
+./gradlew :shared:desktopTest --tests '*LiveInnerTubeClientBenchmarkTest' -DrunLiveInnerTubeClientBenchmarks=true -DinnerTubeBenchmarkIterations=5
+
+# Real playback with seeks
+./gradlew :shared:desktopTest --tests '*LiveInnerTubePlaybackMatrixTest' -DrunLiveInnerTubePlaybackMatrix=true
+
+# Signed-out playback
+./gradlew :shared:desktopTest --tests '*LiveSignedOutPlaybackMatrixTest' -DrunLiveSignedOutPlaybackMatrix=true
+```
+
+Each enable flag has an environment form, such as `RUN_LIVE_INNERTUBE_CLIENT_TESTS=true`. Keep the minimum probe delays to avoid rate limiting. `-DinnerTubeStreamDelaySeconds` and `-DinnerTubeGroupDelaySeconds` can raise them, not lower them.
+
+Reports go under `shared/build/reports/live-innertube/`. The playback matrix writes a sanitized HAR trace. Override its three distinct URLs with `-DinnerTubePlaybackUrls=<a>,<b>,<c>` or narrow a run with `-DinnerTubePlaybackClientFilter=<c1>,<c2>` and `-DinnerTubePlaybackStreamOrdinalFilter=1,2,3`. Revalidate actual playback before enabling an excluded client; a successful player response alone is insufficient.
+
+## Parser benchmark
+
+```bash
+RUN_YOUTUBE_JSON_BENCHMARK=true ./gradlew :shared:desktopTest \
+  --tests 'com.metrolist.shared.api.YouTubeJsonBenchmarkTest' --rerun-tasks
+```
+
+This compares selective decoding and flag/vote extraction against existing fixture results. It needs no credentials or network. Timings in the Gradle XML report are diagnostic, not CI thresholds or evidence of device performance. The corpus contains no captured authenticated production responses.

@@ -25,6 +25,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -102,6 +104,10 @@ object MusicRecognitionService : KoinComponent {
                     return@withContext RecognitionStatus.Ready.also { _status.value = it }
                 }
                 val playable = result.youtubeVideoId ?: resolveYoutubeVideoId(result)
+                currentCoroutineContext().ensureActive()
+                if (cancelRequested) {
+                    return@withContext RecognitionStatus.Ready.also { _status.value = it }
+                }
                 val finalResult = result.copy(youtubeVideoId = playable)
                 val isLiked = playable?.let { SongLikeState.isLiked(it) } == true
                 runCatching {
@@ -125,6 +131,10 @@ object MusicRecognitionService : KoinComponent {
                             liked = isLiked,
                         ),
                     )
+                }
+                currentCoroutineContext().ensureActive()
+                if (cancelRequested) {
+                    return@withContext RecognitionStatus.Ready.also { _status.value = it }
                 }
                 RecognitionStatus.Success(finalResult).also { _status.value = it }
             } catch (e: CancellationException) {

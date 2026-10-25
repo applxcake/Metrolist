@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.sample
@@ -47,24 +48,24 @@ object SystemMediaManager {
         observerJob =
             scope.launch(Dispatchers.Main) {
                 launch {
-                    combine(
-                        snapshotFlow { PlayerState.currentTrack to PlayerState.isPlaying },
-                        PlayerState.playbackPosition,
-                    ) { (track, playing), position ->
+                    snapshotFlow { PlayerState.currentTrack to PlayerState.isPlaying }.collectLatest { (track, playing) ->
                         val status =
                             when {
                                 track == null -> MediaPlaybackStatus.STOPPED
                                 playing -> MediaPlaybackStatus.PLAYING
                                 else -> MediaPlaybackStatus.PAUSED
                             }
-                        MediaPlaybackState(status = status, positionMs = position)
-                    }.distinctUntilChanged()
-                        .sample(250.milliseconds)
-                        .collect { state ->
+
+                        suspend fun publish(position: Long) {
+                            val state = MediaPlaybackState(status = status, positionMs = position)
                             withContext(Dispatchers.IO) {
                                 mutex.withLock { MediaControlService.setPlaybackState(state) }
                             }
                         }
+                        publish(PlayerState.playbackPosition.value)
+                        val positions = if (playing) PlayerState.playbackPosition.sample(250.milliseconds) else PlayerState.playbackPosition
+                        positions.collect { publish(it) }
+                    }
                 }
                 launch {
                     combine(

@@ -11,6 +11,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
@@ -19,6 +20,7 @@ import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.delay
+import java.awt.Frame
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.WindowAdapter
@@ -38,9 +40,19 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
     val window = window // access the AWT window from WindowScope
     var scale by remember { mutableFloatStateOf(WaylandScale.getWindowScale(window.x, window.y)) }
 
+    var visible by remember { mutableStateOf(window.isVisible && (window !is Frame || window.extendedState and Frame.ICONIFIED == 0)) }
+
     DisposableEffect(window) {
+        fun refreshVisibility() {
+            visible = window.isVisible && (window !is Frame || window.extendedState and Frame.ICONIFIED == 0)
+            if (visible) WaylandScale.requestMonitorRefresh()
+        }
         val listener =
             object : ComponentAdapter() {
+                override fun componentShown(e: ComponentEvent) = refreshVisibility()
+
+                override fun componentHidden(e: ComponentEvent) = refreshVisibility()
+
                 override fun componentMoved(e: ComponentEvent) {
                     WaylandScale.requestMonitorRefresh()
                     // Instantly check scale when moved
@@ -53,29 +65,34 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
 
         val focusListener =
             object : WindowAdapter() {
+                override fun windowStateChanged(e: WindowEvent) = refreshVisibility()
+
                 override fun windowGainedFocus(e: WindowEvent) {
                     WaylandScale.requestMonitorRefresh()
                 }
             }
         val screenListener = PropertyChangeListener { WaylandScale.requestMonitorRefresh() }
+        window.addWindowStateListener(focusListener)
         window.addWindowFocusListener(focusListener)
         window.addPropertyChangeListener("graphicsConfiguration", screenListener)
         window.addComponentListener(listener)
         onDispose {
             window.removeComponentListener(listener)
+            window.removeWindowStateListener(focusListener)
             window.removeWindowFocusListener(focusListener)
             window.removePropertyChangeListener("graphicsConfiguration", screenListener)
         }
     }
 
     // Compositors sometimes swallow move events during active drag, so poll the in-memory monitor cache.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(window, visible) {
+        if (!visible) return@LaunchedEffect
         while (true) {
-            delay(200.milliseconds)
             val newScale = WaylandScale.getWindowScale(window.x, window.y)
             if (newScale != scale) {
                 scale = newScale
             }
+            delay(200.milliseconds)
         }
     }
 

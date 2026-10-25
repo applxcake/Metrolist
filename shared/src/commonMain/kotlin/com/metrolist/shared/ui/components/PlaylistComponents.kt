@@ -196,7 +196,7 @@ fun PlaylistHeaderMedium(
                     Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
                 } else if (!playlist?.customThumbnail.isNullOrBlank()) {
                     AsyncImage(
-                        url = playlist?.customThumbnail,
+                        url = playlist.customThumbnail,
                         modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
                         contentScale = ContentScale.Crop,
                     )
@@ -334,7 +334,7 @@ private fun PlaylistHeaderCompact(
                 Image(painterResource(cover), null, coverModifier)
             } else if (!playlist?.customThumbnail.isNullOrBlank()) {
                 AsyncImage(
-                    url = playlist?.customThumbnail,
+                    url = playlist.customThumbnail,
                     modifier = coverModifier,
                     contentScale = ContentScale.Crop,
                 )
@@ -357,7 +357,7 @@ private fun PlaylistHeaderCompact(
                 }
             } else if (!playlist?.thumbnail.isNullOrBlank()) {
                 AsyncImage(
-                    url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                    url = highResolutionArtworkUrl(playlist.thumbnail),
                     previewUrl = previewThumbnail,
                     modifier = coverModifier,
                     contentScale = ContentScale.Crop,
@@ -453,7 +453,7 @@ private fun PlaylistHeaderWide(
                 )
             } else if (!playlist?.customThumbnail.isNullOrBlank()) {
                 AsyncImage(
-                    url = playlist?.customThumbnail,
+                    url = playlist.customThumbnail,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
                     contentScale = ContentScale.Crop,
                 )

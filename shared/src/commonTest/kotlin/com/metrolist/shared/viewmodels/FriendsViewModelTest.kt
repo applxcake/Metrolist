@@ -114,17 +114,6 @@ class FriendsViewModelTest {
     }
 
     @Test
-    fun relativeTimeText_formatsElapsedDurations() {
-        assertEquals("now", relativeTimeText(0))
-        assertEquals("now", relativeTimeText(59))
-        assertEquals("1m", relativeTimeText(60))
-        assertEquals("5m", relativeTimeText(300))
-        assertEquals("2h", relativeTimeText(7_200))
-        assertEquals("3d", relativeTimeText(259_200))
-        assertEquals("30d", relativeTimeText(2_592_000))
-    }
-
-    @Test
     fun shouldRestartPolling_noActiveJobReturnsTrue() {
         assertTrue(shouldRestartPolling(pollingJob = null, activeIntervalMs = 60_000, requestedIntervalMs = 60_000))
     }

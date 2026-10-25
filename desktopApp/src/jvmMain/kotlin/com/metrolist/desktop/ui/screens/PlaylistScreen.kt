@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,9 +47,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
+import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
+import com.metrolist.desktop.storage.playlistDownloadState
 import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
@@ -89,6 +93,7 @@ import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
@@ -101,6 +106,7 @@ import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -131,10 +137,10 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
-    var selectionMode by remember(playlistInfo?.id) { mutableStateOf(false) }
-    var selectedKeys by remember(playlistInfo?.id) { mutableStateOf(emptySet<String>()) }
+    val selection = rememberSelectionState(playlistInfo?.id)
+    val metadataRevision by SongMetadataState.revision.collectAsState()
     val displayedSongs =
-        remember(songs, sortMode, sortDirection, reorderMode, searchQuery) {
+        remember(songs, sortMode, sortDirection, reorderMode, searchQuery, metadataRevision) {
             val ordered = if (reorderMode) songs else songs.sortedForPlaylist(sortMode, sortDirection)
             ordered.filterForPlaylistSearch(searchQuery)
         }
@@ -149,7 +155,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         }
 
     fun occurrenceKey(song: SongItem): String = occurrenceKeys.getValue(song)
-    val selectedSongs = if (selectedKeys.isEmpty()) emptyList() else displayedSongs.filter { occurrenceKey(it) in selectedKeys }
+    val selectedSongs = if (selection.count == 0) emptyList() else displayedSongs.filter { selection.isSelected(occurrenceKey(it)) }
 
     val listState = HomeState.rememberListState("playlist_${playlistInfo?.id ?: "unknown"}")
     val playlistMenu = rememberCursorContextMenuState()
@@ -314,12 +320,23 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
         PlaylistContent(
             trackContainer = { song, _, content ->
-                SongSwipeActions(song, enabled = !reorderMode && !selectionMode, content = content)
+                SongSwipeActions(song, enabled = !reorderMode && !selection.active, content = content)
             },
-            onDownload = { DownloadManager.downloadAll(songs) },
+            onDownload =
+                if (playlistDownloadState(songs, LibraryState.downloadStates) ==
+                    DownloadState.DOWNLOADED
+                ) {
+                    null
+                } else {
+                    { DownloadManager.downloadAll(songs) }
+                },
+            downloadedSongIds = LibraryState.downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys,
             playlist = playlistInfo,
             songs = displayedSongs,
             artworkSongs = songs,
+            reorderMode = reorderMode,
+            onReorder = PlaylistAlbumState::moveDisplayedSong,
+            onReorderFinished = PlaylistAlbumState::commitPendingReorder,
             header = {
                 PlaylistAlbumState.playlistLoadError?.let { error ->
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -364,32 +381,27 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onTrackClick = { song, index ->
                 if (index >= displayedSongs.size) {
                     PlayerState.playTrack(song, suggestions)
-                } else if (selectionMode) {
-                    val key = occurrenceKey(song)
-                    selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key
+                } else if (selection.active) {
+                    selection.toggle(occurrenceKey(song))
                 } else {
                     PlayerState.playTrack(song, displayedSongs)
                 }
             },
             onTrackLongClick = { song ->
-                if (!reorderMode) {
-                    selectionMode = true
-                    selectedKeys = selectedKeys + occurrenceKey(song)
-                }
+                if (!reorderMode) selection.begin(occurrenceKey(song))
             },
             trackTrailingContent = { song, _ ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (selectionMode) {
+                    if (selection.active) {
                         val key = occurrenceKey(song)
-                        Checkbox(checked = key in selectedKeys, onCheckedChange = {
-                            selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key
-                        })
-                    }
-                    IconButton(onClick = {
-                        menuSong = song
-                        playlistMenu.open()
-                    }) {
-                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                        Checkbox(checked = selection.isSelected(key), onCheckedChange = { selection.toggle(key) })
+                    } else {
+                        IconButton(onClick = {
+                            menuSong = song
+                            playlistMenu.open()
+                        }) {
+                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                        }
                     }
                 }
             },
@@ -422,8 +434,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         Settings.shared.playlistSongSortDirection = it
                     },
                     onReorderModeChange = {
-                        selectionMode = false
-                        selectedKeys = emptySet()
+                        selection.exit()
                         searchQuery = ""
                         reorderMode = it
                     },
@@ -431,18 +442,16 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 )
             },
             selectionControls = {
-                if (selectionMode) {
+                if (selection.active) {
+                    val displayedKeys = displayedSongs.map(::occurrenceKey)
                     SongSelectionControls(
                         selectedCount = selectedSongs.size,
-                        allSelected = displayedSongs.isNotEmpty() && displayedSongs.all { occurrenceKey(it) in selectedKeys },
-                        onDone = {
-                            selectionMode = false
-                            selectedKeys = emptySet()
-                        },
-                        onSelectAll = {
-                            val keys = displayedSongs.mapTo(mutableSetOf(), ::occurrenceKey)
-                            selectedKeys = if (selectedKeys.containsAll(keys)) selectedKeys - keys else selectedKeys + keys
-                        },
+                        selectedSongs = selectedSongs,
+                        onPlay = { selectedSongs.firstOrNull()?.let { PlayerState.playTrack(it, selectedSongs) } },
+                        onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { PlayerState.playTrack(it, s) } } },
+                        allSelected = selection.allSelected(displayedKeys),
+                        onDone = selection::exit,
+                        onSelectAll = { selection.toggleAll(displayedKeys) },
                         onPlayNext = { PlayerState.playNext(selectedSongs) },
                         onAddToQueue = { PlayerState.addToQueue(selectedSongs) },
                         onDownload = { DownloadManager.downloadAll(selectedSongs) },
@@ -451,8 +460,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                             if (isEditable) {
                                 {
                                     PlaylistAlbumState.removeSongs(selectedSongs)
-                                    selectedKeys = emptySet()
-                                    selectionMode = false
+                                    selection.exit()
                                 }
                             } else {
                                 null

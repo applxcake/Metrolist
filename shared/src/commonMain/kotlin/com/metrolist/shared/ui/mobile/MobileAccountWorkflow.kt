@@ -44,6 +44,14 @@ internal class MobileAccountWorkflow(
         error("discord_error_timeout")
     }
 
+    fun failDiscordLogin(session: DiscordAuthSession) {
+        if (pendingSession !== session) return
+        generation++
+        pendingSession = null
+        loginInProgress = false
+        error("discord_error_no_browser")
+    }
+
     suspend fun handleDiscordCallback(callback: String): Boolean {
         val session = pendingSession ?: return false
         if (callback.substringBefore('?').substringBefore('#') != session.redirectUri) return false

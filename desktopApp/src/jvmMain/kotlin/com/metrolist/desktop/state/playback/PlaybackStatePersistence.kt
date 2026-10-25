@@ -2,6 +2,7 @@ package com.metrolist.desktop.state.playback
 
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playback.hasSameStructure
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -129,12 +130,12 @@ internal class PlaybackStatePersistence(
             return
         }
         var state = lastState
-        if (state == null || state.queue != snapshot || state.repeatMode != repeatMode) {
+        if (state == null || !state.queue.hasSameStructure(snapshot)) {
             state = PersistedPlaybackState(snapshot, positionMs, repeatMode, UUID.randomUUID().toString())
             store.persistentPlaybackState = json.encodeToString(PersistedPlaybackState.serializer(), state)
             lastState = state
         }
-        val checkpoint = PlaybackPositionCheckpoint(checkNotNull(state.revision), positionMs)
+        val checkpoint = PlaybackPositionCheckpoint(checkNotNull(state.revision), positionMs, snapshot.currentIndex, repeatMode)
         if (force || checkpoint != lastPosition) {
             store.persistentPlaybackPosition = json.encodeToString(PlaybackPositionCheckpoint.serializer(), checkpoint)
             lastPosition = checkpoint
@@ -165,11 +166,18 @@ internal class PlaybackStatePersistence(
         val checkpoint =
             runCatching {
                 json.decodeFromString(PlaybackPositionCheckpoint.serializer(), store.persistentPlaybackPosition)
-            }.getOrNull()?.takeIf { it.revision == state.revision }
+            }.getOrNull()?.takeIf {
+                it.revision == state.revision &&
+                    (it.currentIndex == null || it.currentIndex in state.queue.displayedItems.indices)
+            }
         return state.copy(
             positionMs = checkpoint?.positionMs ?: state.positionMs,
-            queue = state.queue.forRestore(store.rememberShuffleAndRepeat),
-            repeatMode = if (store.rememberShuffleAndRepeat) state.repeatMode else RepeatMode.OFF,
+            queue =
+                state.queue
+                    .copy(
+                        currentIndex = checkpoint?.currentIndex ?: state.queue.currentIndex,
+                    ).forRestore(store.rememberShuffleAndRepeat),
+            repeatMode = if (store.rememberShuffleAndRepeat) checkpoint?.repeatMode ?: state.repeatMode else RepeatMode.OFF,
         )
     }
 
@@ -185,4 +193,6 @@ internal class PlaybackStatePersistence(
 private data class PlaybackPositionCheckpoint(
     val revision: String,
     val positionMs: Long,
+    val currentIndex: Int? = null,
+    val repeatMode: RepeatMode? = null,
 )

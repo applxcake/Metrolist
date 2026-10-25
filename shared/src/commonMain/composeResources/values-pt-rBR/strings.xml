@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Início</string>
     <string name="offline_mode">Modo offline</string>
     <string name="songs">Músicas</string>
@@ -266,7 +266,6 @@
     <string name="credits_license_name">Licença</string>
     <string name="credits_license_desc">Metrolist é licenciado sob a GPL-3.0</string>
     <string name="yeah">Claro!</string>
-    <string name="credits_collaborators_section">Time de heróis do Metrolist</string>
     <string name="devmode_already_active" translatable="true">Devmode já está ativo</string>
     <string name="discord_enable_rich_presence">Ativar Presença Rica do Discord</string>
     <string name="discord_listen_to_metrolist">Ouvir Metrolist</string>
@@ -904,7 +903,6 @@
     <string name="see_all">Ver tudo</string>
     <string name="select_all">Selecionar tudo</string>
     <string name="select">Selecionar</string>
-    <string name="unselect">Deselecionar</string>
     <string name="queue_selected">Selecionado</string>
     <string name="select_track_by_artist">Selecionar %1$s por %2$s</string>
     <string name="settings_storage_used">%1$s utilizados</string>
@@ -1395,7 +1393,7 @@
     <string name="detail_duration">Duração</string>
     <string name="detail_explicit">Explícito</string>
     <string name="detail_title">Título</string>
-    <string name="dislike_this_song_on_youtube_music">Marca essa música como \'Não gostei\'</string>
+    <string name="dislike_this_song_on_youtube_music">Marca essa música como \u0027Não gostei\u0027</string>
     <string name="listen_together_how_it_works_body">Ouvir em Conjunto permite que você ouça música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crie uma sala para se tornar o anfitrião\n• Compartilhe o código da sala com amigos\n• Convidados podem entrar usando o código da sala\n• Apenas o anfitrião pode controlar a reprodução</string>
     <string name="selected">Selecionado</string>
@@ -1501,9 +1499,6 @@
     <string name="spotify_login_sign_in">Login do Spotify</string>
     <string name="spotify_login_ready">Pronto para abrir a página de login do Spotify.</string>
     <string name="spotify_login_waiting">Esperando o login do Spotify…</string>
-    <string name="spotify_import_song_count">%1$d música</string>
-    <string name="spotify_import_song_count_plural">%1$d músicas</string>
-    <string name="spotify_import_import_playlists">Importe playlists</string>
     <string name="spotify_import_destination_description">Crie uma playlist sincronizada do YouTube Music ou adicione essas músicas para uma que você possa editar.</string>
     <string name="spotify_import_create_new_playlist">Crie uma nova playlist do YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlists existentes</string>
@@ -1530,7 +1525,6 @@
     <string name="search_placeholder">Pesquisar música…</string>
     <string name="spotify_import_alert_title">Importar do Spotify</string>
     <string name="spotify_import_selected_count">%1$d selecionado(s)</string>
-    <string name="spotify_import_review_title">Rever as playlists do Spotify</string>
     <string name="episodes_for_later">Episódios para depois</string>
     <string name="downloaded_episodes">Episódios baixados</string>
     <string name="no_subscribed_channels">Não há canal inscrito</string>
@@ -1539,8 +1533,6 @@
     <string name="spotify_import_imported_songs">Importou %1$d músicas.</string>
     <string name="spotify_imported_song">Importou %1$d música.</string>
     <string name="spotify_import_canceled">Importação do Spotify cancelado depois %1$d de %2$d playlists.</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d músicas</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlists / %2$d músicas</string>
     <string name="spotify_import_limit_warning">Importações do Spotify estão limitadas ás primeiras 5,000 faixas em cada playlist.</string>
     <string name="spotify_import_choose_destination">Escolha o destino</string>
     <string name="settings_app_layout">Layout do aplicativo</string>
@@ -1728,7 +1720,6 @@
     <string name="toggle_sidebar">Ativar a Sidebar</string>
     <string name="exit_fullscreen">Sair da tela cheia</string>
     <string name="go_back">Voltar</string>
-    <string name="go_forward">Avançar uma página</string>
     <string name="search_music">Procurar música</string>
     <string name="remove_from_search_history">Remover %1$s do histórico de pesquisa</string>
     <string name="stop_downloading">Parando o download</string>
@@ -1751,7 +1742,6 @@
     <string name="restore_replaces_data">Isso substitui suas configurações atuais, credenciais, contas e dados da biblioteca. O Metrolist será reiniciado automaticamente.</string>
     <string name="playlist_imports_description">Importe playlists do Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube e arquivos</string>
     <string name="settings_history_playlists_desc">Cria playlists semanais e mensais usando seu histórico de reprodução. Elas atualizam automaticamente e aparecem na sua biblioteca.</string>
-    <string name="import_large_playlist_notice">Playlist grande detectada (%1$d músicas). A importação está em execução assíncrona e irá lhe notificar quando terminar.</string>
     <string name="check_for_updates">Verificar atualizações</string>
     <string name="check_for_updates_desc">Busca automaticamente por novas versões do aplicativo</string>
     <string name="blocked_users">Usuários bloqueados</string>
@@ -2175,6 +2165,8 @@
     <string name="upload_empty_file">O arquivo selecionado está vazio ou o tamanho dele não está disponível.</string>
     <string name="upload_too_large">Os arquivos enviados para o YouTube Music devem ter menos de 300 MB.</string>
     <string name="upload_http_error">Falha ao enviar (%1$d).</string>
+    <string name="like_all">Favoritar tudo</string>
+    <string name="dislike_all">Desfavoritar tudo</string>
     <string name="downloads_empty">Não há nenhum download em progresso</string>
     <string name="downloads_empty_hint">Músicas que você for salvar para escutar offline irão aparecer aqui enquanto você os estiver baixando.</string>
     <string name="edit_playlist_cover">Editar capa da playlist</string>

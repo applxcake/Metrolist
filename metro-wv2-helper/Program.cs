@@ -75,7 +75,7 @@ namespace MetroWv2Helper
 
                 _webView.CoreWebView2.SourceChanged += OnSourceChanged;
                 string loginUrl = _provider == "spotify"
-                    ? "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+                    ? "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
                     : "https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com";
                 _webView.CoreWebView2.Navigate(loginUrl);
             }

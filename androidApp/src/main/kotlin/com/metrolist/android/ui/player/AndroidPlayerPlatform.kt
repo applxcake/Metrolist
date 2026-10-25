@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,8 +37,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
+import com.metrolist.android.App
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -59,6 +62,7 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
@@ -109,9 +113,17 @@ class AndroidPlayerPlatform(
 
     @Composable
     override fun artworkCrossfade(currentSongId: String?): PlayerArtworkCrossfade {
-        val crossfade by playerConnection.crossfadeState.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
-        val transition = crossfade?.takeUnless { it.progress >= 1f && it.nextSong.id == currentSongId }
-        return PlayerArtworkCrossfade(nextArtworkUrl = transition?.nextSong?.thumbnail, progress = transition?.progress ?: 0f)
+        val crossfade = playerConnection.crossfadeState.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
+        val nextArtwork by remember(crossfade, currentSongId) {
+            derivedStateOf {
+                crossfade.value
+                    ?.nextSongFor(currentSongId)
+                    ?.thumbnail
+            }
+        }
+        return remember(nextArtwork, crossfade) {
+            PlayerArtworkCrossfade(nextArtworkUrl = nextArtwork, progressProvider = { crossfade.value?.progress ?: 0f })
+        }
     }
 
     @Composable
@@ -458,6 +470,8 @@ class AndroidPlayerPlatform(
         duration = durationText,
         thumbnailUrl = song.thumbnail,
         isLiked = isLiked,
+        isDisliked = SongLikeState.isDisliked(song.id),
+        onDislike = { SongLikeState.toggleDislike(song) },
         onDismiss = onDismiss,
         onRemoveFromQueue = onRemoveFromQueue,
         onPlayNext = onPlayNext,
@@ -475,6 +489,7 @@ class AndroidPlayerPlatform(
         title: String,
         songs: List<SongItem>,
     ) {
-        listenTogetherManager?.prepareQueueImport(title, songs)
+        val manager = listenTogetherManager ?: AndroidListenTogetherManager.initialize(activity ?: App.instance, playerConnection)
+        manager.prepareQueueImport(title, songs)
     }
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Home</string>
     <string name="offline_mode">Offline mode</string>
     <string name="songs">Mga kanta</string>
@@ -258,7 +258,6 @@
     <string name="credits_license_name">Lisensya</string>
     <string name="credits_license_desc">Ang Metrolist ay lisensyado sa ilalim ng GPL-3.0 license</string>
     <string name="yeah">Oo!</string>
-    <string name="credits_collaborators_section">Mga nag-ambag</string>
     <string name="devmode_already_active" translatable="true">Devmode ay aktibo na</string>
     <string name="discord_enable_rich_presence">I-enable ang Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Makinig sa Metrolist</string>
@@ -887,7 +886,6 @@
     <string name="see_all">Tingnan lahat</string>
     <string name="select_all">Piliin lahat</string>
     <string name="select">Piliin</string>
-    <string name="unselect">Alisin ang pagpili</string>
     <string name="queue_selected">Napili</string>
     <string name="select_track_by_artist">Piliin ang %1$s ayon sa %2$s</string>
     <string name="settings_storage_used">%1$s ginamit</string>
@@ -1378,15 +1376,9 @@
     <string name="spotify_import_picker_description">Pumili ng isang playlist para idagdag ito sa kasalukuyang destination, o pumili ng ilan para gawin ang mga ito nang hiwalay.</string>
     <string name="spotify_import_selected_count">%1$d napili</string>
     <string name="spotify_import_playlist_label">Spotify playlist</string>
-    <string name="spotify_import_song_count">%1$d kanta</string>
-    <string name="spotify_import_song_count_plural">%1$d kanta</string>
     <string name="spotify_import_review">Review (%1$d)</string>
-    <string name="spotify_import_review_title">Suriin ang Spotify playlist</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d kanta</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlist / %2$d kanta</string>
     <string name="spotify_import_limit_warning">Limitado ang pag-import mula sa Spotify sa unang 5,000 item ng bawat playlist.</string>
     <string name="spotify_import_choose_destination">Pumili ng patutunguhan</string>
-    <string name="spotify_import_import_playlists">Import ng playlist</string>
     <string name="spotify_import_destination_description">Gumawa ng naka-sync na YouTube Music playlist o idagdag ang mga kantang ito sa playlist na maaari mong i-edit.</string>
     <string name="spotify_import_create_new_playlist">Gumawa ng bagong YouTube Music playlist</string>
     <string name="spotify_import_existing_playlists">Kasalukuyang playlist</string>
@@ -1597,7 +1589,6 @@
     <string name="exit_fullscreen">Labas sa fullscreen</string>
     <string name="fullscreen">Fullscreen</string>
     <string name="go_back">Balik</string>
-    <string name="go_forward">Sulong</string>
     <string name="search_music">Maghanap ng kanta</string>
     <string name="clear_search">Burahin ang paghahanap</string>
     <string name="remove_from_search_history">Alisin ang %1$s sa kasaysayan ng paghahanap</string>
@@ -1915,7 +1906,6 @@
     <string name="import_duplicate_playlist_message">Mayroon nang playlist na pinangalanang \"%1$s\" na may %2$d na kanta. I-import pa rin?</string>
     <string name="import_duplicate_playlist_import_anyway">I-import pa rin</string>
     <string name="import_duplicate_playlist_skip">Skip</string>
-    <string name="import_large_playlist_notice">Malaking playlist ang nakita (%1$d kanta). Ang pag-import ay tumatakbo nang asynchronous at aabisuhan ka kapag tapos na.</string>
     <string name="import_action_start">Simulan ang Pag-import</string>
     <string name="import_action_choose_file">Pumili ng file</string>
     <string name="import_cancel">Kanselahin ang pag-import</string>
@@ -2019,6 +2009,8 @@
     <string name="upload_empty_file">Walang laman ang napiling file o hindi makuha ang laki nito.</string>
     <string name="upload_too_large">Dapat mas maliit sa 300 MB ang mga file na ia-upload sa YouTube Music.</string>
     <string name="upload_http_error">Nabigo ang pag-upload (%1$d).</string>
+    <string name="like_all">Ilike lahat</string>
+    <string name="dislike_all">Idislike lahat</string>
     <string name="downloads_empty">Walang kasalukuyang pag-download</string>
     <string name="downloads_empty_hint">Dito lalabas habang dina-download ang mga kantang pinili mong i-save para mapakinggan offline.</string>
     <string name="edit_playlist_cover">I-edit ang cover ng playlist</string>

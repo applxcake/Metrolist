@@ -113,6 +113,7 @@ fun UpdatesScreen(
         }
 
     LaunchedEffect(Unit) {
+        AppUpdateManager.loadReleaseHistory()
         if (state is AppUpdateState.Idle) AppUpdateManager.check(context)
     }
 

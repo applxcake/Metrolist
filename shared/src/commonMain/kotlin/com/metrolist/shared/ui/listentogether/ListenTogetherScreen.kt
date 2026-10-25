@@ -45,8 +45,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.byValue
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -73,6 +77,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
@@ -85,6 +90,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -227,6 +233,7 @@ import com.metrolist.shared.listentogether.network.RejectionReasons
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -1130,19 +1137,19 @@ private fun ExpressiveTab(
         checked = selected,
         onCheckedChange = { onClick() },
         shapes =
-            ToggleButtonDefaults.shapes(
-                shape = ToggleButtonDefaults.roundShape,
-                pressedShape = ToggleButtonDefaults.extraSmallPressedShape,
-                checkedShape = ToggleButtonDefaults.roundShape,
+            ToggleButtonShapes(
+                shape = ToggleButtonDefaults.shape,
+                pressedShape = ToggleButtonDefaults.shapesFor(ButtonDefaults.ExtraSmallContainerHeight).pressedShape,
+                checkedShape = ToggleButtonDefaults.shape,
             ),
         colors =
-            ToggleButtonDefaults.toggleButtonColors(
+            ToggleButtonDefaults.colors(
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 checkedContainerColor = MaterialTheme.colorScheme.primary,
                 checkedContentColor = MaterialTheme.colorScheme.onPrimary,
             ),
-        modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight),
+        modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight).clip(ToggleButtonDefaults.shape),
     ) {
         Text(
             text = text,
@@ -1162,6 +1169,20 @@ private fun RoomCodeInput(
     large: Boolean = false,
     length: Int = ROOM_CODE_LENGTH,
 ) {
+    val textFieldState = rememberTextFieldState(initialText = value)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(value) {
+        if (textFieldState.text.toString() != value) {
+            textFieldState.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { text ->
+            if (text != latestValue) latestOnValueChange(text)
+        }
+    }
+
     var focused by remember { mutableStateOf(false) }
     val label = stringResource(Res.string.listen_together_lobby_code)
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -1197,9 +1218,16 @@ private fun RoomCodeInput(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
+                state = textFieldState,
+                inputTransformation =
+                    InputTransformation.byValue { _, proposed ->
+                        proposed
+                            .filter { it.isLetterOrDigit() }
+                            .take(ROOM_CODE_LENGTH)
+                            .toString()
+                            .uppercase()
+                    },
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions =
                     KeyboardOptions(
                         capitalization = KeyboardCapitalization.Characters,
@@ -1213,7 +1241,7 @@ private fun RoomCodeInput(
                         .fillMaxWidth()
                         .onFocusChanged { focused = it.isFocused }
                         .semantics { contentDescription = label },
-                decorationBox = { innerTextField ->
+                decorator = { innerTextField ->
                     Box {
                         Box(modifier = Modifier.size(1.dp).alpha(0f)) { innerTextField() }
                         Row(

@@ -65,6 +65,14 @@ class MusicVideoCounterpartTest {
         assertEquals(2_100L, map.mapPosition(700))
     }
 
+    @Test
+    fun reversesVideoToTrackSegmentsForLyricsPlaybackOnVideoTimeline() {
+        val videoToTrack = CounterpartPositionMap(listOf(CounterpartSegment(0, 4_492, 10_000)))
+
+        assertEquals(4_992L, videoToTrack.mapPosition(500L))
+        assertEquals(500L, videoToTrack.reversed().mapPosition(4_992L))
+    }
+
     private fun wrapperResponse(
         includeLeadingItem: Boolean = false,
         segment: String =

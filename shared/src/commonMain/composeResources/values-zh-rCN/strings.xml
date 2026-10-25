@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">首页</string>
     <string name="offline_mode">离线模式</string>
     <string name="songs">歌曲</string>
@@ -231,7 +231,6 @@
     <string name="credits_license_name">许可</string>
     <string name="credits_license_desc">Metrolist 采用 GPL-3.0 许可证授权。</string>
     <string name="yeah">耶！</string>
-    <string name="credits_collaborators_section">贡献者</string>
     <string name="devmode_already_active" translatable="true">开发模式已激活</string>
     <string name="discord_listen_to_metrolist">收听 Metrolist</string>
     <string name="discord_login_description">连接您的 Discord 账号</string>
@@ -567,4 +566,6 @@
     <string name="upload_empty_file">所选文件为空或无法获取其大小。</string>
     <string name="upload_too_large">上传到 YouTube Music 的文件必须小于 300 MB。</string>
     <string name="upload_http_error">上传失败（%1$d）。</string>
+    <string name="like_all">全部点赞</string>
+    <string name="dislike_all">倒赞所有</string>
 </resources>

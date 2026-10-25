@@ -21,6 +21,7 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
@@ -240,7 +241,6 @@ actual fun PlayerConnectedButtonGroup(
         )
     val sliderState = rememberSliderState(value = volume)
     sliderState.value = volume
-    sliderState.onValueChange = onVolumeChange
 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val groups =
@@ -271,7 +271,7 @@ actual fun PlayerConnectedButtonGroup(
                                             actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                                         }.withStaticCorners(),
-                                    colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                                    colors = FilledTonalToggleButtonDefaults.colors(),
                                     contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
                                     modifier =
                                         Modifier
@@ -331,7 +331,8 @@ actual fun PlayerConnectedButtonGroup(
                                         ) {
                                             VerticalSlider(
                                                 state = sliderState,
-                                                reverseDirection = true,
+                                                onValueChange = onVolumeChange,
+                                                topToBottom = false,
                                                 interactionSource = sliderInteraction,
                                                 modifier =
                                                     Modifier.padding(12.dp).height(200.dp).semantics {

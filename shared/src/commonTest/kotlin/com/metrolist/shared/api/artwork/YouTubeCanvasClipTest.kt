@@ -3,6 +3,7 @@ package com.metrolist.shared.api.artwork
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -13,6 +14,31 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class YouTubeCanvasClipTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun pausedClockDoesNotReadPositionAndResumesTheSameClip() =
+        runTest {
+            val playback = CanvasClockSnapshot(playWhenReady = true, playing = true)
+            val job = playback.start(this, listOf(YouTubeCanvasClip(1_000, 4_000), YouTubeCanvasClip(8_000, 11_000)))
+            runCurrent()
+            playback.position = 1_200
+            advanceTimeBy(100)
+            runCurrent()
+            playback.playWhenReady = false
+            advanceTimeBy(100)
+            runCurrent()
+            val reads = playback.positionReads
+            advanceTimeBy(3_600_000)
+            runCurrent()
+            assertEquals(reads, playback.positionReads)
+            playback.playWhenReady = true
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(listOf(1_000L), playback.seeks)
+            assertEquals(1_200L, playback.updates.last())
+            job.cancelAndJoin()
+        }
+
     @Test
     fun shortClipsStayWithinKnownVideoDuration() {
         val clips = youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, 10_000L) { it - 1 }
@@ -150,9 +176,16 @@ class YouTubeCanvasClipTest {
 private class CanvasClockSnapshot(
     var position: Long = 0L,
     var playing: Boolean = false,
-    var playWhenReady: Boolean = false,
+    playWhenReady: Boolean = false,
     var ended: Boolean = false,
 ) {
+    private val playIntent = MutableStateFlow(playWhenReady)
+    var playWhenReady: Boolean
+        get() = playIntent.value
+        set(value) {
+            playIntent.value = value
+        }
+    var positionReads = 0
     val updates = mutableListOf<Long>()
     val seeks = mutableListOf<Long>()
 
@@ -162,9 +195,12 @@ private class CanvasClockSnapshot(
     ) = scope.backgroundScope.launch {
         runYouTubeCanvasPlaybackClock(
             clips = clips,
-            currentPositionMs = { position },
+            currentPositionMs = {
+                positionReads++
+                position
+            },
             isPlaying = { playing },
-            playWhenReady = { playWhenReady },
+            playWhenReady = playIntent,
             isEnded = { ended },
             updatePlaybackPosition = updates::add,
             seekTo = { target ->

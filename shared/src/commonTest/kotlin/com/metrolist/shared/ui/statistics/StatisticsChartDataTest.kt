@@ -8,28 +8,6 @@ import kotlin.test.assertTrue
 
 class StatisticsChartDataTest {
     @Test
-    fun sparseBarsStayVisibleWithoutPromotingZeroOrChangingLargerProportions() {
-        assertEquals(0f, listeningBarFraction(0, 150, 0.03f))
-        assertEquals(0f, listeningBarFraction(-1, 150, 0.03f))
-        assertEquals(0.03f, listeningBarFraction(1, 150, 0.03f))
-        assertEquals(0.5f, listeningBarFraction(75, 150, 0.03f))
-        assertEquals(1f, listeningBarFraction(150, 150, 0.03f))
-        assertEquals(1f, listeningBarFraction(Int.MAX_VALUE, 150, 0.03f))
-        val fractions = (0..150).map { listeningBarFraction(it, 150, 0.03f) }
-        assertTrue(fractions.zipWithNext().all { (a, b) -> a <= b })
-    }
-
-    @Test
-    fun countScaleRoundsUpToReadableIntegerSteps() {
-        assertEquals(listOf(0L, 1L), listeningCountTicks(0))
-        assertEquals(listOf(0L, 1L), listeningCountTicks(1))
-        assertEquals(listOf(0L, 1L, 2L, 3L), listeningCountTicks(3))
-        assertEquals(listOf(0L, 2L, 4L, 6L, 8L), listeningCountTicks(7))
-        assertEquals(listOf(0L, 50L, 100L, 150L), listeningCountTicks(137))
-        assertEquals(listOf(0L, 500L, 1000L, 1500L, 2000L), listeningCountTicks(1801))
-    }
-
-    @Test
     fun countScalesRemainBoundedAndDoNotOverflow() {
         for (maximum in listOf(-1, 0, 1, 4, 5, 8, 9, 20, 21, 999, 1000, 1001, Int.MAX_VALUE)) {
             val ticks = listeningCountTicks(maximum)

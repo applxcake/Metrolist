@@ -84,6 +84,7 @@ import com.metrolist.shared.generated.resources.settings_home_section_items
 import com.metrolist.shared.generated.resources.settings_open_log_folder
 import com.metrolist.shared.generated.resources.settings_open_log_folder_description
 import com.metrolist.shared.generated.resources.settings_playback_speed_locked_listen_together
+import com.metrolist.shared.generated.resources.settings_storage_summary
 import com.metrolist.shared.generated.resources.settings_view_application_logs
 import com.metrolist.shared.generated.resources.settings_view_application_logs_description
 import com.metrolist.shared.model.ArtistSource
@@ -91,6 +92,7 @@ import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
+import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -137,6 +139,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 SettingsPageId.LYRICS_AI_TRANSLATION,
                 SettingsPageId.LYRICS_ROMANIZATION,
                 SettingsPageId.PLAYER_ARTWORK,
+                SettingsPageId.PLAYER_STYLE,
             )
     val systemDefaultLabel = stringResource(Res.string.app_language_system)
     val systemLocale = Locale.getDefault()
@@ -161,9 +164,8 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         }
     val contentCountryChoices =
         listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
-            (Locale.getISOCountries().asSequence() + Locale.getAvailableLocales().asSequence().map(Locale::getCountry))
-                .filter(String::isNotBlank)
-                .distinct()
+            contentCountryCodes
+                .asSequence()
                 .map { code ->
                     SettingsChoice(
                         code,
@@ -308,17 +310,19 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
     ) {
         val downloadedFiles = LibraryState.downloadedFiles
         val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
-        val storageSummary by
-            produceState<String?>(null, downloadedFiles, cachedSongIds, formatFileSize) {
+        val storageSizes by
+            produceState<Pair<String, String>?>(null, downloadedFiles, cachedSongIds, formatFileSize) {
                 value =
                     withContext(Dispatchers.IO) {
                         val downloadSize = DownloadManager.getDownloadDir().walkTopDown().sumOf { it.length() }
                         val cacheSize = SongCacheManager.getCacheSizeBytes()
                         val totalUsed = downloadSize + cacheSize
                         val freeBytes = DownloadManager.getDownloadDir().freeSpace
-                        "${formatFileSize(totalUsed)} used \u2022 ${formatFileSize(freeBytes)} free"
+                        formatFileSize(totalUsed) to formatFileSize(freeBytes)
                     }
             }
+
+        val storageSummary = storageSizes?.let { (used, free) -> stringResource(Res.string.settings_storage_summary, used, free) }
 
         Card(
             modifier =

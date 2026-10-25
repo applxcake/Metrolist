@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -116,12 +115,15 @@ import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.libraryCover
+import com.metrolist.shared.ui.components.menuAnchorSemantics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
-import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
+import com.metrolist.shared.ui.player.staticConnectedLeadingButtonShapes
+import com.metrolist.shared.ui.player.staticConnectedTrailingButtonShapes
 import com.metrolist.shared.viewmodels.LibraryPresentation
 import com.metrolist.shared.viewmodels.LibraryPresentationInput
 import org.jetbrains.compose.resources.stringResource
@@ -210,7 +212,8 @@ fun LibraryContent(
     val sortType = LibrarySortType.valueOf(sorting.sort.name)
     val sortDirection = sorting.direction
     val gridColumns = Settings.shared.libraryGridColumns
-    val pinchColumns = if (useGridItemSize) Settings.shared.libraryPinchColumns else 0
+    val useDesktopUi = LocalUseDesktopUi.current
+    val pinchColumns = if (useGridItemSize && !useDesktopUi) Settings.shared.libraryPinchColumns else 0
     val sizedGrid = isGridView && useGridItemSize && pinchColumns == 0
     val gridGap = if (isGridView) (14 - (if (pinchColumns > 0) pinchColumns else gridColumns) * 2).dp else 8.dp
     // Sized grids use the same cell size and spacing as the home carousels and the speed dial.
@@ -290,7 +293,7 @@ fun LibraryContent(
                         GridCells.Adaptive((360f / gridColumns).dp)
                     },
                 state = scrollState,
-                modifier = Modifier.fillMaxSize().libraryGridPinch(isGridView, useGridItemSize),
+                modifier = Modifier.fillMaxSize().libraryGridPinch(isGridView && !useDesktopUi, useGridItemSize),
                 contentPadding =
                     PaddingValues(
                         top = topPadding,
@@ -508,7 +511,10 @@ private fun LibraryHeader(
             Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
                 SplitButtonLayout(
                     leadingButton = {
-                        SplitButtonDefaults.TonalLeadingButton(onClick = { sortExpanded = true }) {
+                        SplitButtonDefaults.TonalLeadingButton(
+                            onClick = { sortExpanded = true },
+                            modifier = Modifier.menuAnchorSemantics(sortExpanded),
+                        ) {
                             Text(
                                 text = text.sortLabels.getValue(sortType),
                                 maxLines = 1,
@@ -618,9 +624,9 @@ private fun LibraryHeader(
                                     if (index ==
                                         0
                                     ) {
-                                        ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                        staticConnectedLeadingButtonShapes()
                                     } else {
-                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                        staticConnectedTrailingButtonShapes()
                                     },
                                 contentPadding = PaddingValues(0.dp),
                             ) {
@@ -713,7 +719,6 @@ private fun AutoPlaylistItem(
     isGridView: Boolean,
     sharedTransitionScope: SharedTransitionScope?,
 ) {
-    val artworkRadius = if (isGridView) uiEnhanced(6.dp, 12.dp) else 4.dp
     val prefix = "library_auto_"
     val artworkState = sharedTransitionScope.rememberKey("${prefix}artwork_${playlist.type}")
     val iconState = sharedTransitionScope.rememberKey("${prefix}icon_${playlist.type}")
@@ -753,7 +758,6 @@ private fun AutoPlaylistItem(
                     thumbnail = null,
                     icon = playlist.icon,
                     artworkModifier = artworkModifier,
-                    artworkShape = RoundedCornerShape(artworkRadius),
                     titleModifier = titleModifier,
                     subtitleModifier = subtitleModifier,
                     iconModifier = iconModifier,
@@ -769,7 +773,6 @@ private fun AutoPlaylistItem(
                     thumbnail = null,
                     icon = playlist.icon,
                     artworkModifier = artworkModifier,
-                    artworkShape = RoundedCornerShape(artworkRadius),
                     titleModifier = titleModifier,
                     subtitleModifier = subtitleModifier,
                     iconModifier = iconModifier,
@@ -825,7 +828,6 @@ private fun LibraryItem(
         }
     val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
     val isArtist = item is ArtistItem
-    val artworkRadius = if (isGridView) uiEnhanced(6.dp, 12.dp) else 4.dp
     val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
 
     LibraryCardLayout(
@@ -849,7 +851,6 @@ private fun LibraryItem(
                 animatedVisibilityScope = this@LibraryCardLayout,
             )
 
-        val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(artworkRadius)
         val defaultLogoCover =
             (item as? PlaylistItem)
                 ?.takeIf { it.isLocal && it.customThumbnail.isNullOrBlank() }
@@ -866,7 +867,6 @@ private fun LibraryItem(
                         icon = null,
                         isArtist = isArtist,
                         artworkModifier = artworkModifier,
-                        artworkShape = artworkShape,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
                         artworkOverlay = albumPlayOverlay(onAlbumPlay),
@@ -886,9 +886,7 @@ private fun LibraryItem(
                         localArtwork = null,
                         cover = defaultLogoCover,
                         icon = null,
-                        isArtist = isArtist,
                         artworkModifier = artworkModifier,
-                        artworkShape = artworkShape,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
                         artworkOverlay = albumPlayOverlay(onAlbumPlay),

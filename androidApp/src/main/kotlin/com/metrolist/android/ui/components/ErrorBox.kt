@@ -7,7 +7,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,7 +33,7 @@ fun ErrorBox(error: String) {
     val context = LocalContext.current
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
-    Box {
+    Column {
         Text(stringResource(Res.string.error_occurred))
 
         Spacer(Modifier.height(8.dp))

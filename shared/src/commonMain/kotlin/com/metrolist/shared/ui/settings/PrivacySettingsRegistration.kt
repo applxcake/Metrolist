@@ -22,8 +22,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,8 +41,6 @@ import kotlin.math.roundToInt
 @Composable
 internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSettingsHost) {
     val settings = Settings.shared
-    val hiddenItemsVersion by HiddenLibraryItems.version.collectAsState()
-    val blockedContentVersion by BlockedContent.version.collectAsState()
     val historyChoices =
         listOf(5f, 10f, 15f, 30f, 60f).map { seconds ->
             SettingsChoice(seconds.toInt().toString(), "${seconds.toInt()} s")
@@ -156,7 +152,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
     }
 
     if (SettingsPageId.HIDDEN_LIBRARY_ITEMS in host.availablePages) {
-        val hiddenItems = remember(hiddenItemsVersion) { HiddenLibraryItems.all() }
+        val hiddenItems = remember(settings.hiddenLibraryPlaylistsJson) { HiddenLibraryItems.all() }
         page(
             id = SettingsPageId.HIDDEN_LIBRARY_ITEMS,
             title = stringResource(Res.string.hidden_playlists),
@@ -201,7 +197,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
     }
 
     if (SettingsPageId.BLOCKED_SONGS in host.availablePages) {
-        val blockedSongs = remember(blockedContentVersion) { BlockedContent.songs() }
+        val blockedSongs = BlockedContent.songs()
         page(
             id = SettingsPageId.BLOCKED_SONGS,
             title = stringResource(Res.string.blocked_songs),
@@ -219,22 +215,28 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                         onClick = {},
                     )
                 } else {
-                    blockedSongs.forEach { song ->
-                        action(
-                            id = "blockedSong:${song.id}",
-                            title = song.title,
-                            description = song.artistNames.joinToString(", ").ifBlank { song.id },
-                        ) {
-                            if (!SongLikeState.removeDislike(song.id)) BlockedContent.unblockSong(song.id)
-                        }
-                    }
+                    items(
+                        remember(blockedSongs) {
+                            blockedSongs.map { song ->
+                                SettingsItemRegistration(
+                                    id = "blockedSong:${song.id}",
+                                    title = song.title,
+                                    description = song.artistNames.joinToString(", ").ifBlank { song.id },
+                                    control = SettingsControl.ACTION,
+                                    onClick = {
+                                        if (!SongLikeState.removeDislike(song.id)) BlockedContent.unblockSong(song.id)
+                                    },
+                                )
+                            }
+                        },
+                    )
                 }
             }
         }
     }
 
     if (SettingsPageId.BLOCKED_ARTISTS in host.availablePages) {
-        val blockedArtists = remember(blockedContentVersion) { BlockedContent.artists() }
+        val blockedArtists = BlockedContent.artists()
         page(
             id = SettingsPageId.BLOCKED_ARTISTS,
             title = stringResource(Res.string.blocked_artists),
@@ -252,23 +254,32 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                         onClick = {},
                     )
                 } else {
-                    blockedArtists.forEach { artist ->
-                        custom(id = "blockedArtist:${artist.id}", title = artist.name) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = artist.name,
-                                    modifier = Modifier.weight(1f).clickable { host.onOpenArtist(artist.id) },
-                                    style = MaterialTheme.typography.bodyLarge,
+                    items(
+                        remember(blockedArtists, host.onOpenArtist) {
+                            blockedArtists.map { artist ->
+                                SettingsItemRegistration(
+                                    id = "blockedArtist:${artist.id}",
+                                    title = artist.name,
+                                    control = SettingsControl.CUSTOM,
+                                    customContent = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = artist.name,
+                                                modifier = Modifier.weight(1f).clickable { host.onOpenArtist(artist.id) },
+                                                style = MaterialTheme.typography.bodyLarge,
+                                            )
+                                            IconButton(onClick = { BlockedContent.unblockArtist(artist.id) }) {
+                                                Icon(MetrolistIcons.Filled.Remove, stringResource(Res.string.unblock))
+                                            }
+                                        }
+                                    },
                                 )
-                                IconButton(onClick = { BlockedContent.unblockArtist(artist.id) }) {
-                                    Icon(MetrolistIcons.Filled.Remove, stringResource(Res.string.unblock))
-                                }
                             }
-                        }
-                    }
+                        },
+                    )
                 }
             }
         }

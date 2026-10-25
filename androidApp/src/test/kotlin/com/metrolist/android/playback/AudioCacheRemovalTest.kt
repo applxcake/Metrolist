@@ -6,9 +6,14 @@ import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
@@ -27,7 +33,12 @@ class AudioCacheRemovalTest {
     fun bulkDownloadedIdsValidateOnlyDownloadCandidatesAndMatchSingleChecks() =
         runBlocking {
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val reads = AtomicInteger()
+            val database =
+                Room
+                    .inMemoryDatabaseBuilder(context, MusicDatabase::class.java)
+                    .setQueryCallback({ sql, _ -> if (sql.startsWith("SELECT * FROM cached_audio")) reads.incrementAndGet() }, { it.run() })
+                    .build()
             val file = File(context.cacheDir, "batch-audio").apply { writeBytes(ByteArray(2048)) }
             val empty = File(context.cacheDir, "batch-empty").apply { writeBytes(byteArrayOf()) }
             try {
@@ -57,12 +68,122 @@ class AudioCacheRemovalTest {
                 assertEquals(setOf("valid"), manager.downloadedIds(candidates))
                 assertTrue(manager.downloadedIds(emptyList()).isEmpty())
                 for (id in candidates.take(5)) assertEquals(manager.isDownloaded(id), id in manager.downloadedIds(candidates))
+                reads.set(0)
+                assertEquals(setOf("valid", "cache"), manager.cachedSongIds(candidates.toSet()))
+                assertEquals(1, reads.get())
+                assertEquals(1L, database.dao().cachedAudio("valid")?.lastAccessedAt)
+                assertEquals(setOf("valid", "cache", "unselected"), manager.cachedSongIds())
             } finally {
                 database.close()
                 file.delete()
                 empty.delete()
             }
         }
+
+    @Test
+    fun unlimitedCachingStoresMultipleSongsWhenAutomaticQueueLoadingIsDisabled() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.autoLoadMore = false
+            Settings.shared.maxSongCacheSize = -1
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val requests = AtomicInteger()
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor {
+                        requests.incrementAndGet()
+                        error("Automatic caching must use captured playback bytes")
+                    }.build()
+            DirectPlaybackCache.clear()
+            try {
+                val manager = AudioCacheManager(context, database, client)
+                for ((index, id) in listOf("uncoupled-cache-first", "uncoupled-cache-second", "uncoupled-cache-disabled").withIndex()) {
+                    if (index == 2) Settings.shared.maxSongCacheSize = 0
+                    val resource =
+                        PlaybackResource(
+                            id,
+                            "https://audio.example/$id",
+                            emptyMap(),
+                            null,
+                            null,
+                            contentLengthBytes = 4096L,
+                            mimeType = "audio/mpeg",
+                        )
+                    val capture = requireNotNull(DirectPlaybackCache.begin(resource, playbackCaptureDirectory(context), 8192L))
+                    capture.record(0L, ByteArray(4096), 4096L)
+                    capture.close()
+                    manager.cacheSong(SongItem(id, id, null, listOf(ArtistTiny(null, "Artist")), null), resource)
+                }
+                assertEquals(0, requests.get())
+                assertEquals(setOf("uncoupled-cache-first", "uncoupled-cache-second"), manager.cachedSongIds())
+                assertEquals(8192L, manager.getCacheSizeBytes())
+            } finally {
+                DirectPlaybackCache.clear()
+                database.close()
+                Settings.replaceSharedForTest(null)
+                listOf("uncoupled-cache-first", "uncoupled-cache-second", "uncoupled-cache-disabled").forEach { id ->
+                    File(context.filesDir, "audio_cache/$id.mp3").delete()
+                }
+            }
+        }
+
+    @Test
+    fun explicitlyRemovedCacheSongIsNotAddedAgainByAutomaticCaching() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.autoLoadMore = true
+            Settings.shared.maxSongCacheSize = 1
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val audioFile = File(context.cacheDir, "cached-song.opus").apply { writeBytes(ByteArray(5_000)) }
+            try {
+                database.dao().upsert(SongEntity("song", "Song", isCached = true))
+                database.dao().upsert(
+                    CachedAudioEntity(
+                        "song",
+                        "Song",
+                        "Artist",
+                        filePath = audioFile.path,
+                        fileSize = audioFile.length(),
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "INTERNAL",
+                        kind = KIND_CACHE,
+                    ),
+                )
+                val manager = AudioCacheManager(context, database)
+
+                assertTrue(manager.removeCache("song", playbackInstanceId = 10L))
+                manager.cacheSong(
+                    SongItem("song", "Song", null, emptyList(), null),
+                    PlaybackResource(
+                        videoId = "song",
+                        url = "https://audio.example/song",
+                        headers = emptyMap(),
+                        loudnessDb = null,
+                        expiresAt = null,
+                    ),
+                    playbackInstanceId = 10L,
+                    isCurrentSong = true,
+                )
+
+                assertNull(database.dao().cachedAudio("song"))
+                assertFalse(audioFile.exists())
+            } finally {
+                database.close()
+                audioFile.delete()
+            }
+        }
+
+    @Test
+    fun manualCacheRemovalAppliesUntilTheSongStartsInANewPlaybackInstance() {
+        assertTrue(shouldSkipManuallyRemovedCache(true, 10L, 10L, isCurrentSong = true))
+        assertTrue(shouldSkipManuallyRemovedCache(true, 10L, 11L, isCurrentSong = false))
+        assertFalse(shouldSkipManuallyRemovedCache(true, 10L, 11L, isCurrentSong = true))
+        assertFalse(shouldSkipManuallyRemovedCache(false, null, 10L, isCurrentSong = false))
+    }
 
     @Test
     fun customFolderIdentityIncludesProviderAndTreeInsteadOfOnlyStorageKind() {

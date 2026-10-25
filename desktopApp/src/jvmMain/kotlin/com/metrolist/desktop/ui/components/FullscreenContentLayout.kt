@@ -200,7 +200,7 @@ fun FullscreenContentLayout(
 
             // Subtitle Overlay
             if (PlayerState.isSubtitleActive && !UiState.showLyricsDrawer) {
-                val playbackPos by PlayerState.playbackPosition.collectAsState(0L)
+                val playbackPos by PlayerState.playbackPosition.collectAsState()
                 val castState by PlayerState.castManager.state.collectAsState()
                 val smoothPosition =
                     rememberSmoothLyricsPosition(
@@ -259,7 +259,6 @@ internal fun DesktopLyricsContent(
     val currentSongId = PlayerState.currentTrack?.id
     val isMatchingTrack = currentSongId != null && currentSongId == LyricsState.currentLyricsSongId
     val lyricsRaw = if (isMatchingTrack) LyricsState.currentLyrics ?: "" else ""
-    val playerPos by PlayerState.playbackPosition.collectAsState(0L)
     val castState by PlayerState.castManager.state.collectAsState()
     val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
     val enrichedLyrics = if (isMatchingTrack) LyricsState.currentLyricsEntries else emptyList()
@@ -332,7 +331,7 @@ internal fun DesktopLyricsContent(
                 } else {
                     null
                 },
-            currentPosition = playerPos,
+            currentPositionFlow = PlayerState.playbackPosition,
             timingOffsetMs = if (isMatchingTrack) LyricsState.currentLyricsOffsetMs else 0,
             isPlaying = PlayerState.isPlaying,
             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },

@@ -4,6 +4,7 @@ import android.database.Cursor
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.metrolist.shared.db.HISTORY_SNAPSHOT_ARTIST_MATCH_SQL
+import com.metrolist.shared.db.HistoryCursor
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.Event
@@ -11,8 +12,10 @@ import com.metrolist.shared.db.estimateHistoryPlayedAtMs
 import com.metrolist.shared.db.historyAlbumStatistics
 import com.metrolist.shared.db.historyArtistStatistics
 import com.metrolist.shared.db.historySongStatistics
+import com.metrolist.shared.db.historyStatisticsSnapshot
 import com.metrolist.shared.db.historyStatisticsTotals
 import com.metrolist.shared.db.historyTimeBuckets
+import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistoryEntry
 import com.metrolist.shared.db.upsertHistorySong
@@ -127,23 +130,32 @@ class PlayHistoryRepository(
 
     private fun placeholders(count: Int): String = List(count) { "?" }.joinToString(",")
 
-    suspend fun getRecentHistory(limit: Int = 500): List<HistoryEntry> =
-        withContext(Dispatchers.IO) {
-            val filter = visibleHistoryFilter()
-            query(
-                """SELECT e.id, e.songId, s.title, s.albumName,
-               COALESCE(s.thumbnailUrl, '') as thumbnail_url,
-               COALESCE(s.duration, -1) as duration,
-               e.playTime, e.timestamp as played_at_ms,
-               e.source, e.remoteFeedbackToken, e.playTimeKnown,
-               h.eventId, h.title, h.artists, h.album, h.duration, h.thumbnailUrl, h.remoteFeedbackToken,
-               (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)) AS catalogArtists
-               FROM event e LEFT JOIN song s ON e.songId = s.id LEFT JOIN history_snapshot h ON h.eventId = e.id
-               WHERE 1 = 1 ${filter.sql}
-               ORDER BY e.timestamp DESC LIMIT ?""",
-                (filter.args + limit).toTypedArray(),
-            ) { c -> buildList { while (c.moveToNext()) add(cursorToEntry(c)) } }
+    suspend fun getRecentHistory(
+        limit: Int = 500,
+        before: HistoryCursor? = null,
+    ): List<HistoryEntry> =
+        withContext(Dispatchers.Default) {
+            database.recentVisibleHistory(limit, before = before, catalogArtistIds = true).map {
+                HistoryEntry(
+                    it.id,
+                    it.songId,
+                    it.title,
+                    it.artists,
+                    it.album,
+                    it.duration,
+                    it.playTimeMs,
+                    it.thumbnailUrl,
+                    it.playedAt,
+                    it.source,
+                    it.remoteFeedbackToken,
+                )
+            }
         }
+
+    suspend fun getStatisticsSnapshot(
+        sinceMs: Long,
+        untilMs: Long,
+    ) = database.historyStatisticsSnapshot(sinceMs, untilMs, catalogArtistIds = true, localTime = false)
 
     suspend fun getHistoryTotals(
         sinceMs: Long,

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,14 +22,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,6 +73,7 @@ import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.switch_youtube_channel
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationEnterTransition
@@ -179,7 +176,7 @@ fun AccountMenu(
                         .heightIn(max = maxMenuHeight)
                         .then(if (modal) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             ) {
                 AccountMenuContent(
@@ -293,7 +290,7 @@ internal fun AccountMenuContent(
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).then(modifier),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -302,6 +299,7 @@ internal fun AccountMenuContent(
         ) {
             Text(
                 stringResource(Res.string.account_menu_title, BuildConfig.APP_VERSION),
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -355,29 +353,7 @@ internal fun AccountMenuContent(
                     } else {
                         Modifier
                     },
-                trailingContent = {
-                    if (isSignedIn) {
-                        OutlinedButton(
-                            onClick = { showLogoutDialog = true },
-                            enabled = !isLoggingOut,
-                            colors =
-                                ButtonDefaults.outlinedButtonColors(
-                                    containerColor = colorScheme.surfaceContainer,
-                                    contentColor = colorScheme.onSurface,
-                                ),
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            modifier =
-                                Modifier
-                                    .height(36.dp)
-                                    .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                                    .then(focusModifier(RoundedCornerShape(18.dp))),
-                        ) {
-                            Text(
-                                stringResource(Res.string.action_logout),
-                            )
-                        }
-                    }
-                },
+                trailingContent = null,
                 onClick = {
                     onDismiss()
                     if (isSignedIn) {
@@ -413,11 +389,23 @@ internal fun AccountMenuContent(
                     iconTint = colorScheme.primary,
                     trailingContent = null,
                     first = false,
-                    last = true,
+                    last = false,
                     onClick = {
                         onDismiss()
                         onSwitchChannel()
                     },
+                    focusModifier = focusModifier,
+                )
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.action_logout),
+                    icon = MetrolistIcons.AutoMirrored.Outlined.Logout,
+                    iconSize = 28.dp,
+                    iconTint = colorScheme.primary,
+                    trailingContent = null,
+                    first = false,
+                    last = true,
+                    modifier = initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier,
+                    onClick = { if (!isLoggingOut) showLogoutDialog = true },
                     focusModifier = focusModifier,
                 )
             }

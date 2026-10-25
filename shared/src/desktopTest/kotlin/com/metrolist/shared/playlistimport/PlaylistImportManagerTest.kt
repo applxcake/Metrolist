@@ -10,6 +10,11 @@ import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -18,6 +23,56 @@ import java.nio.file.Files
 import com.russhwolf.settings.Settings as KmpSettings
 
 class PlaylistImportManagerTest {
+    @Test
+    fun youtubeImportKeepsPlaylistEpisodesAndExcludesSuggestions() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-playlist-import", ".db")
+            Files.deleteIfExists(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val body =
+                """
+                {"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Source playlist"}}},
+                "contents":{"sectionListRenderer":{"contents":[
+                  {"musicPlaylistShelfRenderer":{"title":{"simpleText":"Tracks"},"contents":[
+                    {"musicResponsiveListItemRenderer":{
+                      "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"}]}}}],
+                      "playlistItemData":{"videoId":"song"}
+                    }},
+                    {"musicMultiRowListItemRenderer":{
+                      "onTap":{"watchEndpoint":{"videoId":"episode","watchEndpointMusicSupportedConfigs":{
+                        "watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}
+                      }}},
+                      "title":{"runs":[{"text":"Episode"}]}
+                    }}
+                  ]}},
+                  {"musicShelfRenderer":{"title":{"simpleText":"Suggestions"},"contents":[
+                    {"musicResponsiveListItemRenderer":{
+                      "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Suggestion"}]}}}],
+                      "playlistItemData":{"videoId":"suggestion"}
+                    }}
+                  ]}}
+                ]}}}
+                """.trimIndent()
+            val client =
+                HttpClient(MockEngine { respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json")) }) {
+                    install(ContentNegotiation) { json() }
+                }
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
+                val (title, songs) = manager.loadYouTubePlaylist("PL1234567890").getOrThrow()
+
+                assertEquals("Source playlist", title)
+                assertEquals(listOf("song", "episode"), songs.map(SongItem::id))
+                assertEquals("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", songs.last().musicVideoType)
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun parsesQuotedCsvAndYouTubeLinks() {
         val tracks =

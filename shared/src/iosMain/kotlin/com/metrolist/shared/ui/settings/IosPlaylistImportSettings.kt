@@ -65,6 +65,7 @@ import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_url
 import com.metrolist.shared.generated.resources.spotify_import_create_new_playlist
 import com.metrolist.shared.generated.resources.track
+import com.metrolist.shared.playlistimport.CsvPlaylist
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
@@ -76,6 +77,7 @@ import com.metrolist.shared.playlistimport.UnifiedPlaylistImporter
 import com.metrolist.shared.playlistimport.UniversalPlaylistParser
 import com.metrolist.shared.playlistimport.decodePlaylistText
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -105,6 +107,8 @@ fun IosPlaylistImportSettings(
     var input by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf<List<PlaylistImportManager.CsvTrack>>(emptyList()) }
+    var pendingCsv by remember { mutableStateOf<CsvPlaylist?>(null) }
+    var sourceYouTubePlaylistId by remember { mutableStateOf<String?>(null) }
     var provider by remember { mutableStateOf<ImportSourceType?>(null) }
     var destination by remember { mutableStateOf<PlaylistImportManager.Destination>(PlaylistImportManager.Destination.NewLocal) }
     var progress by remember { mutableStateOf<ImportProgressState>(ImportProgressState.Idle) }
@@ -132,18 +136,26 @@ fun IosPlaylistImportSettings(
             scope.launch {
                 val currentJob = currentCoroutineContext()[Job]
                 tracks = emptyList()
+                pendingCsv = null
                 provider = null
+                sourceYouTubePlaylistId = null
                 title = ""
                 progress = ImportProgressState.FetchingMetadata(file?.name ?: input)
                 try {
                     val data =
                         if (file != null) {
-                            val parsed = UniversalPlaylistParser.parseImportable(decodePlaylistText(file.bytes))
-                            if (parsed.isEmpty()) throw ImportException(ImportErrorKey.NoTracksRecognized)
-                            ImportedPlaylistData(
-                                title = file.name.substringBeforeLast('.', file.name).ifBlank { defaultImportedPlaylistTitle },
-                                tracks = parsed,
-                                source = textFileSource,
+                            val data =
+                                UniversalPlaylistParser.prepareFile(
+                                    decodePlaylistText(file.bytes),
+                                    file.name,
+                                    file.name.substringBeforeLast('.', file.name).ifBlank { defaultImportedPlaylistTitle },
+                                    textFileSource,
+                                )
+                            data.copy(
+                                tracks =
+                                    UniversalPlaylistParser.importableTracks(data.tracks).also {
+                                        if (it.isEmpty() && data.csv == null) throw ImportException(ImportErrorKey.NoTracksRecognized)
+                                    },
                             )
                         } else {
                             val value = input.trim()
@@ -161,6 +173,7 @@ fun IosPlaylistImportSettings(
                                             )
                                         },
                                     source = youtubeMusicSource,
+                                    sourceYouTubePlaylistId = playlistId,
                                 )
                             } else {
                                 UnifiedPlaylistImporter
@@ -170,9 +183,16 @@ fun IosPlaylistImportSettings(
                             }
                         }
                     tracks = data.tracks
+                    pendingCsv = data.csv
                     provider = data.provider
+                    sourceYouTubePlaylistId = data.sourceYouTubePlaylistId
                     title = data.title
-                    progress = ImportProgressState.LoadingTracks(data.source, data.tracks.size, data.tracks.size)
+                    progress =
+                        if (data.csv == null) {
+                            ImportProgressState.LoadingTracks(data.source, data.tracks.size, data.tracks.size)
+                        } else {
+                            ImportProgressState.Idle
+                        }
                 } catch (error: CancellationException) {
                     if (operation === currentJob) progress = ImportProgressState.Idle
                     throw error
@@ -209,7 +229,16 @@ fun IosPlaylistImportSettings(
                             return@launch
                         }
                     }
-                    UnifiedPlaylistImporter.executeImport(manager, title, tracks, target, provider) { progress = it }.getOrThrow()
+                    UnifiedPlaylistImporter
+                        .executeImport(
+                            manager,
+                            title,
+                            tracks,
+                            target,
+                            provider,
+                            sourceYouTubePlaylistId,
+                        ) { progress = it }
+                        .getOrThrow()
                 } catch (error: CancellationException) {
                     if (operation === currentJob) progress = ImportProgressState.Idle
                 } catch (error: Exception) {
@@ -329,6 +358,28 @@ fun IosPlaylistImportSettings(
             }
         }
         ImportProgressMessage(progress)
+    }
+
+    pendingCsv?.let { csv ->
+        CsvColumnMappingDialog(
+            csv = csv,
+            onDismiss = { pendingCsv = null },
+            onConfirm = { mapping ->
+                pendingCsv = null
+                try {
+                    tracks = UniversalPlaylistParser.importableTracks(csv.tracks(mapping))
+                    if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksRecognized)
+                    progress = ImportProgressState.LoadingTracks(textFileSource, tracks.size, tracks.size)
+                } catch (error: Exception) {
+                    progress =
+                        ImportProgressState.Failed(
+                            error.message.orEmpty(),
+                            error,
+                            (error as? ImportException)?.errorKey ?: ImportErrorKey.Generic,
+                        )
+                }
+            },
+        )
     }
 
     duplicate?.let { detected ->

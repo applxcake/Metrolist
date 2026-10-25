@@ -2,6 +2,7 @@ package com.metrolist.shared.model
 
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongMetadataState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -27,7 +28,7 @@ data class SongItem(
     val libraryAddToken: String? = null,
     val libraryRemoveToken: String? = null,
     val musicVideoType: String? = null,
-    val isUploaded: Boolean = false,
+    val isUploaded: Boolean = isUploadedType(musicVideoType),
     val isLocal: Boolean = false,
     val uploadEntityId: String? = null,
     val playlistSetVideoId: String? = null,
@@ -50,6 +51,13 @@ data class SongItem(
 
 val SongItem.artworkExplicitness: Boolean?
     get() = if (isExplicit) true else explicitness
+
+fun SongItem.matchesSongQuery(term: String): Boolean {
+    val displayed = SongMetadataState.apply(this)
+    return displayed.title.contains(term, ignoreCase = true) ||
+        displayed.artists.any { it.name.contains(term, ignoreCase = true) } ||
+        album?.name?.contains(term, ignoreCase = true) == true
+}
 
 @Serializable
 data class AlbumItem(
@@ -343,7 +351,7 @@ const val MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO = "MUSIC_VIDEO_TYPE_UNSPECIFIED_VID
 const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
 
 val SongItem.isVideoSong: Boolean
-    get() = isVideoType(musicVideoType)
+    get() = !isUploaded && isVideoType(musicVideoType)
 
 val SongItem.isOfficialMusicVideo: Boolean
     get() = isOfficialVideoType(musicVideoType)
@@ -359,6 +367,7 @@ val SongItem.canSwitchToMusicVideo: Boolean
     get() =
         !isVideoSong &&
             !isUploaded &&
+            !isUploadedType(musicVideoType) &&
             !isLocal &&
             !id.startsWith("local_") &&
             !isPodcast
@@ -367,6 +376,7 @@ val SongItem.canSwitchToAudioTrack: Boolean
     get() =
         isVideoSong &&
             !isUploaded &&
+            !isUploadedType(musicVideoType) &&
             !isLocal &&
             !id.startsWith("local_") &&
             !isPodcast
