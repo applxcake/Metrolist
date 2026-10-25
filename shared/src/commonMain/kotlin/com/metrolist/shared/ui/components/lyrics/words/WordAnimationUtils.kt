@@ -795,21 +795,21 @@ internal fun buildRomanStatics(
                     val c = cs[i]
                     drawX[i] = curX
                     curX += romWidth[i]
-                    val s0 = minOf(mainX(c.startIndex), mainX(c.endIndex))
-                    val s1 = maxOf(mainX(c.startIndex), mainX(c.endIndex))
-                    mainStart[i] = s0
-                    mainEnd[i] = s1
+                    val s0 = sylBounds.startX.getOrElse(c.wordIndex) { mainX(c.startIndex) }
+                    val s1 = sylBounds.endX.getOrElse(c.wordIndex) { mainX(c.endIndex) }
+                    mainStart[i] = minOf(s0, s1)
+                    mainEnd[i] = maxOf(s0, s1)
                     if (c.wordIndex > maxWordIdx) maxWordIdx = c.wordIndex
                 }
             } else {
                 for (i in 0 until n) {
                     val c = cs[i]
                     drawX[i] = getX(c.startIndex) - lineStart + lineLeft + getShift(c.wordIndex)
-                    val s0 = minOf(mainX(c.startIndex), mainX(c.endIndex))
-                    val s1 = maxOf(mainX(c.startIndex), mainX(c.endIndex))
-                    mainStart[i] = s0
-                    mainEnd[i] = s1
-                    romWidth[i] = if (c.visibleWidth > 0f) c.visibleWidth else c.romanWidth
+                    val s0 = sylBounds.startX.getOrElse(c.wordIndex) { mainX(c.startIndex) }
+                    val s1 = sylBounds.endX.getOrElse(c.wordIndex) { mainX(c.endIndex) }
+                    mainStart[i] = minOf(s0, s1)
+                    mainEnd[i] = maxOf(s0, s1)
+                    romWidth[i] = c.romanWidth
                     if (c.wordIndex > maxWordIdx) maxWordIdx = c.wordIndex
                 }
             }
@@ -817,20 +817,9 @@ internal fun buildRomanStatics(
             val localEnd = FloatArray(n)
             var cumRom = 0f
             for (i in 0 until n) {
-                val c = cs[i]
                 localStart[i] = cumRom
                 cumRom += romWidth[i]
                 localEnd[i] = cumRom
-                if (!isRtlLine && i < n - 1) {
-                    val nextC = cs[i + 1]
-                    val spaceW =
-                        if (c.romanWidth > c.visibleWidth && c.visibleWidth > 0f) {
-                            c.romanWidth - c.visibleWidth
-                        } else {
-                            maxOf(0f, getX(nextC.startIndex) - getX(c.endIndex))
-                        }
-                    cumRom += spaceW
-                }
             }
             val hasWordIndex = BooleanArray(maxWordIdx + 1)
             for (c in cs) if (c.wordIndex >= 0) hasWordIndex[c.wordIndex] = true
