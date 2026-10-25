@@ -26,7 +26,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -47,6 +49,20 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopVideoLifecycleTest {
+    @Before
+    fun isolateSettings() {
+        Settings.replaceSharedForTest(
+            Settings(PropertiesSettings(Properties())).apply {
+                musicVideoPlaybackEnabled = true
+            },
+        )
+    }
+
+    @After
+    fun restoreSettings() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun backgroundCounterpartHandoffStartsVideoOnTheReplacementAudioInstance() =
         runBlocking {
@@ -55,8 +71,6 @@ class DesktopVideoLifecycleTest {
             val directory = createTempDirectory("metrolist-video-handoff").toFile()
             val previousViewer = UiState.showVideoViewer
             val previousFullscreen = UiState.showVideoFullscreen
-            Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
-            Settings.shared.musicVideoPlaybackEnabled = true
             UiState.showVideoViewer = true
             UiState.showVideoFullscreen = false
             Dispatchers.setMain(Dispatchers.Unconfined)
@@ -105,7 +119,6 @@ class DesktopVideoLifecycleTest {
                 video.close()
                 player.release()
                 stopKoin()
-                Settings.replaceSharedForTest(null)
                 UiState.showVideoViewer = previousViewer
                 UiState.showVideoFullscreen = previousFullscreen
                 Dispatchers.resetMain()
