@@ -161,7 +161,6 @@ fun SharedIntegrationsScreen(
                     else -> Unit
                 }
             },
-            showIconContainers = false,
         )
 
     SharedSettingsRegistryScreen(

@@ -48,7 +48,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -471,7 +470,6 @@ private fun CompactSettingsHome(
                 registry = registry,
                 listState = listState,
                 customPageIcons = host.customPageIcons,
-                showIconContainers = host.showIconContainers,
                 onPageSelected = onPageSelected,
                 onSearchResultSelected = onSearchResultSelected,
                 contentPadding =
@@ -608,7 +606,6 @@ private fun SettingsHomeList(
     registry: SettingsUiRegistry,
     listState: LazyListState,
     customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit>,
-    showIconContainers: Boolean,
     onPageSelected: (SettingsPageId) -> Unit,
     onSearchResultSelected: (SettingsPageId, String?) -> Unit,
     contentPadding: PaddingValues,
@@ -631,7 +628,7 @@ private fun SettingsHomeList(
         if (query.isBlank()) {
             registry.rootGroups.filter { it.pages.isNotEmpty() }.forEach { group ->
                 item(group.title) {
-                    SettingsRootGroup(group, registry, customPageIcons, showIconContainers, onPageSelected)
+                    SettingsRootGroup(group, registry, customPageIcons, onPageSelected)
                 }
             }
         } else if (searchResults.isNotEmpty()) {
@@ -829,7 +826,6 @@ private fun SettingsRootGroup(
     group: SettingsRootGroupRegistration,
     registry: SettingsUiRegistry,
     customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit>,
-    showIconContainers: Boolean,
     onPageSelected: (SettingsPageId) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -851,7 +847,6 @@ private fun SettingsRootGroup(
                         subtitle = page.subtitle,
                         icon = page.icon,
                         customIcon = customPageIcons[pageId],
-                        showIconContainer = showIconContainers,
                         first = index == 0,
                         last = index == group.pages.lastIndex,
                         onClick = { onPageSelected(pageId) },
@@ -872,7 +867,6 @@ internal fun SettingsNavigationRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     customIcon: (@Composable (Color) -> Unit)? = null,
-    showIconContainer: Boolean = false,
     iconSize: Dp = 24.dp,
     iconTint: Color? = null,
     titleFontSize: TextUnit = TextUnit.Unspecified,
@@ -905,11 +899,9 @@ internal fun SettingsNavigationRow(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tone = colors()
-        val iconContainerColor = if (showIconContainer) tone.first else Color.Transparent
-        val resolvedIconTint = iconTint ?: if (showIconContainer) tone.second else MaterialTheme.colorScheme.onSurfaceVariant
+        val resolvedIconTint = iconTint ?: MaterialTheme.colorScheme.onSurfaceVariant
         Box(
-            modifier = Modifier.size(iconSize + 8.dp).clip(CircleShape).background(iconContainerColor),
+            modifier = Modifier.size(iconSize + 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (customIcon != null) {
@@ -1244,10 +1236,3 @@ internal fun connectedShape(
     bottomStart = if (last) outer else inner,
     bottomEnd = if (last) outer else inner,
 )
-
-@Composable
-private fun colors(selected: Boolean = false): Pair<Color, Color> {
-    val scheme = MaterialTheme.colorScheme
-    if (selected) return scheme.primary to scheme.onPrimary
-    return scheme.primaryContainer to scheme.onPrimaryContainer
-}

@@ -37,7 +37,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.imageLoader
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.locale.AppLocale
@@ -128,7 +127,6 @@ fun SettingsScreen(
     val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val showIconContainers = LocalShowIconContainer.current
     val appUpdateState by AppUpdateManager.state.collectAsState()
     val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
     val configuration = LocalConfiguration.current
@@ -388,7 +386,6 @@ fun SettingsScreen(
                                 )
                             },
                         ),
-                    showIconContainers = showIconContainers,
                     paletteStyleEnabled =
                         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
                             SharedPreferences.shared.dynamicTheme,

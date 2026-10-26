@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,7 +63,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.beta_tag
@@ -271,7 +269,6 @@ internal fun SettingsSubScreenItemRow(
     isFirst: Boolean = false,
     isLast: Boolean = false,
 ) {
-    val showIconContainer = LocalShowIconContainer.current
     val isTv = LocalIsTv.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -323,36 +320,16 @@ internal fun SettingsSubScreenItemRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             item.icon?.let { icon ->
-                if (showIconContainer) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(32.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = CircleShape,
-                                ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onPrimaryContainer },
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier.size(32.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                Box(
+                    modifier = Modifier.size(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
             }

@@ -121,7 +121,6 @@ data class SharedSettingsHost(
     val onClearSearchHistory: (() -> Unit)? = null,
     val onSpotifySignIn: (() -> Unit)? = null,
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
-    val showIconContainers: Boolean = true,
     val pageContent: @Composable (SettingsPageId) -> Unit = {},
     val rememberMetroEqProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
 )

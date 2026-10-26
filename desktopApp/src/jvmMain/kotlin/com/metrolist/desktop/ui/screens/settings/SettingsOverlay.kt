@@ -345,7 +345,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                     SharedSettingsHost(
                         platform = SettingsPlatform.DESKTOP,
                         rememberMetroEqProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
-                        showIconContainers = false,
                         storageSummary = storageSummary,
                         onClose = {
                             UiState.showSettings = false

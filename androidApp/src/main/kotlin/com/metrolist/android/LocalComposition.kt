@@ -24,12 +24,6 @@ val LocalPlayerExpanded: ProvidableCompositionLocal<Boolean> = compositionLocalO
 val LocalListenTogetherManager: ProvidableCompositionLocal<ListenTogetherManager?> = compositionLocalOf { null }
 
 /**
- * Controls whether settings icons should show their colored container backgrounds.
- * When false (default), icons are rendered without backgrounds (icon-only).
- */
-val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
-
-/**
  * Opens the add-to-playlist sheet. Must be provided by the app root; reading it outside the
  * provider is a programming error and fails loudly instead of silently dropping the action.
  */

@@ -1226,7 +1226,6 @@ fun MobileApp(
                                         onClose = ::back,
                                         onOpenArtist = { open(MobileRoute.Artist(it, "")) },
                                         bottomContentPadding = padding.calculateBottomPadding(),
-                                        showIconContainers = false,
                                         currentSeedColor =
                                             (artworkSeedColor ?: parseThemeSeedColor(Settings.shared.selectedThemeColor)).value.toLong(),
                                         onSeedColorSelected = { appRevision++ },
