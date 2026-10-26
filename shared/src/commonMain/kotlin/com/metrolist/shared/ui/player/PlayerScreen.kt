@@ -686,7 +686,11 @@ fun PlayerScreen(
             ),
         label = "albumArtCornerRadius",
     )
-    val albumArtShape = RoundedCornerShape(albumArtCornerRadius)
+    var settledAlbumArtCornerRadius by remember(currentSong?.id) { mutableStateOf(albumArtCornerRadius) }
+    LaunchedEffect(playerContentState.isSettled, albumArtCornerRadius) {
+        if (playerContentState.isSettled) settledAlbumArtCornerRadius = albumArtCornerRadius
+    }
+    val albumArtShape = RoundedCornerShape(if (playerContentState.isSettled) albumArtCornerRadius else settledAlbumArtCornerRadius)
     val albumArtBoundsTransform =
         remember {
             BoundsTransform { _, _ ->
