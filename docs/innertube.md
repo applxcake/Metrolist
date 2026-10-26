@@ -52,6 +52,8 @@ Android closes storage asynchronously off the playback thread. Hidden video prod
 
 Media3 1.11.1 needs dynamic scheduling disabled for accurate lyrics positions; see [the upstream position issue](https://github.com/androidx/media/issues/3286). Hardware offload remains disabled while libopus produces PCM and audio effects need that processing chain. Any change requires device-format and power measurements.
 
+When an Android track cannot start or exhausts recovery, skip to the next queue item unless playback is paused, offline, failing on network or timeout, or repeating one track. Stop after three consecutive skips without 30 seconds of healthy playback. Publish the terminal session error only when playback stops: it idles the session, so leaving it set while the next track plays drops the notification and foreground service status. After an error, Media3's default idle-notification mode keeps the notification so playback can be resumed.
+
 Apply crossfade gain through each player's output volume, including before incoming playback starts. Applying it to decoded PCM before silence skipping and tempo processing miscounts rendered progress and leaves preloaded audio unfaded.
 
 ## Live tests

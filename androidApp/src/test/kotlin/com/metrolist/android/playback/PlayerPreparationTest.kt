@@ -37,6 +37,8 @@ class PlayerPreparationTest {
         assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNKNOWN, false))
         assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNKNOWN, true, PlaybackFailureCategory.NETWORK))
         assertTrue(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true))
+        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true, repeatMode = Player.REPEAT_MODE_ONE))
+        assertTrue(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true, repeatMode = Player.REPEAT_MODE_ALL))
         // A failed source is stationary even when playWhenReady is true: seek exactly, never catch up at double speed.
         assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(123_456, 123_000, false, true, false, true, 1))
         assertEquals(WarmReplacementAction.COMMIT, warmReplacementAction(123_456, 123_456, false, true, false, true, 2))

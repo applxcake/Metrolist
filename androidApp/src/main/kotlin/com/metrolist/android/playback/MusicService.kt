@@ -213,6 +213,7 @@ class MusicService :
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
         private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
         private const val MAX_HEALTHY_REQUEST_HISTORY = 64
+        private const val MAX_CONSECUTIVE_FAILURE_SKIPS = 3
         private const val MAX_RADIO_CONTINUATION_PAGES = 10
 
         internal val running = MutableStateFlow(false)
@@ -290,6 +291,7 @@ class MusicService :
     private val castDisconnectSuppression = CastDisconnectSuppression()
     private var streamRecoveryVideoId: String? = null
     private var streamRecoveryBudget: PlaybackRecoveryBudget? = null
+    private var consecutiveFailureSkips = 0
     private val healthyQueueRequestIds = linkedSetOf<Long>()
 
     private var lastPersistenceState: PersistPlayerState? = null
@@ -334,7 +336,6 @@ class MusicService :
         isRunning = true
 
         setupNotificationChannel()
-        setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
 
         val mediaNotificationProvider =
             PromotedMediaNotificationProvider(
@@ -798,6 +799,7 @@ class MusicService :
                     song != null &&
                     requestId !in healthyQueueRequestIds
                 ) {
+                    consecutiveFailureSkips = 0
                     healthyQueueRequestIds += requestId
                     while (healthyQueueRequestIds.size > MAX_HEALTHY_REQUEST_HISTORY) {
                         healthyQueueRequestIds.remove(healthyQueueRequestIds.first())
@@ -834,6 +836,17 @@ class MusicService :
             }
         val message = getString(if (needsLogin) R.string.sign_in_to_youtube_music else R.string.playback_unable_to_play_queued_track)
         (media3Player as? MediaSessionPlayer)?.setTerminalError(PlaybackException(message, error, code, extras))
+    }
+
+    /** Repeated failures share a cause later tracks will not avoid, so stop instead of draining the queue. */
+    private suspend fun skipFailedTrackOrStop(error: Throwable?) {
+        if (consecutiveFailureSkips >= MAX_CONSECUTIVE_FAILURE_SKIPS) {
+            publishTerminalPlaybackError(error)
+            return
+        }
+        consecutiveFailureSkips++
+        // A terminal error would idle the session while the next track plays and drop its notification.
+        advanceQueueAfterCurrent()
     }
 
     private suspend fun handleStreamFailure(failure: PlaybackFailure) {
@@ -1017,16 +1030,18 @@ class MusicService :
                 error = lastFailure,
             )
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
-            publishTerminalPlaybackError(lastFailure)
             streamRecoveryBudget = null
             if (shouldAdvanceAfterPlaybackFailure(
                     player.wantsPlayback,
                     failureCategory,
                     PlaybackNetworkStateStore.current.connected,
                     originalCategory = failure.category,
+                    repeatMode = repeatMode.value,
                 )
             ) {
-                advanceQueueAfterCurrent()
+                skipFailedTrackOrStop(lastFailure)
+            } else {
+                publishTerminalPlaybackError(lastFailure)
             }
         }
     }
@@ -1355,10 +1370,20 @@ class MusicService :
                     ),
                 error = playbackFailure,
             )
-            publishTerminalPlaybackError(playbackFailure)
             showPlaybackErrorToast(
                 errorReason ?: getString(Res.string.playback_unable_to_play_queued_track),
             )
+            if (shouldAdvanceAfterPlaybackFailure(
+                    player.wantsPlayback,
+                    PlaybackFailureClassifier.fromThrowable(playbackFailure),
+                    PlaybackNetworkStateStore.current.connected,
+                    repeatMode = repeatMode.value,
+                )
+            ) {
+                skipFailedTrackOrStop(playbackFailure)
+            } else {
+                publishTerminalPlaybackError(playbackFailure)
+            }
             return
         }
 
@@ -2518,7 +2543,9 @@ internal fun shouldAdvanceAfterPlaybackFailure(
     category: PlaybackFailureCategory,
     networkConnected: Boolean,
     originalCategory: PlaybackFailureCategory = category,
+    repeatMode: Int = Player.REPEAT_MODE_OFF,
 ): Boolean =
-    wantsPlayback && networkConnected &&
+    // Repeat-one would advance back onto the failed track.
+    wantsPlayback && networkConnected && repeatMode != Player.REPEAT_MODE_ONE &&
         category != PlaybackFailureCategory.NETWORK && category != PlaybackFailureCategory.TIMEOUT &&
         originalCategory != PlaybackFailureCategory.NETWORK && originalCategory != PlaybackFailureCategory.TIMEOUT
