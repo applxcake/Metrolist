@@ -34,6 +34,8 @@ Publish or remove related Android database rows in one transaction. Keep the old
 
 On iOS, hold per-song locks across a transfer, but use the global storage mutex only for preparation and publication, never network I/O. Revalidate the source row before publishing. Cache clear invalidates pending writes, and reconciliation skips registered in-flight temporary files. Completion or cancellation removes those files.
 
+iOS moves the app container on every update or reinstall, so stored absolute audio paths go stale while the files survive. Storage reconciliation rebases each entry onto the current directory by file name before validating it; otherwise it would drop every row and then sweep the surviving files as unknown.
+
 ## Format-specific constraints
 
 SABR uses a separate download because its seekable spool is not a complete reusable muxed file. iOS uses an AVPlayer HTTPS asset with a separate cache transfer rather than AVAssetResourceLoader interception.

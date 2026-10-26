@@ -425,6 +425,11 @@ class IosAudioDownloadManager(
                 listOf(downloadsDirectory, cacheDirectory).forEach(::removePartialFiles)
                 listOf(KIND_DOWNLOAD, KIND_CACHE).forEach { kind ->
                     val directory = if (kind == KIND_DOWNLOAD) downloadsDirectory else cacheDirectory
+                    database.dao().cachedAudioByLastAccessed(kind).forEach { entry ->
+                        rebasedAudioPath(entry.filePath, directory)
+                            ?.takeIf { fileManager.fileExistsAtPath(it) }
+                            ?.let { database.dao().upsert(entry.copy(filePath = it)) }
+                    }
                     val entries = database.dao().cachedAudioByLastAccessed(kind)
                     entries.forEach { entry ->
                         if (!shouldRetainAudioFile(entry, isValidAudio(entry.filePath, kind))) {

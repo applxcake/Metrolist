@@ -23,6 +23,12 @@ internal fun canUseDownloadedAudio(
     fileIsValid: Boolean,
 ): Boolean = isAvailableDownload(entry) && fileIsValid
 
+/** iOS moves the app container on every update or reinstall; the files survive but stored absolute paths go stale. */
+internal fun rebasedAudioPath(
+    filePath: String,
+    directory: String,
+): String? = filePath.takeUnless { it.startsWith("$directory/") }?.let { "$directory/${it.substringAfterLast('/')}" }
+
 internal fun shouldRetainAudioFile(
     entry: CachedAudioEntity,
     fileIsValid: Boolean,
