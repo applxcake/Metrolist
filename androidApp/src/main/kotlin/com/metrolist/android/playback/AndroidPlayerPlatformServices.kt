@@ -130,7 +130,9 @@ class AndroidPlayerPlatformServices(
             } else {
                 cacheKey
             }
-        if (!preload || Settings.shared.animatedArtworkCacheSize == 0) return canvas.copy(cacheKey = streamingKey)
+        if ((mode != YouTubeCanvasMode.SHORT_CLIPS && !preload) || Settings.shared.animatedArtworkCacheSize == 0) {
+            return canvas.copy(cacheKey = streamingKey)
+        }
         val resource = canvas.resource
         val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else checkNotNull(resource.videoUrl)
         return coroutineScope {
@@ -183,11 +185,12 @@ class AndroidPlayerPlatformServices(
                         cache = CanvasCache.get(context),
                         cacheKey = cacheKey,
                     )
+                prepared.temporaryFile?.delete()
                 val cached = prepared.cached
                 if (cached != null) {
-                    canvas.copy(cacheKey = cacheKey, cachedUrl = cached.url)
+                    canvas.copy(clips = prepared.clips, cacheKey = cacheKey, cachedUrl = cached.url)
                 } else {
-                    canvas.copy(cacheKey = streamingKey)
+                    canvas.copy(clips = prepared.clips, cacheKey = streamingKey)
                 }
             } finally {
                 closeOnCancellation.cancel()

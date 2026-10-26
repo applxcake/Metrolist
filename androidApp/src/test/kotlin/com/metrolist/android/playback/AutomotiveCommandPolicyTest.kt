@@ -37,59 +37,6 @@ class AutomotiveCommandPolicyTest {
     }
 
     @Test
-    fun externalControllerAuthorizationRequiresVerifiedSystemIntegrationIdentity() {
-        val accessibilityPackages = setOf("accessibility.controller")
-        val homePackages = setOf("home.controller")
-        val notificationListenerPackages = setOf("notification.controller")
-
-        assertTrue(
-            isAuthorizedExternalMediaController(
-                "accessibility.controller",
-                true,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
-        assertTrue(
-            isAuthorizedExternalMediaController(
-                "home.controller",
-                true,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
-        assertTrue(
-            isAuthorizedExternalMediaController(
-                "notification.controller",
-                true,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
-        assertFalse(
-            isAuthorizedExternalMediaController(
-                "unrelated.controller",
-                true,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
-        assertFalse(
-            isAuthorizedExternalMediaController(
-                "notification.controller",
-                false,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
-    }
-
-    @Test
     fun guestRestrictedCommandsIncludePlaybackControlsAndNavigation() {
         val restrictedCommands =
             listOf(

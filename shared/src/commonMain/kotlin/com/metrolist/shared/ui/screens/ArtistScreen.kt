@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -524,7 +525,7 @@ private fun ArtistHeader(
     windowInsets: WindowInsets,
     headerVideoLayer: (@Composable (Modifier) -> Unit)?,
 ) {
-    Column {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -575,6 +576,7 @@ private fun ArtistHeader(
                 description = description,
                 modifier =
                     Modifier
+                        .widthIn(max = 1400.dp)
                         .fillMaxWidth()
                         .padding(horizontal = if (isWide) 32.dp else 20.dp, vertical = 8.dp),
             )
@@ -926,11 +928,13 @@ private fun ArtistSectionContent(
     } else if (items.all { it is SongItem }) {
         val pages = remember(items) { items.chunked(4) }
         val pagerState = rememberPagerState { pages.size + if (continuationContent != null) 1 else 0 }
+        val flingBehavior = PagerDefaults.flingBehavior(pagerState)
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.heightIn(min = 224.dp),
+            modifier = Modifier.heightIn(min = 224.dp).carouselScroll(pagerState, flingBehavior),
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             pageSpacing = 8.dp,
+            flingBehavior = flingBehavior,
             verticalAlignment = Alignment.Top,
         ) { page ->
             if (page == pages.size) {

@@ -70,6 +70,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -336,6 +337,7 @@ import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsI
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun MetrolistApp(
+    navigationSaveKey: String,
     incomingIntent: Intent? = null,
     onExitApp: () -> Unit = {},
     onIncomingIntentConsumed: (Intent) -> Unit = {},
@@ -433,10 +435,12 @@ fun MetrolistApp(
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }
         val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg) }
         val navigationState =
-            rememberNavigationState(
-                startRoute = initialStartRoute,
-                topLevelRoutes = topLevelRoutes,
-            )
+            key(navigationSaveKey) {
+                rememberNavigationState(
+                    startRoute = initialStartRoute,
+                    topLevelRoutes = topLevelRoutes,
+                )
+            }
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val navigator = remember(navigationState) { Navigator(navigationState) }
@@ -1980,6 +1984,7 @@ fun getEntryProvider(
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
+                onNavigateToHomeSection = { key, title -> navigator.navigate(Screen.HomeSection(key, title)) },
                 scrollToTopEvents = homeScrollToTopEvents,
             )
         }

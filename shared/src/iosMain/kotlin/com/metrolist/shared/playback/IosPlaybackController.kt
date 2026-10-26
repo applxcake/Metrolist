@@ -533,18 +533,24 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
-            combine(player.currentPosition, player.duration) { pos, dur -> pos to dur }.collect { (pos, dur) ->
+            combine(player.currentPosition, player.duration, suggestedTracks) { pos, dur, _ -> pos to dur }.collect { (pos, dur) ->
                 if (!inListenTogether && !sleepTimerController.isStopAfterCurrentSong && dur > 0L &&
                     (pos >= 15_000L || pos >= dur - 30_000L)
                 ) {
                     val queue = state.value.queue
                     val nextIndex = state.value.currentQueueIndex + 1
-                    val nextSong =
+                    val nextQueuedSong =
                         queue.getOrNull(nextIndex) ?: if (repeatMode.value == RepeatMode.ALL) queue.firstOrNull() else null
+                    val nextSong =
+                        nextQueuedSong ?: suggestedTracks.value.firstOrNull().takeIf {
+                            repeatMode.value != RepeatMode.ONE && (!isFiniteQueue || canAutoLoadMore)
+                        }
                     val nextQueueIndex = if (nextIndex <= queue.lastIndex) nextIndex else 0
                     val playbackInstanceId = player.playbackInstance.value?.first ?: return@collect
                     val nextSongKey = nextSong?.let { "$playbackInstanceId:$nextQueueIndex:${it.id}" }
-                    if (nextSong != null && nextQueueIndex != state.value.currentQueueIndex && nextSongKey != preResolveKey) {
+                    if (nextSong != null && (nextQueuedSong == null || nextQueueIndex != state.value.currentQueueIndex) &&
+                        nextSongKey != preResolveKey
+                    ) {
                         preResolveKey = nextSongKey
                         preResolveJob?.cancel()
                         preResolveJob =
@@ -555,6 +561,7 @@ internal class IosPlaybackController(
                                 try {
                                     val resource = resolveAudioResource(nextSong)
                                     currentCoroutineContext().ensureActive()
+                                    if (nextQueuedSong == null) return@launch
                                     val wrapsQueue = preparedQueueIndex == 0 && expectedIndex == player.songQueue.value.lastIndex
                                     if (player.playbackInstance.value?.first == playbackInstanceId &&
                                         player.currentSong.value?.id == expectedCurrentSongId &&

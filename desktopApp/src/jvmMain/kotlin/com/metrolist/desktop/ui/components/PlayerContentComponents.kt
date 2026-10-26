@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -160,11 +161,13 @@ fun PlayerCoreContent(
                     },
                 contentAlignment = Alignment.Center,
             ) {
+                var hasAnimatedFrame by remember(PlayerState.animatedCoverUrl) { mutableStateOf(false) }
                 AsyncImage(
                     url = PlayerState.currentArtworkUrl ?: "",
                     modifier =
                         Modifier
                             .fillMaxSize()
+                            .alpha(if (hasAnimatedFrame) 0f else 1f)
                             .clip(RoundedCornerShape(28.dp))
                             .shadow(24.dp, RoundedCornerShape(28.dp)),
                     extractColor = true,
@@ -175,7 +178,8 @@ fun PlayerCoreContent(
                         url = coverUrl,
                         active = PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)),
-                        contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                        contentScale = ContentScale.Crop,
+                        onFrameAvailabilityChanged = { hasAnimatedFrame = it },
                     )
                 }
             }

@@ -156,6 +156,7 @@ fun HomeScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToRecognition: () -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
+    onNavigateToHomeSection: (String, String) -> Unit = { _, _ -> },
     onNavigateToLibrary: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Long> = emptyFlow(),
@@ -295,6 +296,7 @@ fun HomeScreen(
             onItemLongClick = { selectedMenuItem = it },
             onShuffleSongs = { songs -> playerConnection?.shuffleQueue(songs, queueTitle = sharedText.shuffle) },
             onLibraryClick = onNavigateToLibrary,
+            onLocalShelfClick = { shelf -> onNavigateToHomeSection(shelf.key, shelf.title) },
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
             onPlayAlbum = { album ->
                 playerConnection?.playAlbum(album.id, album.title)

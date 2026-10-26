@@ -28,7 +28,7 @@ object WaylandScale {
     private val LOG_FILE: File = File(XdgUtils.getXdgCacheHome(), "metrolist/wayland_scale.log")
     private var applied = false
     private val monitorCache = AtomicReference<List<Monitor>>(emptyList())
-    private val fallbackScale = AtomicReference(1.0f)
+    private val fallbackScale = AtomicReference<Float?>(null)
     private var watcherThread: Thread? = null
     private val refreshRequested = Semaphore(0)
     private val outputPattern = Regex("""Output:.*?(?=Output:|\z)""", RegexOption.DOT_MATCHES_ALL)
@@ -72,13 +72,6 @@ object WaylandScale {
             return
         }
 
-        // Standard Wayland/XWayland fix
-        if (forceScale == null) {
-            System.setProperty("sun.java2d.uiScale", "1")
-        } else {
-            System.setProperty("sun.java2d.uiScale", forceScale.toString())
-        }
-
         if (System.getenv("XCURSOR_SIZE") == null) {
             System.setProperty("GDK_SCALE", "1")
         }
@@ -86,12 +79,15 @@ object WaylandScale {
         applyCursorTheme()
 
         val scale = forceScale ?: detectScale()
-        if (scale in 0.1f..10.0f) {
+        if (scale != null && scale in 0.1f..10.0f) {
+            System.setProperty("sun.java2d.uiScale", if (forceScale == null) "1" else scale.toString())
             fallbackScale.set(scale)
             System.setProperty("skiko.uiScale", scale.toString())
             applied = true
+            log("Applied Wayland scale: $scale")
+        } else {
+            log("Wayland scale could not be detected")
         }
-        log("Applied Wayland scale: $scale")
 
         // Keep monitor discovery off the AWT event thread.
         startMonitorWatcher()
@@ -203,15 +199,15 @@ object WaylandScale {
     fun getWindowScale(
         windowX: Int,
         windowY: Int,
-    ): Float {
-        if (Settings.shared.disableWaylandScaleFix) return 1.0f
+    ): Float? {
+        if (Settings.shared.disableWaylandScaleFix) return null
 
         val forceScale =
             System.getProperty("metrolist.forceScale")?.toFloatOrNull()
                 ?: System.getenv("METROLIST_FORCE_SCALE")?.toFloatOrNull()
-        if (forceScale != null) return forceScale
+        if (forceScale != null) return forceScale.takeIf { it in 0.1f..10.0f }
 
-        if (!isWayland()) return 1.0f
+        if (!isWayland()) return null
 
         val monitors = monitorCache.get()
         monitors
@@ -387,20 +383,21 @@ object WaylandScale {
         }
     }
 
-    private fun detectScale(): Float {
+    private fun detectScale(): Float? {
+        val desktop = System.getenv("XDG_CURRENT_DESKTOP")?.lowercase() ?: ""
+        if (desktop.contains("gnome")) {
+            detectScaleFromGnome()?.let { return it }
+        }
+
         val envVars = listOf("GDK_SCALE", "GDK_DPI_SCALE", "XDG_SCALE", "QT_SCALE_FACTOR")
         for (env in envVars) {
             System.getenv(env)?.toFloatOrNull()?.let { if (it > 0) return it }
         }
 
-        val desktop = System.getenv("XDG_CURRENT_DESKTOP")?.lowercase() ?: ""
-
         if (desktop.contains("hyprland")) {
             monitorCache.get().maxOfOrNull { it.scale }?.let { return it }
         } else if (desktop.contains("kde") || desktop.contains("plasma")) {
             detectScaleFromKScreen()?.let { return it }
-        } else if (desktop.contains("gnome")) {
-            detectScaleFromGnome()?.let { return it }
         } else if (desktop.contains("sway")) {
             detectScaleFromSway()?.let { return it }
         }
@@ -408,26 +405,15 @@ object WaylandScale {
         detectScaleFromGsettings()?.let { return it }
         detectScaleFromWlrRandr()?.let { return it }
 
-        return 1.0f
+        return null
     }
 
     private fun detectScaleFromGsettings(): Float? =
-        try {
-            val factor =
-                runCommand("gsettings", "get", "org.gnome.desktop.interface", "scaling-factor")
-                    ?.trim()
-                    ?.removePrefix("uint32 ")
-                    ?.toFloatOrNull()
-            if (factor != null && factor > 1f) {
-                factor
-            } else {
-                runCommand("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor")
-                    ?.trim()
-                    ?.toFloatOrNull()
-            }
-        } catch (_: Exception) {
-            null
-        }
+        runCommand("gsettings", "get", "org.gnome.desktop.interface", "scaling-factor")
+            ?.trim()
+            ?.removePrefix("uint32 ")
+            ?.toFloatOrNull()
+            ?.takeIf { it > 0f }
 
     private fun detectScaleFromKScreen(): Float? =
         runCommand("kscreen-doctor", "-o")?.let {
@@ -453,23 +439,37 @@ object WaylandScale {
                 .maxOrNull()
         }
 
-    private fun detectScaleFromGnome(): Float? =
-        runCommand(
+    internal fun detectScaleFromGnome(
+        query: (String, List<String>) -> String? = { command, arguments ->
+            runCommand(command, *arguments.toTypedArray())
+        },
+    ): Float? =
+        query(
             "gdbus",
-            "call",
-            "--session",
-            "--dest",
-            "org.gnome.Mutter.DisplayConfig",
-            "--object-path",
-            "/org/org.gnome.Mutter.DisplayConfig",
-            "--method",
-            "org.gnome.Mutter.DisplayConfig.GetCurrentState",
-        )?.let {
-            Regex("""'scale',\s*<([\d.]+)>""")
-                .findAll(it)
-                .mapNotNull { m -> m.groupValues[1].toFloatOrNull() }
-                .maxOrNull()
-        }
+            listOf(
+                "call",
+                "--session",
+                "--dest",
+                "org.gnome.Mutter.DisplayConfig",
+                "--object-path",
+                "/org/gnome/Mutter/DisplayConfig",
+                "--method",
+                "org.gnome.Mutter.DisplayConfig.GetCurrentState",
+            ),
+        )?.let(::parseGnomeScale)
+
+    internal fun parseGnomeScale(output: String): Float? {
+        // GetCurrentState stores the active scale in each logical monitor tuple, not in a 'scale' property.
+        val logicalMonitor = Regex("""\(\s*-?\d+,\s*-?\d+,\s*([\d.]+),\s*(?:uint32\s+)?\d+,\s*(true|false),\s*\[""")
+        val scales =
+            logicalMonitor
+                .findAll(output)
+                .mapNotNull { match ->
+                    val scale = match.groupValues[1].toFloatOrNull()?.takeIf { it in 0.1f..10.0f }
+                    scale?.let { it to (match.groupValues[2] == "true") }
+                }.toList()
+        return scales.firstOrNull { it.second }?.first ?: scales.singleOrNull()?.first
+    }
 
     private fun runCommand(
         command: String,

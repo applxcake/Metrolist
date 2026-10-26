@@ -1,10 +1,21 @@
 package com.metrolist.shared.ui.utils
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Density
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class MouseWheelScrollTest {
+    @Test
+    fun desktopFactorsScaleFractionalTrackpadDeltasAndShiftWheelWithDensity() {
+        val factors = desktopMouseScrollFactors(Density(1.25f))
+        assertEquals(30f, mouseWheelDelta(Offset(0.5f, 2f), true, false, false, factors))
+        assertEquals(-30f, mouseWheelDelta(Offset(0.5f, 2f), true, false, true, factors))
+        assertEquals(120f, mouseWheelDelta(Offset(0f, 2f), true, true, false, factors))
+        assertEquals(0f, mouseWheelDelta(Offset(0f, 2f), true, false, false, factors))
+        assertEquals(-120f, mouseWheelDelta(Offset(0f, 2f), false, false, false, factors))
+    }
+
     @Test
     fun carouselUsesNativeHorizontalOrShiftWheelAndLeavesVerticalPageScrollingAlone() {
         val factors = MouseScrollFactors(horizontal = 48f, vertical = 64f)

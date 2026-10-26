@@ -447,6 +447,7 @@ object SongLikeState {
     internal fun reconcileRemoteVotes(
         votes: Map<String, SongVote>,
         revision: Long,
+        dislikedSongs: Map<String, SongItem> = emptyMap(),
     ) = synchronized(remoteSyncGate) {
         if (votes.isEmpty() || voteRevision.value != revision) return@synchronized
         val previousDislikedSongIds = dislikedSongIds
@@ -457,7 +458,10 @@ object SongLikeState {
             when (vote) {
                 SongVote.DISLIKE -> {
                     dislikedSongIds = dislikedSongIds + id
-                    _likedSongsFlow.value.firstOrNull { it.id == id }?.let(BlockedContent::rememberDislikedSong)
+                    if (BlockedContent.songs().none { it.id == id && it.title != id }) {
+                        (_likedSongsFlow.value.firstOrNull { it.id == id } ?: dislikedSongs[id])
+                            ?.let(BlockedContent::rememberDislikedSong)
+                    }
                     updateLikedSongs(_likedSongsFlow.value.filterNot { it.id == id })
                 }
 

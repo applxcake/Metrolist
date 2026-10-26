@@ -156,6 +156,7 @@ interface AndroidPlaybackPlayer {
     fun replaceUpcomingQueue(songs: List<SongItem>)
 
     var consumePreloadedNext: (() -> Boolean)?
+    var startPreloadedNextAtEof: ((Long) -> Unit)?
 
     fun skipToNext()
 

@@ -13,12 +13,9 @@ import com.metrolist.shared.utils.redactDiagnosticUrl
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryEvent
-import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroid
 import io.sentry.protocol.Request
-
-private const val APP_LAUNCH_MESSAGE = "app.launch"
 
 internal fun androidSentryRelease(version: String): String = "com.metrolist.music.kmp@$version"
 
@@ -69,7 +66,6 @@ object SentryManager {
                     event.takeUnless { it.getTag("playback.recovered") == "true" }?.let(::sanitizeSentryEvent)
                 }
         }
-        Sentry.captureMessage(APP_LAUNCH_MESSAGE, SentryLevel.INFO)
     }
 }
 

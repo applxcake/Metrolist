@@ -65,6 +65,7 @@ import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
@@ -88,6 +89,7 @@ enum class HomeShelfStyle {
 enum class HomeShelfHeaderAction {
     NONE,
     BROWSE,
+    LOCAL,
     LIBRARY,
     SHUFFLE,
 }
@@ -137,6 +139,7 @@ fun HomeContent(
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)? = null,
     onLibraryClick: (() -> Unit)? = null,
+    onLocalShelfClick: ((HomeShelf) -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)? = onItemLongClick,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)? = null,
     onArtistClick: ((String) -> Unit)? = null,
@@ -178,6 +181,7 @@ fun HomeContent(
                 onItemLongClick = onItemLongClick,
                 onShuffleSongs = onShuffleSongs,
                 onLibraryClick = onLibraryClick,
+                onLocalShelfClick = onLocalShelfClick,
                 onSpeedDialItemLongClick = onSpeedDialItemLongClick,
                 onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                 onArtistClick = onArtistClick,
@@ -270,6 +274,7 @@ fun LazyListScope.renderHomeShelves(
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
     onLibraryClick: (() -> Unit)?,
+    onLocalShelfClick: ((HomeShelf) -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
@@ -306,6 +311,7 @@ fun LazyListScope.renderHomeShelves(
                             onItemLongClick = onItemLongClick,
                             onShuffleSongs = onShuffleSongs,
                             onLibraryClick = onLibraryClick,
+                            onLocalShelfClick = onLocalShelfClick,
                             onSpeedDialItemLongClick = onSpeedDialItemLongClick,
                             onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                             onArtistClick = onArtistClick,
@@ -335,6 +341,7 @@ internal fun DefaultHomeShelf(
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
     onLibraryClick: (() -> Unit)?,
+    onLocalShelfClick: ((HomeShelf) -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
@@ -352,7 +359,7 @@ internal fun DefaultHomeShelf(
     // Only the Mo style highlights the current track in home shelves.
     val activeSongId = currentSongId.takeUnless { Settings.shared.uiEnhancements }
     Column(Modifier.fillMaxWidth()) {
-        HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, isItemEnabled, isWide)
+        HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, onLocalShelfClick, isItemEnabled, isWide)
 
         when (shelf.style) {
             HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL, HomeShelfStyle.SIMILAR_TO -> {
@@ -431,6 +438,7 @@ private fun HomeShelfHeader(
     onItemClick: (YTItem) -> Unit,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
     onLibraryClick: (() -> Unit)?,
+    onLocalShelfClick: ((HomeShelf) -> Unit)?,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean,
 ) {
@@ -453,6 +461,10 @@ private fun HomeShelfHeader(
 
                     HomeShelfHeaderAction.LIBRARY -> {
                         onLibraryClick
+                    }
+
+                    HomeShelfHeaderAction.LOCAL -> {
+                        onLocalShelfClick?.let { click -> { click(shelf) } }
                     }
 
                     else -> {
@@ -537,7 +549,7 @@ private fun CarouselItem(
             imageSize = imageSize,
             contentPadding = 0.dp,
             largeText = isWide,
-            clickableMetadata = isWide,
+            clickableMetadata = isWide && !LocalIsTv.current,
         )
     }
 }
@@ -643,7 +655,7 @@ private fun GridShelfItem(
             isCurrent = item.id == currentSongId,
             isPlaying = isPlaying,
             enabled = enabled,
-            clickableMetadata = isWide,
+            clickableMetadata = isWide && !LocalIsTv.current,
         )
     }
 }
@@ -848,6 +860,6 @@ private fun HomeListItem(
         isCurrent = item.id == currentSongId,
         isPlaying = isPlaying,
         enabled = enabled,
-        clickableMetadata = isWide,
+        clickableMetadata = isWide && !LocalIsTv.current,
     )
 }

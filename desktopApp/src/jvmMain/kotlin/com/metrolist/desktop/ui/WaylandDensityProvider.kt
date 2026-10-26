@@ -10,7 +10,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,7 +37,7 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
     }
 
     val window = window // access the AWT window from WindowScope
-    var scale by remember { mutableFloatStateOf(WaylandScale.getWindowScale(window.x, window.y)) }
+    var scale by remember { mutableStateOf(WaylandScale.getWindowScale(window.x, window.y)) }
 
     var visible by remember { mutableStateOf(window.isVisible && (window !is Frame || window.extendedState and Frame.ICONIFIED == 0)) }
 
@@ -96,8 +95,13 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
         }
     }
 
-    val density = Density(density = scale, fontScale = 1.0f)
-    CompositionLocalProvider(LocalDensity provides density) {
+    val detectedScale = scale
+    if (detectedScale == null) {
         content()
+    } else {
+        val density = Density(density = detectedScale, fontScale = LocalDensity.current.fontScale)
+        CompositionLocalProvider(LocalDensity provides density) {
+            content()
+        }
     }
 }

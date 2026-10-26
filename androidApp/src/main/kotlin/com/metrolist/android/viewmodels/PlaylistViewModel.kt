@@ -348,7 +348,7 @@ class PlaylistViewModel(
         return _songs.value
     }
 
-    fun withAllSongs(action: (List<SongItem>) -> Unit) {
+    fun withAllSongs(action: suspend (List<SongItem>) -> Unit) {
         viewModelScope.launch {
             _isLoadingMore.value = true
             try {

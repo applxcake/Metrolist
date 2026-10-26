@@ -81,6 +81,9 @@ class MusicPlayer(
     private var nextVideoId: String? = null
     private var nextPlaybackResource: PlaybackResource? = null
     private var nextPlaybackReporter: YouTubePlaybackReporter? = null
+
+    // Video metadata can replace currentPlaybackResource without changing the audio decoder.
+    private var activeAudioIsLocal = false
     private var nextExpectedCurrentInstanceId = 0L
     private var nextExpectedCurrentVideoId: String? = null
     private var nextStartsPaused = false
@@ -592,6 +595,7 @@ class MusicPlayer(
                 candidate.setAudioOutputEnabled(audioOutputEnabled)
                 audioPlayer = candidate
                 _currentPlaybackResource.value = preparedResource
+                activeAudioIsLocal = preparedResource.clientName == "local"
                 applyPlaybackGains()
                 val nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
                 currentPlaybackInstanceId = nextPlaybackInstanceId
@@ -732,6 +736,7 @@ class MusicPlayer(
             recoveryReportingFloor = null
             stoppedPlayer = audioPlayer
             _currentPlaybackResource.value = null
+            activeAudioIsLocal = false
         }
         stoppedPlayer.closeAsync()
         _currentSong.value = replacementSong
@@ -990,6 +995,7 @@ class MusicPlayer(
                 currentPlaybackInstanceId = 0L
                 recoveryReportingFloor = null
                 _currentPlaybackResource.value = null
+                activeAudioIsLocal = false
                 releasedPlayer = audioPlayer
                 stopped
             }
@@ -1161,6 +1167,7 @@ class MusicPlayer(
             playbackReporter = promotedReporter
             resumePromotedPlayer = nextStartsPaused
             _currentPlaybackResource.value = activeResource
+            activeAudioIsLocal = nextPlaybackResource?.clientName == "local"
             nextPlayer = null
             primaryVideoId = nextVideoId
             nextVideoId = null
@@ -1272,7 +1279,7 @@ class MusicPlayer(
             synchronized(playerLock) {
                 val song = _currentSong.value ?: return
                 val resource = _currentPlaybackResource.value ?: return
-                if (resource.videoId != song.id) return
+                if (resource.videoId != song.id || activeAudioIsLocal) return
                 PlaybackFailure(
                     stage = "network_change",
                     message = "Playback network changed",
@@ -1340,11 +1347,16 @@ class MusicPlayer(
         val (resource, logDetails) =
             synchronized(playerLock) {
                 if (currentPlaybackInstanceId != playbackInstanceId) return
-                if (cause?.findPlaybackHttpStatusCode() == null) {
+                val resource = currentPlaybackResource.value
+                if (
+                    resource != null && !resource.isSabr &&
+                    !resource.url.startsWith("http://", ignoreCase = true) &&
+                    !resource.url.startsWith("https://", ignoreCase = true)
+                ) {
                     _loadError.value = failure.message
                     _loadFailure.value = failure
                 }
-                currentPlaybackResource.value to playerLogDetails()
+                resource to playerLogDetails()
             }
         scope.launch {
             if (synchronized(playerLock) { currentPlaybackInstanceId != playbackInstanceId }) return@launch
@@ -1557,6 +1569,7 @@ class MusicPlayer(
                         it.videoFrameListener = videoFrameListener
                     }
                 _currentPlaybackResource.value = resource
+                activeAudioIsLocal = resource?.clientName == "local"
                 transitionGain = 1f
                 applyPlaybackGains()
                 currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()

@@ -3,7 +3,9 @@ package com.metrolist.shared.api
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.models.response.BrowseResponse
 import com.metrolist.shared.api.YouTubeResponseParser.asObject
+import com.metrolist.shared.api.YouTubeResponseParser.findAllObjects
 import com.metrolist.shared.api.YouTubeResponseParser.primitiveText
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
 import io.ktor.client.statement.HttpResponse
 import kotlinx.coroutines.CancellationException
@@ -92,6 +94,26 @@ internal fun parseSongVotes(response: JsonObject): Map<String, SongVote> {
     return explicitVotes
 }
 
+internal fun reconcileSongVotes(
+    response: JsonObject,
+    revision: Long,
+) {
+    val votes = parseSongVotes(response)
+    if (votes.isEmpty()) return
+    val dislikedSongs =
+        if (SongVote.DISLIKE in votes.values) {
+            listOf("musicResponsiveListItemRenderer", "musicTwoRowItemRenderer", "musicMultiRowListItemRenderer")
+                .asSequence()
+                .flatMap { response.findAllObjects(it).asSequence() }
+                .mapNotNull { YouTubeItemParser.parseItem(it) as? SongItem }
+                .filter { votes[it.id] == SongVote.DISLIKE }
+                .associateBy(SongItem::id)
+        } else {
+            emptyMap()
+        }
+    SongLikeState.reconcileRemoteVotes(votes, revision, dislikedSongs)
+}
+
 internal suspend fun HttpResponse.browseResponseWithVotes(
     innerTube: InnerTube,
     session: InnerTube.SessionSnapshot,
@@ -102,7 +124,7 @@ internal suspend fun HttpResponse.browseResponseWithVotes(
         val raw = bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
         if (innerTube.sessionSnapshot() != session) throw CancellationException("YouTube session changed")
         if (authenticated && innerTube.hasSapCookieAuth(session)) {
-            SongLikeState.reconcileRemoteVotes(parseSongVotes(raw), revision)
+            reconcileSongVotes(raw, revision)
         }
         repositoryJson.decodeFromJsonElement<BrowseResponse>(raw)
     }

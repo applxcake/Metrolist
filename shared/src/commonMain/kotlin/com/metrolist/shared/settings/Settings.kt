@@ -154,6 +154,10 @@ class Settings(
     private val preferenceRefreshers = mutableMapOf<String, () -> Unit>()
 
     init {
+        if ((settings as? DeferredSecretMigrationSettings)?.secretRecoveryPending != true) migrateInitialSettings()
+    }
+
+    private fun migrateInitialSettings() {
         migrateLegacySettings(settings)
         migrateAnimatedArtworkCacheSettings(settings)
         settings.getFloatOrNull(SliderTrackThicknessDpKey)?.let { thickness ->
@@ -896,6 +900,14 @@ class Settings(
     internal fun applyStringBatch(values: Map<String, String>) {
         settings.applyBatch(values.map { (key, value) -> PortableSetting(key, SettingType.STRING, value) }, emptySet())
         values.keys.forEach { preferenceRefreshers[it]?.invoke() }
+    }
+
+    internal fun refreshStoredValues() {
+        preferenceRefreshers.values.forEach { it() }
+    }
+
+    internal fun finishPendingSecretMigrations() {
+        migrateInitialSettings()
     }
 
     fun validatePortableSettings(backup: PortableSettings) {

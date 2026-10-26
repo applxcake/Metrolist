@@ -9,7 +9,9 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 
 data class MouseScrollFactors(
     val horizontal: Float,
@@ -17,6 +19,11 @@ data class MouseScrollFactors(
 )
 
 val LocalMouseScrollFactors = staticCompositionLocalOf<MouseScrollFactors?> { null }
+
+fun desktopMouseScrollFactors(density: Density): MouseScrollFactors {
+    val pixelsPerTick = with(density) { 48.dp.toPx() }
+    return MouseScrollFactors(horizontal = pixelsPerTick, vertical = pixelsPerTick)
+}
 
 internal fun mouseWheelDelta(
     delta: Offset,

@@ -1,12 +1,10 @@
 package com.metrolist.android.playback
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.media.AudioManager
 import android.net.ConnectivityManager
@@ -17,10 +15,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
-import androidx.core.app.NotificationManagerCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -444,6 +440,9 @@ class MusicService :
                     },
                 elapsedRealtimeMs = SystemClock::elapsedRealtime,
             )
+        player.startPreloadedNextAtEof = { completedInstance ->
+            if (!sleepTimerController.isStopAfterCurrentSong) queueCoordinator.tryStartPreloadedNextAtEof(completedInstance)
+        }
 
         LastFM.initialize(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_SECRET)
         ScrobbleSessions
@@ -2053,31 +2052,9 @@ class MusicService :
         val failure: Throwable? = null,
     )
 
-    private fun isAuthorizedExternalMediaController(controller: MediaSession.ControllerInfo): Boolean {
-        val accessibilityPackages =
-            getSystemService(AccessibilityManager::class.java)
-                ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-                .orEmpty()
-                .mapTo(mutableSetOf()) { it.resolveInfo.serviceInfo.packageName }
-        val homePackages =
-            setOfNotNull(
-                packageManager
-                    .resolveActivity(
-                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-                        PackageManager.MATCH_DEFAULT_ONLY,
-                    )?.activityInfo
-                    ?.packageName,
-            )
-        return isAuthorizedExternalMediaController(
-            packageName = controller.packageName,
-            isPackageNameVerified =
-                controller.isPackageNameVerified ||
-                    packageManager.getPackagesForUid(controller.uid)?.contains(controller.packageName) == true,
-            accessibilityPackages = accessibilityPackages,
-            homePackages = homePackages,
-            notificationListenerPackages = NotificationManagerCompat.getEnabledListenerPackages(this),
-        )
-    }
+    private fun isAuthorizedExternalMediaController(controller: MediaSession.ControllerInfo): Boolean =
+        controller.isPackageNameVerified ||
+            packageManager.getPackagesForUid(controller.uid)?.contains(controller.packageName) == true
 
     private fun isAssistantController(controller: MediaSession.ControllerInfo): Boolean {
         val packages =

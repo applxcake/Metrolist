@@ -123,9 +123,10 @@ internal actual fun defaultKmpSettings(): KmpSettings {
             }
         }
 
-    migratePublicSecrets(publicProperties, secretStore, settingsFile)
-
-    migrateLegacyPreferences(publicProperties, secretStore, settingsFile)
+    if ((secretStore as? LinuxSecretServiceStore)?.isPending != true) {
+        migratePublicSecrets(publicProperties, secretStore, settingsFile)
+        migrateLegacyPreferences(publicProperties, secretStore, settingsFile)
+    }
 
     return DesktopFileSettings(
         settingsFile = settingsFile,
@@ -135,6 +136,14 @@ internal actual fun defaultKmpSettings(): KmpSettings {
         desktopSettings = settings
         Runtime.getRuntime().addShutdownHook(Thread({ settings.flush() }, "DesktopSettingsFlush"))
     }
+}
+
+/** Returns null when no Linux credential recovery is needed, or whether a pending lookup recovered. */
+fun recoverDesktopCredentials(): Boolean? = desktopSettings?.recoverLinuxSecrets { Settings.shared.finishPendingSecretMigrations() }
+
+fun refreshRecoveredDesktopCredentials() {
+    Settings.shared.refreshStoredValues()
+    desktopSettings?.completeCredentialRecovery()
 }
 
 internal fun migratePublicSecrets(
@@ -175,11 +184,15 @@ internal class DesktopFileSettings(
     private val secretStore: SecretStore,
 ) : KmpSettings,
     BatchSettings,
-    FlushableSettings {
+    FlushableSettings,
+    DeferredSecretMigrationSettings {
+    override val secretRecoveryPending: Boolean
+        get() = (secretStore as? LinuxSecretServiceStore)?.isPending == true
     private var pendingWrite: ScheduledFuture<*>? = null
     private var publicRevision = 0L
     private var persistedPublicRevision = 0L
     private val secretWriteLock = Any()
+    private var secretRecoveryNeedsRefresh = false
     private val secretValues = secretStore.keys().associateWith { requireNotNull(secretStore.get(it)) }.toMutableMap()
 
     private val pendingBlobs = linkedMapOf<String, String?>()
@@ -295,6 +308,7 @@ internal class DesktopFileSettings(
 
     private fun updateSecrets(change: MutableMap<String, String>.() -> Unit) {
         synchronized(secretWriteLock) {
+            check(!secretRecoveryNeedsRefresh) { "Desktop credentials are recovering" }
             val target = secretStore.asMutableMap()
             val previous = synchronized(this) { secretValues.toMap() }
             try {
@@ -311,6 +325,30 @@ internal class DesktopFileSettings(
                 secretValues.putAll(target)
             }
         }
+    }
+
+    internal fun recoverLinuxSecrets(afterRecovery: () -> Unit = {}): Boolean? {
+        val linuxStore = secretStore as? LinuxSecretServiceStore ?: return null
+        synchronized(secretWriteLock) {
+            if (!linuxStore.isPending) return null
+            if (!linuxStore.recover()) return false
+            runCatching {
+                migratePublicSecrets(publicProperties, linuxStore, settingsFile)
+                migrateLegacyPreferences(publicProperties, linuxStore, settingsFile)
+            }.onFailure { System.err.println("Failed to finish desktop credential migration: ${it.javaClass.simpleName}") }
+            synchronized(this) {
+                secretValues.clear()
+                secretValues.putAll(linuxStore.asMutableMap())
+            }
+            runCatching(afterRecovery)
+                .onFailure { System.err.println("Failed to finish desktop settings migration: ${it.javaClass.simpleName}") }
+            secretRecoveryNeedsRefresh = true
+            return true
+        }
+    }
+
+    internal fun completeCredentialRecovery() {
+        synchronized(secretWriteLock) { secretRecoveryNeedsRefresh = false }
     }
 
     override fun getString(
@@ -592,20 +630,51 @@ internal class UnavailableSecretStore(
     override fun asMutableMap(): MutableMap<String, String> = properties.asMutableStringMap()
 }
 
-private class LinuxSecretServiceStore(
-    legacyFile: File,
+internal class LinuxSecretServiceStore(
+    private val legacyFile: File,
+    secretToolPath: String? = findExecutable("secret-tool"),
+    private val runCommand: (List<String>, String) -> CredentialCommandResult = { command, input ->
+        runCredentialCommand(command, input)
+    },
+    private val servicePresent: () -> Boolean = ::linuxSecretServicePresent,
 ) : SecretStore {
     private val properties = Properties()
-    private val secretToolPath =
-        findExecutable("secret-tool")
-            ?: error("Secret Service is unavailable: install secret-tool; refusing to store secrets in plaintext")
+    private val secretToolPath = secretToolPath ?: error("secret-tool is unavailable")
+    internal var isPending = false
+        private set
 
     init {
-        loadFromSecretService()
+        try {
+            loadFromSecretService()
+            migrateFallback()
+        } catch (error: IllegalStateException) {
+            if (!servicePresent()) throw error
+            // Until Secret Service answers, read and write the owner-only fallback; recovery merges it back.
+            isPending = true
+            properties.clear()
+            if (legacyFile.exists() && legacyFile.length() > 0L) properties.putAll(loadProperties(legacyFile))
+        }
+    }
+
+    internal fun recover(): Boolean {
+        if (!isPending) return true
+        return runCatching {
+            loadFromSecretService()
+            isPending = false
+            try {
+                migrateFallback()
+            } catch (error: Exception) {
+                isPending = true
+                throw error
+            }
+        }.isSuccess
+    }
+
+    private fun migrateFallback() {
         if (legacyFile.exists() && legacyFile.length() > 0L) {
             mergeFallbackSecrets(properties, loadProperties(legacyFile))
             flush()
-            legacyFile.delete()
+            check(legacyFile.delete()) { "Failed to remove migrated desktop secrets file" }
         }
     }
 
@@ -631,6 +700,13 @@ private class LinuxSecretServiceStore(
     override fun keys(): Set<String> = properties.stringPropertyNames()
 
     override fun flush() {
+        if (isPending) {
+            ensureFileExists(legacyFile)
+            restrictToOwner(legacyFile, false)
+            atomicStore(legacyFile, properties, "Metrolist desktop secrets")
+            restrictToOwner(legacyFile, false)
+            return
+        }
         val payload =
             ByteArrayOutputStream().use { output ->
                 properties.store(output, "Metrolist desktop secrets")
@@ -647,7 +723,7 @@ private class LinuxSecretServiceStore(
         val text =
             try {
                 val (exit, output, error) =
-                    runCredentialCommand(
+                    runCommand(
                         listOf(
                             tool,
                             "lookup",
@@ -658,6 +734,7 @@ private class LinuxSecretServiceStore(
                             "account",
                             "desktop-secrets",
                         ),
+                        "",
                     )
                 when (exit) {
                     0 -> output
@@ -670,19 +747,20 @@ private class LinuxSecretServiceStore(
                 throw IllegalStateException("Secret Service lookup failed", e)
             }
 
-        if (text.isBlank()) return
-
-        runCatching {
-            properties.clear()
-            text.byteInputStream().use { properties.load(it) }
-        }.getOrElse { throw IllegalStateException("Secret Service returned invalid Metrolist secrets", it) }
+        val loaded = Properties()
+        if (text.isNotBlank()) {
+            runCatching { text.byteInputStream().use { loaded.load(it) } }
+                .getOrElse { throw IllegalStateException("Secret Service returned invalid Metrolist secrets", it) }
+        }
+        properties.clear()
+        properties.putAll(loaded)
     }
 
     private fun storeToSecretService(payload: String): Boolean {
         val tool = secretToolPath
         return runCatching {
             val (exit) =
-                runCredentialCommand(
+                runCommand(
                     listOf(
                         tool,
                         "store",
@@ -694,9 +772,30 @@ private class LinuxSecretServiceStore(
                         "account",
                         "desktop-secrets",
                     ),
-                    input = payload,
+                    payload,
                 )
             exit == 0
+        }.getOrDefault(false)
+    }
+}
+
+private fun linuxSecretServicePresent(): Boolean {
+    val dbusSend = findExecutable("dbus-send") ?: return false
+    return listOf("ListNames", "ListActivatableNames").any { method ->
+        runCatching {
+            val (exit, output) =
+                runCredentialCommand(
+                    listOf(
+                        dbusSend,
+                        "--session",
+                        "--print-reply",
+                        "--dest=org.freedesktop.DBus",
+                        "/org/freedesktop/DBus",
+                        "org.freedesktop.DBus.$method",
+                    ),
+                    timeoutMs = 2_000L,
+                )
+            exit == 0 && output.contains("string \"org.freedesktop.secrets\"")
         }.getOrDefault(false)
     }
 }

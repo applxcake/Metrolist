@@ -61,18 +61,6 @@ class SentryManagerTest {
     }
 
     @Test
-    fun sanitizerKeepsTheSafeLaunchPing() {
-        val event =
-            SentryEvent().apply {
-                message = Message().apply { formatted = "app.launch" }
-            }
-
-        sanitizeSentryEvent(event)
-
-        assertEquals("app.launch", event.message?.formatted)
-    }
-
-    @Test
     fun capturesOnlySanitizedDataInTheActualEnvelope() {
         val captured = AtomicReference<SentryEvent>()
         val sent = CountDownLatch(1)

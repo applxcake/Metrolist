@@ -17,10 +17,14 @@ Liquid rotation follows playback and visibility. Pause must preserve its angle; 
 Android and desktop resolve covers on the device, without Lyprio canvas searches. `DirectCanvasProvider` uses only the device's saved Spotify import session. `AnimatedArtworkService` searches Apple's public catalog without an Apple account. Requests and responses are bounded, media URLs must use trusted HTTPS hosts, and content locale follows user settings or the system. Static artwork remains available on API or video failure.
 
 Android's Canvas style can also play matching YouTube clips or full music videos. Follow the configured source order and try the next source on failure. Resolving a song/video counterpart must not replace the current item's thumbnail until playback actually switches to that item.
+Short YouTube clips use the resolved video stream's duration, and Android bounds prepared clips to the extracted video track duration before seeking.
+Android short clips play from a prepared continuous file, including when persistent Canvas caching is disabled. Keep static artwork visible until the first video frame and remove uncached files when playback releases.
 
 Desktop loops by seeking the existing FFmpeg decoder and reopens it only if seeking fails. Finite HTTP MP4/WebM covers use bounded temporary-file caching; HLS remains URL playback. Invalidate callbacks before releasing native resources on IO, and wait for decoder and bitmap cleanup before another load. FFmpeg scaler buffers need 32-byte-aligned row strides for chroma, luma and BGRA, including tiny portrait frames, to prevent native-memory overwrites.
 
 Pause covered or hidden animations without unnecessarily recreating their decoders. Desktop `AnimatedCover.active` follows playback and visibility. The mobile player delays mounting until its sheet settles, retains presented covers through gestures, and releases the decoder for lyrics. Returning from lyrics should preserve the selected source's compact artwork layout. Pausing the YouTube Canvas clock must not reset its clip index.
+
+Desktop player canvases crop portrait frames to fill the artwork slot. Show static artwork until the first frame arrives, and restore it if video playback ends.
 
 ## Android system colors
 
@@ -37,4 +41,4 @@ Refresh wallpaper colors on configuration changes and contrast through a lifecyc
 ./gradlew :androidApp:testDebugUnitTest --tests com.metrolist.android.ui.theme.SystemDynamicColorSchemeTest
 ```
 
-These are backend checks, not native rendering tests. On devices, compare square and portrait covers, fallback Android APIs, crossfades, pause/resume, covered players, lyrics transitions and caption controls. Test Samsung light/dark palettes and accessibility contrast separately. Keep the expanded desktop background under the caption area while applying insets to controls. Compare CPU/GPU energy as well as frame time when changing shaders.
+These are backend checks, not native rendering tests. On devices, compare square and portrait covers, fallback Android APIs, crossfades, pause/resume, covered players, lyrics transitions and caption controls. Check entering and leaving fullscreen lyrics with the hide-status-bar setting both on and off; the controls and collapsed queue area should move together without a mid-transition jump. Test Samsung light/dark palettes and accessibility contrast separately. Keep the expanded desktop background under the caption area while applying insets to controls. Compare CPU/GPU energy as well as frame time when changing shaders.

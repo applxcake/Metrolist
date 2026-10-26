@@ -225,6 +225,7 @@ fun LyricsView(
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     var isAutoScrollEnabled by rememberSaveable(currentSongKey) { mutableStateOf(Settings.shared.lyricsAutoScroll) }
     var pendingSeekLineIndex by remember(currentSongKey, lyrics) { mutableStateOf<Int?>(null) }
+    var isFirstPass by remember(songId, lyrics, timingOffsetMs) { mutableStateOf(true) }
     val shouldFollowPlayback = isAutoScrollEnabled && isLrcSynced && !isSelectionMode
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer(cacheSize = LYRICS_TEXT_MEASURER_CACHE_SIZE)
@@ -379,6 +380,7 @@ fun LyricsView(
         val requestedLine = pendingSeekLineIndex ?: return@LaunchedEffect
         if (requestedLine in syncSnapshot.activeLineIndices || (syncSnapshot.isSeek && syncSnapshot != seekRequestSnapshot)) {
             pendingSeekLineIndex = null
+            isFirstPass = false
             isAutoScrollEnabled = Settings.shared.lyricsAutoScroll
         }
     }
@@ -504,13 +506,12 @@ fun LyricsView(
         val viewportHeightPx = constraints.maxHeight.toFloat()
         val anchorY = viewportHeightPx * LYRICS_ANCHOR_RATIO
         val density = LocalDensity.current
-        // Animated glyphs extend beyond their measured text width, inside the clipped viewport.
+        // The line's own padding covers most animated glyph bleed; keep both synced modes aligned.
         val horizontalPadding =
-            if (isWordByWord) {
-                with(density) { (Settings.shared.lyricsTextSize * textSizeMultiplier).sp.toDp() * 0.4f }
-            } else {
-                0.dp
-            }
+            (
+                with(density) { (Settings.shared.lyricsTextSize * textSizeMultiplier).sp.toDp() * 0.4f } -
+                    LYRICS_LINE_HORIZONTAL_PADDING
+            ).coerceAtLeast(0.dp)
         val keepAliveZoneDp =
             (
                 LYRICS_KEEP_ALIVE_ZONE_BASE_DP *
@@ -535,7 +536,6 @@ fun LyricsView(
             isAutoScrollEnabled,
             isSelectionMode,
         ) {
-            var isFirstPass = true
             var lastTargetIndex = -1
             var lastSettledTarget: LyricsScrollTarget? = null
             var lastViewportH = -1

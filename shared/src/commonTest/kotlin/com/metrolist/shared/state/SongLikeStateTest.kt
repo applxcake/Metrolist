@@ -1,6 +1,7 @@
 package com.metrolist.shared.state
 
 import com.metrolist.shared.api.SongVote
+import com.metrolist.shared.api.reconcileSongVotes
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
@@ -26,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -690,6 +692,33 @@ class SongLikeStateTest {
         SongLikeState.reconcileRemoteVotes(mapOf(testSong.id to SongVote.LIKE), SongLikeState.voteObservationRevision())
         assertTrue(BlockedContent.version.value > dislikedVersion)
         assertFalse(BlockedContent.isSongBlocked(testSong.id))
+    }
+
+    @Test
+    fun observedRemoteDislikeStoresRowMetadataForSettingsAndFiltering() {
+        val response =
+            Json
+                .parseToJsonElement(
+                    """{"contents":[{"musicResponsiveListItemRenderer":{
+                    "playlistItemData":{"videoId":"remote-disliked"},
+                    "flexColumns":[
+                        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Remote Song"}]}}},
+                        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Remote Artist"}]}}}
+                    ],
+                    "menu":{"likeButtonRenderer":{"likeStatus":"DISLIKE"}}
+                }}]}""",
+                ).jsonObject
+
+        reconcileSongVotes(response, SongLikeState.voteObservationRevision())
+
+        assertTrue(SongLikeState.isDisliked("remote-disliked"))
+        assertEquals("remote-disliked", Settings.shared.dislikedSongIds)
+        assertEquals("Remote Song", BlockedContent.songs().single().title)
+        assertEquals(listOf("Remote Artist"), BlockedContent.songs().single().artistNames)
+        assertTrue(BlockedContent.isSongBlocked("remote-disliked"))
+        val version = BlockedContent.version.value
+        reconcileSongVotes(response, SongLikeState.voteObservationRevision())
+        assertEquals(version, BlockedContent.version.value)
     }
 
     @Test

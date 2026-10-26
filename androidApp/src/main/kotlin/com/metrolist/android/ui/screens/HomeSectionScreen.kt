@@ -71,6 +71,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -309,7 +310,8 @@ private fun HomeUiState.itemsForSection(
 ): List<YTItem> =
     when (sectionKey) {
         "keep_listening" -> {
-            keepListening
+            (keepListening + sections.filter { it.browseId?.startsWith("FEmusic_listen_again") == true }.flatMap { it.items })
+                .distinctBy(::canonicalHomeItemId)
         }
 
         "user_playlists" -> {

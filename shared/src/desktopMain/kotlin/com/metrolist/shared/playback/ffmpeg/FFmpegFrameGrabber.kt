@@ -27,6 +27,9 @@ import kotlin.math.roundToLong
 
 private const val MAX_SOFTWARE_VIDEO_DECODER_THREADS = 4
 
+private fun ffmpegErrorDescription(code: Int): String =
+    ByteArray(128).also { av_strerror(code, it, it.size.toLong()) }.decodeToString().substringBefore('\u0000')
+
 internal fun softwareVideoDecoderThreadCount(availableProcessors: Int): Int =
     availableProcessors.coerceIn(1, MAX_SOFTWARE_VIDEO_DECODER_THREADS)
 
@@ -712,7 +715,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 }
                 if (ret < 0) {
                     throw Exception(
-                        "avformat_open_input() error $ret: Could not open input \"$diagnosticFilename\". (Has setFormat() been called?)",
+                        "avformat_open_input() error $ret: ${ffmpegErrorDescription(ret)}. Could not open input \"$diagnosticFilename\".",
                     )
                 }
                 FFmpegLogCallback.logRejectedOptions(options, "avformat_open_input")
@@ -724,7 +727,7 @@ class FFmpegFrameGrabber : FrameGrabber {
 
             if (findStreamInfo) {
                 ret = avformat_find_stream_info(oc, null as PointerPointer<*>?)
-                if (ret < 0) throw Exception("avformat_find_stream_info() error $ret: Could not find stream information.")
+                if (ret < 0) throw Exception("avformat_find_stream_info() error $ret: ${ffmpegErrorDescription(ret)}.")
             }
 
             if (av_log_get_level() >= AV_LOG_INFO) av_dump_format(oc, 0, diagnosticFilename, 0)

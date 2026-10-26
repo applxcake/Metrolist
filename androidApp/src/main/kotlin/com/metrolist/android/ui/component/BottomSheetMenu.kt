@@ -109,6 +109,7 @@ fun AdaptiveModalBottomSheet(
     },
     contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.windowInsets },
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
+    gesturesEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalIsTv.current) {
@@ -153,6 +154,7 @@ fun AdaptiveModalBottomSheet(
             dragHandle = dragHandle,
             contentWindowInsets = contentWindowInsets,
             properties = properties,
+            gesturesEnabled = gesturesEnabled,
             content = {
                 ApplyPlayerImmersiveMode()
                 content()

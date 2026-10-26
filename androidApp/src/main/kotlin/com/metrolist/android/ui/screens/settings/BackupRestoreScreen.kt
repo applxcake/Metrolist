@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.android.ui.screens.settings
 
@@ -12,11 +12,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,12 +29,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +72,7 @@ import com.metrolist.android.spotifyimport.SpotifyLoginScreen
 import com.metrolist.android.spotifyimport.SpotifyPlaylistPickerSheet
 import com.metrolist.android.spotifyimport.SpotifyPlaylistPreviewSheet
 import com.metrolist.android.spotifyimport.androidSpotifyImportManager
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.amazonmusicimport.AmazonMusicImportManager
 import com.metrolist.shared.backup.foreignImportMessage
 import com.metrolist.shared.backup.importForeignBackup
@@ -75,6 +82,7 @@ import com.metrolist.shared.deezerimport.DeezerImportManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_backup
 import com.metrolist.shared.generated.resources.action_restore
+import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.backup_create_failed
 import com.metrolist.shared.generated.resources.backup_create_success
 import com.metrolist.shared.generated.resources.backup_restore_busy
@@ -205,6 +213,7 @@ import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.res.stringResource as androidStringResource
 import com.metrolist.android.ui.component.DensityAwareDialog as Dialog
+import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
 enum class DestinationType {
     LOCAL,
@@ -291,6 +300,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     var pendingImportData by remember { mutableStateOf<ImportedPlaylistData?>(null) }
     var retainedPreparationRequestId by remember { mutableStateOf<String?>(null) }
     var showDestinationPicker by remember { mutableStateOf(false) }
+    var destinationReviewSource by remember { mutableStateOf<ImportSourceType?>(null) }
     var destinationType by remember { mutableStateOf(DestinationType.LOCAL) }
     var selectedDestinationPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
     var customPlaylistTitle by remember { mutableStateOf("") }
@@ -364,6 +374,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     fun clearRetainedPreparationResult() {
         retainedPreparationRequestId?.let(AndroidPlaylistImportTransfer::clearPreparationResult)
         retainedPreparationRequestId = null
+        destinationReviewSource = null
     }
 
     fun reportPreparationStartFailure(
@@ -923,150 +934,176 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             )
         } else if (showDestinationPicker) {
             val canManagePlaylists = GlobalYouTubeRepository.instance.canManagePlaylists()
-            AlertDialog(
-                onDismissRequest = {
-                    showDestinationPicker = false
-                    pendingImportData = null
-                    clearRetainedPreparationResult()
-                },
-                title = { Text(pluralStringResource(Res.plurals.import_playlists, data.sourcePlaylistCount)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            pluralStringResource(
-                                Res.plurals.import_playlists_notice,
-                                data.sourcePlaylistCount,
-                                pluralStringResource(Res.plurals.n_song, data.tracks.size, data.tracks.size),
-                                data.sourcePlaylistCount,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            val onBack = {
+                showDestinationPicker = false
+                when (destinationReviewSource) {
+                    ImportSourceType.SPOTIFY -> {
+                        showSpotifyPreviewSheet = true
+                    }
 
-                        OutlinedTextField(
-                            value =
-                                if (destinationType == DestinationType.FAVORITES) {
-                                    stringResource(Res.string.import_destination_favorites)
-                                } else {
-                                    customPlaylistTitle
-                                },
-                            onValueChange = { customPlaylistTitle = it },
-                            label = { Text(stringResource(Res.string.playlist_name)) },
-                            enabled = selectedDestinationPlaylist == null && destinationType != DestinationType.FAVORITES,
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    ImportSourceType.APPLE_MUSIC -> {
+                        showAppleMusicPreviewSheet = true
+                    }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = selectedDestinationPlaylist == null && destinationType == DestinationType.LOCAL,
-                                onClick = {
-                                    selectedDestinationPlaylist = null
-                                    destinationType = DestinationType.LOCAL
-                                },
-                                label = { Text(stringResource(Res.string.local_playlist)) },
-                            )
-                            FilterChip(
-                                selected = selectedDestinationPlaylist == null && destinationType == DestinationType.FAVORITES,
-                                onClick = {
-                                    selectedDestinationPlaylist = null
-                                    destinationType = DestinationType.FAVORITES
-                                },
-                                label = { Text(stringResource(Res.string.import_destination_favorites)) },
-                            )
-                            if (canManagePlaylists) {
-                                FilterChip(
-                                    selected = selectedDestinationPlaylist == null && destinationType == DestinationType.SYNCED,
-                                    onClick = {
-                                        selectedDestinationPlaylist = null
-                                        destinationType = DestinationType.SYNCED
-                                    },
-                                    label = { Text(stringResource(Res.string.youtube_music)) },
-                                )
-                            }
-                        }
-
-                        if (editablePlaylists.isNotEmpty()) {
+                    else -> {
+                        pendingImportData = null
+                        PlaylistImportStatusManager.activeImport.value
+                            ?.id
+                            ?.let(PlaylistImportStatusManager::dismiss)
+                        clearRetainedPreparationResult()
+                    }
+                }
+            }
+            AdaptiveModalBottomSheet(
+                onDismissRequest = onBack,
+                sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                dragHandle = null,
+                gesturesEnabled = false,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().fillMaxHeight().imePadding()) {
+                    Text(
+                        pluralStringResource(Res.plurals.import_playlists, data.sourcePlaylistCount),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    HorizontalDivider()
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        item {
                             Text(
-                                stringResource(Res.string.or_choose_existing_playlist),
-                                style = MaterialTheme.typography.labelMedium,
+                                pluralStringResource(
+                                    Res.plurals.import_playlists_notice,
+                                    data.sourcePlaylistCount,
+                                    pluralStringResource(Res.plurals.n_song, data.tracks.size, data.tracks.size),
+                                    data.sourcePlaylistCount,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            LazyColumn(modifier = Modifier.heightIn(max = 160.dp)) {
-                                items(editablePlaylists) { playlist ->
-                                    Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .selectable(
-                                                    selected = selectedDestinationPlaylist?.id == playlist.id,
-                                                    onClick = { selectedDestinationPlaylist = playlist },
-                                                    role = Role.RadioButton,
-                                                ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        RadioButton(
-                                            selected = selectedDestinationPlaylist?.id == playlist.id,
-                                            onClick = null,
-                                        )
-                                        Text(playlist.name, modifier = Modifier.padding(start = 8.dp))
-                                    }
+                        }
+                        item {
+                            OutlinedTextField(
+                                value =
+                                    if (destinationType == DestinationType.FAVORITES) {
+                                        stringResource(Res.string.import_destination_favorites)
+                                    } else {
+                                        customPlaylistTitle
+                                    },
+                                onValueChange = { customPlaylistTitle = it },
+                                label = { Text(stringResource(Res.string.playlist_name)) },
+                                enabled = selectedDestinationPlaylist == null && destinationType != DestinationType.FAVORITES,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        item {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = selectedDestinationPlaylist == null && destinationType == DestinationType.LOCAL,
+                                    onClick = {
+                                        selectedDestinationPlaylist = null
+                                        destinationType = DestinationType.LOCAL
+                                    },
+                                    label = { Text(stringResource(Res.string.local_playlist)) },
+                                )
+                                FilterChip(
+                                    selected = selectedDestinationPlaylist == null && destinationType == DestinationType.FAVORITES,
+                                    onClick = {
+                                        selectedDestinationPlaylist = null
+                                        destinationType = DestinationType.FAVORITES
+                                    },
+                                    label = { Text(stringResource(Res.string.import_destination_favorites)) },
+                                )
+                                if (canManagePlaylists) {
+                                    FilterChip(
+                                        selected = selectedDestinationPlaylist == null && destinationType == DestinationType.SYNCED,
+                                        onClick = {
+                                            selectedDestinationPlaylist = null
+                                            destinationType = DestinationType.SYNCED
+                                        },
+                                        label = { Text(stringResource(Res.string.youtube_music)) },
+                                    )
+                                }
+                            }
+                        }
+                        if (editablePlaylists.isNotEmpty()) {
+                            item {
+                                Text(
+                                    stringResource(Res.string.or_choose_existing_playlist),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            items(editablePlaylists) { playlist ->
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .selectable(
+                                                selected = selectedDestinationPlaylist?.id == playlist.id,
+                                                onClick = { selectedDestinationPlaylist = playlist },
+                                                role = Role.RadioButton,
+                                            ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(
+                                        selected = selectedDestinationPlaylist?.id == playlist.id,
+                                        onClick = null,
+                                    )
+                                    Text(playlist.name, modifier = Modifier.padding(start = 8.dp))
                                 }
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    Button(
-                        enabled =
-                            selectedDestinationPlaylist != null ||
-                                destinationType == DestinationType.FAVORITES ||
-                                customPlaylistTitle.isNotBlank(),
-                        onClick = {
-                            val destination =
-                                when {
-                                    selectedDestinationPlaylist != null -> {
-                                        PlaylistImportManager.Destination.EXISTING(
-                                            selectedDestinationPlaylist!!,
-                                        )
-                                    }
-
-                                    destinationType == DestinationType.FAVORITES -> {
-                                        PlaylistImportManager.Destination.Favorites
-                                    }
-
-                                    destinationType == DestinationType.SYNCED -> {
-                                        PlaylistImportManager.Destination.NewSynced
-                                    }
-
-                                    else -> {
-                                        PlaylistImportManager.Destination.NewLocal
-                                    }
-                                }
-                            showDestinationPicker = false
-                            startUnifiedImport(data, destination)
-                        },
-                        shapes = ButtonDefaults.shapes(),
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(stringResource(Res.string.import_action_start))
+                        TextButton(onClick = onBack, shapes = ButtonDefaults.shapes()) {
+                            Text(stringResource(Res.string.back))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Button(
+                            enabled =
+                                selectedDestinationPlaylist != null ||
+                                    destinationType == DestinationType.FAVORITES ||
+                                    customPlaylistTitle.isNotBlank(),
+                            onClick = {
+                                val destination =
+                                    when {
+                                        selectedDestinationPlaylist != null -> {
+                                            PlaylistImportManager.Destination.EXISTING(selectedDestinationPlaylist!!)
+                                        }
+
+                                        destinationType == DestinationType.FAVORITES -> {
+                                            PlaylistImportManager.Destination.Favorites
+                                        }
+
+                                        destinationType == DestinationType.SYNCED -> {
+                                            PlaylistImportManager.Destination.NewSynced
+                                        }
+
+                                        else -> {
+                                            PlaylistImportManager.Destination.NewLocal
+                                        }
+                                    }
+                                showDestinationPicker = false
+                                startUnifiedImport(data, destination)
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
+                            Text(stringResource(Res.string.import_action_start))
+                        }
                     }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            showDestinationPicker = false
-                            pendingImportData = null
-                            PlaylistImportStatusManager.activeImport.value
-                                ?.id
-                                ?.let(PlaylistImportStatusManager::dismiss)
-                            clearRetainedPreparationResult()
-                        },
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Text(androidStringResource(android.R.string.cancel))
-                    }
-                },
-            )
+                }
+            }
         }
     }
 
@@ -1233,7 +1270,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 onPlaylistSelected = { previewSelectedUri = it },
                 onBack = {
                     showSpotifyPreviewSheet = false
-                    clearRetainedPreparationResult()
+                    showSpotifyPlaylistPicker = true
                 },
                 onContinue = {
                     showSpotifyPreviewSheet = false
@@ -1253,6 +1290,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             sourcePlaylistCount = loaded.size,
                         )
                     pendingImportData = data
+                    destinationReviewSource = ImportSourceType.SPOTIFY
                     AndroidPlaylistImportTransfer.replacePreparationResult(data)
                     showDestinationPicker = true
                 },
@@ -1343,7 +1381,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 onPlaylistSelected = { appleMusicPreviewSelectedUri = it },
                 onBack = {
                     showAppleMusicPreviewSheet = false
-                    clearRetainedPreparationResult()
+                    showAppleMusicPlaylistPicker = true
                 },
                 onContinue = {
                     showAppleMusicPreviewSheet = false
@@ -1362,6 +1400,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             sourcePlaylistCount = loaded.size,
                         )
                     pendingImportData = data
+                    destinationReviewSource = ImportSourceType.APPLE_MUSIC
                     AndroidPlaylistImportTransfer.replacePreparationResult(data)
                     showDestinationPicker = true
                 },

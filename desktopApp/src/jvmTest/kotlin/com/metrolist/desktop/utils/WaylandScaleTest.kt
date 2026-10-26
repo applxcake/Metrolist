@@ -2,8 +2,50 @@ package com.metrolist.desktop.utils
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class WaylandScaleTest {
+    @Test
+    fun gnomeProbeReadsActiveLogicalMonitorScale() {
+        val output =
+            """
+            (uint32 7, [(('eDP-1', 'ACME', 'Panel', '1'), [('2880x1800@60', 2880, 1800, 60.0, 2.0, [1.0, 1.5, 2.0], {'is-current': <true>})], {})],
+            [(0, 0, 1.5, uint32 0, true, [('eDP-1', 'ACME', 'Panel', '1')], @a{sv} {}),
+             (1920, 0, 2.0, uint32 0, false, [('DP-1', 'ACME', 'Display', '2')], @a{sv} {})],
+            {'layout-mode': <uint32 1>})
+            """.trimIndent()
+
+        assertEquals(
+            1.5f,
+            WaylandScale.detectScaleFromGnome { command, arguments ->
+                assertEquals("gdbus", command)
+                assertEquals(
+                    listOf(
+                        "call",
+                        "--session",
+                        "--dest",
+                        "org.gnome.Mutter.DisplayConfig",
+                        "--object-path",
+                        "/org/gnome/Mutter/DisplayConfig",
+                        "--method",
+                        "org.gnome.Mutter.DisplayConfig.GetCurrentState",
+                    ),
+                    arguments,
+                )
+                output
+            },
+        )
+    }
+
+    @Test
+    fun gnomeProbeFailureDoesNotInventOneXScale() {
+        assertNull(WaylandScale.detectScaleFromGnome { _, _ -> null })
+        assertNull(WaylandScale.parseGnomeScale("(uint32 7, [], [], {'layout-mode': <uint32 1>})"))
+        assertNull(WaylandScale.parseGnomeScale("[(0, 0, 0.0, uint32 0, true, [], {})]"))
+        assertNull(WaylandScale.parseGnomeScale("[(0, 0, 1.5, uint32 0, false, [], {}), (1920, 0, 2.0, uint32 0, false, [], {})]"))
+        assertNull(WaylandScale.parseGnomeScale("GDBus.Error: monitor query failed"))
+    }
+
     @Test
     fun configuredCursorNeedsNoProbesOrConfigReads() {
         assertEquals(

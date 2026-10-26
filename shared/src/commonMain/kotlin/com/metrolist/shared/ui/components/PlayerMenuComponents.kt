@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 
 data class PlayerMenuAction(
     val icon: ImageVector,
@@ -61,7 +62,12 @@ fun PlayerMenuActionGroup(
             Card(
                 onClick = action.onClick,
                 enabled = action.enabled,
-                modifier = Modifier.fillMaxWidth().animateContentSize().alpha(if (action.enabled) 1f else 0.6f),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
+                        .alpha(if (action.enabled) 1f else 0.6f)
+                        .tvFocusHighlight(shape),
                 shape = shape,
                 colors =
                     CardDefaults.cardColors(
@@ -128,7 +134,12 @@ fun PlayerMenuPrimaryActions(
             Surface(
                 onClick = action.onClick,
                 enabled = action.enabled,
-                modifier = Modifier.weight(1f).height(86.dp).semantics { role = Role.Button },
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(86.dp)
+                        .semantics { role = Role.Button }
+                        .tvFocusHighlight(shape),
                 shape = shape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,

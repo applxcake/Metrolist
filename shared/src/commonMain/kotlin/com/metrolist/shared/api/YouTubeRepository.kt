@@ -76,6 +76,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.parseDisplayCount
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.settings.BlockedContent
@@ -1560,6 +1561,32 @@ class YouTubeRepository(
 
     suspend fun getUserPlaylists(): List<PlaylistItem> = getUserPlaylistsResult().items.filterIsInstance<PlaylistItem>()
 
+    suspend fun resolveMissingPlaylistCounts(items: List<YTItem>): List<YTItem> =
+        coroutineScope {
+            items.chunked(PLAYLIST_EDITABILITY_CONCURRENCY).flatMap { batch ->
+                batch
+                    .map { item ->
+                        async {
+                            if (item !is PlaylistItem || parseDisplayCount(item.songCount) != null) return@async item
+                            try {
+                                val detail =
+                                    getPlaylistPageData(item.id, applyContentFilters = false)
+                                        .sections["header"]
+                                        ?.firstOrNull() as? PlaylistItem
+                                item.copy(
+                                    songCount = detail?.songCount?.takeIf { parseDisplayCount(it) != null } ?: item.songCount,
+                                    author = item.author ?: detail?.author,
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                item
+                            }
+                        }
+                    }.awaitAll()
+            }
+        }
+
     suspend fun getUserPlaylistsResult(): LibraryItemsResult =
         try {
             val result = getPlaylistLibraryResult(innerTube.sessionSnapshot())
@@ -1834,7 +1861,7 @@ class YouTubeRepository(
                 val body = response.bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
                 requireCurrentSession(session)
                 if (session.useLoginForBrowse && innerTube.hasSapCookieAuth(session)) {
-                    SongLikeState.reconcileRemoteVotes(parseSongVotes(body), voteRevision)
+                    reconcileSongVotes(body, voteRevision)
                 }
                 return body.also(request::complete)
             } catch (error: Throwable) {

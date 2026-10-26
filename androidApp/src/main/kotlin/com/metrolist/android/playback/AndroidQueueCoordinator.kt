@@ -795,6 +795,25 @@ internal class AndroidQueueCoordinator(
         return true
     }
 
+    fun tryStartPreloadedNextAtEof(completedPlaybackInstanceId: Long): Boolean {
+        if (transitions.isCrossfading || AndroidDeviceConnect.manager.remote.isActive ||
+            AndroidListenTogetherManager.isGuestPlaybackLocked
+        ) {
+            return false
+        }
+        if (
+            repeatedQueueIndex(
+                repeatMode = repeatMode.value,
+                currentIndex = player.currentMediaItemIndex.value,
+                lastIndex = player.songQueue.value.lastIndex,
+                hasMore = playlistPage?.hasMore == true,
+            ) != null
+        ) {
+            return false
+        }
+        return transitions.startPreloadedNextAtEof(completedPlaybackInstanceId)
+    }
+
     suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
         if (transitions.consumeCrossfadeCompletion(completedPlaybackInstanceId) || transitions.isCrossfading) return
         if (AndroidDeviceConnect.manager.remote.isActive) {

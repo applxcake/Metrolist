@@ -4,6 +4,8 @@ Start with `App`, `playback/PlayerConnection.kt` and `playback/MusicService.kt` 
 
 ## Startup order
 
+Android starts navigation at the configured default tab when opening a fresh task or restoring an activity after process death. Saved navigation stacks are restored across activity recreation in the same process, including rotation. A library startup tab also resets the prior library filter so its configured category opens. Explicit incoming destinations still take precedence over the default tab.
+
 Every process initializes the Compose resource reader with its application context. The `:crash` process exits ordinary startup early, but still needs shared strings because Android does not run the resource content provider there.
 
 `App.infrastructureReady` permits construction of platform/session objects after Koin, locale, migration checks and notification channels are ready. `App.startup.await()` also waits for liked-song loading, saved account restoration and database-dependent setup. Modern controllers, browse requests, queue restoration, downloads, widgets and activity content must wait for that completion.
@@ -19,6 +21,8 @@ Browsing creates `PlayerConnection` without creating `MusicService`. It restores
 Playback commands request one `BIND_AUTO_CREATE` connection and keep their order until queue restoration finishes. Android Auto, Media3, active room recovery and authenticated Device Connect peers can also require binding. A saved queue alone never starts playback. Preserve the selected position and the latest seek/play/pause intent while resolving media.
 
 Legacy browser `onConnectAsync` authorization must complete immediately. Those browsers block the main thread waiting for the result, so routing completion through main-thread startup jobs deadlocks. Modern connections keep their startup wait. Retain widget and notification broadcasts while waiting rather than dropping them.
+
+Outside the trusted and Android Auto groups, controllers with a verified package identity may use playback transport, select queue items and rate the current song without library browsing or queue replacement. Other controllers receive read-only session access.
 
 ## Optional work and maintenance
 

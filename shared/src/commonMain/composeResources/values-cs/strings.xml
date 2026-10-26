@@ -271,7 +271,6 @@
     <string name="sponsor_developer">Podpořit vývojáře</string>
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist je licencován pod GPL-3.0</string>
-    <string name="yeah">Ano!</string>
     <string name="credits_collaborators_section">Tým Metrolist hrdinů</string>
     <string name="devmode_already_active" translatable="true">Vývojářský režim je již aktivní</string>
     <string name="discord_enable_rich_presence">Povolit Discord Rich Presence</string>

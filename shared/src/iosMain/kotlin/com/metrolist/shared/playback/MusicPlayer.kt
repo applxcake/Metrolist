@@ -355,7 +355,7 @@ class MusicPlayer internal constructor(
                 val activePlayer = player
                 val isRendering = activePlayer.timeControlStatus == AVPlayerTimeControlStatusPlaying
                 val rawCurrentSec = CMTimeGetSeconds(activePlayer.currentTime())
-                val currentSec = if (!rawCurrentSec.isNaN() && rawCurrentSec >= 0.0) rawCurrentSec else null
+                val currentSec = if (rawCurrentSec.isFinite() && rawCurrentSec >= 0.0) rawCurrentSec else null
                 val currentItem = activePlayer.currentItem
                 if (currentItem != null) {
                     if (currentItem.status == AVPlayerItemStatusFailed) {
@@ -371,8 +371,9 @@ class MusicPlayer internal constructor(
                             }
                         if (currentItem.status == AVPlayerItemStatusReadyToPlay && isRendering) resourceReloadFallback = null
                         val durSec = CMTimeGetSeconds(currentItem.duration)
-                        val actualDurMs = if (!durSec.isNaN() && durSec > 0) (durSec * 1000).toLong() else 0L
+                        val actualDurMs = if (durSec.isFinite() && durSec > 0) (durSec * 1000).toLong() else 0L
                         val durationMs = updatePlaybackDuration(actualDurMs)
+                        val nativeEndMs = correctedNativeDurationMs(durationMs, actualDurMs)
                         val currentMs = currentSec?.let { (it * 1000).toLong() } ?: 0L
                         val loadedRanges =
                             currentItem.loadedTimeRanges.mapNotNull { value ->
@@ -389,7 +390,10 @@ class MusicPlayer internal constructor(
                         if (currentSec != null && !isResourceReloadSeekPending) {
                             _currentPosition.value = currentMs.coerceAtMost(_duration.value.takeIf { it > 0L } ?: Long.MAX_VALUE)
                             skipDetectedSilence(currentMs)
-                            updatePreparedPlayback(currentMs, actualDurMs.takeIf { it > 0L } ?: durationMs)
+                            updatePreparedPlayback(currentMs, nativeEndMs.takeIf { it > 0L } ?: durationMs)
+                            if (player == activePlayer && nativeEndMs != actualDurMs && currentMs >= nativeEndMs) {
+                                notifyPlaybackEnded()
+                            }
                         }
                     }
                 }

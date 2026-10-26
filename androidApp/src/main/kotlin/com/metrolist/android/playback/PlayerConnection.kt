@@ -671,7 +671,10 @@ class PlayerConnection(
         title: String,
         shuffle: Boolean = false,
     ) = playPagedCollection(title, shuffle) {
-        GlobalYouTubeRepository.instance.getPlaylistPages(playlistId).first { it.songs.isNotEmpty() || !it.hasMore }
+        GlobalYouTubeRepository.instance.run {
+            val page = getPlaylistPlaybackPage(playlistId)
+            if (shuffle) completePlaylistPage(page, applyContentFilters = false) else page
+        }
     }
 
     fun playAlbum(

@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.utils.isDesktop
+import kotlin.math.roundToInt
 
 @Composable
 fun LazyListScrollbar(
@@ -47,8 +48,12 @@ fun LazyListScrollbar(
                 .then(
                     if (alpha > 0f) {
                         Modifier.pointerInput(state) {
+                            var dragTargetIndex = state.firstVisibleItemIndex.toFloat()
                             detectDragGestures(
-                                onDragStart = { isDragging = true },
+                                onDragStart = {
+                                    dragTargetIndex = state.firstVisibleItemIndex.toFloat()
+                                    isDragging = true
+                                },
                                 onDragEnd = { isDragging = false },
                                 onDragCancel = { isDragging = false },
                             ) { change, dragAmount ->
@@ -56,7 +61,14 @@ fun LazyListScrollbar(
                                 scrollbarMetrics(state, size.height.toFloat(), minThumbLength)?.let { metrics ->
                                     val scrollTrackLength = metrics.trackLength - metrics.thumbLength
                                     if (scrollTrackLength > 0f) {
-                                        state.dispatchRawDelta(dragAmount.y * metrics.maxScroll / scrollTrackLength)
+                                        dragTargetIndex =
+                                            scrollbarDragTarget(
+                                                dragTargetIndex,
+                                                dragAmount.y,
+                                                state.layoutInfo.totalItemsCount - state.layoutInfo.visibleItemsInfo.size,
+                                                scrollTrackLength,
+                                            )
+                                        state.requestScrollToItem(dragTargetIndex.roundToInt())
                                     }
                                 }
                             }
@@ -83,6 +95,16 @@ fun LazyListScrollbar(
             )
         }
     }
+}
+
+internal fun scrollbarDragTarget(
+    currentIndex: Float,
+    dragAmount: Float,
+    maxIndex: Int,
+    scrollTrackLength: Float,
+): Float {
+    if (maxIndex <= 0 || scrollTrackLength <= 0f) return 0f
+    return (currentIndex + dragAmount * maxIndex / scrollTrackLength).coerceIn(0f, maxIndex.toFloat())
 }
 
 private data class ScrollbarMetrics(

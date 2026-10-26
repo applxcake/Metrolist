@@ -744,16 +744,13 @@ class PlayerViewModel(
                     resolver.resolve(target.id, hints, AudioQuality.AUTO, sourceSong = target)
                 }
             }?.takeIf { it.hasVideo } ?: return null
-        val durationMs =
-            target.duration.toDurationMillis()?.takeIf { it > 0L }
-                ?: resource.durationSeconds.toDurationMillis()?.takeIf { it > 0L }
         val canvas =
             withContext(Dispatchers.IO) {
                 platform.prepareMusicVideoCanvas(
                     songId,
                     MusicVideoCanvas(
                         resource,
-                        youtubeCanvasPlaybackClips(mode, durationMs),
+                        youtubeCanvasPlaybackClips(mode, resource),
                     ),
                     mode,
                     quality,

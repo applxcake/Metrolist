@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,7 +96,9 @@ import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.storage.playlistDownloadProgress
 import com.metrolist.desktop.storage.playlistDownloadState
 import com.metrolist.desktop.utils.exportCollection
+import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.loadAndCachePlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
@@ -178,6 +181,7 @@ import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.CollectionExportFormat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -400,9 +404,33 @@ fun PlaylistContextMenu(
         val isAuto = playlist.id.startsWith("auto:")
         val isLocal = playlist.isLocal || isAuto
         val loadedSongs = songs.takeIf { it.isNotEmpty() }
+        val loadedDownloadState = loadedSongs?.let { playlistDownloadState(it, LibraryState.downloadStates) }
+        val downloadKey = "playlist:${playlist.id.removePrefix("VL")}"
+        val downloadedKeys =
+            if (isAuto) {
+                emptyList()
+            } else {
+                val downloadedSongIds = LibraryState.downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys
+                remember(downloadedSongIds) {
+                    GlobalContext
+                        .get()
+                        .get<MusicDatabase>()
+                        .dao()
+                        .downloadedCollectionKeys(downloadedSongIds.toList())
+                }.collectAsState(initial = if (playlist.isDownloaded) listOf(downloadKey) else emptyList()).value
+            }
+        val isDownloaded =
+            if (isAuto) {
+                loadedDownloadState == DownloadState.DOWNLOADED || (loadedSongs == null && playlist.isDownloaded)
+            } else {
+                downloadKey in downloadedKeys
+            }
         val downloadState =
-            loadedSongs?.let { mediaDownloadState(playlistDownloadState(it, LibraryState.downloadStates)) }
-                ?: if (playlist.isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
+            when {
+                isDownloaded -> MediaDownloadState.DOWNLOADED
+                loadedDownloadState == DownloadState.DOWNLOADING -> MediaDownloadState.DOWNLOADING
+                else -> MediaDownloadState.NOT_DOWNLOADED
+            }
         val downloadProgress =
             loadedSongs?.let { playlistDownloadProgress(it, LibraryState.downloadStates, LibraryState.downloadProgress) } ?: 0
         playlistMediaMenuModel(
@@ -836,7 +864,19 @@ private suspend fun loadMediaSongs(
                         }
                     }.orEmpty()
             } else {
-                loadMediaItemSongs(item)
+                try {
+                    BlockedContent.filterSongs(
+                        GlobalContext
+                            .get()
+                            .get<MusicDatabase>()
+                            .loadAndCachePlaylist(GlobalYouTubeRepository.instance, item.id)
+                            .playlistSongs(),
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
             }
         } else {
             loadMediaItemSongs(item)

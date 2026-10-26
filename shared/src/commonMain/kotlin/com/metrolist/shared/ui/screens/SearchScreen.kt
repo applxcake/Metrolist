@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
@@ -377,6 +378,17 @@ fun SearchBar(
                                 .onFocusChanged {
                                     isFocused = it.isFocused
                                     if (!it.isFocused) tvKeyboardRequested = false
+                                }.onInterceptKeyBeforeSoftKeyboard { event ->
+                                    if (isTv && tvKeyboardRequested && event.key == Key.Back) {
+                                        if (event.type == KeyEventType.KeyUp) {
+                                            keyboardController?.hide()
+                                            focusManager.clearFocus()
+                                            tvKeyboardRequested = false
+                                        }
+                                        true
+                                    } else {
+                                        false
+                                    }
                                 }.onPreviewKeyEvent { event ->
                                     if (isTv && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
                                         if (event.type == KeyEventType.KeyUp) {

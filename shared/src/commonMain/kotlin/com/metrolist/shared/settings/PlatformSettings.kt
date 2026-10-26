@@ -16,6 +16,10 @@ internal interface FlushableSettings {
     fun flush()
 }
 
+internal interface DeferredSecretMigrationSettings {
+    val secretRecoveryPending: Boolean
+}
+
 internal fun migrateLargeSetting(
     settings: KmpSettings,
     key: String,

@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import android.app.Application
 import android.os.Bundle
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
@@ -30,7 +31,7 @@ class MediaSessionConnectionTest {
         val player = ExoPlayer.Builder(service).build()
         val session = MediaLibrarySession.Builder(service, player, callback).build()
         try {
-            for (trusted in listOf(true, false)) {
+            for ((trusted, packageVerified) in listOf(true to true, false to true, false to false)) {
                 val controller =
                     MediaSession.ControllerInfo.createTestOnlyControllerInfo(
                         service.packageName,
@@ -40,7 +41,7 @@ class MediaSessionConnectionTest {
                         0,
                         trusted,
                         Bundle.EMPTY,
-                        true,
+                        packageVerified,
                     )
                 val connection = callback.onConnectAsync(session, controller)
                 assertTrue("Legacy MediaBrowser blocks main while waiting for this future", connection.isDone)
@@ -49,14 +50,37 @@ class MediaSessionConnectionTest {
                 if (trusted) {
                     assertTrue(result.availableSessionCommands.contains(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT))
                     assertTrue(result.availableSessionCommands.contains(SessionCommand.COMMAND_CODE_LIBRARY_GET_CHILDREN))
-                    assertTrue(result.availableSessionCommands.contains(MediaSessionConstants.CommandToggleLike))
                     assertTrue(result.availableSessionCommands.contains(MediaSessionConstants.CommandToggleShuffle))
                     assertTrue(result.availableSessionCommands.contains(MediaSessionConstants.CommandToggleRepeat))
                 } else {
                     assertFalse(result.availableSessionCommands.contains(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT))
-                    assertFalse(result.availableSessionCommands.contains(MediaSessionConstants.CommandToggleLike))
+                }
+                assertTrue(result.availableSessionCommands.contains(MediaSessionConstants.CommandToggleLike))
+                assertTrue(result.availableSessionCommands.contains(SessionCommand.COMMAND_CODE_SESSION_SET_RATING))
+                assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_PLAY_PAUSE))
+                assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
+                assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+                if (!trusted) {
+                    assertFalse(result.availablePlayerCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
                 }
             }
+            val unverifiedController =
+                MediaSession.ControllerInfo.createTestOnlyControllerInfo(
+                    "unverified.controller",
+                    0,
+                    service.applicationInfo.uid,
+                    MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION,
+                    0,
+                    false,
+                    Bundle.EMPTY,
+                    false,
+                )
+            val unverifiedResult = callback.onConnectAsync(session, unverifiedController).get()
+            assertTrue(unverifiedResult.isAccepted)
+            assertFalse(unverifiedResult.availableSessionCommands.contains(MediaSessionConstants.CommandToggleLike))
+            assertFalse(unverifiedResult.availableSessionCommands.contains(SessionCommand.COMMAND_CODE_SESSION_SET_RATING))
+            assertFalse(unverifiedResult.availablePlayerCommands.contains(Player.COMMAND_PLAY_PAUSE))
+            assertFalse(unverifiedResult.availablePlayerCommands.contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
         } finally {
             session.release()
             player.release()

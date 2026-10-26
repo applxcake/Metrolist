@@ -4,6 +4,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -15,6 +16,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.net.InetSocketAddress
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -23,6 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class MusicPlayerFailureTest {
     @BeforeTest
@@ -89,12 +92,56 @@ class MusicPlayerFailureTest {
                 assertEquals(403, assertNotNull(prepareFailure).findPlaybackHttpStatusCode())
                 assertSame(resource, player.currentPlaybackResource.value)
                 assertNull(withTimeoutOrNull(250L) { failures.receive() }, "A rejected candidate belongs to the active recovery")
+
+                player.invalidateActiveStreamForNetworkChange()
+                val networkFailure = withTimeout(5_000L) { failures.receive() }
+                assertEquals("network_change", networkFailure.stage)
+                assertEquals(PlaybackFailureCategory.NETWORK, networkFailure.category)
+                assertEquals(player.currentPlaybackInstanceId, networkFailure.playbackInstanceId)
             } finally {
                 player.release()
                 collector.cancelAndJoin()
                 failures.close()
                 client.connectionPool.evictAll()
                 client.dispatcher.executorService.shutdownNow()
+            }
+        }
+
+    @Test
+    fun failedHlsPreparationWaitsForRecoveryBeforeTerminalReporting() =
+        runBlocking {
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            server.createContext("/audio.m3u8") { exchange ->
+                exchange.sendResponseHeaders(403, -1)
+                exchange.close()
+            }
+            server.start()
+            val player = MusicPlayer()
+            val failures = Channel<PlaybackFailure>(Channel.UNLIMITED)
+            val collector = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect(failures::send) }
+            try {
+                val song = SongItem("rejected-hls", "Rejected HLS", null, emptyList(), null)
+                val resource =
+                    PlaybackResource(
+                        videoId = song.id,
+                        url = "http://127.0.0.1:${server.address.port}/audio.m3u8",
+                        headers = emptyMap(),
+                        loudnessDb = null,
+                        expiresAt = null,
+                        mimeType = "application/x-mpegURL",
+                    )
+
+                assertFalse(player.playPaused(song, resource))
+                val failure = withTimeout(5_000L) { failures.receive() }
+                assertEquals("audio_prepare", failure.stage)
+                assertTrue(assertNotNull(failure.cause).message.orEmpty().contains("403 Forbidden"))
+                assertNull(player.loadFailure.value)
+                assertNull(withTimeoutOrNull(250L) { failures.receive() })
+            } finally {
+                player.release()
+                collector.cancelAndJoin()
+                failures.close()
+                server.stop(0)
             }
         }
 }

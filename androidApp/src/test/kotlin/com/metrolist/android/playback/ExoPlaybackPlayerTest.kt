@@ -11,8 +11,13 @@ import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -160,6 +165,49 @@ class ExoPlaybackPlayerTest {
         assertEquals(listOf(0f), startingVolumes)
         player.setNextVolume(50f)
         assertEquals(0.5f, incoming.volume, 0f)
+    }
+
+    @Test
+    fun preparedSuccessorStartsInEndCallbackBeforeQueueCompletionIsCollected() {
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("eofInstance")
+            .apply { isAccessible = true }
+            .setLong(player, 7L)
+        @Suppress("UNCHECKED_CAST")
+        val instanceState =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackInstanceIdState").let {
+                it.isAccessible = true
+                it.get(player) as MutableStateFlow<Long>
+            }
+        instanceState.value = 7L
+        underlyingPlayer().playWhenReady = true
+        val completions = mutableListOf<Long>()
+        val collector = CoroutineScope(Dispatchers.Main)
+        collector.launch { player.onEOFPlaybackInstance.collect { completions += it } }
+        player.startPreloadedNextAtEof = {
+            assertEquals(7L, it)
+            assertTrue(completions.isEmpty())
+            player.setNextVolume(100f)
+            assertTrue(player.startNextPlayback())
+        }
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
+                it.isAccessible = true
+                it.get(player) as Player.Listener
+            }
+
+        listener.onPlaybackStateChanged(Player.STATE_ENDED)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(incoming.playWhenReady)
+        assertEquals(1f, incoming.volume, 0f)
+        assertEquals(listOf(7L), completions)
+        collector.cancel()
     }
 
     @Suppress("UNCHECKED_CAST")

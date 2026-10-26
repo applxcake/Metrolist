@@ -56,4 +56,18 @@ class HomeStateFilterTest {
         assertEquals(listOf("All"), filtered.chips.map { it.title })
         assertEquals("All", filtered.selectedChip?.title)
     }
+
+    @Test
+    fun desktopKeepsApiListenAgainButExcludesLocalFallback() {
+        val apiSong = SongItem("api", "API", null, emptyList(), null)
+        val localSong = SongItem("local", "Local", null, emptyList(), null)
+        val source = HomeSection("Listen again", listOf(apiSong), browseId = "FEmusic_listen_again_custom", params = "params")
+
+        val remote = HomeViewModel.HomeUiState(data = listOf(source), keepListening = listOf(apiSong)).forDesktopDiscovery()
+        assertEquals(listOf(apiSong), remote.keepListening)
+        assertEquals(source, remote.data?.single())
+
+        val local = HomeViewModel.HomeUiState(keepListening = listOf(localSong)).forDesktopDiscovery()
+        assertTrue(local.keepListening.isEmpty())
+    }
 }

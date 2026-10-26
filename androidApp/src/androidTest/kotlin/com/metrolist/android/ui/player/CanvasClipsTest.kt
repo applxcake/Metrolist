@@ -22,7 +22,7 @@ import java.io.IOException
 
 class CanvasClipsTest {
     @Test
-    fun disabledCacheStillPreparesClipsAndFailedReadsLeaveNoPartialCanvas() =
+    fun disabledCachePreparesBoundedClipsAndFailedReadsLeaveNoPartialCanvas() =
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext
@@ -48,8 +48,36 @@ class CanvasClipsTest {
                     )
                 assertEquals(3000L, prepared.durationMs)
                 assertNull(prepared.cached)
+                val temporaryFile = requireNotNull(prepared.temporaryFile)
+                assertTrue(temporaryFile.length() > 0)
+                val extractor = MediaExtractor()
+                try {
+                    extractor.setDataSource(temporaryFile.absolutePath)
+                    assertEquals(1, extractor.trackCount)
+                    extractor.selectTrack(0)
+                    assertEquals(0L, extractor.sampleTime)
+                } finally {
+                    extractor.release()
+                }
                 assertEquals(0L, cache.sizeBytes())
                 assertNull(cache.find(key))
+                assertTrue(temporaryFile.delete())
+                assertTrue(mediaDirectory.listFiles().orEmpty().isEmpty())
+                val seeks = mutableListOf<Long>()
+                val bounded =
+                    prepareCanvasClips(
+                        DataSource.Factory { ByteArrayDataSource(bytes) },
+                        "https://canvas.invalid/video.mp4",
+                        listOf(YouTubeCanvasClip(90_000, 93_000)),
+                        mediaDirectory,
+                        seeks::add,
+                        cache,
+                        key,
+                    )
+                assertEquals(4, seeks.size)
+                assertTrue(seeks.all { it in 0..29_000 })
+                assertEquals(seeks, bounded.clips.map { it.startMs })
+                assertEquals(12_000L, bounded.durationMs)
                 assertTrue(mediaDirectory.listFiles().orEmpty().isEmpty())
                 cache.setLimit(1)
                 val brokenSource =
@@ -118,6 +146,7 @@ class CanvasClipsTest {
                 )
             assertEquals(listOf(2000L, 14000L, 22000L, 8000L), seeks)
             assertEquals(12000L, prepared.durationMs)
+            assertNull(prepared.temporaryFile)
             val preparedSize = cache.sizeBytes()
             assertTrue(preparedSize in 1 until sourceBytes.size / 2)
             assertNotNull("Finished Canvas clips must be playable offline without the rest of the video", cache.find(key))

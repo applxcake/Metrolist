@@ -476,9 +476,11 @@ class ExoPlaybackPlayer(
                     exo.bufferedPosition.coerceAtLeast(0L),
                 )
                 if (state == Player.STATE_ENDED && eofInstance == currentInstance && lastEofInstance != currentInstance) {
-                    lastEofInstance = currentInstance
-                    playbackReporter.onPlaybackEnded(currentInstance, exo.currentPosition.coerceAtLeast(0L))
-                    onEOFPlaybackInstanceState.tryEmit(currentInstance)
+                    val completedInstance = currentInstance
+                    lastEofInstance = completedInstance
+                    startPreloadedNextAtEof?.invoke(completedInstance)
+                    playbackReporter.onPlaybackEnded(completedInstance, exo.currentPosition.coerceAtLeast(0L))
+                    onEOFPlaybackInstanceState.tryEmit(completedInstance)
                 }
             }
 
@@ -904,6 +906,7 @@ class ExoPlaybackPlayer(
     }
 
     override var consumePreloadedNext: (() -> Boolean)? = null
+    override var startPreloadedNextAtEof: ((Long) -> Unit)? = null
 
     override fun skipToNext() {
         advanceWithPreloadedNext(
@@ -1590,7 +1593,7 @@ class ExoPlaybackPlayer(
     }
 
     override fun invalidateActiveStreamForNetworkChange() {
-        if (!shouldRecoverPlaybackOnNetworkChange(currentResource != null, exo.playerError != null, exo.playWhenReady)) return
+        if (!shouldRecoverPlaybackOnNetworkChange(currentResource, exo.playerError != null, exo.playWhenReady)) return
         exo.playerError?.let(::reportPlaybackFailure)
     }
 
@@ -2920,10 +2923,10 @@ internal sealed interface MediaPreparationResult {
 }
 
 internal fun shouldRecoverPlaybackOnNetworkChange(
-    hasResource: Boolean,
+    resource: PlaybackResource?,
     hasError: Boolean,
     wantsPlayback: Boolean,
-): Boolean = hasResource && hasError && wantsPlayback
+): Boolean = resource != null && resource.clientName != "local" && hasError && wantsPlayback
 
 internal fun prepareEnqueuedCurrent(
     queue: MusicQueue,

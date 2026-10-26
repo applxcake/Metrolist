@@ -20,9 +20,11 @@ internal interface WindowMoveX11 : X11 {
 internal object LinuxWindowMove {
     private val x11 by lazy { Native.load("X11", WindowMoveX11::class.java) }
 
+    fun isX11Toolkit(): Boolean = Toolkit.getDefaultToolkit().javaClass.name == "sun.awt.X11.XToolkit"
+
     fun start(window: Window): Boolean {
+        if (!isX11Toolkit()) return false
         val toolkit = Toolkit.getDefaultToolkit().javaClass
-        if (toolkit.name != "sun.awt.X11.XToolkit") return false
 
         val lock = toolkit.getMethod("awtLock")
         val unlock = toolkit.getMethod("awtUnlock")

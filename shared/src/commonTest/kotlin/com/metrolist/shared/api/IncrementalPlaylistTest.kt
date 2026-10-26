@@ -2,6 +2,11 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.InnerTubeHttpException
+import com.metrolist.shared.model.PlaylistPresentationOptions
+import com.metrolist.shared.model.PlaylistSongSort
+import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.preparePlaylistPresentation
+import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.PlaylistPageLoader
@@ -123,6 +128,7 @@ class IncrementalPlaylistTest {
                                         1
                                     },
                                     2,
+                                    songsPerPage = 100,
                                 ),
                                 headers = headersOf(HttpHeaders.ContentType, "application/json"),
                             )
@@ -132,9 +138,58 @@ class IncrementalPlaylistTest {
             try {
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
                 val first = repository.getPlaylistPageData("PLsource", false)
+                assertEquals(100, first.songs.size)
                 assertFailsWith<InnerTubeHttpException> { repository.completePlaylistPage(first, false) }
+                assertEquals(100, first.songs.size)
                 fail = false
-                assertEquals(2, repository.completePlaylistPage(first, false).songs.size)
+                assertEquals(200, repository.completePlaylistPage(first, false).songs.size)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun playbackCompletesMoreThanOneHundredSongsBeforeSortingAndShuffling() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        requests++
+                        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        val index = body["continuation"]?.jsonPrimitive?.contentOrNull?.toInt() ?: 0
+                        respond(page(index, 2, songsPerPage = 100), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client))
+                val first = repository.getPlaylistPlaybackPage("PLsource")
+                assertEquals(100, first.songs.size)
+                assertEquals(1, requests)
+
+                val complete = repository.completePlaylistPage(first, applyContentFilters = false)
+                val displayed =
+                    preparePlaylistPresentation(
+                        complete.songs,
+                        PlaylistPresentationOptions(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING),
+                    ).songs
+                assertEquals(2, requests)
+                assertEquals(200, displayed.size)
+                assertEquals("occurrence-199", displayed.first().playlistSetVideoId)
+                assertEquals("occurrence-0", displayed.last().playlistSetVideoId)
+
+                val queue = MusicQueue()
+                queue.setQueue(displayed, 150)
+                val selected =
+                    queue.state.value.entries[150]
+                        .key
+                queue.toggleShuffle()
+                assertEquals(200, queue.items.value.size)
+                assertEquals(
+                    selected,
+                    queue.state.value.entries[queue.currentIndex.value]
+                        .key,
+                )
             } finally {
                 client.close()
             }
@@ -207,12 +262,18 @@ class IncrementalPlaylistTest {
     private fun page(
         index: Int,
         count: Int,
+        songsPerPage: Int = 1,
     ): String {
+        val contents =
+            (0 until songsPerPage).joinToString(",") { offset ->
+                val occurrence = index * songsPerPage + offset
+                """{"musicResponsiveListItemRenderer":{
+                  "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"}]}}}],
+                  "playlistItemData":{"videoId":"song","playlistSetVideoId":"occurrence-$occurrence"}
+                }}"""
+            }
         val shelf = """{
-          "contents":[{"musicResponsiveListItemRenderer":{
-            "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"}]}}}],
-            "playlistItemData":{"videoId":"song","playlistSetVideoId":"occurrence-$index"}
-          }}]
+          "contents":[$contents]
           ${if (index + 1 < count) ",\"continuations\":[{\"nextContinuationData\":{\"continuation\":\"${index + 1}\"}}]" else ""}
         }"""
         return if (index == 0) {

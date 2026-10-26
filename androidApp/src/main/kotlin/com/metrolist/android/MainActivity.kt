@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.OnboardingDestination
@@ -27,11 +29,25 @@ import com.metrolist.android.ui.MetrolistApp
 import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.utils.isAndroidTv
+import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.theme.appearanceDensity
 import kotlinx.coroutines.launch
+import java.util.UUID
+
+internal class NavigationRestorationViewModel : ViewModel() {
+    val saveKey: String = UUID.randomUUID().toString()
+    private var contentStarted = false
+
+    fun shouldResetLibraryFilter(defaultOpenTab: String): Boolean {
+        val freshStart = !contentStarted
+        contentStarted = true
+        return freshStart && defaultOpenTabRoot(defaultOpenTab) == "LIBRARY"
+    }
+}
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -54,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
     private val incomingIntentState = mutableStateOf<Intent?>(null)
     private val isInPipModeState = mutableStateOf(false)
+    private val navigationRestoration: NavigationRestorationViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val app = application as App
@@ -82,6 +99,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showContent() {
+        if (navigationRestoration.shouldResetLibraryFilter(Settings.shared.defaultOpenTab)) {
+            Settings.shared.libraryFilter = LibraryFilterType.DEFAULT
+        }
         setContent {
             val systemDensity = LocalDensity.current
             val windowSize = LocalWindowInfo.current.containerDpSize
@@ -100,6 +120,7 @@ class MainActivity : ComponentActivity() {
                 var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
                 if (onboardingComplete) {
                     MetrolistApp(
+                        navigationSaveKey = navigationRestoration.saveKey,
                         incomingIntent = incomingIntentState.value,
                         onExitApp = ::finish,
                         onIncomingIntentConsumed = { consumed ->

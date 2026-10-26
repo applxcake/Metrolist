@@ -139,6 +139,17 @@ private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
         else -> MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark
     }
 
+internal fun reorderSidebarNavItems(
+    items: List<NavItem>,
+    orderedIds: List<String>,
+): List<NavItem> {
+    val ids = orderedIds.toSet()
+    val reordered = orderedIds.mapNotNull { id -> items.firstOrNull { it.id == id } }.iterator()
+    return items.map { item ->
+        if (item.id in ids && reordered.hasNext()) reordered.next() else item
+    }
+}
+
 @Composable
 private fun DesktopNavigationScaffold(
     layoutState: LayoutState,
@@ -220,11 +231,8 @@ private fun DesktopNavigationScaffold(
             }
         },
         isEditing = LibraryState.isEditingSidebar,
-        onMove = { from, to ->
-            val newList = LibraryState.sidebarNavItems.toMutableList()
-            val moved = newList.removeAt(from)
-            newList.add(to, moved)
-            LibraryState.saveSidebarNavItems(newList)
+        onReorderFinished = { order ->
+            LibraryState.saveSidebarNavItems(reorderSidebarNavItems(LibraryState.sidebarNavItems, order))
         },
         onToggleVisibility = { id ->
             val newList =

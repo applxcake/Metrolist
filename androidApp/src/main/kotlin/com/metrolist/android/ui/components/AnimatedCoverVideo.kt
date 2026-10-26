@@ -2,6 +2,7 @@ package com.metrolist.android.ui.components
 
 import android.content.Context
 import android.graphics.SurfaceTexture
+import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -38,25 +39,32 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
+import com.metrolist.android.playback.buildVideoDataSourceFactory
 import com.metrolist.android.playback.buildVideoMediaSource
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.player.canvasCacheIdentity
+import com.metrolist.android.ui.player.prepareCanvasClips
 import com.metrolist.shared.api.artwork.CanvasPlaybackWatchdog
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.runYouTubeCanvasPlaybackClock
 import com.metrolist.shared.api.artwork.youtubeCanvasSeekPrerollMs
 import com.metrolist.shared.playback.SeekableMediaSource
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.asCoroutineDispatcher
@@ -64,6 +72,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
@@ -79,7 +89,11 @@ private fun buildCanvasMediaSource(
     cacheKey: String?,
     clips: List<YouTubeCanvasClip>,
 ): MediaSource =
-    if (playbackResource != null && !CanvasCache.isCachedUrl(url)) {
+    if (isPreparedCanvasUrl(url)) {
+        DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(FileDataSource.Factory())
+            .createMediaSource(MediaItem.fromUri(url))
+    } else if (playbackResource != null && !CanvasCache.isCachedUrl(url)) {
         checkNotNull(
             buildVideoMediaSource(
                 context,
@@ -131,16 +145,62 @@ fun AnimatedCoverVideo(
     var hasRenderedFrame by remember(session) { mutableStateOf(false) }
     var videoAspectRatio by remember(session) { mutableStateOf(1f) }
 
-    DisposableEffect(session) {
-        if (active) {
+    LaunchedEffect(session) {
+        if (!active) return@LaunchedEffect
+        var temporaryFile: File? = null
+        try {
+            if (playbackResource != null && Settings.shared.youtubeCanvasMode == YouTubeCanvasMode.SHORT_CLIPS &&
+                !CanvasCache.isCachedUrl(url)
+            ) {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val sources = CopyOnWriteArrayList<SeekableMediaSource>()
+                        try {
+                            val factory =
+                                checkNotNull(
+                                    buildVideoDataSourceFactory(
+                                        context,
+                                        playbackResource,
+                                        GlobalYouTube.client,
+                                        onVideoSourceOpened = sources::add,
+                                        sabrSeekPrerollMs = checkNotNull(youtubeCanvasSeekPrerollMs(clips, true)),
+                                        deferStart = true,
+                                    ),
+                                )
+                            temporaryFile =
+                                prepareCanvasClips(
+                                    factory = factory,
+                                    uri =
+                                        if (playbackResource.hasSabrVideo) {
+                                            "metrolist://sabr-video/${playbackResource.videoId}"
+                                        } else {
+                                            checkNotNull(
+                                                playbackResource.videoUrl,
+                                            )
+                                        },
+                                    clips = clips,
+                                    directory = context.cacheDir,
+                                    onSeek = { position -> sources.forEach { it.updatePlaybackPosition(position) } },
+                                ).temporaryFile
+                        } finally {
+                            sources.forEach(SeekableMediaSource::close)
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    YtLogger.e(TAG, "Canvas clip preparation failed; using source stream", error)
+                }
+            }
             session.prepare(
                 context,
-                url,
+                temporaryFile?.let { Uri.fromFile(it).toString() } ?: url,
                 headers,
                 playbackResource,
                 cacheKey,
                 clips,
                 dataSourceFactory,
+                temporaryFile,
                 onReady = {
                     hasRenderedFrame = true
                     currentOnReadyChanged.value?.invoke(true)
@@ -152,7 +212,12 @@ fun AnimatedCoverVideo(
                     currentOnError.value?.invoke()
                 },
             )
+            temporaryFile = null
+        } finally {
+            temporaryFile?.delete()
         }
+    }
+    DisposableEffect(session) {
         onDispose {
             currentOnReadyChanged.value?.invoke(false)
             currentOnFrame.value?.invoke(null)
@@ -228,6 +293,7 @@ private class ArtworkVideoSession {
     private var surface: Surface? = null
     private var playing = false
     private var released = false
+    private var temporaryFile: File? = null
 
     // Main-thread callbacks must not revive a disposed composition.
     @Volatile
@@ -241,6 +307,7 @@ private class ArtworkVideoSession {
         cacheKey: String?,
         clips: List<YouTubeCanvasClip>,
         dataSourceFactory: DataSource.Factory?,
+        ownedFile: File?,
         onReady: () -> Unit,
         onAspectRatio: (Float) -> Unit,
         onError: () -> Unit,
@@ -249,7 +316,11 @@ private class ArtworkVideoSession {
             mainHandler.post { if (!disposed) action() }
         }
         handler.post {
-            if (disposed || released) return@post
+            if (disposed || released) {
+                ownedFile?.delete()
+                return@post
+            }
+            temporaryFile = ownedFile
             try {
                 val factory =
                     DefaultMediaSourceFactory(context).setDataSourceFactory(
@@ -340,7 +411,9 @@ private class ArtworkVideoSession {
                                 delay(1_000L)
                             }
                         }
-                    if (!CanvasCache.isCachedUrl(source.url) && (playbackResource?.hasSabrVideo == true || source.clips.isNotEmpty())) {
+                    if (!CanvasCache.isCachedUrl(source.url) && !isPreparedCanvasUrl(source.url) &&
+                        (playbackResource?.hasSabrVideo == true || source.clips.isNotEmpty())
+                    ) {
                         clockJob =
                             scope.launch {
                                 runYouTubeCanvasPlaybackClock(
@@ -458,5 +531,7 @@ private class ArtworkVideoSession {
         player = null
         openSources.forEach(SeekableMediaSource::close)
         openSources.clear()
+        temporaryFile?.delete()
+        temporaryFile = null
     }
 }

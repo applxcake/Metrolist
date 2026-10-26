@@ -109,6 +109,7 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
         this is PlaylistItem && local is PlaylistItem -> {
             copy(
                 isDownloaded = local.isDownloaded,
+                author = author ?: local.author,
                 songCount = local.songCount ?: songCount,
                 playtime = local.playtime ?: playtime,
                 libraryAddedAt = local.libraryAddedAt,
@@ -146,6 +147,7 @@ class LibraryViewModel(
     private var refreshInProgress = false
     private var pendingRefresh = false
     private var refreshGeneration = 0L
+    private var playlistDeletionVersion = 0L
     private var cachedRemoteItems: List<YTItem> = emptyList()
 
     fun setSearchQuery(query: String) {
@@ -153,6 +155,10 @@ class LibraryViewModel(
     }
 
     fun onItemDeleted(item: YTItem) {
+        if (item is PlaylistItem) {
+            onPlaylistDeleted(item.id)
+            return
+        }
         val key = libraryItemKey(item)
         cachedRemoteItems = cachedRemoteItems.filterNot { libraryItemKey(it) == key }
         _uiState.update { current ->
@@ -161,6 +167,7 @@ class LibraryViewModel(
     }
 
     fun onPlaylistDeleted(id: String) {
+        playlistDeletionVersion++
         val normalizedId = id.removePrefix("VL")
         cachedRemoteItems =
             cachedRemoteItems.filterNot {
@@ -251,6 +258,7 @@ class LibraryViewModel(
         }
         refreshInProgress = true
         val generation = ++refreshGeneration
+        val deletionVersion = playlistDeletionVersion
         scope.launch {
             _uiState.update { it.copy(isLoading = it.items.isEmpty(), isRefreshing = it.items.isNotEmpty(), error = null) }
             try {
@@ -280,8 +288,9 @@ class LibraryViewModel(
                         musicResult.items,
                         musicResult.unresolvedPlaylistEditabilityIds,
                     ) ?: musicResult.items
+                val resolvedMusicItems = repository.resolveMissingPlaylistCounts(musicItems)
                 val remote =
-                    (musicItems + podcasts + episodes)
+                    (resolvedMusicItems + podcasts + episodes)
                         .let(LibraryDeletionTracker::filterDeleted)
                         .distinctBy(::libraryItemKey)
                 if (generation != refreshGeneration || currentLibraryAccountKey() != accountKey) {
@@ -290,7 +299,7 @@ class LibraryViewModel(
                 }
                 val completeRefresh = musicResult.complete && podcastsResult.isSuccess && episodesResult.isSuccess
                 if (canReconcile && completeRefresh) {
-                    val allRemoteKeys = (musicItems + podcasts + episodes).mapTo(mutableSetOf(), ::libraryItemKey)
+                    val allRemoteKeys = (resolvedMusicItems + podcasts + episodes).mapTo(mutableSetOf(), ::libraryItemKey)
                     LibraryDeletionTracker.reconcile(allRemoteKeys)
                 }
                 database?.let { synchronizeRemote(it, remote, podcasts, episodes, reconcile = canReconcile && completeRefresh) }
@@ -299,15 +308,19 @@ class LibraryViewModel(
                     return@launch
                 }
                 val hydratedRemote = database?.let { hydrateSongLibraryTimestamps(it, remote) } ?: remote
-                cachedRemoteItems = hydratedRemote
                 val loadedLocal = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
+                val currentRemote = hydratedRemote.let(LibraryDeletionTracker::filterDeleted)
                 val local =
                     if ((canReconcile && completeRefresh) || accountChanged) {
-                        filterReconciledLocalItems(loadedLocal, remote)
+                        filterReconciledLocalItems(loadedLocal, currentRemote)
                     } else {
                         loadedLocal
                     }
-                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, hydratedRemote, downloadedKeys))
+                if (!publishRefreshedItems(mergeLibraryItems(local, currentRemote, downloadedKeys), deletionVersion)) {
+                    pendingRefresh = true
+                    return@launch
+                }
+                cachedRemoteItems = currentRemote
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
                 Settings.shared.lastLibraryRefreshAccount = accountKey
             } catch (e: Exception) {
@@ -329,8 +342,19 @@ class LibraryViewModel(
         }
     }
 
+    internal fun publishRefreshedItems(
+        items: List<YTItem>,
+        deletionVersion: Long,
+    ): Boolean {
+        if (deletionVersion != playlistDeletionVersion) return false
+        _uiState.value = LibraryUiState(items = LibraryDeletionTracker.filterDeleted(items))
+        return true
+    }
+
     private suspend fun loadLocal() {
+        val deletionVersion = playlistDeletionVersion
         val local = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
+        if (deletionVersion != playlistDeletionVersion) return
         _uiState.update { current ->
             val items =
                 if (cachedRemoteItems.isNotEmpty()) {
@@ -391,7 +415,7 @@ class LibraryViewModel(
                     isDownloaded = "playlist:${entity.browseId ?: entity.id}" in downloadedKeys,
                     title = entity.name,
                     thumbnail = entity.customThumbnailUrl ?: entity.thumbnailUrl,
-                    author = "You",
+                    author = if (entity.isLocal || entity.browseId == null) "You" else null,
                     songCount =
                         if (entity.isLocal || entity.browseId == null) {
                             stats?.songCount?.toString()

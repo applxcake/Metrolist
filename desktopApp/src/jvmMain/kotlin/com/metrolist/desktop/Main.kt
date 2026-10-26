@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -159,6 +160,8 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.flushDesktopSettings
+import com.metrolist.shared.settings.recoverDesktopCredentials
+import com.metrolist.shared.settings.refreshRecoveredDesktopCredentials
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -172,6 +175,8 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.playback.LocalPlaybackController
+import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
+import com.metrolist.shared.ui.utils.desktopMouseScrollFactors
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.di.sharedModule
@@ -184,6 +189,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -226,6 +232,7 @@ fun WindowScope.App(
         LocalNavigator provides navigator,
         LocalPlaybackController provides playbackController,
         LocalDownloadedSongIds provides downloadedSongIds,
+        LocalMouseScrollFactors provides desktopMouseScrollFactors(LocalDensity.current),
     ) {
         AppContent(navigator, onMaximized, toggleWindowFullscreen, checkDarkMode, isLinux)
     }
@@ -820,6 +827,31 @@ private fun runDesktopApp() {
     )
 
     AuthState.loadSession()
+    if (isLinux) {
+        applicationScope.launch(Dispatchers.IO) {
+            var retryDelayMs = 1_000L
+            while (true) {
+                when (recoverDesktopCredentials()) {
+                    null -> {
+                        break
+                    }
+
+                    true -> {
+                        withContext(Dispatchers.Main) {
+                            refreshRecoveredDesktopCredentials()
+                            AuthState.loadSession()
+                        }
+                        break
+                    }
+
+                    false -> {
+                        delay(retryDelayMs)
+                    }
+                }
+                retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
+            }
+        }
+    }
     ListenTogetherState.initialize()
 
     applicationScope.launch(Dispatchers.Default) {
@@ -860,12 +892,14 @@ private fun runDesktopApp() {
 
         DisposableEffect(windowState) {
             onDispose {
-                Settings.shared.savedWidth =
-                    windowState.size.width.value
-                        .toInt()
-                Settings.shared.savedHeight =
-                    windowState.size.height.value
-                        .toInt()
+                if (windowState.placement == WindowPlacement.Floating) {
+                    Settings.shared.savedWidth =
+                        windowState.size.width.value
+                            .toInt()
+                    Settings.shared.savedHeight =
+                        windowState.size.height.value
+                            .toInt()
+                }
             }
         }
 

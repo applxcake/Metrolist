@@ -29,15 +29,25 @@ fun AnimatedCover(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     active: Boolean = true,
+    onFrameAvailabilityChanged: (Boolean) -> Unit = {},
 ) {
     val latestActive by rememberUpdatedState(active)
+    val latestOnFrameAvailabilityChanged by rememberUpdatedState(onFrameAvailabilityChanged)
     var loaded by remember(url) { mutableStateOf(false) }
     var viewport by remember(url) { mutableStateOf(IntSize.Zero) }
     var frame by remember(url) { mutableStateOf<VideoFrame?>(null, neverEqualPolicy()) }
     val player =
         remember(url) {
             VideoPlayer(
-                onFrame = { frame = it },
+                onFrame = {
+                    val firstFrame = frame == null
+                    frame = it
+                    if (firstFrame) latestOnFrameAvailabilityChanged(true)
+                },
+                onEnded = {
+                    frame = null
+                    latestOnFrameAvailabilityChanged(false)
+                },
                 looping = true,
             )
         }

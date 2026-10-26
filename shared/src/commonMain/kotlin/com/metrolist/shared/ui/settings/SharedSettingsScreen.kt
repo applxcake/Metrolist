@@ -688,17 +688,18 @@ private fun SettingsPageList(
         if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex)
     }
     val hasPreview = page.id == SettingsPageId.LYRICS
-    BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (hasPreview) contentPadding.calculateTopPadding() else 0.dp)) {
+    val fixedPreview = hasPreview && !LocalIsTv.current
+    BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (fixedPreview) contentPadding.calculateTopPadding() else 0.dp)) {
         val previewHeight = minOf(300.dp, maxHeight * 0.4f)
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (hasPreview) 16.dp else 0.dp)) {
-            if (hasPreview) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (fixedPreview) 16.dp else 0.dp)) {
+            if (fixedPreview) {
                 LyricsSettingsPreview(Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 16.dp))
             }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding =
-                    if (hasPreview) {
+                    if (fixedPreview) {
                         PaddingValues(
                             bottom = contentPadding.calculateBottomPadding(),
                         )
@@ -762,6 +763,17 @@ private fun SettingsPageList(
                                 },
                             )
                         }
+                    }
+                }
+                if (hasPreview && !fixedPreview) {
+                    item("lyrics_preview") {
+                        LyricsSettingsPreview(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 16.dp)
+                                .height(previewHeight)
+                                .padding(horizontal = 16.dp),
+                        )
                     }
                 }
             }

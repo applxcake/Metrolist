@@ -305,7 +305,7 @@ class HomeSectionCategorizationTest {
     }
 
     @Test
-    fun homeShelfActionsAreLimitedToBrowseLibraryAndShuffleSections() {
+    fun homeShelfActionsFollowSectionSources() {
         val state =
             HomeUiState(
                 speedDialItems = (1..4).map { song("dial-$it") },
@@ -341,6 +341,7 @@ class HomeSectionCategorizationTest {
         assertEquals(HomeShelfHeaderAction.NONE, actions["Charts"])
         assertEquals(HomeShelfHeaderAction.NONE, actions["Recap playlists"])
         assertEquals(HomeShelfHeaderAction.NONE, actions["Other videos"])
+        assertEquals(HomeShelfHeaderAction.LOCAL, actions["Listen again"])
         assertEquals(HomeShelfHeaderAction.SHUFFLE, actions["Quick picks"])
         assertEquals(HomeShelfHeaderAction.SHUFFLE, actions["Forgotten favorites"])
         assertEquals(HomeShelfHeaderAction.LIBRARY, actions["Your YouTube library"])
@@ -352,7 +353,6 @@ class HomeSectionCategorizationTest {
         assertEquals("artist.jpg", similar.thumbnail)
         assertEquals("UCartist", similar.headerArtistId)
         listOf(
-            "Listen again",
             "New releases",
             "Podcasts for you",
             "Moods & genres",
@@ -360,6 +360,23 @@ class HomeSectionCategorizationTest {
             "Community playlists",
             "Pop tube of the moment",
         ).forEach { assertEquals(HomeShelfHeaderAction.BROWSE, actions[it], it) }
+    }
+
+    @Test
+    fun keepListeningExpansionUsesSourceBrowseEndpointOrLocalItems() {
+        val text = dummyText()
+        val songs = (1..4).map { song("listen-$it") }
+        val source = HomeSection(text.keepListening, songs, browseId = "FEmusic_listen_again_custom", params = "listen-params")
+        val remote = HomeShelfBuilder.build(HomeUiState(data = listOf(source), keepListening = songs), text, 400.dp).single()
+
+        assertEquals(HomeShelfHeaderAction.BROWSE, remote.headerAction)
+        assertEquals(source.browseId, remote.browseId)
+        assertEquals(source.params, remote.params)
+
+        val local = HomeShelfBuilder.build(HomeUiState(keepListening = songs), text, 400.dp).single()
+        assertEquals(HomeShelfHeaderAction.LOCAL, local.headerAction)
+        assertEquals(null, local.browseId)
+        assertEquals(songs, local.items)
     }
 
     @Test

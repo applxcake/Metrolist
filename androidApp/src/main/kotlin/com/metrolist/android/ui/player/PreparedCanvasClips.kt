@@ -17,8 +17,10 @@ import java.nio.ByteBuffer
 
 internal data class PreparedCanvasClips(
     val cached: CanvasCache.Entry?,
+    val temporaryFile: File?,
     val mimeType: String,
     val durationMs: Long,
+    val clips: List<YouTubeCanvasClip>,
 )
 
 internal suspend fun prepareCanvasClips(
@@ -27,13 +29,14 @@ internal suspend fun prepareCanvasClips(
     clips: List<YouTubeCanvasClip>,
     directory: File,
     onSeek: (Long) -> Unit,
-    cache: CanvasCache,
-    cacheKey: String,
+    cache: CanvasCache? = null,
+    cacheKey: String? = null,
 ): PreparedCanvasClips {
     val cancellation = currentCoroutineContext()
     val extractor = MediaExtractorCompat(DefaultExtractorsFactory(), factory)
     val output = File.createTempFile("canvas-clips-", ".media", directory)
     var muxer: MediaMuxer? = null
+    var keepOutput = false
     try {
         extractor.setDataSource(Uri.parse(uri), 0L)
         val track =
@@ -43,9 +46,17 @@ internal suspend fun prepareCanvasClips(
             }
         val format = extractor.getTrackFormat(track)
         extractor.selectTrack(track)
+        val videoDurationMs =
+            format
+                .takeIf { it.containsKey(MediaFormat.KEY_DURATION) }
+                ?.getLong(MediaFormat.KEY_DURATION)
+                ?.div(1000)
+                ?.takeIf { it > 0L }
         val selectedClips =
-            clips.ifEmpty {
-                youtubeCanvasClips(format.getLong(MediaFormat.KEY_DURATION) / 1000)
+            if (clips.isEmpty() || (videoDurationMs != null && clips.any { it.endMs > videoDurationMs })) {
+                youtubeCanvasClips(videoDurationMs)
+            } else {
+                clips
             }
         require(selectedClips.isNotEmpty()) { "Canvas video has no clip duration" }
         val webm = format.getString(MediaFormat.KEY_MIME) in setOf("video/x-vnd.on2.vp8", "video/x-vnd.on2.vp9")
@@ -99,14 +110,15 @@ internal suspend fun prepareCanvasClips(
         cancellation.ensureActive()
         val mimeType = if (webm) "video/webm" else "video/mp4"
         val durationMs = timelineUs / 1000
-        val cached = cache.storeClips(cacheKey, output, mimeType, durationMs)
-        return PreparedCanvasClips(cached, mimeType, durationMs)
+        val cached = if (cache != null && cacheKey != null) cache.storeClips(cacheKey, output, mimeType, durationMs) else null
+        keepOutput = cached == null
+        return PreparedCanvasClips(cached, output.takeIf { keepOutput }, mimeType, durationMs, selectedClips)
     } finally {
         try {
             muxer?.release()
         } finally {
             extractor.release()
-            output.delete()
+            if (!keepOutput) output.delete()
         }
     }
 }

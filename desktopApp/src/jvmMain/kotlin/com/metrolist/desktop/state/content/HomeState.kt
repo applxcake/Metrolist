@@ -170,6 +170,7 @@ internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.Home
                 }.flatMap(HomeSection::items)
                 .filterIsInstance<AlbumItem>()
                 .distinctBy(AlbumItem::id),
+        keepListening = items("FEmusic_listen_again").filterIsInstance<SongItem>().distinctBy(SongItem::id),
         communityPlaylist =
             items("FEmusic_community").filterIsInstance<PlaylistItem>().distinctBy(PlaylistItem::id),
         moodsAndGenres =

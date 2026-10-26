@@ -72,6 +72,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+internal val LYRICS_LINE_HORIZONTAL_PADDING = 12.dp
+
 private fun TextStyle.forDisplayedText(text: String): TextStyle =
     copy(
         letterSpacing = if (isJoiningScript(text)) 0.sp else letterSpacing,
@@ -783,7 +785,7 @@ internal fun InlineLyricsLine(
                     } else {
                         Modifier
                     },
-                ).padding(horizontal = 12.dp, vertical = 12.dp),
+                ).padding(horizontal = LYRICS_LINE_HORIZONTAL_PADDING, vertical = 12.dp),
         contentAlignment =
             when (alignment) {
                 TextAlign.Center -> Alignment.Center

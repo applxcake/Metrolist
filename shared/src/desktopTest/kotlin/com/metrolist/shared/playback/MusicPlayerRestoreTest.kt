@@ -12,11 +12,13 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -40,6 +42,44 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class MusicPlayerRestoreTest {
+    @Test
+    fun networkChangesLeaveLocalAudioPlayingEvenAfterRemoteVideoMetadataAttaches() =
+        runBlocking {
+            assumeAudioOutputAvailable()
+            val file = Files.createTempFile("metrolist-local-network", ".wav")
+            val player = MusicPlayer()
+            val failures = Channel<PlaybackFailure>(Channel.UNLIMITED)
+            val observer = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect(failures::send) }
+            try {
+                Files.write(file, silentWav(samples = 8_000 * 10))
+                val song = SongItem("local-audio", "Local audio", null, emptyList(), null)
+                for (profile in listOf("device-file", "cached-audio", "downloaded-audio")) {
+                    val local = resource(song.id, file.toString()).copy(clientName = "local", profileId = profile)
+                    assertTrue(player.playPaused(song, local))
+                    player.resume()
+                    val instance = player.currentPlaybackInstanceId
+                    val position = player.currentPlaybackPositionMs()
+                    player.invalidateActiveStreamForNetworkChange()
+                    assertNull(withTimeoutOrNull(250L) { failures.receive() }, profile)
+
+                    player.attachPlaybackResource(
+                        local.copy(url = "https://media.example.test/video", clientName = "remote", profileId = "video"),
+                    )
+                    player.invalidateActiveStreamForNetworkChange()
+                    assertNull(withTimeoutOrNull(250L) { failures.receive() }, "$profile with video metadata")
+                    assertTrue(player.playbackReady)
+                    assertTrue(player.wantsPlayback)
+                    assertEquals(instance, player.currentPlaybackInstanceId)
+                    withTimeout(5_000L) { while (player.currentPlaybackPositionMs() <= position) delay(10) }
+                }
+            } finally {
+                observer.cancel()
+                failures.close()
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+
     @Test
     fun rejectedDirectLoadEmitsOneTypedFailureAndPreservesPlaybackIntent() =
         runBlocking {

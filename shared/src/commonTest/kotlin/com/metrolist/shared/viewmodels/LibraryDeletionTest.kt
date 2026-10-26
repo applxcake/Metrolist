@@ -157,4 +157,30 @@ class LibraryDeletionTest {
                 job.cancel()
             }
         }
+
+    @Test
+    fun staleRefreshCannotRepublishDeletedPlaylist() =
+        runTest {
+            val job = Job()
+            val testScope = CoroutineScope(coroutineContext + job)
+            try {
+                val viewModel = LibraryViewModel(testScope, database = null)
+                val deleted = PlaylistItem(id = "VLPL_deleted", title = "Deleted", thumbnail = null)
+                val retained = PlaylistItem(id = "VLPL_retained", title = "Retained", thumbnail = null)
+                val staleItems = listOf(deleted, retained)
+
+                assertTrue(viewModel.publishRefreshedItems(staleItems, 0L))
+                viewModel.onPlaylistDeleted(deleted.id)
+                assertEquals(listOf(retained), viewModel.uiState.value.items)
+
+                assertFalse(viewModel.publishRefreshedItems(staleItems, 0L))
+                assertEquals(listOf(retained), viewModel.uiState.value.items)
+
+                LibraryDeletionTracker.trackDeletedPlaylist(deleted.id)
+                assertTrue(viewModel.publishRefreshedItems(staleItems, 1L))
+                assertEquals(listOf(retained), viewModel.uiState.value.items)
+            } finally {
+                job.cancel()
+            }
+        }
 }

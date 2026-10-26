@@ -1324,7 +1324,7 @@ object PlayerState {
                     currentTrack?.id == videoId
                 ) {
                     PlaybackErrorReporter.report(
-                        failure = failure,
+                        failure = failure.copy(cause = recoveryError),
                         context =
                             PlaybackErrorContext(
                                 stage = "stream_retry_exhausted",
@@ -1333,6 +1333,7 @@ object PlayerState {
                                 profileId = resource?.profileId,
                                 recovered = false,
                                 retryCount = attempts,
+                                resource = resource,
                             ),
                     )
                     streamRecoveryBudgets.remove(videoId)

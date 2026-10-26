@@ -1,6 +1,7 @@
 package com.metrolist.shared.api.artwork
 
 import com.metrolist.shared.settings.YouTubeCanvasMode
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,18 +42,23 @@ class YouTubeCanvasClipTest {
 
     @Test
     fun shortClipsStayWithinKnownVideoDuration() {
-        val clips = youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, 10_000L) { it - 1 }
+        val video = videoResource(10L)
+        val clips = youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, video) { it - 1 }
 
         assertEquals(4, clips.size)
         assertTrue(clips.all { it.startMs == 7_000L && it.endMs == 10_000L })
-        assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, 2_000L).all { it == YouTubeCanvasClip(0L, 2_000L) })
+        assertEquals(
+            List(4) { YouTubeCanvasClip(0L, 2_000L) },
+            youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, video.copy(durationSeconds = 2L)),
+        )
     }
 
     @Test
     fun missingDurationAndFullVideoModeDoNotClip() {
-        assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, null).isEmpty())
-        assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, 0L).isEmpty())
-        assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.FULL_VIDEO, 10_000L).isEmpty())
+        val video = videoResource(null)
+        assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, video).isEmpty())
+        assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.SHORT_CLIPS, video.copy(durationSeconds = 0L)).isEmpty())
+        assertTrue(youtubeCanvasPlaybackClips(YouTubeCanvasMode.FULL_VIDEO, video.copy(durationSeconds = 10L)).isEmpty())
         assertEquals(null, youtubeCanvasSeekPrerollMs(emptyList(), false))
         assertEquals(3_000L, youtubeCanvasSeekPrerollMs(emptyList(), true))
         assertEquals(2_000L, youtubeCanvasSeekPrerollMs(listOf(YouTubeCanvasClip(0L, 2_000L)), false))
@@ -172,6 +178,17 @@ class YouTubeCanvasClipTest {
             clipClock.cancelAndJoin()
         }
 }
+
+private fun videoResource(durationSeconds: Long?) =
+    PlaybackResource(
+        videoId = "video",
+        url = "https://example.com/audio",
+        headers = emptyMap(),
+        loudnessDb = null,
+        expiresAt = null,
+        videoUrl = "https://example.com/video",
+        durationSeconds = durationSeconds,
+    )
 
 private class CanvasClockSnapshot(
     var position: Long = 0L,

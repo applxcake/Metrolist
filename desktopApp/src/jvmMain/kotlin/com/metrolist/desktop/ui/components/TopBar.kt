@@ -130,8 +130,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.desktop.ui.layouts.AccountMenu
-import com.metrolist.desktop.utils.WaylandScale
-import com.metrolist.desktop.utils.WindowRestore
+import com.metrolist.desktop.utils.WindowDragHandle
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_account_menu
@@ -196,10 +195,6 @@ fun WindowScope.CustomTitleBar(
             else -> 420.dp
         }
 
-    val useWaylandDrag =
-        remember {
-            OsUtil.isLinux && WaylandScale.isWayland() && !Settings.shared.enableSystemWindowFrame
-        }
     val isMacOS = OsUtil.isMac
 
     val navItems: @Composable () -> Unit = {
@@ -280,15 +275,12 @@ fun WindowScope.CustomTitleBar(
                 titlebarContent()
             }
         }
-    } else if (useWaylandDrag) {
-        WindowRestore.WindowDragHandle(
-            window = window,
+    } else if (OsUtil.isLinux && !Settings.shared.enableSystemWindowFrame) {
+        WindowDragHandle(
             isMaximized = UiState.isMaximized,
             onRestoreFromMaximized = onMaximize,
             content = titlebarContent,
         )
-    } else if (OsUtil.isLinux && !Settings.shared.enableSystemWindowFrame) {
-        WindowDraggableArea(content = titlebarContent)
     } else {
         titlebarContent()
     }
@@ -362,10 +354,6 @@ fun WindowScope.TopBarWithPlayer(
             },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
-    val useWaylandDrag2 =
-        remember {
-            OsUtil.isLinux && WaylandScale.isWayland() && !Settings.shared.enableSystemWindowFrame
-        }
     val titlebarContent2: @Composable () -> Unit = {
         val bgColor = colorScheme.surfaceContainer
         Row(
@@ -736,9 +724,8 @@ fun WindowScope.TopBarWithPlayer(
                 titlebarContent2()
             }
         }
-    } else if (useWaylandDrag2) {
-        WindowRestore.WindowDragHandle(
-            window = window,
+    } else if (OsUtil.isLinux && !Settings.shared.enableSystemWindowFrame) {
+        WindowDragHandle(
             isMaximized = UiState.isMaximized,
             onRestoreFromMaximized = onMaximized,
             content = titlebarContent2,

@@ -139,6 +139,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
+import com.metrolist.shared.model.preparePlaylistPresentation
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
@@ -405,6 +406,16 @@ fun PlaylistScreen(
 
     fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(viewModel.sourceIndices[song] ?: 0)
 
+    // Shuffle must pick from the whole playlist, not only the pages loaded so far.
+    fun shuffleAll() {
+        val options = presentationOptions
+        val title = playlistInfo?.title
+        viewModel.withAllSongs { all ->
+            val queue = withContext(Dispatchers.Default) { preparePlaylistPresentation(all, options).songs }
+            if (queue.isNotEmpty()) playerConnection?.shuffleQueue(queue, title, finite = true)
+        }
+    }
+
     LaunchedEffect(playlistId, searchQuery) {
         viewModel.cancelSearchLoad()
         if (searchQuery.isNotBlank()) {
@@ -640,16 +651,7 @@ fun PlaylistScreen(
                             )
                         }
                     },
-                    onShuffle = {
-                        if (displayedSongs.isNotEmpty()) {
-                            playerConnection?.shuffleQueue(
-                                displayedSongs,
-                                playlistInfo?.title,
-                                finite = true,
-                                playlistPage = page.takeIf { searchQuery.isBlank() },
-                            )
-                        }
-                    },
+                    onShuffle = ::shuffleAll,
                     onTrackClick = { _, index ->
                         if (index >= displayedSongs.size) {
                             val suggestionIndex = index - displayedSongs.size
@@ -822,12 +824,7 @@ fun PlaylistScreen(
                         showMenu = false
                     },
                     onShuffle = {
-                        playerConnection?.shuffleQueue(
-                            displayedSongs,
-                            playlist.title,
-                            finite = true,
-                            playlistPage = page.takeIf { searchQuery.isBlank() },
-                        )
+                        shuffleAll()
                         showMenu = false
                     },
                     onDownload = {

@@ -64,6 +64,11 @@ internal sealed interface MobileRoute {
         val destination: MobileBrowseDestination,
     ) : MobileRoute
 
+    data class LocalShelf(
+        val title: String,
+        val items: List<YTItem>,
+    ) : MobileRoute
+
     data class SongCollection(
         val type: String,
         val title: String,

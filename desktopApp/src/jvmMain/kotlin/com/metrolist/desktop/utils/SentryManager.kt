@@ -12,11 +12,8 @@ import com.metrolist.shared.utils.redactDiagnosticUrl
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryEvent
-import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.protocol.Request
-
-private const val APP_LAUNCH_MESSAGE = "app.launch"
 
 internal fun desktopSentryRelease(version: String): String = "com.metrolist.desktop@$version"
 
@@ -56,7 +53,6 @@ object SentryManager {
         }
         isEnabled = Sentry.isEnabled()
         Sentry.startSession()
-        Sentry.captureMessage(APP_LAUNCH_MESSAGE, SentryLevel.INFO)
     }
 
     @Synchronized

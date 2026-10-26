@@ -26,6 +26,7 @@ The source review covered theme entry points and overrides, font selection, navi
 - Render simple overflow and sort menus with `DropdownMenuPopup` and `DropdownMenuGroup`, matching `ExpressiveSelectionMenu`. Search-history dropdowns and the context media menu keep their custom containers.
 - Round every corner of a pressed connected-group row through the shared `segmentedGroupShape`, matching Expressive segmented list items. Android, desktop and Listen Together settings rows and podcast episode rows use it; Android sub-screen rows now pass their interaction source so the press state is observed.
 - Give the favorite and sheet-menu icon toggles `IconButtonDefaults.toggleableShapes()`.
+- Keep Home metadata links out of the TV D-pad path, show primary-color focus outlines on TV media-menu actions, and dismiss TV dialogs with Back before root navigation handles it.
 - Show offline state in the Home app bar's `subtitle` slot instead of appending it to the title.
 - Emphasized type roles are not adopted: the app's baseline display and headline roles are already bold, so the default Emphasized weights would render lighter.
 

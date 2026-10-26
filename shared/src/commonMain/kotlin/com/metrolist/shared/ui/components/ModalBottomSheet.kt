@@ -76,6 +76,7 @@ fun ModalBottomSheet(
     dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
     contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.modalWindowInsets },
     properties: ModalBottomSheetProperties = ModalBottomSheetProperties(),
+    gesturesEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -159,15 +160,22 @@ fun ModalBottomSheet(
                                 modifier
                                     .widthIn(max = sheetMaxWidth)
                                     .fillMaxWidth()
-                                    .nestedScroll(nestedScrollConnection)
-                                    .mouseWheelScroll(horizontal = false, onScroll = sheetState::scrollBy)
-                                    .draggable(
-                                        state = sheetState,
-                                        orientation = Orientation.Vertical,
-                                        startDragImmediately = sheetState.isAnimationRunning,
-                                        onDragStopped = { velocity ->
-                                            sheetState.settle(velocity)
-                                            if (!sheetState.isVisible) onDismiss.value()
+                                    .then(
+                                        if (gesturesEnabled) {
+                                            Modifier
+                                                .nestedScroll(nestedScrollConnection)
+                                                .mouseWheelScroll(horizontal = false, onScroll = sheetState::scrollBy)
+                                                .draggable(
+                                                    state = sheetState,
+                                                    orientation = Orientation.Vertical,
+                                                    startDragImmediately = sheetState.isAnimationRunning,
+                                                    onDragStopped = { velocity ->
+                                                        sheetState.settle(velocity)
+                                                        if (!sheetState.isVisible) onDismiss.value()
+                                                    },
+                                                )
+                                        } else {
+                                            Modifier
                                         },
                                     ).semantics {
                                         isTraversalGroup = true

@@ -55,6 +55,10 @@ object HomeShelfBuilder {
 
             // Keep Listening / Listen Again
             if (sectionVisibility[text.keepListening] != false) {
+                val listenAgainSection =
+                    state.data?.firstOrNull { section ->
+                        section.browseId?.startsWith("FEmusic_listen_again") == true && section.items.any { it is SongItem }
+                    }
                 val uniqueKeepListening =
                     (
                         state.keepListening +
@@ -68,9 +72,11 @@ object HomeShelfBuilder {
                             title = text.keepListening,
                             items = uniqueKeepListening,
                             style = HomeShelfStyle.SONG_GRID,
-                            headerAction = HomeShelfHeaderAction.BROWSE,
+                            headerAction =
+                                if (listenAgainSection != null) HomeShelfHeaderAction.BROWSE else HomeShelfHeaderAction.LOCAL,
                             rows = 2,
-                            browseId = "FEmusic_listen_again",
+                            browseId = listenAgainSection?.browseId,
+                            params = listenAgainSection?.params,
                         ),
                     )
                 }

@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -91,7 +90,8 @@ internal fun SpotifyPlaylistPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        dragHandle = null,
+        gesturesEnabled = false,
     ) {
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
             Column(
@@ -231,7 +231,8 @@ internal fun SpotifyPlaylistPreviewSheet(
         onDismissRequest = onBack,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        dragHandle = null,
+        gesturesEnabled = false,
     ) {
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
             Column(

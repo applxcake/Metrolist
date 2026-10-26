@@ -90,11 +90,10 @@ object SystemMediaManager {
                         }
                 }
                 launch {
-                    snapshotFlow { PlayerState.volume.toDouble() }
-                        .distinctUntilChanged()
+                    PlayerState.volumeState
                         .collect { volume ->
                             withContext(Dispatchers.IO) {
-                                mutex.withLock { MediaControlService.setVolume(volume) }
+                                mutex.withLock { MediaControlService.setVolume(volume.toDouble()) }
                             }
                         }
                 }

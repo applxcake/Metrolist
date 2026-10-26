@@ -691,16 +691,6 @@ internal fun externalTransportPlayerCommands(): Player.Commands =
         .apply { externalTransportPlayerCommandCodes.forEach(::add) }
         .build()
 
-internal fun isAuthorizedExternalMediaController(
-    packageName: String,
-    isPackageNameVerified: Boolean,
-    accessibilityPackages: Set<String>,
-    homePackages: Set<String>,
-    notificationListenerPackages: Set<String> = emptySet(),
-): Boolean =
-    isPackageNameVerified &&
-        (packageName in accessibilityPackages || packageName in homePackages || packageName in notificationListenerPackages)
-
 internal fun newQueueShuffleEnabled(
     requestedShuffle: Boolean?,
     currentShuffle: Boolean,

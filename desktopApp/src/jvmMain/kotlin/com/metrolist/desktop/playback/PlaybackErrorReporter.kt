@@ -112,6 +112,7 @@ internal object PlaybackErrorReporter {
             scope.level = SentryLevel.ERROR
             scope.setTag("error.domain", "playback")
             scope.setTag("playback.stage", context.stage)
+            error.message?.let { scope.setExtra("playback.failure_detail", redactDiagnosticText(it)) }
             context.videoId?.let {
                 scope.setTag("playback.video_id", it)
                 scope.setExtra("playback.video_id", it)

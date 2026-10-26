@@ -294,8 +294,8 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         modifier =
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
                 .background(colorScheme.scrim.copy(alpha = 0.32f))
+                .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

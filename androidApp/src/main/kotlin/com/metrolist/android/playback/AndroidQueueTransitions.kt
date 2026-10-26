@@ -534,6 +534,20 @@ internal class AndroidQueueTransitions(
     fun consumeCrossfadeCompletion(completedPlaybackInstanceId: Long?): Boolean =
         crossfadeCompletionGuard.consume(completedPlaybackInstanceId)
 
+    fun startPreloadedNextAtEof(completedPlaybackInstanceId: Long): Boolean {
+        val token = nextTrackPreloadToken ?: return false
+        if (nextTrackPreloadResource == null || nextTrackPreloadExpectedInstanceId != completedPlaybackInstanceId ||
+            player.songQueue.value
+                .getOrNull(player.currentMediaItemIndex.value + 1)
+                ?.id != token.queueSongId ||
+            !player.isPreloadedPlaybackActive(token)
+        ) {
+            return false
+        }
+        player.setNextVolume(100f)
+        return player.startNextPlayback().also { if (!it) player.setNextVolume(0f) }
+    }
+
     fun consumePreloadedNext(completedPlaybackInstanceId: Long): Boolean {
         val token = nextTrackPreloadToken ?: return false
         val resource = nextTrackPreloadResource ?: return false

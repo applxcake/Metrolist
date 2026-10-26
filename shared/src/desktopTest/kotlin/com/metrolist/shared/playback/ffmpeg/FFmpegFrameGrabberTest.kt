@@ -17,6 +17,7 @@ class FFmpegFrameGrabberTest {
             }
 
         assertTrue(error.message.orEmpty().contains("avformat_open_input() error $AVERROR_INVALIDDATA:"), error.message)
+        assertTrue(error.message.orEmpty().contains("Invalid data found when processing input"), error.message)
     }
 
     @Test(timeout = 30_000)

@@ -59,6 +59,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -276,7 +280,7 @@ fun <T> AdaptiveNavigationScaffold(
     isSidebarExpandable: Boolean = true,
     onToggleSidebar: () -> Unit = {},
     isEditing: Boolean = false,
-    onMove: ((Int, Int) -> Unit)? = null,
+    onReorderFinished: ((List<T>) -> Unit)? = null,
     onToggleVisibility: ((T) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -341,7 +345,7 @@ fun <T> AdaptiveNavigationScaffold(
             isSidebarExpandable = isSidebarExpandable,
             onToggleSidebar = onToggleSidebar,
             isEditing = isEditing,
-            onMove = onMove,
+            onReorderFinished = onReorderFinished,
             onToggleVisibility = onToggleVisibility,
             navigationSuiteType = navigationSuiteType,
             modifier = modifier,
@@ -386,7 +390,7 @@ private fun <T> DesktopWideNavigationScaffold(
     isSidebarExpandable: Boolean,
     onToggleSidebar: () -> Unit,
     isEditing: Boolean,
-    onMove: ((Int, Int) -> Unit)?,
+    onReorderFinished: ((List<T>) -> Unit)?,
     onToggleVisibility: ((T) -> Unit)?,
     navigationSuiteType: NavigationSuiteType,
     modifier: Modifier,
@@ -456,17 +460,28 @@ private fun <T> DesktopWideNavigationScaffold(
                                 end = if (isSidebarExpanded) 4.dp else 0.dp,
                             ),
                     ) {
-                        if (isEditing && onMove != null && onToggleVisibility != null) {
+                        if (isEditing && onReorderFinished != null && onToggleVisibility != null) {
+                            val itemKeys = items.map { it.key }
+                            var itemOrder by remember(itemKeys) { mutableStateOf(itemKeys) }
+                            var pendingReorder by remember { mutableStateOf(false) }
+                            val editingItems = itemOrder.mapNotNull { key -> items.firstOrNull { it.key == key } }
                             val lazyListState = rememberLazyListState()
                             val reorderableState =
                                 rememberReorderableLazyListState(lazyListState) { from, to ->
-                                    onMove(from.index, to.index)
+                                    itemOrder = itemOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
+                                    pendingReorder = true
                                 }
+                            LaunchedEffect(reorderableState.isAnyItemDragging) {
+                                if (!reorderableState.isAnyItemDragging && pendingReorder) {
+                                    pendingReorder = false
+                                    if (itemOrder != itemKeys) onReorderFinished(itemOrder)
+                                }
+                            }
                             LazyColumn(
                                 state = lazyListState,
                                 modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                             ) {
-                                itemsIndexed(items, key = { _, item -> item.key.toString() }) { _, item ->
+                                itemsIndexed(editingItems, key = { _, item -> item.key.toString() }) { _, item ->
                                     ReorderableItem(reorderableState, key = item.key.toString()) {
                                         EditingSidebarNavItem(
                                             item = item,

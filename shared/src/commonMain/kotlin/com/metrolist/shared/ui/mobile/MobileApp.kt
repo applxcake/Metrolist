@@ -958,6 +958,7 @@ fun MobileApp(
                                                 uiState = homeState,
                                                 text = text,
                                                 onItemClick = ::openItem,
+                                                onLocalShelfClick = { shelf -> open(MobileRoute.LocalShelf(shelf.title, shelf.items)) },
                                                 onItemLongClick = { menuItem = it to null },
                                                 onShuffleSongs = { songs ->
                                                     songs.firstOrNull()?.let { playbackController.play(it, songs) }
@@ -1448,6 +1449,23 @@ fun MobileApp(
                             is MobileRoute.Browse -> {
                                 MobileBrowseScreen(
                                     destination = route.destination,
+                                    onBack = ::back,
+                                    onItemClick = { item, queue ->
+                                        when (item) {
+                                            is SongItem -> playbackController.play(item, queue)
+                                            is EpisodeItem -> playbackController.play(item.toSongItem(), queue)
+                                            else -> openItem(item)
+                                        }
+                                    },
+                                    onSongMenu = { menuItem = it to null },
+                                    modifier = Modifier.fillMaxSize().padding(padding),
+                                )
+                            }
+
+                            is MobileRoute.LocalShelf -> {
+                                MobileLocalShelfScreen(
+                                    title = route.title,
+                                    items = route.items,
                                     onBack = ::back,
                                     onItemClick = { item, queue ->
                                         when (item) {

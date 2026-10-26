@@ -5,6 +5,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
@@ -25,12 +26,15 @@ import java.util.concurrent.Executors
 class PlayerPreparationTest {
     @Test
     fun networkChangesOnlyRetryFailedPlaybackThatStillWantsToPlay() {
+        val remote = PlaybackResource("video", "https://media.example.test/audio", emptyMap(), null, null)
+        val local = remote.copy(url = "file:///audio", clientName = "local", profileId = "cached-audio")
         assertEquals(PlaybackFailureCategory.NETWORK, PlaybackFailureClassifier.fromThrowable(IOException(SocketException("reset"))))
-        assertFalse(shouldRecoverPlaybackOnNetworkChange(true, false, true))
-        assertFalse(shouldRecoverPlaybackOnNetworkChange(true, false, false))
-        assertFalse(shouldRecoverPlaybackOnNetworkChange(true, true, false))
-        assertFalse(shouldRecoverPlaybackOnNetworkChange(false, true, true))
-        assertTrue(shouldRecoverPlaybackOnNetworkChange(true, true, true))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(remote, false, true))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(remote, false, false))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(remote, true, false))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(null, true, true))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(local, true, true))
+        assertTrue(shouldRecoverPlaybackOnNetworkChange(remote, true, true))
         for (category in PlaybackFailureCategory.entries) assertFalse(shouldAdvanceAfterPlaybackFailure(false, category, true))
         assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.NETWORK, true))
         assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.TIMEOUT, true))

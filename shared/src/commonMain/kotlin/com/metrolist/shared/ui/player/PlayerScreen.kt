@@ -20,6 +20,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -568,7 +569,8 @@ fun PlayerScreen(
     val playerBackground = Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
     val playPauseFocusRequester = remember { FocusRequester() }
-    val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
+    val showControlsInFullscreen = !Settings.shared.lyricsHideStatusBarInFullscreen
+    val controlsVisible = !uiState.isLyricsExpanded || showControlsInFullscreen
 
     LaunchedEffect(bottomSheetState.isExpanded, requestPlayPauseFocus, currentSong?.id, controlsVisible) {
         if (bottomSheetState.isExpanded && requestPlayPauseFocus && controlsVisible) {
@@ -766,6 +768,7 @@ fun PlayerScreen(
             val canvasControlsExit =
                 shrinkVertically(animationSpec = tween(canvasMotionDuration, easing = FastOutSlowInEasing)) +
                     fadeOut(animationSpec = tween(canvasFadeDuration))
+            val lyricsFullscreenTransition = updateTransition(uiState.isLyricsExpanded, label = "lyricsFullscreen")
 
             LaunchedEffect(showQueue, useLandscapeLayout) {
                 if (showQueue && !useLandscapeLayout) {
@@ -1780,10 +1783,13 @@ fun PlayerScreen(
                                     progressColor = textBackgroundColor.takeIf { playerType == PlayerType.CLASSIC },
                                 )
 
-                                AnimatedVisibility(
-                                    visible = controlsVisible && !canvasMinimalUi,
-                                    enter = if (usesCanvasThumbnail) canvasControlsEnter else expandVertically() + fadeIn(),
-                                    exit = if (usesCanvasThumbnail) canvasControlsExit else shrinkVertically() + fadeOut(),
+                                lyricsFullscreenTransition.AnimatedVisibility(
+                                    visible = { expanded ->
+                                        (!expanded || showControlsInFullscreen) &&
+                                            !canvasMinimalUi
+                                    },
+                                    enter = canvasControlsEnter,
+                                    exit = canvasControlsExit,
                                 ) {
                                     Column {
                                         if (!isListenTogetherGuest) {
@@ -1915,36 +1921,39 @@ fun PlayerScreen(
                                                 }
                                             }
                                         }
-
-                                        // Spacer for queue sheet collapsed content
-                                        AnimatedVisibility(visible = !uiState.isLyricsExpanded) {
-                                            Spacer(modifier = Modifier.height(QueuePeekHeight + 32.dp))
-                                        }
-                                        if (playerType == PlayerType.CLASSIC && uiState.isLyricsExpanded) {
-                                            Spacer(modifier = Modifier.height(24.dp))
-                                        }
                                     }
+                                }
+
+                                // Reserve room for the collapsed queue while it leaves the screen.
+                                lyricsFullscreenTransition.AnimatedVisibility(
+                                    visible = { expanded -> !expanded && !canvasMinimalUi },
+                                    enter = canvasControlsEnter,
+                                    exit = canvasControlsExit,
+                                ) {
+                                    Spacer(modifier = Modifier.height(QueuePeekHeight + 32.dp))
+                                }
+                                lyricsFullscreenTransition.AnimatedVisibility(
+                                    visible = { expanded ->
+                                        expanded && playerType == PlayerType.CLASSIC && controlsVisible &&
+                                            !canvasMinimalUi
+                                    },
+                                    enter = canvasControlsEnter,
+                                    exit = canvasControlsExit,
+                                ) {
+                                    Spacer(modifier = Modifier.height(24.dp))
                                 }
                             }
                         }
                     }
 
-                    AnimatedVisibility(
-                        visible = !uiState.isLyricsExpanded && !useLandscapeLayout && !canvasMinimalUi,
+                    lyricsFullscreenTransition.AnimatedVisibility(
+                        visible = { expanded -> !expanded && !useLandscapeLayout && !canvasMinimalUi },
                         enter =
-                            if (usesCanvasThumbnail) {
-                                fadeIn(tween(canvasFadeDuration)) +
-                                    slideInVertically(tween(canvasMotionDuration, easing = FastOutSlowInEasing)) { it }
-                            } else {
-                                fadeIn() + slideInVertically(initialOffsetY = { it })
-                            },
+                            fadeIn(tween(canvasFadeDuration)) +
+                                slideInVertically(tween(canvasMotionDuration, easing = FastOutSlowInEasing)) { it },
                         exit =
-                            if (usesCanvasThumbnail) {
-                                fadeOut(tween(canvasFadeDuration)) +
-                                    slideOutVertically(tween(canvasMotionDuration, easing = FastOutSlowInEasing)) { it }
-                            } else {
-                                fadeOut() + slideOutVertically(targetOffsetY = { it })
-                            },
+                            fadeOut(tween(canvasFadeDuration)) +
+                                slideOutVertically(tween(canvasMotionDuration, easing = FastOutSlowInEasing)) { it },
                     ) {
                         BottomSheet(
                             state = queueSheetState,

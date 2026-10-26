@@ -102,6 +102,7 @@ class PlaylistSyncTest {
                         .first()
                         .map { it.song.id },
                 )
+                assertEquals(emptyList(), database.dao().downloadedCollectionKeys(listOf("song")).first())
                 failContinuation = false
                 val page = database.loadAndCachePlaylistPage(repository, "VLPLsaved")
                 assertFalse(page.hasMore)
@@ -117,6 +118,7 @@ class PlaylistSyncTest {
                         .map { it.map.setVideoId },
                 )
                 assertEquals(2, database.dao().findPlaylistEntity("PLsaved")?.remoteSongCount)
+                assertEquals(listOf("playlist:PLsaved"), database.dao().downloadedCollectionKeys(listOf("song")).first())
                 assertEquals(listOf(null, "next", null, "next"), requests)
             } finally {
                 client.close()

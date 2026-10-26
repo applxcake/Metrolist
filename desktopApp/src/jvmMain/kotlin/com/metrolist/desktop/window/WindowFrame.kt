@@ -49,7 +49,12 @@ fun FrameWindowScope.WindowFrame(
         if (PlayerState.isFullscreen) {
             PlayerState.isFullscreen = false
             if (state.placement == WindowPlacement.Fullscreen) {
-                state.placement = playerFullscreenPlacement.exit(lastNormalPlacement)
+                val restorePlacement = playerFullscreenPlacement.exit(lastNormalPlacement)
+                if (restorePlacement == WindowPlacement.Maximized) {
+                    // Compose's Maximized setter does not clear native fullscreen first.
+                    window.placement = WindowPlacement.Floating
+                }
+                state.placement = restorePlacement
             } else {
                 playerFullscreenPlacement.cancel()
             }

@@ -2125,22 +2125,43 @@ class IosPlaybackControllerTest {
                 val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
                 val nativePlayer = AVPlayer()
                 val player = MusicPlayer(initialPlayer = nativePlayer) { 1f }
+                val resolvedSongs = mutableListOf<String>()
+                val resolver =
+                    object : StreamResolver {
+                        override suspend fun resolve(
+                            videoId: String,
+                            hints: ContentHints,
+                            audioQuality: AudioQuality,
+                            sourceSong: SongItem?,
+                        ): PlaybackResource {
+                            resolvedSongs += videoId
+                            return fileResolver.resolve(videoId, hints, audioQuality, sourceSong)
+                        }
+
+                        override suspend fun refresh(
+                            videoId: String,
+                            hints: ContentHints,
+                            audioQuality: AudioQuality,
+                            sourceSong: SongItem?,
+                        ) = resolve(videoId, hints, audioQuality, sourceSong)
+                    }
                 try {
                     val controller =
                         IosPlaybackController(
                             player,
-                            fileResolver,
+                            resolver,
                             database,
                             backgroundScope,
                             persistenceDispatcher = dispatcher,
                         ) { repository }
-                    controller.startRadio(song("seed"))
+                    controller.startRadio(song("seed").copy(duration = 1L))
                     runCurrent()
                     assertTrue(radioStarted.isCompleted)
                     assertEquals("seed", player.currentSong.value?.id)
                     if (!recommendationsPending) {
                         radioReply.complete(Unit)
                         runCurrent()
+                        assertEquals(listOf("seed", "next"), resolvedSongs)
                     }
                     NSNotificationCenter.defaultCenter.postNotificationName(
                         AVPlayerItemDidPlayToEndTimeNotification,
