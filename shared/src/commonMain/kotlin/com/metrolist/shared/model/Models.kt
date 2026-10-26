@@ -391,19 +391,15 @@ val SongItem.canSwitchToAudioTrack: Boolean
 val SongItem.previewThumbnailUrl: String?
     get() =
         if (isVideoSong && id.isNotBlank() && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
-            "https://i.ytimg.com/vi/$id/${if (Settings.shared.uiEnhancements) "mqdefault" else "hqdefault"}.jpg"
+            "https://i.ytimg.com/vi/$id/mqdefault.jpg"
         } else {
             thumbnail
         }
 
-/** Aspect ratio for preview cards/lists: 16:9 for video songs unless UI enhancements is on (square like songs), 1:1 otherwise. */
+/** Aspect ratio for preview cards/lists: 16:9 for video songs and 1:1 for other items. */
 val SongItem.previewAspectRatio: Float
     get() =
-        if (!Settings.shared.uiEnhancements && isVideoSong && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
-            16f / 9f
-        } else {
-            1f
-        }
+        if (isVideoSong) 16f / 9f else 1f
 
 /** Aspect ratio of an item's artwork in cards and lists: 16:9 for videos, 1:1 for everything else. */
 val YTItem.thumbnailAspectRatio: Float

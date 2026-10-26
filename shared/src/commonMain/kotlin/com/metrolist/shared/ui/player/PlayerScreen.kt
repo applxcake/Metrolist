@@ -156,6 +156,7 @@ import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.video
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -1503,13 +1504,24 @@ fun PlayerScreen(
                                                                             animatedVisibilityScope = this@AnimatedContent,
                                                                             boundsTransform = albumArtBoundsTransform,
                                                                             clipInOverlayDuringTransition = OverlayClip(albumArtShape),
-                                                                        ).aspectRatio(1f)
-                                                                        .clip(albumArtShape),
+                                                                        ).aspectRatio(
+                                                                            if (currentSong?.isVideoSong ==
+                                                                                true
+                                                                            ) {
+                                                                                16f / 9f
+                                                                            } else {
+                                                                                1f
+                                                                            },
+                                                                        ).clip(albumArtShape),
                                                                 contentScale = ContentScale.Crop,
                                                             )
                                                         }
 
-                                                        artworkOverlay(Modifier.aspectRatio(1f).clip(albumArtShape))
+                                                        artworkOverlay(
+                                                            Modifier
+                                                                .aspectRatio(if (currentSong?.isVideoSong == true) 16f / 9f else 1f)
+                                                                .clip(albumArtShape),
+                                                        )
                                                     }
                                                     SeekFeedbackOverlay(
                                                         feedback = seekFeedback,

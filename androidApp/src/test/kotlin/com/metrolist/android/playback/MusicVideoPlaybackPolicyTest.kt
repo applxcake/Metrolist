@@ -75,27 +75,10 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun manualSelectionEnablesAnInitiallyAudioOnlyVideoSong() {
-        val automaticVideo =
-            shouldRequestQueueVideo(
-                isVideoSong = true,
-                isVideoModeActive = false,
-            )
-        val manualVideo = !automaticVideo
-
-        assertFalse(automaticVideo)
-        assertTrue(manualVideo)
-        assertFalse(shouldResolveMusicTrackCounterpart(sourceIsVideoSong = true, wantVideo = manualVideo))
-    }
-
-    @Test
-    fun audioModeActiveSuppressesVideoEvenForVideoSongs() {
-        assertFalse(
-            shouldRequestQueueVideo(
-                isVideoSong = true,
-                isVideoModeActive = false,
-            ),
-        )
+    fun audioViewerPreferenceDoesNotDowngradeVideoItemsToAudio() {
+        assertTrue(shouldRequestQueueVideo(isVideoSong = true, isVideoModeActive = false))
+        assertFalse(shouldRequestQueueVideo(isVideoSong = false, isVideoModeActive = false))
+        assertFalse(shouldResolveMusicTrackCounterpart(sourceIsVideoSong = true, wantVideo = true))
     }
 
     @Test

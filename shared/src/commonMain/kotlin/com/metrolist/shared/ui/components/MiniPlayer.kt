@@ -83,6 +83,7 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -123,6 +124,7 @@ fun MiniPlayer(
     val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
     val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
+    val isVideoSong = song.isVideoSong
     val cornerRadius = if (isModern) ModernMiniPlayerHeight / 2 else 16.dp
 
     val bgStyle = Settings.shared.miniPlayerBackgroundStyle
@@ -227,7 +229,8 @@ fun MiniPlayer(
                         contentAlignment = Alignment.Center,
                         modifier =
                             Modifier
-                                .size(48.dp)
+                                .width(if (isVideoSong) 70.dp else 48.dp)
+                                .height(48.dp)
                                 .drawWithContent {
                                     drawContent()
                                     val strokeWidthPx = 3.dp.toPx()
@@ -253,13 +256,18 @@ fun MiniPlayer(
                                         size = arcSize,
                                         style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
                                     )
-                                }.clip(CircleShape)
+                                }.clip(if (isVideoSong) RoundedCornerShape(6.dp) else CircleShape)
                                 .clickable(enabled = playbackEnabled && !isLoading, onClick = onTogglePlay),
                     ) {
                         AsyncImage(
                             url = song.thumbnail,
                             contentDescription = null,
-                            modifier = Modifier.size(38.dp).clip(CircleShape),
+                            modifier =
+                                if (isVideoSong) {
+                                    Modifier.width(64.dp).height(36.dp).clip(RoundedCornerShape(6.dp))
+                                } else {
+                                    Modifier.size(38.dp).clip(CircleShape)
+                                },
                             contentScale = ContentScale.Crop,
                         )
 
@@ -271,7 +279,18 @@ fun MiniPlayer(
                             )
                         } else if (!isPlaying) {
                             Box(
-                                modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
+                                modifier =
+                                    (
+                                        if (isVideoSong) {
+                                            Modifier
+                                                .width(
+                                                    64.dp,
+                                                ).height(36.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                        } else {
+                                            Modifier.size(38.dp).clip(CircleShape)
+                                        }
+                                    ).background(Color.Black.copy(alpha = 0.35f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -337,7 +356,12 @@ fun MiniPlayer(
                     AsyncImage(
                         url = song.thumbnail,
                         contentDescription = null,
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(4.dp)),
+                        modifier =
+                            if (isVideoSong) {
+                                Modifier.width(78.dp).height(44.dp).clip(RoundedCornerShape(4.dp))
+                            } else {
+                                Modifier.size(44.dp).clip(RoundedCornerShape(4.dp))
+                            },
                         contentScale = ContentScale.Crop,
                     )
 

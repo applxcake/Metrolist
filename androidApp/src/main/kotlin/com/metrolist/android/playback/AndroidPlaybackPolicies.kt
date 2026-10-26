@@ -305,14 +305,9 @@ internal fun shouldRequestQueueVideo(
     videoPlaybackEnabled: Boolean = true,
 ): Boolean {
     if (!videoPlaybackEnabled || isLocal) return false
-    return when (isVideoModeActive) {
-        true -> true
-
-        false -> false
-
-        // Podcast episodes carry their video on the same id, so only request it when the user asks.
-        null -> isVideoSong && !isPodcast
-    }
+    // A video item keeps its video stream even when the viewer is currently hidden. The viewer
+    // preference only selects a counterpart for audio tracks and podcast episodes.
+    return if (isVideoSong && !isPodcast) true else isVideoModeActive == true
 }
 
 internal fun isQueuePlaybackModeCurrent(
