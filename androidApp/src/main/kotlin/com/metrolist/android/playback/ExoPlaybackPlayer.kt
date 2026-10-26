@@ -400,6 +400,12 @@ class ExoPlaybackPlayer(
     override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
     override val playbackPitch: StateFlow<Float> = _playbackPitch.asStateFlow()
     override val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
+    override val nextPlaybackPositionMs: Long
+        get() = nextPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+    override val nextPlaybackDurationMs: Long
+        get() = nextPlayer?.duration?.takeIf { it >= 0L } ?: 0L
+    override val isNextPlaybackRendering: Boolean
+        get() = nextPlayer?.isPlaying == true
     override val bufferedPosition: StateFlow<Long> = _bufferedPosition.asStateFlow()
     override val duration: StateFlow<Long> = _duration.asStateFlow()
     override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
@@ -1163,6 +1169,8 @@ class ExoPlaybackPlayer(
                     bufferForPlaybackMs = SWITCH_READY_BUFFER_MS.toInt(),
                     role = AndroidPlaybackPlayerRole.SECONDARY,
                 )
+            // Sharing the output session keeps Android audio effects consistent during overlap and promotion.
+            exo.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
             normalizationProcessors[candidate]?.resource = resource
             var candidateAudioSource: SeekableMediaSource? = null
             var candidateVideoSource: SeekableMediaSource? = null
@@ -1360,7 +1368,8 @@ class ExoPlaybackPlayer(
         token: AndroidPlaybackPlayer.PlaybackPreloadToken,
         resource: PlaybackResource,
         song: SongItem?,
-    ): Boolean = swapToPreloaded(token, resource, song)
+        transitionGain: Float,
+    ): Boolean = swapToPreloaded(token, resource, song, transitionGain)
 
     override fun cancelNext() {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -1377,6 +1386,15 @@ class ExoPlaybackPlayer(
 
     override fun setNextVolume(level: Float) {
         nextTransitionGain = (level / 100f).coerceIn(0f, 1f)
+        applyPlaybackGains()
+    }
+
+    override fun setCrossfadeVolumes(
+        outgoingLevel: Float,
+        incomingLevel: Float,
+    ) {
+        transitionGain = (outgoingLevel / 100f).coerceIn(0f, 1f)
+        nextTransitionGain = (incomingLevel / 100f).coerceIn(0f, 1f)
         applyPlaybackGains()
     }
 
@@ -1423,6 +1441,17 @@ class ExoPlaybackPlayer(
         applyPlaybackGains()
         candidate.playWhenReady = exo.playWhenReady
         return true
+    }
+
+    override fun holdNextPlaybackAtStart() {
+        val candidate = nextPlayer ?: return
+        if (!nextStarted) return
+        candidate.pause()
+        candidate.seekTo(0L)
+    }
+
+    override fun resumeNextPlayback() {
+        if (nextStarted) nextPlayer?.play()
     }
 
     override fun isPreloadedPlaybackActive(token: AndroidPlaybackPlayer.PlaybackPreloadToken): Boolean {
@@ -1510,6 +1539,7 @@ class ExoPlaybackPlayer(
         token: AndroidPlaybackPlayer.PlaybackPreloadToken,
         resource: PlaybackResource,
         playbackSong: SongItem?,
+        initialTransitionGain: Float,
     ): Boolean {
         val candidate = nextPlayer ?: return false
         if (
@@ -1533,7 +1563,6 @@ class ExoPlaybackPlayer(
         val previousPosition = previous.currentPosition.coerceAtLeast(0L)
         val shouldPlay = previous.playWhenReady
         removeVideoSurface(previous, activeVideoSurface)
-        closeAudioEffectSession()
         detachPlayerListeners(previous)
         nextProgressJob?.cancel()
         nextProgressJob = null
@@ -1564,11 +1593,11 @@ class ExoPlaybackPlayer(
         _currentPosition.value = candidate.currentPosition.coerceAtLeast(0L)
         _bufferedPosition.value = candidate.bufferedPosition.coerceAtLeast(0L)
         _duration.value = candidate.duration.takeIf { it >= 0L } ?: 0L
+        candidate.audioSessionId.takeIf { it > 0 }?.let(::openAudioEffectSession) ?: closeAudioEffectSession()
         attachPlayerListeners(candidate)
-        candidate.audioSessionId.takeIf { it > 0 }?.let(::openAudioEffectSession)
         setVideoTrackEnabled(candidate, activeVideoSurface != null)
         applyVideoSurface(candidate, activeVideoSurface)
-        transitionGain = 1f
+        transitionGain = initialTransitionGain.coerceIn(0f, 1f)
         nextTransitionGain = 0f
         applyPlaybackGains()
         transferPlaybackAudioFocus(

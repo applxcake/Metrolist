@@ -556,7 +556,9 @@ class PlayerConnection(
             player.loadError.collect { _loadError.value = it }
         }
         scope.launch {
-            service.crossfadeState.collect { crossfadeStateValue.value = it }
+            service.crossfadeState.collect { transition ->
+                crossfadeStateValue.value = transition
+            }
         }
         scope.launch {
             service.isVideoModeActive.collect {
@@ -581,9 +583,7 @@ class PlayerConnection(
     private fun updateProgress() {
         val dur = _duration.value
         if (dur > 0) {
-            var fraction = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
-            if (isCrossfadeTransitionActive()) fraction = fraction.coerceAtMost(0.995f)
-            _progress.value = fraction
+            _progress.value = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
             val inVideoMode = _isVideoModeActive.value || _isVideoViewerVisible.value
             _bufferedProgress.value =
                 if (inVideoMode) {
@@ -1377,11 +1377,6 @@ class PlayerConnection(
     override fun currentPositionMs(): Long = musicService?.player?.getRealtimePositionMs() ?: _currentPosition.value
 
     fun currentQueueIndex(): Int? = _currentMediaItemIndex.value.takeIf { it >= 0 }
-
-    private fun isCrossfadeTransitionActive(): Boolean {
-        val transition = crossfadeStateValue.value ?: return false
-        return transition.progress < 1f && transition.nextSong.id != _currentSong.value?.id
-    }
 
     override fun queueSong(entryKey: Long): SongItem? {
         val state = _queueState.value

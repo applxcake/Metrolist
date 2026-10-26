@@ -100,3 +100,7 @@ RUN_YOUTUBE_JSON_BENCHMARK=true ./gradlew :shared:desktopTest \
 ```
 
 This compares selective decoding and flag/vote extraction against existing fixture results. It needs no credentials or network. Timings in the Gradle XML report are diagnostic, not CI thresholds or evidence of device performance. The corpus contains no captured authenticated production responses.
+
+## Android crossfade output
+
+The crossfade envelope follows outgoing rendered position and is applied through each player's output volume, after PCM normalization and the queued audio processor chain. Its linear fade-out, brief center pause, and linear fade-in keep the two program signals separate; the incoming player is pre-rendered, then held at its start position until fade-in begins. Both player gains update together on each crossfade tick. The players share an Android audio session so system effects stay attached across promotion. The incoming player joins the queue as soon as fade-in begins, so the displayed track and timeline switch together; its gain is preserved while the fade continues. Casting progress interpolation uses the receiver's normal 1x rate.

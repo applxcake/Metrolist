@@ -29,6 +29,9 @@ interface AndroidPlaybackPlayer {
     val playbackSpeed: StateFlow<Float>
     val playbackPitch: StateFlow<Float>
     val currentPosition: StateFlow<Long>
+    val nextPlaybackPositionMs: Long
+    val nextPlaybackDurationMs: Long
+    val isNextPlaybackRendering: Boolean
     val bufferedPosition: StateFlow<Long>
     val duration: StateFlow<Long>
     val currentPlaybackResource: StateFlow<PlaybackResource?>
@@ -80,7 +83,19 @@ interface AndroidPlaybackPlayer {
 
     fun setNextVolume(level: Float)
 
+    fun setCrossfadeVolumes(
+        outgoingLevel: Float,
+        incomingLevel: Float,
+    ) {
+        setTransitionVolume(outgoingLevel)
+        setNextVolume(incomingLevel)
+    }
+
     fun startNextPlayback(): Boolean
+
+    fun holdNextPlaybackAtStart()
+
+    fun resumeNextPlayback()
 
     fun isPreloadedPlaybackActive(token: PlaybackPreloadToken): Boolean
 
@@ -237,6 +252,7 @@ interface AndroidPlaybackPlayer {
         token: PlaybackPreloadToken,
         resource: PlaybackResource,
         song: SongItem? = null,
+        transitionGain: Float = 1f,
     ): Boolean
 
     fun cancelNext()

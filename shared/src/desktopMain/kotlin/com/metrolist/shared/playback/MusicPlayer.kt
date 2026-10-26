@@ -1134,12 +1134,17 @@ class MusicPlayer(
         }
     }
 
+    fun resumeNextTrack() {
+        synchronized(playerLock) { nextPlayer?.resume() }
+    }
+
     val nextPlayerPosition: Long
         get() = synchronized(playerLock) { nextPlayer?.getCurrentPosition() ?: 0L }
 
     fun swapToNext(
         token: PlaybackPreloadToken,
         resource: PlaybackResource? = null,
+        initialTransitionGain: Float = 1f,
         beforeResume: () -> Unit = {},
     ): Boolean {
         var stoppedPlayback: Pair<Long, Long>? = null
@@ -1180,7 +1185,7 @@ class MusicPlayer(
             recoveryReportingFloor = null
             nextPlaybackInstanceId = 0L
             reportedNextPlayerFailure = false
-            transitionGain = 1f
+            transitionGain = initialTransitionGain.coerceIn(0f, 1f)
             nextTransitionGain = 0f
             applyPlaybackGains()
             beforeResume()
@@ -1191,7 +1196,7 @@ class MusicPlayer(
             if (resumePromotedPlayer) next.resume()
             _isPlaying.value = resumePromotedPlayer || next.isPlaying()
         }
-        isCrossfading = false
+        isCrossfading = initialTransitionGain < 1f
         stoppedPlayback?.let { (instanceId, positionMs) ->
             previousReporter?.let { reporter ->
                 reporter.onPlaybackStopped(instanceId, positionMs)
@@ -1206,12 +1211,16 @@ class MusicPlayer(
         resource: PlaybackResource,
     ): Boolean {
         val nextSong = queue.peekNext()?.takeIf { it.id == token.videoId } ?: return false
-        return swapToNext(token, resource) {
-            queue.next()
-            _currentSong.value = nextSong
-            _loadError.value = null
-            _loadFailure.value = null
-        }
+        return swapToNext(
+            token,
+            resource,
+            beforeResume = {
+                queue.next()
+                _currentSong.value = nextSong
+                _loadError.value = null
+                _loadFailure.value = null
+            },
+        )
     }
 
     fun cancelNext() {
