@@ -59,7 +59,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -1474,8 +1474,9 @@ fun PlayerScreen(
                                                                     hasVideo = true,
                                                                 )
                                                             },
+                                                            // Shrink to the slot height instead of spilling over the title row.
                                                             modifier =
-                                                                Modifier.requiredWidth(windowWidth),
+                                                                Modifier.requiredWidthIn(max = windowWidth),
                                                         )
                                                     } else if (
                                                         !usesFullscreenThumbnail &&
