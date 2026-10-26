@@ -1667,7 +1667,7 @@ internal fun ActiveLyricsLine(
     isCasting: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (!showLyrics || lyrics.isEmpty()) return
+    if (!showLyrics || !LyricsUtils.hasPlaybackTiming(lyrics)) return
     val lyricsPosition =
         lyricsPositionForOffset(
             rememberSmoothLyricsPosition(
@@ -1687,7 +1687,7 @@ internal fun ActiveLyricsLine(
     val lineEndTime =
         currentLine?.let {
             LyricsUtils
-                .getLineEndTime(it, nextLine)
+                .getLineEndTime(it, nextLine, LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS)
         } ?: 0L
 
     val inSignificantGap =

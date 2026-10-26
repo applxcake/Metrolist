@@ -18,6 +18,8 @@ import com.metrolist.shared.model.MlxDocument
  * entry point for the UI layer.
  */
 object LyricsUtils {
+    const val FINAL_DYNAMIC_LINE_DURATION_MS = 5_000L
+
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
         if (lyrics.isBlank()) return emptyList()
         return try {
@@ -54,6 +56,13 @@ object LyricsUtils {
         offsetMs: Int,
     ): Long = (lyricPositionMs - offsetMs).coerceAtLeast(0L)
 
+    fun hasPlaybackTiming(lines: List<LyricsEntry>): Boolean =
+        lines.any { line ->
+            line.time > 0L ||
+                (line.endTime ?: 0L) > 0L ||
+                line.words.orEmpty().any { it.endTime > it.startTime }
+        }
+
     fun findCurrentLineIndex(
         lines: List<LyricsEntry>,
         position: Long,
@@ -68,13 +77,33 @@ object LyricsUtils {
     fun getLineEndTime(
         line: LyricsEntry,
         nextLine: LyricsEntry?,
+        finalLineDurationMs: Long? = null,
     ): Long {
         val words = line.words
         return when {
-            line.endTime != null -> line.endTime
-            !words.isNullOrEmpty() -> (words.last().endTime * 1000).toLong()
-            nextLine != null -> nextLine.time
-            else -> Long.MAX_VALUE
+            line.endTime != null -> {
+                line.endTime
+            }
+
+            !words.isNullOrEmpty() -> {
+                (words.last().endTime * 1000).toLong()
+            }
+
+            nextLine != null -> {
+                nextLine.time
+            }
+
+            finalLineDurationMs != null -> {
+                if (line.time > Long.MAX_VALUE - finalLineDurationMs.coerceAtLeast(0L)) {
+                    Long.MAX_VALUE - 2_000L
+                } else {
+                    (line.time + finalLineDurationMs.coerceAtLeast(0L)).coerceAtMost(Long.MAX_VALUE - 2_000L)
+                }
+            }
+
+            else -> {
+                Long.MAX_VALUE
+            }
         }.coerceAtMost(Long.MAX_VALUE - 2_000L) // Leave room for compact lyrics' trailing grace period.
     }
 

@@ -601,6 +601,7 @@ private fun SubtitleOverlay(
     val latestOffset by rememberUpdatedState(offset)
     val latestOnOffsetChange by rememberUpdatedState(onOffsetChange)
     val lyrics = uiState.lyrics
+    if (!LyricsUtils.hasPlaybackTiming(lyrics)) return
     val lyricsOffsetMs = uiState.lyricsOffsetMs
     val lyricsPosition =
         lyricsPositionForOffset(
@@ -619,7 +620,7 @@ private fun SubtitleOverlay(
 
     val lineEndTime =
         if (currentLine != null) {
-            LyricsUtils.getLineEndTime(currentLine, nextLine)
+            LyricsUtils.getLineEndTime(currentLine, nextLine, LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS)
         } else {
             0L
         }

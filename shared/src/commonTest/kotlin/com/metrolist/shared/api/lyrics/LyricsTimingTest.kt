@@ -2,6 +2,8 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsSeekPositionForOffset
+import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.WordTimestamp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -12,9 +14,39 @@ class LyricsTimingTest {
     fun finalLineEndLeavesRoomForTheTrailingGracePeriod() {
         val finalLine = lines.last().copy(endTime = null, words = null)
         assertEquals(Long.MAX_VALUE, LyricsUtils.getLineEndTime(finalLine, null) + 2_000L)
+        assertEquals(
+            7_000L,
+            LyricsUtils.getLineEndTime(finalLine.copy(time = 0L), null, LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS) + 2_000L,
+        )
+        assertEquals(
+            Long.MAX_VALUE,
+            LyricsUtils.getLineEndTime(
+                finalLine.copy(time = Long.MAX_VALUE - 1_000L),
+                null,
+                LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS,
+            ) + 2_000L,
+        )
         assertEquals(Long.MAX_VALUE, LyricsUtils.getLineEndTime(finalLine.copy(endTime = Long.MAX_VALUE), null) + 2_000L)
         assertEquals(5_000L, LyricsUtils.getLineEndTime(finalLine.copy(endTime = 3_000L), null) + 2_000L)
         assertEquals(lines[1].time, LyricsUtils.getLineEndTime(lines[0], lines[1]))
+    }
+
+    @Test
+    fun dynamicLyricsRequireLineOrWordTiming() {
+        assertEquals(false, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(0L, "Unsynced chorus"))))
+        assertEquals(true, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(1_000L, "Synced line"))))
+        assertEquals(
+            true,
+            LyricsUtils.hasPlaybackTiming(
+                listOf(
+                    LyricsEntry(
+                        time = 0L,
+                        text = "Word-synced line",
+                        words = listOf(WordTimestamp("Word", 0.1, 0.5)),
+                    ),
+                ),
+            ),
+        )
     }
 
     @Test
