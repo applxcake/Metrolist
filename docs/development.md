@@ -4,6 +4,8 @@
 
 Use Eclipse Temurin 25, including for the IDE's Gradle JVM. The build requires the `ADOPTIUM` vendor. Java and Kotlin bytecode target 21; the desktop runtime is Java 25. For a custom JDK location, set Gradle's `org.gradle.java.installations.paths`.
 
+`gradle.properties` caps the Gradle daemon at 8 GB of heap and the Kotlin daemon at 4 GB, limits builds to 8 parallel workers and stops idle daemons after 30 minutes. Android lint and Kotlin/Native compilation run inside the Gradle daemon, so a full Android, desktop and iOS check run with more workers or less heap can fail with `GC overhead limit exceeded` even when the machine has free memory. Override these values in `~/.gradle/gradle.properties` rather than editing the shared file for one machine.
+
 From the repository root:
 
 ```bash
