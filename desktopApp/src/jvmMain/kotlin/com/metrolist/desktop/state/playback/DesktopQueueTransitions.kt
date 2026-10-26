@@ -5,7 +5,6 @@ import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.playback.playbackCrossfadeProgress
-import com.metrolist.shared.playback.shouldPromotePlaybackCrossfade
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
@@ -90,15 +89,10 @@ internal class DesktopQueueTransitions(
             preloadResource = null
             preloadJob = null
             player.setNextVolume(100f)
-            if (
-                player.swapToNext(
-                    token,
-                    resource,
-                    beforeResume = {
-                        queue.getNext()
-                        player.setCurrentSong(song, resource)
-                    },
-                )
+            if (player.swapToNext(token, resource) {
+                    queue.getNext()
+                    player.setCurrentSong(song, resource)
+                }
             ) {
                 onSongChanged(song, resource)
                 return true
@@ -142,7 +136,6 @@ internal class DesktopQueueTransitions(
                             resource,
                             originalInstanceId,
                             originalResource?.videoId,
-                            startPaused = true,
                             shouldCommit = { context.isActive },
                         )
                     } ?: run {
@@ -152,64 +145,24 @@ internal class DesktopQueueTransitions(
                 val startPosition = player.currentPosition.value
                 val endPosition = player.duration.value
                 var progress = 0f
-                var promoted = false
-                var incomingStartPosition = 0L
-                var progressAtPromotion = 0f
                 while (progress < 1f) {
                     if (!isCrossfading) return@launch
-                    if (!promoted && player.nextPlayerFailed) {
+                    if (player.nextPlayerFailed) {
                         abortCrossfade()
                         return@launch
                     }
                     val sampledPosition = player.currentPosition.value
                     val sampledPlaying = player.isPlaying.value
-                    val mediaProgress =
-                        if (promoted) {
-                            progressAtPromotion +
-                                (sampledPosition - incomingStartPosition).coerceAtLeast(0L).toFloat() /
-                                (endPosition - startPosition).coerceAtLeast(1L)
-                        } else {
-                            playbackCrossfadeProgress(startPosition, endPosition, sampledPosition)
-                        }
                     progress =
                         nextDesktopCrossfadeProgress(
                             progress,
-                            mediaProgress.coerceIn(0f, 1f),
+                            playbackCrossfadeProgress(startPosition, endPosition, sampledPosition),
                             sampledPlaying,
-                            pendingEof && !promoted,
+                            pendingEof,
                         )
                     val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
-                    if (promoted) {
-                        player.setTransitionVolume(incomingGain * 100f)
-                    } else {
-                        player.setTransitionVolume(outgoingGain * 100f)
-                        player.setNextVolume(incomingGain * 100f)
-                        if (shouldPromotePlaybackCrossfade(incomingGain)) {
-                            player.resumeNextTrack()
-                            incomingStartPosition = player.nextPlayerPosition
-                            progressAtPromotion = progress
-                            promoted =
-                                player.swapToNext(
-                                    token,
-                                    resource,
-                                    beforeResume = {
-                                        queue.getNext()
-                                        player.setCurrentSong(next, resource)
-                                    },
-                                    initialTransitionGain = incomingGain,
-                                )
-                            if (!promoted) {
-                                player.setTransitionVolume(100f)
-                                abortCrossfade()
-                                return@launch
-                            }
-                            onSongChanged(next, resource)
-                            originalSong = null
-                            originalResource = null
-                            originalInstanceId = 0L
-                            pendingEof = false
-                        }
-                    }
+                    player.setTransitionVolume(outgoingGain * 100f)
+                    player.setNextVolume(incomingGain * 100f)
                     if (progress < 1f) {
                         combine(
                             player.currentPosition,
@@ -221,14 +174,19 @@ internal class DesktopQueueTransitions(
                         }.first { it }
                     }
                 }
-                if (!promoted) {
+                player.setTransitionVolume(0f)
+                player.setNextVolume(100f)
+                if (player.nextPlayerFailed ||
+                    !player.swapToNext(token, resource) {
+                        queue.getNext()
+                        player.setCurrentSong(next, resource)
+                    }
+                ) {
                     abortCrossfade()
                     return@launch
                 }
-                player.setTransitionVolume(100f)
-                player.setNextVolume(0f)
+                onSongChanged(next, resource)
                 isCrossfading = false
-                player.isCrossfading = false
                 originalSong = null
                 originalResource = null
                 originalInstanceId = 0L

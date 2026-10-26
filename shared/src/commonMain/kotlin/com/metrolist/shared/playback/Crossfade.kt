@@ -9,11 +9,9 @@ import kotlin.math.pow
 data class PlaybackCrossfadeState<T>(
     val nextSong: T,
     val progress: Float,
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L,
-    val outgoingSong: T? = null,
+    val outgoingSongId: String,
 ) {
-    fun nextSongFor(currentSong: T?): T? = nextSong.takeIf { currentSong == outgoingSong }
+    fun nextSongFor(currentSongId: String?): T? = nextSong.takeIf { currentSongId == outgoingSongId }
 }
 
 class PlaybackCrossfadeController<T> {
@@ -21,34 +19,16 @@ class PlaybackCrossfadeController<T> {
     val state = mutableState.asStateFlow()
 
     fun start(
+        outgoingSongId: String,
         nextSong: T,
-        outgoingSong: T? = null,
-        positionMs: Long = 0L,
-        durationMs: Long = 0L,
     ) {
-        mutableState.value =
-            PlaybackCrossfadeState(
-                nextSong = nextSong,
-                progress = 0f,
-                positionMs = positionMs.coerceAtLeast(0L),
-                durationMs = durationMs.coerceAtLeast(0L),
-                outgoingSong = outgoingSong,
-            )
+        mutableState.value = PlaybackCrossfadeState(nextSong, 0f, outgoingSongId)
     }
 
-    fun update(
-        progress: Float,
-        positionMs: Long? = null,
-        durationMs: Long? = null,
-    ) {
+    fun update(progress: Float) {
         val current = mutableState.value ?: return
         if (!progress.isFinite()) return
-        mutableState.value =
-            current.copy(
-                progress = maxOf(current.progress, progress.coerceIn(0f, 1f)),
-                positionMs = positionMs?.coerceAtLeast(current.positionMs) ?: current.positionMs,
-                durationMs = durationMs?.takeIf { it > 0L } ?: current.durationMs,
-            )
+        mutableState.value = current.copy(progress = maxOf(current.progress, progress.coerceIn(0f, 1f)))
     }
 
     fun complete() {
@@ -95,32 +75,16 @@ fun playbackCrossfadeDurationMs(
 }
 
 fun playbackCrossfadeGains(progress: Float): Pair<Float, Float> {
-    if (!progress.isFinite()) return 1f to 0f
     if (progress <= 0f) return 1f to 0f
     if (progress >= 1f) return 0f to 1f
-    val pauseHalfWidth = CROSSFADE_CENTER_PAUSE_PROGRESS / 2f
-    val outgoingEnd = 0.5f - pauseHalfWidth
-    val incomingStart = 0.5f + pauseHalfWidth
-    return when {
-        progress < outgoingEnd -> {
-            (1f - crossfadeLinearProgress(progress / outgoingEnd)).coerceAtLeast(0f) to 0f
-        }
-
-        progress > incomingStart -> {
-            0f to crossfadeLinearProgress((progress - incomingStart) / (1f - incomingStart)).coerceIn(0f, 1f.nextDown())
-        }
-
-        else -> {
-            0f to 0f
-        }
-    }
+    val shaped = crossfadeSmoothedProgress(progress.coerceIn(0f, 1f))
+    return (1f - shaped).coerceAtLeast(0f) to shaped.coerceAtMost(1f.nextDown())
 }
 
-fun shouldPromotePlaybackCrossfade(incomingGain: Float): Boolean = incomingGain.isFinite() && incomingGain > 0f
-
-private const val CROSSFADE_CENTER_PAUSE_PROGRESS = 0.01f
-
-internal fun crossfadeLinearProgress(progress: Float): Float = progress.coerceIn(0f, 1f)
+internal fun crossfadeSmoothedProgress(progress: Float): Float {
+    val t = progress.coerceIn(0f, 1f)
+    return t * t * t * (t * (t * 6f - 15f) + 10f)
+}
 
 fun playbackNormalizationGain(
     loudnessDb: Double?,

@@ -16,14 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.metrolist.shared.playback.interpolatePlaybackPosition
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -47,46 +43,11 @@ internal fun PlayerProgressSlider(
     val positionActive = LocalPlayerPositionActive.current
     val currentPosition by key(songId) { viewModel.currentPosition.collectWhilePlayerActive(positionActive) }
     val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive(positionActive)
-    val interpolationSpeed = if (isCasting) 1f else playbackSpeed
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive(positionActive)
     val isProgressAnimating = active && isPlaying && !isPlaybackLoading
-    val latestPosition by rememberUpdatedState(currentPosition)
-    val latestSpeed by rememberUpdatedState(interpolationSpeed)
-    val latestDuration by rememberUpdatedState(duration)
-    val displayedPosition by
-        produceState(
-            currentPosition,
-            songId,
-            duration,
-            interpolationSpeed,
-            isProgressAnimating,
-            currentPosition.takeUnless { isProgressAnimating },
-        ) {
-            value = currentPosition
-            if (isProgressAnimating) {
-                var sampledPosition = currentPosition
-                var sampleFrameNanos = 0L
-                while (true) {
-                    withFrameNanos { frameNanos ->
-                        val newSample = latestPosition
-                        if (newSample != sampledPosition || sampleFrameNanos == 0L) {
-                            sampledPosition = newSample
-                            sampleFrameNanos = frameNanos
-                        }
-                        value =
-                            interpolatePlaybackPosition(
-                                sampledPositionMs = sampledPosition,
-                                elapsedRealtimeMs = (frameNanos - sampleFrameNanos) / 1_000_000L,
-                                playbackSpeed = latestSpeed,
-                                durationMs = latestDuration,
-                            )
-                    }
-                }
-            }
-        }
     val progress =
         if (duration > 0L) {
-            (displayedPosition.toFloat() / duration).coerceIn(0f, 1f)
+            (currentPosition.toFloat() / duration).coerceIn(0f, 1f)
         } else {
             0f
         }

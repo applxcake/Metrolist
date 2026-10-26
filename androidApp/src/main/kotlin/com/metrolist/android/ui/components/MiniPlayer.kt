@@ -56,12 +56,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -127,7 +124,6 @@ import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.playback.interpolatePlaybackPosition
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -160,6 +156,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
 import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 
 private const val MINI_PLAYER_BLUR_RADIUS_PX = 30f
 
@@ -185,53 +182,11 @@ fun MiniPlayer(
     val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val isMuted = volume <= 0.01f
     val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
-    val currentPosition by playerConnection.currentPosition.collectAsState(initial = 0L)
-    val duration by playerConnection.duration.collectAsState(initial = 0L)
-    val playbackSpeed by playerConnection.playbackSpeedFlow.collectAsState(initial = 1f)
-    val castState by playerConnection.castState.collectAsState()
-    val interpolationSpeed = if (castState.isConnected) 1f else playbackSpeed
-    val latestPosition by rememberUpdatedState(currentPosition)
-    val latestSpeed by rememberUpdatedState(interpolationSpeed)
-    val latestDuration by rememberUpdatedState(duration)
-    val displayedPosition by
-        produceState(
-            currentPosition,
-            currentSong?.id,
-            duration,
-            interpolationSpeed,
-            isPlaying,
-            isPlaybackLoading,
-            currentPosition.takeUnless {
-                isPlaying &&
-                    !isPlaybackLoading
-            },
-        ) {
-            value = currentPosition
-            if (isPlaying && !isPlaybackLoading) {
-                var sampledPosition = currentPosition
-                var sampleFrameNanos = 0L
-                while (true) {
-                    withFrameNanos { frameNanos ->
-                        val newSample = latestPosition
-                        if (newSample != sampledPosition || sampleFrameNanos == 0L) {
-                            sampledPosition = newSample
-                            sampleFrameNanos = frameNanos
-                        }
-                        value =
-                            interpolatePlaybackPosition(
-                                sampledPositionMs = sampledPosition,
-                                elapsedRealtimeMs = (frameNanos - sampleFrameNanos) / 1_000_000L,
-                                playbackSpeed = latestSpeed,
-                                durationMs = latestDuration,
-                            )
-                    }
-                }
-            }
-        }
-    val rawProgress = if (duration > 0L) (displayedPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    // The arc and bar advance about a pixel per second; redraw the window on visible steps, not on every position sample.
+    val rawProgress = playerConnection.progress.collectAsState(initial = 0f)
     val rawBufferedProgress = playerConnection.bufferedProgress.collectAsState(initial = 0f)
-    val progress = remember(rawProgress) { derivedStateOf { rawProgress } }
-    val bufferedProgress = remember(rawBufferedProgress) { derivedStateOf { rawBufferedProgress.value } }
+    val progress = remember(rawProgress) { derivedStateOf { rawProgress.value.toProgressStep() } }
+    val bufferedProgress = remember(rawBufferedProgress) { derivedStateOf { rawBufferedProgress.value.toProgressStep() } }
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = false)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
@@ -245,23 +200,11 @@ fun MiniPlayer(
     val song = SongMetadataState.apply(currentSong!!)
     val nextArtworkUrl by remember(crossfadeState, song.id) {
         derivedStateOf {
-            val transition = crossfadeState.value ?: return@derivedStateOf null
-            if (transition.progress >= 1f) {
-                null
-            } else if (transition.nextSong.id == song.id) {
-                transition.outgoingSong?.thumbnail
-            } else {
-                transition.nextSong.thumbnail
-            }
+            crossfadeState.value
+                ?.nextSongFor(song.id)
+                ?.thumbnail
         }
     }
-    val artworkCrossfadeProgress =
-        remember(crossfadeState, song.id) {
-            {
-                val transition = crossfadeState.value
-                if (transition?.nextSong?.id == song.id) 1f - transition.progress else transition?.progress ?: 0f
-            }
-        }
 
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
@@ -331,7 +274,7 @@ fun MiniPlayer(
             marqueeModifier = marqueeModifier,
             nextArtworkUrl = nextArtworkUrl,
             active = miniPlayerActive,
-            artworkCrossfadeProgress = artworkCrossfadeProgress,
+            artworkCrossfadeProgress = { crossfadeState.value?.progress ?: 0f },
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading && miniPlayerActive,
             progress = { progress.value },
@@ -1136,3 +1079,7 @@ private fun PlayButtonWithProgress(
         }
     }
 }
+
+private const val MINI_PLAYER_PROGRESS_STEPS = 1000f
+
+private fun Float.toProgressStep(): Float = (this * MINI_PLAYER_PROGRESS_STEPS).roundToInt() / MINI_PLAYER_PROGRESS_STEPS
