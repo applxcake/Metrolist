@@ -1,0 +1,31 @@
+package com.metrolist.shared.utils
+
+/** Removes credentials, tokens, cookies, signed query strings and IP addresses while keeping the rest readable. */
+fun redactDiagnosticText(text: String): String =
+    text
+        .replace(URL_PATTERN) { redactDiagnosticUrl(it.value) }
+        .replace(AUTH_SCHEME_PATTERN, "$1 <redacted>")
+        .replace(SECRET_PATTERN, "$1=<redacted>")
+        .replace(OPAQUE_TOKEN_PATTERN, "<redacted>")
+        .replace(IPV4_PATTERN, "<redacted-ip>")
+
+/** Keeps scheme, host and path; signed media URLs carry their signatures in the query or in long path segments. */
+fun redactDiagnosticUrl(url: String): String {
+    val match = URL_PARTS_PATTERN.matchEntire(url) ?: return "<redacted-url>"
+    val (scheme, host, path, query) = match.destructured
+    val safePath = path.split('/').joinToString("/") { segment -> if (OPAQUE_SEGMENT_PATTERN.matches(segment)) "<redacted>" else segment }
+    val safeHost = host.replace(IPV4_PATTERN, "<redacted-ip>")
+    return "$scheme://$safeHost$safePath${if (query.isNotEmpty()) "?<redacted>" else ""}"
+}
+
+private val URL_PATTERN = Regex("(?i)\\bhttps?://[^\\s\"'<>]+")
+private val URL_PARTS_PATTERN = Regex("(?i)(https?)://(?:[^@/?#]*@)?([^/?#]+)([^?#]*)(\\?[^#]*)?(?:#.*)?")
+private val AUTH_SCHEME_PATTERN = Regex("(?i)\\b(Bearer|Basic|SAPISIDHASH|SAPISID1PHASH|SAPISID3PHASH)\\s+[^\\s,;\"']+")
+private val SECRET_PATTERN =
+    Regex(
+        "(?i)\\b(access[_-]?token|refresh[_-]?token|id[_-]?token|po[_-]?token|token|cookie|set-cookie|authorization|password|secret|" +
+            "api[_-]?key|key|session|sapisid|sid|signature|sig)\\b[\"']?\\s*[:=]\\s*[\"']?[^\\s,;\"']+",
+    )
+private val OPAQUE_TOKEN_PATTERN = Regex("[A-Za-z0-9_\\-+/=%]{40,}")
+private val OPAQUE_SEGMENT_PATTERN = Regex("[A-Za-z0-9_\\-+=%.]{24,}")
+private val IPV4_PATTERN = Regex("\\b(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\b")

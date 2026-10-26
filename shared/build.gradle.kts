@@ -272,6 +272,8 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            // Release binaries carry no debug info otherwise, so Kotlin frames in the app dSYM stay unsymbolicated.
+            freeCompilerArgs += "-Xadd-light-debug=enable"
         }
     }
 

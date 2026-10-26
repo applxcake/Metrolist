@@ -82,6 +82,8 @@ Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belo
 
 When changing persistence, preserve duplicate queue occurrences and revision-bound checkpoints. Commit the full queue before its checkpoint so interrupted writes cannot combine different queues. Backup restore must roll back to the exact prior settings, and exports must reject destinations pointing at the live database or its SQLite sidecars. Keep migrations compatible with existing installs.
 
+Sentry reports keep exception messages, request methods, URL hosts and paths, breadcrumbs and extras so failures can be diagnosed. Every platform passes them through `redactDiagnosticText`/`redactDiagnosticUrl` in `beforeSend` and `beforeBreadcrumb`, which removes credentials, tokens, cookies, query strings, long opaque path segments and IP addresses. Playback reports attach the last 200 playback events, scrubbed the same way. Android and desktop report a playback failure only after recovery is exhausted or a track cannot start. iOS releases are named `com.metrolist.ios@<appVersion>`, because sideloaded builds are re-signed with random bundle IDs, and release workflows upload the archive's dSYMs.
+
 ## Troubleshooting
 
 - For missing desktop resources, check the source directory and filename case.

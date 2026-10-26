@@ -114,68 +114,78 @@ class SentryManagerTest {
         try {
             Sentry.captureEvent(
                 SentryEvent().apply {
-                    message = Message().apply { formatted = "private title" }
-                    request = Request().apply { url = "https://private.example/token" }
+                    message = Message().apply { formatted = "Song failed: https://cdn.example/media?sig=secret" }
+                    request = Request().apply { url = "https://cdn.example/media?sig=secret" }
                     setExtra("playback.video_id", "stable-id")
-                    setExtra("private", "token")
+                    setExtra("diagnostics", "token=secret")
                 },
             )
             assertTrue(sent.await(5, TimeUnit.SECONDS), "Sentry transport did not receive an envelope")
             val event = assertNotNull(captured.get())
             assertEquals(desktopSentryRelease("test"), event.release)
             assertEquals("test", event.environment)
-            assertNull(event.message)
-            assertNull(event.request)
-            assertEquals(mapOf("playback.video_id" to "stable-id"), event.extras)
+            assertEquals("Song failed: https://cdn.example/media?<redacted>", event.message?.formatted)
+            assertEquals("https://cdn.example/media?<redacted>", event.request?.url)
+            assertEquals(mapOf("playback.video_id" to "stable-id", "diagnostics" to "token=<redacted>"), event.extras)
         } finally {
             Sentry.close()
         }
     }
 
     @Test
-    fun sanitizerRemovesRuntimeTextAndNetworkTargets() {
-        val secret = "private-title-and-token"
-        val frame = SentryStackFrame().apply { vars = mutableMapOf("secret" to secret) }
+    fun sanitizerKeepsDiagnosticsButRemovesSecrets() {
+        val signedUrl = "https://rr1---sn-x.googlevideo.com/videoplayback?sig=secret&ip=203.0.113.9"
+        val frame = SentryStackFrame().apply { vars = mutableMapOf("secret" to "value") }
         val event =
             SentryEvent().apply {
-                serverName = secret
-                request = Request().apply { url = "https://private.example/$secret" }
-                message = Message().apply { formatted = secret }
-                throwable = IllegalStateException(secret)
+                serverName = "host"
+                request =
+                    Request().apply {
+                        url = signedUrl
+                        method = "GET"
+                        cookies = "SID=secret"
+                        headers = mapOf("Authorization" to "Bearer secret")
+                    }
+                message = Message().apply { formatted = "Playback failed for $signedUrl" }
+                throwable = IllegalStateException("token=secret")
                 exceptions =
                     listOf(
                         SentryException().apply {
-                            value = secret
+                            value = "HTTP 403 for $signedUrl"
                             stacktrace = SentryStackTrace(listOf(frame))
                         },
                     )
                 threads =
                     listOf(
                         SentryThread().apply {
-                            name = "ktor-client https://private.example/$secret"
+                            name = "ktor-client $signedUrl"
                             stacktrace = SentryStackTrace(listOf(frame))
                         },
                     )
                 breadcrumbs =
                     listOf(
-                        Breadcrumb(secret).apply { category = "http" },
-                        Breadcrumb(secret).apply {
-                            category = "playback"
-                            setData("playback.video_id", "stable-id")
-                            setData("url", "https://private.example/$secret")
+                        Breadcrumb("Low memory").apply { category = "device.event" },
+                        Breadcrumb("GET").apply {
+                            category = "http"
+                            setData("url", signedUrl)
+                            setData("http.query", "sig=secret")
                         },
                     )
                 setExtra("playback.video_id", "stable-id")
-                setExtra("private", secret)
             }
 
         sanitizeSentryEvent(event)
 
+        val redactedUrl = "https://rr1---sn-x.googlevideo.com/videoplayback?<redacted>"
         assertNull(event.serverName)
-        assertNull(event.request)
-        assertNull(event.message)
+        assertEquals(redactedUrl, event.request?.url)
+        assertEquals("GET", event.request?.method)
+        assertNull(event.request?.cookies)
+        assertNull(event.request?.headers)
+        assertEquals("Playback failed for $redactedUrl", event.message?.formatted)
         assertNull(event.throwable)
-        assertNull(
+        assertEquals(
+            "HTTP 403 for $redactedUrl",
             event.exceptions
                 .orEmpty()
                 .single()
@@ -183,26 +193,14 @@ class SentryManagerTest {
         )
         assertNull(frame.vars)
         assertEquals(
-            "network-worker",
+            "ktor-client $redactedUrl",
             event.threads
                 .orEmpty()
                 .single()
                 .name,
         )
-        assertEquals(1, event.breadcrumbs.orEmpty().size)
-        assertNull(
-            event.breadcrumbs
-                .orEmpty()
-                .single()
-                .message,
-        )
-        assertEquals(
-            mapOf("playback.video_id" to "stable-id"),
-            event.breadcrumbs
-                .orEmpty()
-                .single()
-                .data,
-        )
+        assertEquals(listOf("Low memory", "GET"), event.breadcrumbs.orEmpty().map { it.message })
+        assertEquals(mapOf("url" to redactedUrl), event.breadcrumbs.orEmpty()[1].data)
         assertEquals(mapOf("playback.video_id" to "stable-id"), event.extras)
     }
 }

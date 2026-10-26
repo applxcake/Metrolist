@@ -90,19 +90,50 @@ private func startSentryReporting() {
         options.tracesSampleRate = 0.0
         options.attachScreenshot = false
         options.attachViewHierarchy = false
-        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-            options.releaseName = "\(Bundle.main.bundleIdentifier ?? "")@\(version)"
+        options.releaseName = IosSentryKt.iosSentryRelease()
+        options.initialScope = { scope in
+            let revision = IosSentryKt.iosSentrySourceRevision()
+            if !revision.isEmpty {
+                scope.setTag(value: revision, key: "source_revision")
+            }
+            return scope
+        }
+        options.beforeBreadcrumb = { breadcrumb in
+            redactBreadcrumb(breadcrumb)
+            return breadcrumb
         }
         options.beforeSend = { event in
             event.user = nil
-            event.request = nil
-            event.message = nil
-            event.extra = [:]
-            event.breadcrumbs = []
-            event.exceptions?.forEach { $0.value = "" }
+            if let request = event.request {
+                request.url = request.url.map(redactDiagnostic)
+                request.queryString = nil
+                request.fragment = nil
+                request.cookies = nil
+                request.headers = nil
+            }
+            event.message = event.message.map { SentryMessage(formatted: redactDiagnostic($0.formatted)) }
+            event.extra = event.extra?.mapValues(redactDiagnosticValue)
+            event.exceptions?.forEach { $0.value = redactDiagnostic($0.value) }
+            event.threads?.forEach { $0.name = $0.name.map(redactDiagnostic) }
+            event.breadcrumbs?.forEach(redactBreadcrumb)
             return event
         }
     }
+}
+
+private func redactDiagnostic(_ text: String) -> String {
+    DiagnosticRedactionKt.redactDiagnosticText(text: text)
+}
+
+private func redactBreadcrumb(_ breadcrumb: Breadcrumb) {
+    breadcrumb.message = breadcrumb.message.map(redactDiagnostic)
+    breadcrumb.data = breadcrumb.data?
+        .filter { $0.key != "http.query" && $0.key != "http.fragment" }
+        .mapValues(redactDiagnosticValue)
+}
+
+private func redactDiagnosticValue(_ value: Any) -> Any {
+    (value as? String).map(redactDiagnostic) ?? value
 }
 
 struct ComposeView: UIViewControllerRepresentable {

@@ -87,6 +87,7 @@ import com.metrolist.shared.model.canSwitchToAudioTrack
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -779,6 +780,14 @@ class MusicService :
         serviceScope.launch {
             player.onEOFPlaybackInstance.collect(::handlePlaybackCompletion)
         }
+        serviceScope.launch {
+            combine(player.currentSong, player.currentPlaybackResource, ::Pair).collect { (song, resource) ->
+                when {
+                    song == null -> PlaybackErrorReporter.clearActivePlayback()
+                    resource?.videoId == song.id -> PlaybackErrorReporter.setActivePlayback(song, resource)
+                }
+            }
+        }
         transitions.observe(sleepTimerController)
         queueCoordinator.observeAutoLoadMore()
         serviceScope.launch {
@@ -864,6 +873,12 @@ class MusicService :
             return
         }
         if (!failure.isMediaSourceFailure) {
+            failure.cause?.let { cause ->
+                PlaybackErrorReporter.report(
+                    cause,
+                    PlaybackErrorContext(stage = failure.stage, videoId = videoId, recovered = false, song = song),
+                )
+            }
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
             publishTerminalPlaybackError(failure.cause)
             return
@@ -1014,6 +1029,18 @@ class MusicService :
             player.currentSong.value?.id == videoId
         ) {
             Timber.tag(TAG).e("Stream recovery exhausted type=%s", lastFailure::class.simpleName)
+            PlaybackErrorReporter.report(
+                lastFailure,
+                PlaybackErrorContext(
+                    stage = "stream_retry_exhausted",
+                    videoId = videoId,
+                    clientName = failedResource?.clientName,
+                    profileId = failedResource?.profileId,
+                    recovered = false,
+                    song = song,
+                    resource = failedResource,
+                ),
+            )
             PlaybackEventLog.error(
                 kind = PlaybackEventKind.RECOVERY,
                 message = "Android playback recovery exhausted.",
@@ -1358,6 +1385,12 @@ class MusicService :
                     player.pause()
                 }
                 return
+            }
+            playbackFailure?.let { error ->
+                PlaybackErrorReporter.report(
+                    error,
+                    PlaybackErrorContext(stage = "queue_start", videoId = playbackSong.id, recovered = false, song = playbackSong),
+                )
             }
             PlaybackEventLog.error(
                 kind = PlaybackEventKind.PLAYER,
