@@ -28,7 +28,9 @@ def main():
     assert callers, "No iOS workflow callers checked"
 
     verify = (repository / ".github/workflows/build-ios.yml").read_text()
-    assert "      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}" in verify
+    assert "      upload-artifact: ${{ github.event_name == 'workflow_dispatch' && inputs.build-ipa }}" in verify
+    assert "      build-ipa:\n" in verify
+    assert "        default: true\n" in verify
     assert verify.count("      - '.github/workflows/tester-release.yml'") == 2
     # PRs compile iOS Kotlin on Linux; the macOS simulator job runs on PRs only for iOS-specific changes.
     compile_job = verify.split("  compile:\n", 1)[1].split("\n  build:\n", 1)[0]

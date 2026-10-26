@@ -31,6 +31,7 @@ Run the relevant tests when changing scripts, translations, hooks or packaging:
 python3 scripts/check_compose_resource_escapes.py
 python3 scripts/test_compose_resource_escapes.py
 python3 scripts/test_hooks.py
+python3 scripts/test_ktlint_autofix.py
 python3 scripts/test_build_ios.py
 python3 scripts/test_build_appimage.py
 python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
@@ -58,6 +59,19 @@ Enable both hooks with `./scripts/setup-hooks.sh` in each checkout. Python 3 mus
 The check is strict. Git-generated `fixup!`, `squash!`, `amend!` and plain merge/revert subjects are rejected too. The hook reports an error without rewriting the message.
 
 `scripts/test_hooks.py` exercises both hooks in a temporary repository, including partial staging and alternate indexes, without committing or touching the real worktree.
+
+## Automatic ktlint fixes
+
+`Fix ktlint` runs after every push to `main`. It uses the standalone ktlint formatter with the repository's `.editorconfig`, without evaluating Gradle or requiring an Android SDK. Its pinned version must match `build.gradle.kts`; update the version in `scripts/ktlint_autofix.py` and the download version and SHA-256 in the workflow together. The checksum comes from the upstream release asset. A single formatter process checks tracked `.kt`/`.kts` files, including existing formatting issues. Deleted or untracked files, build output and `metroproto` are excluded.
+
+The workflow adds a `style: apply ktlint formatting` commit to `main` only when formatting changes files. A clean tree produces no commit and no push. Non-autocorrectable violations fail the job without pushing a partial correction. A changed remote head skips publication so a newer push can handle formatting; pushes never force and do not bypass branch protection. The existing build and ktlint verification jobs remain enabled.
+
+The workflow uses `GITHUB_TOKEN` with contents write and actions write permissions. A push made with that token does not trigger another push workflow, which prevents formatting loops. After an actual correction, it explicitly dispatches Android, desktop, iOS and repository verification on `main`. No extra token is needed. Dispatches are not sent for an unchanged tree. See [GitHub's workflow trigger rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+
+The Android, desktop and repository workflows accept manual dispatches. The iOS workflow's `build-ipa` dispatch input defaults to true to retain manual IPA packaging; autofix passes false to run verification only.
+
+Run `python3 scripts/test_ktlint_autofix.py` to exercise file selection, staging, idempotence, stale checkouts and remote heads, conditional pushes, symlinks, non-autocorrectable failures and formatter version alignment using temporary Git repositories and a local bare remote. Set `KTLINT_JAR` to the standalone formatter path to include the real formatter integration, which checks `.editorconfig`, literal file paths and idempotence. The autofix workflow runs that integration after verifying the download.
+
 
 ## Packaging failures
 

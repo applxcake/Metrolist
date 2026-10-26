@@ -1,6 +1,7 @@
 name: Verify repository checks
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
     paths:
@@ -12,6 +13,8 @@ on:
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
       - 'scripts/test_hooks.py'
+      - 'scripts/ktlint_autofix.py'
+      - 'scripts/test_ktlint_autofix.py'
       - 'scripts/test_build_ios.py'
       - 'scripts/test_build_appimage.py'
       - 'scripts/build_ios.sh'
@@ -27,6 +30,8 @@ on:
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
       - 'scripts/test_hooks.py'
+      - 'scripts/ktlint_autofix.py'
+      - 'scripts/test_ktlint_autofix.py'
       - 'scripts/test_build_ios.py'
       - 'scripts/test_build_appimage.py'
       - 'scripts/build_ios.sh'
@@ -53,6 +58,7 @@ jobs:
           python3 scripts/check_compose_resource_escapes.py
           python3 scripts/test_compose_resource_escapes.py
           python3 scripts/test_hooks.py
+          python3 scripts/test_ktlint_autofix.py
           python3 scripts/test_build_ios.py
           python3 scripts/test_build_appimage.py
           python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py

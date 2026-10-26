@@ -1,6 +1,7 @@
 name: Verify Android
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
     paths:
