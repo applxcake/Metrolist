@@ -33,13 +33,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -144,6 +146,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
+import com.metrolist.shared.ui.components.CollectionPreviews
+import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongSelectionControls
@@ -189,6 +193,8 @@ fun PlaylistScreen(
     val shareSongText = stringResource(Res.string.share_song)
 
     val playlistInfo by viewModel.playlistInfo
+    // The tapped item already knows the cover and title; show them while the full page loads.
+    val preview = remember(playlistId) { CollectionPreviews.playlist(playlistId) }
     val songs by viewModel.songs
     val suggestions by viewModel.suggestions
     val downloadedSongIds by viewModel.downloadedSongIds
@@ -553,7 +559,7 @@ fun PlaylistScreen(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBackClick) {
+                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.back),
@@ -561,7 +567,7 @@ fun PlaylistScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showMenu = true }) {
+                        IconButton(onClick = { showMenu = true }, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
                         }
                     },
@@ -576,27 +582,31 @@ fun PlaylistScreen(
         },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
-            if (playlistInfo == null && (isLoading || errorMessage == null)) {
+            if (playlistInfo == null && preview == null && (isLoading || errorMessage == null)) {
                 CollectionLoadingPlaceholder(Modifier.padding(top = paddingValues.calculateTopPadding()))
             } else if (playlistInfo == null && !isLoading && errorMessage != null) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(errorMessage ?: stringResource(Res.string.error_unknown))
-                    TextButton(onClick = { viewModel.loadPlaylist() }) { Text(stringResource(Res.string.retry)) }
+                    TextButton(
+                        onClick = { viewModel.loadPlaylist() },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.retry)) }
                 }
             } else {
                 PlaylistContent(
-                    playlist = playlistInfo,
+                    playlist = playlistInfo ?: preview,
                     loadingHeader =
-                        if (playlistInfo == null) {
+                        if (playlistInfo == null && preview == null) {
                             { CollectionLoadingPlaceholder() }
                         } else {
                             null
                         },
+                    emptyContent = if (playlistInfo == null) ({ CollectionSongsLoadingPlaceholder() }) else null,
                     artworkSongs = songs,
                     hasMoreSongs = page?.hasMore == true,
                     onEdit = null,
                     onEditCover = if (canEditSingle) ({ openFullEdit() }) else null,
-                    previewThumbnail = thumbnailHint,
+                    previewThumbnail = thumbnailHint ?: preview?.thumbnail,
                     paginationContent =
                         if (page?.hasMore == true) {
                             {
@@ -604,7 +614,10 @@ fun PlaylistScreen(
                                     if (isLoadingMore) {
                                         ContainedLoadingIndicator()
                                     } else if (errorMessage != null) {
-                                        TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE, retry = true) }) {
+                                        TextButton(
+                                            onClick = { viewModel.loadMore(Int.MAX_VALUE, retry = true) },
+                                            shapes = ButtonDefaults.shapes(),
+                                        ) {
                                             Text(stringResource(Res.string.retry))
                                         }
                                     }
@@ -742,6 +755,7 @@ fun PlaylistScreen(
                                 IconButton(
                                     onClick = { if (!reorderMode) selectedSongForMenu = song },
                                     enabled = !reorderMode,
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Default.MoreVert,
@@ -782,7 +796,7 @@ fun PlaylistScreen(
                 }
             }
             if (operationState.inProgressSongIds.isNotEmpty()) {
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     modifier =
                         Modifier
                             .align(Alignment.TopCenter)
@@ -916,15 +930,18 @@ fun PlaylistScreen(
                                 )
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { launchCoverPicker() }) {
+                                TextButton(onClick = { launchCoverPicker() }, shapes = ButtonDefaults.shapes()) {
                                     Text(stringResource(Res.string.choose_from_library))
                                 }
                                 if (stagedCoverUri != null || hasStagedCustom) {
-                                    TextButton(onClick = {
-                                        stagedCoverUri = null
-                                        stagedCoverBytes = null
-                                        stagedCoverRemove = true
-                                    }) {
+                                    TextButton(
+                                        onClick = {
+                                            stagedCoverUri = null
+                                            stagedCoverBytes = null
+                                            stagedCoverRemove = true
+                                        },
+                                        shapes = ButtonDefaults.shapes(),
+                                    ) {
                                         Text(stringResource(Res.string.remove_custom_image))
                                     }
                                 }
@@ -952,12 +969,15 @@ fun PlaylistScreen(
                         TextButton(
                             enabled = editName.isNotBlank(),
                             onClick = { saveFullEdit() },
+                            shapes = ButtonDefaults.shapes(),
                         ) { Text(stringResource(Res.string.save)) }
                     } else {
-                        TextButton(onClick = { saveFullEdit() }) { Text(stringResource(Res.string.done)) }
+                        TextButton(onClick = { saveFullEdit() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.done)) }
                     }
                 },
-                dismissButton = { TextButton(onClick = { cancelFullEdit() }) { Text(stringResource(Res.string.cancel)) } },
+                dismissButton = {
+                    TextButton(onClick = { cancelFullEdit() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+                },
             )
         }
 
@@ -1001,6 +1021,7 @@ fun PlaylistScreen(
                                 }
                             }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(
                             stringResource(
@@ -1015,7 +1036,12 @@ fun PlaylistScreen(
                         )
                     }
                 },
-                dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(Res.string.cancel)) } },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showDeleteDialog = false },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
+                },
             )
         }
 
@@ -1034,12 +1060,20 @@ fun PlaylistScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        showCoverNoteDialog = false
-                        coverPicker.launch(arrayOf("image/*"))
-                    }) { Text(stringResource(Res.string.ok)) }
+                    TextButton(
+                        onClick = {
+                            showCoverNoteDialog = false
+                            coverPicker.launch(arrayOf("image/*"))
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.ok)) }
                 },
-                dismissButton = { TextButton(onClick = { showCoverNoteDialog = false }) { Text(stringResource(Res.string.cancel)) } },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showCoverNoteDialog = false },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
+                },
             )
         }
 
@@ -1163,7 +1197,7 @@ private fun AddSongSheet(
                             },
                             trailingIcon = {
                                 if (query.isNotEmpty()) {
-                                    IconButton(onClick = { query = "" }) {
+                                    IconButton(onClick = { query = "" }, shapes = IconButtonDefaults.shapes()) {
                                         Icon(
                                             imageVector = MetrolistIcons.Default.Clear,
                                             contentDescription = stringResource(Res.string.clear_search),
@@ -1195,6 +1229,7 @@ private fun AddSongSheet(
                             isSearching = false
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.search))
                 }
@@ -1237,13 +1272,18 @@ private fun AddSongSheet(
             title = { Text(stringResource(Res.string.duplicate_song)) },
             text = { Text(stringResource(Res.string.song_already_in_playlist, song.title)) },
             confirmButton = {
-                TextButton(onClick = {
-                    onAddSong(song, true)
-                    duplicateSong = null
-                    onDismiss()
-                }) { Text(stringResource(Res.string.add_anyway)) }
+                TextButton(
+                    onClick = {
+                        onAddSong(song, true)
+                        duplicateSong = null
+                        onDismiss()
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.add_anyway)) }
             },
-            dismissButton = { TextButton(onClick = { duplicateSong = null }) { Text(stringResource(Res.string.skip)) } },
+            dismissButton = {
+                TextButton(onClick = { duplicateSong = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.skip)) }
+            },
         )
     }
 }

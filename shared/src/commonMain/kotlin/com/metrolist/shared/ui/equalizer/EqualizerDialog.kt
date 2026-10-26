@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.equalizer
 
 import androidx.compose.animation.AnimatedContent
@@ -32,18 +34,22 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -209,27 +215,31 @@ private fun ProfilesPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            onOpenSystemEqualizer?.let { FilledTonalButton(onClick = it) { Text(stringResource(Res.string.system_equalizer)) } }
+            onOpenSystemEqualizer?.let {
+                FilledTonalButton(onClick = it, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.system_equalizer)) }
+            }
             Box {
                 var menuOpen by remember { mutableStateOf(false) }
-                Button(onClick = { menuOpen = true }) { Text(stringResource(Res.string.import_profile)) }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = MaterialTheme.shapes.large) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.eq_wizard)) },
-                        leadingIcon = { Icon(MetrolistIcons.Outlined.Headphones, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onSearchAutoEq()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.import_from_file)) },
-                        leadingIcon = { Icon(MetrolistIcons.Outlined.UploadFile, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onImportFile()
-                        },
-                    )
+                Button(onClick = { menuOpen = true }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.import_profile)) }
+                DropdownMenuPopup(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.eq_wizard)) },
+                            leadingIcon = { Icon(MetrolistIcons.Outlined.Headphones, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onSearchAutoEq()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.import_from_file)) },
+                            leadingIcon = { Icon(MetrolistIcons.Outlined.UploadFile, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onImportFile()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -265,26 +275,28 @@ private fun ProfileRow(
         } else {
             Box {
                 var menuOpen by remember { mutableStateOf(false) }
-                IconButton(onClick = { menuOpen = true }) {
+                IconButton(onClick = { menuOpen = true }, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Outlined.MoreVert, contentDescription = stringResource(Res.string.more_options))
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = MaterialTheme.shapes.large) {
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.delete)) },
-                        leadingIcon = { Icon(MetrolistIcons.Outlined.Delete, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onDelete()
-                        },
-                    )
+                DropdownMenuPopup(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.delete)) },
+                            leadingIcon = { Icon(MetrolistIcons.Outlined.Delete, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -393,7 +405,7 @@ private fun AutoEqPage(
                         null
                     } else {
                         {
-                            IconButton(onClick = { query = "" }) {
+                            IconButton(onClick = { query = "" }, shapes = IconButtonDefaults.shapes()) {
                                 Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
                             }
                         }
@@ -490,7 +502,7 @@ private fun AutoEqRow(
         trailingContent =
             when {
                 loading -> {
-                    { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp) }
+                    { LoadingIndicator(Modifier.size(24.dp)) }
                 }
 
                 showChevron -> {
@@ -531,7 +543,7 @@ private fun AutoEqError(onRetry: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        FilledTonalButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+        FilledTonalButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
     }
 }
 
@@ -547,7 +559,7 @@ private fun DialogHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         onBack?.let {
-            IconButton(onClick = it) {
+            IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
         }
@@ -557,7 +569,7 @@ private fun DialogHeader(
                 Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        IconButton(onClick = onDismiss) {
+        IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
         }
     }

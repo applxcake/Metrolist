@@ -319,7 +319,10 @@ fun SpeedDialGridItem(
                 .focusedItemBorder(shape)
                 .combinedClickable(
                     enabled = enabled,
-                    onClick = onClick,
+                    onClick = {
+                        CollectionPreviews.record(item)
+                        onClick()
+                    },
                     onLongClick = onShowMenu,
                 ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),
     ) {

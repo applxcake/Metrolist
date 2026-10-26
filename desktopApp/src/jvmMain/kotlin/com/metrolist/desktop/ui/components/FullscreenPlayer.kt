@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -36,8 +38,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -254,6 +258,7 @@ fun FullscreenPlayerView(
                                     .align(Alignment.TopEnd)
                                     .padding(24.dp)
                                     .size(48.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 imageVector = MetrolistIcons.Default.Close,
@@ -276,6 +281,7 @@ fun FullscreenPlayerView(
                                     .align(Alignment.TopStart)
                                     .padding(24.dp)
                                     .size(48.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,

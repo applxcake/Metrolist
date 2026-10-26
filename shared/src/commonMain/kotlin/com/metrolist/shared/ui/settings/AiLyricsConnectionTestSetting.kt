@@ -1,10 +1,14 @@
 @file:Suppress("ktlint:standard:no-wildcard-imports")
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -90,6 +94,7 @@ internal fun AiLyricsConnectionTestSetting(
                 }
             },
             enabled = !busy,
+            shapes = ButtonDefaults.shapes(),
         ) {
             Text(stringResource(if (busy) Res.string.ai_test_connection_running else Res.string.ai_test_connection))
         }

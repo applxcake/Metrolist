@@ -1,6 +1,11 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,18 +28,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -50,7 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -96,6 +105,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
@@ -156,7 +166,7 @@ fun PodcastContent(
                 },
                 navigationIcon = {
                     if (onBackClick != null) {
-                        IconButton(onClick = onBackClick) {
+                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
@@ -179,7 +189,7 @@ fun PodcastContent(
                 ) {
                     Text(error ?: stringResource(Res.string.unable_to_load_podcast), color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+                    Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                 }
             }
 
@@ -208,7 +218,8 @@ fun PodcastContent(
                     itemsIndexed(page.episodes, key = { _, it -> it.id }) { index, episode ->
                         EpisodeRow(
                             episode = episode,
-                            shape = groupedShape(index, page.episodes.size),
+                            isFirst = index == 0,
+                            isLast = index == page.episodes.lastIndex,
                             isActive = episode.id == currentEpisodeId,
                             isPlaying = isPlaying,
                             onClick = { onEpisodeClick(episode) },
@@ -224,7 +235,7 @@ fun PodcastContent(
                         item(key = "podcast_load_more") {
                             LaunchedEffect(page.episodes.size, page.continuation) { onLoadMore() }
                             if (error != null) {
-                                Button(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+                                Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                             } else {
                                 ContainedLoadingIndicator()
                             }
@@ -282,7 +293,7 @@ private fun PodcastHeader(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty()) {
+            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Rounded.PlayArrow, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(Res.string.play_latest))
@@ -299,6 +310,7 @@ private fun PodcastHeader(
                             stateDescription = loadingLabel
                         }
                     },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(saveLabel, modifier = Modifier.alpha(if (isSaving) 0f else 1f))
@@ -309,7 +321,7 @@ private fun PodcastHeader(
                     }
                 }
             }
-            FilledTonalIconButton(onClick = onMenuClick) {
+            FilledTonalIconButton(onClick = onMenuClick, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.podcast_actions))
             }
         }
@@ -366,7 +378,8 @@ private fun formatEpisodeDuration(seconds: Long): String {
 @Composable
 private fun EpisodeRow(
     episode: EpisodeItem,
-    shape: Shape,
+    isFirst: Boolean,
+    isLast: Boolean,
     isActive: Boolean,
     isPlaying: Boolean,
     onClick: () -> Unit,
@@ -378,12 +391,15 @@ private fun EpisodeRow(
     onShowDetails: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val shape = segmentedGroupShape(isFirst, isLast, isPressed, outer = uiEnhanced(16.dp, 20.dp), inner = 4.dp)
     Card(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
                 .onSecondaryClick { showMenu = true },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         shape = shape,
@@ -412,33 +428,35 @@ private fun EpisodeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Box {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.episode_actions), Modifier.size(20.dp))
                     }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        EpisodeAction(
-                            stringResource(if (episode.saved) Res.string.remove_from_saved_episodes else Res.string.save_episode),
-                        ) {
-                            showMenu = false
-                            onToggleSaved()
-                        }
-                        EpisodeAction(stringResource(Res.string.play_next)) {
-                            showMenu = false
-                            onPlayNext()
-                        }
-                        EpisodeAction(stringResource(Res.string.add_to_queue)) {
-                            showMenu = false
-                            onAddToQueue()
-                        }
-                        if (onDownload != null) {
-                            EpisodeAction(stringResource(Res.string.action_download)) {
+                    DropdownMenuPopup(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                            EpisodeAction(
+                                stringResource(if (episode.saved) Res.string.remove_from_saved_episodes else Res.string.save_episode),
+                            ) {
                                 showMenu = false
-                                onDownload()
+                                onToggleSaved()
                             }
-                        }
-                        EpisodeAction(stringResource(Res.string.share)) {
-                            showMenu = false
-                            onShare()
+                            EpisodeAction(stringResource(Res.string.play_next)) {
+                                showMenu = false
+                                onPlayNext()
+                            }
+                            EpisodeAction(stringResource(Res.string.add_to_queue)) {
+                                showMenu = false
+                                onAddToQueue()
+                            }
+                            if (onDownload != null) {
+                                EpisodeAction(stringResource(Res.string.action_download)) {
+                                    showMenu = false
+                                    onDownload()
+                                }
+                            }
+                            EpisodeAction(stringResource(Res.string.share)) {
+                                showMenu = false
+                                onShare()
+                            }
                         }
                     }
                 }
@@ -501,7 +519,7 @@ private fun EpisodeDetailsBody(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            FilledIconButton(onClick = onPlay, modifier = Modifier.size(56.dp)) {
+            FilledIconButton(onClick = onPlay, modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Rounded.PlayArrow, stringResource(Res.string.play), Modifier.size(32.dp))
             }
         }
@@ -555,7 +573,12 @@ private fun EpisodeDetails(
         AlertDialog(
             onDismissRequest = onDismiss,
             text = { EpisodeDetailsBody(episode, onPlay, channelId, onChannelClick, Modifier.width(420.dp)) },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = onDismiss,
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.close)) }
+            },
         )
     } else {
         ModalBottomSheet(
@@ -579,17 +602,4 @@ private fun EpisodeAction(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(text = { Text(text) }, onClick = onClick)
-}
-
-/** Stacked-card shape: outer corners on the first/last item, tight inner corners between. */
-@Composable
-private fun groupedShape(
-    index: Int,
-    count: Int,
-): Shape {
-    val outer = uiEnhanced(16.dp, 20.dp)
-    val inner = 4.dp
-    val top = if (index == 0) outer else inner
-    val bottom = if (index == count - 1) outer else inner
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }

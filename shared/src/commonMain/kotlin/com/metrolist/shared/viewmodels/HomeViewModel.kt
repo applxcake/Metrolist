@@ -122,6 +122,7 @@ internal fun HomeViewModel.HomeUiState.asOfflineSnapshot(): HomeViewModel.HomeUi
     copy(
         isLoading = false,
         isRefreshing = false,
+        isRevalidating = false,
         isContentLoading = false,
         isLoadingMore = false,
         error = null,
@@ -266,6 +267,7 @@ class HomeViewModel(
                     restoredState.copy(
                         isLoading = false,
                         isRefreshing = false,
+                        isRevalidating = false,
                         isLoadingMore = false,
                         error = null,
                         speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
@@ -519,6 +521,8 @@ class HomeViewModel(
                     state.copy(
                         isLoading = !isRefresh && state.hasNoHomeContent(),
                         isRefreshing = isRefresh,
+                        // Background fetch replacing a restored or in-memory page.
+                        isRevalidating = !isRefresh && !state.hasNoHomeContent(),
                         error = null,
                         isLoadingMore = false,
                     )
@@ -667,6 +671,7 @@ class HomeViewModel(
                                 discoverySections = discoverySections,
                                 isLoading = false,
                                 isRefreshing = false,
+                                isRevalidating = false,
                                 isContentLoading = false,
                                 isAllContentPending = isFiltered && _uiState.value.isAllContentPending,
                                 isLoadingMore = false,
@@ -724,6 +729,7 @@ class HomeViewModel(
                             it.copy(
                                 isLoading = false,
                                 isRefreshing = false,
+                                isRevalidating = false,
                                 isContentLoading = false,
                                 isLoadingMore = false,
                                 error = e.message,
@@ -735,6 +741,7 @@ class HomeViewModel(
                                 it.copy(
                                     isLoading = false,
                                     isRefreshing = false,
+                                    isRevalidating = false,
                                     isContentLoading = false,
                                 )
                             }
@@ -878,6 +885,7 @@ class HomeViewModel(
             state.copy(
                 isLoading = false,
                 isRefreshing = false,
+                isRevalidating = false,
                 isContentLoading = false,
                 isLoadingMore = false,
                 error = null,
@@ -1025,6 +1033,7 @@ class HomeViewModel(
                 homeContentForAllSelection(_uiState.value, cached).copy(
                     isLoading = false,
                     isRefreshing = false,
+                    isRevalidating = false,
                     isContentLoading = false,
                     isLoadingMore = false,
                     error = null,
@@ -1086,6 +1095,7 @@ class HomeViewModel(
                         chips = homeChipsForSelection(cachedChipContent.chips, chip),
                         isLoading = false,
                         isRefreshing = false,
+                        isRevalidating = false,
                         isContentLoading = false,
                         isLoadingMore = false,
                         error = null,
@@ -1279,6 +1289,7 @@ class HomeViewModel(
                         contentLocaleSignature = currentContentLocaleSignature(),
                         isLoading = false,
                         isRefreshing = false,
+                        isRevalidating = false,
                         isContentLoading = false,
                         isLoadingMore = false,
                         error = null,
@@ -1380,6 +1391,7 @@ class HomeViewModel(
         val contentLocaleSignature: String? = null,
         val isLoading: Boolean = false,
         val isRefreshing: Boolean = false,
+        val isRevalidating: Boolean = false,
         val isContentLoading: Boolean = false,
         val isAllContentPending: Boolean = false,
         val isLoadingMore: Boolean = false,

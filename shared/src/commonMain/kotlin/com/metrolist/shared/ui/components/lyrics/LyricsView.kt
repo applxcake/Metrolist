@@ -5,6 +5,8 @@
  * Some UI stuff inside of this file are using YouLyPlus code under MIT code
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.AnimatedVisibility
@@ -39,6 +41,8 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -109,7 +113,7 @@ import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -826,7 +830,13 @@ fun LyricsView(
         ) {
             when {
                 isLoading -> {
-                    LoadingScreen()
+                    val lineHeight = with(density) { (Settings.shared.lyricsTextSize * textSizeMultiplier).sp.toDp() }
+                    LyricsLoadingPlaceholder(
+                        textColor = textColor,
+                        textAlign = providerTextAlign,
+                        lineHeight = lineHeight,
+                        anchorTop = (with(density) { anchorY.toDp() } - lineHeight / 2).coerceAtLeast(0.dp),
+                    )
                 }
 
                 lyrics.isEmpty() -> {
@@ -843,6 +853,7 @@ fun LyricsView(
                         modifier =
                             Modifier
                                 .fillMaxSize()
+                                .expressiveEntrance()
                                 .fadingEdge(
                                     top = LYRICS_FADE_TOP_DP,
                                     bottom = LYRICS_FADE_BOTTOM_DP,
@@ -1221,15 +1232,18 @@ fun LyricsView(
                             ),
                             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                         )
-                        TextButton(onClick = selection::clear) { Text(stringResource(Res.string.cancel)) }
-                        TextButton(onClick = {
-                            onShareSelection?.invoke(
-                                selectedLyricsText(
-                                    lyrics,
-                                    selectedIndices,
-                                ),
-                            )
-                        }) {
+                        TextButton(onClick = selection::clear, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+                        TextButton(
+                            onClick = {
+                                onShareSelection?.invoke(
+                                    selectedLyricsText(
+                                        lyrics,
+                                        selectedIndices,
+                                    ),
+                                )
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
                             Text(stringResource(Res.string.share))
                         }
                     }

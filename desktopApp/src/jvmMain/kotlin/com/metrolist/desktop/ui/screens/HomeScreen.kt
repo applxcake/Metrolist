@@ -3,9 +3,11 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,8 +43,9 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ChipShelf
-import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.cursorContextMenu
@@ -67,8 +70,11 @@ fun HomeScreen() {
         showSurpriseMenu = false
     }
 
+    // Fade the first real page in only when it replaces the skeleton, not when a cached page is shown.
+    var replacedSkeleton by remember { mutableStateOf(false) }
     if (uiState.isContentLoading || ((uiState.isLoading || uiState.isRefreshing) && uiState.hasNoHomeContent())) {
-        LoadingScreen()
+        SideEffect { replacedSkeleton = true }
+        HomeLoadingPlaceholder(Modifier.fillMaxSize().padding(top = MdSpacing.sm))
         return
     }
 
@@ -92,7 +98,12 @@ fun HomeScreen() {
         }
     }
 
-    Box(Modifier.fillMaxSize().cursorContextMenu(contextMenu, openOnSecondaryClick = false)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .then(if (replacedSkeleton) Modifier.expressiveEntrance() else Modifier)
+            .cursorContextMenu(contextMenu, openOnSecondaryClick = false),
+    ) {
         HomeContent(
             uiState = uiState,
             text = homeContentText(),

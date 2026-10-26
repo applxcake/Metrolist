@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.desktop.ui.layouts
 
@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -189,13 +191,14 @@ fun AppContentHost(
                             ListenTogetherState.listenTogetherManager.suggestTrack(request.song)
                             pendingPlaybackRequest = null
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.listen_together_guest_queue))
                     }
                 },
                 dismissButton = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { pendingPlaybackRequest = null }) {
+                        TextButton(onClick = { pendingPlaybackRequest = null }, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(Res.string.cancel))
                         }
                         TextButton(
@@ -213,6 +216,7 @@ fun AppContentHost(
                                     }
                                 }
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.listen_together_guest_solo))
                         }

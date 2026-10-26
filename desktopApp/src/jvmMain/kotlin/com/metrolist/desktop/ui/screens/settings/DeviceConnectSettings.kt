@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +17,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -108,6 +113,7 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
                         commitDeviceName()
                         onNavigateBack()
                     },
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -224,7 +230,7 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = manager::rescan, enabled = state.serverRunning) {
+                TextButton(onClick = manager::rescan, enabled = state.serverRunning, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.device_connect_rescan))
                 }
             }
@@ -285,12 +291,13 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
                         scope.launch { manager.forget(target.deviceId) }
                         forgetTarget = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.device_connect_forget))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { forgetTarget = null }) {
+                TextButton(onClick = { forgetTarget = null }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -412,20 +419,20 @@ private fun DeviceConnectPeerRow(
         ) {
             when {
                 pairingRequest != null -> {
-                    OutlinedButton(onClick = onCancelPairing) {
+                    OutlinedButton(onClick = onCancelPairing, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.cancel))
                     }
                 }
 
                 // Paired devices connect on their own; only a new device needs an explicit pairing.
                 !isPaired && !transient && !offline && !connected && peer.state != DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> {
-                    Button(onClick = onPair) {
+                    Button(onClick = onPair, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.device_connect_pair))
                     }
                 }
             }
             if (isPaired) {
-                TextButton(onClick = onForget) {
+                TextButton(onClick = onForget, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.device_connect_forget))
                 }
             }
@@ -478,7 +485,7 @@ private fun DeviceConnectOfflinePairedRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TextButton(onClick = onForget) {
+            TextButton(onClick = onForget, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.device_connect_forget))
             }
         }

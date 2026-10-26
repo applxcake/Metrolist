@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,12 +90,15 @@ fun TempoPitchControls(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = {
-                if (speedEnabled) applySpeed(1f)
-                if (!varispeed) onPitchChange(1f)
-            }) { Text(stringResource(Res.string.reset)) }
+            TextButton(
+                onClick = {
+                    if (speedEnabled) applySpeed(1f)
+                    if (!varispeed) onPitchChange(1f)
+                },
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.reset)) }
             Spacer(Modifier.width(8.dp))
-            Button(onClick = onDone) { Text(stringResource(Res.string.done)) }
+            Button(onClick = onDone, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.done)) }
         }
     }
 }

@@ -1,5 +1,7 @@
 @file:Suppress("FunctionName")
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -405,7 +409,7 @@ fun MetrolistIOSApp() {
                             SettingsPageId.BACKUP_RESTORE -> {
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                                     if (showPlaylistImporter) {
-                                        TextButton(onClick = { showPlaylistImporter = false }) {
+                                        TextButton(onClick = { showPlaylistImporter = false }, shapes = ButtonDefaults.shapes()) {
                                             Text(stringResource(Res.string.back))
                                         }
                                         IosPlaylistImportSettings(
@@ -423,6 +427,7 @@ fun MetrolistIOSApp() {
                                             onClick = { showPlaylistImporter = true },
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                                             enabled = !backupBusy,
+                                            shapes = ButtonDefaults.shapes(),
                                         ) {
                                             Text(stringResource(Res.string.import_playlist))
                                         }

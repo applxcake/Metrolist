@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -27,10 +29,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -167,13 +171,19 @@ fun LyricsActionsMenuCard(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    PlayerState.currentTrack?.let { LyricsState.saveCustomLyrics(it, editText) }
-                    showEditDialog = false
-                }) { Text(stringResource(Res.string.save)) }
+                TextButton(
+                    onClick = {
+                        PlayerState.currentTrack?.let { LyricsState.saveCustomLyrics(it, editText) }
+                        showEditDialog = false
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showEditDialog = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = { showEditDialog = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -209,7 +219,7 @@ fun LyricsActionsMenuCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            LoadingIndicator(modifier = Modifier.size(20.dp))
                             Text(stringResource(Res.string.loading_provider_results), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -229,7 +239,7 @@ fun LyricsActionsMenuCard(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    LoadingIndicator(modifier = Modifier.size(16.dp))
                                     Text(
                                         text = stringResource(Res.string.loading_provider_results),
                                         style = MaterialTheme.typography.bodySmall,
@@ -266,7 +276,10 @@ fun LyricsActionsMenuCard(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showProviderDialog = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = { showProviderDialog = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }

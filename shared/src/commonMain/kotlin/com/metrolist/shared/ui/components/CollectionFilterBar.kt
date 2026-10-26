@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
@@ -129,7 +130,7 @@ fun CollectionFilterBar(
                         },
                         trailingIcon = {
                             if (query.isNotEmpty()) {
-                                IconButton(onClick = { onQueryChange("") }) {
+                                IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
                                         imageVector = MetrolistIcons.Default.Clear,
                                         contentDescription = stringResource(Res.string.clear_search),
@@ -231,7 +232,7 @@ fun CollectionFilterBar(
                 )
             }
             if (onClear != null) {
-                TextButton(onClick = onClear) {
+                TextButton(onClick = onClear, shapes = ButtonDefaults.shapes()) {
                     Text(
                         text = text.clear ?: "",
                         color = MaterialTheme.colorScheme.error,

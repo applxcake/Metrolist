@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.background
@@ -16,11 +18,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -99,7 +103,7 @@ fun ConnectedDevicesContent(
                         heading()
                     },
             )
-            FilledTonalIconButton(onClick = onClose, modifier = closeButtonModifier) {
+            FilledTonalIconButton(onClick = onClose, modifier = closeButtonModifier, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.close))
             }
         }
@@ -203,7 +207,7 @@ fun ConnectedDevicesContent(
         if (syncState.error != null || syncState.controllerIds.isNotEmpty()) DeviceConnectPlaybackStatus(syncState)
         if (deviceState != null) {
             if (!deviceState.enabled && onEnableDeviceConnect != null) {
-                Button(onClick = onEnableDeviceConnect, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onEnableDeviceConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
                     Text(
                         stringResource(
                             if (permissionRequired) Res.string.device_connect_grant_permission else Res.string.device_connect_enable,
@@ -310,8 +314,12 @@ private fun ConnectedDeviceRow(
                 Text(name, style = MaterialTheme.typography.titleMedium)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (connecting) CircularProgressIndicator(Modifier.size(20.dp))
-            if (connected) IconButton(onClick = onClick) { Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.disconnect_cast)) }
+            if (connecting) LoadingIndicator(Modifier.size(20.dp))
+            if (connected) {
+                IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+                    Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.disconnect_cast))
+                }
+            }
         }
     }
 }

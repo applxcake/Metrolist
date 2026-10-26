@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.Animatable
@@ -126,6 +128,7 @@ fun VintagePlayerControls(
                 enabled = enabled && onSkipPrevious != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
                 modifier = Modifier.size(buttonSize),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipPrevious,
@@ -146,6 +149,7 @@ fun VintagePlayerControls(
                         .scale(scale.value),
                 enabled = enabled && !isLoading,
                 interactionSource = interactionSource,
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 if (isLoading) {
                     val loadingText = stringResource(Res.string.loading)
@@ -173,6 +177,7 @@ fun VintagePlayerControls(
                 enabled = enabled && onSkipNext != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
                 modifier = Modifier.size(buttonSize),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipNext,

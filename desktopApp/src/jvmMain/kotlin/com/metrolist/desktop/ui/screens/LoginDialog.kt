@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -198,6 +202,7 @@ fun LoginDialog(
                                         cleanupError = null
                                         cleanupAttempt++
                                     },
+                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text(stringResource(Res.string.retry_cleanup))
                                 }
@@ -298,8 +303,11 @@ private fun WindowsAccountContent(
             AccountPickerList(accounts, selectedAccount, onAccountSelected = { if (!busy) selectedAccount = it })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
-            OutlinedButton(onClick = { needsLogin = true }) { Text(stringResource(Res.string.start_login_process)) }
+            OutlinedButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            OutlinedButton(
+                onClick = { needsLogin = true },
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.start_login_process)) }
             Button(
                 enabled = !busy && selectedAccount != null,
                 onClick = {
@@ -330,6 +338,7 @@ private fun WindowsAccountContent(
                         }
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(Res.string.continue_action)) }
         }
     }
@@ -443,7 +452,7 @@ private fun WindowsHelperContent(
         Spacer(Modifier.height(32.dp))
 
         if (!isRunning) {
-            Button(onClick = { launchHelper() }) {
+            Button(onClick = { launchHelper() }, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.start_login_process))
             }
         } else {
@@ -451,7 +460,7 @@ private fun WindowsHelperContent(
         }
 
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = onDismissRequest) {
+        OutlinedButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
             Text(stringResource(Res.string.cancel))
         }
     }
@@ -471,7 +480,7 @@ private fun WebViewContent(
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Text(stringResource(Res.string.youtube_login_webview_unwritable))
             Text(error.message ?: error::class.simpleName.orEmpty())
-            Button(onClick = onDismissRequest) { Text(stringResource(Res.string.close)) }
+            Button(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.close)) }
         }
         return
     }
@@ -593,7 +602,7 @@ private fun WebViewContent(
             title = stringResource(Res.string.error),
             text = { Text(stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error))) },
             confirmButton = {
-                Button(onClick = { validationFailed = false }) {
+                Button(onClick = { validationFailed = false }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.close))
                 }
             },
@@ -617,6 +626,7 @@ private fun WebViewContent(
                 Button(
                     onClick = { completionAttempt++ },
                     enabled = loginStage != LoginStage.SelectingAccount,
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.complete_sign_in))
                 }
@@ -661,10 +671,11 @@ private fun WebViewContent(
                                 }
                             }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.continue_action)) }
                 },
                 dismissButton = {
-                    OutlinedButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
+                    OutlinedButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                 },
             )
         }

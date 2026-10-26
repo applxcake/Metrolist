@@ -1,5 +1,16 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +34,10 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,13 +46,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.GridScreenPadding
 import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.constants.gridCaptionHeight
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.refreshing
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
@@ -51,6 +73,7 @@ import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import org.jetbrains.compose.resources.stringResource
 
 enum class HomeShelfStyle {
     CAROUSEL,
@@ -173,11 +196,70 @@ fun HomeContent(
             if (!uiState.isLoading && uiState.error.isNullOrBlank() && uiState.loadMoreError && onLoadMoreRetry != null) {
                 item(key = "home_load_more_retry") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = onLoadMoreRetry) { Text(text.tryAgain) }
+                        TextButton(onClick = onLoadMoreRetry, shapes = ButtonDefaults.shapes()) { Text(text.tryAgain) }
                     }
                 }
             }
         }
+
+        HomeRevalidationIndicator(
+            visible = uiState.isRevalidating,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = contentPadding.calculateTopPadding()),
+        )
+    }
+}
+
+/** Shown while a fresh page loads over the cached one, so users know the shelves are about to change. */
+@Composable
+private fun HomeRevalidationIndicator(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val refreshing = stringResource(Res.string.refreshing)
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(effects) + expandVertically(spatial, expandFrom = Alignment.Top),
+        exit = fadeOut(effects) + shrinkVertically(spatial, shrinkTowards = Alignment.Top),
+    ) {
+        LinearWavyProgressIndicator(
+            modifier =
+                Modifier
+                    .widthIn(max = 1400.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .semantics {
+                        contentDescription = refreshing
+                        liveRegion = LiveRegionMode.Polite
+                    },
+        )
+    }
+}
+
+/** Replaced shelf items crossfade in with a spring scale instead of popping, e.g. when fresh data replaces the cache. */
+@Composable
+private fun HomeShelfTransition(
+    shelf: HomeShelf,
+    content: @Composable (HomeShelf) -> Unit,
+) {
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val sizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    AnimatedContent(
+        targetState = shelf,
+        // Metadata refreshes keep the same items and must not restart the shelf or its scroll position.
+        contentKey = { current -> current.items.map(YTItem::id) },
+        transitionSpec = {
+            (fadeIn(effects) + scaleIn(spatial, initialScale = 0.96f))
+                .togetherWith(fadeOut(fastEffects))
+                .using(SizeTransform(clip = false) { _, _ -> sizeSpec })
+        },
+        label = "homeShelf",
+    ) { current ->
+        content(current)
     }
 }
 
@@ -205,31 +287,40 @@ fun LazyListScope.renderHomeShelves(
     shelves.forEach { shelf ->
         item(key = shelf.key, contentType = shelf.style) {
             Box(
-                modifier = Modifier.fillMaxWidth().padding(bottom = if (isWide) 24.dp else 16.dp),
+                modifier =
+                    Modifier
+                        .animateItem(
+                            fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                            fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        ).fillMaxWidth()
+                        .padding(bottom = if (isWide) 24.dp else 16.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
-                    DefaultHomeShelf(
-                        shelf = shelf,
-                        shuffleLabel = shuffleLabel,
-                        onItemClick = onItemClick,
-                        onItemLongClick = onItemLongClick,
-                        onShuffleSongs = onShuffleSongs,
-                        onLibraryClick = onLibraryClick,
-                        onSpeedDialItemLongClick = onSpeedDialItemLongClick,
-                        onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
-                        onArtistClick = onArtistClick,
-                        onAlbumClick = onAlbumClick,
-                        onPlayAlbum = onPlayAlbum,
-                        currentSongId = currentSongId,
-                        isPlaying = isPlaying,
-                        isItemEnabled = isItemEnabled,
-                        onShowSurpriseMenu = onShowSurpriseMenu,
-                        onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
-                        isLandscape = isLandscape,
-                        speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
-                        isWide = isWide,
-                    )
+                    HomeShelfTransition(shelf) { current ->
+                        DefaultHomeShelf(
+                            shelf = current,
+                            shuffleLabel = shuffleLabel,
+                            onItemClick = onItemClick,
+                            onItemLongClick = onItemLongClick,
+                            onShuffleSongs = onShuffleSongs,
+                            onLibraryClick = onLibraryClick,
+                            onSpeedDialItemLongClick = onSpeedDialItemLongClick,
+                            onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
+                            onArtistClick = onArtistClick,
+                            onAlbumClick = onAlbumClick,
+                            onPlayAlbum = onPlayAlbum,
+                            currentSongId = currentSongId,
+                            isPlaying = isPlaying,
+                            isItemEnabled = isItemEnabled,
+                            onShowSurpriseMenu = onShowSurpriseMenu,
+                            onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
+                            isLandscape = isLandscape,
+                            speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
+                            isWide = isWide,
+                        )
+                    }
                 }
             }
         }

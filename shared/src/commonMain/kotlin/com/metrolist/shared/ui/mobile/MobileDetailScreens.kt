@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,9 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -140,7 +145,7 @@ internal fun MobileAlbumScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(loadError ?: errorText)
-                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp)) {
+                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.retry))
                 }
             }
@@ -210,7 +215,7 @@ internal fun MobileAlbumScreen(
                         if (selection.active) {
                             Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                         } else {
-                            IconButton(onClick = { onSongMenu(song) }) {
+                            IconButton(onClick = { onSongMenu(song) }, shapes = IconButtonDefaults.shapes()) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                             }
                         }
@@ -280,7 +285,7 @@ internal fun MobileArtistScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(loadError ?: errorText)
-                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp)) {
+                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.retry))
                 }
             }
@@ -486,7 +491,7 @@ internal fun MobilePlaylistScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(loadError ?: errorText)
-                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp)) {
+                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.retry))
                 }
             }
@@ -532,18 +537,21 @@ internal fun MobilePlaylistScreen(
                 paginationContent = {
                     if (page?.hasMore == true) {
                         if (pageFailed) {
-                            Button(onClick = {
-                                pageFailed = false
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.Default) { loader.loadMore() }
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (_: Exception) {
-                                        pageFailed = true
+                            Button(
+                                onClick = {
+                                    pageFailed = false
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.Default) { loader.loadMore() }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            pageFailed = true
+                                        }
                                     }
-                                }
-                            }) {
+                                },
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
                                 Text(stringResource(Res.string.retry))
                             }
                         } else {
@@ -633,7 +641,7 @@ internal fun MobilePlaylistScreen(
                             val occurrenceKey = displayedRows[index].second
                             Checkbox(checked = selection.isSelected(occurrenceKey), onCheckedChange = { selection.toggle(occurrenceKey) })
                         } else {
-                            IconButton(onClick = { onSongMenu(song) }) {
+                            IconButton(onClick = { onSongMenu(song) }, shapes = IconButtonDefaults.shapes()) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                             }
                         }

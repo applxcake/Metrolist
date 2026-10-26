@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.background
@@ -20,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,6 +79,7 @@ internal fun PlaylistChooser(
             FilledTonalIconButton(
                 onClick = onDismiss,
                 enabled = !busy,
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Close,

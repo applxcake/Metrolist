@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens.settings
 
 import android.Manifest
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -445,6 +448,7 @@ fun StorageSettingsScreen(
                         }
                         clearMusicVideoCacheDialog = false
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(
                         stringResource(Res.string.clear_music_video_cache),
@@ -453,7 +457,7 @@ fun StorageSettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { clearMusicVideoCacheDialog = false }) {
+                TextButton(onClick = { clearMusicVideoCacheDialog = false }, shapes = ButtonDefaults.shapes()) {
                     Text(androidStringResource(android.R.string.cancel))
                 }
             },
@@ -496,6 +500,7 @@ fun StorageSettingsScreen(
                             }
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(
                         stringResource(Res.string.continue_action),
@@ -509,6 +514,7 @@ fun StorageSettingsScreen(
                         showCacheWarningDialog = false
                         cacheSliderRevision++
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(androidStringResource(android.R.string.cancel))
                 }

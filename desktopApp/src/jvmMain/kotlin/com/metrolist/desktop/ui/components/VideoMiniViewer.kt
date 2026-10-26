@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -14,7 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -134,10 +137,9 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
         )
 
         if (PlayerState.isVideoResolving) {
-            CircularProgressIndicator(
+            LoadingIndicator(
                 modifier = Modifier.size(28.dp),
                 color = Color.White,
-                strokeWidth = 3.dp,
             )
         }
 

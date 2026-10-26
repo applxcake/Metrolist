@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.player
 
 import androidx.compose.foundation.background
@@ -224,6 +226,7 @@ internal fun PlayerBottomControls(
                             }
                         },
                         modifier = Modifier.size(touchTarget),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             imageVector =

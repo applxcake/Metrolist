@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens.settings
 
 import android.Manifest
@@ -20,10 +22,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -308,7 +312,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 },
@@ -324,13 +328,22 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                     .heightIn(min = 56.dp)
             when {
                 current is AppUpdateState.Downloading -> {
-                    OutlinedButton(onClick = AppUpdateManager::cancelDownload, modifier = buttonModifier) {
+                    OutlinedButton(
+                        onClick = AppUpdateManager::cancelDownload,
+                        modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Text(stringResource(Res.string.cancel))
                     }
                 }
 
                 current is AppUpdateState.Downloaded -> {
-                    Button(enabled = !current.installing, onClick = { install(current) }, modifier = buttonModifier) {
+                    Button(
+                        enabled = !current.installing,
+                        onClick = { install(current) },
+                        modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Text(stringResource(Res.string.updates_install))
                     }
                 }
@@ -339,6 +352,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                     Button(
                         onClick = { scope.launch { AppUpdateManager.download(context, current.release) } },
                         modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.action_download))
                     }
@@ -356,6 +370,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                             }
                         },
                         modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.updates_retry))
                     }
@@ -366,6 +381,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                         enabled = current !is AppUpdateState.Checking,
                         onClick = { scope.launch { AppUpdateManager.check(context) } },
                         modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.updates_check))
                     }

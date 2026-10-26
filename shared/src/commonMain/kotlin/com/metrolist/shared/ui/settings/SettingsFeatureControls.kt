@@ -29,11 +29,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SliderDefaults
@@ -115,7 +117,7 @@ internal fun CanvasContentOrderSetting(
                     )
                     if (source == CanvasContentSource.SPOTIFY_CANVAS && settings.spotifySession.isBlank()) {
                         if (onSpotifySignIn != null) {
-                            TextButton(onClick = onSpotifySignIn, enabled = sourceEnabled) {
+                            TextButton(onClick = onSpotifySignIn, enabled = sourceEnabled, shapes = ButtonDefaults.shapes()) {
                                 Text(stringResource(Res.string.spotify_sign_in))
                             }
                         } else {
@@ -128,6 +130,7 @@ internal fun CanvasContentOrderSetting(
                         move(source, availableSources[index - 1])
                     },
                     enabled = sourceEnabled && index > 0,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
                 }
@@ -136,6 +139,7 @@ internal fun CanvasContentOrderSetting(
                         move(source, availableSources[index + 1])
                     },
                     enabled = sourceEnabled && index < availableSources.lastIndex,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
                 }
@@ -189,6 +193,7 @@ internal fun LyricsProviderOrderSetting() {
                         settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
                     },
                     enabled = index > 0,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
                 }
@@ -198,6 +203,7 @@ internal fun LyricsProviderOrderSetting() {
                         settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
                     },
                     enabled = index < providerOrder.lastIndex,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
                 }
@@ -468,6 +474,7 @@ internal fun ThemeSeedColorSetting(
                             focusManager.clearFocus()
                             keyboardController?.hide()
                         },
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Filled.Check,

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.animateContentSize
@@ -20,9 +22,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -234,6 +238,7 @@ fun PlaylistHeaderMedium(
                     FilledTonalIconButton(
                         onClick = onEditCover,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                     }
@@ -372,6 +377,7 @@ private fun PlaylistHeaderCompact(
                 FilledTonalIconButton(
                     onClick = onEditCover,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                 }
@@ -491,6 +497,7 @@ private fun PlaylistHeaderWide(
                 FilledTonalIconButton(
                     onClick = onEditCover,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                 }
@@ -556,7 +563,7 @@ private fun PlaylistTitleAndDescription(
                 modifier = Modifier.weight(1f),
             )
             if (onEdit != null) {
-                IconButton(onClick = onEdit) {
+                IconButton(onClick = onEdit, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist))
                 }
             }

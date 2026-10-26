@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens.settings
 
 import android.content.ClipboardManager
@@ -20,8 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -673,6 +677,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         showBackupWarning = false
                         runCatching { createBackupLauncher.launch("metrolist-backup.zip") }
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(
                         if (warningSeconds == 0) {
@@ -684,7 +689,9 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showBackupWarning = false }) { Text(androidStringResource(android.R.string.cancel)) }
+                TextButton(onClick = {
+                    showBackupWarning = false
+                }, shapes = ButtonDefaults.shapes()) { Text(androidStringResource(android.R.string.cancel)) }
             },
         )
     }
@@ -710,12 +717,13 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             }
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.action_restore))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { restoreUri = null }) {
+                TextButton(onClick = { restoreUri = null }, shapes = ButtonDefaults.shapes()) {
                     Text(androidStringResource(android.R.string.cancel))
                 }
             },
@@ -728,7 +736,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             title = { Text(stringResource(Res.string.restore_failed)) },
             text = { Text(message) },
             confirmButton = {
-                TextButton(onClick = { restoreError = null }) {
+                TextButton(onClick = { restoreError = null }, shapes = ButtonDefaults.shapes()) {
                     Text(androidStringResource(android.R.string.ok))
                 }
             },
@@ -791,6 +799,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     inputDialogValue = text
                                 }
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(androidStringResource(android.R.string.paste))
                         }
@@ -807,6 +816,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         onInputSubmitted = null
                         callback?.invoke(value)
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_action_start))
                 }
@@ -817,6 +827,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         inputDialogTitle = null
                         onInputSubmitted = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(androidStringResource(android.R.string.cancel))
                 }
@@ -1035,6 +1046,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             showDestinationPicker = false
                             startUnifiedImport(data, destination)
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.import_action_start))
                     }
@@ -1049,6 +1061,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                 ?.let(PlaylistImportStatusManager::dismiss)
                             clearRetainedPreparationResult()
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(androidStringResource(android.R.string.cancel))
                     }
@@ -1092,6 +1105,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         errorDetails = null
                         clearRetainedPreparationResult()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.close))
                 }
@@ -1122,6 +1136,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         pendingDuplicateDestination = null
                         startUnifiedImport(data, dest, ignoreDuplicate = true)
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_duplicate_playlist_import_anyway))
                 }
@@ -1134,6 +1149,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         pendingImportData = null
                         clearRetainedPreparationResult()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_duplicate_playlist_skip))
                 }

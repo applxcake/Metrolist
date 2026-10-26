@@ -1,11 +1,17 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,28 +35,30 @@ internal fun ReorderMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.tvFocusHighlight(CircleShape)) {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = IconButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Outlined.DragIndicator, stringResource(Res.string.playlist_reorder))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.move_up)) },
-                modifier = Modifier.tvFocusHighlight(),
-                enabled = onMoveUp != null,
-                onClick = {
-                    expanded = false
-                    onMoveUp?.invoke()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.move_down)) },
-                modifier = Modifier.tvFocusHighlight(),
-                enabled = onMoveDown != null,
-                onClick = {
-                    expanded = false
-                    onMoveDown?.invoke()
-                },
-            )
+        DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.move_up)) },
+                    modifier = Modifier.tvFocusHighlight(),
+                    enabled = onMoveUp != null,
+                    onClick = {
+                        expanded = false
+                        onMoveUp?.invoke()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.move_down)) },
+                    modifier = Modifier.tvFocusHighlight(),
+                    enabled = onMoveDown != null,
+                    onClick = {
+                        expanded = false
+                        onMoveDown?.invoke()
+                    },
+                )
+            }
         }
     }
 }

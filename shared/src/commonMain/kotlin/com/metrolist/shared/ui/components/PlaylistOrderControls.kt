@@ -175,6 +175,7 @@ fun PlaylistOrderControls(
                                 MaterialTheme.colorScheme.onSecondaryContainer
                             },
                     ),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
@@ -203,6 +204,7 @@ fun PlaylistOrderControls(
                                 MaterialTheme.colorScheme.onSecondaryContainer
                             },
                     ),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(text.reorder, maxLines = 1, softWrap = false)
             }

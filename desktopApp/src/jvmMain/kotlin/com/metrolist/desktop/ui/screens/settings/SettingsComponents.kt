@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.segmentedGroupShape
 
 @Composable
 fun Material3SettingsGroup(
@@ -102,17 +103,9 @@ private fun Material3SettingsItemRow(
     isLast: Boolean = false,
     horizontalPadding: Dp = 16.dp,
 ) {
-    val cornerRadius = 20.dp
-    val reducedRadius = 5.dp
-    val shape =
-        RoundedCornerShape(
-            topStart = if (isFirst) cornerRadius else reducedRadius,
-            topEnd = if (isFirst) cornerRadius else reducedRadius,
-            bottomStart = if (isLast) cornerRadius else reducedRadius,
-            bottomEnd = if (isLast) cornerRadius else reducedRadius,
-        )
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val shape = segmentedGroupShape(isFirst, isLast, isPressed)
     val backgroundColor by animateColorAsState(
         targetValue =
             if (isPressed) {

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.AnimatedContent
@@ -600,6 +602,7 @@ private fun LibraryHeader(
                                 MaterialTheme.colorScheme.onSecondaryContainer
                             },
                     ),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
@@ -908,10 +911,10 @@ private fun ManualOrderControls(
 ) {
     if (onMoveUp == null && onMoveDown == null) return
     Row(horizontalArrangement = Arrangement.End) {
-        IconButton(onClick = onMoveUp ?: {}, enabled = onMoveUp != null) {
+        IconButton(onClick = onMoveUp ?: {}, enabled = onMoveUp != null, shapes = IconButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Outlined.KeyboardArrowUp, contentDescription = text.moveUp)
         }
-        IconButton(onClick = onMoveDown ?: {}, enabled = onMoveDown != null) {
+        IconButton(onClick = onMoveDown ?: {}, enabled = onMoveDown != null, shapes = IconButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Outlined.KeyboardArrowDown, contentDescription = text.moveDown)
         }
     }

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -8,8 +10,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -234,7 +238,7 @@ fun StoredPlaylistContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 headerAction?.invoke()
-                IconButton(onClick = { onCollectionMenu(displayedSongs) }) {
+                IconButton(onClick = { onCollectionMenu(displayedSongs) }, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))
                 }
             }
@@ -316,11 +320,11 @@ fun StoredPlaylistContent(
                                 onCheckedChange = { selection.toggle(song.id) },
                             )
                         } else {
-                            IconButton(onClick = { onTrackMenu(song) }) {
+                            IconButton(onClick = { onTrackMenu(song) }, shapes = IconButtonDefaults.shapes()) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))
                             }
                             if (selectionEnabled) {
-                                IconButton(onClick = { onRemoveSongs(setOf(song.id)) }) {
+                                IconButton(onClick = { onRemoveSongs(setOf(song.id)) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
                                         MetrolistIcons.Outlined.Delete,
                                         contentDescription = stringResource(Res.string.remove_from_device_desc),
@@ -351,10 +355,14 @@ fun StoredPlaylistContent(
                         confirmSelectedRemoval = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.remove)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmSelectedRemoval = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = { confirmSelectedRemoval = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -371,9 +379,12 @@ fun StoredPlaylistContent(
                         confirmClear = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.clear)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 }

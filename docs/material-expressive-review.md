@@ -19,11 +19,31 @@ The source review covered theme entry points and overrides, font selection, navi
 - Use “Play” and “Not now” for the Android/iOS continue-playback prompt instead of “Yes” and “No”. Existing translated resources supply these labels; no locale catalog is rewritten.
 - Reuse the shared Expressive `ContainedLoadingIndicator` for desktop sign-in, iOS playlist pagination, the Android auto-playlist loading state and the lyrics share preview, matching their existing counterparts.
 
+- Give Material buttons and icon buttons that set no custom shape the Expressive press morph through `ButtonDefaults.shapes()` and `IconButtonDefaults.shapes()`.
+- Replace indeterminate `CircularProgressIndicator` with `LoadingIndicator` and `LinearProgressIndicator` with `LinearWavyProgressIndicator`. Storage meters and the 10 dp desktop download ring keep their flat indicators, and the player seek bar keeps the user's slider style.
+- Use `PullToRefreshDefaults.LoadingIndicator` in the shared `RefreshIndicator`.
+- Use `LargeFlexibleTopAppBar` for collapsing large app bars.
+- Render simple overflow and sort menus with `DropdownMenuPopup` and `DropdownMenuGroup`, matching `ExpressiveSelectionMenu`. Search-history dropdowns and the context media menu keep their custom containers.
+- Round every corner of a pressed connected-group row through the shared `segmentedGroupShape`, matching Expressive segmented list items. Android, desktop and Listen Together settings rows and podcast episode rows use it; Android sub-screen rows now pass their interaction source so the press state is observed.
+- Give the favorite and sheet-menu icon toggles `IconButtonDefaults.toggleableShapes()`.
+- Show offline state in the Home app bar's `subtitle` slot instead of appending it to the title.
+- Emphasized type roles are not adopted: the app's baseline display and headline roles are already bold, so the default Emphasized weights would render lighter.
+
+## Motion and loading
+
+Screen transitions come from `NavigationMotion` (`rememberNavigationMotion()`), which reads the theme's Expressive motion scheme. Touch navigation pushes and pops along a shared horizontal axis that mirrors in RTL; Android predictive back shrinks the leaving screen; desktop destinations, the Android desktop layout and the expanded settings panes fade through with a spring scale. The compact settings pages and the iOS route stack choose push or pop from the navigation direction.
+
+Loading states show the content's shape instead of a spinner. `HomeLoadingPlaceholder` is the shared Home skeleton for Android, desktop and iOS when no cached page exists, and the first real page then rises in with `expressiveEntrance`. `HomeUiState.isRevalidating` marks a background fetch over a restored or in-memory page; Home shows a wavy progress bar under the app bar while it runs. Shelves animate insertion, removal and reordering through `animateItem`, and a shelf whose item IDs change crossfades with a spring scale, while metadata-only updates keep the shelf and its scroll position. Lyrics show shimmering placeholder lines at the active-line anchor, matching the configured text size and alignment, and the loaded lyrics rise in. `loadingShimmer` pauses while the screen is not resumed, hidden or obscured.
+
+The account menu opens with a spring scale from its anchor corner (centered when modal, from the top edge in the mobile dialog). Its profile hero morphs the avatar into a cookie shape and carries the close button only in the desktop popup; rows keep primary-tinted icons with connected-row press shapes, and groups enter with a stagger.
+
 Standard Material 3 controls and compact progress indicators are not inherently violations. Existing custom player styles, artwork, user palette choices, dynamic colors and density preferences are preserved. Decorative icons remain unnamed when their parent already supplies the label.
 
 ## Verification
 
 The combined Gradle run passed Android debug assembly, Android lint, Android app/shared host tests, desktop build/tests, shared desktop/server tests, the Android/shared/protobuf ktlint checks, and Kotlin compilation for both iOS ARM64 targets. Desktop build includes its ktlint checks. Test reports recorded 4,138 passed and 6 skipped, with no failures. Android lint reported 34 warnings and 5 hints after baseline filtering.
+
+The Expressive component pass was verified with the same Gradle run plus Kotlin compilation for both iOS ARM64 targets; it passed with the same lint counts and no test failures. It was not rendered on a device.
 
 Changed Kotlin was formatted with `ktlint --format`. The Compose resource escape check, documentation relative-link check and `git diff --check` passed.
 

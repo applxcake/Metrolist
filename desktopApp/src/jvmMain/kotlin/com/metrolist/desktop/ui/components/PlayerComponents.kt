@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.desktop.ui.components
 
@@ -22,8 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,7 +74,7 @@ fun TopBarWithPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 onRefresh?.let { refresh ->
-                    IconButton(onClick = refresh, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = refresh, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             MetrolistIcons.Outlined.Refresh,
                             contentDescription = stringResource(Res.string.refresh_home),
@@ -96,6 +98,7 @@ fun TopBarWithPlayer(
                     IconButton(
                         onClick = onShowAccountPanel,
                         modifier = Modifier.size(48.dp),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             MetrolistIcons.Outlined.MoreVert,

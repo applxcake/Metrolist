@@ -2,6 +2,8 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import android.content.Context
@@ -33,14 +35,17 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -770,24 +775,26 @@ fun LibraryScreen(
                     text = { Text(stringResource(Res.string.new_playlist)) },
                     modifier = Modifier.tvFocusHighlight(CircleShape),
                 )
-                DropdownMenu(
+                DropdownMenuPopup(
                     expanded = rootActive && showNewPlaylistMenu,
                     onDismissRequest = { showNewPlaylistMenu = false },
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.create_playlist)) },
-                        onClick = {
-                            showNewPlaylistMenu = false
-                            showCreateDialog = true
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.import_playlist)) },
-                        onClick = {
-                            showNewPlaylistMenu = false
-                            onNavigateToPlaylistImport()
-                        },
-                    )
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.create_playlist)) },
+                            onClick = {
+                                showNewPlaylistMenu = false
+                                showCreateDialog = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.import_playlist)) },
+                            onClick = {
+                                showNewPlaylistMenu = false
+                                onNavigateToPlaylistImport()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -840,18 +847,26 @@ fun LibraryScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deletePlaylist(playlist) { result ->
-                        result.onSuccess { playlistToDelete = null }
-                        result.onFailure {
-                            Toast.makeText(context, errorOccurredText, Toast.LENGTH_SHORT).show()
+                TextButton(
+                    onClick = {
+                        viewModel.deletePlaylist(playlist) { result ->
+                            result.onSuccess { playlistToDelete = null }
+                            result.onFailure {
+                                Toast.makeText(context, errorOccurredText, Toast.LENGTH_SHORT).show()
+                            }
                         }
-                    }
-                }) {
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(if (deletesPlaylist) Res.string.delete else Res.string.remove_from_library))
                 }
             },
-            dismissButton = { TextButton(onClick = { playlistToDelete = null }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                TextButton(
+                    onClick = { playlistToDelete = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 }
@@ -919,10 +934,13 @@ private fun PlaylistNameDialog(
                 enabled = value.isNotBlank(),
                 onClick = onConfirm,
                 modifier = Modifier.tvFocusHighlight(CircleShape),
+                shapes = ButtonDefaults.shapes(),
             ) { Text(confirmLabel) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(Res.string.cancel))
+            }
         },
     )
 }

@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.AnimatedContent
@@ -66,13 +68,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -84,6 +86,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -391,7 +394,11 @@ fun PlayerScreen(
             isInPipMode = LocalIsInPipMode.current,
         )
     val uiState by viewModel.uiState.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
-    val currentSong = uiState.currentSong
+    // Track changes stay live while collapsed so preserved artwork decodes before the sheet opens.
+    val liveCurrentSong =
+        remember(viewModel) { viewModel.uiState.map { it.currentSong }.distinctUntilChanged() }
+            .collectAsState(viewModel.uiState.value.currentSong)
+    val currentSong = liveCurrentSong.value
     val isPlaying = uiState.isPlaying
     val duration = uiState.duration
     val repeatMode = uiState.repeatMode
@@ -1174,9 +1181,8 @@ fun PlayerScreen(
                                                                         modifier = Modifier.size(width = 46.dp, height = 40.dp),
                                                                     ) {
                                                                         if (isResolvingToSong && LocalPlayerContentActive.current) {
-                                                                            CircularProgressIndicator(
+                                                                            LoadingIndicator(
                                                                                 modifier = Modifier.size(18.dp),
-                                                                                strokeWidth = 2.dp,
                                                                                 color = MaterialTheme.colorScheme.primary,
                                                                             )
                                                                         } else {
@@ -1197,9 +1203,8 @@ fun PlayerScreen(
                                                                     DropdownMenuItem(
                                                                         leadingIcon = {
                                                                             if (isResolvingToSong && LocalPlayerContentActive.current) {
-                                                                                CircularProgressIndicator(
+                                                                                LoadingIndicator(
                                                                                     modifier = Modifier.size(20.dp),
-                                                                                    strokeWidth = 2.dp,
                                                                                     color = MaterialTheme.colorScheme.primary,
                                                                                 )
                                                                             } else {
@@ -1256,9 +1261,8 @@ fun PlayerScreen(
                                                                         modifier = Modifier.size(width = 46.dp, height = 40.dp),
                                                                     ) {
                                                                         if (isResolvingToVideo && LocalPlayerContentActive.current) {
-                                                                            CircularProgressIndicator(
+                                                                            LoadingIndicator(
                                                                                 modifier = Modifier.size(18.dp),
-                                                                                strokeWidth = 2.dp,
                                                                                 color = MaterialTheme.colorScheme.primary,
                                                                             )
                                                                         } else {
@@ -1279,9 +1283,8 @@ fun PlayerScreen(
                                                                     DropdownMenuItem(
                                                                         leadingIcon = {
                                                                             if (isResolvingToVideo && LocalPlayerContentActive.current) {
-                                                                                CircularProgressIndicator(
+                                                                                LoadingIndicator(
                                                                                     modifier = Modifier.size(20.dp),
-                                                                                    strokeWidth = 2.dp,
                                                                                     color = MaterialTheme.colorScheme.primary,
                                                                                 )
                                                                             } else {

@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.foundation.Image
@@ -28,8 +30,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -253,7 +257,11 @@ fun LyricsShareDialog(
                                 onValueChange = { style = style.copy(contentScale = it) },
                                 enabled = !busy,
                             )
-                            TextButton(enabled = !busy, onClick = { style = style.copy(textScale = 1f, contentScale = 1f) }) {
+                            TextButton(
+                                enabled = !busy,
+                                onClick = { style = style.copy(textScale = 1f, contentScale = 1f) },
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
                                 Text(stringResource(Res.string.lyrics_share_auto_fit))
                             }
                         }
@@ -324,50 +332,62 @@ fun LyricsShareDialog(
                     LazyListScrollbar(scrollState, Modifier.align(Alignment.CenterEnd))
                 }
                 if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
-                if (busy) CircularProgressIndicator(Modifier.size(24.dp))
+                if (busy) LoadingIndicator(Modifier.size(24.dp))
                 FlowRow(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-                    Button(enabled = !busy, onClick = {
-                        onShareText(shareText)
-                        onDismiss()
-                    }) { Text(stringResource(Res.string.share_as_text)) }
-                    Button(enabled = bitmap != null && !busy, onClick = {
-                        busy = true
-                        failed = false
-                        scope.launch {
-                            try {
-                                val image =
-                                    withContext(Dispatchers.Default) {
-                                        renderMutex.withLock {
-                                            renderLyricsImage(
-                                                text,
-                                                title,
-                                                artist,
-                                                appName,
-                                                artwork,
-                                                blurredArtwork,
-                                                palette,
-                                                style,
-                                                measurer,
-                                                logo,
-                                                direction,
-                                            )
+                    TextButton(
+                        enabled = !busy,
+                        onClick = onDismiss,
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
+                    Button(
+                        enabled = !busy,
+                        onClick = {
+                            onShareText(shareText)
+                            onDismiss()
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.share_as_text)) }
+                    Button(
+                        enabled = bitmap != null && !busy,
+                        onClick = {
+                            busy = true
+                            failed = false
+                            scope.launch {
+                                try {
+                                    val image =
+                                        withContext(Dispatchers.Default) {
+                                            renderMutex.withLock {
+                                                renderLyricsImage(
+                                                    text,
+                                                    title,
+                                                    artist,
+                                                    appName,
+                                                    artwork,
+                                                    blurredArtwork,
+                                                    palette,
+                                                    style,
+                                                    measurer,
+                                                    logo,
+                                                    direction,
+                                                )
+                                            }
                                         }
-                                    }
-                                if (onExport(image)) onDismiss()
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                failed = true
-                            } finally {
-                                busy = false
+                                    if (onExport(image)) onDismiss()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    failed = true
+                                } finally {
+                                    busy = false
+                                }
                             }
-                        }
-                    }) { Text(exportLabel) }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(exportLabel) }
                 }
             }
         }

@@ -2,6 +2,8 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.clickable
@@ -21,11 +23,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -339,25 +344,27 @@ fun LibraryScreen(
                     icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
                     text = { Text(stringResource(Res.string.new_playlist)) },
                 )
-                DropdownMenu(
+                DropdownMenuPopup(
                     expanded = showNewPlaylistMenu,
                     onDismissRequest = { showNewPlaylistMenu = false },
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.create_playlist)) },
-                        onClick = {
-                            showNewPlaylistMenu = false
-                            showCreateDialog = true
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.import_playlist)) },
-                        onClick = {
-                            showNewPlaylistMenu = false
-                            UiState.openPlaylistImportRequested = true
-                            UiState.showSettings = true
-                        },
-                    )
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.create_playlist)) },
+                            onClick = {
+                                showNewPlaylistMenu = false
+                                showCreateDialog = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.import_playlist)) },
+                            onClick = {
+                                showNewPlaylistMenu = false
+                                UiState.openPlaylistImportRequested = true
+                                UiState.showSettings = true
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -365,6 +372,7 @@ fun LibraryScreen(
             TextButton(
                 onClick = { showHiddenItems = true },
                 modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.hidden_items_count, hiddenItems.size))
             }
@@ -380,15 +388,23 @@ fun LibraryScreen(
                     hiddenItems.forEach { item ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(item.title, modifier = Modifier.weight(1f))
-                            TextButton(onClick = {
-                                HiddenLibraryItems.restore(item.key)
-                                if (hiddenItems.size == 1) showHiddenItems = false
-                            }) { Text(stringResource(Res.string.restore)) }
+                            TextButton(
+                                onClick = {
+                                    HiddenLibraryItems.restore(item.key)
+                                    if (hiddenItems.size == 1) showHiddenItems = false
+                                },
+                                shapes = ButtonDefaults.shapes(),
+                            ) { Text(stringResource(Res.string.restore)) }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showHiddenItems = false }) { Text(stringResource(Res.string.close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { showHiddenItems = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.close)) }
+            },
         )
     }
 
@@ -456,6 +472,7 @@ fun LibraryScreen(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(if (deletesPlaylist) Res.string.delete else Res.string.remove_from_library))
                 }
@@ -467,6 +484,7 @@ fun LibraryScreen(
                         playlistDeleteFailed = false
                     },
                     modifier = Modifier.focusRequester(cancelFocusRequester),
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.cancel)) }
             },
         )
@@ -519,10 +537,10 @@ internal fun PlaylistNameDialog(
         title = { Text(title) },
         text = { OutlinedTextField(value, onValueChange, label = { Text(stringResource(Res.string.playlist_name)) }, singleLine = true) },
         confirmButton = {
-            TextButton(enabled = value.isNotBlank(), onClick = onConfirm) {
+            TextButton(enabled = value.isNotBlank(), onClick = onConfirm, shapes = ButtonDefaults.shapes()) {
                 Text(confirmActionLabel)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) } },
     )
 }

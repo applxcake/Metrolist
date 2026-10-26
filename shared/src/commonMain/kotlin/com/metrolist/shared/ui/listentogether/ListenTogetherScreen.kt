@@ -56,7 +56,6 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,7 +63,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -358,16 +359,20 @@ fun ListenTogetherScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = manager::addPendingQueueImport) {
+                TextButton(onClick = manager::addPendingQueueImport, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(if (isHost) Res.string.add else Res.string.suggest))
                 }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = manager::cancelQueueImport) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(
+                        onClick = manager::cancelQueueImport,
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
                     TextButton(
                         enabled = isHost,
                         onClick = manager::replaceWithPendingQueueImport,
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.replace)) }
                 }
             },
@@ -605,7 +610,7 @@ fun ListenTogetherBlockedUsersScreen(
                         SettingsSubScreenItem(
                             title = username,
                             trailingContent = {
-                                IconButton(onClick = { manager.unblockUser(username) }) {
+                                IconButton(onClick = { manager.unblockUser(username) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(MetrolistIcons.Rounded.LockOpen, contentDescription = stringResource(Res.string.unblock))
                                 }
                             },
@@ -669,6 +674,7 @@ fun ListenTogetherLogsScreen(
                 Button(
                     onClick = { shareText(logText) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.Share, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -679,6 +685,7 @@ fun ListenTogetherLogsScreen(
             IconButton(
                 onClick = { onCopyText(logsLabel, logText) },
                 modifier = Modifier.size(48.dp),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.ContentCopy, contentDescription = stringResource(Res.string.copy_logs))
             }
@@ -1079,7 +1086,7 @@ private fun JoinStatusText(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (joinRequestPending) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                LoadingIndicator(modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(
@@ -1325,7 +1332,7 @@ private fun ListenTogetherRoomScreen(
         onNavigateBack = onNavigateBack,
         title = stringResource(Res.string.listen_together_room),
         actions = {
-            IconButton(onClick = { manager.roomLink()?.let { onCopyText(copyLinkLabel, it) } }) {
+            IconButton(onClick = { manager.roomLink()?.let { onCopyText(copyLinkLabel, it) } }, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Outlined.Share, contentDescription = copyLinkLabel)
             }
         },
@@ -1571,7 +1578,7 @@ private fun ListenTogetherScaffold(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val navigationIcon: @Composable () -> Unit = {
         if (onNavigateBack != null) {
-            IconButton(onClick = onNavigateBack) {
+            IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
         }
@@ -2038,7 +2045,7 @@ private fun ServerRow(
             )
         }
         onRemove?.let {
-            IconButton(onClick = it) {
+            IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.Delete,
                     contentDescription = stringResource(Res.string.remove_server),
@@ -2095,7 +2102,7 @@ private fun ListenTogetherTextDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                     Button(
                         onClick = {
                             if (text.isBlank()) {
@@ -2104,6 +2111,7 @@ private fun ListenTogetherTextDialog(
                                 onConfirm(text.trim())
                             }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(confirmText) }
                 }
             }

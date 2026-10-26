@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -71,7 +75,7 @@ fun LyricsOffsetEditor(
                 color = contentColor,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { setOffset(0) }) {
+            TextButton(onClick = { setOffset(0) }, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.reset))
             }
             TextButton(
@@ -79,6 +83,7 @@ fun LyricsOffsetEditor(
                     focusManager.clearFocus()
                     onDone()
                 },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.done))
             }
@@ -88,7 +93,7 @@ fun LyricsOffsetEditor(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = { adjustOffset(-50) }) {
+            TextButton(onClick = { adjustOffset(-50) }, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.lyrics_offset_decrease, 50))
             }
             OutlinedTextField(
@@ -115,7 +120,7 @@ fun LyricsOffsetEditor(
                         unfocusedBorderColor = contentColor.copy(alpha = 0.45f),
                     ),
             )
-            TextButton(onClick = { adjustOffset(50) }) {
+            TextButton(onClick = { adjustOffset(50) }, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.lyrics_offset_increase, 50))
             }
         }

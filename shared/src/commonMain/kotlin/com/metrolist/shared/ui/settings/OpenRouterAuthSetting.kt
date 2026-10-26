@@ -1,5 +1,7 @@
 @file:Suppress("ktlint:standard:no-wildcard-imports")
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.clickable
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
@@ -63,10 +67,16 @@ internal fun OpenRouterAuthSetting() {
                 modifier = Modifier.fillMaxWidth(),
             )
             Row {
-                TextButton(onClick = { controller.exchange(code) }, enabled = !controller.busy && code.isNotBlank()) {
+                TextButton(
+                    onClick = { controller.exchange(code) },
+                    enabled = !controller.busy && code.isNotBlank(),
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(Res.string.complete_sign_in))
                 }
-                TextButton(onClick = { controller.cancel() }, enabled = !controller.busy) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = {
+                    controller.cancel()
+                }, enabled = !controller.busy, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
             }
         } else {
             Row(

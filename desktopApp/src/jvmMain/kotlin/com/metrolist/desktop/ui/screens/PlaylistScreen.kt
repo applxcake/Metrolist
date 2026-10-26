@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.Image
@@ -23,9 +25,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -355,6 +359,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                                     )
                                 }
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) { Text(stringResource(Res.string.retry)) }
                     }
                 }
@@ -396,10 +401,13 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         val key = occurrenceKey(song)
                         Checkbox(checked = selection.isSelected(key), onCheckedChange = { selection.toggle(key) })
                     } else {
-                        IconButton(onClick = {
-                            menuSong = song
-                            playlistMenu.open()
-                        }) {
+                        IconButton(
+                            onClick = {
+                                menuSong = song
+                                playlistMenu.open()
+                            },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                         }
                     }
@@ -577,14 +585,17 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(onClick = { pickDesktopCover() }) {
+                            TextButton(onClick = { pickDesktopCover() }, shapes = ButtonDefaults.shapes()) {
                                 Text(stringResource(Res.string.choose_from_library))
                             }
                             if (stagedDesktopCoverPath != null || hasDesktopCustom) {
-                                TextButton(onClick = {
-                                    clearStagedDesktopCover()
-                                    stagedDesktopCoverRemove = true
-                                }) { Text(stringResource(Res.string.remove_custom_image)) }
+                                TextButton(
+                                    onClick = {
+                                        clearStagedDesktopCover()
+                                        stagedDesktopCoverRemove = true
+                                    },
+                                    shapes = ButtonDefaults.shapes(),
+                                ) { Text(stringResource(Res.string.remove_custom_image)) }
                             }
                         }
                     }
@@ -609,12 +620,17 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     TextButton(
                         enabled = editName.isNotBlank() && !coverLoading,
                         onClick = { saveDesktopEdit() },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.playlist_rename_action)) }
                 } else {
-                    TextButton(enabled = !coverLoading, onClick = { saveDesktopEdit() }) { Text(stringResource(Res.string.done)) }
+                    TextButton(enabled = !coverLoading, onClick = {
+                        saveDesktopEdit()
+                    }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.done)) }
                 }
             },
-            dismissButton = { TextButton(onClick = { cancelDesktopEdit() }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                TextButton(onClick = { cancelDesktopEdit() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 
@@ -659,6 +675,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(if (isLocal || isEditable) Res.string.delete else Res.string.remove_from_library))
                 }
@@ -670,6 +687,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         deleteFailed = false
                     },
                     modifier = Modifier.focusRequester(cancelFocusRequester),
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.cancel)) }
             },
         )
@@ -690,7 +708,12 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onDismissRequest = { coverError = false },
             title = { Text(stringResource(Res.string.edit_playlist_cover)) },
             text = { Text(stringResource(Res.string.playlist_cover_update_failed)) },
-            confirmButton = { TextButton(onClick = { coverError = false }) { Text(stringResource(Res.string.ok)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { coverError = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.ok)) }
+            },
         )
     }
 }

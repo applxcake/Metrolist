@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
@@ -31,6 +33,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
@@ -423,6 +426,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                     IconButton(
                                         onClick = onToggleSidebar,
                                         modifier = Modifier.size(48.dp),
+                                        shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
                                             MetrolistIcons.Filled.Menu,
@@ -655,6 +659,7 @@ private fun <T> EditingSidebarNavItem(
             IconButton(
                 onClick = onToggleVisibility,
                 modifier = Modifier.size(40.dp),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     item.icon,

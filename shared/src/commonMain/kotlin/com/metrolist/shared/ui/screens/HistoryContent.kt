@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -210,7 +213,7 @@ fun HistoryContent(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onNavigateBack) {
+                IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                     Icon(
                         MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
@@ -227,7 +230,7 @@ fun HistoryContent(
         if (error != null && entries.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                TextButton(onClick = onRefresh) { Text(stringResource(Res.string.retry)) }
+                TextButton(onClick = onRefresh, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
             }
         }
         val historyBodyContent = @Composable {
@@ -239,7 +242,7 @@ fun HistoryContent(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(error, color = MaterialTheme.colorScheme.error)
-                        Button(onClick = onRefresh) { Text(stringResource(Res.string.retry)) }
+                        Button(onClick = onRefresh, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                     }
                 }
 
@@ -491,7 +494,7 @@ private fun EmptyHistory(onRefresh: (() -> Unit)?) {
         )
         if (onRefresh != null) {
             Spacer(Modifier.height(MdSpacing.xs))
-            FilledTonalIconButton(onClick = onRefresh) {
+            FilledTonalIconButton(onClick = onRefresh, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.history_refresh))
             }
         }
@@ -536,15 +539,18 @@ fun EditHistoryDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                if (title.isBlank()) {
-                    showValidationErrors = true
-                } else {
-                    onSave(title.trim(), artists.trim(), album.trim().takeIf(String::isNotBlank))
-                }
-            }) { Text(stringResource(Res.string.save)) }
+            Button(
+                onClick = {
+                    if (title.isBlank()) {
+                        showValidationErrors = true
+                    } else {
+                        onSave(title.trim(), artists.trim(), album.trim().takeIf(String::isNotBlank))
+                    }
+                },
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -569,9 +575,10 @@ fun DeleteHistoryDialog(
             Button(
                 onClick = { onDelete(alsoRemote) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(Res.string.delete)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -596,9 +603,10 @@ private fun BulkDeleteHistoryDialog(
             Button(
                 onClick = { onDelete(alsoRemote) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(Res.string.delete)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

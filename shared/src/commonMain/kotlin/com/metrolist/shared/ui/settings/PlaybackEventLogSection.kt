@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -121,6 +123,7 @@ fun PlaybackEventLogSection(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.Delete, contentDescription = stringResource(Res.string.clear))
             }

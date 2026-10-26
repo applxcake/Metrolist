@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +22,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -97,7 +102,7 @@ fun AddSongDialog(
                         },
                         trailingIcon = {
                             if (query.isNotEmpty()) {
-                                IconButton(onClick = { query = "" }) {
+                                IconButton(onClick = { query = "" }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
                                         imageVector = MetrolistIcons.Default.Clear,
                                         contentDescription = stringResource(Res.string.clear_search),
@@ -128,6 +133,7 @@ fun AddSongDialog(
                                     isSearching = false
                                 }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.search))
                     }
@@ -167,7 +173,7 @@ fun AddSongDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.cancel))
             }
         },
@@ -185,10 +191,11 @@ fun AddSongDialog(
                         duplicateSong = null
                         onDismiss()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.add_anyway)) }
             },
             dismissButton = {
-                TextButton(onClick = { duplicateSong = null }) {
+                TextButton(onClick = { duplicateSong = null }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.skip))
                 }
             },

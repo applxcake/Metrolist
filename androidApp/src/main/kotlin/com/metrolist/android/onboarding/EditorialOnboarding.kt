@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.onboarding
 
 import androidx.compose.foundation.Image
@@ -10,6 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -144,6 +148,7 @@ private fun FinishActions(
         FilledTonalButton(
             onClick = onLogin,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            shapes = ButtonDefaults.shapes(),
         ) {
             Icon(MetrolistIcons.AutoMirrored.Filled.Login, contentDescription = null)
             Text(stringResource(Res.string.action_login), modifier = Modifier.padding(start = 10.dp))
@@ -151,6 +156,7 @@ private fun FinishActions(
         OutlinedButton(
             onClick = onRestore,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            shapes = ButtonDefaults.shapes(),
         ) {
             Icon(MetrolistIcons.Outlined.SettingsBackupRestore, contentDescription = null)
             Text(stringResource(Res.string.onboarding_restore_backup), modifier = Modifier.padding(start = 10.dp))

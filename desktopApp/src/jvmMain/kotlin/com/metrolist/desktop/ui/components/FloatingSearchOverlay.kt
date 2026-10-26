@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -34,9 +36,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -385,10 +389,14 @@ fun FloatingSearchOverlay(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = {
-                                query = ""
-                                SearchState.onQueryChange("")
-                            }, modifier = Modifier.size(40.dp)) {
+                            IconButton(
+                                onClick = {
+                                    query = ""
+                                    SearchState.onQueryChange("")
+                                },
+                                modifier = Modifier.size(40.dp),
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
                                 Icon(
                                     MetrolistIcons.Default.Close,
                                     stringResource(Res.string.clear),
@@ -464,6 +472,7 @@ fun FloatingSearchOverlay(
                                         IconButton(
                                             onClick = { SearchState.removeSearchQuery(entry) },
                                             modifier = Modifier.size(40.dp),
+                                            shapes = IconButtonDefaults.shapes(),
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Default.Close,

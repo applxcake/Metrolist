@@ -1,5 +1,7 @@
 @file:Suppress("FunctionName")
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -233,15 +238,18 @@ internal fun IosLoginScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = ::close) {
+                    IconButton(onClick = ::close, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                     }
                 },
                 actions = {
-                    TextButton(onClick = {
-                        scope.cancel()
-                        onTokenLogin()
-                    }) { Text(stringResource(Res.string.token_login)) }
+                    TextButton(
+                        onClick = {
+                            scope.cancel()
+                            onTokenLogin()
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.token_login)) }
                 },
             )
         },
@@ -300,6 +308,7 @@ internal fun IosLoginScreen(
                                 stage = IosLoginStage.AUTHENTICATING
                                 webView?.reload()
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) { Text(stringResource(Res.string.retry)) }
                     }
                 }
@@ -339,10 +348,11 @@ internal fun IosLoginScreen(
                             )
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.continue_action)) }
             },
             dismissButton = {
-                TextButton(onClick = ::close) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = ::close, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -171,10 +174,14 @@ fun DevtoolsSettingsScreen(
                             Settings.shared.setDevtoolsEnabled(false)
                             onNavigateBack()
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.disable)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDisableConfirmation = false }) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(
+                        onClick = { showDisableConfirmation = false },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
                 },
             )
         }

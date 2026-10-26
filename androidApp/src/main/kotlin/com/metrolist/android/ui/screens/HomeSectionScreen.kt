@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -24,7 +27,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -112,7 +115,7 @@ fun HomeSectionScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Text(
                         text = title,
@@ -125,6 +128,7 @@ fun HomeSectionScreen(
                     IconButton(
                         onClick = onBackClick,
                         modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50)),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
@@ -277,6 +281,7 @@ private fun HomeSectionActions(
             Button(
                 onClick = onPlayAll,
                 modifier = Modifier.weight(1f).tvFocusHighlight(),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -285,6 +290,7 @@ private fun HomeSectionActions(
             FilledTonalButton(
                 onClick = onShuffle,
                 modifier = Modifier.weight(1f).tvFocusHighlight(),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))

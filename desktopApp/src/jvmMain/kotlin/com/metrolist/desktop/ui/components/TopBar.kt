@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -67,6 +69,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -406,6 +409,7 @@ fun WindowScope.TopBarWithPlayer(
                                 IconButton(
                                     onClick = { PlayerState.toggleShuffle() },
                                     modifier = Modifier.size(40.dp),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.Shuffle,
@@ -513,6 +517,7 @@ fun WindowScope.TopBarWithPlayer(
                                 IconButton(
                                     onClick = { PlayerState.cycleRepeatMode() },
                                     modifier = Modifier.size(40.dp),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         if (PlayerState.repeatMode == RepeatMode.ONE) {
@@ -612,6 +617,7 @@ fun WindowScope.TopBarWithPlayer(
                                     LyricsState.toggleLyricsDrawer()
                                 },
                                 modifier = Modifier.size(40.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     MetrolistIcons.Outlined.FormatAlignCenter,
@@ -625,6 +631,7 @@ fun WindowScope.TopBarWithPlayer(
                             IconButton(
                                 onClick = UiState::togglePersistentPlayerDrawer,
                                 modifier = Modifier.size(40.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
@@ -640,6 +647,7 @@ fun WindowScope.TopBarWithPlayer(
                                 IconButton(
                                     onClick = UiState::toggleDeviceConnectPanel,
                                     modifier = Modifier.size(40.dp),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         imageVector =
@@ -663,6 +671,7 @@ fun WindowScope.TopBarWithPlayer(
                             IconButton(
                                 onClick = toggleWindowFullscreen,
                                 modifier = Modifier.size(40.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     imageVector =
@@ -746,7 +755,7 @@ fun WindowScope.TopBarWithPlayer(
 @Composable
 fun TopBarRefreshButton(onRefresh: (() -> Unit)?) {
     if (onRefresh == null) return
-    IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp)) {
+    IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp), shapes = IconButtonDefaults.shapes()) {
         Icon(
             MetrolistIcons.Outlined.Refresh,
             contentDescription = stringResource(Res.string.refresh),
@@ -767,6 +776,7 @@ private fun DevtoolsButton(colorScheme: ColorScheme) {
             UiState.showSettings = true
         },
         modifier = Modifier.size(40.dp),
+        shapes = IconButtonDefaults.shapes(),
     ) {
         Icon(
             MetrolistIcons.Outlined.Adb,
@@ -788,6 +798,7 @@ private fun AccountMenuButton(
         IconButton(
             onClick = onToggleAccountMenu,
             modifier = Modifier.size(40.dp),
+            shapes = IconButtonDefaults.shapes(),
         ) {
             val profilePicUrl = AuthState.profilePicUrl
             if (AuthState.isSignedIn && !profilePicUrl.isNullOrBlank()) {
@@ -1025,6 +1036,7 @@ fun M3ExpressiveSearchBar(
                                 SearchState.reset()
                             },
                             modifier = Modifier.size(28.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,
@@ -1117,6 +1129,7 @@ fun M3ExpressiveSearchBar(
                                     SearchState.removeSearchQuery(query)
                                 },
                                 modifier = Modifier.size(32.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     MetrolistIcons.Default.Close,
@@ -1277,6 +1290,7 @@ fun ExpressiveDownloadIndicatorPill(
                         IconButton(
                             onClick = { showMenu = false },
                             modifier = Modifier.size(24.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,

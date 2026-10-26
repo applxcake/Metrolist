@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -395,12 +396,13 @@ private fun WindowScope.AppContent(
                                 UiState.showSignIn = true
                                 UiState.showSwitchChannel = false
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.action_login))
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice) {
+                        TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(Res.string.action_not_now))
                         }
                     },
@@ -412,7 +414,7 @@ private fun WindowScope.AppContent(
                     title = { Text(stringResource(Res.string.playback_error)) },
                     text = { Text(PlayerState.playerErrorMessage) },
                     confirmButton = {
-                        TextButton(onClick = { PlayerState.showPlayerError = false }) {
+                        TextButton(onClick = { PlayerState.showPlayerError = false }, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(Res.string.ok))
                         }
                     },

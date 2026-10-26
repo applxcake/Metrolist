@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens.settings
 
 import android.content.Context
@@ -14,7 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -307,6 +311,7 @@ private fun PinnedPlaylistDialog(
             TextButton(
                 onClick = onSave,
                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.save))
             }
@@ -315,6 +320,7 @@ private fun PinnedPlaylistDialog(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.cancel))
             }

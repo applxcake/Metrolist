@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.foundation.layout.Column
@@ -5,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -477,13 +481,16 @@ internal fun MobileItemMenu(
                 onDismissRequest = { onDismiss() },
                 title = { Text(item.title) },
                 confirmButton = {
-                    TextButton(onClick = {
-                        onDismiss()
-                        onOpenItem(item)
-                    }) { Text(stringResource(Res.string.play)) }
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenItem(item)
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.play)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onDismiss() }) { Text(stringResource(Res.string.dismiss)) }
+                    TextButton(onClick = { onDismiss() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.dismiss)) }
                 },
             )
         }

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.layout.Box
@@ -6,8 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -29,12 +33,10 @@ import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_queue
-import com.metrolist.shared.generated.resources.lock_queue
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.generated.resources.removed_from_queue
 import com.metrolist.shared.generated.resources.undo
-import com.metrolist.shared.generated.resources.unlock_queue
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewAspectRatio
@@ -67,7 +69,7 @@ internal fun DesktopQueueContent(
     val downloadStates by DownloadManager.downloadStates.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val relatedSongs = PlayerState.relatedSongs
-    var isQueueLocked by remember { mutableStateOf(Settings.shared.isQueueLocked) }
+    val isQueueLocked = Settings.shared.isQueueLocked
     var selectedEntryKeys by remember { mutableStateOf(setOf<Long>()) }
     var menuSong by remember { mutableStateOf<Pair<Long, SongItem>?>(null) }
     var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
@@ -282,21 +284,7 @@ internal fun DesktopQueueContent(
                     }
                 },
                 headerActions = {
-                    IconButton(
-                        onClick = {
-                            isQueueLocked = !isQueueLocked
-                            Settings.shared.isQueueLocked = isQueueLocked
-                        },
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            if (isQueueLocked) MetrolistIcons.Rounded.Lock else MetrolistIcons.Rounded.LockOpen,
-                            contentDescription = stringResource(if (isQueueLocked) Res.string.unlock_queue else Res.string.lock_queue),
-                            tint = if (isQueueLocked) colorScheme.primary else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp), shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             MetrolistIcons.Default.Close,
                             contentDescription = stringResource(Res.string.close_queue),

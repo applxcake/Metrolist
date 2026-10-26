@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui
 
 import android.app.SearchManager
@@ -12,10 +14,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -44,9 +43,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -298,8 +300,7 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
-import com.metrolist.shared.ui.navigation.navigationEnterTransition
-import com.metrolist.shared.ui.navigation.navigationExitTransition
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
 import com.metrolist.shared.ui.navigation.withPointerInput
@@ -477,12 +478,13 @@ fun MetrolistApp(
                             YouTubeSessionState.dismissExpiredSessionNotice()
                             navigator.navigate(Screen.Login)
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.action_login))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice) {
+                    TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.action_not_now))
                     }
                 },
@@ -569,12 +571,13 @@ fun MetrolistApp(
                             navigator.navigate(Screen.UpdateDetails)
                             updateScope.launch { AppUpdateManager.download(context, release) }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.updates_action))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { updatePrompt = null }) {
+                    TextButton(onClick = { updatePrompt = null }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.action_not_now))
                     }
                 },
@@ -772,8 +775,7 @@ fun MetrolistApp(
         }
         val menuState = remember { MenuState() }
         val menuAnchor = rememberCursorContextMenuState()
-        val navigationEnter = if (useDesktopUi) fadeIn() else navigationEnterTransition()
-        val navigationExit = if (useDesktopUi) fadeOut() else navigationExitTransition()
+        val navigationMotion = rememberNavigationMotion()
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
 
@@ -1160,12 +1162,7 @@ fun MetrolistApp(
                                                             title =
                                                                 when (navigationState.topLevelRoute) {
                                                                     Screen.Home -> {
-                                                                        val home = stringResource(Res.string.home)
-                                                                        if (playbackNetworkState.connected) {
-                                                                            home
-                                                                        } else {
-                                                                            "$home · ${stringResource(Res.string.offline_mode)}"
-                                                                        }
+                                                                        stringResource(Res.string.home)
                                                                     }
 
                                                                     Screen.Library -> {
@@ -1183,11 +1180,21 @@ fun MetrolistApp(
                                                             showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
                                                         )
                                                     },
+                                                    subtitle = {
+                                                        if (navigationState.topLevelRoute == Screen.Home &&
+                                                            !playbackNetworkState.connected
+                                                        ) {
+                                                            Text(stringResource(Res.string.offline_mode))
+                                                        }
+                                                    },
                                                     actions = {
                                                         if (navigationState.topLevelRoute == Screen.Library &&
                                                             downloadRequests.any { it.state.isRunnable }
                                                         ) {
-                                                            IconButton(onClick = { navigator.navigate(Screen.Downloads) }) {
+                                                            IconButton(
+                                                                onClick = { navigator.navigate(Screen.Downloads) },
+                                                                shapes = IconButtonDefaults.shapes(),
+                                                            ) {
                                                                 Icon(
                                                                     MetrolistIcons.Outlined.Download,
                                                                     contentDescription = stringResource(Res.string.downloads),
@@ -1203,6 +1210,7 @@ fun MetrolistApp(
                                                                         scale = 1.08f,
                                                                         bringIntoView = false,
                                                                     ),
+                                                                shapes = IconButtonDefaults.shapes(),
                                                             ) {
                                                                 Icon(
                                                                     MetrolistIcons.Outlined.Settings,
@@ -1219,6 +1227,7 @@ fun MetrolistApp(
                                                                     scale = 1.08f,
                                                                     bringIntoView = false,
                                                                 ),
+                                                            shapes = IconButtonDefaults.shapes(),
                                                         ) {
                                                             Icon(
                                                                 MetrolistIcons.Outlined.Group,
@@ -1242,6 +1251,7 @@ fun MetrolistApp(
                                                                         scale = 1.08f,
                                                                         bringIntoView = false,
                                                                     ),
+                                                                shapes = IconButtonDefaults.shapes(),
                                                             ) {
                                                                 TopBarProfileAvatar(
                                                                     accountName = accountName,
@@ -1395,10 +1405,29 @@ fun MetrolistApp(
                                                                     }
                                                                 },
                                                                 sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                                transitionSpec = { navigationEnter togetherWith navigationExit },
-                                                                popTransitionSpec = { navigationEnter togetherWith navigationExit },
+                                                                transitionSpec = {
+                                                                    if (useDesktopUi) {
+                                                                        navigationMotion.fadeThrough()
+                                                                    } else {
+                                                                        navigationMotion
+                                                                            .push()
+                                                                    }
+                                                                },
+                                                                popTransitionSpec = {
+                                                                    if (useDesktopUi) {
+                                                                        navigationMotion.fadeThrough()
+                                                                    } else {
+                                                                        navigationMotion
+                                                                            .pop()
+                                                                    }
+                                                                },
                                                                 predictivePopTransitionSpec = {
-                                                                    navigationEnter togetherWith navigationExit
+                                                                    if (useDesktopUi) {
+                                                                        navigationMotion.fadeThrough()
+                                                                    } else {
+                                                                        navigationMotion
+                                                                            .predictivePop()
+                                                                    }
                                                                 },
                                                             )
                                                         }
@@ -1566,6 +1595,7 @@ fun MetrolistApp(
                                             playerConnection.togglePlayPause()
                                         }
                                     },
+                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text(stringResource(Res.string.play))
                                 }
@@ -1576,6 +1606,7 @@ fun MetrolistApp(
                                         Settings.shared.pendingContinuePlayback = false
                                         showContinuePlaybackPrompt = false
                                     },
+                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text(stringResource(Res.string.action_not_now))
                                 }
@@ -1647,13 +1678,14 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
                         AndroidListenTogetherManager.suggestTrack(pending.song)
                         request = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.listen_together_guest_queue))
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { request = null }) {
+                    TextButton(onClick = { request = null }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.cancel))
                     }
                     TextButton(
@@ -1674,6 +1706,7 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
                                 }
                             }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.listen_together_guest_solo))
                     }

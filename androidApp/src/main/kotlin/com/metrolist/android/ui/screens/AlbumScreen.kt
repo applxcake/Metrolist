@@ -24,10 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -77,6 +79,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
+import com.metrolist.shared.ui.components.CollectionPreviews
+import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -116,6 +120,8 @@ fun AlbumScreen(
 
     val albumPage by viewModel.albumPage
     val albumInfo = albumPage?.album
+    // The tapped item already knows the cover and title; show them while the full page loads.
+    val preview = remember(albumId) { CollectionPreviews.album(albumId) }
     val songs = albumPage?.songs ?: emptyList()
     val isLoading by viewModel.isLoading
     val isLoadingMore by viewModel.isLoadingMore
@@ -246,7 +252,7 @@ fun AlbumScreen(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBackClick) {
+                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.back),
@@ -254,7 +260,7 @@ fun AlbumScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showMenu = true }) {
+                        IconButton(onClick = { showMenu = true }, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
                         }
                     },
@@ -271,7 +277,7 @@ fun AlbumScreen(
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
         Box(modifier = Modifier.fillMaxSize()) {
             when {
-                isLoading && albumInfo == null -> {
+                isLoading && albumInfo == null && preview == null -> {
                     CollectionLoadingPlaceholder(
                         modifier = Modifier.padding(top = paddingValues.calculateTopPadding()),
                     )
@@ -287,11 +293,14 @@ fun AlbumScreen(
                     ) {
                         Text(text = error?.takeIf(String::isNotBlank) ?: stringResource(Res.string.album_load_error))
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = { viewModel.refresh() }) { Text(stringResource(Res.string.retry)) }
+                        TextButton(
+                            onClick = { viewModel.refresh() },
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.retry)) }
                     }
                 }
 
-                songs.isEmpty() && albumInfo == null -> {
+                !isLoading && songs.isEmpty() && albumInfo == null -> {
                     Column(
                         Modifier
                             .fillMaxSize()
@@ -304,18 +313,22 @@ fun AlbumScreen(
                 }
 
                 else -> {
-                    albumInfo?.let { info ->
+                    (albumInfo ?: preview)?.let { info ->
                         AlbumContent(
                             album = info,
                             songs = songs,
                             text = albumContentText(),
                             paginationContent = {
-                                Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
-                                    if (isLoadingMore) {
-                                        ContainedLoadingIndicator()
-                                    } else if (error != null) {
-                                        TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE) }) {
-                                            Text(stringResource(Res.string.retry))
+                                if (albumInfo == null) {
+                                    CollectionSongsLoadingPlaceholder()
+                                } else {
+                                    Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
+                                        if (isLoadingMore) {
+                                            ContainedLoadingIndicator()
+                                        } else if (error != null) {
+                                            TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE) }, shapes = ButtonDefaults.shapes()) {
+                                                Text(stringResource(Res.string.retry))
+                                            }
                                         }
                                     }
                                 }
@@ -342,7 +355,7 @@ fun AlbumScreen(
                                     if (selection.active) {
                                         Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                                     } else {
-                                        IconButton(onClick = { selectedMenuSong = song }) {
+                                        IconButton(onClick = { selectedMenuSong = song }, shapes = IconButtonDefaults.shapes()) {
                                             Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                                         }
                                     }

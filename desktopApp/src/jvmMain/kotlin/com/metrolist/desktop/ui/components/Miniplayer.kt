@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -333,6 +335,7 @@ private fun StandardMiniplayer(
                 IconButton(
                     onClick = { Settings.shared.miniplayerFocusMode = !Settings.shared.miniplayerFocusMode },
                     modifier = Modifier.size(40.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Fullscreen,
@@ -344,6 +347,7 @@ private fun StandardMiniplayer(
                 IconButton(
                     onClick = { PlayerState.showMiniplayer = false },
                     modifier = Modifier.size(40.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Close,
@@ -419,6 +423,7 @@ private fun FocusModeMiniplayer(
                         IconButton(
                             onClick = { Settings.shared.miniplayerFocusMode = !Settings.shared.miniplayerFocusMode },
                             modifier = Modifier.size(40.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Outlined.FullscreenExit,
@@ -430,6 +435,7 @@ private fun FocusModeMiniplayer(
                         IconButton(
                             onClick = { PlayerState.showMiniplayer = false },
                             modifier = Modifier.size(40.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Outlined.Close,
@@ -494,6 +500,7 @@ private fun FocusModeMiniplayer(
                                             containerColor = colorScheme.secondaryContainer,
                                             contentColor = colorScheme.onSecondaryContainer,
                                         ),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Rounded.SkipPrevious,
@@ -548,6 +555,7 @@ private fun FocusModeMiniplayer(
                                             containerColor = colorScheme.secondaryContainer,
                                             contentColor = colorScheme.onSecondaryContainer,
                                         ),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Rounded.SkipNext,

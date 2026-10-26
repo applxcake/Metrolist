@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -115,11 +119,14 @@ fun AddToPlaylistDialog() {
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                             )
                             Text(stringResource(Res.string.sign_in_to_add_playlists), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = {
-                                dismiss()
-                                UiState.showSignIn = true
-                                UiState.showSwitchChannel = false
-                            }) {
+                            Button(
+                                onClick = {
+                                    dismiss()
+                                    UiState.showSignIn = true
+                                    UiState.showSwitchChannel = false
+                                },
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
                                 Text(stringResource(Res.string.sign_in))
                             }
                         }
@@ -199,12 +206,15 @@ fun AddToPlaylistDialog() {
             }
         },
         confirmButton = {
-            TextButton(enabled = !addInProgress, onClick = { creating = true }) {
+            TextButton(enabled = !addInProgress, onClick = { creating = true }, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.playlist_create_action))
             }
         },
         dismissButton = {
-            TextButton(onClick = { if (addInProgress) PlayerState.cancelPlaylistAddition() else dismiss() }) {
+            TextButton(
+                onClick = { if (addInProgress) PlayerState.cancelPlaylistAddition() else dismiss() },
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(Res.string.cancel))
             }
         },

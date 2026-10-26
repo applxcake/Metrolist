@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -99,6 +103,7 @@ internal fun DesktopAccountPlaylistPickerDialog(
                                     },
                                 )
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(
                                 stringResource(
@@ -185,12 +190,13 @@ internal fun DesktopAccountPlaylistPickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismissRequest) {
+                    TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.cancel))
                     }
                     TextButton(
                         onClick = onReview,
                         enabled = selectedIds.isNotEmpty(),
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(pluralStringResource(Res.plurals.import_playlists, selectedIds.size))
                     }

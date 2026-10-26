@@ -1,5 +1,7 @@
 @file:Suppress("FunctionName")
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.animation.AnimatedVisibility
@@ -25,16 +27,20 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -311,14 +317,16 @@ internal fun MobileLibrary(
                                 modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
                                 content = content,
                             )
-                            DropdownMenu(expanded = autoMenuExpanded, onDismissRequest = { autoMenuExpanded = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(Res.string.hide_from_library_local)) },
-                                    onClick = {
-                                        HiddenLibraryItems.hide(hiddenItem)
-                                        autoMenuExpanded = false
-                                    },
-                                )
+                            DropdownMenuPopup(expanded = autoMenuExpanded, onDismissRequest = { autoMenuExpanded = false }) {
+                                DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.hide_from_library_local)) },
+                                        onClick = {
+                                            HiddenLibraryItems.hide(hiddenItem)
+                                            autoMenuExpanded = false
+                                        },
+                                    )
+                                }
                             }
                         }
                     },
@@ -612,7 +620,7 @@ internal fun MobileSongCollectionScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(errorText)
-                Button(onClick = { retryGeneration++ }, modifier = Modifier.padding(top = 12.dp)) {
+                Button(onClick = { retryGeneration++ }, modifier = Modifier.padding(top = 12.dp), shapes = ButtonDefaults.shapes()) {
                     Text(retryText)
                 }
             }
@@ -769,7 +777,7 @@ internal fun MobileSongCollectionScreen(
                             val occurrenceKey = displayedRows[index].second
                             Checkbox(checked = selection.isSelected(occurrenceKey), onCheckedChange = { selection.toggle(occurrenceKey) })
                         } else {
-                            IconButton(onClick = { openSongMenu(song) }) {
+                            IconButton(onClick = { openSongMenu(song) }, shapes = IconButtonDefaults.shapes()) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                             }
                         }
@@ -851,14 +859,20 @@ internal fun MobileSongCollectionScreen(
                     },
                     text = { Text(stringResource(Res.string.stored_remove_selected_message)) },
                     confirmButton = {
-                        TextButton(onClick = {
-                            confirmRemoveSelected = false
-                            onRemoveDownloads(selectedSongs.map(SongItem::id))
-                            selection.exit()
-                        }) { Text(stringResource(Res.string.remove), color = MaterialTheme.colorScheme.error) }
+                        TextButton(
+                            onClick = {
+                                confirmRemoveSelected = false
+                                onRemoveDownloads(selectedSongs.map(SongItem::id))
+                                selection.exit()
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.remove), color = MaterialTheme.colorScheme.error) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { confirmRemoveSelected = false }) { Text(stringResource(Res.string.cancel)) }
+                        TextButton(
+                            onClick = { confirmRemoveSelected = false },
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }

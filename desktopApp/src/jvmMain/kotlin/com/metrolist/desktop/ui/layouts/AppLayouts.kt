@@ -6,6 +6,7 @@
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     androidx.compose.ui.ExperimentalComposeUiApi::class,
+    ExperimentalMaterial3ExpressiveApi::class,
 )
 
 package com.metrolist.desktop.ui.layouts
@@ -24,8 +25,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.WideNavigationRailDefaults
@@ -202,6 +205,7 @@ private fun DesktopNavigationScaffold(
                 IconButton(
                     onClick = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
                     modifier = Modifier.size(36.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
@@ -440,6 +444,7 @@ private fun StandardContentSurface(
                 IconButton(
                     onClick = { navigator.goBack() },
                     modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         MetrolistIcons.AutoMirrored.Filled.ArrowBack,

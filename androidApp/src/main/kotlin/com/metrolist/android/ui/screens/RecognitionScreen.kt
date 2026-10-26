@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import android.Manifest
@@ -53,6 +55,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,6 +64,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
@@ -247,7 +251,7 @@ fun RecognitionScreen(
         title = stringResource(Res.string.recognition),
         onNavigateBack = onNavigateBack,
         actions = {
-            IconButton(onClick = onNavigateToHistory) {
+            IconButton(onClick = onNavigateToHistory, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.History,
                     contentDescription = stringResource(Res.string.recognition_history),
@@ -468,7 +472,7 @@ fun RecognitionHistoryContent(
                     },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { onQueryChange("") }) {
+                            IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
                                 Icon(
                                     imageVector = MetrolistIcons.Default.Clear,
                                     contentDescription = stringResource(Res.string.clear_search),
@@ -597,7 +601,7 @@ private fun RecognitionHistoryRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = onDelete, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Delete,
                     contentDescription = stringResource(Res.string.delete),
@@ -903,6 +907,7 @@ private fun RecognitionCaptureFooter(
                 FilledTonalButton(
                     onClick = onCancel,
                     modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.Close,
@@ -1403,6 +1408,7 @@ private fun RecognitionMessageContent(
             Button(
                 onClick = onRetry,
                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Refresh,

@@ -390,6 +390,7 @@ class HomeShelfCache {
             state.copy(
                 isLoading = false,
                 isRefreshing = false,
+                isRevalidating = false,
                 isContentLoading = false,
                 isAllContentPending = false,
                 isLoadingMore = false,

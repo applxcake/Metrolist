@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
@@ -35,9 +37,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -171,7 +175,7 @@ fun OnboardingContent(
                                 welcomeContent(Modifier.size(24.dp))
                                 Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.weight(1f))
-                                IconButton(onClick = { paused = !paused }) {
+                                IconButton(onClick = { paused = !paused }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
                                         if (paused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
                                         contentDescription = stringResource(if (paused) Res.string.play else Res.string.pause),
@@ -286,7 +290,7 @@ fun OnboardingContent(
 @Composable
 private fun PrivacyLink() {
     val uriHandler = LocalUriHandler.current
-    TextButton(onClick = { runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } }) {
+    TextButton(onClick = { runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } }, shapes = ButtonDefaults.shapes()) {
         Text(stringResource(Res.string.onboarding_privacy_policy))
     }
 }
@@ -304,7 +308,7 @@ private fun OnboardingBottomActions(
     )
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         content.onBack?.let { back ->
-            IconButton(onClick = back, enabled = !content.isWorking) {
+            IconButton(onClick = back, enabled = !content.isWorking, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = content.backLabel)
             }
         }
@@ -314,6 +318,7 @@ private fun OnboardingBottomActions(
                     onClick = content.onSecondary ?: {},
                     enabled = !content.isWorking,
                     modifier = preferredActionModifier.weight(secondaryWeight.coerceAtLeast(0.001f)).heightIn(min = 56.dp),
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(secondary) }
             } ?: run {
                 if (secondaryWeight > 0f) Spacer(Modifier.weight(secondaryWeight))
@@ -326,6 +331,7 @@ private fun OnboardingBottomActions(
                 (if (content.secondaryLabel == null) preferredActionModifier else Modifier)
                     .weight(if (content.page == OnboardingPage.WELCOME) 1f else 3f - secondaryWeight)
                     .heightIn(min = if (content.page == OnboardingPage.WELCOME) 64.dp else 56.dp),
+            shapes = ButtonDefaults.shapes(),
         ) {
             if (content.page == OnboardingPage.WELCOME) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, contentDescription = content.primaryLabel)

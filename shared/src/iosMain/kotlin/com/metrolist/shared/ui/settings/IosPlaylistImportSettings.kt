@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -274,7 +278,7 @@ fun IosPlaylistImportSettings(
             minLines = 2,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { loadPlaylist() }, enabled = operation == null && input.isNotBlank()) {
+            Button(onClick = { loadPlaylist() }, enabled = operation == null && input.isNotBlank(), shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.load_playlist))
             }
             if (onPickPlaylistFile != null) {
@@ -303,6 +307,7 @@ fun IosPlaylistImportSettings(
                             }
                     },
                     enabled = operation == null,
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_action_choose_file))
                 }
@@ -344,6 +349,7 @@ fun IosPlaylistImportSettings(
             Button(
                 onClick = { startImport(destination) },
                 enabled = operation == null && title.isNotBlank() && tracks.isNotEmpty(),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.import_action_start))
             }
@@ -351,8 +357,8 @@ fun IosPlaylistImportSettings(
 
         if (operation != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator()
-                TextButton(onClick = { operation?.cancel() }) {
+                LoadingIndicator()
+                TextButton(onClick = { operation?.cancel() }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.import_cancel))
                 }
             }
@@ -390,12 +396,12 @@ fun IosPlaylistImportSettings(
                 Text(stringResource(Res.string.import_duplicate_playlist_message, detected.existingPlaylistName, detected.trackCount))
             },
             confirmButton = {
-                TextButton(onClick = { startImport(destination, skipDuplicateCheck = true) }) {
+                TextButton(onClick = { startImport(destination, skipDuplicateCheck = true) }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.import_duplicate_playlist_import_anyway))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { duplicate = null }) {
+                TextButton(onClick = { duplicate = null }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.import_duplicate_playlist_skip))
                 }
             },

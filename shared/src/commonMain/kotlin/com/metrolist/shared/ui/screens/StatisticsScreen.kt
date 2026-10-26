@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.core.Animatable
@@ -34,9 +36,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -168,7 +172,7 @@ fun StatisticsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onNavigateBack != null) {
-                        IconButton(onClick = onNavigateBack) {
+                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.back),
@@ -182,7 +186,7 @@ fun StatisticsScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     if (onRefresh != null) {
-                        IconButton(onClick = onRefresh, enabled = !state.isLoading) {
+                        IconButton(onClick = onRefresh, enabled = !state.isLoading, shapes = IconButtonDefaults.shapes()) {
                             Icon(
                                 MetrolistIcons.Outlined.Refresh,
                                 contentDescription = stringResource(Res.string.statistics_refresh),
@@ -428,7 +432,7 @@ fun StatisticsDetailScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(Res.string.back),
@@ -472,7 +476,11 @@ fun StatisticsDetailScreen(
                             shape = artworkShape,
                         )
                         if (isTrack && onSongMenu != null) {
-                            FilledTonalIconButton(onClick = { onSongMenu(item) }, modifier = Modifier.align(Alignment.TopEnd)) {
+                            FilledTonalIconButton(
+                                onClick = { onSongMenu(item) },
+                                modifier = Modifier.align(Alignment.TopEnd),
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                             }
                         }
@@ -484,6 +492,7 @@ fun StatisticsDetailScreen(
                                         .align(Alignment.BottomEnd)
                                         .padding(4.dp)
                                         .size(32.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     MetrolistIcons.Rounded.PlayArrow,
@@ -598,7 +607,11 @@ private fun StatisticsCarousel(
                                 shape = if (item.circularArtwork) CircleShape else RoundedCornerShape(uiEnhanced(8.dp, 12.dp)),
                             )
                             if (isTrack && onSongMenu != null) {
-                                FilledTonalIconButton(onClick = { onSongMenu(item) }, modifier = Modifier.align(Alignment.TopEnd)) {
+                                FilledTonalIconButton(
+                                    onClick = { onSongMenu(item) },
+                                    modifier = Modifier.align(Alignment.TopEnd),
+                                    shapes = IconButtonDefaults.shapes(),
+                                ) {
                                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                                 }
                             }
@@ -610,6 +623,7 @@ private fun StatisticsCarousel(
                                             .align(Alignment.BottomEnd)
                                             .padding(4.dp)
                                             .size(32.dp),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Rounded.PlayArrow,

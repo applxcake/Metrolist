@@ -1,10 +1,20 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,13 +32,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,17 +58,20 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -77,8 +96,6 @@ import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.navigationEnterTransition
-import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.settings.SettingsNavigationRow
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -164,11 +181,23 @@ fun AccountMenu(
     }
 
     val animateDismiss = { isVisible = false }
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val layoutDirection = LocalLayoutDirection.current
+    // Grow out of the anchor's corner; the modal variant is centered.
+    val origin =
+        when {
+            modal -> TransformOrigin.Center
+            alignToAnchorEnd == (layoutDirection == LayoutDirection.Ltr) -> TransformOrigin(1f, 0f)
+            else -> TransformOrigin(0f, 0f)
+        }
     val menuContent: @Composable () -> Unit = {
         AnimatedVisibility(
             visible = isVisible,
-            enter = navigationEnterTransition(),
-            exit = navigationExitTransition(),
+            enter = fadeIn(effects) + scaleIn(spatial, initialScale = 0.8f, transformOrigin = origin),
+            exit = fadeOut(fastEffects) + scaleOut(fastSpatial, targetScale = 0.9f, transformOrigin = origin),
         ) {
             Card(
                 modifier =
@@ -176,9 +205,9 @@ fun AccountMenu(
                         .width(menuWidth)
                         .heightIn(max = maxMenuHeight)
                         .then(if (modal) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 AccountMenuContent(
                     isSignedIn = isSignedIn,
@@ -222,6 +251,7 @@ fun AccountMenu(
                     initialFocusRequester = initialFocusRequester,
                     focusModifier = focusModifier,
                     afterMenuContent = afterMenuContent,
+                    onClose = animateDismiss,
                 )
             }
         }
@@ -283,6 +313,8 @@ internal fun AccountMenuContent(
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
+    // Only the desktop popup shows a close button; the mobile dialog dismisses by tapping outside or going back.
+    onClose: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -291,80 +323,34 @@ internal fun AccountMenuContent(
 
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).then(modifier),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                stringResource(Res.string.account_menu_title, BuildConfig.APP_VERSION),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.primary,
-            )
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(48.dp).then(focusModifier(CircleShape)),
-            ) {
-                Icon(
-                    MetrolistIcons.Default.Close,
-                    contentDescription = stringResource(Res.string.close),
-                    modifier = Modifier.size(24.dp),
-                    tint = colorScheme.primary,
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            SettingsNavigationRow(
-                title =
-                    if (isSignedIn) {
-                        accountName?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.account_user_icon)
-                    } else {
-                        stringResource(Res.string.account_sign_in)
-                    },
-                icon = MetrolistIcons.Outlined.AccountCircle,
-                subtitle = accountSubtitle?.takeIf { isSignedIn && it.isNotBlank() },
-                customIcon =
-                    if (isSignedIn && !accountImageUrl.isNullOrBlank()) {
-                        { tint ->
-                            AsyncImage(
-                                url = accountImageUrl,
-                                modifier = Modifier.size(36.dp).clip(CircleShape),
-                                shape = CircleShape,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                iconSize = 28.dp,
-                iconTint = colorScheme.primary,
-                first = true,
-                last = false,
-                modifier =
+        AccountMenuHero(
+            isSignedIn = isSignedIn,
+            accountName = accountName,
+            accountSubtitle = accountSubtitle,
+            accountImageUrl = accountImageUrl,
+            onClick = {
+                onDismiss()
+                if (isSignedIn) {
+                    onNavigateToSettings()
+                } else {
+                    onSignIn()
+                }
+            },
+            onClose = onClose,
+            modifier =
+                Modifier.expressiveEntrance(0).then(
                     if (!isSignedIn && initialFocusRequester != null) {
                         Modifier.focusRequester(initialFocusRequester)
                     } else {
                         Modifier
                     },
-                trailingContent = null,
-                onClick = {
-                    onDismiss()
-                    if (isSignedIn) {
-                        onNavigateToSettings()
-                    } else {
-                        onSignIn()
-                    }
-                },
-                focusModifier = focusModifier,
-            )
+                ),
+            focusModifier = focusModifier,
+        )
+
+        AccountMenuGroup(Modifier.expressiveEntrance(1)) {
             SettingsNavigationRow(
                 title =
                     stringResource(
@@ -374,7 +360,7 @@ internal fun AccountMenuContent(
                 iconSize = 28.dp,
                 iconTint = colorScheme.primary,
                 trailingContent = null,
-                first = false,
+                first = true,
                 last = !isSignedIn,
                 onClick = {
                     onDismiss()
@@ -413,10 +399,7 @@ internal fun AccountMenuContent(
         }
 
         if (showHistory || statisticsVisible) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+            AccountMenuGroup(Modifier.expressiveEntrance(2)) {
                 if (showHistory) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.menu_history),
@@ -452,10 +435,7 @@ internal fun AccountMenuContent(
             }
         }
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        AccountMenuGroup(Modifier.expressiveEntrance(3)) {
             if (showIntegrations) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.integrations),
@@ -488,18 +468,26 @@ internal fun AccountMenuContent(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        Text(
-            stringResource(Res.string.account_menu_license),
-            style = MaterialTheme.typography.bodySmall,
-            color = colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            textAlign = TextAlign.Center,
-        )
-
         afterMenuContent?.invoke(this)
-        Spacer(Modifier.height(6.dp))
+
+        Column(
+            modifier = Modifier.fillMaxWidth().expressiveEntrance(4).padding(top = 4.dp, bottom = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                stringResource(Res.string.account_menu_title, BuildConfig.APP_VERSION),
+                style = MaterialTheme.typography.labelLarge,
+                color = colorScheme.primary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                stringResource(Res.string.account_menu_license),
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 
     if (showLogoutDialog) {
@@ -513,15 +501,131 @@ internal fun AccountMenuContent(
                         showLogoutDialog = false
                         onLogout()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.action_logout), color = colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
+                TextButton(onClick = { showLogoutDialog = false }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun AccountMenuGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
+}
+
+/** Profile header: the avatar springs into an Expressive cookie shape over a tonal backdrop. */
+@Composable
+private fun AccountMenuHero(
+    isSignedIn: Boolean,
+    accountName: String?,
+    accountSubtitle: String?,
+    accountImageUrl: String?,
+    onClick: () -> Unit,
+    onClose: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    focusModifier: @Composable (Shape) -> Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val heroShape = RoundedCornerShape(28.dp)
+    val avatarShape = MaterialShapes.Cookie9Sided.toShape()
+    val reveal = remember { Animatable(0f) }
+    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) { reveal.animateTo(1f, spatial) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        if (pressed) 0.94f else 1f,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "accountHeroPress",
+    )
+    val title =
+        if (isSignedIn) {
+            accountName?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.account_user_icon)
+        } else {
+            stringResource(Res.string.account_sign_in)
+        }
+    val subtitle = accountSubtitle?.takeIf { isSignedIn && it.isNotBlank() }
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .then(focusModifier(heroShape))
+                .clip(heroShape)
+                .background(colorScheme.primaryContainer)
+                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
+                .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (onClose != null) 4.dp else 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier.size(64.dp).graphicsLayer {
+                    val value = reveal.value
+                    val scale = (0.6f + 0.4f * value) * pressScale
+                    scaleX = scale
+                    scaleY = scale
+                    rotationZ = (1f - value) * -45f
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.fillMaxSize().clip(avatarShape).background(colorScheme.primary))
+            if (isSignedIn && !accountImageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    url = accountImageUrl,
+                    modifier = Modifier.size(56.dp).clip(avatarShape),
+                    shape = avatarShape,
+                )
+            } else {
+                Icon(
+                    MetrolistIcons.Outlined.AccountCircle,
+                    contentDescription = null,
+                    tint = colorScheme.onPrimary,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            subtitle?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (onClose != null) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.size(48.dp).then(focusModifier(CircleShape)),
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(
+                    MetrolistIcons.Default.Close,
+                    contentDescription = stringResource(Res.string.close),
+                    tint = colorScheme.onPrimaryContainer,
+                )
+            }
+        }
     }
 }

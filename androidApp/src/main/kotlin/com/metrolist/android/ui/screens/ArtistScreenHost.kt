@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -186,7 +187,10 @@ fun ArtistScreenHost(
                 if (title !in uiState.failedSections) viewModel.shared.loadSection(title)
             }
             if (title in uiState.failedSections) {
-                TextButton(onClick = { viewModel.shared.loadSection(title) }) { Text(stringResource(Res.string.retry)) }
+                TextButton(
+                    onClick = { viewModel.shared.loadSection(title) },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.retry)) }
             } else {
                 ContainedLoadingIndicator()
             }

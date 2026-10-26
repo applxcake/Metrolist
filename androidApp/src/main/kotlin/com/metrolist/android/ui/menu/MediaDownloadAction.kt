@@ -1,6 +1,10 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.menu
 
 import android.widget.Toast
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -164,14 +168,20 @@ internal fun rememberMediaDownloadAction(
                     title = { Text(pluralStringResource(Res.plurals.stored_remove_selected_title, ids.size, ids.size)) },
                     text = { Text(stringResource(Res.string.stored_remove_selected_message)) },
                     confirmButton = {
-                        TextButton(onClick = {
-                            pendingRemovalIds = null
-                            remove(ids)
-                            onConfirmed()
-                        }) { Text(stringResource(Res.string.remove)) }
+                        TextButton(
+                            onClick = {
+                                pendingRemovalIds = null
+                                remove(ids)
+                                onConfirmed()
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.remove)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { pendingRemovalIds = null }) { Text(stringResource(Res.string.cancel)) }
+                        TextButton(
+                            onClick = { pendingRemovalIds = null },
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }

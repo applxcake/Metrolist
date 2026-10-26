@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @file:Suppress("ktlint:standard:no-wildcard-imports")
 
 package com.metrolist.shared.ui.settings
@@ -24,10 +24,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -722,11 +725,11 @@ private fun DiscordErrorPanel(
             Icon(MetrolistIcons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error)
             Spacer(Modifier.width(12.dp))
             Text(message, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-            IconButton(onClick = DiscordRpcManager::clearLastError) {
+            IconButton(onClick = DiscordRpcManager::clearLastError, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.Close, stringResource(Res.string.dismiss))
             }
         }
-        TextButton(onClick = { host.onCopyText(errorTitle, message) }) {
+        TextButton(onClick = { host.onCopyText(errorTitle, message) }, shapes = ButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Outlined.ContentCopy, null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(Res.string.copy))
@@ -809,7 +812,7 @@ private fun DiscordPresencePreview(
             activity.button1Label?.let { label -> activity.button1Url?.let { label to it } },
             activity.button2Label?.let { label -> activity.button2Url?.let { label to it } },
         ).forEach { (label, url) ->
-            Button(onClick = { onOpenUrl(url) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+            Button(onClick = { onOpenUrl(url) }, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) { Text(label) }
         }
     }
 }
@@ -869,7 +872,7 @@ private fun ScrobbleLoginDialog(
                     textObfuscationMode = TextObfuscationMode.Hidden,
                 )
                 if (!isLastFm) {
-                    TextButton(onClick = { onOpenUrl("https://listenbrainz.org/settings/") }) {
+                    TextButton(onClick = { onOpenUrl("https://listenbrainz.org/settings/") }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.listenbrainz_user_token))
                         Spacer(Modifier.width(8.dp))
                         Icon(MetrolistIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.open_website))
@@ -912,16 +915,21 @@ private fun ScrobbleLoginDialog(
                         connecting = false
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 if (connecting) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    LoadingIndicator(Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(stringResource(Res.string.connect))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !connecting) { Text(stringResource(Res.string.cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                enabled = !connecting,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }

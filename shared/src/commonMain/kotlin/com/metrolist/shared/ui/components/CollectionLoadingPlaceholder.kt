@@ -69,6 +69,18 @@ fun CollectionLoadingPlaceholder(modifier: Modifier = Modifier) {
     }
 }
 
+/** Song rows only, under a header that is already known from the item the user opened. */
+@Composable
+fun CollectionSongsLoadingPlaceholder(modifier: Modifier = Modifier) {
+    CollectionSongsPlaceholder(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp)
+            .clearAndSetSemantics { }
+            .loadingShimmer(),
+    )
+}
+
 @Composable
 private fun CollectionCoverPlaceholder(modifier: Modifier) {
     Spacer(modifier.clip(collectionCoverShape()).background(MaterialTheme.colorScheme.surfaceContainerHigh))

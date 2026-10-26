@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -27,8 +29,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -358,7 +362,7 @@ fun SongListItem(
         if (trailingContent != null) {
             trailingContent()
         } else {
-            IconButton(onClick = onShowMenu) {
+            IconButton(onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),
@@ -425,7 +429,12 @@ fun YTGridItem(
                 .clip(gridCellShape())
                 .combinedClickable(
                     enabled = enabled,
-                    onClick = onClick ?: {},
+                    onClick = {
+                        if (onClick != null) {
+                            CollectionPreviews.record(item)
+                            onClick()
+                        }
+                    },
                     onLongClick = onLongClick,
                 ).onSecondaryClick(onLongClick ?: onShowMenu?.let { show -> { show(item) } })
                 .padding(inset)
@@ -507,6 +516,7 @@ fun YTGridItem(
                     IconButton(
                         onClick = { onShowMenu(item) },
                         modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             MetrolistIcons.Default.MoreVert,
@@ -660,7 +670,10 @@ fun YTListItem(
                 .clip(RoundedCornerShape(4.dp))
                 .combinedClickable(
                     enabled = enabled,
-                    onClick = onClick,
+                    onClick = {
+                        CollectionPreviews.record(item)
+                        onClick()
+                    },
                     onLongClick = onLongClick ?: onShowMenu,
                 ).onSecondaryClick(onLongClick ?: onShowMenu)
                 .padding(contentPadding),
@@ -808,7 +821,7 @@ fun YTListItem(
         if (trailingContent != null) {
             trailingContent()
         } else if (onShowMenu != null) {
-            IconButton(onClick = onShowMenu) {
+            IconButton(onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),

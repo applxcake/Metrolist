@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui
 
 import androidx.compose.animation.animateContentSize
@@ -21,9 +23,12 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -411,7 +416,7 @@ fun TokenLoginScreen(
                 TopAppBar(
                     title = { Text(text.title) },
                     navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
+                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = text.back,
@@ -605,7 +610,7 @@ fun TokenLoginBody(
                 label = { Text(text.tokenLabel) },
                 placeholder = { Text(text.tokenPlaceholder) },
                 trailingIcon = {
-                    IconButton(onClick = { onShowTokenChange(!showToken) }) {
+                    IconButton(onClick = { onShowTokenChange(!showToken) }, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             imageVector =
                                 if (showToken) {
@@ -641,7 +646,7 @@ fun TokenLoginBody(
                 label = { Text(text.tokenLabel) },
                 placeholder = { Text(text.tokenPlaceholder) },
                 trailingIcon = {
-                    IconButton(onClick = { onShowTokenChange(!showToken) }) {
+                    IconButton(onClick = { onShowTokenChange(!showToken) }, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             imageVector =
                                 if (showToken) {
@@ -680,6 +685,7 @@ fun TokenLoginBody(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp),
+            shapes = ButtonDefaults.shapes(),
         ) {
             Text(primaryAction)
         }

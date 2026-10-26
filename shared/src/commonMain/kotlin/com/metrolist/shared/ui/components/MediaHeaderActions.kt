@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -33,6 +35,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
@@ -179,6 +182,7 @@ fun MediaHeaderActions(
                                     MaterialTheme.colorScheme.onSecondaryContainer
                                 },
                         ),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
@@ -198,6 +202,7 @@ fun MediaHeaderActions(
                         IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                         ),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Default.Edit,
@@ -211,6 +216,7 @@ fun MediaHeaderActions(
                     checked = isFavorite,
                     onCheckedChange = { onFavorite() },
                     modifier = Modifier.size(buttonHeight),
+                    shapes = IconButtonDefaults.toggleableShapes(),
                     colors =
                         IconButtonDefaults.filledTonalIconToggleButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
@@ -234,6 +240,7 @@ fun MediaHeaderActions(
                         IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                         ),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Default.MoreVert,
@@ -243,7 +250,7 @@ fun MediaHeaderActions(
             }
         }
         if (onDownload != null) {
-            TextButton(onClick = onDownload) {
+            TextButton(onClick = onDownload, shapes = ButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Outlined.Download, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.action_download))
@@ -374,6 +381,7 @@ fun CompactSearchBar(
                 IconButton(
                     onClick = { onQueryChange("") },
                     modifier = Modifier.size(24.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Default.Clear,
@@ -386,6 +394,7 @@ fun CompactSearchBar(
                 IconButton(
                     onClick = onClose,
                     modifier = Modifier.size(24.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Default.Close,

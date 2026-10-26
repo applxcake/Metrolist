@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.AnimatedContent
@@ -48,10 +50,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -483,6 +487,7 @@ private fun SearchEmptyState(
                                     )
                                     IconButton(
                                         onClick = { onHistoryItemInsert(historyItem) },
+                                        shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
                                             imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -532,7 +537,7 @@ private fun RecentSectionTitle(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = onClearClick) {
+        IconButton(onClick = onClearClick, shapes = IconButtonDefaults.shapes()) {
             Icon(
                 imageVector = MetrolistIcons.Default.Close,
                 contentDescription = text.clearSection(title),
@@ -555,12 +560,12 @@ private fun ConfirmDeleteDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.tvFocusHighlight(CircleShape)) {
+            TextButton(onClick = onConfirm, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = ButtonDefaults.shapes()) {
                 Text(textData.delete)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) {
+            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = ButtonDefaults.shapes()) {
                 Text(textData.cancel)
             }
         },
@@ -783,6 +788,7 @@ private fun SearchSuggestionRow(
             )
             IconButton(
                 onClick = onInsertClick,
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -1354,7 +1360,7 @@ private fun TopResultCard(
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
-                                IconButton(onClick = { onItemLongClick(mainItem) }) {
+                                IconButton(onClick = { onItemLongClick(mainItem) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                 }
                             }
@@ -1555,7 +1561,7 @@ private fun TopResultCard(
                                     }
                                 }
 
-                                IconButton(onClick = { onItemLongClick(mainItem) }) {
+                                IconButton(onClick = { onItemLongClick(mainItem) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                 }
                             }
@@ -1727,7 +1733,7 @@ private fun TopResultItem(
             }
         }
 
-        IconButton(onClick = onMenuClick) {
+        IconButton(onClick = onMenuClick, shapes = IconButtonDefaults.shapes()) {
             Icon(
                 imageVector = MetrolistIcons.Default.MoreVert,
                 contentDescription = stringResource(Res.string.more_options),

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +22,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -123,6 +127,7 @@ internal fun SpotifyPlaylistPickerDialog(
                                     },
                                 )
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(
                                 stringResource(
@@ -206,9 +211,9 @@ internal fun SpotifyPlaylistPickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                     Spacer(Modifier.width(12.dp))
-                    Button(enabled = selectedUris.isNotEmpty(), onClick = onReview) {
+                    Button(enabled = selectedUris.isNotEmpty(), onClick = onReview, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.spotify_import_review, selectedUris.size))
                     }
                 }
@@ -387,9 +392,9 @@ internal fun SpotifyPlaylistPreviewDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
+                    OutlinedButton(onClick = onBack, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.back)) }
                     Spacer(Modifier.width(12.dp))
-                    Button(onClick = onContinue) {
+                    Button(onClick = onContinue, shapes = ButtonDefaults.shapes()) {
                         Text(
                             if (playlists.size == 1) {
                                 stringResource(Res.string.spotify_import_choose_destination)
@@ -497,9 +502,13 @@ internal fun SpotifyDestinationDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
+                    OutlinedButton(onClick = onBack, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.back)) }
                     Spacer(Modifier.width(12.dp))
-                    Button(enabled = selectedPlaylist != null || playlistName.isNotBlank(), onClick = onImport) {
+                    Button(
+                        enabled = selectedPlaylist != null || playlistName.isNotBlank(),
+                        onClick = onImport,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Text(stringResource(Res.string.action_import))
                     }
                 }

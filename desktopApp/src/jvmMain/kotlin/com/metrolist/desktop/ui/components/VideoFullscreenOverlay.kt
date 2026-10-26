@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.desktop.ui.components
 
@@ -36,12 +36,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -374,10 +376,9 @@ private fun VideoPlayerArea(
             )
 
             if (PlayerState.isVideoResolving) {
-                CircularProgressIndicator(
+                LoadingIndicator(
                     modifier = Modifier.size(48.dp),
                     color = Color.White,
-                    strokeWidth = 4.dp,
                 )
             }
 
@@ -441,6 +442,7 @@ private fun VideoPlayerArea(
                             .hoverable(topControlsInteractionSource)
                             .background(Color.Black.copy(alpha = 0.5f), CircleShape)
                             .size(40.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Default.Close,
@@ -467,6 +469,7 @@ private fun VideoPlayerArea(
                             .hoverable(topControlsInteractionSource)
                             .background(Color.Black.copy(alpha = 0.5f), CircleShape)
                             .size(40.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,

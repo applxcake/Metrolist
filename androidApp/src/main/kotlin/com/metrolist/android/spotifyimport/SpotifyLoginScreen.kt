@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.spotifyimport
 
 import android.annotation.SuppressLint
@@ -17,9 +19,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -109,7 +114,7 @@ fun SpotifyLoginScreen(
                 TopAppBar(
                     title = { Text(stringResource(Res.string.spotify_sign_in)) },
                     navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
+                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
@@ -208,6 +213,7 @@ fun SpotifyLoginScreen(
                                     webView?.reload()
                                 },
                                 modifier = Modifier.padding(top = 16.dp),
+                                shapes = ButtonDefaults.shapes(),
                             ) {
                                 Text(stringResource(Res.string.retry))
                             }
@@ -221,6 +227,7 @@ fun SpotifyLoginScreen(
                                         webView?.loadUrl(SPOTIFY_LOGIN_URL)
                                     },
                                     modifier = Modifier.padding(top = 8.dp),
+                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text(stringResource(Res.string.spotify_sign_in_again))
                                 }

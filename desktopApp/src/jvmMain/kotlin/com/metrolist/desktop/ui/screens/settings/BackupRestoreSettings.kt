@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +20,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -257,7 +261,7 @@ private fun ProviderImportDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorScheme.onSecondaryContainer,
                         )
-                        Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = onConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(accountTitle))
                         }
                     }
@@ -301,6 +305,7 @@ private fun ProviderImportDialog(
                                 }
                             if (!text.isNullOrBlank()) onValueChange(text)
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.menu_paste))
                     }
@@ -314,12 +319,13 @@ private fun ProviderImportDialog(
                     onDismissRequest()
                     onSubmit(value)
                 },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.import_action_start))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.cancel))
             }
         },
@@ -798,6 +804,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             }.onFailure { status = getString(Res.string.could_not_open_file_picker, it.message ?: "") }
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(
                         if (warningSeconds == 0) {
@@ -808,7 +815,12 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     )
                 }
             },
-            dismissButton = { TextButton(onClick = { showBackupWarning = false }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                TextButton(
+                    onClick = { showBackupWarning = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 
@@ -822,21 +834,26 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    restoreFile = null
-                    isRestoring = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestore(file) }
-                        result
-                            .onSuccess { DesktopBackupRestoreManager.restart().getOrThrow() }
-                            .onFailure {
-                                isRestoring = false
-                                status = getString(Res.string.restore_failed, it.message ?: "")
-                            }
-                    }
-                }) { Text(stringResource(Res.string.restore)) }
+                Button(
+                    onClick = {
+                        restoreFile = null
+                        isRestoring = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestore(file) }
+                            result
+                                .onSuccess { DesktopBackupRestoreManager.restart().getOrThrow() }
+                                .onFailure {
+                                    isRestoring = false
+                                    status = getString(Res.string.restore_failed, it.message ?: "")
+                                }
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.restore)) }
             },
-            dismissButton = { TextButton(onClick = { restoreFile = null }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                TextButton(onClick = { restoreFile = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 
@@ -1026,15 +1043,19 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         onInputSubmitted = null
                         callback?.invoke(value)
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_action_start))
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    inputDialogTitle = null
-                    onInputSubmitted = null
-                }) {
+                TextButton(
+                    onClick = {
+                        inputDialogTitle = null
+                        onInputSubmitted = null
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -1190,19 +1211,23 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         selectedDestinationPlaylist = null
                         startUnifiedImport(data, destination)
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_action_start))
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showDestinationPicker = false
-                    pendingImportData = null
-                    selectedDestinationPlaylist = null
-                    PlaylistImportStatusManager.activeImport.value
-                        ?.id
-                        ?.let(PlaylistImportStatusManager::dismiss)
-                }) {
+                TextButton(
+                    onClick = {
+                        showDestinationPicker = false
+                        pendingImportData = null
+                        selectedDestinationPlaylist = null
+                        PlaylistImportStatusManager.activeImport.value
+                            ?.id
+                            ?.let(PlaylistImportStatusManager::dismiss)
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -1231,7 +1256,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { errorDetails = null }) {
+                TextButton(onClick = { errorDetails = null }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.close))
                 }
             },
@@ -1260,6 +1285,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         pendingDuplicateDestination = null
                         startUnifiedImport(data, dest, ignoreDuplicate = true)
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_duplicate_playlist_import_anyway))
                 }
@@ -1271,6 +1297,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         pendingDuplicateDestination = null
                         pendingImportData = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_duplicate_playlist_skip))
                 }

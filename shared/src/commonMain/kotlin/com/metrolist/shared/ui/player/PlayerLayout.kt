@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.AnimatedContent
@@ -51,13 +53,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -646,9 +648,8 @@ private fun LandscapePlayerModeSwitcher(
                 ),
         ) {
             if (isResolving && isVideoActive && LocalPlayerContentActive.current) {
-                CircularProgressIndicator(
+                LoadingIndicator(
                     modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.primary,
                 )
             } else {
@@ -673,9 +674,8 @@ private fun LandscapePlayerModeSwitcher(
                 ),
         ) {
             if (isResolving && !isVideoActive && LocalPlayerContentActive.current) {
-                CircularProgressIndicator(
+                LoadingIndicator(
                     modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.primary,
                 )
             } else {

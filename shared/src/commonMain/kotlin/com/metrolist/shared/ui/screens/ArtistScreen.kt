@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.background
@@ -37,11 +39,13 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
@@ -251,7 +255,7 @@ private fun ArtistScreenLayout(
     Column(modifier.fillMaxSize()) {
         if (!hasContent && onBackClick != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBackClick) {
+                IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                 }
             }
@@ -270,7 +274,7 @@ private fun ArtistScreenLayout(
                     ) {
                         Text(stringResource(Res.string.error_occurred), color = MaterialTheme.colorScheme.error)
                         Text(errorMessage?.takeIf(String::isNotBlank) ?: stringResource(Res.string.error_unknown))
-                        Button(onClick = onRefresh) { Text(stringResource(Res.string.retry)) }
+                        Button(onClick = onRefresh, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                     }
                 }
 
@@ -416,7 +420,7 @@ private fun ArtistScreenContent(
             TopAppBar(
                 title = { Text(artist.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                     }
                 },
@@ -677,6 +681,7 @@ private fun ArtistHeaderImage(
                 IconButton(
                     onClick = onBackClick,
                     modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = Color.White)
                 }
@@ -686,6 +691,7 @@ private fun ArtistHeaderImage(
                 IconButton(
                     onClick = onRefreshClick,
                     modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.artist_refresh), tint = Color.White)
                 }
@@ -694,6 +700,7 @@ private fun ArtistHeaderImage(
                 IconButton(
                     onClick = onMenuClick,
                     modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         MetrolistIcons.Default.MoreVert,
@@ -758,7 +765,7 @@ private fun ArtistHeaderDetails(
                     ArtistSubscribeButton(isSubscribed, subscriberCount, onSubscribeClick, buttonPadding)
                 }
             }
-            FilledTonalButton(onClick = onPlayAllClick, modifier = Modifier.height(40.dp)) {
+            FilledTonalButton(onClick = onPlayAllClick, modifier = Modifier.height(40.dp), shapes = ButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.PlayArrow, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.artist_play_all), maxLines = 1)
@@ -791,7 +798,7 @@ private fun ArtistHeaderDetails(
                 ArtistUnblockButton(onUnblockClick, buttonPadding)
             }
             if (isWide && onMenuClick != null) {
-                FilledTonalIconButton(onClick = onMenuClick, modifier = Modifier.size(40.dp)) {
+                FilledTonalIconButton(onClick = onMenuClick, modifier = Modifier.size(40.dp), shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(20.dp))
                 }
             }
@@ -810,6 +817,7 @@ private fun ArtistSubscribeButton(
         onClick = onClick,
         modifier = Modifier.height(40.dp).semantics { selected = isSubscribed },
         contentPadding = PaddingValues(horizontal = horizontalPadding),
+        shapes = ButtonDefaults.shapes(),
     ) {
         Text(
             stringResource(if (isSubscribed) Res.string.subscribed else Res.string.subscribe),
@@ -832,6 +840,7 @@ private fun ArtistUnblockButton(
         onClick = onClick,
         modifier = Modifier.height(40.dp),
         contentPadding = PaddingValues(horizontal = horizontalPadding),
+        shapes = ButtonDefaults.shapes(),
     ) {
         Icon(MetrolistIcons.Filled.Remove, null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
@@ -905,7 +914,7 @@ private fun ArtistSectionContent(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(onClick = { onPlayItem(release) }) {
+                        Button(onClick = { onPlayItem(release) }, shapes = ButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(Res.string.play))
@@ -1097,7 +1106,7 @@ private fun ArtistSongListItem(
             overflow = TextOverflow.Ellipsis,
         )
         if (onLikeClick != null) {
-            IconButton(onClick = onLikeClick, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = onLikeClick, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                     contentDescription = stringResource(Res.string.action_like),
@@ -1106,7 +1115,7 @@ private fun ArtistSongListItem(
                 )
             }
         }
-        IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp)) {
+        IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
             Icon(
                 MetrolistIcons.Default.MoreVert,
                 stringResource(Res.string.artist_actions),

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.foundation.layout.Arrangement
@@ -7,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -96,7 +100,7 @@ private fun SpotifyWebViewContent(
         ) {
             Text(stringResource(Res.string.spotify_webview_not_writable))
             Text(webViewDataDirectory.exceptionOrNull()?.message.orEmpty(), color = MaterialTheme.colorScheme.error)
-            Button(onClick = onDismissRequest) { Text(stringResource(Res.string.close)) }
+            Button(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.close)) }
         }
         return
     }
@@ -133,7 +137,7 @@ private fun SpotifyWebViewContent(
 
     Column(Modifier.fillMaxSize()) {
         if (webViewState.loadingState is LoadingState.Loading) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         WebView(
             state = webViewState,
@@ -154,7 +158,7 @@ private fun SpotifyWebViewContent(
                     modifier = Modifier.weight(1f),
                     color = if (extractionError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
-                TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
             }
         }
     }
@@ -191,10 +195,11 @@ private fun SpotifyWindowsHelperContent(
                         }
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(if (isRunning) Res.string.spotify_login_open else Res.string.spotify_login_button))
             }
-            TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
         }
     }
 }

@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
@@ -29,10 +31,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -212,7 +217,7 @@ private fun CrashScreen(
                     )
                 },
                 actions = {
-                    IconButton(onClick = onClose) {
+                    IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             MetrolistIcons.Outlined.Close,
                             contentDescription = stringResource(Res.string.close),
@@ -312,7 +317,7 @@ private fun CrashUploadStatus(
                         text = stringResource(Res.string.crash_upload_disclosure),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    TextButton(onClick = onRetry) {
+                    TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.upload))
                     }
                 }
@@ -340,7 +345,7 @@ private fun CrashUploadStatus(
                         text = stringResource(Res.string.crash_upload_failed),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    TextButton(onClick = onRetry) {
+                    TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.retry))
                     }
                 }

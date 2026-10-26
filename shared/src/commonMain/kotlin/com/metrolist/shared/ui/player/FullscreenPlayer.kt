@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.AnimatedContent
@@ -44,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -408,6 +411,7 @@ private fun FullscreenControlsOverlay(
                     IconButton(
                         onClick = onToggleFullscreen,
                         modifier = Modifier.size(48.dp),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
@@ -485,6 +489,7 @@ private fun FullscreenControlsOverlay(
                                 IconButton(
                                     onClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = showVideoSurface) },
                                     modifier = Modifier.size(40.dp, 32.dp),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         imageVector = MetrolistIcons.Filled.PictureInPicture,
@@ -498,6 +503,7 @@ private fun FullscreenControlsOverlay(
                             IconButton(
                                 onClick = onToggleFullscreen,
                                 modifier = Modifier.size(40.dp, 32.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     imageVector = MetrolistIcons.Default.FullscreenExit,
@@ -567,6 +573,7 @@ private fun FullscreenControlsOverlay(
                         IconButton(
                             onClick = onShowPlayerMenu,
                             modifier = Modifier.size(40.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.MoreVert,

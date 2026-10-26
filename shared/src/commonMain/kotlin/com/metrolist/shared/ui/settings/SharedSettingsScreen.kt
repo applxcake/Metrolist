@@ -54,7 +54,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -110,8 +111,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
-import com.metrolist.shared.ui.navigation.navigationEnterTransition
-import com.metrolist.shared.ui.navigation.navigationExitTransition
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
+import com.metrolist.shared.ui.utils.segmentedGroupShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -143,8 +144,9 @@ internal fun SharedSettingsRegistryScreen(
     var highlightedItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedPageName = pageStack.lastOrNull()
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
-    val navigationEnter = navigationEnterTransition()
-    val navigationExit = navigationExitTransition()
+    val navigationMotion = rememberNavigationMotion()
+    // Picks the pop transition for the next page change.
+    var navigatingBack by remember { mutableStateOf(false) }
     val compactStateHolder = rememberSaveableStateHolder()
     // Predictive back and AnimatedContent must share the same saved scroll positions.
     val homeListState = rememberLazyListState()
@@ -164,12 +166,14 @@ internal fun SharedSettingsRegistryScreen(
             host.onOpenPage(pageId)
         } else {
             highlightedItemId = null
+            navigatingBack = false
             pageStack = if (push && pageStack.isNotEmpty()) pageStack + pageId.name else listOf(pageId.name)
         }
     }
 
     fun closePage() {
         highlightedItemId = null
+        navigatingBack = true
         pageStack = pageStack.dropLast(1)
     }
 
@@ -254,7 +258,7 @@ internal fun SharedSettingsRegistryScreen(
                     ) {
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = { navigationEnter togetherWith navigationExit },
+                            transitionSpec = { navigationMotion.fadeThrough() },
                             contentAlignment = Alignment.CenterStart,
                             label = "desktopSettingsTitle",
                             modifier = Modifier.weight(1f),
@@ -267,7 +271,7 @@ internal fun SharedSettingsRegistryScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        IconButton(onClick = host.onClose) {
+                        IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
                         }
                     }
@@ -278,7 +282,7 @@ internal fun SharedSettingsRegistryScreen(
                     ) {
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = { navigationEnter togetherWith navigationExit },
+                            transitionSpec = { navigationMotion.fadeThrough() },
                             label = "desktopSettingsPage",
                             modifier = Modifier.fillMaxSize(),
                         ) { pageId ->
@@ -359,8 +363,10 @@ internal fun SharedSettingsRegistryScreen(
                     transitionSpec = {
                         if (suppressNextTransition) {
                             EnterTransition.None togetherWith ExitTransition.None
+                        } else if (navigatingBack) {
+                            navigationMotion.pop()
                         } else {
-                            navigationEnter togetherWith navigationExit
+                            navigationMotion.push()
                         }
                     },
                     label = "settingsPage",
@@ -409,7 +415,7 @@ private fun CompactSettingsHome(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     when {
                         host.title != null -> Text(host.title)
@@ -419,14 +425,21 @@ private fun CompactSettingsHome(
                 },
                 navigationIcon = {
                     if (host.platform != SettingsPlatform.DESKTOP) {
-                        IconButton(onClick = host.onClose, modifier = Modifier.focusProperties { if (isTv) down = contentFocusRequester }) {
+                        IconButton(
+                            onClick = host.onClose,
+                            modifier =
+                                Modifier.focusProperties {
+                                    if (isTv) down = contentFocusRequester
+                                },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
                 },
                 actions = {
                     if (host.platform == SettingsPlatform.DESKTOP) {
-                        IconButton(onClick = host.onClose) {
+                        IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
                         }
                     }
@@ -475,10 +488,17 @@ private fun CompactSettingsDetail(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { Text(page.title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.focusProperties { if (isTv) down = contentFocusRequester }) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier =
+                            Modifier.focusProperties {
+                                if (isTv) down = contentFocusRequester
+                            },
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                     }
                 },
@@ -836,10 +856,10 @@ internal fun SettingsNavigationRow(
     },
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
 ) {
-    val shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp)
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
+    val shape = segmentedGroupShape(first, last, pressed)
     val containerColor by animateColorAsState(
         if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
         label = "settingsRootRow",
@@ -959,10 +979,10 @@ private fun SettingsItemRow(
         }
         return
     }
-    val shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp)
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
+    val shape = segmentedGroupShape(first, last, pressed)
     val background by animateColorAsState(
         targetValue =
             when {

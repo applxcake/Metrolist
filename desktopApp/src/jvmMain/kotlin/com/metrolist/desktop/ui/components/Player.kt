@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.desktop.ui.components
 
@@ -56,6 +56,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -64,6 +65,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -298,6 +300,7 @@ internal fun SleepTimerDialog(onDismiss: () -> Unit) {
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.sleep_timer_end_of_song))
                 }
@@ -312,13 +315,16 @@ internal fun SleepTimerDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(onClick = {
-                PlayerState.startSleepTimer(minutes, stopAfterCurrentSong = false, fadeOut = fadeOut)
-                onDismiss()
-            }) { Text(stringResource(Res.string.start)) }
+            Button(
+                onClick = {
+                    PlayerState.startSleepTimer(minutes, stopAfterCurrentSong = false, fadeOut = fadeOut)
+                    onDismiss()
+                },
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.start)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }
@@ -762,6 +768,7 @@ fun StandardBottomPlayer(
                                     onClick = { PlayerState.togglePlay() },
                                     enabled = !PlayerState.isPlaybackLoading,
                                     modifier = Modifier.fillMaxSize(),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     if (PlayerState.isPlaybackLoading) {
                                         LoadingIndicator(
@@ -809,6 +816,7 @@ fun StandardBottomPlayer(
                                 IconButton(
                                     onClick = playerMenu::openAnchored,
                                     modifier = Modifier.fillMaxSize(),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowUp,
@@ -1318,7 +1326,7 @@ internal fun MediaDetailsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.close))
             }
         },

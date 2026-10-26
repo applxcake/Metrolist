@@ -204,7 +204,7 @@ fun ExpressiveMediaMenuHeader(
                                 checked = action.isChecked,
                                 onCheckedChange = { action.onClick() },
                                 modifier = Modifier.size(56.dp),
-                                shape = CircleShape,
+                                shapes = IconButtonDefaults.toggleableShapes(),
                                 colors =
                                     IconButtonDefaults.filledTonalIconToggleButtonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

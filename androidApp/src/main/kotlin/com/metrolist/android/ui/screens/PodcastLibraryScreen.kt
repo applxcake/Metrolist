@@ -2,6 +2,8 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import androidx.compose.foundation.Image
@@ -25,12 +27,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -500,27 +506,29 @@ private fun DownloadSortHeader(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.clickable { expanded = true }.padding(8.dp),
             )
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                DownloadSort.entries.forEach { candidate ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                when (candidate) {
-                                    DownloadSort.CREATE_DATE -> stringResource(Res.string.sort_by_create_date)
-                                    DownloadSort.NAME -> stringResource(Res.string.sort_by_name)
-                                    DownloadSort.ARTIST -> stringResource(Res.string.artist)
-                                },
-                            )
-                        },
-                        onClick = {
-                            onSortSelected(candidate)
-                            expanded = false
-                        },
-                    )
+            DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                    DownloadSort.entries.forEach { candidate ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    when (candidate) {
+                                        DownloadSort.CREATE_DATE -> stringResource(Res.string.sort_by_create_date)
+                                        DownloadSort.NAME -> stringResource(Res.string.sort_by_name)
+                                        DownloadSort.ARTIST -> stringResource(Res.string.artist)
+                                    },
+                                )
+                            },
+                            onClick = {
+                                onSortSelected(candidate)
+                                expanded = false
+                            },
+                        )
+                    }
                 }
             }
         }
-        IconButton(onClick = onToggleDirection) {
+        IconButton(onClick = onToggleDirection, shapes = IconButtonDefaults.shapes()) {
             Icon(
                 if (descending) MetrolistIcons.Outlined.KeyboardArrowDown else MetrolistIcons.Outlined.KeyboardArrowUp,
                 contentDescription =
@@ -589,27 +597,29 @@ private fun PodcastLibraryEpisodeRow(
                 )
             }
             Box {
-                IconButton(onClick = { expanded = true }) {
+                IconButton(onClick = { expanded = true }, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                 }
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.play_next)) },
-                        onClick = {
-                            expanded = false
-                            onPlayNext()
-                        },
-                        leadingIcon = { Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null) },
-                    )
-                    onDownload?.let { download ->
+                DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.action_download)) },
+                            text = { Text(stringResource(Res.string.play_next)) },
                             onClick = {
                                 expanded = false
-                                download()
+                                onPlayNext()
                             },
-                            leadingIcon = { Icon(MetrolistIcons.Outlined.Download, contentDescription = null) },
+                            leadingIcon = { Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null) },
                         )
+                        onDownload?.let { download ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.action_download)) },
+                                onClick = {
+                                    expanded = false
+                                    download()
+                                },
+                                leadingIcon = { Icon(MetrolistIcons.Outlined.Download, contentDescription = null) },
+                            )
+                        }
                     }
                 }
             }

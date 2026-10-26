@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.animation.AnimatedContent
@@ -24,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -369,18 +373,33 @@ private fun DesktopOnboardingCard(
                 ) {
                     if (content.page == OnboardingPage.WELCOME || content.page == OnboardingPage.CRASH_REPORTS) {
                         val uriHandler = LocalUriHandler.current
-                        TextButton(onClick = { runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } }) {
+                        TextButton(
+                            onClick = { runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } },
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
                             Text(stringResource(Res.string.privacy_policy))
                         }
                     }
                     Spacer(Modifier.weight(1f))
                     content.onBack?.let { back ->
-                        TextButton(onClick = back, enabled = !content.isWorking) { Text(content.backLabel) }
+                        TextButton(
+                            onClick = back,
+                            enabled = !content.isWorking,
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(content.backLabel) }
                     }
                     content.secondaryLabel?.let { secondary ->
-                        OutlinedButton(onClick = content.onSecondary ?: {}, enabled = !content.isWorking) { Text(secondary) }
+                        OutlinedButton(
+                            onClick = content.onSecondary ?: {},
+                            enabled = !content.isWorking,
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(secondary) }
                     }
-                    Button(onClick = content.onPrimary, enabled = !content.isWorking) { Text(content.primaryLabel) }
+                    Button(
+                        onClick = content.onPrimary,
+                        enabled = !content.isWorking,
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(content.primaryLabel) }
                 }
             }
         }
@@ -440,11 +459,21 @@ private fun FinishActions(
         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FilledTonalButton(onClick = onLogin, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        FilledTonalButton(
+            onClick = onLogin,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shapes = ButtonDefaults.shapes(),
+        ) {
             Icon(MetrolistIcons.AutoMirrored.Filled.Login, contentDescription = null)
             Text(stringResource(Res.string.log_in), modifier = Modifier.padding(start = 10.dp))
         }
-        OutlinedButton(onClick = onRestore, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        OutlinedButton(
+            onClick = onRestore,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shapes = ButtonDefaults.shapes(),
+        ) {
             Icon(MetrolistIcons.Outlined.SettingsBackupRestore, contentDescription = null)
             Text(stringResource(Res.string.restore_from_backup), modifier = Modifier.padding(start = 10.dp))
         }

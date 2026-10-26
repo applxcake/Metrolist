@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -27,8 +29,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -161,10 +165,13 @@ fun AlbumScreen(
                     if (selection.active) {
                         Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                     } else {
-                        IconButton(onClick = {
-                            menuSong = song
-                            songMenu.open()
-                        }) {
+                        IconButton(
+                            onClick = {
+                                menuSong = song
+                                songMenu.open()
+                            },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                         }
                     }

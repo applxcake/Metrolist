@@ -122,4 +122,15 @@ class HomeCacheSerializationTest {
             homeCacheJson.decodeFromString<HomeViewModel.HomeUiState>(homeCacheJson.encodeToString(state)),
         )
     }
+
+    @Test
+    fun offlineSnapshotClearsBackgroundRevalidation() {
+        val state = HomeViewModel.HomeUiState(isRevalidating = true, isRefreshing = true, isLoading = true)
+
+        val offline = state.asOfflineSnapshot()
+
+        assertFalse(offline.isRevalidating)
+        assertFalse(offline.isRefreshing)
+        assertFalse(offline.isLoading)
+    }
 }

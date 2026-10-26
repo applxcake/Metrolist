@@ -1,5 +1,7 @@
 @file:Suppress("FunctionName")
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.animation.AnimatedContent
@@ -12,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -36,11 +37,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -185,11 +188,12 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
-import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
 import com.metrolist.shared.ui.components.MiniPlayer
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.SwipeBackLayout
+import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -199,8 +203,7 @@ import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
 import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
-import com.metrolist.shared.ui.navigation.navigationEnterTransition
-import com.metrolist.shared.ui.navigation.navigationExitTransition
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackControllerPlayerSession
@@ -707,12 +710,7 @@ fun MobileApp(
                                         text =
                                             when (selectedTab) {
                                                 MobileRoute.Home -> {
-                                                    val home = stringResource(Res.string.home)
-                                                    if (playbackNetworkState.connected) {
-                                                        home
-                                                    } else {
-                                                        "$home · ${stringResource(Res.string.offline_mode)}"
-                                                    }
+                                                    stringResource(Res.string.home)
                                                 }
 
                                                 MobileRoute.Library -> {
@@ -730,10 +728,16 @@ fun MobileApp(
                                         fontWeight = FontWeight.Bold,
                                     )
                                 },
+                                subtitle = {
+                                    if (selectedTab == MobileRoute.Home && !playbackNetworkState.connected) {
+                                        Text(stringResource(Res.string.offline_mode))
+                                    }
+                                },
                                 actions = {
                                     if (Settings.shared.devtoolsUnlocked) {
                                         IconButton(
                                             onClick = { open(MobileRoute.Settings(initialPage = SettingsPageId.DEVTOOLS)) },
+                                            shapes = IconButtonDefaults.shapes(),
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Outlined.Settings,
@@ -742,7 +746,7 @@ fun MobileApp(
                                             )
                                         }
                                     }
-                                    IconButton(onClick = { open(MobileRoute.ListenTogether()) }) {
+                                    IconButton(onClick = { open(MobileRoute.ListenTogether()) }, shapes = IconButtonDefaults.shapes()) {
                                         Icon(
                                             MetrolistIcons.Outlined.Group,
                                             contentDescription = stringResource(Res.string.listen_together),
@@ -750,7 +754,7 @@ fun MobileApp(
                                         )
                                     }
                                     Box {
-                                        IconButton(onClick = { showAccountMenu = true }) {
+                                        IconButton(onClick = { showAccountMenu = true }, shapes = IconButtonDefaults.shapes()) {
                                             if (authManager.isLoggedIn && authManager.accountThumbnail.isNotBlank()) {
                                                 AsyncImage(
                                                     url = authManager.accountThumbnail,
@@ -919,14 +923,17 @@ fun MobileApp(
                                         }
                                     }
 
+                                var replacedHomeSkeleton by remember { mutableStateOf(false) }
                                 if (homeState.isLoading && homeState.hasNoHomeContent()) {
-                                    LoadingScreen(Modifier.fillMaxSize().padding(padding), text.loading)
+                                    SideEffect { replacedHomeSkeleton = true }
+                                    HomeLoadingPlaceholder(Modifier.fillMaxSize().padding(padding))
                                 } else {
                                     Box(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
                                                 .padding(padding)
+                                                .then(if (replacedHomeSkeleton) Modifier.expressiveEntrance() else Modifier)
                                                 .nestedScroll(fabNestedScrollConnection),
                                     ) {
                                         val pullToRefreshState = rememberPullToRefreshState()
@@ -973,7 +980,10 @@ fun MobileApp(
                                                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                                             ) {
                                                                 Text(text.homeUnavailable)
-                                                                Button(onClick = { homeViewModel.refresh {} }) { Text(text.tryAgain) }
+                                                                Button(
+                                                                    onClick = { homeViewModel.refresh {} },
+                                                                    shapes = ButtonDefaults.shapes(),
+                                                                ) { Text(text.tryAgain) }
                                                             }
                                                         }
                                                     }
@@ -1566,13 +1576,19 @@ fun MobileApp(
                         onBack = ::back,
                         previousContent = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) },
                     ) {
+                        val navigationMotion = rememberNavigationMotion()
                         AnimatedContent(
-                            targetState = currentRoute,
+                            // Stack depth gives the direction: deeper pushes, shallower pops, equal switches tabs.
+                            targetState = routeStack.size to currentRoute,
                             transitionSpec = {
-                                navigationEnterTransition() togetherWith navigationExitTransition()
+                                when {
+                                    targetState.first > initialState.first -> navigationMotion.push()
+                                    targetState.first < initialState.first -> navigationMotion.pop()
+                                    else -> navigationMotion.fadeThrough()
+                                }
                             },
                             label = "mobileNavigation",
-                        ) { route ->
+                        ) { (_, route) ->
                             RenderRoute(route)
                         }
                     }
@@ -1614,10 +1630,16 @@ fun MobileApp(
                     title = { Text(stringResource(Res.string.error)) },
                     text = { Text(stringResource(Res.string.playback_error_unable_to_play_link)) },
                     confirmButton = {
-                        TextButton(onClick = { playVideo(videoId) }) { Text(stringResource(Res.string.retry)) }
+                        TextButton(
+                            onClick = { playVideo(videoId) },
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.retry)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = videoLookup::dismissFailure) { Text(stringResource(Res.string.cancel)) }
+                        TextButton(
+                            onClick = videoLookup::dismissFailure,
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }
@@ -1637,12 +1659,13 @@ fun MobileApp(
                                 YouTubeSessionState.dismissExpiredSessionNotice()
                                 open(MobileRoute.Login(isSwitchingChannel = false))
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.action_login))
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice) {
+                        TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(Res.string.action_not_now))
                         }
                     },
@@ -1673,6 +1696,7 @@ fun MobileApp(
                                     playbackController.togglePlayPause()
                                 }
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.play))
                         }
@@ -1683,6 +1707,7 @@ fun MobileApp(
                                 Settings.shared.pendingContinuePlayback = false
                                 showContinuePlaybackPrompt = false
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.action_not_now))
                         }

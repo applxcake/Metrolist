@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.clickable
@@ -13,8 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -167,7 +171,11 @@ fun SectionTitle(
                 isWide = isWide,
             )
         } else if (onPlayAllClick != null) {
-            IconButton(onClick = onPlayAllClick, modifier = if (isWide) Modifier.size(48.dp) else Modifier) {
+            IconButton(
+                onClick = onPlayAllClick,
+                modifier = if (isWide) Modifier.size(48.dp) else Modifier,
+                shapes = IconButtonDefaults.shapes(),
+            ) {
                 Icon(
                     MetrolistIcons.Default.PlayArrow,
                     contentDescription = playAllLabel,

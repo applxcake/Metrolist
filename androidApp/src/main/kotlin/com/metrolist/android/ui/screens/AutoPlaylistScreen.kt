@@ -5,6 +5,7 @@
 
 @file:OptIn(
     ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
 )
 
 package com.metrolist.android.ui.screens
@@ -38,11 +39,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -610,7 +613,7 @@ fun AutoPlaylistScreen(
                 TopAppBar(
                     title = {},
                     navigationIcon = {
-                        IconButton(onClick = onBackClick) {
+                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
@@ -626,14 +629,14 @@ fun AutoPlaylistScreen(
                             IconButton(
                                 onClick = action,
                                 enabled = currentType != "uploaded" || !isUploading,
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 if (currentType == "uploaded" && isUploading) {
-                                    CircularProgressIndicator(
+                                    LoadingIndicator(
                                         modifier =
                                             Modifier
                                                 .size(24.dp)
                                                 .semantics { contentDescription = uploadingDescription },
-                                        strokeWidth = 2.dp,
                                     )
                                 } else {
                                     Icon(
@@ -724,7 +727,7 @@ fun AutoPlaylistScreen(
                             if (selection.active) {
                                 Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                             } else {
-                                IconButton(onClick = { selectedMenuSong = song }) {
+                                IconButton(onClick = { selectedMenuSong = song }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more))
                                 }
                             }
@@ -938,9 +941,15 @@ fun AutoPlaylistScreen(
                             selection.exit()
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.remove_all)) }
             },
-            dismissButton = { TextButton(onClick = { showClearConfirmation = false }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                TextButton(
+                    onClick = { showClearConfirmation = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 
@@ -952,27 +961,31 @@ fun AutoPlaylistScreen(
             },
             text = { Text(stringResource(Res.string.stored_remove_selected_message)) },
             confirmButton = {
-                TextButton(onClick = {
-                    val ids = selection.selectedIds
-                    showSelectedRemovalConfirmation = false
-                    scope.launch {
-                        val failed =
-                            ids.filterNot { id ->
-                                if (currentType == "downloaded") {
-                                    songs.firstOrNull { it.id == id }?.let { songDownloadManager.cancel(it).join() }
-                                    audioCacheManager.removeDownload(id)
-                                } else {
-                                    audioCacheManager.removeCache(id, playerConnection?.playbackInstanceId() ?: 0L)
+                TextButton(
+                    onClick = {
+                        val ids = selection.selectedIds
+                        showSelectedRemovalConfirmation = false
+                        scope.launch {
+                            val failed =
+                                ids.filterNot { id ->
+                                    if (currentType == "downloaded") {
+                                        songs.firstOrNull { it.id == id }?.let { songDownloadManager.cancel(it).join() }
+                                        audioCacheManager.removeDownload(id)
+                                    } else {
+                                        audioCacheManager.removeCache(id, playerConnection?.playbackInstanceId() ?: 0L)
+                                    }
                                 }
-                            }
-                        if (failed.isNotEmpty()) Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_LONG).show()
-                        if (failed.isEmpty()) selection.exit() else selection.replaceWith(failed.toSet())
-                    }
-                }) { Text(stringResource(Res.string.remove), color = MaterialTheme.colorScheme.error) }
+                            if (failed.isNotEmpty()) Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_LONG).show()
+                            if (failed.isEmpty()) selection.exit() else selection.replaceWith(failed.toSet())
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.remove), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showSelectedRemovalConfirmation = false },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.cancel)) }
             },
         )

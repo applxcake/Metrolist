@@ -1,9 +1,13 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.selection
 
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -43,7 +47,7 @@ fun SelectionTopBar(
         navigationIcon =
             if (showClose) {
                 {
-                    IconButton(onClick = onClose) {
+                    IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(Res.string.cancel))
                     }
                 }
@@ -57,7 +61,7 @@ fun SelectionTopBar(
                     onCheckedChange = { onSelectAll() },
                 )
             }
-            IconButton(onClick = onMore, enabled = moreEnabled) {
+            IconButton(onClick = onMore, enabled = moreEnabled, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.menu))
             }
         },

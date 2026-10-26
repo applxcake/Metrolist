@@ -1,12 +1,16 @@
 @file:Suppress("FunctionName")
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
@@ -105,10 +109,14 @@ internal fun MobilePlaylistActions(
                             workflow.dismissDuplicate()
                             workflow.addTo(playlist, allowDuplicate = true)
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.add_anyway)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { workflow.dismissDuplicate() }) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(
+                        onClick = { workflow.dismissDuplicate() },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
                 },
             )
         }
@@ -129,7 +137,7 @@ internal fun MobilePlaylistActions(
                         singleLine = true,
                         enabled = !workflow.busy,
                     )
-                    if (workflow.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (workflow.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                     if (workflow.failed) {
                         Text(stringResource(Res.string.playlist_update_failed), color = MaterialTheme.colorScheme.error)
                     }
@@ -141,6 +149,7 @@ internal fun MobilePlaylistActions(
                     onClick = {
                         workflow.createPlaylist()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.save))
                 }
@@ -151,6 +160,7 @@ internal fun MobilePlaylistActions(
                         workflow.dismissCreate()
                     },
                     enabled = !workflow.busy,
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.cancel))
                 }

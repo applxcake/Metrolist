@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -20,9 +22,11 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -237,6 +241,7 @@ fun PlaylistContent(
                                 IconButton(
                                     onClick = onBackClick,
                                     modifier = Modifier.padding(bottom = 16.dp),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                                 }
@@ -282,7 +287,7 @@ fun PlaylistContent(
                                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                                     contentAlignment = Alignment.CenterEnd,
                                 ) {
-                                    FilledTonalIconButton(onClick = toggleSearch) {
+                                    FilledTonalIconButton(onClick = toggleSearch, shapes = IconButtonDefaults.shapes()) {
                                         Icon(
                                             imageVector = MetrolistIcons.Default.Search,
                                             contentDescription = stringResource(Res.string.search_songs),
@@ -419,7 +424,7 @@ fun PlaylistContent(
                         if (onBackClick != null) {
                             item(key = "back_button") {
                                 Box(itemModifier.padding(16.dp), contentAlignment = Alignment.CenterStart) {
-                                    IconButton(onClick = onBackClick) {
+                                    IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                                         Icon(
                                             MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                             contentDescription = stringResource(Res.string.back),

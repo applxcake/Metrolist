@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedContent
@@ -371,6 +373,7 @@ fun MiniPlayer(
                         IconButton(
                             onClick = onTogglePlay,
                             enabled = playbackEnabled && !isLoading,
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             if (isLoading && active) {
                                 val loadingText = stringResource(Res.string.loading)
@@ -395,6 +398,7 @@ fun MiniPlayer(
                                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 ),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 imageVector = MetrolistIcons.Rounded.SkipNext,

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.menu
 
 import androidx.compose.foundation.layout.Arrangement
@@ -6,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,23 +66,28 @@ fun LyricsSearchDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = {
-                    val url =
-                        URLBuilder("https://www.google.com/search")
-                            .apply {
-                                parameters.append("q", "${artist.trim()} ${title.trim()} $lyricsLabel")
-                            }.buildString()
-                    uriHandler.openUri(url)
-                }) { Text(stringResource(Res.string.search_online)) }
+                TextButton(
+                    onClick = {
+                        val url =
+                            URLBuilder("https://www.google.com/search")
+                                .apply {
+                                    parameters.append("q", "${artist.trim()} ${title.trim()} $lyricsLabel")
+                                }.buildString()
+                        uriHandler.openUri(url)
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.search_online)) }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSearch(title.trim(), artist.trim().ifEmpty { null }) }, enabled = title.isNotBlank()) {
+            TextButton(onClick = {
+                onSearch(title.trim(), artist.trim().ifEmpty { null })
+            }, enabled = title.isNotBlank(), shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.search))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }

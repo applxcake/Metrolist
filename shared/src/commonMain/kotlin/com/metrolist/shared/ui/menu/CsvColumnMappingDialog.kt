@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.menu
 
 import androidx.compose.foundation.horizontalScroll
@@ -9,7 +11,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -123,9 +127,16 @@ fun CsvColumnMappingDialog(
                     submitting = true
                     onConfirm(mapping)
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(Res.string.continue_action)) }
         },
-        dismissButton = { TextButton(enabled = !submitting, onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = {
+            TextButton(
+                enabled = !submitting,
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.cancel)) }
+        },
     )
 }
 

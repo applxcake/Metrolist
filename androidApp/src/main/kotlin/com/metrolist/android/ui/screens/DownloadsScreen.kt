@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,10 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,17 +79,17 @@ fun DownloadsScreen(onNavigateBack: () -> Unit) {
         contentScrollable = false,
         actions = {
             if (visible.any { it.state.isRunnable }) {
-                IconButton(onClick = manager::pauseAll) {
+                IconButton(onClick = manager::pauseAll, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Filled.Pause, stringResource(Res.string.download_pause_all))
                 }
             }
             if (visible.any { it.state == DownloadQueueState.PAUSED }) {
-                IconButton(onClick = manager::resumeAll) {
+                IconButton(onClick = manager::resumeAll, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.download_resume_all))
                 }
             }
             if (visible.isNotEmpty()) {
-                IconButton(onClick = manager::cancelAll) {
+                IconButton(onClick = manager::cancelAll, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.Close, stringResource(Res.string.download_cancel_all))
                 }
             }
@@ -200,21 +204,30 @@ internal fun DownloadQueuePanel(
                         )
                     }
                 }
-                TextButton(onClick = onSeeAll) { Text(stringResource(Res.string.see_all)) }
+                TextButton(onClick = onSeeAll, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.see_all)) }
             }
             pending.take(PANEL_ROWS).forEach { DownloadQueueRow(it, manager) }
             Row(Modifier.align(Alignment.End)) {
                 if (failedCount > 0) {
-                    TextButton(onClick = manager::dismissFailed) { Text(stringResource(Res.string.dismiss)) }
-                    TextButton(onClick = manager::retryFailed) { Text(stringResource(Res.string.retry)) }
+                    TextButton(
+                        onClick = manager::dismissFailed,
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.dismiss)) }
+                    TextButton(onClick = manager::retryFailed, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                 }
                 when {
                     pending.any { it.state.isRunnable } -> {
-                        TextButton(onClick = manager::pauseAll) { Text(stringResource(Res.string.download_pause_all)) }
+                        TextButton(
+                            onClick = manager::pauseAll,
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.download_pause_all)) }
                     }
 
                     pending.any { it.state == DownloadQueueState.PAUSED } -> {
-                        TextButton(onClick = manager::resumeAll) { Text(stringResource(Res.string.download_resume_all)) }
+                        TextButton(
+                            onClick = manager::resumeAll,
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.download_resume_all)) }
                     }
                 }
             }
@@ -254,32 +267,32 @@ private fun DownloadQueueRow(
             )
             if (request.state == DownloadQueueState.RUNNING) {
                 if (progress == null) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                 } else {
-                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
         when (request.state) {
             DownloadQueueState.RUNNING, DownloadQueueState.QUEUED -> {
-                IconButton(onClick = { manager.pause(songId) }) {
+                IconButton(onClick = { manager.pause(songId) }, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Filled.Pause, stringResource(Res.string.pause))
                 }
             }
 
             DownloadQueueState.PAUSED -> {
-                IconButton(onClick = { manager.resume(songId) }) {
+                IconButton(onClick = { manager.resume(songId) }, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Filled.PlayArrow, stringResource(Res.string.continue_action))
                 }
             }
 
             else -> {
-                IconButton(onClick = { manager.retryFailed(songId) }) {
+                IconButton(onClick = { manager.retryFailed(songId) }, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Filled.Refresh, stringResource(Res.string.retry))
                 }
             }
         }
-        IconButton(onClick = { manager.cancel(request.song) }) {
+        IconButton(onClick = { manager.cancel(request.song) }, shapes = IconButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Default.Close, stringResource(Res.string.remove))
         }
     }
