@@ -590,7 +590,7 @@ class IosAudioDownloadManager(
                 .copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
                 .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
         val quality = iosPlaybackAudioQuality(Settings.shared.audioQuality)
-        return resolveIosAudioResource(quality, refresh) { requestedQuality, isRefresh ->
+        return resolveIosAudioResource(quality, refresh, allowHlsFallback = false) { requestedQuality, isRefresh, _ ->
             if (isRefresh) {
                 resolver.refresh(song.id, hints, requestedQuality, sourceSong = song)
             } else {

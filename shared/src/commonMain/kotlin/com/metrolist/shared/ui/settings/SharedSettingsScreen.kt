@@ -107,6 +107,7 @@ import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.SwipeBackLayout
+import com.metrolist.shared.ui.equalizer.MetroEqScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
@@ -125,8 +126,20 @@ fun SharedSettingsScreen(
     host: SharedSettingsHost,
     modifier: Modifier = Modifier,
 ) {
-    SharedSettingsRegistryScreen(host, modifier) { settingsRevision ->
-        rememberMetrolistSettingsRegistry(host, settingsRevision)
+    val settingsHost =
+        host.copy(
+            availablePages = host.availablePages + SettingsPageId.EQUALIZER,
+            inlinePages = host.inlinePages + SettingsPageId.EQUALIZER,
+            pageContent = { page ->
+                if (page == SettingsPageId.EQUALIZER) {
+                    MetroEqScreen(rememberProfilePicker = host.rememberMetroEqProfilePicker)
+                } else {
+                    host.pageContent(page)
+                }
+            },
+        )
+    SharedSettingsRegistryScreen(settingsHost, modifier) { settingsRevision ->
+        rememberMetrolistSettingsRegistry(settingsHost, settingsRevision)
     }
 }
 

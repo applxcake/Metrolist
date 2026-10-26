@@ -1,6 +1,8 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.equalizer.AudioSpectrumMeter
 import com.metrolist.shared.equalizer.EqualizerProfile
+import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.playback.assumeAudioOutputAvailable
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
@@ -152,6 +154,73 @@ class AudioRendererTest {
     }
 
     @Test
+    fun audioBoostRaisesDesktopDeviceOutput() {
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, audioLine.line)
+        try {
+            Settings.shared.audioBoostDb = 6f
+            renderer.writePcmData(byteArrayOf(0xE8.toByte(), 0x03))
+
+            assertEquals(1_995.toShort(), ByteBuffer.wrap(audioLine.writtenBytes()).order(ByteOrder.LITTLE_ENDIAN).short)
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun audioBoostLimitsNearFullScaleDeviceOutput() {
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, audioLine.line)
+        try {
+            Settings.shared.audioBoostDb = 6f
+            renderer.writePcmData(byteArrayOf(0x30, 0x75))
+
+            assertEquals(32_113.toShort(), ByteBuffer.wrap(audioLine.writtenBytes()).order(ByteOrder.LITTLE_ENDIAN).short)
+            assertTrue(AudioSpectrumMeter.gainReductionDb > 5f)
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun boostChangesTakeEffectWithoutReconfiguringAudioPipeline() {
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, audioLine.line)
+        val reference = ParametricEqualizer(48_000, 1)
+        val expected = mutableListOf<Short>()
+
+        fun process(sample: Short) {
+            val samples = shortArrayOf(sample)
+            reference.processPcm16(samples, outputGainDb = Settings.shared.audioBoostDb.toDouble())
+            expected += samples.single()
+            renderer.writePcmData(
+                ByteBuffer
+                    .allocate(2)
+                    .order(ByteOrder.LITTLE_ENDIAN)
+                    .putShort(sample)
+                    .array(),
+            )
+        }
+        try {
+            Settings.shared.audioBoostDb = 6f
+            process(30000)
+            Settings.shared.audioBoostDb = 0f
+            repeat(8) { process(1000) }
+            Settings.shared.audioBoostDb = -6f
+            process(5000)
+            Settings.shared.audioBoostDb = 12f
+            process(5000)
+            reference.reset()
+            renderer.flush()
+            process(1000)
+            val actual = ByteBuffer.wrap(audioLine.writtenBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            assertEquals(expected, List(actual.remaining()) { actual.get() })
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
     fun normalizationBoostSoftLimitsPcmBeforeVolumeAndFades() {
         val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
         val renderer = AudioRenderer(48_000, 1, audioLine.line)
@@ -174,7 +243,8 @@ class AudioRendererTest {
             val peak = output.get()
             assertTrue(peak in 16_000 until 16_384)
             assertEquals((-peak).toShort(), output.get())
-            assertEquals(500.toShort(), output.get())
+            // Peak protection keeps its held attenuation when normalization is disabled.
+            assertEquals(490.toShort(), output.get())
         } finally {
             renderer.close()
         }

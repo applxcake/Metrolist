@@ -1301,10 +1301,8 @@ internal class IosPlaybackController(
                                 responseCode = null,
                                 profileId = failed.profileId,
                                 hints =
-                                    (previousSong?.toContentHints(wantVideo = false) ?: ContentHints()).withStreamCapabilities(
-                                        allowSabr = false,
-                                        allowBoundedRange = false,
-                                    ),
+                                    (previousSong?.toContentHints(wantVideo = false) ?: ContentHints())
+                                        .withIosAudioCapabilities(allowHls = !failed.isDirectFile),
                             )
                         }
                     }
@@ -1373,9 +1371,10 @@ internal class IosPlaybackController(
                 Logger.w("IosPlaybackController", "Cached audio lookup failed id=${song.id} type=${error::class.simpleName}")
             }
         }
-        val hints = song.toContentHints(wantVideo = false).withStreamCapabilities(allowSabr = false, allowBoundedRange = false)
         val quality = iosPlaybackAudioQuality(Settings.shared.audioQuality)
-        return resolveIosAudioResource(quality) { requestedQuality, _ ->
+        return resolveIosAudioResource(quality) { requestedQuality, _, allowHls ->
+            val hints =
+                song.toContentHints(wantVideo = false).withIosAudioCapabilities(allowHls)
             resolver.resolve(song.id, hints, requestedQuality, song)
         }
     }

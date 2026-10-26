@@ -32,6 +32,7 @@ import com.metrolist.shared.constants.AppleMusicArtistImagesKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.ArtistNameAliasesJsonKey
+import com.metrolist.shared.constants.AudioBoostDbKey
 import com.metrolist.shared.constants.AudioTrackPlaybackParamsKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.CanvasCacheSizeKey
@@ -49,6 +50,7 @@ import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
 import com.metrolist.shared.constants.DownloadedCollectionSortKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.EqualizerActiveProfileIdKey
+import com.metrolist.shared.constants.EqualizerCurrentProfileJsonKey
 import com.metrolist.shared.constants.EqualizerProfilesJsonKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
@@ -264,7 +266,9 @@ class Settings(
     var varispeed by preference(VarispeedKey, false)
     var audioTrackPlaybackParams by preference(AudioTrackPlaybackParamsKey, false)
     var equalizerProfilesJson by preference(EqualizerProfilesJsonKey, "")
+    var equalizerCurrentProfileJson by preference(EqualizerCurrentProfileJsonKey, "")
     var equalizerActiveProfileId by preference(EqualizerActiveProfileIdKey, "")
+    var audioBoostDb by preference(AudioBoostDbKey, 0f)
     var playerType by preference(PlayerType.MODERN)
     var miniPlayerType by preference(MiniPlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)

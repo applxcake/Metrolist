@@ -60,6 +60,7 @@ import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
 import platform.AVFAudio.outputVolume
 import platform.AVFAudio.setActive
+import platform.AVFoundation.AVAsset
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
@@ -199,13 +200,16 @@ class MusicPlayer internal constructor(
     private var isQueueTransitionPending = false
     private var resourceReloadGeneration = 0L
     private var isResourceReloadSeekPending = false
+    private var audioProcessingReady = true
 
     private data class PreparedPlayback(
         val song: SongItem,
         var resource: PlaybackResource,
         val player: AVPlayer,
         val item: AVPlayerItem,
+        val asset: AVAsset,
         val queueIndex: Int,
+        var audioProcessingReady: Boolean = true,
     )
 
     private data class ResourceReloadFallback(
@@ -613,14 +617,12 @@ class MusicPlayer internal constructor(
             loadNowPlayingArtwork(song)
         }
 
-        val playerItem =
-            reusablePrepared?.item ?: AVPlayerItem(
-                asset =
-                    AVURLAsset(
-                        uRL = nsUrl,
-                        options = headers.takeIf { it.isNotEmpty() }?.let { mapOf("AVURLAssetHTTPHeaderFieldsKey" to it) },
-                    ),
+        val asset =
+            reusablePrepared?.asset ?: AVURLAsset(
+                uRL = nsUrl,
+                options = headers.takeIf { it.isNotEmpty() }?.let { mapOf("AVURLAssetHTTPHeaderFieldsKey" to it) },
             )
+        val playerItem = reusablePrepared?.item ?: AVPlayerItem(asset = asset)
         if (reusablePrepared != null) {
             val previousPlayer = player
             previousPlayer.pause()
@@ -629,6 +631,20 @@ class MusicPlayer internal constructor(
             preparedPlayback = null
         } else {
             player.replaceCurrentItemWithPlayerItem(playerItem)
+        }
+        audioProcessingReady = reusablePrepared?.audioProcessingReady ?: !canUseIosAudioProcessingTap(resource, url)
+        if (reusablePrepared == null && !audioProcessingReady) {
+            installIosAudioProcessingTap(asset, playerItem) {
+                scope.launch(Dispatchers.Main.immediate) {
+                    if (player.currentItem !== playerItem) return@launch
+                    audioProcessingReady = true
+                    if (wantsPlayback && !isResourceReloadSeekPending) {
+                        configureAudioSession()
+                        player.play()
+                        if (_playbackSpeed.value != 1f) player.rate = _playbackSpeed.value
+                    }
+                }
+            }
         }
         observePlayerItem(playerItem)
         resource?.let { startSilenceAnalysis(song, it) }
@@ -653,14 +669,14 @@ class MusicPlayer internal constructor(
                 player.seekToTime(targetTime, toleranceBefore = zeroCMTime, toleranceAfter = zeroCMTime) {
                     if (generation == resourceReloadGeneration) {
                         isResourceReloadSeekPending = false
-                        if (wantsPlayback && playbackInstanceId == instanceId) {
+                        if (wantsPlayback && playbackInstanceId == instanceId && audioProcessingReady) {
                             configureAudioSession()
                             player.play()
                             if (_playbackSpeed.value != 1f) player.rate = _playbackSpeed.value
                         }
                     }
                 }
-            } else if (wasPlaying) {
+            } else if (wasPlaying && audioProcessingReady) {
                 configureAudioSession()
                 player.play()
                 if (_playbackSpeed.value != 1f) player.rate = _playbackSpeed.value
@@ -669,7 +685,7 @@ class MusicPlayer internal constructor(
             }
             _currentPosition.value = positionMs
         } else {
-            if (startPlaying) {
+            if (startPlaying && audioProcessingReady) {
                 configureAudioSession()
                 player.play()
                 if (_playbackSpeed.value != 1f) player.rate = _playbackSpeed.value
@@ -868,6 +884,15 @@ class MusicPlayer internal constructor(
         return index == currentIndex + 1 || (index == 0 && currentIndex == queue.songs.value.lastIndex)
     }
 
+    private fun canUseIosAudioProcessingTap(
+        resource: PlaybackResource?,
+        url: String,
+    ): Boolean {
+        if (resource != null) return resource.isDirectFile && !resource.isSabr && !resource.requireBoundedRange
+        val path = url.substringBefore('?').lowercase()
+        return !path.endsWith(".m3u8") && !path.endsWith(".mpd")
+    }
+
     internal fun prepareNext(
         song: SongItem,
         resource: PlaybackResource,
@@ -898,7 +923,35 @@ class MusicPlayer internal constructor(
                 replaceCurrentItemWithPlayerItem(item)
                 volume = 0f
             }
-        preparedPlayback = PreparedPlayback(song, resource, nextPlayer, item, queueIndex)
+        val prepared =
+            PreparedPlayback(
+                song,
+                resource,
+                nextPlayer,
+                item,
+                asset,
+                queueIndex,
+                audioProcessingReady = !canUseIosAudioProcessingTap(resource, resource.url),
+            )
+        preparedPlayback = prepared
+        if (!prepared.audioProcessingReady) {
+            installIosAudioProcessingTap(asset, item) {
+                scope.launch(Dispatchers.Main.immediate) {
+                    prepared.audioProcessingReady = true
+                    if (preparedPlayback === prepared) {
+                        updatePreparedPlayback(_currentPosition.value, _duration.value)
+                    }
+                    if (player.currentItem === item) {
+                        audioProcessingReady = true
+                        if (wantsPlayback && !isResourceReloadSeekPending) {
+                            configureAudioSession()
+                            player.play()
+                            if (_playbackSpeed.value != 1f) player.rate = _playbackSpeed.value
+                        }
+                    }
+                }
+            }
+        }
     }
 
     internal fun cancelCrossfadeTransition() {
@@ -984,6 +1037,16 @@ class MusicPlayer internal constructor(
             return
         }
         if (!wantsPlayback || durationMs <= 0L) return
+        if (!prepared.audioProcessingReady) {
+            if (crossfadeStartMs != null) {
+                cancelCrossfadeReporting(prepared)
+                crossfadeStartMs = null
+                crossfadeEndMs = null
+                crossfadeAwaitingIncoming = true
+                applyPlaybackVolume()
+            }
+            return
+        }
         if (prepared.item.status != AVPlayerItemStatusReadyToPlay) {
             if (crossfadeStartMs != null) {
                 cancelCrossfadeReporting(prepared)

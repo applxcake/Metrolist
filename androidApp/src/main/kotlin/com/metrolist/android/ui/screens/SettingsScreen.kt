@@ -46,6 +46,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.spotifyimport.SpotifyLoginScreen
 import com.metrolist.android.spotifyimport.androidSpotifyImportManager
+import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.update.AppUpdateManager
@@ -353,6 +354,7 @@ fun SettingsScreen(
             host =
                 SharedSettingsHost(
                     platform = SettingsPlatform.ANDROID,
+                    rememberMetroEqProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
                     onClose = onNavigateBack,
                     onOpenArtist = onNavigateToArtist,
                     onSpotifySignIn = { showSpotifyLogin = true },
@@ -493,6 +495,7 @@ fun SettingsScreen(
                             SettingsPageId.HIDDEN_LIBRARY_ITEMS,
                             SettingsPageId.BLOCKED_SONGS,
                             SettingsPageId.BLOCKED_ARTISTS,
+                            SettingsPageId.EQUALIZER,
                             SettingsPageId.DISCORD,
                             SettingsPageId.LAST_FM,
                             SettingsPageId.LISTEN_BRAINZ,

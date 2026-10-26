@@ -1,7 +1,11 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.equalizer.AudioSpectrumMeter
+import com.metrolist.shared.equalizer.EqualizerConfiguration
 import com.metrolist.shared.equalizer.EqualizerProfile
 import com.metrolist.shared.equalizer.EqualizerProfiles
+import com.metrolist.shared.equalizer.MAX_AUDIO_BOOST_DB
+import com.metrolist.shared.equalizer.MIN_AUDIO_PREAMP_DB
 import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.playback.normalizationBoostPcm16
 import com.metrolist.shared.settings.Settings
@@ -14,11 +18,11 @@ class AudioRenderer private constructor(
     private val sampleRate: Int,
     private val channelCount: Int,
     lineFactory: (AudioFormat, Int) -> SourceDataLine,
-    private val activeEqualizer: () -> EqualizerProfile?,
+    private val configuration: () -> EqualizerConfiguration,
     private val silenceSettings: () -> Pair<Boolean, Boolean>,
 ) {
     constructor(sampleRate: Int, channelCount: Int) :
-        this(sampleRate, channelCount, ::openAudioLine, { EqualizerProfiles.activeProfile }, {
+        this(sampleRate, channelCount, ::openAudioLine, { EqualizerProfiles.configuration }, {
             Settings.shared.skipSilence to
                 Settings.shared.skipSilenceInstant
         })
@@ -29,7 +33,12 @@ class AudioRenderer private constructor(
         line: SourceDataLine,
         silenceSettings: () -> Pair<Boolean, Boolean> = { false to false },
         activeEqualizer: () -> EqualizerProfile? = { null },
-    ) : this(sampleRate, channelCount, { _, _ -> line }, activeEqualizer, silenceSettings)
+    ) : this(sampleRate, channelCount, {
+        _,
+        _,
+        ->
+        line
+    }, { EqualizerConfiguration(activeEqualizer(), Settings.shared.audioBoostDb.toDouble()) }, silenceSettings)
 
     private val audioFormat = AudioFormat(sampleRate.toFloat(), 16, channelCount, true, false)
     private val line: SourceDataLine
@@ -92,7 +101,10 @@ class AudioRenderer private constructor(
         val (output, generation, outputSpeed) =
             synchronized(safeLock) {
                 if (!line.isOpen) return
-                val equalized = if (equalizer.update(activeEqualizer())) equalize(data) else data
+                val current = configuration()
+                equalizer.update(current.profile)
+                val boostDb = current.preampDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
+                val equalized = equalize(data, boostDb)
                 val (enabled, instant) = silenceSettings()
                 val input = silenceSkipper.process(equalized, enabled, instant, positionClock::skipSilence)
                 val chunks =
@@ -176,14 +188,18 @@ class AudioRenderer private constructor(
     private var equalizerSamples = ShortArray(0)
     private var equalizerOutput = ByteArray(0)
 
-    private fun equalize(data: ByteArray): ByteArray {
+    private fun equalize(
+        data: ByteArray,
+        outputBoostDb: Double,
+    ): ByteArray {
         val count = data.size / 2
         if (equalizerSamples.size < count) equalizerSamples = ShortArray(count)
         if (equalizerOutput.size != data.size) equalizerOutput = ByteArray(data.size)
         for (i in 0 until count) {
             equalizerSamples[i] = ((data[2 * i].toInt() and 0xff) or (data[2 * i + 1].toInt() shl 8)).toShort()
         }
-        equalizer.processPcm16(equalizerSamples, count)
+        equalizer.processPcm16(equalizerSamples, count, outputBoostDb)
+        AudioSpectrumMeter.accept(equalizerSamples, count, channelCount, sampleRate, equalizer.gainReductionDb.toFloat())
         data.copyInto(equalizerOutput)
         for (i in 0 until count) {
             equalizerOutput[2 * i] = equalizerSamples[i].toByte()

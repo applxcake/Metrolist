@@ -1,0 +1,31 @@
+# MetroEQ: equalizer, output gain and spectrum meter
+
+Metrolist applies its own parametric equalizer and output gain in each music playback backend. MetroEQ has a dedicated page in the Playback section of Settings on every platform, including when no track is loaded. Its shared page scrolls to keep the graphical response, profile and preamp controls in one vertical column. The page uses the settings surface colors, 16 dp horizontal spacing and rounded preamp and profile groups. The peak-protection status has a fixed reserved height and cannot move the surrounding controls. It shows the shared biquad frequency response with draggable gain points. Profile, preamp and import controls are stacked vertically below the chart. It can create a 10-band custom profile, edit each band's gain, select or remove profiles, and import AutoEQ/Equalizer APO profiles. Named profiles use the parametric format and are stored in `Settings.shared.equalizerProfilesJson`; each includes band settings, the imported profile preamp and the user preamp (`outputGainDb`). The working configuration is stored separately in `Settings.shared.equalizerCurrentProfileJson` so live edits survive restart without overwriting a saved profile. Save updates the selected user profile; Save as creates a separate profile. All these preferences are portable backup settings. The legacy master preamp remains in `Settings.shared.audioBoostDb` and is constrained to −12–+12 dB by a shared DSP limit, including when a backup restores a higher value. The shared controls display a localized notice that the Metrolist team assumes no responsibility for the use of MetroEQ.
+
+Six built-in presets (flat, bass, treble, vocal, rock and V-shaped) can be loaded, edited and saved as user profiles. Factory templates remain unchanged. Audio backends read one complete configuration snapshot per buffer so profile bands and their saved preamp change together. Legacy profiles without a per-profile output gain derive it from their existing master preference.
+
+The preamp multiplies PCM linearly; it does not use sample saturation or a soft-clip curve. Shared peak protection links channels, holds detected peaks for 50 ms across waveform cycles, then releases over 150 ms. It reduces gain only as required to keep PCM output under a 0.98 full-scale sample ceiling, including when the profile and preamp are disabled after the combined band and preamp gains. PCM16 and float regression tests exercise boosted presets, transient peaks and live profile changes. This sample ceiling does not measure reconstruction peaks in downstream DACs or prevent distortion already present in the source. Peak protection remains active with EQ disabled, preserving its peak history and release envelope when controls change. No samples are delayed, inserted or dropped.
+
+A track already near full scale has little clean amplification headroom. MetroEQ displays the gain reduction imposed by peak protection instead of treating the requested preamp value as a guaranteed loudness increase. Output format limits still apply; for example, Android clamps float PCM outside its nominal range before the endpoint ([AudioFormat](https://developer.android.com/reference/android/media/AudioFormat)).
+
+## Audio paths
+
+- **Android:** `SilenceSkippingSupport` forces Media3 to produce PCM16 and adds `EqualizerAudioProcessor` to the audio processor chain used by each music ExoPlayer. The processor applies the active profile and gain, then submits the processed samples to the shared spectrum meter. The app no longer launches the system audio-effects panel.
+- **Desktop:** FFmpeg decodes to PCM16. `AudioRenderer` applies the active profile and output gain before silence skipping, matching the Android/iOS DSP order. It then applies loudness normalization and the user volume as it writes to the selected `SourceDataLine`.
+- **iOS:** the player first resolves a progressive AAC/MP4 audio stream and attaches `MTAudioProcessingTap` through an `AVAudioMix`. The tap applies the shared float PCM EQ/gain path. Downloads require progressive resources and never enable HLS fallback. If no progressive stream is available, playback falls back to HLS to keep the track playable; AVFoundation does not support `AVPlayerItem.audioMix` for HLS, so those fallback assets bypass both this tap and the spectrum meter.
+
+The supported PCM paths feed the same 18-band meter. The audio callback copies at most one 2048-frame capture into its fixed channel buffer; per-channel Goertzel magnitudes are combined by energy, preserving stereo content even when the channels are out of phase. This frame length lets the bands distinguish bass frequencies down to 45 Hz at 48 kHz. Band analysis runs when the UI polls the meter, outside the audio callback, and levels fall gradually when playback stops.
+
+Apple's current `AVPlayerItemSampleBufferOutput` API can provide decoded PCM for HLS, but it is marked Beta and leaves synchronization of returned samples to the app. Supporting HLS EQ through this route would require a custom audio render path rather than the current `AVPlayer` output. The app's iOS deployment target is 17.0, and the Kotlin/Native AVFoundation bindings currently used by this project do not expose this API, so HLS processing remains unavailable until a supported SDK and a synchronized output implementation are in place. See Apple's [`audioMix` documentation](https://developer.apple.com/documentation/avfoundation/avplayeritem/audiomix) and [`AVPlayerItemSampleBufferOutput` documentation](https://developer.apple.com/documentation/avfoundation/avplayeritemsamplebufferoutput).
+
+## Verification
+
+```bash
+./gradlew :shared:desktopTest --tests com.metrolist.shared.equalizer.EqualizerTest
+./gradlew :shared:desktopTest --tests com.metrolist.shared.playback.ffmpeg.AudioRendererTest
+./gradlew :shared:desktopTest --tests com.metrolist.shared.playback.IosAudioQualityTest
+./gradlew :androidApp:testDebugUnitTest --tests com.metrolist.android.playback.EqualizerAudioProcessorTest
+./gradlew :shared:compileKotlinIosSimulatorArm64
+```
+
+Builds and PCM tests do not verify perceived loudness or headphone behavior. Listen on real devices at low gain first, then check the upper range for clipping, distortion and device-specific limits.

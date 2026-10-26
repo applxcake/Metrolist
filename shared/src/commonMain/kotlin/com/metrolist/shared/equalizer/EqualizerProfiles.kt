@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
+import kotlin.uuid.Uuid
 
 /** AutoEq / Equalizer APO filter types. Names match the legacy app's stored JSON. */
 @Serializable
@@ -34,41 +35,174 @@ data class EqualizerProfile(
     val source: String = "unknown",
     val rig: String = "unknown",
     val addedTimestamp: Long = 0L,
+    val outputGainDb: Double? = null,
 )
 
 class InvalidEqualizerProfileException : IllegalArgumentException()
 
+data class EqualizerConfiguration(
+    val profile: EqualizerProfile?,
+    val preampDb: Double,
+)
+
+enum class EqualizerPreset(
+    val gains: List<Double>,
+) {
+    FLAT(List(10) { 0.0 }),
+    BASS(listOf(6.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)),
+    TREBLE(listOf(0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0)),
+    VOCAL(listOf(-3.0, -2.0, -1.0, 0.0, 2.0, 3.0, 3.0, 1.0, 0.0, -1.0)),
+    ROCK(listOf(4.0, 3.0, 1.0, -1.0, -2.0, -1.0, 1.0, 2.0, 3.0, 4.0)),
+    V_SHAPE(listOf(5.0, 4.0, 2.0, 0.0, -2.0, -2.0, 0.0, 2.0, 4.0, 5.0)),
+    ;
+
+    val profileId: String get() = "preset_${name.lowercase()}"
+}
+
 object EqualizerProfiles {
+    private val customFrequencies = listOf(31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
     private val json = Json { ignoreUnknownKeys = true }
 
-    @Volatile
-    private var cache: Pair<String, List<EqualizerProfile>> = "" to emptyList()
+    @Volatile private var cache: Pair<String, List<EqualizerProfile>> = "" to emptyList()
 
-    /** Newest first, like the legacy screen. */
+    @Volatile private var currentCache: Pair<String, EqualizerProfile?> = "" to null
+
     val profiles: List<EqualizerProfile>
         get() = decode(Settings.shared.equalizerProfilesJson)
 
-    val activeProfileId: String?
-        get() = Settings.shared.equalizerActiveProfileId.ifEmpty { null }
+    private val workingProfile: EqualizerProfile?
+        get() {
+            val raw = Settings.shared.equalizerCurrentProfileJson
+            currentCache.let { (cached, profile) -> if (cached == raw) return profile }
+            val profile = if (raw.isEmpty()) null else runCatching { json.decodeFromString<EqualizerProfile>(raw) }.getOrNull()
+            currentCache = raw to profile
+            return profile
+        }
 
-    /** Read by audio threads on every buffer; cheap because decoding is cached per stored JSON string. */
-    val activeProfile: EqualizerProfile?
-        get() = activeProfileId?.let { id -> profiles.firstOrNull { it.id == id } }
+    /** One serialized working profile publishes the band and preamp settings together to audio threads. */
+    val configuration: EqualizerConfiguration
+        get() {
+            workingProfile?.let { return EqualizerConfiguration(it, it.outputGainDb ?: Settings.shared.audioBoostDb.toDouble()) }
+            val id = Settings.shared.equalizerActiveProfileId
+            val profile = profiles.firstOrNull { it.id == id }
+            return EqualizerConfiguration(profile, profile?.outputGainDb ?: Settings.shared.audioBoostDb.toDouble())
+        }
+
+    val activeProfile: EqualizerProfile? get() = configuration.profile
+    val activeProfileId: String? get() = activeProfile?.id
+
+    val hasUnsavedChanges: Boolean
+        get() {
+            val current = configuration
+            val profile = current.profile ?: return current.preampDb != 0.0
+            return profiles.none { it == profile.copy(outputGainDb = current.preampDb) }
+        }
 
     fun setActive(profileId: String?) {
-        Settings.shared.equalizerActiveProfileId = profileId.orEmpty()
+        val profile = profiles.firstOrNull { it.id == profileId }
+        if (profile != null) {
+            activate(profile)
+        } else {
+            Settings.shared.equalizerActiveProfileId = ""
+            Settings.shared.equalizerCurrentProfileJson = ""
+        }
     }
 
     fun delete(profileId: String) {
+        val active = activeProfileId == profileId
         save(profiles.filterNot { it.id == profileId })
-        if (activeProfileId == profileId) setActive(null)
+        if (active) setActive(null)
     }
 
-    /** Adds or replaces [profile] by id and makes it active. */
+    /** Imports and new named profiles are saved immediately; live edits use [editCurrent]. */
     fun add(profile: EqualizerProfile) {
-        val stamped = profile.copy(addedTimestamp = Clock.System.now().toEpochMilliseconds())
+        val stamped =
+            profile.copy(
+                addedTimestamp = Clock.System.now().toEpochMilliseconds(),
+                outputGainDb =
+                    (
+                        profile.outputGainDb
+                            ?: Settings.shared.audioBoostDb.toDouble()
+                    ).coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB),
+            )
         save(listOf(stamped) + profiles.filterNot { it.id == profile.id })
-        setActive(profile.id)
+        activate(stamped)
+    }
+
+    fun createCustom(name: String): EqualizerProfile {
+        val profile = newCustom(name)
+        add(profile)
+        return checkNotNull(activeProfile)
+    }
+
+    fun activatePreset(
+        preset: EqualizerPreset,
+        name: String,
+    ) {
+        activate(
+            EqualizerProfile(
+                id = preset.profileId,
+                name = name,
+                bands = customFrequencies.zip(preset.gains) { frequency, gain -> ParametricEqBand(frequency, gain, q = 1.0) },
+                source = "preset",
+                outputGainDb = 0.0,
+            ),
+        )
+    }
+
+    fun editCurrent(profile: EqualizerProfile) {
+        require(profile.id == activeProfileId)
+        Settings.shared.equalizerCurrentProfileJson = json.encodeToString(profile.copy(outputGainDb = configuration.preampDb))
+    }
+
+    fun setPreamp(db: Double) {
+        val bounded = db.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
+        val current = activeProfile
+        Settings.shared.audioBoostDb = bounded.toFloat()
+        if (current != null) Settings.shared.equalizerCurrentProfileJson = json.encodeToString(current.copy(outputGainDb = bounded))
+    }
+
+    fun saveCurrent(
+        name: String,
+        saveAs: Boolean = false,
+    ): EqualizerProfile {
+        require(name.isNotBlank())
+        val current = configuration
+        val profile = current.profile ?: newCustom(name)
+        val existing = profiles.any { it.id == profile.id }
+        val saved =
+            profile.copy(
+                id = if (existing && !saveAs) profile.id else "custom_${Uuid.random()}",
+                name = name.trim(),
+                outputGainDb = current.preampDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB),
+            )
+        add(saved)
+        return checkNotNull(activeProfile)
+    }
+
+    private fun newCustom(name: String): EqualizerProfile {
+        require(name.isNotBlank())
+        return EqualizerProfile(
+            id = "custom_${Uuid.random()}",
+            name = name.trim(),
+            bands = customFrequencies.map { ParametricEqBand(it, 0.0, q = 1.0) },
+            source = "custom",
+            outputGainDb = 0.0,
+        )
+    }
+
+    private fun activate(profile: EqualizerProfile) {
+        val bounded =
+            profile.copy(
+                outputGainDb =
+                    (profile.outputGainDb ?: Settings.shared.audioBoostDb.toDouble()).coerceIn(
+                        MIN_AUDIO_PREAMP_DB,
+                        MAX_AUDIO_BOOST_DB,
+                    ),
+            )
+        Settings.shared.audioBoostDb = checkNotNull(bounded.outputGainDb).toFloat()
+        Settings.shared.equalizerActiveProfileId = bounded.id
+        Settings.shared.equalizerCurrentProfileJson = json.encodeToString(bounded)
     }
 
     fun importText(
@@ -77,18 +211,11 @@ object EqualizerProfiles {
     ): EqualizerProfile {
         val (preamp, bands) = parseParametricEq(content) ?: throw InvalidEqualizerProfileException()
         val name = fileName.substringBeforeLast('.').removeSuffix(" ParametricEQ").ifBlank { fileName }
-        val profile =
-            EqualizerProfile(
-                id = "custom_${Clock.System.now().toEpochMilliseconds()}_${name.hashCode()}",
-                name = name,
-                bands = bands,
-                preamp = preamp,
-            )
+        val profile = EqualizerProfile("custom_${Uuid.random()}", name, bands, preamp = preamp, outputGainDb = 0.0)
         add(profile)
-        return profile
+        return checkNotNull(activeProfile)
     }
 
-    /** Returns false when [legacyJson] is absent or unreadable, so the caller leaves the legacy store untouched. */
     fun migrateLegacy(
         legacyJson: String?,
         legacyActiveId: String?,
@@ -105,7 +232,7 @@ object EqualizerProfiles {
     }
 
     private fun decode(raw: String): List<EqualizerProfile> {
-        cache.let { (cachedRaw, cachedProfiles) -> if (cachedRaw === raw) return cachedProfiles }
+        cache.let { (cachedRaw, cachedProfiles) -> if (cachedRaw == raw) return cachedProfiles }
         val decoded =
             if (raw.isEmpty()) {
                 emptyList()

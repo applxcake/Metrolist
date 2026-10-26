@@ -6,11 +6,17 @@
 package com.metrolist.shared.equalizer
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+
+const val MIN_AUDIO_PREAMP_DB = -12.0
+const val MAX_AUDIO_BOOST_DB = 12.0
 
 /**
  * Biquad chain from the RBJ Audio EQ Cookbook for interleaved PCM.
@@ -24,10 +30,18 @@ class ParametricEqualizer(
 
     // Per filter: b0, b1, b2, a1, a2 (normalized by a0).
     private var coefficients = emptyArray<DoubleArray>()
+    private var appliedBands = emptyList<ParametricEqBand>()
 
     // Per filter: x1, x2, y1, y2 for each channel.
     private var state = emptyArray<DoubleArray>()
     private var preampGain = 1.0
+    private var peakEnvelope = 0.0
+    private var peakHoldFrames = 0
+    private val peakHoldDuration = (sampleRate * PEAK_HOLD_SECONDS).toInt()
+    private val releaseDecay = exp(-1.0 / (sampleRate * LIMITER_RELEASE_SECONDS))
+    var gainReductionDb = 0.0
+        private set
+    private var processingBuffer = DoubleArray((sampleRate / 10 * channelCount).coerceAtLeast(1))
 
     /** Rebuilds filters when [profile] changed; returns false when audio should pass through untouched. */
     fun update(profile: EqualizerProfile?): Boolean {
@@ -35,7 +49,15 @@ class ParametricEqualizer(
             this.profile = profile
             val bands = profile?.bands.orEmpty().filter { it.enabled && it.frequency < sampleRate / 2.0 }
             coefficients = bands.map(::coefficientsFor).toTypedArray()
-            state = Array(bands.size) { DoubleArray(channelCount * 4) }
+            val sameTopology =
+                bands.size == appliedBands.size &&
+                    bands.indices.all { index ->
+                        val before = appliedBands[index]
+                        val after = bands[index]
+                        before.frequency == after.frequency && before.q == after.q && before.filterType == after.filterType
+                    }
+            if (!sameTopology) state = Array(bands.size) { DoubleArray(channelCount * 4) }
+            appliedBands = bands
             preampGain = 10.0.pow((profile?.preamp ?: 0.0) / 20.0)
         }
         return profile != null
@@ -60,19 +82,95 @@ class ParametricEqualizer(
         return x * preampGain
     }
 
+    /** Magnitude of the same biquad chain used for PCM processing, without changing its filter state. */
+    fun responseDb(frequency: Double): Double {
+        require(frequency in 0.0..sampleRate / 2.0)
+        val w = 2.0 * PI * frequency / sampleRate
+        var db = 20.0 * log10(preampGain)
+        for (c in coefficients) {
+            val realNumerator = c[0] + c[1] * cos(w) + c[2] * cos(2 * w)
+            val imaginaryNumerator = c[1] * sin(w) + c[2] * sin(2 * w)
+            val realDenominator = 1.0 + c[3] * cos(w) + c[4] * cos(2 * w)
+            val imaginaryDenominator = c[3] * sin(w) + c[4] * sin(2 * w)
+            db += 10.0 *
+                log10(
+                    (realNumerator * realNumerator + imaginaryNumerator * imaginaryNumerator) /
+                        (realDenominator * realDenominator + imaginaryDenominator * imaginaryDenominator),
+                )
+        }
+        return db
+    }
+
     /** Processes interleaved 16-bit samples in place. */
     fun processPcm16(
         samples: ShortArray,
         count: Int = samples.size,
+        outputGainDb: Double = 0.0,
     ) {
+        if (processingBuffer.size < count) processingBuffer = DoubleArray(count)
+        val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
         for (i in 0 until count) {
-            val y = process(samples[i] / 32768.0, i % channelCount) * 32768.0
+            val processed = process(samples[i] / 32768.0, i % channelCount)
+            processingBuffer[i] = processed
+        }
+        limitFrames(count, outputGain)
+        for (i in 0 until count) {
+            val y = processingBuffer[i] * 32768.0
             samples[i] = y.coerceIn(-32768.0, 32767.0).roundToInt().toShort()
         }
     }
 
+    /** Processes interleaved float PCM in place for native audio backends. */
+    fun processPcmFloat(
+        samples: FloatArray,
+        count: Int = samples.size,
+        outputGainDb: Double = 0.0,
+    ) {
+        if (processingBuffer.size < count) processingBuffer = DoubleArray(count)
+        val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
+        for (i in 0 until count) {
+            val processed = process(samples[i].toDouble(), i % channelCount)
+            processingBuffer[i] = processed
+        }
+        limitFrames(count, outputGain)
+        for (i in 0 until count) {
+            val y = processingBuffer[i]
+            samples[i] = y.coerceIn(-1.0, 1.0).toFloat()
+        }
+    }
+
+    private fun limitFrames(
+        count: Int,
+        outputGain: Double,
+    ) {
+        var frameStart = 0
+        var lastGain = outputGain
+        while (frameStart < count) {
+            val frameEnd = minOf(frameStart + channelCount, count)
+            var peak = 0.0
+            for (i in frameStart until frameEnd) peak = maxOf(peak, abs(processingBuffer[i]))
+            if (peak >= peakEnvelope) {
+                peakEnvelope = peak
+                peakHoldFrames = peakHoldDuration
+            } else if (peakHoldFrames > 0) {
+                peakHoldFrames--
+            } else {
+                peakEnvelope = peak + (peakEnvelope - peak) * releaseDecay
+            }
+            // Hold the detected peak across waveform cycles instead of reshaping each sample.
+            val gain = if (peakEnvelope > 0.0) minOf(outputGain, LIMITER_CEILING / peakEnvelope) else outputGain
+            lastGain = gain
+            for (i in frameStart until frameEnd) processingBuffer[i] *= gain
+            frameStart = frameEnd
+        }
+        gainReductionDb = -20.0 * log10(lastGain / outputGain)
+    }
+
     fun reset() {
         state.forEach { it.fill(0.0) }
+        peakEnvelope = 0.0
+        peakHoldFrames = 0
+        gainReductionDb = 0.0
     }
 
     private fun coefficientsFor(band: ParametricEqBand): DoubleArray {
@@ -114,5 +212,11 @@ class ParametricEqualizer(
             }
         val a0 = aCoeffs[0]
         return doubleArrayOf(b[0] / a0, b[1] / a0, b[2] / a0, aCoeffs[1] / a0, aCoeffs[2] / a0)
+    }
+
+    private companion object {
+        const val LIMITER_CEILING = 0.98
+        const val PEAK_HOLD_SECONDS = 0.05
+        const val LIMITER_RELEASE_SECONDS = 0.15
     }
 }

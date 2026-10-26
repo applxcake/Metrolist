@@ -4,9 +4,13 @@
 <!-- See docs/translation-attribution.md for credits and licensing. -->
 <resources>
     <string name="forgotten_favorites">Forgotten favourites</string>
+    <string name="audio_boost">Preamp</string>
+    <string name="equalizer_usage_warning">The Metrolist team assumes no responsibility for your use of MetroEQ.</string>
     <string name="song_cache_location_custom">Custom folder</string>
     <string name="song_cache_location_custom_desc">Folder selected with the Storage Access Framework</string>
     <string name="lyrics_text_position_center">Centre</string>
+    <string name="equalizer_create_custom">Create custom EQ</string>
+    <string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
     <string name="lyrics_timing_unsynced">Unsynced lyrics</string>
     <string name="lyrics_timing_line_synced">Line-synced lyrics</string>
     <string name="lyrics_timing_word_synced">Word-synced lyrics</string>
@@ -101,4 +105,18 @@
     <string name="credits_collaborators_section">Collaborators</string>
     <string name="credits_leads_section">Leads</string>
     <string name="credits_creator_section">Creator</string>
+    <string name="metroeq">MetroEQ</string>
+    <string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
+    <string name="metroeq_preset_flat">Flat</string>
+    <string name="metroeq_preset_bass">Bass boost</string>
+    <string name="metroeq_preset_treble">Treble boost</string>
+    <string name="metroeq_preset_vocal">Vocals</string>
+    <string name="metroeq_preset_rock">Rock</string>
+    <string name="metroeq_preset_v_shape">V-shaped</string>
+    <string name="metroeq_presets">Presets</string>
+    <string name="metroeq_profiles">Saved profiles</string>
+    <string name="metroeq_save_as">Save as</string>
+    <string name="metroeq_profile_name">Profile name</string>
+    <string name="metroeq_custom_profile">Custom profile</string>
+    <string name="metroeq_unsaved_changes">Unsaved changes</string>
 </resources>

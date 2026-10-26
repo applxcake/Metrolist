@@ -89,7 +89,9 @@ val LastRemoteLibraryItemKeysJsonKey = "lastRemoteLibraryItemKeysJson"
 val PendingRemoteLibraryRemovalKeysJsonKey = "pendingRemoteLibraryRemovalKeysJson"
 val DeletedPlaylistIdsJsonKey = "deletedPlaylistIdsJson"
 val EqualizerProfilesJsonKey = "equalizerProfilesJson"
+val EqualizerCurrentProfileJsonKey = "equalizerCurrentProfileJson"
 val EqualizerActiveProfileIdKey = "equalizerActiveProfileId"
+val AudioBoostDbKey = "audioBoostDb"
 
 // Cache settings
 val MusicVideoCacheJsonKey = "musicVideoCacheJson"

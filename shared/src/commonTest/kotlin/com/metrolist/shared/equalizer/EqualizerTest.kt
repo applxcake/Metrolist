@@ -3,12 +3,15 @@ package com.metrolist.shared.equalizer
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -87,6 +90,111 @@ class EqualizerTest {
     }
 
     @Test
+    fun createsEditableTenBandProfileAndActivatesIt() {
+        val profile = EqualizerProfiles.createCustom("Custom EQ")
+
+        assertEquals(10, profile.bands.size)
+        assertTrue(profile.bands.all { it.gain == 0.0 && it.enabled })
+        assertEquals(profile.id, EqualizerProfiles.activeProfileId)
+        assertEquals(profile, EqualizerProfiles.activeProfile)
+    }
+
+    @Test
+    fun profileCacheUsesSerializedContentInsteadOfStringIdentity() {
+        EqualizerProfiles.importText("Bass ParametricEQ.txt", "Filter 1: ON PK Fc 100 Hz Gain 3 dB Q 1")
+        val first = EqualizerProfiles.profiles
+        val serialized = Settings.shared.equalizerProfilesJson
+        val equivalentCopy = serialized.toCharArray().concatToString()
+        assertFalse(serialized === equivalentCopy)
+
+        Settings.shared.equalizerProfilesJson = equivalentCopy
+
+        assertTrue(first === EqualizerProfiles.profiles)
+    }
+
+    @Test
+    fun liveEditsDoNotOverwriteSavedProfilesUntilSaveAndSaveAsKeepsBothConfigurations() {
+        val first = EqualizerProfiles.createCustom("Original")
+        val bands = first.bands.toMutableList().apply { this[0] = this[0].copy(gain = 4.0) }
+        EqualizerProfiles.editCurrent(first.copy(bands = bands))
+        EqualizerProfiles.setPreamp(-3.0)
+        assertEquals(
+            0.0,
+            EqualizerProfiles.profiles
+                .single()
+                .bands[0]
+                .gain,
+        )
+        assertEquals(0.0, EqualizerProfiles.profiles.single().outputGainDb)
+        assertTrue(EqualizerProfiles.hasUnsavedChanges)
+
+        val saved = EqualizerProfiles.saveCurrent("Named")
+        assertEquals(first.id, saved.id)
+        assertEquals(4.0, saved.bands[0].gain)
+        assertEquals(-3.0, saved.outputGainDb)
+        assertFalse(EqualizerProfiles.hasUnsavedChanges)
+
+        val second = EqualizerProfiles.saveCurrent("Copy", saveAs = true)
+        assertTrue(saved.id != second.id)
+        assertEquals(2, EqualizerProfiles.profiles.size)
+        EqualizerProfiles.setPreamp(6.0)
+        assertEquals(-3.0, EqualizerProfiles.profiles.first { it.id == second.id }.outputGainDb)
+        EqualizerProfiles.setActive(saved.id)
+        assertEquals(-3.0, EqualizerProfiles.configuration.preampDb)
+        EqualizerProfiles.setActive(second.id)
+        assertEquals(-3.0, EqualizerProfiles.configuration.preampDb)
+    }
+
+    @Test
+    fun workingConfigurationAndNamedProfilesSurviveRestartAndBackupRestore() {
+        val store = MapSettings()
+        Settings.replaceSharedForTest(Settings(store))
+        EqualizerProfiles.activatePreset(EqualizerPreset.BASS, "Bass")
+        EqualizerProfiles.setPreamp(-2.0)
+        val expected = EqualizerProfiles.configuration
+        Settings.replaceSharedForTest(Settings(store))
+        assertEquals(expected, EqualizerProfiles.configuration)
+        val saved = EqualizerProfiles.saveCurrent("Saved bass")
+        val backup = Settings.shared.exportBackupSettings()
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        Settings.shared.importBackupSettings(backup)
+        assertEquals(saved, EqualizerProfiles.activeProfile)
+        assertEquals(saved, EqualizerProfiles.profiles.single())
+        assertEquals(-2.0, EqualizerProfiles.configuration.preampDb)
+    }
+
+    @Test
+    fun presetsRemainImmutableAndEveryPresetUsesTheSharedPeakProtection() {
+        for (preset in EqualizerPreset.entries) {
+            EqualizerProfiles.activatePreset(preset, preset.name)
+            val profile = checkNotNull(EqualizerProfiles.activeProfile)
+            assertEquals(10, profile.bands.size)
+            assertEquals(preset.gains, profile.bands.map { it.gain })
+            assertTrue(EqualizerProfiles.profiles.isEmpty())
+            val samples = ShortArray(4800) { i -> (30_000 * sin(2 * PI * 80 * i / 48_000)).toInt().toShort() }
+            ParametricEqualizer(48_000, 1).apply { update(profile) }.processPcm16(samples, outputGainDb = 12.0)
+            assertTrue(samples.all { abs(it.toInt()) <= 32113 })
+            EqualizerProfiles.editCurrent(profile.copy(bands = profile.bands.map { it.copy(gain = 0.0) }))
+            EqualizerProfiles.activatePreset(preset, preset.name)
+            assertEquals(preset.gains, EqualizerProfiles.activeProfile?.bands?.map { it.gain })
+        }
+    }
+
+    @Test
+    fun legacyProfilesResolveTheirPreampFromTheExistingMasterSetting() {
+        Settings.shared.equalizerProfilesJson = """[{"id":"old","name":"Old","bands":[]}]"""
+        Settings.shared.equalizerActiveProfileId = "old"
+        Settings.shared.audioBoostDb = 6f
+        assertEquals(6.0, EqualizerProfiles.configuration.preampDb)
+        EqualizerProfiles.setActive("old")
+        assertEquals(6.0, EqualizerProfiles.activeProfile?.outputGainDb)
+        EqualizerProfiles.saveCurrent("Old")
+        EqualizerProfiles.setPreamp(2.0)
+        EqualizerProfiles.setActive("old")
+        assertEquals(6.0, EqualizerProfiles.configuration.preampDb)
+    }
+
+    @Test
     fun peakingFilterBoostsCenterFrequencyOnly() {
         val profile = EqualizerProfile("p", "p", listOf(ParametricEqBand(1000.0, 6.0, 1.0)))
         assertEquals(6.0, gainDb(profile, 1000.0), 0.2)
@@ -105,6 +213,267 @@ class EqualizerTest {
         assertEquals(-8.0, gainDb(profile, 30.0), 0.3)
         assertEquals(-2.0, gainDb(profile, 1500.0), 0.5)
         assertEquals(2.0, gainDb(profile, 18_000.0), 0.3)
+    }
+
+    @Test
+    fun outputBoostRaisesSignalAndClampsToSupportedRange() {
+        val eq = ParametricEqualizer(48_000, 1).apply { update(null) }
+        val samples = shortArrayOf(5_000)
+
+        eq.processPcm16(samples, outputGainDb = 6.0)
+
+        assertEquals(9_976.toShort(), samples.single())
+        val clipped = shortArrayOf(30_000)
+        eq.processPcm16(clipped, outputGainDb = 30.0)
+        assertTrue(clipped.single() in 32_000..32_200)
+    }
+
+    @Test
+    fun outputBoostCapsRestoredValuesAtTwelveDecibelsForBothPcmFormats() {
+        val pcm16 = shortArrayOf(100)
+        ParametricEqualizer(48_000, 1).processPcm16(pcm16, outputGainDb = 100.0)
+        assertEquals(398.toShort(), pcm16.single())
+        val floats = floatArrayOf(0.01f)
+        ParametricEqualizer(48_000, 1).processPcmFloat(floats, outputGainDb = 100.0)
+        assertEquals(0.039811f, floats.single(), 0.000001f)
+    }
+
+    @Test
+    fun peakProtectionRemainsActiveWhenProfileAndPreampAreDisabled() {
+        val eq = ParametricEqualizer(48_000, 2)
+        val samples = floatArrayOf(1.2f, -0.6f)
+        eq.processPcmFloat(samples)
+        assertEquals(0.98f, samples[0], 0.000001f)
+        assertEquals(-0.49f, samples[1], 0.000001f)
+        assertTrue(eq.gainReductionDb > 0.0)
+
+        val quiet = floatArrayOf(0.2f, -0.1f)
+        eq.processPcmFloat(quiet)
+        assertEquals(0.2f * 0.98f / 1.2f, quiet[0], 0.000001f)
+        assertEquals(-0.1f * 0.98f / 1.2f, quiet[1], 0.000001f)
+
+        eq.reset()
+        val pcm = shortArrayOf(Short.MAX_VALUE, Short.MIN_VALUE)
+        eq.processPcm16(pcm)
+        assertTrue(pcm.all { abs(it.toInt()) <= 32113 })
+        assertTrue(eq.gainReductionDb > 0.0)
+    }
+
+    @Test
+    fun peakProtectionHoldsThenReleasesWithoutReshapingWaveformCycles() {
+        val eq = ParametricEqualizer(48_000, 1).apply { update(null) }
+        val loud = ShortArray(1024) { 20_000 }
+
+        eq.processPcm16(loud, outputGainDb = 6.0)
+
+        assertTrue(loud.max() in 32_000..32_200)
+        val firstRecovery = shortArrayOf(1_000)
+        eq.processPcm16(firstRecovery, outputGainDb = 6.0)
+        val recovered = ShortArray(12_000) { 1_000 }
+        eq.processPcm16(recovered, outputGainDb = 6.0)
+
+        assertTrue(firstRecovery.single() < 1_995)
+        assertEquals(firstRecovery.single(), recovered.first())
+        assertEquals(1_995.toShort(), recovered.last())
+        assertEquals(0.0, eq.gainReductionDb, 0.0001)
+    }
+
+    @Test
+    fun preampKeepsSustainedBassAndTrebleSinusoidalWhenPeakProtectionIsRequired() {
+        val rate = 48_000
+        for (frequency in listOf(40, 1000, 10000)) {
+            val samples = FloatArray(rate) { i -> (0.9 * sin(2 * PI * frequency * i / rate)).toFloat() }
+            val eq = ParametricEqualizer(rate, 1)
+            eq.processPcmFloat(samples, outputGainDb = 12.0)
+            assertTrue(samples.all { abs(it) <= 0.980001f })
+            // Ignore initial peak acquisition and fit a sine at the input frequency.
+            val start = rate / 2
+            val count = rate - start
+            var inPhase = 0.0
+            var quadrature = 0.0
+            var energy = 0.0
+            for (i in start until rate) {
+                val angle = 2 * PI * frequency * i / rate
+                inPhase += samples[i] * sin(angle)
+                quadrature += samples[i] * cos(angle)
+                energy += samples[i].toDouble() * samples[i]
+            }
+            val fundamentalEnergy = 2 * (inPhase * inPhase + quadrature * quadrature) / count
+            val residualRatio = sqrt(((energy - fundamentalEnergy) / energy).coerceAtLeast(0.0))
+            assertTrue(residualRatio < 0.0001, "Limiter introduced harmonics at $frequency Hz: $residualRatio")
+            assertTrue(eq.gainReductionDb > 10.0)
+        }
+    }
+
+    @Test
+    fun boostedBandsAndPreampPreventSampleClippingAcrossTransientsAndProfileChanges() {
+        val rate = 48_000
+        val eq = ParametricEqualizer(rate, 2)
+        for (preset in EqualizerPreset.entries) {
+            eq.update(
+                EqualizerProfile(
+                    preset.profileId,
+                    preset.name,
+                    listOf(31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
+                        .zip(preset.gains) { frequency, gain -> ParametricEqBand(frequency, gain, 1.41) },
+                ),
+            )
+            val input =
+                FloatArray(4096) { i ->
+                    val frame = i / 2
+                    val amplitude = if (frame % 257 == 0) 1.0 else 0.85
+                    (amplitude * sin(2 * PI * 1000 * frame / rate) * if (i % 2 == 0) 1.0 else -0.5).toFloat()
+                }
+            eq.processPcmFloat(input, outputGainDb = 12.0)
+            assertTrue(input.all { it.isFinite() && abs(it) <= 0.980001f }, "Clipping with $preset")
+            val pcm = ShortArray(4096) { if (it % 7 == 0) Short.MAX_VALUE else Short.MIN_VALUE }
+            eq.processPcm16(pcm, outputGainDb = 12.0)
+            assertTrue(pcm.all { abs(it.toInt()) <= 32113 }, "PCM16 clipping with $preset")
+        }
+    }
+
+    @Test
+    fun negativePreampAttenuatesLinearlyAndIsCappedAtMinusTwelveDecibels() {
+        val samples = shortArrayOf(10000, -10000)
+        ParametricEqualizer(48_000, 1).processPcm16(samples, outputGainDb = -100.0)
+        assertContentEquals(shortArrayOf(2512, -2512), samples)
+        val floats = floatArrayOf(0.1f, -0.1f)
+        ParametricEqualizer(48_000, 1).processPcmFloat(floats, outputGainDb = -100.0)
+        assertEquals(0.025119f, floats[0], 0.000001f)
+        assertEquals(-floats[0], floats[1])
+    }
+
+    @Test
+    fun savingProfileMetadataDoesNotResetAudioFilterHistory() {
+        val profile = EqualizerProfile("history", "history", listOf(ParametricEqBand(1000.0, 6.0, 4.0)))
+        val reference = ParametricEqualizer(48_000, 1).apply { update(profile) }
+        val edited = ParametricEqualizer(48_000, 1).apply { update(profile) }
+        for (i in 0 until 1024) {
+            if (i == 512) edited.update(profile.copy(name = "Renamed", addedTimestamp = 1L))
+            val sample = 0.1 * sin(2 * PI * 1000 * i / 48_000)
+            assertEquals(reference.process(sample, 0), edited.process(sample, 0), 0.000000001)
+        }
+    }
+
+    @Test
+    fun graphResponseMatchesAudioFilterResponseForEverySupportedFilterType() {
+        for (type in FilterType.entries) {
+            val profile = EqualizerProfile("response", "response", listOf(ParametricEqBand(2000.0, 6.0, 0.707, type)), preamp = -2.0)
+            val eq = ParametricEqualizer(48_000, 1).apply { update(profile) }
+            for (frequency in listOf(100.0, 1000.0, 5000.0, 18000.0)) {
+                assertEquals(gainDb(profile, frequency), eq.responseDb(frequency), 0.01, "$type at $frequency Hz")
+            }
+        }
+    }
+
+    @Test
+    fun floatPcmUsesTheSameEqualizerAndOutputBoost() {
+        val eq = ParametricEqualizer(48_000, 1).apply { update(null) }
+        val samples = floatArrayOf(0.25f, -0.25f)
+
+        eq.processPcmFloat(samples, outputGainDb = 6.0)
+
+        assertEquals(0.4988f, samples[0], 0.0001f)
+        assertEquals(-0.4988f, samples[1], 0.0001f)
+        val clipped = floatArrayOf(0.9f)
+        eq.processPcmFloat(clipped, outputGainDb = 24.0)
+        assertEquals(0.98f, clipped.single(), 0.0001f)
+    }
+
+    @Test
+    fun limiterOutputIsIndependentOfBackendBufferSizesAndLinksStereoChannels() {
+        val input =
+            ShortArray(2048) { i ->
+                when {
+                    i < 512 -> if (i % 2 == 0) 1000 else -500
+                    i < 1024 -> if (i % 2 == 0) 30000 else -15000
+                    else -> if (i % 2 == 0) 1000 else -500
+                }.toShort()
+            }
+        val whole = input.copyOf()
+        ParametricEqualizer(48000, 2).processPcm16(whole, outputGainDb = 6.0)
+        val eq = ParametricEqualizer(48000, 2)
+        val chunked = ShortArray(input.size)
+        for (offset in input.indices step 128) {
+            val chunk = input.copyOfRange(offset, offset + 128)
+            eq.processPcm16(chunk, outputGainDb = 6.0)
+            chunk.copyInto(chunked, offset)
+        }
+        assertContentEquals(whole, chunked)
+        for (i in whole.indices step 2) assertEquals(whole[i].toDouble(), -2.0 * whole[i + 1], 1.0)
+        val floats = FloatArray(input.size) { input[it] / 32768f }
+        ParametricEqualizer(48000, 2).processPcmFloat(floats, outputGainDb = 6.0)
+        for (i in whole.indices) assertEquals(whole[i] / 32768f, floats[i], 1f / 32768f)
+    }
+
+    @Test
+    fun spectrumMeterIdentifiesDominantToneBand() {
+        AudioSpectrumMeter.reset()
+        val samples =
+            ShortArray(2048) { index ->
+                (8_000 * sin(2 * PI * 1_000 * index / 48_000)).toInt().toShort()
+            }
+
+        AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
+
+        val levels = AudioSpectrumMeter.levels()
+        assertEquals(18, levels.size)
+        assertTrue(levels[9] > levels[7])
+        assertTrue(levels[9] > levels[12])
+    }
+
+    @Test
+    fun spectrumMeterSeparatesLowBassBands() {
+        fun measure(frequency: Int): FloatArray {
+            AudioSpectrumMeter.reset()
+            val samples =
+                ShortArray(2048) { index ->
+                    (8_000 * sin(2 * PI * frequency * index / 48_000)).toInt().toShort()
+                }
+            AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
+            return AudioSpectrumMeter.levels()
+        }
+
+        val fortyFiveHertz = measure(45)
+        assertTrue(fortyFiveHertz[0] > fortyFiveHertz[1])
+        assertTrue(fortyFiveHertz[0] > fortyFiveHertz[2])
+
+        val sixtyThreeHertz = measure(63)
+        assertTrue(sixtyThreeHertz[1] > sixtyThreeHertz[0])
+        assertTrue(sixtyThreeHertz[1] > sixtyThreeHertz[2])
+    }
+
+    @Test
+    fun spectrumMeterPreservesAntiphaseStereoContent() {
+        AudioSpectrumMeter.reset()
+        val samples =
+            ShortArray(2048 * 2) { index ->
+                val frame = index / 2
+                val left = (8_000 * sin(2 * PI * 1_000 * frame / 48_000)).toInt().toShort()
+                if (index % 2 == 0) left else (-left.toInt()).toShort()
+            }
+
+        AudioSpectrumMeter.accept(samples, samples.size, channels = 2, rate = 48_000)
+
+        val levels = AudioSpectrumMeter.levels()
+        assertTrue(levels[9] > 0.2f)
+        assertTrue(levels[9] > levels[7])
+        assertTrue(levels[9] > levels[12])
+    }
+
+    @Test
+    fun spectrumMeterFallsWhenAudioFramesStopArriving() {
+        AudioSpectrumMeter.reset()
+        val samples =
+            ShortArray(2048) { index ->
+                (8_000 * sin(2 * PI * 1_000 * index / 48_000)).toInt().toShort()
+            }
+        AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
+        val activeLevel = AudioSpectrumMeter.levels()[9]
+
+        repeat(30) { AudioSpectrumMeter.levels() }
+
+        assertTrue(AudioSpectrumMeter.levels()[9] < activeLevel)
     }
 
     @Test

@@ -3,7 +3,6 @@ package com.metrolist.android.playback
 import android.content.Context
 import android.content.Intent
 import android.media.AudioDeviceInfo
-import android.media.audiofx.AudioEffect
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Surface
@@ -427,10 +426,6 @@ class ExoPlaybackPlayer(
 
     private val playbackListener =
         object : Player.Listener {
-            override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                openAudioEffectSession(audioSessionId)
-            }
-
             override fun onPlayWhenReadyChanged(
                 playWhenReady: Boolean,
                 reason: Int,
@@ -998,7 +993,6 @@ class ExoPlaybackPlayer(
         activeAudioSource = null
         activeVideoSource?.closePlaybackSource()
         activeVideoSource = null
-        closeAudioEffectSession()
         releasePlayer(exo)
         if (stoppedInstance > 0L) playbackReporter.onPlaybackStopped(stoppedInstance, stoppedPosition)
         val reporters = playbackReporters.toList()
@@ -1072,40 +1066,12 @@ class ExoPlaybackPlayer(
         player.addListener(playbackListener)
         forwardedPlayerListeners.forEach(player::addListener)
         if (BuildConfig.DEBUG) player.addAnalyticsListener(eventLogger)
-        if (player === exo) openAudioEffectSession(player.audioSessionId)
     }
 
     private fun detachPlayerListeners(player: ExoPlayer) {
         player.removeListener(playbackListener)
         forwardedPlayerListeners.forEach(player::removeListener)
         if (BuildConfig.DEBUG) player.removeAnalyticsListener(eventLogger)
-    }
-
-    private var audioEffectSessionId = 0
-
-    private fun openAudioEffectSession(audioSessionId: Int) {
-        if (audioSessionId <= 0 || audioSessionId == audioEffectSessionId) return
-        closeAudioEffectSession()
-        context.sendBroadcast(
-            Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
-                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
-                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-            },
-        )
-        audioEffectSessionId = audioSessionId
-    }
-
-    private fun closeAudioEffectSession() {
-        val audioSessionId = audioEffectSessionId.takeIf { it > 0 } ?: return
-        context.sendBroadcast(
-            Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).apply {
-                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
-                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-            },
-        )
-        audioEffectSessionId = 0
     }
 
     override fun retryPendingQueuePlayback(
@@ -1593,7 +1559,6 @@ class ExoPlaybackPlayer(
         _currentPosition.value = candidate.currentPosition.coerceAtLeast(0L)
         _bufferedPosition.value = candidate.bufferedPosition.coerceAtLeast(0L)
         _duration.value = candidate.duration.takeIf { it >= 0L } ?: 0L
-        candidate.audioSessionId.takeIf { it > 0 }?.let(::openAudioEffectSession) ?: closeAudioEffectSession()
         attachPlayerListeners(candidate)
         setVideoTrackEnabled(candidate, activeVideoSurface != null)
         applyVideoSurface(candidate, activeVideoSurface)
@@ -2006,7 +1971,6 @@ class ExoPlaybackPlayer(
                     nextVideoSource?.updatePlaybackPosition(committedPosition)
                     val surface = activeVideoSurface
                     removeVideoSurface(previousPlayer, surface)
-                    closeAudioEffectSession()
                     detachPlayerListeners(previousPlayer)
                     exo = candidate
                     currentResource = preparedResource

@@ -55,6 +55,7 @@ enum class SettingsPageId {
     LISTEN_BRAINZ,
     DEVICE_CONNECT,
     LISTEN_TOGETHER,
+    EQUALIZER,
 }
 
 enum class SettingsChangeEffect {
@@ -122,6 +123,7 @@ data class SharedSettingsHost(
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
     val showIconContainers: Boolean = true,
     val pageContent: @Composable (SettingsPageId) -> Unit = {},
+    val rememberMetroEqProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
 )
 
 enum class SettingsControl {

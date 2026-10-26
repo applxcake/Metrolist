@@ -43,6 +43,13 @@ fun rememberMetrolistSettingsRegistry(
     }
 
     customPage(
+        SettingsPageId.EQUALIZER,
+        stringResource(Res.string.metroeq),
+        stringResource(Res.string.adjust_audio_equalizer),
+        MetrolistIcons.Outlined.BarChart,
+        SettingsTone.PURPLE,
+    )
+    customPage(
         SettingsPageId.ANDROID_AUTO,
         stringResource(Res.string.android_auto_title),
         stringResource(Res.string.settings_android_auto_description),
@@ -95,6 +102,7 @@ fun rememberMetrolistSettingsRegistry(
     builder.rootGroup(
         stringResource(Res.string.settings_playback),
         SettingsPageId.PLAYER,
+        SettingsPageId.EQUALIZER,
         SettingsPageId.LYRICS,
     )
     builder.rootGroup(

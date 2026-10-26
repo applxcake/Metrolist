@@ -15,4 +15,25 @@
     <string name="credits_creator_section">Creator</string>
     <string name="import_error_playlist_tracks_unavailable">Could not load the playlist's tracks from %1$s. Export the playlist and paste the track list.</string>
     <string name="import_error_album_tracks_unavailable">Could not load the album's tracks from %1$s. Export the album and paste the track list.</string>
+<string name="device_connect_confirm_pairing">Confirm pairing</string>
+<string name="device_connect_pairing_code">Code: %1$s</string>
+<string name="device_connect_confirm">Codes match</string>
+<string name="audio_boost">Preamp</string>
+<string name="equalizer_usage_warning">The Metrolist team assumes no responsibility for your use of MetroEQ.</string>
+<string name="equalizer_create_custom">Create custom EQ</string>
+<string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
+<string name="metroeq_profiles">Saved profiles</string>
+<string name="metroeq_preset_treble">Treble boost</string>
+<string name="metroeq_preset_flat">Flat</string>
+<string name="metroeq_unsaved_changes">Unsaved changes</string>
+<string name="metroeq_preset_v_shape">V-shaped</string>
+<string name="metroeq_profile_name">Profile name</string>
+<string name="metroeq_custom_profile">Custom profile</string>
+<string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
+<string name="metroeq_preset_vocal">Vocals</string>
+<string name="metroeq">MetroEQ</string>
+<string name="metroeq_preset_rock">Rock</string>
+<string name="metroeq_save_as">Save as</string>
+<string name="metroeq_preset_bass">Bass boost</string>
+<string name="metroeq_presets">Presets</string>
 </resources>

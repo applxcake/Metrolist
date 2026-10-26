@@ -7,13 +7,7 @@
 
 package com.metrolist.android.ui.menu
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.media.audiofx.AudioEffect
-import android.provider.OpenableColumns
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,13 +57,11 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
-import com.metrolist.android.utils.readBoundedText
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.add_to_playlist
-import com.metrolist.shared.generated.resources.adjust_audio_equalizer
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.blocked_artists_count
@@ -77,7 +69,6 @@ import com.metrolist.shared.generated.resources.could_not_queue_download
 import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.disliked_song
 import com.metrolist.shared.generated.resources.download_not_found
-import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.equalizer_not_found
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.music_video_quality_auto
@@ -113,7 +104,6 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.TempoPitchControls
-import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.artistLinksText
@@ -177,27 +167,6 @@ fun PlayerMenu(
 
     val addToPlaylist = LocalPlaylistAdder.current
     var showPlaybackSpeed by remember { mutableStateOf(false) }
-    var showEqualizer by remember { mutableStateOf(false) }
-    if (showEqualizer) {
-        EqualizerDialog(
-            onDismiss = { showEqualizer = false },
-            onOpenSystemEqualizer = {
-                val audioSessionId = playerConnection?.audioSessionId ?: 0
-                val intent =
-                    Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-                        putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
-                        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-                        putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-                    }
-                try {
-                    context.startActivity(intent)
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, equalizerNotFoundText, Toast.LENGTH_SHORT).show()
-                }
-            },
-            rememberProfilePicker = { onPicked -> rememberEqualizerProfilePicker(onPicked) },
-        )
-    }
     var showVideoResolution by remember { mutableStateOf(false) }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
     var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
@@ -562,12 +531,6 @@ fun PlayerMenu(
                         actions =
                             listOfNotNull(
                                 PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.BarChart,
-                                    title = stringResource(Res.string.equalizer),
-                                    description = stringResource(Res.string.adjust_audio_equalizer),
-                                    onClick = { showEqualizer = true },
-                                ),
-                                PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Tune,
                                     title = stringResource(Res.string.tempo_and_pitch),
                                     onClick = { showPlaybackSpeed = true },
@@ -671,32 +634,3 @@ private fun MusicVideoQuality.displayName(): String =
         MusicVideoQuality.P2160 -> "4K (2160p)"
         else -> stringResource(Res.string.music_video_quality_resolution, name.drop(1))
     }
-
-@Composable
-private fun rememberEqualizerProfilePicker(onPicked: (fileName: String, content: String) -> Unit): () -> Unit {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val launcher =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch {
-                val (name, content) =
-                    withContext(Dispatchers.IO) {
-                        val resolver = context.contentResolver
-                        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-                        val (name, size) =
-                            resolver.query(uri, columns, null, null, null)?.use {
-                                if (it.moveToFirst()) it.getString(0).orEmpty() to it.getLong(1) else null
-                            } ?: (uri.lastPathSegment.orEmpty() to 0L)
-                        // Profiles are a few hundred bytes; anything large is not one.
-                        val content =
-                            size.takeIf { it <= 1_000_000 }?.let {
-                                runCatching { resolver.openInputStream(uri)?.use { it.readBoundedText(1_000_000) } }.getOrNull()
-                            }
-                        name to content.orEmpty()
-                    }
-                onPicked(name, content)
-            }
-        }
-    return { launcher.launch(arrayOf("text/*")) }
-}
