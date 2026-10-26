@@ -1023,6 +1023,9 @@
     <string name="upload_empty_file">चयन गरिएको फाइल खाली छ वा यसको आकार उपलब्ध छैन।</string>
     <string name="upload_too_large">YouTube Music मा अपलोड गरिने फाइलहरूको आकार 300 MB भन्दा सानो हुनुपर्छ।</string>
     <string name="upload_http_error">अपलोड असफल भयो (%1$d)।</string>
+    <string name="upload_already_exists">यो गीत पहिले नै तपाईंको YouTube Music अपलोडमा छ।</string>
+    <string name="delete_upload">अपलोड मेटाउनुहोस्</string>
+    <string name="delete_upload_question">यो अपलोड YouTube Music बाट मेटाउने हो?</string>
     <string name="import_error_playlist_tracks_unavailable">%1$s बाट प्लेलिस्टका गीतहरू लोड गर्न सकिएन। प्लेलिस्ट निर्यात गरेर गीतहरूको सूची टाँस्नुहोस्।</string>
     <string name="import_error_album_tracks_unavailable">%1$s बाट एल्बमका गीतहरू लोड गर्न सकिएन। एल्बम निर्यात गरेर गीतहरूको सूची टाँस्नुहोस्।</string>
 </resources>

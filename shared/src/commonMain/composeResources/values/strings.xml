@@ -4992,6 +4992,9 @@
     <string name="upload_empty_file">The selected file is empty or its size is unavailable.</string>
     <string name="upload_too_large">YouTube Music uploads must be smaller than 300 MB.</string>
     <string name="upload_http_error">Upload failed (%1$d).</string>
+    <string name="upload_already_exists">This song is already in your YouTube Music uploads.</string>
+    <string name="delete_upload">Delete upload</string>
+    <string name="delete_upload_question">Delete this upload from YouTube Music?</string>
     <string name="like_all">Like all</string>
     <string name="dislike_all">Dislike all</string>
     <!-- Translators: Review heading. Quantity is the number of selected playlists; %1$s is the provider name. -->

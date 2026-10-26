@@ -437,6 +437,9 @@
     <string name="upload_empty_file">Odabrana datoteka je prazna ili njezina veličina nije dostupna.</string>
     <string name="upload_too_large">Datoteke za prijenos na YouTube Music moraju biti manje od 300 MB.</string>
     <string name="upload_http_error">Prijenos nije uspio (%1$d).</string>
+    <string name="upload_already_exists">Ova je pjesma već među vašim prijenosima na YouTube Music.</string>
+    <string name="delete_upload">Izbriši prijenos</string>
+    <string name="delete_upload_question">Izbrisati ovaj prijenos s YouTube Musica?</string>
     <string name="like_all">Označi sve sa \u0022Sviđa mi se\u0022</string>
     <string name="dislike_all">Ukloni sve oznake \u0022Sviđa mi se\u0022</string>
     <string name="import_error_playlist_tracks_unavailable">Nije moguće učitati pjesme popisa za reprodukciju s usluge %1$s. Izvezite popis za reprodukciju i zalijepite popis pjesama.</string>

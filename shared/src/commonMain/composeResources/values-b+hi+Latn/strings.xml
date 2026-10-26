@@ -735,6 +735,9 @@
     <string name="upload_empty_file">Chuni gayi file khaali hai ya uska aakar uplabdh nahi hai.</string>
     <string name="upload_too_large">YouTube Music par bheji jaane waali file ka aakar 300 MB se chhota hona chahiye.</string>
     <string name="upload_http_error">File bhejna asafal raha (%1$d).</string>
+    <string name="upload_already_exists">Yeh gaana pehle se aapke YouTube Music uploads mein hai.</string>
+    <string name="delete_upload">Upload delete karein</string>
+    <string name="delete_upload_question">Kya is upload ko YouTube Music se delete karein?</string>
     <string name="import_error_playlist_tracks_unavailable">%1$s se playlist ke gaane load nahi ho sake. Playlist export karein aur gaanon ki list paste karein.</string>
     <string name="import_error_album_tracks_unavailable">%1$s se album ke gaane load nahi ho sake. Album export karein aur gaanon ki list paste karein.</string>
 </resources>

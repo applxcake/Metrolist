@@ -1168,6 +1168,9 @@
     <string name="upload_empty_file">Het geselecteerde bestand is leeg of de grootte is niet beschikbaar.</string>
     <string name="upload_too_large">Bestanden die je naar YouTube Music uploadt, moeten kleiner zijn dan 300 MB.</string>
     <string name="upload_http_error">Uploaden mislukt (%1$d).</string>
+    <string name="upload_already_exists">Dit nummer staat al in je YouTube Music-uploads.</string>
+    <string name="delete_upload">Upload verwijderen</string>
+    <string name="delete_upload_question">Deze upload verwijderen uit YouTube Music?</string>
     <string name="like_all">Alles leuk vinden</string>
     <string name="dislike_all">Alle likes verwijderen</string>
     <string name="import_error_playlist_tracks_unavailable">De nummers van de afspeellijst konden niet worden geladen van %1$s. Exporteer de afspeellijst en plak de lijst met nummers.</string>

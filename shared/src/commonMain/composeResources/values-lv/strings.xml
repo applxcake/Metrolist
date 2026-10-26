@@ -108,6 +108,9 @@
     <string name="upload_empty_file">Atlasītais fails ir tukšs vai tā izmērs nav pieejams.</string>
     <string name="upload_too_large">Pakalpojumā YouTube Music augšupielādētajiem failiem jābūt mazākiem par 300 MB.</string>
     <string name="upload_http_error">Augšupielāde neizdevās (%1$d).</string>
+    <string name="upload_already_exists">Šī dziesma jau ir jūsu YouTube Music augšupielādēs.</string>
+    <string name="delete_upload">Dzēst augšupielādi</string>
+    <string name="delete_upload_question">Vai dzēst šo augšupielādi no YouTube Music?</string>
     <string name="import_error_playlist_tracks_unavailable">Neizdevās ielādēt atskaņošanas saraksta dziesmas no %1$s. Eksportējiet atskaņošanas sarakstu un ielīmējiet dziesmu sarakstu.</string>
     <string name="import_error_album_tracks_unavailable">Neizdevās ielādēt albuma dziesmas no %1$s. Eksportējiet albumu un ielīmējiet dziesmu sarakstu.</string>
 </resources>

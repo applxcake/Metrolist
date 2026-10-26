@@ -108,6 +108,9 @@
     <string name="upload_empty_file">තෝරාගත් ගොනුව හිස් ය හෝ එහි ප්‍රමාණය ලබාගත නොහැක.</string>
     <string name="upload_too_large">YouTube Music වෙත උඩුගත කරන ගොනු මෙබ 300 ට වඩා කුඩා විය යුතුය.</string>
     <string name="upload_http_error">උඩුගත කිරීම අසාර්ථක විය (%1$d).</string>
+    <string name="upload_already_exists">මෙම ගීතය දැනටමත් ඔබගේ YouTube Music උඩුගත කිරීම්වල ඇත.</string>
+    <string name="delete_upload">උඩුගත කිරීම මකන්න</string>
+    <string name="delete_upload_question">මෙම උඩුගත කිරීම YouTube Music වෙතින් මකන්නද?</string>
     <string name="import_error_playlist_tracks_unavailable">%1$s වෙතින් ධාවන ලැයිස්තුවේ ගීත පූරණය කළ නොහැකි විය. ධාවන ලැයිස්තුව නිර්යාත කර ගීත ලැයිස්තුව අලවන්න.</string>
     <string name="import_error_album_tracks_unavailable">%1$s වෙතින් ඇල්බමයේ ගීත පූරණය කළ නොහැකි විය. ඇල්බමය නිර්යාත කර ගීත ලැයිස්තුව අලවන්න.</string>
 </resources>

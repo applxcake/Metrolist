@@ -281,6 +281,9 @@
     <string name="upload_empty_file">Odabrana datoteka je prazna ili njena veličina nije dostupna.</string>
     <string name="upload_too_large">Datoteke za otpremanje na YouTube Music moraju biti manje od 300 MB.</string>
     <string name="upload_http_error">Otpremanje nije uspjelo (%1$d).</string>
+    <string name="upload_already_exists">Ova pjesma je već među vašim otpremanjima na YouTube Music.</string>
+    <string name="delete_upload">Izbriši otpremanje</string>
+    <string name="delete_upload_question">Izbrisati ovo otpremanje s YouTube Musica?</string>
     <string name="like_all">Lajkuj sve</string>
     <string name="dislike_all">Ukloni sve oznake \u0022Sviđa mi se\u0022</string>
     <string name="import_error_playlist_tracks_unavailable">Nije moguće učitati pjesme plejliste sa %1$s. Izvezite plejlistu i zalijepite spisak pjesama.</string>

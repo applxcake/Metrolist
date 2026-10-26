@@ -938,6 +938,9 @@
     <string name="upload_empty_file">Izabrana datoteka je prazna ili njena veličina nije dostupna.</string>
     <string name="upload_too_large">Datoteke koje otpremaš na YouTube Music moraju biti manje od 300 MB.</string>
     <string name="upload_http_error">Otpremanje nije uspelo (%1$d).</string>
+    <string name="upload_already_exists">Ova pesma je već među vašim otpremanjima na YouTube Music.</string>
+    <string name="delete_upload">Izbriši otpremanje</string>
+    <string name="delete_upload_question">Izbrisati ovo otpremanje sa YouTube Music-a?</string>
     <string name="import_error_playlist_tracks_unavailable">Није могуће учитати песме плејлисте са %1$s. Извезите плејлисту и налепите списак песама.</string>
     <string name="import_error_album_tracks_unavailable">Није могуће учитати песме албума са %1$s. Извезите албум и налепите списак песама.</string>
 </resources>

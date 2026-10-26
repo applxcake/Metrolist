@@ -32,7 +32,7 @@ Content language and country follow user settings or the system locale. Country 
 
 Upload library loading uses authenticated `FEmusic_library_privately_owned_tracks`, independent of the general browse-login preference. Load every upload continuation before treating the result as complete. HTTP failures or account changes must not become successful empty lists.
 
-Preserve upload flags and entity IDs through parsing, storage, queues and retries. Uploaded tracks require account-authenticated audio extraction and must never fall back to a catalogue song or music video. A successful transfer acknowledgement does not mean YouTube has finished processing the upload. Offline fixtures cannot establish visibility or CDN playback for a real account; see [test-fixtures.md](test-fixtures.md#uploaded-song-response-shapes).
+Preserve upload flags and entity IDs through parsing, storage, queues and retries. Uploaded tracks require account-authenticated audio extraction and must never fall back to a catalogue song or music video. A successful transfer acknowledgement does not mean YouTube has finished processing the upload; `awaitProcessedUpload` polls the listing until the new track appears. Once a file has been processed, uploading the same file again finalizes with HTTP 409, reported as `UploadFailure.ALREADY_UPLOADED`. Deleting an upload sends the row's `musicDeletePrivatelyOwnedEntityCommand` entity ID to `music/delete_privately_owned_entity`. Offline fixtures cannot establish visibility or CDN playback for a real account; see [test-fixtures.md](test-fixtures.md#uploaded-song-response-shapes).
 
 Artist radio uses the header's `startRadioButton` endpoint, including its playlist ID, parameters and optional seed video. Do not invent radio playlist IDs from channel IDs. iOS requests audio even for items that also have video, because its controller does not render video.
 
@@ -76,7 +76,13 @@ Tests named `Live*` under `shared/src/desktopTest/kotlin/com/metrolist/shared/yo
 
 # Signed-out playback
 ./gradlew :shared:desktopTest --tests '*LiveSignedOutPlaybackMatrixTest' -DrunLiveSignedOutPlaybackMatrix=true
+
+# Upload, list, decode and delete a track on the signed-in account
+ffmpeg -f lavfi -i "sine=frequency=$((300 + RANDOM % 600)):duration=40" -c:a libmp3lame /tmp/upload-test.mp3
+./gradlew :shared:desktopTest --tests '*LiveUploadedSongTest' -DliveUploadFile=/tmp/upload-test.mp3
 ```
+
+The upload test changes the account. Use a file that is not already uploaded, at least 30 seconds long; the test deletes it afterwards.
 
 Each enable flag has an environment form, such as `RUN_LIVE_INNERTUBE_CLIENT_TESTS=true`. Keep the minimum probe delays to avoid rate limiting. `-DinnerTubeStreamDelaySeconds` and `-DinnerTubeGroupDelaySeconds` can raise them, not lower them.
 

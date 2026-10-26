@@ -277,6 +277,9 @@
     <string name="upload_empty_file">ไฟล์ที่เลือกว่างเปล่าหรือไม่สามารถระบุขนาดได้</string>
     <string name="upload_too_large">ไฟล์ที่อัปโหลดไปยัง YouTube Music ต้องมีขนาดเล็กกว่า 300 MB</string>
     <string name="upload_http_error">อัปโหลดไม่สำเร็จ (%1$d)</string>
+    <string name="upload_already_exists">เพลงนี้อยู่ในรายการอัปโหลดของคุณใน YouTube Music แล้ว</string>
+    <string name="delete_upload">ลบการอัปโหลด</string>
+    <string name="delete_upload_question">ลบการอัปโหลดนี้ออกจาก YouTube Music ไหม</string>
     <string name="like_all">ถูกใจทั้งหมด</string>
     <string name="dislike_all">ไม่ถูกใจทั้งหมด</string>
     <string name="import_error_playlist_tracks_unavailable">โหลดเพลงในเพลย์ลิสต์จาก %1$s ไม่ได้ ส่งออกเพลย์ลิสต์แล้ววางรายชื่อเพลง</string>

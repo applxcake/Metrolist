@@ -505,6 +505,9 @@
     <string name="upload_empty_file">ఎంచుకున్న ఫైల్ ఖాళీగా ఉంది లేదా దాని పరిమాణం అందుబాటులో లేదు.</string>
     <string name="upload_too_large">YouTube Musicకు అప్‌లోడ్ చేసే ఫైళ్లు 300 ఎమ్‌బి కంటే చిన్నవిగా ఉండాలి.</string>
     <string name="upload_http_error">అప్‌లోడ్ విఫలమైంది (%1$d).</string>
+    <string name="upload_already_exists">ఈ పాట ఇప్పటికే మీ YouTube Music అప్‌లోడ్‌లలో ఉంది.</string>
+    <string name="delete_upload">అప్‌లోడ్‌ను తొలగించు</string>
+    <string name="delete_upload_question">ఈ అప్‌లోడ్‌ను YouTube Music నుండి తొలగించాలా?</string>
     <string name="like_all">అన్నింటినీ నచ్చినవిగా గుర్తించు</string>
     <string name="dislike_all">అన్నింటినీ నచ్చనివిగా గుర్తించు</string>
     <string name="import_error_playlist_tracks_unavailable">%1$s నుండి ప్లేలిస్ట్‌లోని పాటలను లోడ్ చేయలేకపోయాము. ప్లేలిస్ట్‌ను ఎగుమతి చేసి పాటల జాబితాను అతికించండి.</string>

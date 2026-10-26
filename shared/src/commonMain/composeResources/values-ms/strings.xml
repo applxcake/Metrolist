@@ -997,6 +997,9 @@
     <string name="upload_empty_file">Fail yang dipilih kosong atau saiznya tidak tersedia.</string>
     <string name="upload_too_large">Fail yang dimuat naik ke YouTube Music mestilah lebih kecil daripada 300 MB.</string>
     <string name="upload_http_error">Muat naik gagal (%1$d).</string>
+    <string name="upload_already_exists">Lagu ini sudah ada dalam muat naik YouTube Music anda.</string>
+    <string name="delete_upload">Padam muat naik</string>
+    <string name="delete_upload_question">Padam muat naik ini daripada YouTube Music?</string>
     <string name="like_all">Suka semua</string>
     <string name="dislike_all">Nyahsuka semua</string>
     <string name="import_error_playlist_tracks_unavailable">Tidak dapat memuatkan lagu dalam senarai main daripada %1$s. Eksport senarai main dan tampal senarai lagu.</string>

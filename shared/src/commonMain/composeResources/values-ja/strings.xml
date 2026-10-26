@@ -277,6 +277,9 @@
     <string name="upload_empty_file">選択したファイルが空か、サイズを取得できません。</string>
     <string name="upload_too_large">YouTube Music にアップロードするファイルは 300 MB 未満である必要があります。</string>
     <string name="upload_http_error">アップロードに失敗しました（%1$d）。</string>
+    <string name="upload_already_exists">この曲はすでに YouTube Music のアップロードにあります。</string>
+    <string name="delete_upload">アップロードを削除</string>
+    <string name="delete_upload_question">このアップロードを YouTube Music から削除しますか？</string>
     <string name="like_all">すべて高評価</string>
     <string name="dislike_all">すべて低評価</string>
     <string name="import_error_playlist_tracks_unavailable">%1$s からプレイリストの曲を読み込めませんでした。プレイリストをエクスポートし、曲の一覧を貼り付けてください。</string>

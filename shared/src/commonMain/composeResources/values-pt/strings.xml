@@ -712,6 +712,9 @@
     <string name="upload_empty_file">O ficheiro selecionado está vazio ou o seu tamanho não está disponível.</string>
     <string name="upload_too_large">Os ficheiros carregados para o YouTube Music devem ter menos de 300 MB.</string>
     <string name="upload_http_error">O carregamento falhou (%1$d).</string>
+    <string name="upload_already_exists">Esta música já está nos seus carregamentos do YouTube Music.</string>
+    <string name="delete_upload">Eliminar carregamento</string>
+    <string name="delete_upload_question">Eliminar este carregamento do YouTube Music?</string>
     <string name="like_all">Gostar de tudo</string>
     <string name="dislike_all">Remover todos os gostos</string>
     <string name="import_error_playlist_tracks_unavailable">Não foi possível carregar as músicas da lista de reprodução do %1$s. Exporte a lista de reprodução e cole a lista de músicas.</string>

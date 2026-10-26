@@ -107,6 +107,9 @@
     <string name="upload_empty_file">منتخب فائل خالی ہے یا اس کا حجم دستیاب نہیں ہے۔</string>
     <string name="upload_too_large">YouTube Music پر اپ لوڈ کی جانے والی فائلوں کا حجم 300 MB سے کم ہونا چاہیے۔</string>
     <string name="upload_http_error">اپ لوڈ ناکام ہو گیا (%1$d)۔</string>
+    <string name="upload_already_exists">یہ گانا پہلے ہی آپ کے YouTube Music اپ لوڈز میں موجود ہے۔</string>
+    <string name="delete_upload">اپ لوڈ حذف کریں</string>
+    <string name="delete_upload_question">کیا یہ اپ لوڈ YouTube Music سے حذف کرنا ہے؟</string>
     <string name="import_error_playlist_tracks_unavailable">%1$s سے پلے لسٹ کے گانے لوڈ نہیں ہو سکے۔ پلے لسٹ ایکسپورٹ کریں اور گانوں کی فہرست پیسٹ کریں۔</string>
     <string name="import_error_album_tracks_unavailable">%1$s سے البم کے گانے لوڈ نہیں ہو سکے۔ البم ایکسپورٹ کریں اور گانوں کی فہرست پیسٹ کریں۔</string>
 </resources>

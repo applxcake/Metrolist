@@ -4,10 +4,13 @@ import com.metrolist.innertubex.InnerTube
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.runBlocking
@@ -101,6 +104,59 @@ class UploadValidationTest {
                     tube.close()
                     client.close()
                 }
+            }
+        }
+
+    @Test
+    fun duplicateUploadConflictIsReportedAsAlreadyUploaded() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        if (requests == 1) {
+                            respond("", headers = headersOf("X-Goog-Upload-URL", "https://upload.youtube.com/?upload_id=session"))
+                        } else {
+                            respond("", HttpStatusCode.Conflict, headersOf("X-Goog-Upload-Status", "final"))
+                        }
+                    },
+                )
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" }
+            try {
+                val result = YouTubeRepository(tube).uploadSong("song.mp3", 1) { ByteReadChannel(byteArrayOf(1)) }
+                assertFalse(result.success)
+                assertEquals(UploadFailure.ALREADY_UPLOADED, result.failure)
+                assertEquals(2, requests)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun deletingAnUploadSendsItsEntityIdAndRequiresSignIn() =
+        runBlocking {
+            val bodies = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        assertEquals("/youtubei/v1/music/delete_privately_owned_entity", request.url.encodedPath)
+                        bodies += request.body.toByteArray().decodeToString()
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            val tube = InnerTube(client, retryDelay = {})
+            val repository = YouTubeRepository(tube)
+            try {
+                assertFalse(repository.deleteUploadedSong("t_po_entity"))
+                assertTrue(bodies.isEmpty())
+                tube.cookie = "SAPISID=session"
+                assertTrue(repository.deleteUploadedSong("t_po_entity"))
+                assertTrue(bodies.single().contains("\"entityId\":\"t_po_entity\""))
+            } finally {
+                tube.close()
+                client.close()
             }
         }
 

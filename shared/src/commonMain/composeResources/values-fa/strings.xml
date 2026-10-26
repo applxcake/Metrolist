@@ -379,6 +379,9 @@
     <string name="upload_empty_file">فایل انتخاب‌شده خالی است یا اندازهٔ آن در دسترس نیست.</string>
     <string name="upload_too_large">اندازهٔ فایل‌های بارگذاری‌شده در YouTube Music باید کمتر از 300 MB باشد.</string>
     <string name="upload_http_error">بارگذاری ناموفق بود (%1$d).</string>
+    <string name="upload_already_exists">این آهنگ از قبل در بارگذاری‌های YouTube Music شما وجود دارد.</string>
+    <string name="delete_upload">حذف بارگذاری</string>
+    <string name="delete_upload_question">این بارگذاری از YouTube Music حذف شود؟</string>
     <string name="like_all">پسندیدن همه</string>
     <string name="dislike_all">نپسندیدن همه</string>
     <string name="import_error_playlist_tracks_unavailable">بارگیری آهنگ‌های فهرست پخش از %1$s ممکن نشد. از فهرست پخش خروجی بگیرید و فهرست آهنگ‌ها را بچسبانید.</string>

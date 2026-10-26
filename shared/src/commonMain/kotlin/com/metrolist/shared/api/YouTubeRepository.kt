@@ -100,6 +100,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -116,6 +117,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 internal const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
 internal const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
@@ -194,6 +196,7 @@ enum class UploadFailure {
     UNSUPPORTED_TYPE,
     EMPTY_FILE,
     TOO_LARGE,
+    ALREADY_UPLOADED,
     HTTP,
     UNKNOWN,
 }
@@ -276,6 +279,9 @@ class YouTubeRepository(
         private const val TAG = "YouTubeRepository"
         private const val UPLOAD_TRACKS_BROWSE_ID = "FEmusic_library_privately_owned_tracks"
         private const val MAX_UPLOAD_BYTES = 314_572_800L
+        private const val HTTP_CONFLICT = 409
+        private const val UPLOAD_PROCESSING_POLLS = 12
+        private val UPLOAD_PROCESSING_POLL_INTERVAL = 10.seconds
         private val SUPPORTED_UPLOAD_EXTENSIONS = setOf("mp3", "m4a", "wma", "flac", "ogg")
     }
 
@@ -557,6 +563,16 @@ class YouTubeRepository(
             YtLogger.e(TAG, "getLibraryUploadSongs failed type=${e::class.simpleName ?: "unknown"}")
             Result.failure(e)
         }
+
+    /** Returns the uploads once one outside [knownIds] is listed, or null if YouTube is still processing it. */
+    suspend fun awaitProcessedUpload(knownIds: Set<String>): List<SongItem>? {
+        repeat(UPLOAD_PROCESSING_POLLS) {
+            delay(UPLOAD_PROCESSING_POLL_INTERVAL)
+            val songs = getLibraryUploadSongsResult(limit = null).getOrNull() ?: return@repeat
+            if (songs.any { it.id !in knownIds }) return songs
+        }
+        return null
+    }
 
     private suspend fun offlineArtist(channelId: String): ArtistPageResult =
         databaseProvider()
@@ -1390,6 +1406,16 @@ class YouTubeRepository(
     suspend fun unlikeVideo(videoId: String): Boolean =
         runSongVote { session -> innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
 
+    suspend fun deleteUploadedSong(entityId: String): Boolean =
+        try {
+            runSongVote { innerTube.deletePrivatelyOwnedEntity(YouTubeClient.WEB_REMIX, entityId) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "deleteUploadedSong failed (${e::class.simpleName})")
+            false
+        }
+
     private suspend fun runSongVote(request: suspend (InnerTube.SessionSnapshot) -> HttpResponse): Boolean =
         runSongVote(innerTube.sessionSnapshot(), request)
 
@@ -1446,6 +1472,9 @@ class YouTubeRepository(
             response.bodyAsChannel().cancel(null)
             if (status in 200..299) {
                 UploadSongResult(true)
+            } else if (status == HTTP_CONFLICT) {
+                // YouTube rejects files whose processed copy is already in the account's uploads.
+                UploadSongResult(false, UploadFailure.ALREADY_UPLOADED, status)
             } else {
                 UploadSongResult(false, UploadFailure.HTTP, status)
             }

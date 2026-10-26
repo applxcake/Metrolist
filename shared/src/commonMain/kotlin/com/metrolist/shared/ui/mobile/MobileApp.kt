@@ -392,6 +392,7 @@ fun MobileApp(
     var showAccountMenu by remember { mutableStateOf(false) }
 
     var menuItem by remember { mutableStateOf<Pair<YTItem, (() -> Unit)?>?>(null) }
+    var menuRemoveLabel by remember { mutableStateOf<String?>(null) }
     val playlistWorkflow = rememberMobilePlaylistWorkflow(database, scope)
     val playlistEditor =
         remember(database, scope) {
@@ -1473,7 +1474,10 @@ fun MobileApp(
                                     playbackController = playbackController,
                                     onBack = ::back,
                                     onMoreOptions = { menuItem = it to null },
-                                    onSongMenu = { song, remove -> menuItem = song to remove },
+                                    onSongMenu = { song, remove, removeLabel ->
+                                        menuItem = song to remove
+                                        menuRemoveLabel = removeLabel
+                                    },
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
                             }
@@ -1534,7 +1538,10 @@ fun MobileApp(
                                         playbackController = playbackController,
                                         onBack = ::back,
                                         onMoreOptions = { menuItem = it to null },
-                                        onSongMenu = { song, remove -> menuItem = song to remove },
+                                        onSongMenu = { song, remove, removeLabel ->
+                                            menuItem = song to remove
+                                            menuRemoveLabel = removeLabel
+                                        },
                                         modifier = Modifier.fillMaxSize().padding(padding),
                                     )
                                 } else {
@@ -1599,6 +1606,7 @@ fun MobileApp(
                 MobileItemMenu(
                     item = item,
                     removeFromPlaylist = removeFromPlaylist,
+                    removeLabel = menuRemoveLabel,
                     onRenamePlaylist = { playlistEditor.show(it, deleting = false) },
                     onDeletePlaylist = { playlistEditor.show(it, deleting = true) },
                     database = database,
@@ -1612,7 +1620,10 @@ fun MobileApp(
                     onRemovePlaylistDownloads = { id, ids ->
                         reportDownloads(Res.plurals.removed_downloads) { onRemovePlaylistDownloads(id, ids) }
                     },
-                    onDismiss = { menuItem = null },
+                    onDismiss = {
+                        menuItem = null
+                        menuRemoveLabel = null
+                    },
                     onAddToPlaylist = playlistWorkflow::select,
                     onOpenItem = ::openItem,
                     onOpenArtist = { open(MobileRoute.Artist(it, "")) },

@@ -2089,6 +2089,9 @@
     <string name="upload_empty_file">O arquivo selecionado está vazio ou o tamanho dele não está disponível.</string>
     <string name="upload_too_large">Os arquivos enviados para o YouTube Music devem ter menos de 300 MB.</string>
     <string name="upload_http_error">Falha ao enviar (%1$d).</string>
+    <string name="upload_already_exists">Esta música já está nos seus envios do YouTube Music.</string>
+    <string name="delete_upload">Excluir envio</string>
+    <string name="delete_upload_question">Excluir este envio do YouTube Music?</string>
     <string name="like_all">Favoritar tudo</string>
     <string name="dislike_all">Desfavoritar tudo</string>
     <string name="downloads_empty">Não há nenhum download em progresso</string>

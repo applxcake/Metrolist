@@ -843,6 +843,14 @@ tasks.withType<Test>().configureEach {
             .orElse("false")
             .get(),
     )
+    systemProperty(
+        "liveUploadFile",
+        providers
+            .systemProperty("liveUploadFile")
+            .orElse(providers.environmentVariable("LIVE_UPLOAD_FILE"))
+            .orElse("")
+            .get(),
+    )
     systemProperty("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests.get())
     systemProperty("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks.get())
     systemProperty("runLiveSignedOutPlaybackMatrix", runLiveSignedOutPlaybackMatrix.get())

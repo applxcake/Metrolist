@@ -112,6 +112,9 @@
     <string name="upload_empty_file">Den valgte fil er tom, eller dens størrelse er ikke tilgængelig.</string>
     <string name="upload_too_large">Filer, der uploades til YouTube Music, skal være mindre end 300 MB.</string>
     <string name="upload_http_error">Upload mislykkedes (%1$d).</string>
+    <string name="upload_already_exists">Denne sang er allerede blandt dine uploads i YouTube Music.</string>
+    <string name="delete_upload">Slet upload</string>
+    <string name="delete_upload_question">Vil du slette denne upload fra YouTube Music?</string>
     <string name="import_error_playlist_tracks_unavailable">Kunne ikke indlæse playlistens numre fra %1$s. Eksportér playlisten, og indsæt listen over numre.</string>
     <string name="import_error_album_tracks_unavailable">Kunne ikke indlæse albummets numre fra %1$s. Eksportér albummet, og indsæt listen over numre.</string>
 </resources>

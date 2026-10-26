@@ -274,6 +274,9 @@
     <string name="upload_empty_file">തിരഞ്ഞെടുത്ത ഫയൽ ശൂന്യമാണ് അല്ലെങ്കിൽ അതിന്റെ വലുപ്പം ലഭ്യമല്ല.</string>
     <string name="upload_too_large">YouTube Music-ലേക്ക് അപ്‌ലോഡ് ചെയ്യുന്ന ഫയലുകളുടെ വലുപ്പം 300 MB-യിൽ കുറവായിരിക്കണം.</string>
     <string name="upload_http_error">അപ്‌ലോഡ് പരാജയപ്പെട്ടു (%1$d).</string>
+    <string name="upload_already_exists">ഈ ഗാനം ഇതിനകം നിങ്ങളുടെ YouTube Music അപ്‌ലോഡുകളിൽ ഉണ്ട്.</string>
+    <string name="delete_upload">അപ്‌ലോഡ് ഇല്ലാതാക്കുക</string>
+    <string name="delete_upload_question">ഈ അപ്‌ലോഡ് YouTube Music-ൽ നിന്ന് ഇല്ലാതാക്കണോ?</string>
     <string name="import_error_playlist_tracks_unavailable">%1$s-ൽ നിന്ന് പ്ലേലിസ്റ്റിലെ പാട്ടുകൾ ലോഡ് ചെയ്യാനായില്ല. പ്ലേലിസ്റ്റ് എക്‌സ്‌പോർട്ട് ചെയ്ത് പാട്ടുകളുടെ പട്ടിക ഒട്ടിക്കുക.</string>
     <string name="import_error_album_tracks_unavailable">%1$s-ൽ നിന്ന് ആൽബത്തിലെ പാട്ടുകൾ ലോഡ് ചെയ്യാനായില്ല. ആൽബം എക്‌സ്‌പോർട്ട് ചെയ്ത് പാട്ടുകളുടെ പട്ടിക ഒട്ടിക്കുക.</string>
 </resources>

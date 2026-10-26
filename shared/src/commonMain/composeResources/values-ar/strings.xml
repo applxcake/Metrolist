@@ -401,6 +401,9 @@
     <string name="upload_empty_file">الملف المحدد فارغ أو لا يمكن معرفة حجمه.</string>
     <string name="upload_too_large">يجب أن يكون حجم الملفات المرفوعة إلى YouTube Music أقل من 300 م.ب.</string>
     <string name="upload_http_error">فشل الرفع (%1$d).</string>
+    <string name="upload_already_exists">هذه الأغنية موجودة بالفعل في ملفاتك المرفوعة على YouTube Music.</string>
+    <string name="delete_upload">حذف الملف المرفوع</string>
+    <string name="delete_upload_question">هل تريد حذف هذا الملف المرفوع من YouTube Music؟</string>
     <string name="like_all">الإعجاب بالكل</string>
     <string name="dislike_all">إلغاء الإعجاب بالكل</string>
     <string name="import_error_playlist_tracks_unavailable">تعذر تحميل مقاطع قائمة التشغيل من %1$s. صدّر قائمة التشغيل والصق قائمة المقاطع.</string>

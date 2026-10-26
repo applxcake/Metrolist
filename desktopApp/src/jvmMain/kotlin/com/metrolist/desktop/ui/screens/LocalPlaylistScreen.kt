@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryState
@@ -69,6 +70,7 @@ import com.metrolist.shared.generated.resources.top_playlist_subtitle
 import com.metrolist.shared.generated.resources.top_playlist_title
 import com.metrolist.shared.generated.resources.upload_action
 import com.metrolist.shared.generated.resources.upload_failed_simple
+import com.metrolist.shared.generated.resources.uploaded_song_to_youtube_music
 import com.metrolist.shared.generated.resources.uploaded_songs_empty
 import com.metrolist.shared.generated.resources.uploaded_songs_empty_hint
 import com.metrolist.shared.generated.resources.uploaded_songs_subtitle
@@ -93,7 +95,6 @@ import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.StoredPlaylistContent
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -255,6 +256,7 @@ private fun CachedPlaylistScreen() {
 private fun UploadedPlaylistScreen() {
     val scope = rememberCoroutineScope()
     val uploadFailed = stringResource(Res.string.upload_failed_simple)
+    val uploaded = stringResource(Res.string.uploaded_song_to_youtube_music)
     val fileFilterLabel = stringResource(Res.string.local_file)
     var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -289,21 +291,25 @@ private fun UploadedPlaylistScreen() {
             chooseUploadAudioFile(fileFilterLabel)?.let { file ->
                 scope.launch {
                     isUploading = true
-                    uploadError = null
-                    try {
-                        val result =
+                    val result =
+                        try {
                             withContext(Dispatchers.IO) {
                                 GlobalYouTubeRepository.instance.uploadSong(file.name, file.length()) {
                                     file.inputStream().toByteReadChannel(Dispatchers.IO)
                                 }
                             }
-                        if (result.success) refresh() else uploadError = result.localizedErrorMessage()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        uploadError = uploadFailed
-                    } finally {
-                        isUploading = false
+                        } finally {
+                            isUploading = false
+                        }
+                    if (!result.success) {
+                        AppState.snackbarHostState.showSnackbar(result.localizedErrorMessage())
+                        return@launch
+                    }
+                    val knownIds = songs.mapTo(mutableSetOf()) { it.id }
+                    launch { AppState.snackbarHostState.showSnackbar(uploaded) }
+                    GlobalYouTubeRepository.instance.awaitProcessedUpload(knownIds)?.let {
+                        songs = it
+                        uploadError = null
                     }
                 }
             }

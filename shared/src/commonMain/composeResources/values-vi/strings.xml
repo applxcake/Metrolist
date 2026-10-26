@@ -277,6 +277,9 @@
     <string name="upload_empty_file">Tệp đã chọn trống hoặc không thể xác định kích thước.</string>
     <string name="upload_too_large">Các tệp tải lên YouTube Music phải nhỏ hơn 300 MB.</string>
     <string name="upload_http_error">Tải lên không thành công (%1$d).</string>
+    <string name="upload_already_exists">Bài hát này đã có trong nội dung tải lên YouTube Music của bạn.</string>
+    <string name="delete_upload">Xóa nội dung tải lên</string>
+    <string name="delete_upload_question">Xóa nội dung tải lên này khỏi YouTube Music?</string>
     <string name="like_all">Thích tất cả</string>
     <string name="dislike_all">Không thích toàn bộ</string>
     <string name="import_error_playlist_tracks_unavailable">Không thể tải các bài hát trong danh sách phát từ %1$s. Hãy xuất danh sách phát rồi dán danh sách bài hát.</string>

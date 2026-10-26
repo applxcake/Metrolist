@@ -283,6 +283,9 @@
     <string name="upload_empty_file">A kiválasztott fájl üres, vagy a mérete nem érhető el.</string>
     <string name="upload_too_large">A YouTube Musicba feltöltött fájloknak 300 MB-nál kisebbnek kell lenniük.</string>
     <string name="upload_http_error">A feltöltés sikertelen (%1$d).</string>
+    <string name="upload_already_exists">Ez a dal már szerepel a YouTube Music-feltöltéseid között.</string>
+    <string name="delete_upload">Feltöltés törlése</string>
+    <string name="delete_upload_question">Törlöd ezt a feltöltést a YouTube Musicból?</string>
     <string name="like_all">Összes kedvelése</string>
     <string name="dislike_all">Összes nem kedvelése</string>
     <string name="import_error_playlist_tracks_unavailable">Nem sikerült betölteni a lejátszási lista számait a(z) %1$s szolgáltatásból. Exportáld a lejátszási listát, és illeszd be a számok listáját.</string>

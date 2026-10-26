@@ -284,6 +284,9 @@
     <string name="upload_empty_file">Избраният файл е празен или размерът му е недостъпен.</string>
     <string name="upload_too_large">Файловете за качване в YouTube Music трябва да са по-малки от 300 MB.</string>
     <string name="upload_http_error">Качването е неуспешно (%1$d).</string>
+    <string name="upload_already_exists">Тази песен вече е във вашите качвания в YouTube Music.</string>
+    <string name="delete_upload">Изтриване на качването</string>
+    <string name="delete_upload_question">Да се изтрие ли това качване от YouTube Music?</string>
     <string name="like_all">Харесай всички</string>
     <string name="dislike_all">Премахни всички харесвания</string>
     <string name="import_error_playlist_tracks_unavailable">Песните от плейлиста в %1$s не можаха да бъдат заредени. Експортирайте плейлиста и поставете списъка с песни.</string>

@@ -274,6 +274,9 @@
     <string name="upload_empty_file">தேர்ந்தெடுக்கப்பட்ட கோப்பு காலியாக உள்ளது அல்லது அதன் அளவு கிடைக்கவில்லை.</string>
     <string name="upload_too_large">YouTube Music இல் பதிவேற்றப்படும் கோப்புகள் 300 MB ஐ விடச் சிறியதாக இருக்க வேண்டும்.</string>
     <string name="upload_http_error">பதிவேற்றம் தோல்வியடைந்தது (%1$d).</string>
+    <string name="upload_already_exists">இந்தப் பாடல் ஏற்கனவே உங்கள் YouTube Music பதிவேற்றங்களில் உள்ளது.</string>
+    <string name="delete_upload">பதிவேற்றத்தை நீக்கு</string>
+    <string name="delete_upload_question">இந்தப் பதிவேற்றத்தை YouTube Music இலிருந்து நீக்கவா?</string>
     <string name="import_error_playlist_tracks_unavailable">%1$s இலிருந்து பிளேலிஸ்ட்டின் பாடல்களை ஏற்ற முடியவில்லை. பிளேலிஸ்ட்டை ஏற்றுமதி செய்து பாடல் பட்டியலை ஒட்டவும்.</string>
     <string name="import_error_album_tracks_unavailable">%1$s இலிருந்து ஆல்பத்தின் பாடல்களை ஏற்ற முடியவில்லை. ஆல்பத்தை ஏற்றுமதி செய்து பாடல் பட்டியலை ஒட்டவும்.</string>
 </resources>

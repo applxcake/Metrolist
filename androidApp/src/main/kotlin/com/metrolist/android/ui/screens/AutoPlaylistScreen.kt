@@ -95,9 +95,14 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cached_playlist
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_failed
+import com.metrolist.shared.generated.resources.delete_upload
+import com.metrolist.shared.generated.resources.delete_upload_question
 import com.metrolist.shared.generated.resources.episodes_for_later
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.filter_downloaded
@@ -169,6 +174,7 @@ import com.metrolist.shared.ui.screens.collectionFilterBarText
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.ui.selection.rememberSelectionState
+import com.metrolist.shared.ui.settings.StorageConfirmationDialog
 import com.valentinilk.shimmer.shimmer
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.CancellationException
@@ -271,6 +277,7 @@ fun AutoPlaylistScreen(
     var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isUploading by remember { mutableStateOf(false) }
+    var uploadToDelete by remember { mutableStateOf<SongItem?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var showCollectionMenu by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -405,7 +412,13 @@ fun AutoPlaylistScreen(
                         }
                     if (result.success) {
                         Toast.makeText(context, getString(Res.string.uploaded_song_to_youtube_music), Toast.LENGTH_SHORT).show()
-                        if (currentType == "uploaded") songs = withContext(Dispatchers.IO) { loadUploadedSongs() }
+                        if (currentType == "uploaded") {
+                            val knownIds = songs.mapTo(mutableSetOf()) { it.id }
+                            scope.launch {
+                                val processed = GlobalYouTubeRepository.instance.awaitProcessedUpload(knownIds)
+                                if (processed != null && currentType == "uploaded") songs = processed
+                            }
+                        }
                     } else {
                         Toast
                             .makeText(
@@ -875,10 +888,36 @@ fun AutoPlaylistScreen(
                             }
                         }
                     }
+                } else if (currentType == "uploaded" && song.uploadEntityId != null) {
+                    { uploadToDelete = song }
                 } else {
                     null
                 },
-            removeLabel = if (currentType == "cached") stringResource(Res.string.remove_from_device) else null,
+            removeLabel =
+                when (currentType) {
+                    "cached" -> stringResource(Res.string.remove_from_device)
+                    "uploaded" -> stringResource(Res.string.delete_upload)
+                    else -> null
+                },
+        )
+    }
+
+    uploadToDelete?.let { song ->
+        StorageConfirmationDialog(
+            title = stringResource(Res.string.delete_upload_question),
+            message = stringResource(Res.string.action_cannot_be_undone),
+            confirmLabel = stringResource(Res.string.delete),
+            onDismiss = { uploadToDelete = null },
+            onConfirm = {
+                uploadToDelete = null
+                scope.launch {
+                    if (GlobalYouTubeRepository.instance.deleteUploadedSong(checkNotNull(song.uploadEntityId))) {
+                        songs = songs.filterNot { it.id == song.id }
+                    } else {
+                        Toast.makeText(context, getString(Res.string.delete_failed), Toast.LENGTH_LONG).show()
+                    }
+                }
+            },
         )
     }
 

@@ -81,6 +81,7 @@ private suspend fun loadPlaylistMenuSongs(
 internal fun MobileItemMenu(
     item: YTItem,
     removeFromPlaylist: (() -> Unit)?,
+    removeLabel: String?,
     onRenamePlaylist: (PlaylistItem) -> Unit,
     onDeletePlaylist: (PlaylistItem) -> Unit,
     database: MusicDatabase,
@@ -188,6 +189,7 @@ internal fun MobileItemMenu(
                                         remove()
                                     }
                                 },
+                            removeLabel = removeLabel,
                         ),
                     )
                 }

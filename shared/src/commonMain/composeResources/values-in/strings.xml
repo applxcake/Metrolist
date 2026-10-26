@@ -1620,6 +1620,9 @@
     <string name="upload_empty_file">File yang dipilih kosong atau ukurannya tidak tersedia.</string>
     <string name="upload_too_large">File yang diunggah ke YouTube Music harus berukuran kurang dari 300 MB.</string>
     <string name="upload_http_error">Gagal mengunggah (%1$d).</string>
+    <string name="upload_already_exists">Lagu ini sudah ada di upload YouTube Music Anda.</string>
+    <string name="delete_upload">Hapus upload</string>
+    <string name="delete_upload_question">Hapus upload ini dari YouTube Music?</string>
     <string name="like_all">Sukai semua</string>
     <string name="dislike_all">Tidak sukai semua</string>
     <string name="import_error_playlist_tracks_unavailable">Tidak dapat memuat lagu dalam playlist dari %1$s. Ekspor playlist dan tempel daftar lagunya.</string>

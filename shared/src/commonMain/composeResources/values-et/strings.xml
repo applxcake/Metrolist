@@ -415,6 +415,9 @@
     <string name="upload_empty_file">Valitud fail on tühi või selle suurus pole saadaval.</string>
     <string name="upload_too_large">YouTube Musicusse üleslaaditavad failid peavad olema väiksemad kui 300 MB.</string>
     <string name="upload_http_error">Üleslaadimine ebaõnnestus (%1$d).</string>
+    <string name="upload_already_exists">See lugu on juba sinu YouTube Musicu üleslaadimiste hulgas.</string>
+    <string name="delete_upload">Kustuta üleslaadimine</string>
+    <string name="delete_upload_question">Kas kustutada see üleslaadimine YouTube Musicust?</string>
     <string name="like_all">Märgi kõik meeldivaks</string>
     <string name="dislike_all">Märgi kõik mittemeeldivaks</string>
     <string name="import_error_playlist_tracks_unavailable">Esitusloendi lugusid ei õnnestunud teenusest %1$s laadida. Ekspordi esitusloend ja kleebi lugude loend.</string>

@@ -202,46 +202,6 @@ class LivePlaybackResolutionBenchmarkTest {
         }
     }
 
-    private fun verifyDecodableAudio(
-        httpClient: HttpClient,
-        resource: PlaybackResource,
-    ) {
-        val prepareStarted = TimeSource.Monotonic.markNow()
-        val input =
-            resource.sabrBootstrap?.let { bootstrap ->
-                SabrInputStream(resource.contentLengthBytes, { initialPosition, playbackClock ->
-                    SabrAudioStream(
-                        httpClient,
-                        bootstrap,
-                        initialPlayerTimeMs = initialPosition,
-                        playbackPositionMs = playbackClock,
-                        logger = InnerTubeLogger { event -> LiveInnerTubeSuite.log("${event.tag}: ${event.message} ${event.details}") },
-                    ).chunks()
-                })
-            } ?: HttpRangeInputStream(url = resource.url, requestHeaders = resource.headers, mediaSize = resource.contentLengthBytes ?: 0L)
-        input.use {
-            val decoder = AudioDecoder(it, 0)
-            try {
-                val target = decoder.sampleRate.toLong() * decoder.audioChannels * 2 * 30
-                check(target > 0L) { "Decoder did not discover an audio format" }
-                var decoded = checkNotNull(decoder.readPCMFrame()) { "Stream produced no audio" }.size.toLong()
-                val firstPcmMs = prepareStarted.elapsedNow().inWholeMilliseconds
-                decoder.getCurrentPosition()
-                while (decoded < target) {
-                    decoded +=
-                        checkNotNull(decoder.readPCMFrame()) {
-                            "Stream ended after $decoded/$target PCM bytes (${decoder.streamFailure?.javaClass?.simpleName})"
-                        }.size
-                    decoder.getCurrentPosition()
-                }
-                check(decoder.streamFailure == null) { "Media source failed while decoding" }
-                LiveInnerTubeSuite.log("DECODE client=${resource.clientName} seconds=30 pcmBytes=$decoded firstPcmMs=$firstPcmMs")
-            } finally {
-                decoder.close()
-            }
-        }
-    }
-
     private fun buildReport(
         results: List<ResolutionSample>,
         prewarmMs: Long?,
@@ -316,5 +276,45 @@ class LivePlaybackResolutionBenchmarkTest {
     private companion object {
         const val FIRST_MEDIA_TIMEOUT_MS = 30_000L
         const val FIRST_MEDIA_RANGE_BYTES = 64 * 1024L
+    }
+}
+
+internal fun verifyDecodableAudio(
+    httpClient: HttpClient,
+    resource: PlaybackResource,
+) {
+    val prepareStarted = TimeSource.Monotonic.markNow()
+    val input =
+        resource.sabrBootstrap?.let { bootstrap ->
+            SabrInputStream(resource.contentLengthBytes, { initialPosition, playbackClock ->
+                SabrAudioStream(
+                    httpClient,
+                    bootstrap,
+                    initialPlayerTimeMs = initialPosition,
+                    playbackPositionMs = playbackClock,
+                    logger = InnerTubeLogger { event -> LiveInnerTubeSuite.log("${event.tag}: ${event.message} ${event.details}") },
+                ).chunks()
+            })
+        } ?: HttpRangeInputStream(url = resource.url, requestHeaders = resource.headers, mediaSize = resource.contentLengthBytes ?: 0L)
+    input.use {
+        val decoder = AudioDecoder(it, 0)
+        try {
+            val target = decoder.sampleRate.toLong() * decoder.audioChannels * 2 * 30
+            check(target > 0L) { "Decoder did not discover an audio format" }
+            var decoded = checkNotNull(decoder.readPCMFrame()) { "Stream produced no audio" }.size.toLong()
+            val firstPcmMs = prepareStarted.elapsedNow().inWholeMilliseconds
+            decoder.getCurrentPosition()
+            while (decoded < target) {
+                decoded +=
+                    checkNotNull(decoder.readPCMFrame()) {
+                        "Stream ended after $decoded/$target PCM bytes (${decoder.streamFailure?.javaClass?.simpleName})"
+                    }.size
+                decoder.getCurrentPosition()
+            }
+            check(decoder.streamFailure == null) { "Media source failed while decoding" }
+            LiveInnerTubeSuite.log("DECODE client=${resource.clientName} seconds=30 pcmBytes=$decoded firstPcmMs=$firstPcmMs")
+        } finally {
+            decoder.close()
+        }
     }
 }

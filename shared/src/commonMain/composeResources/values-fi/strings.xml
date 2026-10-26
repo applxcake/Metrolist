@@ -1995,6 +1995,9 @@
     <string name="upload_empty_file">Valittu tiedosto on tyhjä tai sen koko ei ole saatavilla.</string>
     <string name="upload_too_large">YouTube Musiciin lähetettävien tiedostojen on oltava pienempiä kuin 300 Mt.</string>
     <string name="upload_http_error">Lähettäminen epäonnistui (%1$d).</string>
+    <string name="upload_already_exists">Tämä kappale on jo YouTube Music -latauksissasi.</string>
+    <string name="delete_upload">Poista lataus</string>
+    <string name="delete_upload_question">Poistetaanko tämä lataus YouTube Musicista?</string>
     <plurals name="download_queue_pending">
         <item quantity="one">%1$d kappale latausjonossa</item>
         <item quantity="other">%1$d kappaletta latausjonossa</item>

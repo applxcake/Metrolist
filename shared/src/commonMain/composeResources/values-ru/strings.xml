@@ -2015,6 +2015,9 @@
     <string name="upload_empty_file">Выбранный файл пуст или его размер недоступен.</string>
     <string name="upload_too_large">Размер файлов для загрузки в YouTube Music должен быть меньше 300 МБ.</string>
     <string name="upload_http_error">Загрузка не удалась (%1$d).</string>
+    <string name="upload_already_exists">Эта песня уже есть в ваших загрузках YouTube Music.</string>
+    <string name="delete_upload">Удалить загрузку</string>
+    <string name="delete_upload_question">Удалить эту загрузку из YouTube Music?</string>
     <string name="like_all">Отметить все как «Нравится»</string>
     <string name="dislike_all">Убрать все отметки «Нравится»</string>
     <string name="import_error_playlist_tracks_unavailable">Не удалось загрузить треки плейлиста из %1$s. Экспортируйте плейлист и вставьте список треков.</string>

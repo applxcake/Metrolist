@@ -275,6 +275,9 @@
     <string name="upload_empty_file">Den valde fila er tom, eller storleiken er ikkje tilgjengeleg.</string>
     <string name="upload_too_large">Filer som vert lasta opp til YouTube Music, må vere mindre enn 300 MB.</string>
     <string name="upload_http_error">Opplastinga mislukkast (%1$d).</string>
+    <string name="upload_already_exists">Denne songen er alt mellom opplastingane dine i YouTube Music.</string>
+    <string name="delete_upload">Slett opplasting</string>
+    <string name="delete_upload_question">Vil du slette denne opplastinga frå YouTube Music?</string>
     <string name="like_all">Lik alle</string>
     <string name="dislike_all">Fjern alle frå favorittar</string>
     <string name="import_error_playlist_tracks_unavailable">Klarte ikkje å laste inn songane i spelelista frå %1$s. Eksporter spelelista og lim inn songlista.</string>
