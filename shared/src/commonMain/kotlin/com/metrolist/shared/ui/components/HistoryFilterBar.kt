@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -78,6 +79,8 @@ fun HistoryFilterBar(
     var sortExpanded by remember { mutableStateOf(false) }
     var sortMenuOffset by remember { mutableStateOf(IntOffset.Zero) }
     val textFieldState = rememberTextFieldState(initialText = query)
+    // The search key is the only way to hide the keyboard on iOS without clearing the query.
+    val focusManager = LocalFocusManager.current
     val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val latestQuery by rememberUpdatedState(query)
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
@@ -114,7 +117,7 @@ fun HistoryFilterBar(
                     SearchBarDefaults.InputField(
                         textFieldState = textFieldState,
                         searchBarState = searchBarState,
-                        onSearch = {},
+                        onSearch = { focusManager.clearFocus() },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text(text.searchLabel) },
                         leadingIcon = {
