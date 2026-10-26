@@ -536,27 +536,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { settings.swipeToRemoveSong = it }
             }
         }
-        group("autoPlaylists", stringResource(Res.string.appearance_auto_playlists)) {
-            switch("showLiked", stringResource(Res.string.appearance_show_liked_playlist), checked = settings.showLikedPlaylist) {
-                settings.showLikedPlaylist = it
-            }
-            switch(
-                "showDownloaded",
-                stringResource(Res.string.appearance_show_downloaded_playlist),
-                checked = settings.showDownloadedPlaylist,
-            ) {
-                settings.showDownloadedPlaylist = it
-            }
-            switch("showTop", stringResource(Res.string.appearance_show_top_playlist), checked = settings.showTopPlaylist) {
-                settings.showTopPlaylist = it
-            }
-            switch("showUploaded", stringResource(Res.string.appearance_show_uploaded_playlist), checked = settings.showUploadedPlaylist) {
-                settings.showUploadedPlaylist = it
-            }
-            switch("showCached", stringResource(Res.string.appearance_show_cached_playlist), checked = settings.showCachedPlaylist) {
-                settings.showCachedPlaylist = it
-            }
-        }
         if (host.platform != SettingsPlatform.DESKTOP) {
             group("misc", stringResource(Res.string.appearance_misc)) {
                 switch(

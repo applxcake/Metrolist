@@ -13,7 +13,6 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                     "desktopPlayerAppearance",
                     "tabs",
                     "desktopLayouts",
-                    "autoPlaylists",
                     "gestures",
                     "displayDensity",
                 )
@@ -28,7 +27,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
             }
 
             SettingsPageId.CONTENT -> {
-                listOf("localization", "filtering", "homeSections", "artistDisplay", "artistSources")
+                listOf("localization", "filtering", "homeSections", "autoPlaylists", "artistDisplay", "artistSources")
             }
 
             SettingsPageId.PRIVACY -> {
@@ -84,7 +83,9 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "playerType",
                         "roundedPlayButton",
                         "showPlayerCastButton",
+                        "musicVideoPlaybackEnabled",
                         "showPlayerVideoButton",
+                        "musicVideoQuality",
                         "playerArtwork",
                         "cropAlbumArt",
                         "sliderStyle",
@@ -169,9 +170,12 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "playerType",
                         "playerThumbnailStyle",
                         "roundedPlayButton",
-                        "showPlayerCastButton",
-                        "showPlayerVideoButton",
                         "immersivePlayer",
+                        "showPlayerCastButton",
+                        // Keep the video toggle next to the setting it depends on.
+                        "musicVideoPlaybackEnabled",
+                        "showPlayerVideoButton",
+                        "musicVideoQuality",
                     )
                 }
 
