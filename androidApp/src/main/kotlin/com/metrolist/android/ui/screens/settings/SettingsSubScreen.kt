@@ -67,6 +67,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.beta_tag
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.segmentedGroupShape
@@ -352,6 +353,8 @@ internal fun SettingsSubScreenItemRow(
                                     MaterialTheme.colorScheme.onSurface
                                 },
                         ),
+                    maxLines = 1,
+                    modifier = Modifier.singleLineMarquee(),
                 )
 
                 item.description?.let { desc ->
@@ -371,6 +374,8 @@ internal fun SettingsSubScreenItemRow(
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                             ),
+                        maxLines = 1,
+                        modifier = Modifier.singleLineMarquee(),
                     )
                 }
             }

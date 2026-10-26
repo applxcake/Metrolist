@@ -96,7 +96,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
@@ -106,6 +105,7 @@ import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.SwipeBackLayout
+import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.equalizer.MetroEqScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
@@ -280,7 +280,7 @@ internal fun SharedSettingsRegistryScreen(
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.singleLineMarquee(),
                             )
                         }
                         IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
@@ -912,14 +912,20 @@ internal fun SettingsNavigationRow(
         }
         Spacer(Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontSize = titleFontSize)
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontSize = titleFontSize,
+                maxLines = 1,
+                modifier = Modifier.singleLineMarquee(),
+            )
             subtitle?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    modifier = Modifier.singleLineMarquee(),
                 )
             }
         }
@@ -953,7 +959,13 @@ internal fun SettingsItemGroup(
                     modifier = Modifier.semantics { heading() },
                 )
                 group.description?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.singleLineMarquee(),
+                    )
                 }
             }
         }
@@ -1072,7 +1084,8 @@ private fun SettingsItemRow(
                             } else {
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                             },
-                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f).singleLineMarquee(),
                     )
                 }
                 (item.annotatedDescription ?: item.description?.let(::AnnotatedString))?.let {
@@ -1080,6 +1093,8 @@ private fun SettingsItemRow(
                         it,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (item.enabled) 1f else 0.38f),
+                        maxLines = 1,
+                        modifier = Modifier.singleLineMarquee(),
                     )
                 }
             }
@@ -1101,9 +1116,8 @@ private fun SettingsItemRow(
                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                 },
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(max = 128.dp),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 128.dp).singleLineMarquee(),
+                            maxLines = 1,
                         )
                         Spacer(Modifier.width(8.dp))
                     }
@@ -1130,9 +1144,8 @@ private fun SettingsItemRow(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(max = 128.dp),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 128.dp).singleLineMarquee(),
+                            maxLines = 1,
                         )
                         Spacer(Modifier.width(8.dp))
                     }
@@ -1146,9 +1159,8 @@ private fun SettingsItemRow(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(max = 128.dp),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 128.dp).singleLineMarquee(),
+                            maxLines = 1,
                         )
                     }
                 }
@@ -1212,14 +1224,14 @@ private fun NavigationPaneItem(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.singleLineMarquee(),
             )
             Text(
                 page.subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.singleLineMarquee(),
             )
         }
     }
