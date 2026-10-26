@@ -13,4 +13,12 @@ class AppearanceDensityTest {
             assertEquals(1.3f, scaled.fontScale)
         }
     }
+
+    @Test
+    fun smallScreensScaleTowardTheCompactBaseline() {
+        assertEquals(3f, appearanceDensity(Density(3f), 360f, false, 1f).density)
+        assertEquals(3f, appearanceDensity(Density(3f), 0f, false, 1f).density)
+        assertEquals(3f * 320f / 360f, appearanceDensity(Density(3f), 320f, false, 1f).density, 0.0001f)
+        assertEquals(3f * 0.85f, appearanceDensity(Density(3f), 240f, false, 1f).density, 0.0001f)
+    }
 }

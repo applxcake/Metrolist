@@ -19,6 +19,16 @@ fun appearanceDensity(
         } else {
             1f
         }
+    // Layouts are tuned for 360dp phones; narrower windows render as if they were that wide.
+    val smallScreenScale =
+        if (smallestDimensionDp > 0f) {
+            (smallestDimensionDp / COMPACT_BASELINE_DP).coerceIn(MIN_SMALL_SCREEN_SCALE, 1f)
+        } else {
+            1f
+        }
     val userScale = userDensityScale.takeIf { it.isFinite() && it > 0f } ?: 1f
-    return Density(systemDensity.density * landscapeScale * userScale, systemDensity.fontScale)
+    return Density(systemDensity.density * landscapeScale * smallScreenScale * userScale, systemDensity.fontScale)
 }
+
+private const val COMPACT_BASELINE_DP = 360f
+private const val MIN_SMALL_SCREEN_SCALE = 0.85f
