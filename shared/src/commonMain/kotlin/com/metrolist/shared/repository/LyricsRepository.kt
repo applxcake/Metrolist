@@ -261,8 +261,12 @@ class LyricsRepository(
             ),
         skipCache: Boolean = false,
         isVideoContext: Boolean = false,
+        preferVideoProviders: Boolean = false,
     ): LyricsWithProviderModel? {
-        val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
+        val providers =
+            preferredProviders.filter { it != LyricsProvider.AUTO }.distinct().let {
+                if (preferVideoProviders) (LyricsProvider.afterUserLyricsFallbacks + it).distinct() else it
+            }
         val lookupKey = LyricsLookupKey(videoId, title, artist, duration, album, providers)
         val cachedLyrics = databaseDao?.cachedLyrics(videoId)
         // Persisted misses require this session's matching, unexpired lookup.

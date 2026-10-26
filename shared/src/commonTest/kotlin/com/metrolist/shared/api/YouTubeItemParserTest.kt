@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -378,6 +379,115 @@ class YouTubeItemParserTest {
         val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
 
         assertEquals(MUSIC_VIDEO_TYPE_OMV, song.musicVideoType)
+    }
+
+    @Test
+    fun infersLiveVideoTypeFromTitleWhenEndpointOmitsIt() {
+        for (title in listOf(
+            "Artist - Track (Live)",
+            "Artist - Track (Live Performance)",
+            "Artist - Track - Live Session",
+            "Artist - Track Live at Wembley",
+            "Artist - Track - Live",
+        )) {
+            val renderer =
+                renderer(
+                    """
+                    {
+                      "flexColumns": [
+                        {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                          {"text": "$title"}
+                        ]}}}
+                      ],
+                      "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+                        {"url": "https://example.com/live.jpg", "width": 480, "height": 270}
+                      ]}}},
+                      "playlistItemData": {"videoId": "live-video"}
+                    }
+                    """,
+                )
+
+            val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+            assertEquals(MUSIC_VIDEO_TYPE_LIVE, song.musicVideoType)
+        }
+    }
+
+    @Test
+    fun keepsLiveAlbumTracksAsSongsWithoutVideoEvidence() {
+        for (title in listOf("Track (Live)", "Track - Live at Wembley")) {
+            for (dimensions in listOf("", "\"width\": 544, \"height\": 544,")) {
+                val song =
+                    assertIs<SongItem>(
+                        YouTubeItemParser.parseItem(
+                            renderer(
+                                """
+                            {
+                              "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+                                {$dimensions "url": "https://example.com/album.jpg"}
+                              ]}}},
+                              "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                                "text": {"runs": [{"text": "$title"}]}
+                              }}, {"musicResponsiveListItemFlexColumnRenderer": {
+                                "text": {"runs": [{"text": "Live Album", "navigationEndpoint": {
+                                  "browseEndpoint": {"browseId": "MPREb_live_album"}
+                                }}]}
+                              }}],
+                              "playlistItemData": {"videoId": "album-track"}
+                            }
+                            """,
+                            ),
+                        ),
+                    )
+                assertNull(song.musicVideoType)
+                assertEquals("MPREb_live_album", song.album?.id)
+            }
+        }
+    }
+
+    @Test
+    fun radioQueueLiveInferenceRequiresVideoArtworkAndPreservesExplicitAudioType() {
+        for ((width, endpointType, expected) in listOf(
+            Triple(480, "", MUSIC_VIDEO_TYPE_LIVE),
+            Triple(270, "", null),
+            Triple(480, "MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_ATV"),
+        )) {
+            val item =
+                renderer(
+                    """
+                {"playlistPanelVideoRenderer": {
+                  "videoId": "live-track",
+                  "title": {"runs": [{"text": "Track (Live)"}]},
+                  "thumbnail": {"thumbnails": [{"url": "https://example.com/art.jpg", "width": $width, "height": 270}]},
+                  ${if (endpointType.isEmpty()) "" else "\"navigationEndpoint\": {\"watchEndpoint\": {\"musicVideoType\": \"$endpointType\"}},"}
+                  "lengthText": {"runs": [{"text": "3:00"}]}
+                }}
+                """,
+                )
+            val song = assertIs<SongItem>(YouTubeRadioParser.parsePlaylistPanelItem(item))
+            assertEquals(expected, song.musicVideoType)
+        }
+    }
+
+    @Test
+    fun doesNotInferLiveVideoTypeFromStudioTitleContainingLive() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "flexColumns": [
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                      {"text": "Oasis - Live Forever"}
+                    ]}}}
+                  ],
+                  "playlistItemData": {"videoId": "studio-track"}
+                }
+                """,
+            )
+
+        val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertNull(song.musicVideoType)
     }
 
     @Test

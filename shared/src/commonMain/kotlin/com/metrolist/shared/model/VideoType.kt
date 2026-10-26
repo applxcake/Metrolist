@@ -4,6 +4,7 @@ enum class MusicVideoType {
     OMV,
     UGC,
     VIDEO,
+    LIVE,
     ATV,
     PODCAST_EPISODE,
     UNKNOWN,
@@ -12,6 +13,7 @@ enum class MusicVideoType {
 private val OMV_MARKERS = listOf("OMV", "OFFICIAL_SOURCE_MUSIC_VIDEO", "OFFICIAL_SOURCE")
 private val UGC_MARKERS = listOf("UGC", "USER_GENERATED")
 private val VIDEO_MARKERS = listOf("VIDEO", "VIDEOS")
+private val LIVE_MARKERS = listOf("LIVE")
 private val ATV_MARKERS = listOf("ATV")
 private val PODCAST_MARKERS = listOf("PODCAST_EPISODE", "PODCAST")
 
@@ -23,13 +25,14 @@ fun parseMusicVideoType(raw: String?): MusicVideoType {
     if (UGC_MARKERS.any { it in normalized }) return MusicVideoType.UGC
     if (ATV_MARKERS.any { it in normalized }) return MusicVideoType.ATV
     if (PODCAST_MARKERS.any { it in normalized }) return MusicVideoType.PODCAST_EPISODE
+    if (LIVE_MARKERS.any { it in normalized }) return MusicVideoType.LIVE
     if (VIDEO_MARKERS.any { it == normalized || it in normalized }) return MusicVideoType.VIDEO
     return MusicVideoType.UNKNOWN
 }
 
 fun isVideoType(raw: String?): Boolean =
     when (parseMusicVideoType(raw)) {
-        MusicVideoType.OMV, MusicVideoType.UGC, MusicVideoType.VIDEO -> true
+        MusicVideoType.OMV, MusicVideoType.UGC, MusicVideoType.VIDEO, MusicVideoType.LIVE -> true
         else -> false
     }
 

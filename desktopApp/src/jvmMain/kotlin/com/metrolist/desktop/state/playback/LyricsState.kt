@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.shared.api.isLiveLyricsVideo
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.model.AgentInfo
@@ -170,6 +171,7 @@ object LyricsState {
                         LyricsProvider.preferredProvidersForFetch(
                             lyricsProviderOrder,
                             lyricsEnabledProviders,
+                            preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
                         )
                     val offsetMs = withContext(Dispatchers.IO) { lyricsRepository.getLyricsOffset(activeLyricsVideoId(song)) }
                     // MV lyrics context: true when video player is actively enabled/open, or if the played item is a music video

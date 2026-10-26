@@ -351,6 +351,7 @@ data class SearchSuggestions(
 const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
 const val MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO = "MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO"
 const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
+const val MUSIC_VIDEO_TYPE_LIVE = "MUSIC_VIDEO_TYPE_LIVE"
 
 val SongItem.isVideoSong: Boolean
     get() = !isUploaded && isVideoType(musicVideoType)
@@ -537,12 +538,16 @@ enum class LyricsProvider {
         fun preferredProvidersForFetch(
             userOrder: List<LyricsProvider>,
             enabled: Set<LyricsProvider>,
+            preferVideoProviders: Boolean = false,
         ): List<LyricsProvider> {
             val userEnabled = userOrder.filter { it in enabled }
             if (userEnabled.isEmpty()) {
                 return afterUserLyricsFallbacks
             }
-            return userEnabled + afterUserLyricsFallbacks
+            if (!preferVideoProviders) {
+                return userEnabled + afterUserLyricsFallbacks
+            }
+            return (afterUserLyricsFallbacks + userEnabled).distinct()
         }
     }
 }

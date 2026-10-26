@@ -1648,6 +1648,79 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun liveVideoLyricsPreferVideoProvidersAndFallBackToConfiguredProviders() =
+        runBlocking {
+            val calls = mutableListOf<LyricsProvider>()
+            val lyrics = MlxBuilder().meta("Provider").line(1_000, "Line").build()
+            var videoLyricsAvailable = true
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        return if (
+                            provider == LyricsProvider.LRCLIB ||
+                            (videoLyricsAvailable && provider == LyricsProvider.YOUTUBE)
+                        ) {
+                            LyricsWithProvider(lyrics, provider.name)
+                        } else {
+                            null
+                        }
+                    }
+                }
+            HttpClient(MockEngine { error("Translation client must not be called") }).use { client ->
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+
+                suspend fun fetch(preferVideoProviders: Boolean) =
+                    repository.getLyrics(
+                        videoId = "live-video",
+                        title = "Live performance",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders = listOf(LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE, LyricsProvider.AUTO),
+                        preferVideoProviders = preferVideoProviders,
+                    )
+
+                assertEquals("LRCLIB", fetch(false)?.provider)
+                assertEquals(listOf(LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE), calls)
+                calls.clear()
+                assertEquals("YOUTUBE", fetch(true)?.provider)
+                assertEquals(LyricsProvider.afterUserLyricsFallbacks + LyricsProvider.LRCLIB, calls)
+                calls.clear()
+                videoLyricsAvailable = false
+                assertEquals("LRCLIB", fetch(true)?.provider)
+                assertEquals(LyricsProvider.afterUserLyricsFallbacks + LyricsProvider.LRCLIB, calls)
+            }
+        }
+
+    @Test
+    fun videoProviderPreferencePreservesEnabledUserOrderWithoutDuplicates() {
+        assertEquals(
+            LyricsProvider.afterUserLyricsFallbacks + listOf(LyricsProvider.LRCLIB, LyricsProvider.KUGOU),
+            LyricsProvider.preferredProvidersForFetch(
+                userOrder = listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB, LyricsProvider.KUGOU),
+                enabled = setOf(LyricsProvider.LRCLIB, LyricsProvider.KUGOU),
+                preferVideoProviders = true,
+            ),
+        )
+        assertEquals(
+            LyricsProvider.afterUserLyricsFallbacks,
+            LyricsProvider.preferredProvidersForFetch(
+                userOrder = LyricsProvider.userConfigurable,
+                enabled = emptySet(),
+                preferVideoProviders = true,
+            ),
+        )
+    }
+
+    @Test
     fun normalizedProviderOrderCanBeReorderedAndPersistedWithoutRegistryFiltering() {
         val order = LyricsProvider.parseUserOrderFromStoredCsv("YouTube,LRCLIB,unknown,LRCLIB,BetterLyrics,AUTO")
         val expected =

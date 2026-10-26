@@ -190,7 +190,7 @@ internal object YouTubeItemParser {
                 isExplicit = isExplicit,
                 playlistSetVideoId = playlistSetVideoId,
                 explicitness = isExplicit,
-                musicVideoType = item.musicVideoType() ?: title.inferredMusicVideoType(),
+                musicVideoType = item.musicVideoType() ?: title.inferredMusicVideoType(item.hasVideoThumbnail()),
                 playCountText = metadata.playCountText,
                 isNew = flags.newRelease,
             )
@@ -364,7 +364,7 @@ internal object YouTubeItemParser {
             isExplicit = isExplicit,
             playlistSetVideoId = playlistSetVideoId,
             explicitness = isExplicit,
-            musicVideoType = renderer.musicVideoType() ?: title.inferredMusicVideoType(),
+            musicVideoType = renderer.musicVideoType() ?: title.inferredMusicVideoType(renderer.hasVideoThumbnail()),
             playCountText = playCountText,
             isNew = flags.newRelease,
         )

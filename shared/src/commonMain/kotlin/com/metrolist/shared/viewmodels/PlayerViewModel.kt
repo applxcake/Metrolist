@@ -15,6 +15,7 @@ import com.metrolist.shared.api.artwork.CanvasArtworkState
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.youtubeCanvasPlaybackClips
+import com.metrolist.shared.api.isLiveLyricsVideo
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -1245,6 +1246,7 @@ class PlayerViewModel(
                 title = song.title,
                 artist = song.artists,
                 duration = song.duration,
+                preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
             )
         } catch (error: CancellationException) {
             throw error
@@ -1266,6 +1268,7 @@ class PlayerViewModel(
             album = song.album,
             skipCache = skipCache,
             forceAiTranslation = forceAiTranslation,
+            preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
         )
     }
 
@@ -1277,6 +1280,7 @@ class PlayerViewModel(
         album: String? = null,
         skipCache: Boolean = false,
         forceAiTranslation: Boolean = false,
+        preferVideoProviders: Boolean = false,
     ) {
         val requestKey = "$songId\u0000$title\u0000$artist\u0000$forceAiTranslation"
         if (!skipCache && lyricsRequestKey == requestKey) return
@@ -1314,6 +1318,7 @@ class PlayerViewModel(
                                     album = album,
                                     skipCache = true,
                                     isVideoContext = true,
+                                    preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong.musicVideoType, title),
                                 )
                             } else {
                                 lyricsRepository.getLyrics(
@@ -1324,6 +1329,7 @@ class PlayerViewModel(
                                     album = album,
                                     skipCache = skipCache,
                                     isVideoContext = isVideo,
+                                    preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title),
                                 )
                             }
                         }
@@ -1906,6 +1912,7 @@ class PlayerViewModel(
         val sourceTitle: String? = null,
         val isSuggested: Boolean = false,
         val thumbnailAspectRatio: Float = 1f,
+        val musicVideoType: String? = null,
     )
 
     private suspend fun SongItem.toQueueItemUiModel(isSuggested: Boolean): QueueItemUiModel =
@@ -1922,6 +1929,7 @@ class PlayerViewModel(
                 sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(),
                 isSuggested = isSuggested,
                 thumbnailAspectRatio = previewAspectRatio,
+                musicVideoType = musicVideoType,
             )
         }
 
