@@ -318,7 +318,6 @@
     <string name="song_artwork_colors">Mga kulay mula sa song artwork</string>
     <string name="song_artwork_colors_description">Palitan ang mga kulay ng app gamit ang kasalukuyang song artwork kung available</string>
     <string name="theme_palette_style">Style ng palette</string>
-    <string name="theme_palette_style_system_description">Kino-control ng Android habang active ang system colors</string>
     <string name="theme_palette_tonal_spot">Tonal spot</string>
     <string name="theme_palette_vibrant">Vibrant</string>
     <string name="theme_palette_rainbow">Rainbow</string>

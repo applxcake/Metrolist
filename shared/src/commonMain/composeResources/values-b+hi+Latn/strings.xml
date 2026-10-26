@@ -320,7 +320,6 @@
     <string name="song_artwork_colors">Gaane ki kala se liye gaye rang</string>
     <string name="song_artwork_colors_description">Chal rahe gaane ki kala uplabdh hone par app ke rang ke jagah istmaal kare</string>
     <string name="theme_palette_style">Rang samuh ki shaili</string>
-    <string name="theme_palette_style_system_description">System ke rang chalu hone par Android ise niyantrit karta hai</string>
     <string name="theme_palette_tonal_spot">Rango ka mel</string>
     <string name="theme_palette_vibrant">Chatakh (Vibrant)</string>
     <string name="theme_palette_rainbow">Indradhanush (Rainbow)</string>

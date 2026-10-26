@@ -305,7 +305,6 @@
     <string name="song_artwork_colors">Warna daripada karya seni lagu</string>
     <string name="song_artwork_colors_description">Gantikan warna aplikasi dengan karya seni lagu semasa apabila tersedia</string>
     <string name="theme_palette_style">Gaya palet</string>
-    <string name="theme_palette_style_system_description">Dikawal oleh Android semasa warna sistem aktif</string>
     <string name="theme_palette_tonal_spot">Titik tonal</string>
     <string name="theme_palette_vibrant">Meriah</string>
     <string name="theme_palette_rainbow">Pelangi</string>

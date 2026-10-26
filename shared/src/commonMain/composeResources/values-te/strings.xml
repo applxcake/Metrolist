@@ -315,7 +315,6 @@
     <string name="song_artwork_colors">పాట చిత్రాలు నుంచి రంగులు తీసి వాడండి</string>
     <string name="song_artwork_colors_description">కుదిరితే, యాప్ రంగులను ఇప్పుడు వినే పాటను చిత్రాల రంగులు తో అంటే మార్చండి</string>
     <string name="theme_palette_style">పాలెట్ శైలి</string>
-    <string name="theme_palette_style_system_description">సిస్టం రంగులు వాడుతున్నప్పుడు Android నియంత్రించబడుతుంది</string>
     <string name="theme_palette_tonal_spot">రంగులు కలిసే చోటు</string>
     <string name="theme_palette_vibrant">ప్రాణవంతమైన (Vibrant)</string>
     <string name="theme_palette_rainbow">ఇంద్రధనస్సు</string>

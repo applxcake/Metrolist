@@ -320,7 +320,6 @@
     <string name="song_artwork_colors">गीतको आर्टवर्कबाट रङ्गहरू</string>
     <string name="song_artwork_colors_description">उपलब्ध हुँदा वर्तमान गीतको आर्टवर्कबाट आवेक रङहरू प्रयोग गरेर एपको रङहरूलाई प्रतिस्थापन गर्नुहोस्</string>
     <string name="theme_palette_style">प्यालेट शैली</string>
-    <string name="theme_palette_style_system_description">सिस्टम रङ्गहरू सक्रिय हुँदा एन्ड्रोइडद्वारा नियन्त्रित</string>
     <string name="theme_palette_tonal_spot">टोनल स्पॉट</string>
     <string name="theme_palette_vibrant">चमकिलो</string>
     <string name="theme_palette_rainbow">इन्द्रेणी</string>

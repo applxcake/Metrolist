@@ -78,7 +78,6 @@ import com.metrolist.shared.generated.resources.language_hinglish
 import com.metrolist.shared.generated.resources.settings_updates_available_description
 import com.metrolist.shared.generated.resources.size_used
 import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
-import com.metrolist.shared.generated.resources.theme_palette_style_system_description
 import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
@@ -386,14 +385,6 @@ fun SettingsScreen(
                                 )
                             },
                         ),
-                    paletteStyleEnabled =
-                        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
-                            SharedPreferences.shared.dynamicTheme,
-                    paletteStyleDescription =
-                        stringResource(Res.string.theme_palette_style_system_description).takeUnless {
-                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
-                                SharedPreferences.shared.dynamicTheme
-                        },
                     hostChoices =
                         mapOf(
                             SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,

@@ -320,7 +320,6 @@
     <string name="song_artwork_colors">Käytä kappaleen kansikuvan värejä</string>
     <string name="song_artwork_colors_description">Korvaa sovelluksen värit nykyisen kappaleen kannen väreillä, kun mahdollista</string>
     <string name="theme_palette_style">Paletin tyyli</string>
-    <string name="theme_palette_style_system_description">Androidin hallinnoima, kun järjestelmän värit on asetettu</string>
     <string name="theme_palette_tonal_spot">Tonal spot (Sävykäs piste)</string>
     <string name="theme_palette_vibrant">Vibrant (Värikäs)</string>
     <string name="theme_palette_rainbow">Rainbow (Sateenkaari)</string>

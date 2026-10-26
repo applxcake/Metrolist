@@ -336,7 +336,6 @@
     <string name="song_artwork_colors">Kolory z okładki utworu</string>
     <string name="song_artwork_colors_description">Zastąp kolory aplikacji barwami aktualnie odtwarzanego utworu, jeśli są dostępne</string>
     <string name="theme_palette_style">Styl palety kolorów</string>
-    <string name="theme_palette_style_system_description">Kontrolowane przez system Android, gdy kolory systemowe są aktywne</string>
     <string name="theme_palette_tonal_spot">Punkt tonalny</string>
     <string name="theme_palette_vibrant">Wyrazista</string>
     <string name="theme_palette_rainbow">Tęczowa</string>

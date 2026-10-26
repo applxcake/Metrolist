@@ -108,8 +108,6 @@ data class SharedSettingsHost(
     val onHostChoiceSelected: (SettingsHostChoice, String) -> Unit = { _, _ -> },
     val currentSeedColor: Long? = null,
     val onSeedColorSelected: (Long) -> Unit = {},
-    val paletteStyleEnabled: Boolean = true,
-    val paletteStyleDescription: String? = null,
     val playbackSpeedEnabled: Boolean = true,
     val playbackSpeedOverride: Float? = null,
     val playbackSpeedDescription: String? = null,

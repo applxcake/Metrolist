@@ -324,7 +324,6 @@
     <string name="song_artwork_colors">Cores da capa da música</string>
     <string name="song_artwork_colors_description">Substituir as cores da aplicação pelas da capa da música atual, quando disponíveis</string>
     <string name="theme_palette_style">Estilo da paleta</string>
-    <string name="theme_palette_style_system_description">Controlado pelo Android enquanto as cores do sistema estiverem ativas</string>
     <string name="theme_palette_tonal_spot">Tonal spot</string>
     <string name="theme_palette_vibrant">Vibrante</string>
     <string name="theme_palette_rainbow">Arco-íris</string>

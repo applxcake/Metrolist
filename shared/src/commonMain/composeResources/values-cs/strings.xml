@@ -337,7 +337,6 @@
     <string name="song_artwork_colors">Barvy z obalu skladby</string>
     <string name="song_artwork_colors_description">Přepíše barvy aplikace podle obalu aktuální skladby, pokud je k dispozici</string>
     <string name="theme_palette_style">Styl palety</string>
-    <string name="theme_palette_style_system_description">Kontrolován Androidem zatímco jsou aktivní systémové barvy</string>
     <string name="theme_palette_tonal_spot">Tónový akcent</string>
     <string name="theme_palette_vibrant">Vibrantní</string>
     <string name="theme_palette_rainbow">Duhový</string>

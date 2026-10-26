@@ -586,7 +586,6 @@
     <string name="slider_style">Štýl posuvníka</string>
     <string name="discord_error_missing_code">V odpovedi od Discordu chýba autorizačný kód.</string>
     <string name="settings_android_auto_description">Zmeňte rozhranie Android Auto</string>
-    <string name="theme_palette_style_system_description">Ovládané systémom Android, keď sú aktívne systémové farby</string>
     <string name="theme_palette_rainbow">Dúha</string>
     <string name="theme_palette_fruit_salad">Ovocný šalát</string>
     <string name="theme_palette_monochrome">Monochromatická</string>

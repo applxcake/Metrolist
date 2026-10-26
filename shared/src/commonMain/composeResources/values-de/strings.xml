@@ -320,7 +320,6 @@
     <string name="song_artwork_colors">Farben vom Song Cover</string>
     <string name="song_artwork_colors_description">Überschreibe die App-Farben mit den Farben des derzeitigen Song-Covers, wenn verfügbar</string>
     <string name="theme_palette_style">Palettenstil</string>
-    <string name="theme_palette_style_system_description">Kontrolliert durch Android, während Systemfarben aktiv sind</string>
     <string name="theme_palette_tonal_spot">Tonal Spot</string>
     <string name="theme_palette_vibrant">Vibrant</string>
     <string name="theme_palette_rainbow">Rainbow</string>

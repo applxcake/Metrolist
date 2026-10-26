@@ -180,11 +180,9 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             choice(
                 id = "paletteStyle",
                 title = stringResource(Res.string.theme_palette_style),
-                description = host.paletteStyleDescription,
                 valueLabel = selectedPalette,
                 choices = paletteChoices,
                 selectedChoiceId = settings.themePaletteStyle.name,
-                enabled = host.paletteStyleEnabled,
             ) { settings.themePaletteStyle = ThemePaletteStyle.valueOf(it) }
             if (SettingsPageId.FONTS in host.availablePages) {
                 navigation(

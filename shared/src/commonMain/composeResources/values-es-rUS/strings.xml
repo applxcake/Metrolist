@@ -328,7 +328,6 @@
     <string name="song_artwork_colors">Colores de la portada</string>
     <string name="song_artwork_colors_description">Reemplaza los colores de la app con los de la portada de la canción actual cuando sea posible</string>
     <string name="theme_palette_style">Estilo de paleta</string>
-    <string name="theme_palette_style_system_description">Controlado por Android mientras los colores del sistema estén activos</string>
     <string name="theme_palette_tonal_spot">Tonal Spot</string>
     <string name="theme_palette_vibrant">Vibrant</string>
     <string name="theme_palette_rainbow">Rainbow</string>

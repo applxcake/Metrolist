@@ -324,7 +324,6 @@
     <string name="song_artwork_colors">Şarkı kapağından renkler</string>
     <string name="song_artwork_colors_description">Mevcut olduğunda uygulama renklerini çalan şarkının kapağına göre uyarla</string>
     <string name="theme_palette_style">Palet stili</string>
-    <string name="theme_palette_style_system_description">Sistem renkleri etkinken Android tarafından kontrol edilir</string>
     <string name="theme_palette_tonal_spot">Tonal spot</string>
     <string name="theme_palette_vibrant">Canlı (Vibrant)</string>
     <string name="theme_palette_rainbow">Gökkuşağı (Rainbow)</string>

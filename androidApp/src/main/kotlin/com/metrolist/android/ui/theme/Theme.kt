@@ -27,9 +27,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.hct.Hct
+import com.materialkolor.ktx.DynamicScheme
+import com.materialkolor.ktx.toColor
+import com.materialkolor.palettes.TonalPalette
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
@@ -64,7 +69,15 @@ fun MetrolistTheme(
     val baseColorScheme =
         if (useSystemDynamicColor) {
             val configuration = LocalConfiguration.current
-            remember(context, configuration, darkTheme, contrast) { systemDynamicColorScheme(context, darkTheme) }
+            val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
+            remember(context, configuration, darkTheme, contrast, paletteStyle, wallpaperSeed) {
+                // Tonal Spot is Android's own style, so keep the exact system roles for it.
+                if (paletteStyle == PaletteStyle.TonalSpot) {
+                    systemDynamicColorScheme(context, darkTheme)
+                } else {
+                    artworkColorScheme(wallpaperSeed, darkTheme, paletteStyle, contrast)
+                }
+            }
         } else {
             val generateScheme = {
                 artworkColorScheme(themeColor, darkTheme, paletteStyle, contrast)
@@ -143,11 +156,60 @@ internal fun artworkColorScheme(
     darkTheme: Boolean,
     paletteStyle: PaletteStyle,
     contrast: Float,
-): ColorScheme =
-    dynamicColorScheme(
-        seedColor = seedColor,
-        isDark = darkTheme,
-        style = paletteStyle,
-        contrastLevel = contrast.toDouble(),
-        specVersion = ColorSpec.SpecVersion.SPEC_2025,
+): ColorScheme {
+    val scheme =
+        dynamicColorScheme(
+            seedColor = seedColor,
+            isDark = darkTheme,
+            style = paletteStyle,
+            contrastLevel = contrast.toDouble(),
+            specVersion = ColorSpec.SpecVersion.SPEC_2025,
+        )
+    val defaults =
+        DynamicScheme(
+            seedColor = seedColor,
+            isDark = darkTheme,
+            style = paletteStyle,
+            contrastLevel = contrast.toDouble(),
+            specVersion = ColorSpec.SpecVersion.SPEC_2025,
+        )
+    if (defaults.neutralPalette.chroma <= MAX_NEUTRAL_CHROMA && defaults.neutralVariantPalette.chroma <= MAX_NEUTRAL_VARIANT_CHROMA) {
+        return scheme
+    }
+    // Cap surface tint at Tonal Spot levels; Vibrant and Expressive otherwise tint backgrounds almost like accents.
+    // Only neutral roles are taken from it because palette overrides also shift the style's accent roles.
+    val calm =
+        dynamicColorScheme(
+            seedColor = seedColor,
+            isDark = darkTheme,
+            neutral = defaults.neutralPalette.withMaxChroma(MAX_NEUTRAL_CHROMA),
+            neutralVariant = defaults.neutralVariantPalette.withMaxChroma(MAX_NEUTRAL_VARIANT_CHROMA),
+            style = paletteStyle,
+            contrastLevel = contrast.toDouble(),
+            specVersion = ColorSpec.SpecVersion.SPEC_2025,
+        )
+    return scheme.copy(
+        background = calm.background,
+        onBackground = calm.onBackground,
+        surface = calm.surface,
+        onSurface = calm.onSurface,
+        surfaceVariant = calm.surfaceVariant,
+        onSurfaceVariant = calm.onSurfaceVariant,
+        inverseSurface = calm.inverseSurface,
+        inverseOnSurface = calm.inverseOnSurface,
+        outline = calm.outline,
+        outlineVariant = calm.outlineVariant,
+        surfaceBright = calm.surfaceBright,
+        surfaceDim = calm.surfaceDim,
+        surfaceContainerLowest = calm.surfaceContainerLowest,
+        surfaceContainerLow = calm.surfaceContainerLow,
+        surfaceContainer = calm.surfaceContainer,
+        surfaceContainerHigh = calm.surfaceContainerHigh,
+        surfaceContainerHighest = calm.surfaceContainerHighest,
     )
+}
+
+private const val MAX_NEUTRAL_CHROMA = 5.0
+private const val MAX_NEUTRAL_VARIANT_CHROMA = 8.5
+
+private fun TonalPalette.withMaxChroma(max: Double): Color = Hct.from(hue, minOf(chroma, max), 50.0).toColor()

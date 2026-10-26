@@ -326,7 +326,6 @@
     <string name="song_artwork_colors">Couleurs tirées des pochettes</string>
     <string name="song_artwork_colors_description">Utilise si possible les couleurs de la pochette du titre en cours au lieu des couleurs par défaut</string>
     <string name="theme_palette_style">Style de palette</string>
-    <string name="theme_palette_style_system_description">Contrôlée par Android lorsque les couleurs système sont utilisées</string>
     <string name="theme_palette_tonal_spot">Nuancée</string>
     <string name="theme_palette_vibrant">Vibrante</string>
     <string name="theme_palette_rainbow">Arc-en-ciel</string>

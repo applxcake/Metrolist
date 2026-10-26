@@ -326,7 +326,6 @@
     <string name="song_artwork_colors">Colors de la portada de la cançó</string>
     <string name="song_artwork_colors_description">Reemplaça els colors de l\u0027aplicació amb la portada de la cançó actual quan estigui disponible</string>
     <string name="theme_palette_style">Estil de paleta</string>
-    <string name="theme_palette_style_system_description">Controlat per Android mentre els colors del sistema estiguin actius</string>
     <string name="theme_palette_tonal_spot">Punt tonal</string>
     <string name="theme_palette_vibrant">Vibrant</string>
     <string name="theme_palette_rainbow">Arc de Sant Martí</string>

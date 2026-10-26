@@ -326,7 +326,6 @@
     <string name="song_artwork_colors">Colori dalla copertina del brano</string>
     <string name="song_artwork_colors_description">Genera la palette colori della copertina del brano in riproduzione, quando possibile</string>
     <string name="theme_palette_style">Stile palette</string>
-    <string name="theme_palette_style_system_description">Gestito da Android quando i colori di sistema sono attivi</string>
     <string name="theme_palette_tonal_spot">Tenue</string>
     <string name="theme_palette_vibrant">Vivace</string>
     <string name="theme_palette_rainbow">Arcobaleno</string>

@@ -320,7 +320,6 @@
     <string name="song_artwork_colors">Färger från låtens omslagsbild</string>
     <string name="song_artwork_colors_description">Åsidosätt appfärger med omslagsbilden för den aktuella låten när den finns tillgänglig</string>
     <string name="theme_palette_style">Palettstil</string>
-    <string name="theme_palette_style_system_description">Styrs av Android medan systemfärger är aktiva</string>
     <string name="theme_palette_tonal_spot">Tonpunkt</string>
     <string name="theme_palette_vibrant">Vibrant</string>
     <string name="theme_palette_rainbow">Regnbåge</string>

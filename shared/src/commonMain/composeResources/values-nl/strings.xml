@@ -318,7 +318,6 @@
     <string name="song_artwork_colors">Kleuren van muziek kunstwerk</string>
     <string name="song_artwork_colors_description">Overschrijf app kleuren met de huidige muziek kunstwerk wanneer beschikbaar</string>
     <string name="theme_palette_style">Palette stijl</string>
-    <string name="theme_palette_style_system_description">Gecontroleerd bij Android terwijl systeem kleuren zijn actief</string>
     <string name="theme_palette_tonal_spot">Tonen spot</string>
     <string name="theme_palette_vibrant">Vibrant</string>
     <string name="theme_palette_rainbow">Regenboog</string>
