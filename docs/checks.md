@@ -67,7 +67,9 @@ Normal build tasks run their integrity checks automatically. If one fails, inspe
 - Desktop checks require compiled application classes, readable JARs, the correct platform's natives and the Java 25 runtime with its CDS archive and launcher options. They reject removed QuickJS, reflection and pinyin dependencies. See [desktop.md](desktop.md) and [kotlin-reflect.md](kotlin-reflect.md).
 - Kuromoji checks reject bundled dictionary payloads or changed vendored engine assets. See [japanese-romanization.md](japanese-romanization.md).
 
-The platform workflow YAML files under `.github/workflows/` define triggers and the full check lists. Documentation-only changes do not trigger every platform build.
+The platform workflow YAML files under `.github/workflows/` define triggers and the full check lists.
+
+macOS runners cost far more than Linux runners. Pull requests therefore compile the iOS Kotlin targets on Linux, and the macOS simulator job runs on a pull request only when it touches iOS sources, iOS build scripts or workflows, or shared Gradle configuration. Pushes to `main`, manual runs and releases always run the macOS job. Pull requests verify desktop on Linux x64 only; pushes to `main` also verify Linux arm64. Verification jobs use Ubuntu 26.04 runners, while Linux AppImage packaging stays on Ubuntu 24.04 so the AppImages keep its older glibc baseline. Documentation-only changes do not trigger every platform build.
 
 ## CI cache rules
 

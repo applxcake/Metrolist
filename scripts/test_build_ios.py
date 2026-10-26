@@ -30,6 +30,15 @@ def main():
     verify = (repository / ".github/workflows/build-ios.yml").read_text()
     assert "      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}" in verify
     assert verify.count("      - '.github/workflows/tester-release.yml'") == 2
+    # PRs compile iOS Kotlin on Linux; the macOS simulator job runs on PRs only for iOS-specific changes.
+    compile_job = verify.split("  compile:\n", 1)[1].split("\n  build:\n", 1)[0]
+    assert "ubuntu" in compile_job.split("runs-on: ", 1)[1].split("\n", 1)[0]
+    assert ":shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64" in compile_job
+    assert "          cache-scope: ios-compile-linux" in compile_job
+    build_job = verify.split("\n  build:\n", 1)[1]
+    assert "    needs: changes" in build_job
+    assert "github.event_name != 'pull_request' || needs.changes.outputs.ios == 'true'" in build_job
+    assert 'echo "ios=true" >> "$GITHUB_OUTPUT"' in verify.split("  changes:\n", 1)[1].split("  compile:\n", 1)[0]
 
     xcode_project = (repository / "iosApp/iosApp.xcodeproj/project.pbxproj").read_text()
     xcconfig_path = repository / "iosApp/Configuration/Config.xcconfig"
