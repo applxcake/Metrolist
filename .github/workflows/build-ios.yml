@@ -2,11 +2,6 @@ name: Verify iOS
 
 on:
   workflow_dispatch:
-    inputs:
-      build-ipa:
-        description: Build and upload an unsigned IPA in addition to verification
-        type: boolean
-        default: true
   push:
     branches: [ main ]
     paths:
@@ -132,7 +127,7 @@ jobs:
     permissions:
       contents: read
     with:
-      upload-artifact: ${{ github.event_name == 'workflow_dispatch' && inputs.build-ipa }}
+      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
