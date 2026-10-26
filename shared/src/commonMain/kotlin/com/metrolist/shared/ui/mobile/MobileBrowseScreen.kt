@@ -114,6 +114,7 @@ internal fun MobileBrowseScreen(
 
     BrowseContent(
         page = remember(page, blockedVersion) { page.copy(sections = BlockedContent.filterSections(page.sections)) },
+        browseId = destination.id,
         isLoading = isLoading,
         isLoadingMore = isLoadingMore,
         onBackClick = onBack,

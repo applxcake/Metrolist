@@ -36,7 +36,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +65,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
@@ -228,12 +228,10 @@ private fun HomeRevalidationIndicator(
         enter = fadeIn(effects) + expandVertically(spatial, expandFrom = Alignment.Top),
         exit = fadeOut(effects) + shrinkVertically(spatial, shrinkTowards = Alignment.Top),
     ) {
-        LinearWavyProgressIndicator(
+        ContainedLoadingIndicator(
             modifier =
                 Modifier
-                    .widthIn(max = 1400.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(8.dp)
                     .semantics {
                         contentDescription = refreshing
                         liveRegion = LiveRegionMode.Polite

@@ -104,6 +104,7 @@ fun BrowseScreen(
 
     BrowseContent(
         page = page,
+        browseId = browseId,
         title = page.title ?: title,
         isLoading = isLoading,
         isLoadingMore = isLoadingMore,

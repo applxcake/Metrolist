@@ -971,7 +971,7 @@ private fun QueueTrackSwipeToDismissBox(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(backgroundColor)
+                        .background(if (direction == SwipeToDismissBoxValue.Settled) Color.Transparent else backgroundColor)
                         .padding(horizontal = 20.dp),
                 contentAlignment = alignment,
             ) {

@@ -39,6 +39,7 @@ fun BrowseScreen(colorScheme: ColorScheme) {
     Box(Modifier.fillMaxSize().cursorContextMenu(menu, openOnSecondaryClick = false)) {
         BrowseContent(
             page = BrowseState.browsePageData,
+            browseId = BrowseState.selectedBrowseId,
             title = BrowseState.browsePageData.title ?: BrowseState.selectedBrowseTitle,
             isLoading = BrowseState.isBrowseLoading,
             isLoadingMore = BrowseState.isLoadingMore,

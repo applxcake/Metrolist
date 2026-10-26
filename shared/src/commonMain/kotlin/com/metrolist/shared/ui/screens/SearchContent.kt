@@ -97,6 +97,7 @@ import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.song_type
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -1293,6 +1294,7 @@ private fun TopResultCard(
                                 itemContainer(song) {
                                     TopResultItem(
                                         item = song,
+                                        mainArtist = mainItem,
                                         textData = text,
                                         currentSongId = currentSongId,
                                         isPlaying = isPlaying,
@@ -1377,6 +1379,7 @@ private fun TopResultCard(
                                         itemContainer(song) {
                                             TopResultItem(
                                                 item = song,
+                                                mainArtist = mainItem,
                                                 textData = text,
                                                 currentSongId = currentSongId,
                                                 isPlaying = isPlaying,
@@ -1625,6 +1628,7 @@ private fun TopResultCard(
 @Composable
 private fun TopResultItem(
     item: YTItem,
+    mainArtist: ArtistItem,
     textData: SearchContentText,
     currentSongId: String?,
     isPlaying: Boolean,
@@ -1695,14 +1699,17 @@ private fun TopResultItem(
                 }
 
                 if (item is SongItem) {
-                    ArtistSubtitle(
-                        artists = item.artists,
-                        onArtistClick = onArtistClick,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f, fill = false),
-                        clickable = clickableMetadata,
-                    )
+                    val artists = item.topResultArtists(mainArtist)
+                    if (artists.isNotEmpty()) {
+                        ArtistSubtitle(
+                            artists = artists,
+                            onArtistClick = onArtistClick,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f, fill = false),
+                            clickable = clickableMetadata,
+                        )
+                    }
 
                     val metadata =
                         listOfNotNull(
@@ -1711,9 +1718,10 @@ private fun TopResultItem(
                         ).joinToString(" • ")
 
                     if (metadata.isNotEmpty()) {
+                        val separator = if (artists.isEmpty()) "" else " • "
                         FittingText(
-                            text = " • $metadata",
-                            compactText = " • ${metadata.withoutPlaybackCountLabel()}",
+                            text = "$separator$metadata",
+                            compactText = "$separator${metadata.withoutPlaybackCountLabel()}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1742,6 +1750,15 @@ private fun TopResultItem(
         }
     }
 }
+
+internal fun SongItem.topResultArtists(mainArtist: ArtistItem): List<ArtistTiny> =
+    artists.filterNot { artist ->
+        if (artist.id.isNullOrBlank()) {
+            artist.name.trim().equals(mainArtist.title.trim(), ignoreCase = true)
+        } else {
+            artist.id == mainArtist.id || artist.id == mainArtist.channelId
+        }
+    }
 
 @Composable
 private fun SearchResultGroup(

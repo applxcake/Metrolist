@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -36,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,6 +87,7 @@ fun BrowseContent(
     onRetry: () -> Unit = {},
     loadMoreError: String? = null,
     onLoadMoreRetry: () -> Unit = onLoadMore,
+    browseId: String? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
@@ -143,6 +147,7 @@ fun BrowseContent(
 
             isLoading && page.sections.isEmpty() -> {
                 val loadingLabel = stringResource(Res.string.loading)
+                val isSongList = browseId?.startsWith("VLOL") == true
                 LazyVerticalGrid(
                     columns = currentGridCells(),
                     modifier = Modifier.fillMaxSize().semantics { contentDescription = loadingLabel },
@@ -157,15 +162,42 @@ fun BrowseContent(
                     verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
                     userScrollEnabled = false,
                 ) {
-                    repeat(3) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            ImageLoadingPlaceholder(Modifier.padding(vertical = 8.dp).fillMaxWidth(0.55f).height(28.dp))
+                    if (isSongList) {
+                        items(12, span = { GridItemSpan(maxLineSpan) }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ImageLoadingPlaceholder(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    val density = LocalDensity.current
+                                    val titleHeight =
+                                        with(density) {
+                                            MaterialTheme.typography.bodyMedium.lineHeight
+                                                .toDp()
+                                        }
+                                    val subtitleHeight =
+                                        with(density) {
+                                            MaterialTheme.typography.labelSmall.lineHeight
+                                                .toDp()
+                                        }
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(titleHeight))
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(subtitleHeight))
+                                }
+                            }
                         }
-                        items(12) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ImageLoadingPlaceholder(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)))
-                                ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
-                                ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(12.dp))
+                    } else {
+                        repeat(3) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                ImageLoadingPlaceholder(Modifier.padding(vertical = 8.dp).fillMaxWidth(0.55f).height(28.dp))
+                            }
+                            items(12) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)))
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(12.dp))
+                                }
                             }
                         }
                     }
