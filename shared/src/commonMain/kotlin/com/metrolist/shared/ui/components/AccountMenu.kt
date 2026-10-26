@@ -67,6 +67,7 @@ import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.account_user_icon
 import com.metrolist.shared.generated.resources.action_logout
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.menu_history
@@ -307,11 +308,11 @@ internal fun AccountMenuContent(
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(36.dp).then(focusModifier(CircleShape)),
+                modifier = Modifier.size(48.dp).then(focusModifier(CircleShape)),
             ) {
                 Icon(
                     MetrolistIcons.Default.Close,
-                    contentDescription = null,
+                    contentDescription = stringResource(Res.string.close),
                     modifier = Modifier.size(24.dp),
                     tint = colorScheme.primary,
                 )

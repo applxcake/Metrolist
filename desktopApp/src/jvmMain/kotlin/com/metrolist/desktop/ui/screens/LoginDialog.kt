@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -70,6 +69,7 @@ import com.metrolist.shared.generated.resources.youtube_login_webview_unwritable
 import com.metrolist.shared.generated.resources.youtube_signin_unavailable
 import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.ui.components.AccountPickerList
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.utils.OsUtil
@@ -292,7 +292,7 @@ private fun WindowsAccountContent(
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(Res.string.account_picker_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(Res.string.account_picker_subtitle))
-        if (busy) CircularProgressIndicator()
+        if (busy) ContainedLoadingIndicator()
         if (failed) Text(stringResource(Res.string.channel_switch_unavailable))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
             AccountPickerList(accounts, selectedAccount, onAccountSelected = { if (!busy) selectedAccount = it })
@@ -447,7 +447,7 @@ private fun WindowsHelperContent(
                 Text(stringResource(Res.string.start_login_process))
             }
         } else {
-            CircularProgressIndicator()
+            ContainedLoadingIndicator()
         }
 
         Spacer(Modifier.height(16.dp))
@@ -612,7 +612,7 @@ private fun WebViewContent(
             horizontalArrangement = Arrangement.End,
         ) {
             if (loginStage == LoginStage.CheckingAccounts || loginStage == LoginStage.Completing) {
-                CircularProgressIndicator()
+                ContainedLoadingIndicator()
             } else {
                 Button(
                     onClick = { completionAttempt++ },

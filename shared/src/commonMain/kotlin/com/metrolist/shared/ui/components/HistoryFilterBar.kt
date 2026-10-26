@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
 import com.metrolist.shared.model.HistorySortMode
@@ -126,7 +127,7 @@ fun HistoryFilterBar(
                                 IconButton(onClick = { onQueryChange("") }) {
                                     Icon(
                                         imageVector = MetrolistIcons.Default.Clear,
-                                        contentDescription = null,
+                                        contentDescription = stringResource(Res.string.clear_search),
                                     )
                                 }
                             }

@@ -57,6 +57,7 @@ fun AppTypography(): Typography {
     val systemFamily = sharedTypography.bodyLarge.fontFamily ?: FontFamily.Default
     val family = appFontFamily(systemFamily, localeList[0].toLanguageTag())
     return Typography(
+        fontFamily = family,
         displayLarge = sharedTypography.displayLarge.copy(fontFamily = family),
         displayMedium = sharedTypography.displayMedium.copy(fontFamily = family),
         displaySmall = sharedTypography.displaySmall.copy(fontFamily = family),

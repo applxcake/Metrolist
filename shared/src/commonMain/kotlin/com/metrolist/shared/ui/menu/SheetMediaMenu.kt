@@ -214,7 +214,7 @@ fun ExpressiveMediaMenuHeader(
                             ) {
                                 Icon(
                                     imageVector = action.icon,
-                                    contentDescription = null,
+                                    contentDescription = action.contentDescription,
                                     modifier = Modifier.size(28.dp),
                                 )
                             }
@@ -228,7 +228,7 @@ fun ExpressiveMediaMenuHeader(
                             ) {
                                 Icon(
                                     imageVector = action.icon,
-                                    contentDescription = null,
+                                    contentDescription = action.contentDescription,
                                     modifier = Modifier.size(32.dp),
                                 )
                             }

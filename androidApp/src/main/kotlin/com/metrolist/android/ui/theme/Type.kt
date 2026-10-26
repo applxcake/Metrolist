@@ -32,6 +32,7 @@ fun getAppTypography(): Typography {
     val typography = MetrolistTypography()
 
     return Typography(
+        fontFamily = font,
         displayLarge = typography.displayLarge.copy(fontFamily = font),
         displayMedium = typography.displayMedium.copy(fontFamily = font),
         displaySmall = typography.displaySmall.copy(fontFamily = font),

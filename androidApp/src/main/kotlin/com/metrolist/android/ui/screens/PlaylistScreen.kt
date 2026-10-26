@@ -100,6 +100,7 @@ import com.metrolist.shared.generated.resources.add_anyway
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.choose_from_library
+import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.delete_playlist_question
@@ -1165,7 +1166,7 @@ private fun AddSongSheet(
                                     IconButton(onClick = { query = "" }) {
                                         Icon(
                                             imageVector = MetrolistIcons.Default.Clear,
-                                            contentDescription = null,
+                                            contentDescription = stringResource(Res.string.clear_search),
                                         )
                                     }
                                 }

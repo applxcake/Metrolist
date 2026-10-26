@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.partial_song_count
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs
@@ -237,7 +238,7 @@ fun PlaylistContent(
                                     onClick = onBackClick,
                                     modifier = Modifier.padding(bottom = 16.dp),
                                 ) {
-                                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                                 }
                             }
 
@@ -419,7 +420,10 @@ fun PlaylistContent(
                             item(key = "back_button") {
                                 Box(itemModifier.padding(16.dp), contentAlignment = Alignment.CenterStart) {
                                     IconButton(onClick = onBackClick) {
-                                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                                        Icon(
+                                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = stringResource(Res.string.back),
+                                        )
                                     }
                                 }
                             }

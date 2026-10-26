@@ -12,6 +12,7 @@ Read these when working on the corresponding feature. They are not prerequisites
 | --- | --- |
 | Desktop packaging, login, logs and runtime | [Desktop](desktop.md) |
 | Artwork, animated covers and system colors | [Rendering](rendering.md) |
+| Material 3 Expressive UI review and manual checks | [Expressive review](material-expressive-review.md) |
 | YouTube integration, pagination and live tests | [InnerTube](innertube.md) |
 | Cache, downloads and storage safety | [Audio caching](audio-cache.md) |
 | Android service binding and startup | [Android startup](android-startup.md) |

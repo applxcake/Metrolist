@@ -85,6 +85,7 @@ import com.metrolist.shared.generated.resources.settings_solid
 import com.metrolist.shared.generated.resources.share_as_text
 import com.metrolist.shared.generated.resources.text_color
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlinx.coroutines.CancellationException
@@ -230,7 +231,7 @@ fun LyricsShareDialog(
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 Box(Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
                                     bitmap?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxWidth()) }
-                                    if (bitmap == null && !failed) CircularProgressIndicator()
+                                    if (bitmap == null && !failed) ContainedLoadingIndicator()
                                 }
                             }
                         }

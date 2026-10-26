@@ -130,6 +130,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.device_has_no_microphone
@@ -470,7 +471,7 @@ fun RecognitionHistoryContent(
                             IconButton(onClick = { onQueryChange("") }) {
                                 Icon(
                                     imageVector = MetrolistIcons.Default.Clear,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(Res.string.clear_search),
                                 )
                             }
                         }

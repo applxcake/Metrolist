@@ -65,6 +65,7 @@ import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.add_to_favorites
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.edit_playlist
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.remove_from_favorites
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -236,7 +237,7 @@ fun MediaHeaderActions(
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Default.MoreVert,
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.more_options),
                     )
                 }
             }

@@ -52,8 +52,10 @@ import com.metrolist.shared.generated.resources.hours_and_minutes
 import com.metrolist.shared.generated.resources.less_than_one_minute
 import com.metrolist.shared.generated.resources.minutes
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.mute
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
+import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
@@ -230,7 +232,7 @@ internal fun PlayerBottomControls(
                                 } else {
                                     MetrolistIcons.AutoMirrored.Filled.VolumeUp
                                 },
-                            contentDescription = null,
+                            contentDescription = stringResource(if (volume > 0.01f) Res.string.mute else Res.string.unmute),
                             modifier = Modifier.size(22.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

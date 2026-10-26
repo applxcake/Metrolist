@@ -16,10 +16,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.resolveAppLanguageTag
 import com.metrolist.shared.state.GlobalYouTube
 
-// Material 3 Expressive Typography based on Material Design guidelines
-// https://m3.material.io/styles/typography/type-scale-tokens
-// Note: M3 Expressive might introduce subtle changes or new roles.
-// Referencing standard M3 roles for now, adjust if Expressive spec differs significantly.
 @Composable
 fun currentAppLocaleList(): LocaleList = resolveAppLocaleList(Settings.shared.appLanguage, LocaleList.current)
 
@@ -43,6 +39,7 @@ fun MetrolistTypography(localeList: LocaleList = currentAppLocaleList()): Typogr
     val font = localeAwareSystemFontFamily(localeList[0].toLanguageTag())
 
     return Typography(
+        fontFamily = font,
         displayLarge =
             TextStyle(
                 fontFamily = font,

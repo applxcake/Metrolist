@@ -126,7 +126,6 @@ import com.metrolist.shared.generated.resources.login_failed_with_error
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
-import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_error_no_playable_stream
@@ -153,7 +152,6 @@ import com.metrolist.shared.generated.resources.token_login_show_token
 import com.metrolist.shared.generated.resources.token_login_title
 import com.metrolist.shared.generated.resources.token_login_token_label
 import com.metrolist.shared.generated.resources.token_login_token_placeholder
-import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.listentogether.ListenTogetherManager
@@ -1676,7 +1674,7 @@ fun MobileApp(
                                 }
                             },
                         ) {
-                            Text(stringResource(Res.string.yes))
+                            Text(stringResource(Res.string.play))
                         }
                     },
                     dismissButton = {
@@ -1686,7 +1684,7 @@ fun MobileApp(
                                 showContinuePlaybackPrompt = false
                             },
                         ) {
-                            Text(stringResource(Res.string.no))
+                            Text(stringResource(Res.string.action_not_now))
                         }
                     },
                 )

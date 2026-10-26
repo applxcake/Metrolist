@@ -73,6 +73,8 @@ import com.metrolist.shared.generated.resources.new_episodes
 import com.metrolist.shared.generated.resources.no_downloaded_episodes
 import com.metrolist.shared.generated.resources.no_subscribed_channels
 import com.metrolist.shared.generated.resources.play_next
+import com.metrolist.shared.generated.resources.playlist_direction_ascending
+import com.metrolist.shared.generated.resources.playlist_direction_descending
 import com.metrolist.shared.generated.resources.podcast
 import com.metrolist.shared.generated.resources.podcasts
 import com.metrolist.shared.generated.resources.shuffle
@@ -521,7 +523,8 @@ private fun DownloadSortHeader(
         IconButton(onClick = onToggleDirection) {
             Icon(
                 if (descending) MetrolistIcons.Outlined.KeyboardArrowDown else MetrolistIcons.Outlined.KeyboardArrowUp,
-                contentDescription = null,
+                contentDescription =
+                    stringResource(if (descending) Res.string.playlist_direction_descending else Res.string.playlist_direction_ascending),
             )
         }
         Spacer(Modifier.weight(1f))

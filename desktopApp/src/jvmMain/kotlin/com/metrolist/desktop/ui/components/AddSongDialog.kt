@@ -44,6 +44,7 @@ import com.metrolist.shared.generated.resources.add
 import com.metrolist.shared.generated.resources.add_a_song
 import com.metrolist.shared.generated.resources.add_anyway
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.duplicate_song
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_songs
@@ -99,7 +100,7 @@ fun AddSongDialog(
                                 IconButton(onClick = { query = "" }) {
                                     Icon(
                                         imageVector = MetrolistIcons.Default.Clear,
-                                        contentDescription = null,
+                                        contentDescription = stringResource(Res.string.clear_search),
                                     )
                                 }
                             }

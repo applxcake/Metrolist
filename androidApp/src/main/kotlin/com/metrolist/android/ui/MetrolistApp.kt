@@ -235,8 +235,8 @@ import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.generated.resources.login_failed_with_error
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
-import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.offline_mode
+import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.save_changes
 import com.metrolist.shared.generated.resources.token_adv_login_description
@@ -256,7 +256,6 @@ import com.metrolist.shared.generated.resources.updates_available_message
 import com.metrolist.shared.generated.resources.updates_available_title
 import com.metrolist.shared.generated.resources.updates_changelog_preview
 import com.metrolist.shared.generated.resources.updates_pending_parenthetical
-import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
@@ -1568,7 +1567,7 @@ fun MetrolistApp(
                                         }
                                     },
                                 ) {
-                                    Text(stringResource(Res.string.yes))
+                                    Text(stringResource(Res.string.play))
                                 }
                             },
                             dismissButton = {
@@ -1578,7 +1577,7 @@ fun MetrolistApp(
                                         showContinuePlaybackPrompt = false
                                     },
                                 ) {
-                                    Text(stringResource(Res.string.no))
+                                    Text(stringResource(Res.string.action_not_now))
                                 }
                             },
                         )

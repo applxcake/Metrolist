@@ -89,6 +89,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.song_type
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -1354,7 +1355,7 @@ private fun TopResultCard(
                                 }
                                 Spacer(Modifier.weight(1f))
                                 IconButton(onClick = { onItemLongClick(mainItem) }) {
-                                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = null)
+                                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                 }
                             }
                             if (relatedItems.isNotEmpty()) {
@@ -1555,7 +1556,7 @@ private fun TopResultCard(
                                 }
 
                                 IconButton(onClick = { onItemLongClick(mainItem) }) {
-                                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = null)
+                                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                 }
                             }
 
@@ -1729,7 +1730,7 @@ private fun TopResultItem(
         IconButton(onClick = onMenuClick) {
             Icon(
                 imageVector = MetrolistIcons.Default.MoreVert,
-                contentDescription = null,
+                contentDescription = stringResource(Res.string.more_options),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
