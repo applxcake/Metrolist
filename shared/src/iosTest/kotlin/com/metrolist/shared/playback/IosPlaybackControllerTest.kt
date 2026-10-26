@@ -840,6 +840,38 @@ class IosPlaybackControllerTest {
         }
 
     @Test
+    fun playbackEndAutomaticallyStartsTheNextQueuedSong() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
+                val songs = listOf(song("first"), song("second"))
+                controller.play(songs.first(), songs)
+                runCurrent()
+
+                player.notifyPlaybackEnded()
+                runCurrent()
+
+                assertEquals("second", player.currentSong.value?.id)
+                assertTrue(player.isPlaying.value)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
     fun metadataChangesAndPausesDoNotSplitPlaybackHistory() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
