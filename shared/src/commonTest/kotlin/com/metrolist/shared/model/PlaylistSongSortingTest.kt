@@ -14,7 +14,7 @@ class PlaylistSongSortingTest {
         val songs = listOf(original.copy(id = "other"), edited, duplicate)
         assertEquals(listOf(edited, duplicate), songs.filterForPlaylistSearch(" CRIME "))
         assertEquals(listOf(1, 2), songs.playlistSearchIndices("edited artist"))
-        assertEquals(listOf(songs[0]), songs.filterForPlaylistSearch("dnd"))
+        assertEquals(songs, songs.filterForPlaylistSearch("dnd"))
         assertEquals(listOf(edited, duplicate), songs.presentCollection("crime", CollectionSort.NEWEST) { null })
     }
 
@@ -129,6 +129,23 @@ class PlaylistSongSortingTest {
         assertEquals(listOf("2"), songs.filterForPlaylistSearch("beta").map { it.id })
         assertEquals(listOf("1"), songs.filterForPlaylistSearch("first").map { it.id })
         assertEquals(songs, songs.filterForPlaylistSearch("  "))
+    }
+
+    @Test
+    fun playlistSearchMatchesEditedAndOriginalNames() {
+        val edited =
+            song("9", "crime", "NewArtist", "Album", 100, 2020).copy(
+                customTitle = "crime",
+                customArtist = "NewArtist",
+                canonicalTitle = "dnd",
+                canonicalArtists = listOf(ArtistTiny(null, "OldArtist")),
+            )
+        val songs = listOf(edited)
+        assertEquals(listOf("9"), songs.filterForPlaylistSearch("crime").map { it.id })
+        assertEquals(listOf("9"), songs.filterForPlaylistSearch("dnd").map { it.id })
+        assertEquals(listOf("9"), songs.filterForPlaylistSearch("NewArtist").map { it.id })
+        assertEquals(listOf("9"), songs.filterForPlaylistSearch("OldArtist").map { it.id })
+        assertEquals(emptyList(), songs.filterForPlaylistSearch("absent").map { it.id })
     }
 
     @Test

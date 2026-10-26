@@ -84,6 +84,27 @@ class CollectionSortTest {
         }
     }
 
+    @Test
+    fun collectionSearchMatchesEditedAndOriginalNames() {
+        val edited =
+            SongItem(
+                "edited",
+                "crime",
+                null,
+                listOf(ArtistTiny(null, "NewArtist")),
+                null,
+                customTitle = "crime",
+                customArtist = "NewArtist",
+                canonicalTitle = "dnd",
+                canonicalArtists = listOf(ArtistTiny(null, "OldArtist")),
+            )
+        val songs = listOf(edited, song("other", "Unrelated", "Nobody"))
+        val meta = mapOf("edited" to CollectionMeta(1, 1), "other" to CollectionMeta(2, 2))
+        assertEquals(listOf("edited"), songs.presentCollection("crime", CollectionSort.NEWEST) { meta[it.id] }.map { it.id })
+        assertEquals(listOf("edited"), songs.presentCollection("dnd", CollectionSort.NEWEST) { meta[it.id] }.map { it.id })
+        assertEquals(listOf("edited"), songs.presentCollection("OldArtist", CollectionSort.NEWEST) { meta[it.id] }.map { it.id })
+    }
+
     private fun song(
         id: String,
         title: String,

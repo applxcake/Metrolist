@@ -427,7 +427,9 @@ interface SongDao {
     fun album(id: String): Flow<Album?>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE title LIKE '%' || :query || '%' AND inLibrary IS NOT NULL LIMIT :previewSize")
+    @Query(
+        "SELECT * FROM song WHERE (title LIKE '%' || :query || '%' OR customTitle LIKE '%' || :query || '%' OR customArtist LIKE '%' || :query || '%') AND inLibrary IS NOT NULL LIMIT :previewSize",
+    )
     fun searchSongs(
         query: String,
         previewSize: Int = Int.MAX_VALUE,
@@ -445,6 +447,8 @@ interface SongDao {
         WHERE song.inLibrary IS NOT NULL
           AND (
               song.title LIKE '%' || :query || '%'
+              OR song.customTitle LIKE '%' || :query || '%'
+              OR song.customArtist LIKE '%' || :query || '%'
               OR song.albumName LIKE '%' || :query || '%'
               OR a.name LIKE '%' || :query || '%'
           )

@@ -56,6 +56,8 @@ fun SongItem.matchesSongQuery(term: String): Boolean {
     val displayed = SongMetadataState.apply(this)
     return displayed.title.contains(term, ignoreCase = true) ||
         displayed.artists.any { it.name.contains(term, ignoreCase = true) } ||
+        displayed.canonicalTitle?.contains(term, ignoreCase = true) == true ||
+        displayed.canonicalArtists?.any { it.name.contains(term, ignoreCase = true) } == true ||
         album?.name?.contains(term, ignoreCase = true) == true
 }
 
