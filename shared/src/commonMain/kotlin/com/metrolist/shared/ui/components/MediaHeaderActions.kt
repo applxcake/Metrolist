@@ -58,6 +58,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -316,6 +317,7 @@ fun CompactSearchBar(
     onSearch: (() -> Unit)? = null,
 ) {
     val textFieldState = rememberTextFieldState(initialText = query)
+    val focusManager = LocalFocusManager.current
     val latestValue by rememberUpdatedState(query)
     val latestOnValueChange by rememberUpdatedState(onQueryChange)
     LaunchedEffect(query) {
@@ -374,7 +376,11 @@ fun CompactSearchBar(
                             .fillMaxWidth()
                             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    onKeyboardAction = { onSearch?.invoke() },
+                    onKeyboardAction = {
+                        onSearch?.invoke()
+                        // iOS has no back gesture to hide the keyboard, so the search key keeps the query and dismisses it.
+                        focusManager.clearFocus()
+                    },
                 )
             }
             if (query.isNotEmpty()) {
