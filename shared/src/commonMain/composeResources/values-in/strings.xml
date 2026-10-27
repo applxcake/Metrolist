@@ -301,8 +301,8 @@
     <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Gunakan skema warna Material yang dihasilkan</string>
-    <string name="song_artwork_colors">Warna dari sampul lagu</string>
-    <string name="song_artwork_colors_description">Timpa warna aplikasi dengan sampul lagu saat ini jika tersedia</string>
+    <string name="song_artwork_colors">Warna dari artwork lagu</string>
+    <string name="song_artwork_colors_description">Timpa warna aplikasi dengan artwork lagu saat ini jika tersedia</string>
     <string name="theme_palette_style">Gaya palet</string>
     <string name="theme_palette_rainbow">Pelangi (Rainbow)</string>
     <string name="theme_palette_monochrome">Monokrom</string>
@@ -330,11 +330,11 @@
     <string name="miniplayer_style_description">Tipe dan latar belakang</string>
     <string name="layout">Tata letak</string>
     <string name="background">Latar belakang</string>
-    <string name="artwork_sources">Sumber sampul</string>
+    <string name="artwork_sources">Sumber artwork</string>
     <string name="immersive_player">Pemutaran imersif</string>
     <string name="navigation">Navigasi</string>
     <string name="song_gestures">Gestur lagu</string>
-    <string name="appearance_enable_swipe_to_change_track">Geser sampul untuk mengganti lagu</string>
+    <string name="appearance_enable_swipe_to_change_track">Geser artwork untuk mengganti lagu</string>
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Putar video di pemutar mini</string>
     <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Tampilkan video musik ketika pemutar mini diciutkan</string>
     <string name="appearance_misc">Lainnya</string>
@@ -514,7 +514,7 @@
     <string name="lyrics_timing_line_synced">Lirik tersinkron per baris</string>
     <string name="lyrics_timing_word_synced">Lirik tersinkron per kata</string>
     <string name="lyrics_providers_loading">Mencari penyedia lirik…</string>
-    <string name="artwork">Sampul</string>
+    <string name="artwork">Artwork</string>
     <string name="updates_title">Pembaruan aplikasi</string>
     <string name="updates_check">Cek pembaruan</string>
     <string name="updates_checking">Memeriksa pembaruan…</string>
@@ -1195,7 +1195,7 @@
     <string name="youtube_canvas_mode_short_clips">Klip pendek</string>
     <string name="youtube_canvas_mode_full_video">Video musik lengkap</string>
     <string name="canvas_content_order">Urutan konten kanvas</string>
-    <string name="canvas_content_order_desc">Pilih sumber karya seni animasi mana yang dicoba terlebih dahulu.</string>
+    <string name="canvas_content_order_desc">Pilih sumber artwork animasi mana yang dicoba terlebih dahulu</string>
     <string name="logout">Keluar</string>
     <string name="library">Koleksi</string>
     <string name="lyrics">Lirik</string>
@@ -1520,7 +1520,7 @@
     <string name="settings_home_section_items">%1$d item</string>
     <string name="selected">Dipilih</string>
     <string name="ui_enhancements">Peningkatan UI</string>
-    <string name="ui_enhancements_description">Sampul yang lebih bulat, bentuk artis yang ekspresif, dan indikator pemutaran sebagai pengganti tombol putar</string>
+    <string name="ui_enhancements_description">Artwork yang lebih bulat, bentuk artis yang ekspresif, dan indikator pemutaran sebagai pengganti tombol putar</string>
     <string name="lyrics_provider_lyrics_plus_description">sumber multi-backend dengan sinkronisasi per kata atau baris, peran penyanyi, vokal latar, dan transliterasi</string>
     <plurals name="download_queue_pending">
         <item quantity="other">%1$d lagu dalam antrean unduhan</item>
@@ -1655,9 +1655,9 @@
     <string name="grid_cell_size">Ukuran sel grid</string>
     <string name="small">Kecil</string>
     <string name="big">Besar</string>
-    <string name="animated_artwork_cache">Cache gambar animasi</string>
-    <string name="max_animated_artwork_cache_size">Ukuran maksimum cache gambar animasi</string>
-    <string name="clear_animated_artwork_cache">Hapus cache gambar animasi</string>
+    <string name="animated_artwork_cache">Cache animasi artwork</string>
+    <string name="max_animated_artwork_cache_size">Ukuran maksimum cache animasi artwork</string>
+    <string name="clear_animated_artwork_cache">Hapus cache animasi artwork</string>
     <string name="clear_animated_artwork_cache_dialog">Hapus semua sampul animasi dan video Canvas yang tersimpan di cache? Semuanya perlu dimuat ulang saat Anda terhubung ke internet.</string>
     <string name="now_playing">Sedang Diputar</string>
     <string name="file_size_unit_byte">B</string>
@@ -1678,4 +1678,72 @@
     <string name="upload_empty_file">File yang dipilih kosong atau ukurannya tidak tersedia.</string>
     <string name="upload_too_large">File yang diunggah ke YouTube Music harus berukuran kurang dari 300 MB.</string>
     <string name="upload_http_error">Gagal mengunggah (%1$d).</string>
+    <string name="downloads_empty">Tidak ada unduhan yang sedang berjalan</string>
+    <string name="downloads_empty_hint">Lagu yang Anda simpan untuk mendengarkan offline akan muncul di sini saat sedang mengunduh.</string>
+    <string name="edit_playlist_cover">Edit sampul playlist</string>
+    <string name="edit_playlist_cover_note">Akun Anda harus tertaut ke nomor telepon dan terverifikasi di YouTube Music untuk mengubah sampul playlist</string>
+    <string name="edit_playlist_cover_note_wait">Setelah memilih gambar, harap tunggu sebentar hingga sampul baru muncul di playlist Anda</string>
+    <string name="choose_from_library">Pilih dari koleksi</string>
+    <string name="remove_custom_image">Hapus gambar kustom</string>
+    <string name="playlist_cover_updated">Sampul playlist diperbarui</string>
+    <string name="playlist_cover_removed">Sampul kustom dihapus</string>
+    <string name="playlist_cover_update_failed">Tidak dapat memperbarui sampul playlist</string>
+    <string name="listen_together_enter_code_title">Masukkan kode ruangan</string>
+    <string name="listen_together_enter_code_hint">Minta kode 8 karakter dari temanmu.</string>
+    <string name="listen_together_room">Ruangan</string>
+    <string name="listen_together_now_playing">Sedang diputar untuk semua orang</string>
+    <string name="together">Bersama</string>
+    <string name="listen_together_host_card_desc">Mulai sesi dan bagikan kodenya. Teman mendengar apa yang kamu mainkan secara langsung.</string>
+    <string name="listen_together_join_with_code">Bergabung dengan kode</string>
+    <string name="listen_together_join_tab">Gabung</string>
+    <string name="listen_together_description">Dengarkan musik bersama teman secara real time. Buat ruang untuk menghosting, atau gabung dengan ruang yang sudah ada menggunakan kode</string>
+    <string name="loudness_level_aggressive">Agresif (-7 dB)</string>
+    <string name="loudness_level_loud">Keras (-11 dB)</string>
+    <string name="loudness_level_balanced">Seimbang (-14 dB)</string>
+    <string name="loudness_level_quiet">Senyap (-19 dB)</string>
+    <string name="lyrics_share_limit">Anda dapat memilih hingga %1$d baris.</string>
+    <string name="lyrics_share_auto_fit">Atur ulang ke auto-fit</string>
+    <string name="canvas_cache">Cache Canvas</string>
+    <string name="no_other_devices_nearby">Tidak ada perangkat lain di sekitar</string>
+    <string name="lyrics_share_color">%1$s: #%2$s</string>
+    <string name="edit_artist">Edit artis</string>
+    <string name="artist_name">Nama artis</string>
+    <string name="clear_artist_alias">Hapus alias artis</string>
+    <string name="csv_mapping_title">Petakkan kolom CSV</string>
+    <string name="csv_first_row_header">Baris pertama adalah header</string>
+    <string name="csv_column_label">Kolom %1$d</string>
+    <string name="csv_named_column">Kolom %1$d: %2$s</string>
+    <string name="csv_url_column">URL YouTube atau ID</string>
+    <string name="csv_mapping_hint">Pilih kolom judul atau URL YouTube. Artis dan album bersifat opsional. Gunakan kolom yang berbeda untuk setiap bidang.</string>
+    <string name="display_density">Kepadatan tampilan</string>
+    <string name="enable_landscape_scaling">Skala Lanskap</string>
+    <string name="enable_landscape_scaling_desc">Skalakan UI dalam mode lanskap untuk layar yang lebih besar</string>
+    <string name="force_bottom_navbar">Paksa bilah navigasi bawah</string>
+    <string name="density_large">Besar (125%)</string>
+    <string name="density_slightly_large">Agak Besar (115%)</string>
+    <string name="density_native">Bawaan (100%)</string>
+    <string name="density_slightly_compact">Agak Compact (85%)</string>
+    <string name="density_compact">Compact (75%)</string>
+    <string name="density_very_compact">Sangat Compact (65%)</string>
+    <string name="density_ultra_compact">Ultra Compact (55%)</string>
+    <string name="loudness_level">Level kekerasan</string>
+    <string name="login_helper_failed">Helper gagal: %1$s</string>
+    <string name="default_app_storage">Penyimpanan aplikasi default</string>
+    <string name="select_download_directory">Pilih Folder Unduhan</string>
+    <string name="change_folder">Ganti Folder</string>
+    <string name="cached_resolutions">Resolusi cache: %1$d</string>
+    <string name="pinned">Disematkan</string>
+    <string name="blurred_artwork">Blur Artwork</string>
+    <string name="seek_duration_description_android">Detik untuk dilompati dengan mengetuk ganda artwork atau menggunakan kontrol lompat</string>
+    <string name="turntable_widget_description">Widget artwork melingkar dengan kontrol pemutaran</string>
+    <string name="settings_crop_album_art_description">Potong artwork album agar sesuai dengan antarmuka pemutar</string>
+    <string name="settings_artist_sources">Sumber artwork artis</string>
+    <string name="lyrics_share_artwork_failed">Artwork tidak dapat dimuat. Anda masih dapat berbagi dengan latar belakang polos.</string>
+    <string name="ai_test_detection_result">Deteksi: perlu diterjemahkan = %1$s</string>
+    <string name="ai_test_translation_result">Contoh terjemahan: %1$s</string>
+    <string name="openrouter_signed_in_description">Sudah masuk. Kunci API Anda diabaikan selama Anda tetap masuk.</string>
+    <string name="ai_runtime">Runtime</string>
+    <string name="ai_api_key_label">Kunci API</string>
+    <string name="ai_translation_for_track">Terjemahan AI untuk lagu ini</string>
+    <string name="ai_translation_new_title">Terjemahan Lirik AI Baru</string>
 </resources>
