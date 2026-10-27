@@ -1635,7 +1635,7 @@
     <string name="youtube_canvas_mode_full_video">Videoclipe completo</string>
     <string name="canvas_content_order">Ordem do conteúdo do Canvas</string>
     <string name="canvas_content_order_desc">Escolha qual fonte de arte animada é testada primeiro</string>
-    <string name="canvas_source_youtube_music_video">Vídeo musical do YouTube</string>
+    <string name="canvas_source_youtube_music_video">Videoclipe do YouTube</string>
     <string name="recap_playlists">Playlists de Recap</string>
     <string name="menu_seek_forward">Avançar</string>
     <string name="menu_seek_backward">Retroceder</string>
@@ -1673,7 +1673,7 @@
     <string name="video_stats_stream_source">Fonte de Stream</string>
     <string name="video_stats_color_space">Espaço de Cor</string>
     <string name="video_stats_render_latency">Latência de Renderização</string>
-    <string name="video_stats_av_sync">Sincronização A/V (Deriva)</string>
+    <string name="video_stats_av_sync">Sincronização A/V (Variação)</string>
     <string name="video_stats_dropped_frames">Quadros Perdidos</string>
     <string name="video_stats_current_fps">FPS Atual</string>
     <string name="video_stats_container_format">Formato do Container</string>
@@ -1685,7 +1685,7 @@
     <string name="seek_duration_description_skip_controls">Segundos para pular com os controles de pular</string>
     <string name="keep_screen_on">Manter a tela ligada</string>
     <string name="monthly_audience_short">ouvintes mensais</string>
-    <string name="tempo_and_pitch">Velocidade e Tonalidade</string>
+    <string name="tempo_and_pitch">Ritmo e tom</string>
     <string name="playback_pitch">Tom (semitons)</string>
     <string name="widget_recognizer_name">Reconhecedor de música</string>
     <string name="widget_recognizer_description">Identifique músicas tocando ao seu redor diretamente da sua tela inicial</string>
@@ -2048,7 +2048,7 @@
     <string name="import_source_text_file">Texto / Arquivo</string>
     <string name="import_error_no_tracks_to_import">Nenhuma faixa para importar</string>
     <string name="import_error_no_library_matches">Não foi possível corresponder nenhuma faixa à biblioteca de música</string>
-    <string name="import_error_generic">Falha na importação</string>
+    <string name="import_error_generic">Importação falhou</string>
     <string name="import_source_youtube_music">YouTube Music</string>
     <string name="video_viewer">Visualizador de Vídeo</string>
     <string name="open_miniplayer">Abrir miniplayer</string>
