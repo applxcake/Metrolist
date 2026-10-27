@@ -2254,16 +2254,16 @@
     <string name="pause_music_when_media_is_muted_desc">Pozastavit přehrávání, když je hlasitost médií zařízení ztlumena, a obnovit, když je obnovena</string>
     <string name="no_episode_description">Popis této epizody není k dispozici.</string>
     <plurals name="episode_duration_hours">
-        <item quantity="one">%1$d hod</item>
-        <item quantity="few">%1$d hod</item>
-        <item quantity="many">%1$d hod</item>
-        <item quantity="other">%1$d hod</item>
+        <item quantity="one">%1$d hod.</item>
+        <item quantity="few">%1$d hod.</item>
+        <item quantity="many">%1$d hod.</item>
+        <item quantity="other">%1$d hod.</item>
     </plurals>
     <plurals name="episode_duration_minutes">
-        <item quantity="one">%1$d min</item>
-        <item quantity="few">%1$d min</item>
-        <item quantity="many">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min.</item>
+        <item quantity="few">%1$d min.</item>
+        <item quantity="many">%1$d min.</item>
+        <item quantity="other">%1$d min.</item>
     </plurals>
     <string name="database_newer_version">Tvoje knihovna byla vytvořena novější verzí Metrolist (databáze %1$d; tato aplikace podporuje %2$d). Nainstaluj novější aplikaci pro její otevření. Tvoje knihovna nebyla změněna.</string>
     <string name="varispeed">Povolit variabilní rychlost (varispeed)</string>
