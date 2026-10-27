@@ -309,13 +309,13 @@
     </plurals>
     <string name="animated_cover_resolution_desc">تستخدم المقاطع ذات الدقة الواحدة دقتها الأصلية.</string>
     <string name="apple_music_artist_images_title">صور فناني Apple Music</string>
-    <string name="apple_music_artist_images_description">استخدم صور ملفات تعريف Apple Music عالية الدقة في صفحات الفنانين.</string>
+    <string name="apple_music_artist_images_description">عرض صور الفنانين بدقة عالية من Apple Music في صفحاتهم الشخصية</string>
     <string name="apple_music_artist_videos_title">فيديوهات ملفات تعريف فناني Apple Music</string>
-    <string name="apple_music_artist_videos_description">شغّل فيديوهات ملفات تعريف Apple Music المتحركة في صفحات الفنانين عند توفرها.</string>
+    <string name="apple_music_artist_videos_description">عرض مقاطع الفيديو المتحركة للفنانين من Apple Music عند إتاحتها</string>
     <string name="apple_music_artist_video_quality_title">جودة فيديو ملف تعريف الفنان</string>
-    <string name="apple_music_artist_video_quality_description">اختر الحد الأقصى لدقة فيديوهات ملفات تعريف الفنان المتحركة.</string>
+    <string name="apple_music_artist_video_quality_description">اختر الحد الأقصى لدقة فيديوهات الملف الشخصي المتحركه للفنانين</string>
     <string name="youtube_canvas_quality">جودة خلفية YouTube</string>
-    <string name="youtube_canvas_quality_desc">دقة فيديوهات YouTube الموسيقية المعروضة كخلفيات Canvas.</string>
+    <string name="youtube_canvas_quality_desc">الدقة المستخدمة لفيديوهات YouTube music المعروضة كخلفية (Canvas)</string>
     <string name="youtube_canvas_mode">تشغيل Canvas على YouTube</string>
     <string name="youtube_video_canvas">لوحة فيديو YouTube</string>
     <string name="play_music_videos">تشغيل مقاطع الفيديو الموسيقية</string>
@@ -409,4 +409,36 @@
     <string name="upload_empty_file">الملف المحدد فارغ أو لا يمكن معرفة حجمه.</string>
     <string name="upload_too_large">يجب أن يكون حجم الملفات المرفوعة إلى YouTube Music أقل من 300 م.ب.</string>
     <string name="upload_http_error">فشل الرفع (%1$d).</string>
+    <plurals name="downloads_failed_banner">
+        <item quantity="zero">%1$d فشل تحميله</item>
+        <item quantity="one">%1$d فشل تحميله</item>
+        <item quantity="two">%1$d فشل تحميلهم</item>
+        <item quantity="few">%1$d فشل تحميلهم</item>
+        <item quantity="many">%1$d فشل تحميلهم</item>
+        <item quantity="other">%1$d فشل تحميلهم</item>
+    </plurals>
+    <plurals name="download_queue_pending">
+        <item quantity="zero">%1$d في انتظار التحميل</item>
+        <item quantity="one">%1$d في انتظار التحميل</item>
+        <item quantity="two">%1$d في انتظار التحميل</item>
+        <item quantity="few">%1$d في انتظار التحميل</item>
+        <item quantity="many">%1$d في انتظار التحميل</item>
+        <item quantity="other">%1$d في انتظار التحميل</item>
+    </plurals>
+    <string name="download_paused">متوقف مؤقتا</string>
+    <string name="downloads_empty">لا يوجد تنزيل جارٍ حالياً</string>
+    <string name="downloads_empty_hint">الأغاني المحفوظة للاستماع دون اتصال ستظهر هنا أثناء عملية التنزيل.</string>
+    <string name="edit_playlist_cover">تعديل غلاف قائمه التشغيل</string>
+    <string name="edit_playlist_cover_note">لتغيير غلاف قائمة التشغيل، يلزم ربط حسابك برقم هاتف وتأكيده على YouTube Music</string>
+    <string name="edit_playlist_cover_note_wait">بعد اختيار الصورة، يرجى الانتظار لحظات قليلة حتى يظهر الغلاف الجديد في قائمة التشغيل الخاصة بك</string>
+    <string name="choose_from_library">اختر من المكتبة</string>
+    <string name="remove_custom_image">حذف الصورة المخصصة</string>
+    <string name="playlist_cover_updated">تم تغيير غلاف قائمة التشغيل بنجاح</string>
+    <string name="playlist_cover_removed">تم حذف الغلاف المخصص بنجاح</string>
+    <string name="playlist_cover_update_failed">تعذر تحديث غلاف قائمة التشغيل</string>
+    <string name="settings_history_playlists">قوائم التشغيل المبنية على سجل الاستماع</string>
+    <string name="settings_history_playlists_desc">توليد قوائم تشغيل أسبوعية و شهرية بناء على سجل استماعك، وتحديثها تلقائياً داخل مكتبتك.</string>
+    <string name="history_playlist_weekly">الأغاني الأكثر استماعاً هذا الأسبوع</string>
+    <string name="history_playlist_monthly">الأغاني الأكثر استماعاً هذا الشهر</string>
+    <string name="hidden_playlists_desc">استرجاع المحتوى المخفي من مكتبتك</string>
 </resources>
