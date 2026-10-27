@@ -217,7 +217,7 @@
     <string name="search_history">खोज इतिहास</string>
     <string name="pause_search_history">खोज इतिहास रोकनुहोस</string>
     <string name="clear_search_history">खोज इतिहास हटाउनुहोस्</string>
-    <string name="settings_clear_search_history_description">यस उपकरण र YouTube बाट संचित खोज प्रश्नहरू हटाउनुहोस्।</string>
+    <string name="settings_clear_search_history_description">यस उपकरण र YouTube बाट संचित खोज प्रश्नहरू हटाउनुहोस्</string>
     <string name="settings_clear_search_history_confirm_message">यसले सुरक्षित गरिएका सबै खोज क्वेरीहरू हटाउनेछ। यो कार्य पूर्ववत गर्न सकिँदैन।</string>
     <string name="settings_show_secret">गोप्य टोकन देखाउनुहोस्</string>
     <string name="settings_hide_secret">गोप्य टोकन लुकाउनुहोस्</string>
@@ -226,13 +226,13 @@
     <string name="hidden_playlists">लुकाइएका लाइब्रेरी वस्तुहरू</string>
     <string name="hidden_playlists_desc">आफ्नो लाइब्रेरीबाट लुकाएका वस्तुहरूलाई फिर्ता ल्याउनुहोस्</string>
     <string name="hidden_playlists_empty">कुनै लुकाइएका लाइब्रेरी वस्तुहरू छैनन्</string>
-    <string name="hidden_playlists_empty_desc">लाइब्रेरी स्क्रिनबाट लुकाएका वस्तुहरू यहाँ देखिन्छन्।</string>
+    <string name="hidden_playlists_empty_desc">लाइब्रेरी स्क्रिनबाट लुकाएका वस्तुहरू यहाँ देखिन्छन्</string>
     <string name="hide_from_library">लाइब्रेरीबाट लुकाउनुहोस्</string>
     <string name="hide_from_library_local">स्थानीय रूपमा लुकाउनुहोस्</string>
     <string name="hide_explicit">अश्लील सामग्री लुकाउनुहोस्</string>
-    <string name="hide_explicit_desc">ब्राउजिङ, खोज र प्लेब्याकबाट अश्लील गीतहरू लुकाउनुहोस्।</string>
+    <string name="hide_explicit_desc">ब्राउजिङ, खोज र प्लेब्याकबाट अश्लील गीतहरू लुकाउनुहोस्</string>
     <string name="explicit_only">केवल अश्लील गीतहरू देखाउनुहोस्</string>
-    <string name="explicit_only_desc">अश्लील चिह्नित नगरिएका गीतहरू लुकाउनुहोस्।</string>
+    <string name="explicit_only_desc">अश्लील चिह्नित नगरिएका गीतहरू लुकाउनुहोस्</string>
     <string name="action_backup">ब्याकअप</string>
     <string name="action_restore">पुनर्स्थापना</string>
     <string name="backup_create_success">ब्याकप सफलतापूर्वक बनाइयो</string>
@@ -250,15 +250,15 @@
     <string name="credits_macos_developer">macOS विकासकर्ता</string>
     <string name="credits_windows_developer">Windows विकासकर्ता</string>
     <string name="credits_lyrics_ui_services">लिरिक्स इन्टरफेस र सेवाहरू</string>
-    <string name="credits_android_designer">Android डिजाइनर</string>
+    <string name="credits_android_designer">प्रयोगकर्ता इन्टरफेस डिजाइनर</string>
     <string name="credits_wearos_designer">WearOS डिजाइनर</string>
     <string name="open_website">वेबसाइट खोल्नुहोस्</string>
     <string name="open_github_profile">GitHub प्रोफाइल खोल्नुहोस्</string>
     <string name="sponsor_developer">विकासकर्तालाई प्रायोजन गर्नुहोस्</string>
     <string name="credits_license_name">लाइसेन्स</string>
-    <string name="credits_license_desc">मेट्रोलिस्ट GPL-3.0 लाइसेन्स अन्तर्गत लाइसेन्स गरिएको छ।</string>
+    <string name="credits_license_desc">मेट्रोलिस्ट GPL-3.0 लाइसेन्स अन्तर्गत लाइसेन्स गरिएको छ</string>
     <string name="yeah">हो!</string>
-    <string name="credits_collaborators_section">योगदानकर्ताहरू</string>
+    <string name="credits_collaborators_section">मेट्रोलिस्ट हिरोज टिम</string>
     <string name="devmode_already_active" translatable="true">Devmode पहिले नै सक्रिय छ</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence अन गर्नुहोस्</string>
     <string name="discord_listen_to_metrolist">Metrolist सुन्नुहोस</string>
@@ -301,7 +301,7 @@
     <string name="settings_privacy_description">इतिहास, स्क्रिनसट प्रतिबन्ध</string>
     <string name="settings_storage_data">भण्डारण र डाटा</string>
     <string name="settings_storage_description">भण्डारण र क्यास प्रबन्धन</string>
-    <string name="settings_backup_restore_description">ब्याकअप र पुनर्स्थापना, प्लेलिस्ट आयात</string>
+    <string name="settings_backup_restore_description">आफ्नो लाइब्रेरी सुरक्षित गर्नुहोस् वा अन्य एपहरूबाट यहाँ ल्याउनुहोस्</string>
     <string name="settings_application_about">एप्लिकेसन बारेमा</string>
     <string name="settings_open_supported_links_title">समर्थित लिन्कहरू खोल्नुहोस्</string>
     <string name="settings_open_supported_links_description">अनुप्रयोगलाई समर्थित लिङ्कहरू खोल्न अनुमति दिनुहोस्</string>
@@ -334,7 +334,7 @@
     <string name="app_icon_original">मूल</string>
     <string name="app_icon_arctic_haze">आर्कटिक कुहिरो</string>
     <string name="app_icon_lavender_leap">ल्याभेन्डर छलाङ्ग</string>
-    <string name="app_icon_metromallow">Metromallow</string>
+    <string name="app_icon_metromallow">मेट्रोमेलो</string>
     <string name="app_icon_pride_special">प्राइड विशेष</string>
     <string name="app_icon_static">स्थिर</string>
     <string name="app_icon_zenith_black">जेनिथ कालो</string>
@@ -923,15 +923,15 @@
         <item quantity="one">%1$d गीत</item>
         <item quantity="other">%1$d गीतहरू</item>
     </plurals>
-    <string name="animated_cover_resolution_desc">एकल-रिजोल्युसन क्लिपहरूले तिनीहरूको मूल रिजोल्युसन प्रयोग गर्दछ।</string>
+    <string name="animated_cover_resolution_desc">एकल-रिजोल्युसन क्लिपहरूले तिनीहरूको मूल रिजोल्युसन प्रयोग गर्दछ</string>
     <string name="apple_music_artist_images_title">एप्पल संगीत कलाकार छविहरू</string>
-    <string name="apple_music_artist_images_description">कलाकार पृष्ठहरूमा उच्च-रिजोल्युसन एप्पल संगीत प्रोफाइल छविहरू प्रयोग गर्नुहोस्।</string>
+    <string name="apple_music_artist_images_description">कलाकार पृष्ठहरूमा उच्च-रिजोल्युसन एप्पल संगीत प्रोफाइल छविहरू प्रयोग गर्नुहोस्</string>
     <string name="apple_music_artist_videos_title">एप्पल संगीत कलाकार प्रोफाइल भिडियो</string>
-    <string name="apple_music_artist_videos_description">उपलब्ध हुँदा कलाकार पृष्ठहरूमा एनिमेटेड Apple Music प्रोफाइल भिडियोहरू प्ले गर्नुहोस्।</string>
+    <string name="apple_music_artist_videos_description">उपलब्ध हुँदा कलाकार पृष्ठहरूमा एनिमेटेड Apple Music प्रोफाइल भिडियोहरू प्ले गर्नुहोस्</string>
     <string name="apple_music_artist_video_quality_title">कलाकार प्रोफाइल भिडियो गुणस्तर</string>
-    <string name="apple_music_artist_video_quality_description">एनिमेटेड कलाकार प्रोफाइल भिडियोहरूको लागि अधिकतम रिजोलुसन छनौट गर्नुहोस्।</string>
+    <string name="apple_music_artist_video_quality_description">एनिमेटेड कलाकार प्रोफाइल भिडियोहरूको लागि अधिकतम रिजोलुसन छनौट गर्नुहोस्</string>
     <string name="youtube_canvas_quality">YouTube क्यानभास गुणस्तर</string>
-    <string name="youtube_canvas_quality_desc">क्यानभास पृष्ठभूमिको रूपमा देखाइएको YouTube संगीत भिडियोहरूको लागि प्रयोग गरिएको रिजोल्युसन।</string>
+    <string name="youtube_canvas_quality_desc">क्यानभास पृष्ठभूमिको रूपमा देखाइएको YouTube संगीत भिडियोहरूको लागि प्रयोग गरिएको रिजोल्युसन</string>
     <string name="youtube_canvas_mode">YouTube क्यानभास प्लेब्याक</string>
     <string name="youtube_video_canvas">YouTube भिडियो क्यानभास</string>
     <string name="play_music_videos">सङ्गीत भिडियोहरू प्ले गर्नुहोस्</string>
@@ -1051,4 +1051,23 @@
     <string name="upload_empty_file">चयन गरिएको फाइल खाली छ वा यसको आकार उपलब्ध छैन।</string>
     <string name="upload_too_large">YouTube Music मा अपलोड गरिने फाइलहरूको आकार 300 MB भन्दा सानो हुनुपर्छ।</string>
     <string name="upload_http_error">अपलोड असफल भयो (%1$d)।</string>
+    <plurals name="download_queue_pending">
+        <item quantity="one">%1$d गीत डाउनलोड सूचीमा छ</item>
+        <item quantity="other">%1$d गीतहरू डाउनलोड सूचीमा छन्</item>
+    </plurals>
+    <string name="download_paused">रोकिएको</string>
+    <string name="downloads_empty">कुनै डाउनलोड भइरहेको छैन</string>
+    <string name="downloads_empty_hint">तपाईंले अफलाइन सुन्नका लागि बचत गर्नुभएका गीतहरू डाउनलोड हुँदै गर्दा यहाँ देखिनेछन्।</string>
+    <string name="edit_playlist_cover">प्लेलिस्ट कभर सम्पादन गर्नुहोस्</string>
+    <string name="edit_playlist_cover_note">प्लेलिस्ट कभर परिवर्तन गर्न तपाईंको खाता फोन नम्बरसँग लिङ्क गरिएको र YouTube Music मा प्रमाणित भएको हुनुपर्छ।</string>
+    <string name="edit_playlist_cover_note_wait">तस्बिर छनोट गरेपछि, तपाईंको प्लेलिस्टमा नयाँ कभर देखिन केही समय पर्खनुहोस्।</string>
+    <string name="choose_from_library">लाइब्रेरीबाट छान्नुहोस्</string>
+    <string name="remove_custom_image">कस्टम तस्बिर हटाउनुहोस्</string>
+    <string name="playlist_cover_updated">प्लेलिस्ट कभर अद्यावधिक भयो</string>
+    <string name="playlist_cover_removed">कस्टम कभर हटाइयो</string>
+    <string name="playlist_cover_update_failed">प्लेलिस्ट कभर अद्यावधिक गर्न सकिएन</string>
+    <string name="now_playing">अहिले बजिरहेको</string>
+    <string name="bottom_sheet_pane_title">बटम शिट</string>
+    <string name="ui_enhancements">युआईमा सुधारहरू</string>
+    <string name="ui_enhancements_description">गोलाकार आर्टवर्क, कलात्मक कलाकारका आकृतिहरू र प्ले बटनहरूको सट्टा चल्दै गरेका सूचकहरू</string>
 </resources>
