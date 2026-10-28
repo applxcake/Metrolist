@@ -26,6 +26,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondOk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -374,6 +375,35 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun cancellingLastCallerCancelsExtractionAndAllowsNewResolution() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val extractor = FakeStreamExtractor(started = started, release = release, cancelled = cancelled)
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
+                )
+            try {
+                val caller = async { resolver.resolve("video") }
+                started.await()
+
+                caller.cancelAndJoin()
+                val nextCaller = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolve("video") }
+                withTimeout(2_000L.milliseconds) { cancelled.await() }
+                release.complete(Unit)
+
+                assertEquals("https://example.test/video/AUTO/2", withTimeout(2_000L.milliseconds) { nextCaller.await() }.url)
+                assertEquals(2, extractor.calls)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
     fun cancellingFirstCallerDoesNotCancelJoinedCallers() =
         runBlocking {
             val started = CompletableDeferred<Unit>()
@@ -386,15 +416,18 @@ class DefaultStreamResolverTest {
                     networkStateFlow = null,
                 )
 
-            val firstCaller = async { resolver.resolve("video") }
-            started.await()
-            val joinedCaller = async { resolver.resolve("video") }
-            firstCaller.cancelAndJoin()
-            release.complete(Unit)
+            try {
+                val firstCaller = async { resolver.resolve("video") }
+                started.await()
+                val joinedCaller = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolve("video") }
+                firstCaller.cancelAndJoin()
+                release.complete(Unit)
 
-            assertEquals("https://example.test/video/AUTO/1", joinedCaller.await().url)
-            assertEquals(1, extractor.calls)
-            resolver.close()
+                assertEquals("https://example.test/video/AUTO/1", withTimeout(2_000L.milliseconds) { joinedCaller.await() }.url)
+                assertEquals(1, extractor.calls)
+            } finally {
+                resolver.close()
+            }
         }
 
     @Test

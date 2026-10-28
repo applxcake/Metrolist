@@ -89,6 +89,7 @@ class DefaultStreamResolver(
         val deferred: CompletableDeferred<PlaybackResource>,
         val generation: Long,
         val networkGeneration: Long,
+        var waiters: Int = 1,
     )
 
     private val stateMutex = Mutex()
@@ -339,6 +340,7 @@ class DefaultStreamResolver(
                         flight.generation == (videoGenerations[videoId] ?: 0L) &&
                         flight.networkGeneration == networkGeneration
                     ) {
+                        flight.waiters++
                         return@withLock flight
                     }
                     flightMap.remove(key)
@@ -355,7 +357,7 @@ class DefaultStreamResolver(
                 ).also { flightMap[key] = it }
             }
         if (owner) {
-            // The shared flight owns extraction, so invalidation cancels work but an individual waiter cannot.
+            // Resolver-owned extraction survives cancellation while another caller is still waiting.
             val job =
                 resolverScope.launch {
                     completeFlight(
@@ -373,7 +375,19 @@ class DefaultStreamResolver(
                 }
             flight.deferred.invokeOnCompletion { job.cancel() }
         }
-        return flight.deferred.await().withFreshClientPlaybackNonce()
+        return try {
+            flight.deferred.await().withFreshClientPlaybackNonce()
+        } finally {
+            withContext(NonCancellable) {
+                stateMutex.withLock {
+                    flight.waiters--
+                    if (flight.waiters == 0) {
+                        if (flightMap[key] === flight) flightMap.remove(key)
+                        flight.deferred.cancel()
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun completeFlight(
@@ -419,6 +433,7 @@ class DefaultStreamResolver(
                         }
                     }
                 if (
+                    flightMap[key] === flight &&
                     (videoGenerations[videoId] ?: 0L) == flight.generation &&
                     networkGeneration == flight.networkGeneration &&
                     cacheKey?.networkScope == currentNetworkScope
