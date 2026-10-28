@@ -15,12 +15,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -1389,25 +1385,10 @@ private fun RecognitionBlobIcon(
     iconSize: androidx.compose.ui.unit.Dp = 56.dp,
 ) {
     val twoPi = (2.0 * PI).toFloat()
-    val transition = rememberInfiniteTransition(label = "blob_icon")
-    val rotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(20_000, easing = LinearEasing)),
-        label = "rotation",
-    )
-    val morphA by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = twoPi,
-        animationSpec = infiniteRepeatable(tween(9_000, easing = LinearEasing)),
-        label = "morph_a",
-    )
-    val morphB by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = twoPi,
-        animationSpec = infiniteRepeatable(tween(11_000, easing = LinearEasing)),
-        label = "morph_b",
-    )
+    val motionActive = recognitionMotionActive()
+    val rotation by rememberWavePhase(motionActive, 20_000L)
+    val morphA by rememberWavePhase(motionActive, 9_000L)
+    val morphB by rememberWavePhase(motionActive, 11_000L)
     Box(
         modifier = modifier.size(blobSize + 10.dp),
         contentAlignment = Alignment.Center,
@@ -1416,15 +1397,17 @@ private fun RecognitionBlobIcon(
             modifier =
                 Modifier
                     .size(blobSize)
-                    .graphicsLayer { rotationZ = rotation }
-                    .clip(
-                        MorphingBlobShape(
-                            amplitude2 = 0.04f,
-                            amplitude3 = 0.035f,
-                            phase2 = morphA,
-                            phase3 = -morphB,
-                        ),
-                    ).background(containerColor),
+                    .graphicsLayer { rotationZ = rotation * 360f }
+                    .graphicsLayer {
+                        clip = true
+                        shape =
+                            MorphingBlobShape(
+                                amplitude2 = 0.04f,
+                                amplitude3 = 0.035f,
+                                phase2 = morphA * twoPi,
+                                phase3 = -morphB * twoPi,
+                            )
+                    }.background(containerColor),
         )
         Icon(
             imageVector = icon,
