@@ -200,11 +200,11 @@
     <string name="enable_animated_covers_desc">Paparkan karya seni album animasi daripada Apple Music apabila tersedia. Menggunakan lebih banyak storan dan data mudah alih.</string>
     <string name="pause_listen_history">Jeda sejarah pendengaran</string>
     <string name="queue_youtube_history_when_offline">Baris gilir sejarah YouTube semasa di luar talian</string>
-    <string name="queue_youtube_history_when_offline_desc">Apabila diaktifkan, lagu yang layak untuk penyelarasan sejarah akan diproses semula sebaik sahaja anda kembali dalam talian. Tetapan untuk menjeda sejarah pendengaran dan tempoh sejarah masih terpakai.</string>
+    <string name="queue_youtube_history_when_offline_desc">Simpan laporan pendengaran pada peranti ini dan cuba semula selepas menyambung semula semasa aplikasi sedang berjalan. Sejarah yang dijeda tidak direkodkan.</string>
     <string name="search_history">Sejarah carian</string>
     <string name="pause_search_history">Jeda sejarah carian</string>
     <string name="clear_search_history">Kosongkan sejarah carian</string>
-    <string name="settings_clear_search_history_description">Alih keluar pertanyaan carian yang disimpan daripada peranti ini dan YouTube.</string>
+    <string name="settings_clear_search_history_description">Alih keluar pertanyaan carian yang disimpan daripada peranti ini dan YouTube</string>
     <string name="settings_clear_search_history_confirm_message">Ini akan mengalih keluar semua pertanyaan carian yang disimpan. Tindakan ini tidak boleh dibuat asal.</string>
     <string name="settings_show_secret">Tunjukkan rahsia</string>
     <string name="settings_hide_secret">Sembunyikan rahsia</string>
@@ -213,13 +213,13 @@
     <string name="hidden_playlists">Item perpustakaan yang disembunyikan</string>
     <string name="hidden_playlists_desc">Pulihkan item yang anda sembunyikan daripada pustaka anda</string>
     <string name="hidden_playlists_empty">Tiada item pustaka yang disembunyikan</string>
-    <string name="hidden_playlists_empty_desc">Item yang anda sembunyikan daripada skrin Perpustakaan akan dipaparkan di sini.</string>
+    <string name="hidden_playlists_empty_desc">Barang yang anda sembunyikan daripada skrin Pustaka akan dipaparkan di sini</string>
     <string name="hide_from_library">Sembunyikan daripada perpustakaan</string>
     <string name="hide_from_library_local">Sembunyikan secara setempat</string>
     <string name="hide_explicit">Sembunyikan kandungan eksplisit</string>
-    <string name="hide_explicit_desc">Sembunyikan lagu dengan kandungan eksplisit daripada paparan pelayaran, carian dan main semula.</string>
+    <string name="hide_explicit_desc">Sembunyikan lagu eksplisit daripada melayari, mencari dan memainkan semula</string>
     <string name="explicit_only">Tunjukkan lagu eksplisit sahaja</string>
-    <string name="explicit_only_desc">Sembunyikan lagu yang tidak ditanda eksplisit.</string>
+    <string name="explicit_only_desc">Sembunyikan lagu yang tidak ditanda eksplisit</string>
     <string name="action_backup">Sandaran</string>
     <string name="action_restore">Pulihkan</string>
     <string name="backup_create_success">Sandaran berjaya dibuat</string>
@@ -237,15 +237,15 @@
     <string name="credits_macos_developer">Pembangun macOS</string>
     <string name="credits_windows_developer">Pembangun Windows</string>
     <string name="credits_lyrics_ui_services">UI dan perkhidmatan Lirik</string>
-    <string name="credits_android_designer">Pereka Android</string>
+    <string name="credits_android_designer">Pereka UI</string>
     <string name="credits_wearos_designer">Pereka WearOS</string>
     <string name="open_website">Buka laman web</string>
     <string name="open_github_profile">Buka profil GitHub</string>
     <string name="sponsor_developer">Pembangun penaja</string>
     <string name="credits_license_name">Lesen</string>
-    <string name="credits_license_desc">Metrolist dilesenkan di bawah lesen GPL-3.0.</string>
+    <string name="credits_license_desc">Metrolist dilesenkan di bawah GPL-3.0</string>
     <string name="yeah">Ya!</string>
-    <string name="credits_collaborators_section">Penyumbang</string>
+    <string name="credits_collaborators_section">Pasukan Wira Metrolist</string>
     <string name="devmode_already_active" translatable="true">Mod Pembangun sudah aktif</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Dengar Metrolist</string>
@@ -951,7 +951,7 @@
     <string name="apple_music_artist_video_quality_title">Kualiti video profil artis</string>
     <string name="apple_music_artist_video_quality_description">Pilih resolusi maksimum untuk video profil artis animasi</string>
     <string name="youtube_canvas_quality">Kualiti kanvas YouTube</string>
-    <string name="youtube_canvas_quality_desc">Resolusi digunakan untuk video muzik YouTube yang ditunjukkan sebagai latar belakang kanvas.</string>
+    <string name="youtube_canvas_quality_desc">Resolusi yang digunakan untuk video muzik YouTube ditunjukkan sebagai latar belakang kanvas</string>
     <string name="youtube_canvas_mode">main balik kanvas YouTube</string>
     <string name="youtube_video_canvas">Kanvas video YouTube</string>
     <string name="play_music_videos">Mainkan video muzik</string>
@@ -1031,4 +1031,11 @@
     <string name="edit_playlist_cover_note">Akaun anda mesti dipautkan ke nombor telefon dan disahkan di YouTube Music untuk menukar kulit senarai main</string>
     <string name="song_cache_location_custom">Folder tersuai</string>
     <string name="song_cache_location_custom_desc">Folder tersuai dipilih melalui Rangka Kerja Akses Storan</string>
+    <string name="settings_history_playlists">Senarai main sejarah pendengaran</string>
+    <string name="settings_history_playlists_desc">Cipta senarai main mingguan dan bulanan daripada sejarah pendengaran anda. Senarai main akan dimuat semula secara automatik dan dipaparkan dalam pustaka anda.</string>
+    <string name="history_playlist_weekly">Lagu-lagu Teratas Mingguan</string>
+    <string name="history_playlist_monthly">Lagu Teratas Bulanan</string>
+    <string name="bottom_sheet_pane_title">Helaian bawah</string>
+    <string name="discord_refresh_success">Kehadiran disegarkan semula</string>
+    <string name="discord_refresh_error">Gagal menyegarkan kehadiran</string>
 </resources>
