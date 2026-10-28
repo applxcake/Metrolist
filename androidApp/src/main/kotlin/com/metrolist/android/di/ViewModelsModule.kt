@@ -8,6 +8,7 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.viewmodels.AccountViewModel
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
+import com.metrolist.android.viewmodels.BrowseViewModel
 import com.metrolist.android.viewmodels.HistoryViewModel
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
@@ -44,6 +45,10 @@ val viewModelsModule =
         }
 
         singleOf(::AnimatedArtworkService)
+
+        viewModel { params ->
+            BrowseViewModel(params[0], params[1], params[2])
+        }
 
         viewModel { params ->
             ArtistViewModel(params.getOrNull(), get())
