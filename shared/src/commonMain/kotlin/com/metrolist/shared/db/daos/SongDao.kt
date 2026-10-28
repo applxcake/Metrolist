@@ -17,6 +17,7 @@ import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.Artist
 import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.EpisodeListeningProgress
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.PodcastEntity
 import com.metrolist.shared.db.entities.Song
@@ -39,6 +40,15 @@ private const val SQLITE_MAX_BIND_PARAMETERS = 999
 @Dao
 @Suppress(RoomWarnings.QUERY_MISMATCH)
 interface SongDao {
+    @Query(
+        """
+        SELECT id, duration, playbackPosition,
+            (totalPlayTime > 0 OR EXISTS (SELECT 1 FROM event WHERE songId = song.id AND timestamp > 0)) AS played
+        FROM song WHERE isEpisode = 1
+        """,
+    )
+    fun episodeListeningProgress(): Flow<List<EpisodeListeningProgress>>
+
     // ==================== SONG QUERIES ====================
 
     fun songs(

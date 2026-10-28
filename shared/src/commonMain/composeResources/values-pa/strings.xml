@@ -401,4 +401,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (ਪੌਡਕਾਸਟ)</string>
     <string name="sponsorblock_podcasts_description">ਸਿਰਫ਼ ਪੌਡਕਾਸਟ ਐਪੀਸੋਡਾਂ ਵਿੱਚ ਸਪਾਂਸਰ, ਸਵੈ-ਪ੍ਰਚਾਰ ਅਤੇ ਪ੍ਰਤੀਕਿਰਿਆ ਦੀਆਂ ਬੇਨਤੀਆਂ ਛੱਡੋ। (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">ਪ੍ਰਚਾਰ ਵਾਲਾ ਹਿੱਸਾ ਛੱਡਿਆ ਗਿਆ</string>
+    <string name="episode_played">ਸੁਣਿਆ ਗਿਆ</string>
 </resources>

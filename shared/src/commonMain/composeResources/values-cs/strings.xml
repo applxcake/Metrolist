@@ -2311,4 +2311,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcasty)</string>
     <string name="sponsorblock_podcasts_description">Přeskakovat sponzory, vlastní propagaci a výzvy k interakci pouze v epizodách podcastů. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Propagační úsek přeskočen</string>
+    <string name="episode_played">Přehráno</string>
 </resources>

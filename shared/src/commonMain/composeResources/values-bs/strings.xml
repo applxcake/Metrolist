@@ -435,4 +435,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcasti)</string>
     <string name="sponsorblock_podcasts_description">Preskoči sponzore, samopromociju i pozive na interakciju samo u epizodama podcasta. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Promotivni segment preskočen</string>
+    <string name="episode_played">Preslušano</string>
 </resources>

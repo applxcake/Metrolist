@@ -2,6 +2,7 @@ package com.metrolist.shared.state
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.model.ArtistTiny
@@ -16,6 +17,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDateTime
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +25,30 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class PodcastLibraryTest {
+    @Test
+    fun listeningProgressIncludesHistoryAndCheckpointsButNotUnplayedSavedEpisodes() =
+        runBlocking {
+            val path = Files.createTempDirectory("podcast-progress").resolve("music.db")
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dao = database.dao()
+                dao.upsert(SongEntity("history", "History", isEpisode = true, duration = 100))
+                dao.upsert(SongEntity("partial", "Partial", isEpisode = true, duration = 100, playbackPosition = 25_000))
+                dao.upsert(SongEntity("saved", "Saved", isEpisode = true))
+                dao.upsert(SongEntity("music", "Music", totalPlayTime = 10_000))
+                dao.insert(Event(songId = "history", timestamp = LocalDateTime(2026, 1, 1, 0, 0), playTime = 0, playTimeKnown = false))
+                val progress = dao.episodeListeningProgress().first().associateBy { it.id }
+                assertEquals(setOf("history", "partial", "saved"), progress.keys)
+                assertEquals(true, progress.getValue("history").hasStarted)
+                assertNull(progress.getValue("history").fraction())
+                assertEquals(0.25f, progress.getValue("partial").fraction())
+                assertEquals(false, progress.getValue("saved").hasStarted)
+            } finally {
+                database.close()
+                path.parent.toFile().deleteRecursively()
+            }
+        }
+
     @Test
     fun savePublishesMutationTokenWithoutFetchingSavedCollection() =
         runBlocking {

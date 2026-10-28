@@ -2280,4 +2280,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcasturi)</string>
     <string name="sponsorblock_podcasts_description">Omite sponsorii, autopromovarea și îndemnurile la interacțiune doar în episoadele de podcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segment promoțional omis</string>
+    <string name="episode_played">Redat</string>
 </resources>

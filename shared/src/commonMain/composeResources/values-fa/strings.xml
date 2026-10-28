@@ -532,4 +532,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (پادکست‌ها)</string>
     <string name="sponsorblock_podcasts_description">رد کردن حامیان مالی، تبلیغ شخصی و درخواست‌های تعامل فقط در قسمت‌های پادکست. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">بخش تبلیغاتی رد شد</string>
+    <string name="episode_played">پخش‌شده</string>
 </resources>

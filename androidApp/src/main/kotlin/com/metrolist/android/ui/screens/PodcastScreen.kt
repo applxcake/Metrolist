@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,19 +30,17 @@ import com.metrolist.shared.generated.resources.saved_to_library
 import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.generated.resources.unable_to_update_podcast
 import com.metrolist.shared.model.EpisodeItem
-import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.screens.PodcastContent
 import com.metrolist.shared.utils.Logger
-import com.metrolist.shared.viewmodels.collectPodcastPages
+import com.metrolist.shared.viewmodels.PodcastPager
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 @Composable
@@ -57,35 +55,31 @@ fun PodcastScreen(
     val database: MusicDatabase = koinInject()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadPermission = rememberDownloadPermissionGate()
-    var page by remember(podcastId) { mutableStateOf<PodcastPage?>(null) }
-    var isLoading by remember(podcastId) { mutableStateOf(true) }
+    val pager =
+        remember(podcastId) {
+            PodcastPager(scope, GlobalYouTubeRepository.instance.podcastPageLoader(podcastId))
+        }
+    val paging by pager.state.collectAsState()
+    val page = paging.page
     var isSaving by remember(podcastId) { mutableStateOf(false) }
-    var error by remember(podcastId) { mutableStateOf<String?>(null) }
-    var reloadKey by remember { mutableIntStateOf(0) }
     var showPodcastMenu by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val loadMore = remember(podcastId, reloadKey) { Channel<Unit>(Channel.CONFLATED) }
-    LaunchedEffect(podcastId, reloadKey) {
-        page = null
-        isLoading = true
-        error = null
+    LaunchedEffect(pager) { pager.loadMore() }
+    DisposableEffect(pager) { onDispose { pager.cancel() } }
+    LaunchedEffect(pager, database) {
         try {
-            val saved =
-                database.dao().savedPodcastEpisodesByCreateDateAsc().first().map {
-                    EpisodeItem(id = it.id, title = it.title, thumbnail = it.thumbnailUrl, saved = true)
-                }
-            collectPodcastPages(GlobalYouTubeRepository.instance.getPodcastPages(podcastId, saved), { loadMore.receive() }) { delta ->
-                page = delta.copy(episodes = page?.episodes.orEmpty() + delta.episodes, saved = page?.saved ?: delta.saved)
-                isLoading = false
+            database.dao().savedPodcastEpisodesByCreateDateAsc().collect { songs ->
+                pager.updateSavedEpisodes(
+                    songs.map {
+                        EpisodeItem(id = it.id, title = it.title, thumbnail = it.thumbnailUrl, saved = true)
+                    },
+                )
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (throwable: Exception) {
-            Logger.w("PodcastScreen", "Podcast loading failed", throwable)
-            error = getString(Res.string.unable_to_load_podcast)
-        } finally {
-            isLoading = false
+        } catch (failure: Exception) {
+            Logger.w("PodcastScreen", "Saved episode membership loading failed", failure)
         }
     }
 
@@ -93,7 +87,7 @@ fun PodcastScreen(
         scope.launch {
             try {
                 val songs = mutableListOf<SongItem>()
-                GlobalYouTubeRepository.instance.getPodcastPages(podcastId).collect { delta ->
+                GlobalYouTubeRepository.instance.getPodcastPages(podcastId, initialPage = page).collect { delta ->
                     songs += delta.episodes.map { it.toSongItem(delta.podcast.title) }
                 }
                 action(songs)
@@ -112,13 +106,13 @@ fun PodcastScreen(
         val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
         PodcastContent(
             page = currentPage,
-            isLoading = isLoading,
+            isLoading = paging.isLoading || (page == null && paging.error == null),
             isSaving = isSaving,
-            error = error,
+            error = paging.error?.let { stringResource(Res.string.unable_to_load_podcast) },
             onBackClick = onNavigateBack,
             onChannelClick = onChannelClick,
-            onRetry = { reloadKey++ },
-            onLoadMore = { loadMore.trySend(Unit) },
+            onRetry = pager::retry,
+            onLoadMore = pager::loadMore,
             currentEpisodeId = currentSong?.id,
             isPlaying = isPlaying,
             onPlay = { withAllEpisodes { playerConnection?.playQueue(it, queueTitle = currentPage?.podcast?.title, finite = true) } },
@@ -130,7 +124,7 @@ fun PodcastScreen(
                         PodcastLibrary
                             .setPodcastSaved(database, loaded.podcast, saved)
                             .onSuccess {
-                                page = page?.copy(saved = saved)
+                                pager.updatePage { it.copy(saved = saved) }
                                 snackbarHostState.showSnackbar(
                                     getString(if (saved) Res.string.saved_to_library else Res.string.removed_from_library),
                                 )
@@ -150,10 +144,9 @@ fun PodcastScreen(
             onToggleEpisodeSaved = { episode ->
                 scope.launch {
                     PodcastLibrary.setEpisodeSaved(database, episode, !episode.saved).onSuccess { updated ->
-                        page =
-                            page?.let { latest ->
-                                latest.copy(episodes = latest.episodes.map { if (it.id == updated.id) updated else it })
-                            }
+                        pager.updatePage { latest ->
+                            latest.copy(episodes = latest.episodes.map { if (it.id == updated.id) updated else it })
+                        }
                     }
                 }
             },

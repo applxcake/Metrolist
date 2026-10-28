@@ -98,6 +98,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.isOfficialMusicVideo
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -357,6 +358,7 @@ fun SongListItem(
                     )
                 }
             }
+            if (song.isPodcast) EpisodePlayedIndicator(song.id, song.duration)
         }
 
         if (trailingContent != null) {
@@ -526,6 +528,17 @@ fun YTGridItem(
                         )
                     }
                 }
+            }
+            if (item is EpisodeItem) {
+                EpisodePlayedIndicator(
+                    item.id,
+                    item.duration,
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f))
+                        .padding(4.dp),
+                )
             }
         }
 
@@ -816,6 +829,7 @@ fun YTListItem(
                     }
                 }
             }
+            if (item is EpisodeItem) EpisodePlayedIndicator(item.id, item.duration)
         }
 
         if (trailingContent != null) {

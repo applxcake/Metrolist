@@ -1168,4 +1168,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (पोडकास्ट)</string>
     <string name="sponsorblock_podcasts_description">पोडकास्ट एपिसोडहरूमा मात्र प्रायोजक, आत्मप्रचार र अन्तरक्रियाका अनुरोधहरू छोड्नुहोस्। (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">प्रचारात्मक खण्ड छोडियो</string>
+    <string name="episode_played">सुनिएको</string>
 </resources>

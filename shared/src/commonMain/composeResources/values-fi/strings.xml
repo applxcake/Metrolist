@@ -2199,4 +2199,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcastit)</string>
     <string name="sponsorblock_podcasts_description">Ohita sponsorit, oma mainonta ja vuorovaikutuspyynnöt vain podcast-jaksoissa. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Mainosjakso ohitettu</string>
+    <string name="episode_played">Toistettu</string>
 </resources>

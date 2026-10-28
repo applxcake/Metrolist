@@ -2037,4 +2037,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcastler)</string>
     <string name="sponsorblock_podcasts_description">Sponsorları, öz tanıtımı ve etkileşim çağrılarını yalnızca podcast bölümlerinde atla. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Tanıtım bölümü atlandı</string>
+    <string name="episode_played">Oynatıldı</string>
 </resources>

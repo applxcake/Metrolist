@@ -90,6 +90,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -595,6 +596,7 @@ private fun PodcastLibraryEpisodeRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                EpisodePlayedIndicator(song.id, song.song.duration.toLong())
             }
             Box {
                 IconButton(onClick = { expanded = true }, shapes = IconButtonDefaults.shapes()) {

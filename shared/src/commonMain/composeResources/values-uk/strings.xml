@@ -453,4 +453,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (подкасти)</string>
     <string name="sponsorblock_podcasts_description">Пропускати спонсорські вставки, саморекламу та заклики до взаємодії лише в епізодах подкастів. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Рекламний сегмент пропущено</string>
+    <string name="episode_played">Прослухано</string>
 </resources>

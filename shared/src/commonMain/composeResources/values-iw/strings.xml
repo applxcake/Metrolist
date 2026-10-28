@@ -444,4 +444,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (פודקאסטים)</string>
     <string name="sponsorblock_podcasts_description">דילוג על חסויות, קידום עצמי ובקשות למעורבות בפרקי פודקאסט בלבד. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">קטע קידום דולג</string>
+    <string name="episode_played">הושמע</string>
 </resources>

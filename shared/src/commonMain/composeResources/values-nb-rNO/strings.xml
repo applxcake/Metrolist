@@ -427,4 +427,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podkaster)</string>
     <string name="sponsorblock_podcasts_description">Hopp over sponsorer, egenreklame og oppfordringer til samhandling bare i podkastepisoder. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklamesegment hoppet over</string>
+    <string name="episode_played">Avspilt</string>
 </resources>

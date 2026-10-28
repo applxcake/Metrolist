@@ -3,6 +3,7 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -56,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -98,10 +101,12 @@ import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -136,6 +141,18 @@ fun PodcastContent(
     detailsInDialog: Boolean = false,
     onLoadMore: (() -> Unit)? = null,
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState, page?.continuation, page?.episodes?.size, isLoading, error) {
+        if (page?.continuation == null || isLoading || error != null || onLoadMore == null) return@LaunchedEffect
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            // Wait for appended rows to reach layout before evaluating the next prefetch.
+            layout.visibleItemsInfo
+                .lastOrNull()
+                ?.index
+                ?.let { layout.totalItemsCount == page.episodes.size + 2 && it >= layout.totalItemsCount - 5 } == true
+        }.collect { nearEnd -> if (nearEnd) onLoadMore() }
+    }
     var detailsEpisode by remember { mutableStateOf<EpisodeItem?>(null) }
     detailsEpisode?.let { episode ->
         EpisodeDetails(
@@ -176,9 +193,7 @@ fun PodcastContent(
     ) { scaffoldPadding ->
         when {
             isLoading && page == null -> {
-                Box(Modifier.fillMaxSize().padding(scaffoldPadding), contentAlignment = Alignment.Center) {
-                    ContainedLoadingIndicator()
-                }
+                PodcastLoadingPlaceholder(Modifier.padding(scaffoldPadding))
             }
 
             page == null -> {
@@ -195,6 +210,7 @@ fun PodcastContent(
 
             else -> {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding =
                         PaddingValues(
@@ -242,12 +258,51 @@ fun PodcastContent(
                         }
                     } else if (page.continuation != null && onLoadMore != null) {
                         item(key = "podcast_load_more") {
-                            LaunchedEffect(page.episodes.size, page.continuation) { onLoadMore() }
-                            ContainedLoadingIndicator()
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                if (isLoading) ContainedLoadingIndicator()
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PodcastLoadingPlaceholder(modifier: Modifier = Modifier) {
+    val loading = stringResource(Res.string.loading)
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    Column(
+        modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .semantics { contentDescription = loading }
+            .loadingShimmer(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Spacer(Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).background(color))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Spacer(Modifier.fillMaxWidth().height(24.dp).background(color))
+                Spacer(Modifier.fillMaxWidth(0.6f).height(16.dp).background(color))
+            }
+        }
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(color),
+        )
+        repeat(6) {
+            Spacer(
+                Modifier
+                    .fillMaxWidth()
+                    .height(100.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(color),
+            )
         }
     }
 }
@@ -476,6 +531,7 @@ private fun EpisodeRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                EpisodePlayedIndicator(episode.id, episode.duration)
                 val stats = episodeStats(episode)
                 if (stats.isNotBlank()) {
                     Text(

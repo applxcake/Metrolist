@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -83,6 +84,7 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlbumPlayButton
 import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
+import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -387,6 +389,17 @@ fun YtGridItem(
                         )
                     }
                 }
+            }
+            if (item is EpisodeItem) {
+                EpisodePlayedIndicator(
+                    item.id,
+                    item.duration,
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f))
+                        .padding(4.dp),
+                )
             }
         }
 

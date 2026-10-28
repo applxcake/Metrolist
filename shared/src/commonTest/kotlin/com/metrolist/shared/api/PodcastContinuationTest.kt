@@ -176,6 +176,84 @@ class PodcastContinuationTest {
             }
         }
 
+    @Test
+    fun firstPageCacheAvoidsRepeatRequestsAndNeverCachesSavedMembership() =
+        runBlocking {
+            val engine =
+                MockEngine {
+                    respond(
+                        json.encodeToString(BrowseResponse.serializer(), response("one", "next")),
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            HttpClient(engine) { install(ContentNegotiation) { json(json) } }.use { client ->
+                val innerTube = InnerTube(client, retryDelay = {})
+                val repository = YouTubeRepository(innerTube)
+                val saved = listOf(EpisodeItem("one", "One", null, saved = true, playlistSetVideoId = "entry"))
+                assertTrue(
+                    repository
+                        .getPodcastPages("show", saved)
+                        .first()
+                        .episodes
+                        .single()
+                        .saved,
+                )
+                assertEquals(
+                    false,
+                    repository
+                        .getPodcastPages("show")
+                        .first()
+                        .episodes
+                        .single()
+                        .saved,
+                )
+                assertEquals(1, engine.requestHistory.size)
+                innerTube.cookie = "SAPISID=changed-account"
+                repository.getPodcastPages("show").first()
+                assertEquals(2, engine.requestHistory.size)
+            }
+        }
+
+    @Test
+    fun screenLoaderRejectsContinuationAfterAccountChange() =
+        runBlocking {
+            val engine =
+                MockEngine {
+                    respond(
+                        json.encodeToString(BrowseResponse.serializer(), response("one", "next")),
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            HttpClient(engine) { install(ContentNegotiation) { json(json) } }.use { client ->
+                val innerTube = InnerTube(client, retryDelay = {})
+                val loader = YouTubeRepository(innerTube).podcastPageLoader("show")
+                val first = loader(null).first()
+                innerTube.cookie = "SAPISID=changed-account"
+                assertFailsWith<CancellationException> { loader(first).toList() }
+                assertEquals(1, engine.requestHistory.size)
+            }
+        }
+
+    @Test
+    fun firstPageCacheHasBoundedCapacity() =
+        runBlocking {
+            val engine =
+                MockEngine {
+                    respond(
+                        json.encodeToString(BrowseResponse.serializer(), response("one", null)),
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            HttpClient(engine) { install(ContentNegotiation) { json(json) } }.use { client ->
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                repeat(9) { repository.getPodcastPages("show-$it").first() }
+                repository.getPodcastPages("show-8").first()
+                assertEquals(9, engine.requestHistory.size)
+                repository.getPodcastPages("show-0").first()
+                assertEquals(10, engine.requestHistory.size)
+            }
+        }
+
     private fun response(
         id: String,
         next: String?,

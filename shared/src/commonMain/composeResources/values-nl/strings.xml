@@ -1296,4 +1296,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcasts)</string>
     <string name="sponsorblock_podcasts_description">Sla sponsors, zelfpromotie en oproepen tot interactie alleen in podcastafleveringen over. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Promotiesegment overgeslagen</string>
+    <string name="episode_played">Afgespeeld</string>
 </resources>

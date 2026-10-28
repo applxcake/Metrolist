@@ -258,4 +258,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (پوڈکاسٹ)</string>
     <string name="sponsorblock_podcasts_description">صرف پوڈکاسٹ اقساط میں اسپانسرز، ذاتی تشہیر اور ردعمل کی درخواستیں چھوڑیں۔ (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">تشہیری حصہ چھوڑ دیا گیا</string>
+    <string name="episode_played">چلایا گیا</string>
 </resources>

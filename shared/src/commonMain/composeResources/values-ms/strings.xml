@@ -1148,4 +1148,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcast)</string>
     <string name="sponsorblock_podcasts_description">Langkau penaja, promosi diri dan ajakan berinteraksi dalam episod podcast sahaja. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segmen promosi dilangkau</string>
+    <string name="episode_played">Telah dimainkan</string>
 </resources>

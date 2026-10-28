@@ -265,4 +265,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (tinklalaidės)</string>
     <string name="sponsorblock_podcasts_description">Praleisti rėmėjus, savireklamą ir raginimus bendrauti tik tinklalaidžių epizoduose. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklaminis segmentas praleistas</string>
+    <string name="episode_played">Klausyta</string>
 </resources>

@@ -833,6 +833,20 @@ class YouTubeRepository(
         } != null
     }
 
+    private val podcastCacheLock = SynchronizedObject()
+    private val podcastFirstPages = linkedMapOf<Pair<InnerTube.SessionSnapshot, String>, Pair<Long, PodcastPage>>()
+
+    /** Binds separate scroll requests and retries to the account and locale that opened the screen. */
+    fun podcastPageLoader(podcastId: String): (PodcastPage?) -> Flow<PodcastPage> {
+        val session = innerTube.sessionSnapshot()
+        return { initial ->
+            flow {
+                requireCurrentSession(session)
+                emitAll(getPodcastPages(podcastId, initialPage = initial))
+            }
+        }
+    }
+
     /** Emits new episodes only. Saved membership is supplied by the caller, never fetched implicitly. */
     fun getPodcastPages(
         podcastId: String,
@@ -842,25 +856,49 @@ class YouTubeRepository(
         flow {
             val session = innerTube.sessionSnapshot()
             require(initialPage == null || initialPage.podcast.id == podcastId)
+            val key = session to podcastId
+            val now = Clock.System.now().toEpochMilliseconds()
+            val cached =
+                synchronized(podcastCacheLock) {
+                    podcastFirstPages.entries.removeAll { it.key.first != session || now - it.value.first >= 5 * 60_000L }
+                    podcastFirstPages[key]?.second
+                }
             val first =
-                initialPage ?: run {
+                initialPage ?: cached ?: run {
                     val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = podcastId, setLogin = true)
                     check(response.status.isSuccess()) { "Podcast browse failed with HTTP ${response.status.value}" }
-                    withContext(responseDecodeDispatcher) {
-                        YouTubePodcastParser.parsePodcast(
-                            response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT),
-                            podcastId,
-                            savedEpisodes,
-                        )
+                    val parsed =
+                        withContext(responseDecodeDispatcher) {
+                            YouTubePodcastParser.parsePodcast(
+                                response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT),
+                                podcastId,
+                                emptyList(),
+                            )
+                        }
+                    requireCurrentSession(session)
+                    synchronized(podcastCacheLock) {
+                        podcastFirstPages[key] = now to parsed
+                        while (podcastFirstPages.size > 8) podcastFirstPages.remove(podcastFirstPages.keys.first())
                     }
+                    parsed
                 }
+            val savedById = savedEpisodes.associateBy { it.id }
+            val decorated =
+                first.copy(
+                    episodes =
+                        first.episodes.map { episode ->
+                            savedById[episode.id]?.let { episode.copy(saved = true, playlistSetVideoId = it.playlistSetVideoId) } ?: episode
+                        },
+                )
             requireCurrentSession(session)
             emitAll(
-                YouTubePodcastParser.pages(first, savedEpisodes) { token ->
+                YouTubePodcastParser.pages(decorated, savedEpisodes) { token ->
                     requireCurrentSession(session)
                     val next = innerTube.browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = true)
                     check(next.status.isSuccess()) { "Podcast continuation failed with HTTP ${next.status.value}" }
-                    next.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT).also { requireCurrentSession(session) }
+                    withContext(responseDecodeDispatcher) {
+                        next.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+                    }.also { requireCurrentSession(session) }
                 },
             )
         }
@@ -958,6 +996,7 @@ class YouTubeRepository(
                     innerTube.unlikePlaylist(YouTubeClient.WEB_REMIX, playlistId)
                 }
             check(response.status.isSuccess()) { "Podcast save failed with HTTP ${response.status.value}" }
+            synchronized(podcastCacheLock) { podcastFirstPages.keys.removeAll { it.second == podcastId } }
             true
         } catch (e: CancellationException) {
             throw e

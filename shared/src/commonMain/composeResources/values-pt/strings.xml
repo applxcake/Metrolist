@@ -865,4 +865,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcasts)</string>
     <string name="sponsorblock_podcasts_description">Ignorar patrocinadores, autopromoção e pedidos de interação apenas em episódios de podcasts. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segmento promocional ignorado</string>
+    <string name="episode_played">Reproduzido</string>
 </resources>

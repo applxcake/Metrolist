@@ -2221,4 +2221,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (Podcasts)</string>
     <string name="sponsorblock_podcasts_description">Sponsoren, Eigenwerbung und Aufrufe zur Interaktion nur in Podcastfolgen überspringen. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Werbeabschnitt übersprungen</string>
+    <string name="episode_played">Abgespielt</string>
 </resources>

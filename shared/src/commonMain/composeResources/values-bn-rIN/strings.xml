@@ -393,4 +393,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (পডকাস্ট)</string>
     <string name="sponsorblock_podcasts_description">শুধু পডকাস্ট পর্বে স্পনসর, আত্মপ্রচার এবং প্রতিক্রিয়ার অনুরোধ এড়িয়ে যান। (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে</string>
+    <string name="episode_played">শোনা হয়েছে</string>
 </resources>

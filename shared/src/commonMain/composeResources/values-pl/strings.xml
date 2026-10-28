@@ -2313,4 +2313,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcasty)</string>
     <string name="sponsorblock_podcasts_description">Pomijaj sponsorów, autopromocję i prośby o interakcję tylko w odcinkach podcastów. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Pominięto segment promocyjny</string>
+    <string name="episode_played">Odtworzono</string>
 </resources>

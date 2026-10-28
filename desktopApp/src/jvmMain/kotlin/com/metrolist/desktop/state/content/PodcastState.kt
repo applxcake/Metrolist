@@ -16,12 +16,10 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.Logger
-import com.metrolist.shared.viewmodels.collectPodcastPages
+import com.metrolist.shared.viewmodels.PodcastPager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
@@ -29,7 +27,7 @@ import org.koin.core.context.GlobalContext
 
 object PodcastState {
     private var loadJob: Job? = null
-    private var pageRequests = Channel<Unit>(Channel.CONFLATED)
+    private var pager: PodcastPager? = null
     var selectedPodcastId by mutableStateOf<String?>(null)
     var page by mutableStateOf<PodcastPage?>(null)
     var isLoading by mutableStateOf(false)
@@ -39,7 +37,6 @@ object PodcastState {
         podcastId: String,
         addToHistory: Boolean = true,
     ) {
-        val partial = page?.takeIf { it.podcast.id == podcastId && it.continuation != null }
         if (addToHistory) DesktopNavigation.navigate(Screen.Podcast(podcastId))
         PlayerState.exitExpanded()
         selectedPodcastId = podcastId
@@ -48,39 +45,44 @@ object PodcastState {
         PlaylistAlbumState.selectedAlbumId = null
         BrowseState.clear()
         loadJob?.cancel()
-        pageRequests.close()
-        val requests = Channel<Unit>(Channel.CONFLATED).also { pageRequests = it }
+        pager?.cancel()
+        val loader = PodcastPager(AppState.scope, GlobalYouTubeRepository.instance.podcastPageLoader(podcastId)).also { pager = it }
         page = null
         isLoading = true
         error = null
         loadJob =
             AppState.scope.launch {
-                try {
-                    val database = GlobalContext.get().get<MusicDatabase>()
-                    val saved =
-                        database.dao().savedPodcastEpisodesByCreateDateAsc().first().map {
-                            EpisodeItem(id = it.id, title = it.title, thumbnail = it.thumbnailUrl, saved = true)
+                launch {
+                    try {
+                        val database = GlobalContext.get().get<MusicDatabase>()
+                        database.dao().savedPodcastEpisodesByCreateDateAsc().collect { songs ->
+                            loader.updateSavedEpisodes(
+                                songs.map {
+                                    EpisodeItem(id = it.id, title = it.title, thumbnail = it.thumbnailUrl, saved = true)
+                                },
+                            )
                         }
-                    collectPodcastPages(
-                        GlobalYouTubeRepository.instance.getPodcastPages(podcastId, saved),
-                        { requests.receive() },
-                    ) { delta ->
-                        page = delta.copy(episodes = page?.episodes.orEmpty() + delta.episodes, saved = page?.saved ?: delta.saved)
-                        isLoading = false
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        Logger.w("PodcastState", "Saved episode membership loading failed", failure)
                     }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    Logger.w("PodcastState", "Podcast loading failed", failure)
-                    error = getString(Res.string.unable_to_load_podcast)
-                } finally {
-                    if (pageRequests === requests) isLoading = false
+                }
+                loader.state.collect { state ->
+                    page = state.page
+                    isLoading = state.isLoading
+                    error = state.error?.let { getString(Res.string.unable_to_load_podcast) }
                 }
             }
+        loader.loadMore()
     }
 
     fun loadMore() {
-        pageRequests.trySend(Unit)
+        pager?.loadMore()
+    }
+
+    fun retry() {
+        pager?.retry()
     }
 
     fun playAll() {
@@ -103,7 +105,7 @@ object PodcastState {
             val saved = !current.saved
             if (GlobalYouTubeRepository.instance.setPodcastSaved(current.podcast.id, saved)) {
                 val latest = page?.takeIf { it.podcast.id == current.podcast.id } ?: return@launch
-                page = latest.copy(saved = saved)
+                pager?.updatePage { latest.copy(saved = saved) }
             }
         }
     }
@@ -114,7 +116,7 @@ object PodcastState {
             val database = GlobalContext.get().get<MusicDatabase>()
             PodcastLibrary.setEpisodeSaved(database, episode, !episode.saved).onSuccess { updated ->
                 val latest = page?.takeIf { it.podcast.id == current.podcast.id } ?: return@onSuccess
-                page = latest.copy(episodes = latest.episodes.map { if (it.id == updated.id) updated else it })
+                pager?.updatePage { latest.copy(episodes = latest.episodes.map { if (it.id == updated.id) updated else it }) }
             }
         }
     }
@@ -122,7 +124,8 @@ object PodcastState {
     fun clear() {
         loadJob?.cancel()
         loadJob = null
-        pageRequests.close()
+        pager?.cancel()
+        pager = null
         isLoading = false
         selectedPodcastId = null
         page = null

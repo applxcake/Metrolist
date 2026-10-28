@@ -568,4 +568,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (taskuhäälingud)</string>
     <string name="sponsorblock_podcasts_description">Jäta sponsorid, enesereklaam ja suhtluskutsed vahele ainult taskuhäälingu osades. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklaamilõik jäeti vahele</string>
+    <string name="episode_played">Esitatud</string>
 </resources>

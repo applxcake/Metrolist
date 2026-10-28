@@ -32,7 +32,7 @@ fun PodcastScreen(colorScheme: ColorScheme) {
             onBackClick = null,
             detailsInDialog = true,
             onChannelClick = { ArtistState.fetchArtistData(it) },
-            onRetry = { PodcastState.selectedPodcastId?.let { PodcastState.fetch(it, addToHistory = false) } },
+            onRetry = PodcastState::retry,
             onLoadMore = PodcastState::loadMore,
             onPlay = PodcastState::playAll,
             onToggleSaved = PodcastState::togglePodcastSaved,

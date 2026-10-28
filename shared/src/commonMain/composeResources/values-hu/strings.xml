@@ -436,4 +436,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (podcastok)</string>
     <string name="sponsorblock_podcasts_description">Szponzorok, önreklámok és interakcióra buzdítások kihagyása kizárólag podcast-epizódokban. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Promóciós szakasz kihagyva</string>
+    <string name="episode_played">Lejátszva</string>
 </resources>

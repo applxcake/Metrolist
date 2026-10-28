@@ -41,7 +41,8 @@
     "metroeq_frequency_value",
     "sponsorblock_podcasts",
     "sponsorblock_podcasts_description",
-    "sponsorblock_skipped"
+    "sponsorblock_skipped",
+    "episode_played"
   ],
   "translations": {
     "values-ar": [
@@ -86,7 +87,8 @@
       "%1$s هرتز",
       "SponsorBlock (البودكاست)",
       "تخطي الرعاية والترويج الذاتي وطلبات التفاعل في حلقات البودكاست فقط. (https://sponsor.ajay.app)",
-      "تم تخطي مقطع ترويجي"
+      "تم تخطي مقطع ترويجي",
+      "تم التشغيل"
     ],
     "values-be": [
       "Несінхранізаваны тэкст",
@@ -130,7 +132,8 @@
       "%1$s Гц",
       "SponsorBlock (падкасты)",
       "Прапускаць спонсарскія ўстаўкі, самарэкламу і заклікі да ўзаемадзеяння толькі ў эпізодах падкастаў. (https://sponsor.ajay.app)",
-      "Рэкламны сегмент прапушчаны"
+      "Рэкламны сегмент прапушчаны",
+      "Праслухана"
     ],
     "values-bg": [
       "Несинхронизиран текст",
@@ -174,7 +177,8 @@
       "%1$s Hz",
       "SponsorBlock (подкасти)",
       "Пропускане на спонсори, самореклама и призиви за взаимодействие само в епизоди на подкасти. (https://sponsor.ajay.app)",
-      "Промоционалният сегмент е пропуснат"
+      "Промоционалният сегмент е пропуснат",
+      "Възпроизведено"
     ],
     "values-bn": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -218,7 +222,8 @@
       "%1$s হার্টজ",
       "SponsorBlock (পডকাস্ট)",
       "শুধু পডকাস্ট পর্বে স্পনসর, আত্মপ্রচার এবং প্রতিক্রিয়ার অনুরোধ এড়িয়ে যান। (https://sponsor.ajay.app)",
-      "প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে"
+      "প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে",
+      "শোনা হয়েছে"
     ],
     "values-bn-rIN": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -262,7 +267,8 @@
       "%1$s হার্টজ",
       "SponsorBlock (পডকাস্ট)",
       "শুধু পডকাস্ট পর্বে স্পনসর, আত্মপ্রচার এবং প্রতিক্রিয়ার অনুরোধ এড়িয়ে যান। (https://sponsor.ajay.app)",
-      "প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে"
+      "প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে",
+      "শোনা হয়েছে"
     ],
     "values-bs": [
       "Nesinhronizirani tekst",
@@ -306,7 +312,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasti)",
       "Preskoči sponzore, samopromociju i pozive na interakciju samo u epizodama podcasta. (https://sponsor.ajay.app)",
-      "Promotivni segment preskočen"
+      "Promotivni segment preskočen",
+      "Preslušano"
     ],
     "values-ca": [
       "Lletres no sincronitzades",
@@ -350,7 +357,8 @@
       "%1$s Hz",
       "SponsorBlock (pòdcasts)",
       "Omet els patrocinadors, l’autopromoció i les peticions d’interacció només als episodis de pòdcast. (https://sponsor.ajay.app)",
-      "S’ha omès un segment promocional"
+      "S’ha omès un segment promocional",
+      "Reproduït"
     ],
     "values-da": [
       "Usynkroniserede sangtekster",
@@ -394,7 +402,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasts)",
       "Spring sponsorer, selvpromovering og opfordringer til interaktion over kun i podcastafsnit. (https://sponsor.ajay.app)",
-      "Promoverende segment sprunget over"
+      "Promoverende segment sprunget over",
+      "Afspillet"
     ],
     "values-cs": [
       "Nesynchronizovaný text",
@@ -438,7 +447,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasty)",
       "Přeskakovat sponzory, vlastní propagaci a výzvy k interakci pouze v epizodách podcastů. (https://sponsor.ajay.app)",
-      "Propagační úsek přeskočen"
+      "Propagační úsek přeskočen",
+      "Přehráno"
     ],
     "values-de": [
       "Nicht synchronisierter Liedtext",
@@ -482,7 +492,8 @@
       "%1$s Hz",
       "SponsorBlock (Podcasts)",
       "Sponsoren, Eigenwerbung und Aufrufe zur Interaktion nur in Podcastfolgen überspringen. (https://sponsor.ajay.app)",
-      "Werbeabschnitt übersprungen"
+      "Werbeabschnitt übersprungen",
+      "Abgespielt"
     ],
     "values-el": [
       "Μη συγχρονισμένοι στίχοι",
@@ -526,7 +537,8 @@
       "%1$s Hz",
       "SponsorBlock (podcast)",
       "Παράλειψη χορηγών, αυτοπροβολής και προτροπών αλληλεπίδρασης μόνο σε επεισόδια podcast. (https://sponsor.ajay.app)",
-      "Παραλείφθηκε προωθητικό τμήμα"
+      "Παραλείφθηκε προωθητικό τμήμα",
+      "Έχει αναπαραχθεί"
     ],
     "values-en": [
       "Unsynced lyrics",
@@ -570,7 +582,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasts)",
       "Skip sponsors, self-promotion and interaction reminders in podcast episodes only. (https://sponsor.ajay.app)",
-      "Skipped promotional segment"
+      "Skipped promotional segment",
+      "Played"
     ],
     "values-en-rCA": [
       "Unsynced lyrics",
@@ -614,7 +627,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasts)",
       "Skip sponsors, self-promotion and interaction reminders in podcast episodes only. (https://sponsor.ajay.app)",
-      "Skipped promotional segment"
+      "Skipped promotional segment",
+      "Played"
     ],
     "values-es": [
       "Letra sin sincronizar",
@@ -658,7 +672,8 @@
       "%1$s Hz",
       "SponsorBlock (pódcasts)",
       "Omitir patrocinadores, autopromoción y solicitudes de interacción solo en episodios de pódcast. (https://sponsor.ajay.app)",
-      "Segmento promocional omitido"
+      "Segmento promocional omitido",
+      "Reproducido"
     ],
     "values-es-rUS": [
       "Letra sin sincronizar",
@@ -702,7 +717,8 @@
       "%1$s Hz",
       "SponsorBlock (pódcasts)",
       "Omitir patrocinadores, autopromoción y solicitudes de interacción solo en episodios de pódcast. (https://sponsor.ajay.app)",
-      "Segmento promocional omitido"
+      "Segmento promocional omitido",
+      "Reproducido"
     ],
     "values-et": [
       "Sünkroonimata laulusõnad",
@@ -746,7 +762,8 @@
       "%1$s Hz",
       "SponsorBlock (taskuhäälingud)",
       "Jäta sponsorid, enesereklaam ja suhtluskutsed vahele ainult taskuhäälingu osades. (https://sponsor.ajay.app)",
-      "Reklaamilõik jäeti vahele"
+      "Reklaamilõik jäeti vahele",
+      "Esitatud"
     ],
     "values-fa": [
       "متن ترانه بدون همگام‌سازی",
@@ -790,7 +807,8 @@
       "%1$s هرتز",
       "SponsorBlock (پادکست‌ها)",
       "رد کردن حامیان مالی، تبلیغ شخصی و درخواست‌های تعامل فقط در قسمت‌های پادکست. (https://sponsor.ajay.app)",
-      "بخش تبلیغاتی رد شد"
+      "بخش تبلیغاتی رد شد",
+      "پخش‌شده"
     ],
     "values-fi": [
       "Synkronoimattomat sanoitukset",
@@ -834,7 +852,8 @@
       "%1$s Hz",
       "SponsorBlock (podcastit)",
       "Ohita sponsorit, oma mainonta ja vuorovaikutuspyynnöt vain podcast-jaksoissa. (https://sponsor.ajay.app)",
-      "Mainosjakso ohitettu"
+      "Mainosjakso ohitettu",
+      "Toistettu"
     ],
     "values-fil": [
       "Lirikong walang tiyempo",
@@ -878,7 +897,8 @@
       "%1$s Hz",
       "SponsorBlock (mga podcast)",
       "Laktawan ang mga sponsor, sariling promosyon at mga paanyayang makipag-ugnayan sa mga episode ng podcast lamang. (https://sponsor.ajay.app)",
-      "Nilaktawan ang bahaging pampromosyon"
+      "Nilaktawan ang bahaging pampromosyon",
+      "Napakinggan"
     ],
     "values-fr": [
       "Paroles non synchronisées",
@@ -922,7 +942,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasts)",
       "Ignorer les sponsors, l’autopromotion et les appels à interagir uniquement dans les épisodes de podcast. (https://sponsor.ajay.app)",
-      "Segment promotionnel ignoré"
+      "Segment promotionnel ignoré",
+      "Écouté"
     ],
     "values-hi": [
       "बिना समन्वय वाले बोल",
@@ -966,7 +987,8 @@
       "%1$s हर्ट्ज़",
       "SponsorBlock (पॉडकास्ट)",
       "केवल पॉडकास्ट एपिसोड में प्रायोजक, आत्म-प्रचार और सहभागिता के अनुरोध छोड़ें। (https://sponsor.ajay.app)",
-      "प्रचार वाला हिस्सा छोड़ा गया"
+      "प्रचार वाला हिस्सा छोड़ा गया",
+      "सुना गया"
     ],
     "values-b+hi+Latn": [
       "Bina sync ke lyrics",
@@ -1010,7 +1032,8 @@
       "%1$s Hz",
       "SponsorBlock (podcast)",
       "Sirf podcast episode mein sponsor, khud ka prachar aur pratikriya ke anurodh chhodein. (https://sponsor.ajay.app)",
-      "Prachar wala hissa chhod diya"
+      "Prachar wala hissa chhod diya",
+      "Sun liya"
     ],
     "values-hr": [
       "Nesinkronizirani stihovi",
@@ -1054,7 +1077,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasti)",
       "Preskoči sponzore, samopromociju i pozive na interakciju samo u epizodama podcasta. (https://sponsor.ajay.app)",
-      "Promotivni segment preskočen"
+      "Promotivni segment preskočen",
+      "Preslušano"
     ],
     "values-hu": [
       "Nem szinkronizált dalszöveg",
@@ -1098,7 +1122,8 @@
       "%1$s Hz",
       "SponsorBlock (podcastok)",
       "Szponzorok, önreklámok és interakcióra buzdítások kihagyása kizárólag podcast-epizódokban. (https://sponsor.ajay.app)",
-      "Promóciós szakasz kihagyva"
+      "Promóciós szakasz kihagyva",
+      "Lejátszva"
     ],
     "values-in": [
       "Lirik tanpa sinkronisasi",
@@ -1142,7 +1167,8 @@
       "%1$s Hz",
       "SponsorBlock (podcast)",
       "Lewati sponsor, promosi diri, dan ajakan berinteraksi hanya dalam episode podcast. (https://sponsor.ajay.app)",
-      "Segmen promosi dilewati"
+      "Segmen promosi dilewati",
+      "Telah diputar"
     ],
     "values-it": [
       "Testo non sincronizzato",
@@ -1186,7 +1212,8 @@
       "%1$s Hz",
       "SponsorBlock (podcast)",
       "Salta sponsor, autopromozione e inviti a interagire solo negli episodi dei podcast. (https://sponsor.ajay.app)",
-      "Segmento promozionale saltato"
+      "Segmento promozionale saltato",
+      "Riprodotto"
     ],
     "values-iw": [
       "מילים לא מסונכרנות",
@@ -1230,7 +1257,8 @@
       "%1$s הרץ",
       "SponsorBlock (פודקאסטים)",
       "דילוג על חסויות, קידום עצמי ובקשות למעורבות בפרקי פודקאסט בלבד. (https://sponsor.ajay.app)",
-      "קטע קידום דולג"
+      "קטע קידום דולג",
+      "הושמע"
     ],
     "values-ja": [
       "同期なしの歌詞",
@@ -1274,7 +1302,8 @@
       "%1$s Hz",
       "SponsorBlock（ポッドキャスト）",
       "ポッドキャストのエピソードでのみ、スポンサー、自己宣伝、反応を促す案内をスキップします。 (https://sponsor.ajay.app)",
-      "宣伝区間をスキップしました"
+      "宣伝区間をスキップしました",
+      "再生済み"
     ],
     "values-ko": [
       "동기화되지 않은 가사",
@@ -1318,7 +1347,8 @@
       "%1$s Hz",
       "SponsorBlock (팟캐스트)",
       "팟캐스트 에피소드에서만 스폰서, 자기 홍보 및 참여 요청 구간을 건너뜁니다. (https://sponsor.ajay.app)",
-      "홍보 구간을 건너뛰었습니다"
+      "홍보 구간을 건너뛰었습니다",
+      "재생됨"
     ],
     "values-lt": [
       "Nesinchronizuoti dainų žodžiai",
@@ -1362,7 +1392,8 @@
       "%1$s Hz",
       "SponsorBlock (tinklalaidės)",
       "Praleisti rėmėjus, savireklamą ir raginimus bendrauti tik tinklalaidžių epizoduose. (https://sponsor.ajay.app)",
-      "Reklaminis segmentas praleistas"
+      "Reklaminis segmentas praleistas",
+      "Klausyta"
     ],
     "values-lv": [
       "Nesinhronizēti dziesmu vārdi",
@@ -1406,7 +1437,8 @@
       "%1$s Hz",
       "SponsorBlock (raidieraksti)",
       "Izlaist sponsorus, pašreklāmu un aicinājumus iesaistīties tikai raidierakstu epizodēs. (https://sponsor.ajay.app)",
-      "Reklāmas segments izlaists"
+      "Reklāmas segments izlaists",
+      "Atskaņots"
     ],
     "values-ml": [
       "സമന്വയിപ്പിക്കാത്ത വരികൾ",
@@ -1450,7 +1482,8 @@
       "%1$s ഹെർട്സ്",
       "SponsorBlock (പോഡ്‌കാസ്റ്റുകൾ)",
       "പോഡ്‌കാസ്റ്റ് എപ്പിസോഡുകളിൽ മാത്രം സ്പോൺസർമാർ, സ്വയംപ്രചാരണം, പ്രതികരണ അഭ്യർത്ഥനകൾ എന്നിവ ഒഴിവാക്കുക. (https://sponsor.ajay.app)",
-      "പ്രചാരണ ഭാഗം ഒഴിവാക്കി"
+      "പ്രചാരണ ഭാഗം ഒഴിവാക്കി",
+      "പ്ലേ ചെയ്തത്"
     ],
     "values-ms": [
       "Lirik tidak disegerakkan",
@@ -1494,7 +1527,8 @@
       "%1$s Hz",
       "SponsorBlock (podcast)",
       "Langkau penaja, promosi diri dan ajakan berinteraksi dalam episod podcast sahaja. (https://sponsor.ajay.app)",
-      "Segmen promosi dilangkau"
+      "Segmen promosi dilangkau",
+      "Telah dimainkan"
     ],
     "values-ne": [
       "असिङ्क्रोनाइज गरिएका लिरिक्स",
@@ -1538,7 +1572,8 @@
       "%1$s हर्ट्ज",
       "SponsorBlock (पोडकास्ट)",
       "पोडकास्ट एपिसोडहरूमा मात्र प्रायोजक, आत्मप्रचार र अन्तरक्रियाका अनुरोधहरू छोड्नुहोस्। (https://sponsor.ajay.app)",
-      "प्रचारात्मक खण्ड छोडियो"
+      "प्रचारात्मक खण्ड छोडियो",
+      "सुनिएको"
     ],
     "values-nb-rNO": [
       "Usynkronisert sangtekst",
@@ -1582,7 +1617,8 @@
       "%1$s Hz",
       "SponsorBlock (podkaster)",
       "Hopp over sponsorer, egenreklame og oppfordringer til samhandling bare i podkastepisoder. (https://sponsor.ajay.app)",
-      "Reklamesegment hoppet over"
+      "Reklamesegment hoppet over",
+      "Avspilt"
     ],
     "values-nl": [
       "Niet-gesynchroniseerde songtekst",
@@ -1626,7 +1662,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasts)",
       "Sla sponsors, zelfpromotie en oproepen tot interactie alleen in podcastafleveringen over. (https://sponsor.ajay.app)",
-      "Promotiesegment overgeslagen"
+      "Promotiesegment overgeslagen",
+      "Afgespeeld"
     ],
     "values-nn": [
       "Usynkronisert songtekst",
@@ -1670,7 +1707,8 @@
       "%1$s Hz",
       "SponsorBlock (podkastar)",
       "Hopp over sponsorar, eigenreklame og oppmodingar til samhandling berre i podkastepisodar. (https://sponsor.ajay.app)",
-      "Reklamesegment hoppa over"
+      "Reklamesegment hoppa over",
+      "Spela av"
     ],
     "values-pa": [
       "ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ",
@@ -1714,7 +1752,8 @@
       "%1$s ਹਰਟਜ਼",
       "SponsorBlock (ਪੌਡਕਾਸਟ)",
       "ਸਿਰਫ਼ ਪੌਡਕਾਸਟ ਐਪੀਸੋਡਾਂ ਵਿੱਚ ਸਪਾਂਸਰ, ਸਵੈ-ਪ੍ਰਚਾਰ ਅਤੇ ਪ੍ਰਤੀਕਿਰਿਆ ਦੀਆਂ ਬੇਨਤੀਆਂ ਛੱਡੋ। (https://sponsor.ajay.app)",
-      "ਪ੍ਰਚਾਰ ਵਾਲਾ ਹਿੱਸਾ ਛੱਡਿਆ ਗਿਆ"
+      "ਪ੍ਰਚਾਰ ਵਾਲਾ ਹਿੱਸਾ ਛੱਡਿਆ ਗਿਆ",
+      "ਸੁਣਿਆ ਗਿਆ"
     ],
     "values-pl": [
       "Niezsynchronizowany tekst",
@@ -1758,7 +1797,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasty)",
       "Pomijaj sponsorów, autopromocję i prośby o interakcję tylko w odcinkach podcastów. (https://sponsor.ajay.app)",
-      "Pominięto segment promocyjny"
+      "Pominięto segment promocyjny",
+      "Odtworzono"
     ],
     "values-pt": [
       "Letra não sincronizada",
@@ -1802,7 +1842,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasts)",
       "Ignorar patrocinadores, autopromoção e pedidos de interação apenas em episódios de podcasts. (https://sponsor.ajay.app)",
-      "Segmento promocional ignorado"
+      "Segmento promocional ignorado",
+      "Reproduzido"
     ],
     "values-pt-rBR": [
       "Letra não sincronizada",
@@ -1846,7 +1887,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasts)",
       "Pular patrocinadores, autopromoção e pedidos de interação apenas em episódios de podcasts. (https://sponsor.ajay.app)",
-      "Segmento promocional pulado"
+      "Segmento promocional pulado",
+      "Reproduzido"
     ],
     "values-ro": [
       "Versuri nesincronizate",
@@ -1890,7 +1932,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasturi)",
       "Omite sponsorii, autopromovarea și îndemnurile la interacțiune doar în episoadele de podcast. (https://sponsor.ajay.app)",
-      "Segment promoțional omis"
+      "Segment promoțional omis",
+      "Redat"
     ],
     "values-ru": [
       "Несинхронизированный текст",
@@ -1934,7 +1977,8 @@
       "%1$s Гц",
       "SponsorBlock (подкасты)",
       "Пропускать спонсорские вставки, саморекламу и призывы к взаимодействию только в эпизодах подкастов. (https://sponsor.ajay.app)",
-      "Рекламный сегмент пропущен"
+      "Рекламный сегмент пропущен",
+      "Прослушано"
     ],
     "values-si": [
       "සමමුහුර්ත නොකළ ගී පද",
@@ -1978,7 +2022,8 @@
       "%1$s හර්ට්ස්",
       "SponsorBlock (පොඩ්කාස්ට්)",
       "පොඩ්කාස්ට් කථාංගවල පමණක් අනුග්‍රාහකයන්, ස්වයං ප්‍රචාරණය සහ ප්‍රතිචාර ඉල්ලීම් මඟ හරින්න. (https://sponsor.ajay.app)",
-      "ප්‍රචාරක කොටස මඟ හැරිණි"
+      "ප්‍රචාරක කොටස මඟ හැරිණි",
+      "වාදනය කර ඇත"
     ],
     "values-sk": [
       "Nesynchronizovaný text",
@@ -2022,7 +2067,8 @@
       "%1$s Hz",
       "SponsorBlock (podcasty)",
       "Preskakovať sponzorov, vlastnú propagáciu a výzvy na interakciu iba v epizódach podcastov. (https://sponsor.ajay.app)",
-      "Propagačný úsek preskočený"
+      "Propagačný úsek preskočený",
+      "Prehrané"
     ],
     "values-sl": [
       "Nesinhronizirano besedilo",
@@ -2066,7 +2112,8 @@
       "%1$s Hz",
       "SponsorBlock (podkasti)",
       "Preskoči sponzorje, samopromocijo in pozive k sodelovanju samo v epizodah podkastov. (https://sponsor.ajay.app)",
-      "Promocijski odsek preskočen"
+      "Promocijski odsek preskočen",
+      "Predvajano"
     ],
     "values-sr": [
       "Несинхронизовани стихови",
@@ -2110,7 +2157,8 @@
       "%1$s Hz",
       "SponsorBlock (подкасти)",
       "Прескочи спонзоре, самопромоцију и позиве на интеракцију само у епизодама подкаста. (https://sponsor.ajay.app)",
-      "Промотивни сегмент прескочен"
+      "Промотивни сегмент прескочен",
+      "Преслушано"
     ],
     "values-sv": [
       "Osynkroniserad låttext",
@@ -2154,7 +2202,8 @@
       "%1$s Hz",
       "SponsorBlock (poddar)",
       "Hoppa över sponsorer, egenreklam och uppmaningar till interaktion endast i poddavsnitt. (https://sponsor.ajay.app)",
-      "Reklamsegment överhoppat"
+      "Reklamsegment överhoppat",
+      "Spelat"
     ],
     "values-ta": [
       "ஒத்திசைக்கப்படாத பாடல்வரிகள்",
@@ -2198,7 +2247,8 @@
       "%1$s ஹெர்ட்ஸ்",
       "SponsorBlock (பாட்காஸ்ட்கள்)",
       "பாட்காஸ்ட் அத்தியாயங்களில் மட்டும் ஆதரவாளர்கள், சுய விளம்பரம் மற்றும் கருத்துப் பகிர்வுக்கான கோரிக்கைகளைத் தவிர்க்கவும். (https://sponsor.ajay.app)",
-      "விளம்பரப் பகுதி தவிர்க்கப்பட்டது"
+      "விளம்பரப் பகுதி தவிர்க்கப்பட்டது",
+      "இயக்கப்பட்டது"
     ],
     "values-te": [
       "సమకాలీకరించని పాట సాహిత్యం",
@@ -2242,7 +2292,8 @@
       "%1$s హెర్ట్జ్",
       "SponsorBlock (పాడ్‌కాస్ట్‌లు)",
       "పాడ్‌కాస్ట్ ఎపిసోడ్‌లలో మాత్రమే స్పాన్సర్లు, స్వీయ ప్రచారం మరియు ప్రతిస్పందన అభ్యర్థనలను దాటవేయండి. (https://sponsor.ajay.app)",
-      "ప్రచార భాగం దాటవేయబడింది"
+      "ప్రచార భాగం దాటవేయబడింది",
+      "ప్లే చేయబడింది"
     ],
     "values-th": [
       "เนื้อเพลงไม่มีการจับเวลา",
@@ -2286,7 +2337,8 @@
       "%1$s เฮิรตซ์",
       "SponsorBlock (พอดแคสต์)",
       "ข้ามผู้สนับสนุน การโปรโมตตนเอง และคำขอให้มีส่วนร่วมเฉพาะในตอนของพอดแคสต์เท่านั้น (https://sponsor.ajay.app)",
-      "ข้ามช่วงโปรโมตแล้ว"
+      "ข้ามช่วงโปรโมตแล้ว",
+      "เล่นแล้ว"
     ],
     "values-tr": [
       "Eşzamanlanmamış şarkı sözleri",
@@ -2330,7 +2382,8 @@
       "%1$s Hz",
       "SponsorBlock (podcastler)",
       "Sponsorları, öz tanıtımı ve etkileşim çağrılarını yalnızca podcast bölümlerinde atla. (https://sponsor.ajay.app)",
-      "Tanıtım bölümü atlandı"
+      "Tanıtım bölümü atlandı",
+      "Oynatıldı"
     ],
     "values-uk": [
       "Несинхронізований текст",
@@ -2374,7 +2427,8 @@
       "%1$s Гц",
       "SponsorBlock (подкасти)",
       "Пропускати спонсорські вставки, саморекламу та заклики до взаємодії лише в епізодах подкастів. (https://sponsor.ajay.app)",
-      "Рекламний сегмент пропущено"
+      "Рекламний сегмент пропущено",
+      "Прослухано"
     ],
     "values-ur": [
       "غیر ہم وقت گانے کے بول",
@@ -2418,7 +2472,8 @@
       "%1$s ہرٹز",
       "SponsorBlock (پوڈکاسٹ)",
       "صرف پوڈکاسٹ اقساط میں اسپانسرز، ذاتی تشہیر اور ردعمل کی درخواستیں چھوڑیں۔ (https://sponsor.ajay.app)",
-      "تشہیری حصہ چھوڑ دیا گیا"
+      "تشہیری حصہ چھوڑ دیا گیا",
+      "چلایا گیا"
     ],
     "values-vi": [
       "Lời bài hát chưa đồng bộ",
@@ -2462,7 +2517,8 @@
       "%1$s Hz",
       "SponsorBlock (podcast)",
       "Chỉ bỏ qua nhà tài trợ, tự quảng bá và lời kêu gọi tương tác trong các tập podcast. (https://sponsor.ajay.app)",
-      "Đã bỏ qua đoạn quảng bá"
+      "Đã bỏ qua đoạn quảng bá",
+      "Đã phát"
     ],
     "values-zh-rCN": [
       "未同步歌词",
@@ -2506,7 +2562,8 @@
       "%1$s 赫兹",
       "SponsorBlock（播客）",
       "仅在播客单集中跳过赞助、自我推广和互动请求片段。 (https://sponsor.ajay.app)",
-      "已跳过推广片段"
+      "已跳过推广片段",
+      "已播放"
     ],
     "values-zh-rTW": [
       "未同步歌詞",
@@ -2550,7 +2607,8 @@
       "%1$s 赫茲",
       "SponsorBlock（播客）",
       "僅在播客單集中略過贊助、自我推廣及互動請求片段。 (https://sponsor.ajay.app)",
-      "已略過推廣片段"
+      "已略過推廣片段",
+      "已播放"
     ]
   }
 }

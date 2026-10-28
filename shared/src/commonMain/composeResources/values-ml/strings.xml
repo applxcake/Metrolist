@@ -425,4 +425,5 @@
     <string name="sponsorblock_podcasts">SponsorBlock (പോഡ്‌കാസ്റ്റുകൾ)</string>
     <string name="sponsorblock_podcasts_description">പോഡ്‌കാസ്റ്റ് എപ്പിസോഡുകളിൽ മാത്രം സ്പോൺസർമാർ, സ്വയംപ്രചാരണം, പ്രതികരണ അഭ്യർത്ഥനകൾ എന്നിവ ഒഴിവാക്കുക. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">പ്രചാരണ ഭാഗം ഒഴിവാക്കി</string>
+    <string name="episode_played">പ്ലേ ചെയ്തത്</string>
 </resources>
