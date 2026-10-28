@@ -1618,11 +1618,7 @@ object PlayerState {
                     if (episode?.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" && second / 5L != lastSavedEpisodeSecond / 5L) {
                         lastSavedEpisodeSecond = second
                         val duration = player.duration.value
-                        val position =
-                            player.currentPosition.value.takeUnless {
-                                duration > 0L && (duration - it < 30_000L || it >= duration * 95L / 100L)
-                            }
-                        PodcastLibrary.updatePlaybackPosition(database, episode, position)
+                        PodcastLibrary.updatePlaybackPosition(database, episode, player.currentPosition.value, duration)
                     }
                 }
         }
@@ -1727,7 +1723,7 @@ object PlayerState {
                 if (transitions.onEof(completedPlaybackInstanceId)) return@collect
 
                 currentTrack?.takeIf { it.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" }?.let {
-                    PodcastLibrary.updatePlaybackPosition(database, it, null)
+                    PodcastLibrary.updatePlaybackPosition(database, it, player.currentPosition.value, player.duration.value)
                 }
                 skipNext(fromEOF = true)
             }

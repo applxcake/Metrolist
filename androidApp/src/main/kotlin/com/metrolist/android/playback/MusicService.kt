@@ -106,6 +106,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.getAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
@@ -267,6 +269,14 @@ class MusicService :
     private lateinit var scrobbleManager: ScrobbleManager
 
     private lateinit var syncPlayback: AndroidDeviceConnectPlayback
+    private val podcastWriterScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val podcastProgress by lazy {
+        PodcastPlaybackProgress(
+            writerScope = podcastWriterScope,
+            save = { song, position, duration -> PodcastLibrary.updatePlaybackPosition(database, song, position, duration) },
+            onError = { Timber.e(it, "Failed to persist podcast progress") },
+        )
+    }
     private lateinit var listeningHistory: AndroidListeningHistory
     private val externalReportingEnabled: Boolean get() = listeningHistory.enabled
     lateinit var sleepTimerController: SleepTimerController
@@ -756,6 +766,13 @@ class MusicService :
     }
 
     private fun observePlaybackEvents() {
+        serviceScope.launch {
+            merge(
+                player.currentSong.map { Unit },
+                player.currentPosition.map { Unit },
+                player.isPlaying.map { Unit },
+            ).collect { updatePodcastProgress() }
+        }
         serviceScope.launch {
             observeSponsorBlockSkipping(
                 currentSong = player.currentSong,
@@ -1717,6 +1734,15 @@ class MusicService :
         )
     }
 
+    private fun updatePodcastProgress() {
+        podcastProgress.update(
+            player.currentSong.value,
+            player.currentPosition.value,
+            player.duration.value,
+            player.isPlaying.value,
+        )
+    }
+
     private fun startPlaybackPersistence() {
         serviceScope.launch(Dispatchers.IO) {
             for (request in playbackPersistenceRequests) {
@@ -2112,16 +2138,21 @@ class MusicService :
 
     override fun onDestroy() {
         if (!::player.isInitialized) {
+            podcastWriterScope.cancel()
             serviceScope.cancel()
             super.onDestroy()
             return
         }
         // Bound lifecycle blocking while the independent writer can still finish a slow checkpoint.
         val checkpoint = saveFinalPlaybackState()
+        updatePodcastProgress()
+        val podcastWrite = podcastProgress.flush()
+        if (podcastWrite == null) podcastWriterScope.cancel() else podcastWrite.invokeOnCompletion { podcastWriterScope.cancel() }
         val historyWrite = listeningHistory.flush()
         runBlocking {
             awaitFinalPlaybackCheckpoint(checkpoint)
             awaitFinalPlaybackCheckpoint(historyWrite)
+            awaitFinalPlaybackCheckpoint(podcastWrite)
         }
         isRunning = false
         running.value = false

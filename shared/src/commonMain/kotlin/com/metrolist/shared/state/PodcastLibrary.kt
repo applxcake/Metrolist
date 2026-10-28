@@ -8,6 +8,7 @@ import com.metrolist.shared.db.entities.SetVideoIdEntity
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.entities.isEpisodeComplete
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
@@ -28,12 +29,10 @@ object PodcastLibrary {
     suspend fun episodePosition(
         database: MusicDatabase,
         episodeId: String,
-    ): Long? =
-        database
-            .dao()
-            .getSongById(episodeId)
-            ?.song
-            ?.playbackPosition
+    ): Long? {
+        val song = database.dao().getSongById(episodeId)?.song ?: return null
+        return song.playbackPosition?.takeUnless { isEpisodeComplete(it, song.duration.toLong() * 1000L) }
+    }
 
     suspend fun synchronize(
         database: MusicDatabase,
@@ -147,13 +146,14 @@ object PodcastLibrary {
     suspend fun updatePlaybackPosition(
         database: MusicDatabase,
         song: SongItem,
-        positionMs: Long?,
-    ) {
+        positionMs: Long,
+        durationMs: Long = song.duration?.times(1000L) ?: 0L,
+    ) = database.withDatabaseTransaction {
         val existing = database.dao().getSongById(song.id)?.song
         database.dao().upsert(
             existing?.copy(
                 title = song.title,
-                duration = song.duration?.toInt() ?: existing.duration,
+                duration = durationMs.takeIf { it > 0L }?.div(1000L)?.toInt() ?: existing.duration,
                 thumbnailUrl = song.thumbnail ?: existing.thumbnailUrl,
                 albumId = song.podcastId ?: song.album?.id ?: existing.albumId,
                 albumName = song.album?.name ?: existing.albumName,
@@ -162,7 +162,7 @@ object PodcastLibrary {
             ) ?: SongEntity(
                 id = song.id,
                 title = song.title,
-                duration = song.duration?.toInt() ?: -1,
+                duration = durationMs.takeIf { it > 0L }?.div(1000L)?.toInt() ?: -1,
                 thumbnailUrl = song.thumbnail,
                 albumId = song.podcastId ?: song.album?.id,
                 albumName = song.album?.name,

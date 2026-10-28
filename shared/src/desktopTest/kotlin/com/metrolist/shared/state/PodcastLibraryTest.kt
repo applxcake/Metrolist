@@ -8,6 +8,7 @@ import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SongItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -25,6 +26,64 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class PodcastLibraryTest {
+    @Test
+    fun persistedCheckpointsDistinguishPartialAndCompletedWithoutLosingMetadata() =
+        runBlocking {
+            val path = Files.createTempDirectory("podcast-checkpoint").resolve("music.db")
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val song =
+                    SongItem(
+                        id = "episode",
+                        title = "Episode",
+                        artists = emptyList(),
+                        thumbnail = null,
+                        album = null,
+                        musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
+                    )
+                database.dao().upsert(SongEntity(song.id, song.title, liked = true, totalPlayTime = 60_000, customTitle = "Custom"))
+                PodcastLibrary.updatePlaybackPosition(database, song, 2_813_000, 8_636_000)
+                val partial =
+                    database
+                        .dao()
+                        .episodeListeningProgress()
+                        .first()
+                        .single()
+                assertEquals(false, partial.isComplete())
+                assertEquals(2_813_000L, PodcastLibrary.episodePosition(database, song.id))
+                assertEquals(2813f / 8636f, partial.fraction())
+                PodcastLibrary.updatePlaybackPosition(database, song, 8_636_000, 8_636_000)
+                assertEquals(
+                    true,
+                    database
+                        .dao()
+                        .episodeListeningProgress()
+                        .first()
+                        .single()
+                        .isComplete(),
+                )
+                assertNull(PodcastLibrary.episodePosition(database, song.id))
+                val stored = database.dao().getSongById(song.id)!!.song
+                assertEquals(true, stored.liked)
+                assertEquals(60_000L, stored.totalPlayTime)
+                assertEquals("Custom", stored.customTitle)
+                PodcastLibrary.updatePlaybackPosition(database, song, 10_000, 8_636_000)
+                assertEquals(
+                    false,
+                    database
+                        .dao()
+                        .episodeListeningProgress()
+                        .first()
+                        .single()
+                        .isComplete(),
+                )
+                assertEquals(10_000L, PodcastLibrary.episodePosition(database, song.id))
+            } finally {
+                database.close()
+                path.parent.toFile().deleteRecursively()
+            }
+        }
+
     @Test
     fun listeningProgressIncludesHistoryAndCheckpointsButNotUnplayedSavedEpisodes() =
         runBlocking {

@@ -26,6 +26,8 @@ Legacy browser `onConnectAsync` authorization must complete immediately. Those b
 
 Outside the trusted and Android Auto groups, controllers with a verified package identity may use playback transport, select queue items and rate the current song without library browsing or queue replacement. Other controllers receive read-only session access.
 
+Podcast episode positions are saved through shared `PodcastLibrary` on pause, track change, service shutdown and every five seconds during playback, independently of queue persistence and listening-history settings. Shutdown flushes ordered background writes. Episode rows show partial progress until the saved position reaches 95% or less than 30 seconds remain, matching desktop resume behavior. Completed checkpoints remain stored for the Played indicator but are excluded from resume lookup; history without a position does not establish completion.
+
 ## Optional work and maintenance
 
 Reading the Listen Together guest-lock state must not create its network client. Create its full manager for room screens, invitations or persisted sessions. Restore Spotify only when an import needs it. Keep file/font validation and large decoding work off the main thread. Download queues restore on IO independently of activity startup; queue mutations and service draining wait for that restoration.
