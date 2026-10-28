@@ -137,7 +137,7 @@ fun SubtitleOverlay(
                             ActiveLyricsLineContent(
                                 entry = line,
                                 isActive = lyricsPosition >= line.time && lyricsPosition <= lineEndTime,
-                                currentPosition = lyricsPosition,
+                                positionProvider = { lyricsPosition },
                                 lineEndTimeMs = lineEndTime,
                                 isPlaying = PlayerState.isPlaying,
                                 textColor = Color.White,

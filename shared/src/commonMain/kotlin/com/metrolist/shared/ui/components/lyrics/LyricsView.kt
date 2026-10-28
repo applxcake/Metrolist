@@ -237,6 +237,7 @@ fun LyricsView(
                 isPlaying = isPlaying,
                 songId = songId?.toString(),
                 isCasting = isCasting,
+                enabled = !isLoading && isLrcSynced,
             )
         } else {
             rememberSmoothLyricsPositionState(
@@ -244,6 +245,7 @@ fun LyricsView(
                 isPlaying = isPlaying,
                 songId = songId?.toString(),
                 isCasting = isCasting,
+                enabled = !isLoading && isLrcSynced,
             )
         }
     // Changes every frame: read it only in derived states and in the few items that animate with it,

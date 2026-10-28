@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.round
+import kotlin.time.TimeSource
 
 internal data class RomanizedWordCluster(
     val wordIndex: Int,
@@ -1681,8 +1682,12 @@ internal fun LaunchWiperAnimation(
     LaunchedEffect(isActiveLine, alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
         if (!isActiveLine) return@LaunchedEffect
         var firstEmission = animState.isFirstRun
-        snapshotFlow { activeSylIdxState.value to currentPositionProvider() }
-            .collectLatest { (activeSylIdx, currentPosition) ->
+        val startMark = TimeSource.Monotonic.markNow()
+        snapshotFlow {
+            WiperAnimationSample(activeSylIdxState.value, currentPositionProvider(), startMark.elapsedNow().inWholeMilliseconds)
+        }.wiperAnimationStarts(if (isPlaying) playbackSpeed else 0f)
+            .collectLatest { (activeSylIdx) ->
+                val currentPosition = currentPositionProvider()
                 val isFirstRun = firstEmission
                 firstEmission = false
                 if (activeSylIdx == -1) {

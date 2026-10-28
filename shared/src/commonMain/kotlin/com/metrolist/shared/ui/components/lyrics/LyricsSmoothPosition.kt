@@ -72,6 +72,7 @@ fun rememberSmoothLyricsPositionState(
     playbackSpeed: Float = Settings.shared.playbackSpeed,
     maxPosition: Long = Long.MAX_VALUE,
     isCasting: Boolean = false,
+    enabled: Boolean = true,
 ): LongState {
     val boundedMaxPosition = maxPosition.coerceAtLeast(0L)
     val smoothPosition =
@@ -80,7 +81,8 @@ fun rememberSmoothLyricsPositionState(
         }
     val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
 
-    LaunchedEffect(isPlaying, isCasting, songId, frameInterval, boundedMaxPosition) {
+    LaunchedEffect(enabled, isPlaying, isCasting, songId, frameInterval, boundedMaxPosition) {
+        if (!enabled) return@LaunchedEffect
         val initialPosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
         smoothPosition.longValue = initialPosition
         if (!isPlaying || isCasting) {
@@ -158,6 +160,7 @@ fun rememberSmoothLyricsPositionState(
     playbackSpeed: Float = Settings.shared.playbackSpeed,
     maxPosition: Long = Long.MAX_VALUE,
     isCasting: Boolean = false,
+    enabled: Boolean = true,
 ): LongState {
     val positionFlow = remember(songId) { MutableStateFlow(currentPosition) }
     LaunchedEffect(currentPosition) {
@@ -171,6 +174,7 @@ fun rememberSmoothLyricsPositionState(
         playbackSpeed = playbackSpeed,
         maxPosition = maxPosition,
         isCasting = isCasting,
+        enabled = enabled,
     )
 }
 

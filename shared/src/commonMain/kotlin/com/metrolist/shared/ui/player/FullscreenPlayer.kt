@@ -53,12 +53,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,7 +112,7 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -618,18 +620,21 @@ private fun SubtitleOverlay(
     val lyrics = uiState.lyrics
     if (!LyricsUtils.hasPlaybackTiming(lyrics)) return
     val lyricsOffsetMs = uiState.lyricsOffsetMs
-    val lyricsPosition =
-        lyricsPositionForOffset(
-            rememberSmoothLyricsPosition(
-                positionFlow = currentPositionFlow,
-                isPlaying = isPlaying && LocalPlayerContentActive.current,
-                songId = uiState.currentSong?.id,
-                isCasting = isCasting,
-            ),
-            lyricsOffsetMs,
+    val smoothPositionState =
+        rememberSmoothLyricsPositionState(
+            positionFlow = currentPositionFlow,
+            isPlaying = isPlaying && LocalPlayerContentActive.current,
+            songId = uiState.currentSong?.id,
+            isCasting = isCasting,
         )
+    val lyricsPositionState =
+        remember(smoothPositionState, lyricsOffsetMs) {
+            derivedStateOf { lyricsPositionForOffset(smoothPositionState.longValue, lyricsOffsetMs) }
+        }
 
-    val currentLineIndex = LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
+    val currentLineIndex by remember(lyrics, lyricsPositionState) {
+        derivedStateOf(structuralEqualityPolicy()) { LyricsUtils.findCurrentLineIndex(lyrics, lyricsPositionState.value) }
+    }
     val currentLine = lyrics.getOrNull(currentLineIndex)
     val nextLine = lyrics.getOrNull(currentLineIndex + 1)
 
@@ -640,23 +645,22 @@ private fun SubtitleOverlay(
             0L
         }
 
-    val inSignificantGap =
-        currentLine != null &&
-            nextLine != null &&
-            lyricsPosition > lineEndTime &&
-            (nextLine.time - lineEndTime) > 5000L
-
-    val afterLastLine =
-        currentLine != null &&
-            nextLine == null &&
-            lyricsPosition > lineEndTime + 2000L
-
-    val isBeforeFirstLine =
-        currentLineIndex == -1 &&
-            (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
-            lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
-
-    val isVisible = currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
+    val isVisible by remember(lyrics, currentLineIndex, currentLine, nextLine, lineEndTime, lyricsPositionState) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val lyricsPosition = lyricsPositionState.value
+            val inSignificantGap =
+                currentLine != null &&
+                    nextLine != null &&
+                    lyricsPosition > lineEndTime &&
+                    (nextLine.time - lineEndTime) > 5000L
+            val afterLastLine = currentLine != null && nextLine == null && lyricsPosition > lineEndTime + 2000L
+            val isBeforeFirstLine =
+                currentLineIndex == -1 &&
+                    (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
+                    lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
+            currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
+        }
+    }
 
     Box(
         modifier =
@@ -714,14 +718,17 @@ private fun SubtitleOverlay(
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
-                        targetState = currentLine,
+                        targetState = currentLine to lineEndTime,
                         transitionSpec = {
                             (fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 4 }))
                                 .togetherWith(fadeOut(animationSpec = tween(200)))
                         },
                         label = "subtitleContentSwitch",
-                    ) { line ->
+                    ) { (line, displayedLineEndTime) ->
                         if (line != null) {
+                            val isActive by remember(line, displayedLineEndTime, lyricsPositionState) {
+                                derivedStateOf(structuralEqualityPolicy()) { lyricsPositionState.value in line.time..displayedLineEndTime }
+                            }
                             val style =
                                 MaterialTheme.typography.titleMedium.copy(
                                     fontSize = Settings.shared.subtitleTextSize.sp,
@@ -730,9 +737,9 @@ private fun SubtitleOverlay(
                                 )
                             ActiveLyricsLineContent(
                                 entry = line,
-                                isActive = lyricsPosition >= line.time && lyricsPosition <= lineEndTime,
-                                currentPosition = lyricsPosition,
-                                lineEndTimeMs = lineEndTime,
+                                isActive = isActive,
+                                positionProvider = { lyricsPositionState.value },
+                                lineEndTimeMs = displayedLineEndTime,
                                 isPlaying = isPlaying,
                                 textColor = Color.White,
                                 lyricStyle = style,

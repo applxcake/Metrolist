@@ -126,7 +126,7 @@ fun ActiveLyricsLine(
                     ActiveLyricsLineContent(
                         entry = line,
                         isActive = lyricsPosition in line.time..lineEndTime,
-                        currentPosition = lyricsPosition,
+                        positionProvider = { lyricsPosition },
                         lineEndTimeMs = lineEndTime,
                         isPlaying = isPlaying,
                         textColor = textColor,

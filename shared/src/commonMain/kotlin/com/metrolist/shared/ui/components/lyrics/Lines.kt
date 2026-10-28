@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -244,7 +245,7 @@ internal fun LyricsEntry.hasTimedRomanization(): Boolean =
 fun ActiveLyricsLineContent(
     entry: LyricsEntry,
     isActive: Boolean,
-    currentPosition: Long,
+    positionProvider: () -> Long,
     lineEndTimeMs: Long,
     isPlaying: Boolean,
     textColor: Color,
@@ -255,6 +256,7 @@ fun ActiveLyricsLineContent(
     fillWidth: Boolean = true,
     singleLine: Boolean = false,
 ) {
+    val currentPositionProvider by rememberUpdatedState(positionProvider)
     val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
     val romanizeAsMainSetting = Settings.shared.lyricsRomanizeAsMain
     val animationStyleSetting = Settings.shared.lyricsAnimationStyle
@@ -347,7 +349,7 @@ fun ActiveLyricsLineContent(
                 mainText = displayText,
                 words = mainWords,
                 isActiveLine = isActive,
-                positionProvider = { currentPosition },
+                positionProvider = { currentPositionProvider() },
                 adjustedEndTimeMs = lineEndTimeMs.takeIf { it != Long.MAX_VALUE },
                 lyricStyle = mainStyle,
                 lineColor = { color },
@@ -369,12 +371,16 @@ fun ActiveLyricsLineContent(
                     remember(displayText, mainStyle, textMeasurer) {
                         textMeasurer.measure(displayText, mainStyle)
                     }
-                val activeWordStart =
-                    mainWords
-                        ?.filterNot { it.isBackground }
-                        ?.takeWhile { currentPosition >= (it.endTime * 1000).toLong() }
-                        ?.sumOf { it.text.length + if (it.hasTrailingSpace) 1 else 0 }
-                        ?: 0
+                val activeWordStart by remember(mainWords) {
+                    derivedStateOf(structuralEqualityPolicy()) {
+                        val currentPosition = currentPositionProvider()
+                        mainWords
+                            ?.filterNot { it.isBackground }
+                            ?.takeWhile { currentPosition >= (it.endTime * 1000).toLong() }
+                            ?.sumOf { it.text.length + if (it.hasTrailingSpace) 1 else 0 }
+                            ?: 0
+                    }
+                }
                 LaunchedEffect(activeWordStart, measuredText, scrollState.maxValue) {
                     if (activeWordStart > 0 && activeWordStart < displayText.length) {
                         val wordX = measuredText.getBoundingBox(activeWordStart).left.toInt()
@@ -440,7 +446,7 @@ fun ActiveLyricsLineContent(
                         mainText = displayedSecondary,
                         words = secondaryWords,
                         isActiveLine = isActive,
-                        positionProvider = { currentPosition },
+                        positionProvider = { currentPositionProvider() },
                         adjustedEndTimeMs = lineEndTimeMs.takeIf { it != Long.MAX_VALUE },
                         lyricStyle = displayedSecondaryStyle,
                         lineColor = { secondaryColor },

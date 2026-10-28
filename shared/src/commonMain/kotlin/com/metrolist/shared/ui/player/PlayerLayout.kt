@@ -65,9 +65,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -146,7 +148,7 @@ import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsView
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
 import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -1668,19 +1670,22 @@ internal fun ActiveLyricsLine(
     modifier: Modifier = Modifier,
 ) {
     if (!showLyrics || !LyricsUtils.hasPlaybackTiming(lyrics)) return
-    val lyricsPosition =
-        lyricsPositionForOffset(
-            rememberSmoothLyricsPosition(
-                positionFlow = viewModel.currentPosition,
-                isPlaying = isPlaying && LocalPlayerContentActive.current,
-                songId = songId,
-                isCasting = isCasting,
-            ),
-            timingOffsetMs,
+    val smoothPositionState =
+        rememberSmoothLyricsPositionState(
+            positionFlow = viewModel.currentPosition,
+            isPlaying = isPlaying && LocalPlayerContentActive.current,
+            songId = songId,
+            isCasting = isCasting,
         )
+    val lyricsPositionState =
+        remember(smoothPositionState, timingOffsetMs) {
+            derivedStateOf { lyricsPositionForOffset(smoothPositionState.longValue, timingOffsetMs) }
+        }
 
     // Resolve from the offset-adjusted smooth position so line-synced lyrics do not lag the player state collector.
-    val currentLineIndex = if (showLyrics) LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition) else -1
+    val currentLineIndex by remember(lyrics, lyricsPositionState) {
+        derivedStateOf(structuralEqualityPolicy()) { LyricsUtils.findCurrentLineIndex(lyrics, lyricsPositionState.value) }
+    }
     val currentLine = lyrics.getOrNull(currentLineIndex)
     val nextLine = lyrics.getOrNull(currentLineIndex + 1)
 
@@ -1690,21 +1695,22 @@ internal fun ActiveLyricsLine(
                 .getLineEndTime(it, nextLine, LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS)
         } ?: 0L
 
-    val inSignificantGap =
-        currentLine != null &&
-            nextLine != null &&
-            lyricsPosition > lineEndTime &&
-            (nextLine.time - lineEndTime) > 5000L
-
-    val afterLastLine =
-        currentLine != null &&
-            nextLine == null &&
-            lyricsPosition > lineEndTime + 2000L
-
-    val isBeforeFirstLine =
-        currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L && lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
-
-    val isVisible = showLyrics && currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
+    val isVisible by remember(lyrics, currentLineIndex, currentLine, nextLine, lineEndTime, lyricsPositionState) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val lyricsPosition = lyricsPositionState.value
+            val inSignificantGap =
+                currentLine != null &&
+                    nextLine != null &&
+                    lyricsPosition > lineEndTime &&
+                    (nextLine.time - lineEndTime) > 5000L
+            val afterLastLine = currentLine != null && nextLine == null && lyricsPosition > lineEndTime + 2000L
+            val isBeforeFirstLine =
+                currentLineIndex == -1 &&
+                    (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
+                    lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
+            currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
+        }
+    }
 
     AnimatedVisibility(
         visible = isVisible,
@@ -1723,7 +1729,7 @@ internal fun ActiveLyricsLine(
                 )
             val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
             AnimatedContent(
-                targetState = currentLine,
+                targetState = currentLine to lineEndTime,
                 transitionSpec = {
                     (fadeIn(animationSpec = tween(400)) togetherWith fadeOut(animationSpec = tween(400)))
                         .using(SizeTransform(clip = true))
@@ -1731,13 +1737,16 @@ internal fun ActiveLyricsLine(
                 contentAlignment = Alignment.Center,
                 label = "activeLyricLineSwitch",
                 modifier = Modifier.sizeIn(minHeight = reservedLineHeight),
-            ) { line ->
+            ) { (line, displayedLineEndTime) ->
                 if (line != null) {
+                    val isActive by remember(line, displayedLineEndTime, lyricsPositionState) {
+                        derivedStateOf(structuralEqualityPolicy()) { lyricsPositionState.value in line.time..displayedLineEndTime }
+                    }
                     ActiveLyricsLineContent(
                         entry = line,
-                        isActive = lyricsPosition in line.time..lineEndTime,
-                        currentPosition = lyricsPosition,
-                        lineEndTimeMs = lineEndTime,
+                        isActive = isActive,
+                        positionProvider = { lyricsPositionState.value },
+                        lineEndTimeMs = displayedLineEndTime,
                         isPlaying = isPlaying,
                         textColor = textColor,
                         lyricStyle = style,
