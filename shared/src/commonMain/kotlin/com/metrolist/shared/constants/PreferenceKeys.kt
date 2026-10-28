@@ -157,6 +157,8 @@ val CachedCollectionSortKey = "cachedCollectionSort"
 val CachedCollectionSortDirectionKey = "cachedCollectionSortDirection"
 val DownloadedCollectionSortKey = "downloadedCollectionSort"
 val DownloadedCollectionSortDirectionKey = "downloadedCollectionSortDirection"
+val PlaylistSongSortingsKey = "playlistSongSortingsJson"
+val PlaylistCollectionSortingsKey = "playlistCollectionSortingsJson"
 
 val LibrarySortingByFilterKey = "library_sorting_by_filter"
 val LibrarySortDirectionKey = "library_sort_direction"

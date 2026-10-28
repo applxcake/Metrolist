@@ -118,6 +118,8 @@ import com.metrolist.shared.playlist.removeSongFromLocalPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibraryFilterType
+import com.metrolist.shared.settings.SavedPlaylistCollectionSorting
+import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -401,30 +403,30 @@ internal fun MobileSongCollectionScreen(
 ) {
     val scope = rememberCoroutineScope()
     val isStoredCollection = localPlaylistId == null && type in setOf("downloaded", "cached")
+    val isLikedCollection = localPlaylistId == null && type == "liked"
+    val playlistSortingKey = localPlaylistId?.let { "local:$it" } ?: "special:$type"
     var collectionEntries by remember(type) { mutableStateOf<List<CachedAudioEntity>>(emptyList()) }
     var collectionQuery by remember(type) { mutableStateOf("") }
-    var collectionSort by remember(type, localPlaylistId) {
-        mutableStateOf(
-            if (localPlaylistId == null && type == "downloaded") {
-                Settings.shared.downloadedCollectionSort
-            } else if (localPlaylistId == null && type == "cached") {
-                Settings.shared.cachedCollectionSort
-            } else {
-                CollectionSort.NEWEST
-            },
+    val defaultCollectionSort =
+        when {
+            type == "downloaded" -> Settings.shared.downloadedCollectionSort
+            type == "cached" -> Settings.shared.cachedCollectionSort
+            else -> CollectionSort.NEWEST
+        }
+    val defaultCollectionDirection =
+        when {
+            type == "downloaded" -> Settings.shared.downloadedCollectionSortDirection
+            type == "cached" -> Settings.shared.cachedCollectionSortDirection
+            else -> SortDirection.DESCENDING
+        }
+    val collectionSorting =
+        Settings.shared.playlistCollectionSorting(
+            playlistSortingKey,
+            defaultCollectionSort,
+            defaultCollectionDirection,
         )
-    }
-    var collectionDirection by remember(type, localPlaylistId) {
-        mutableStateOf(
-            if (localPlaylistId == null && type == "downloaded") {
-                Settings.shared.downloadedCollectionSortDirection
-            } else if (localPlaylistId == null && type == "cached") {
-                Settings.shared.cachedCollectionSortDirection
-            } else {
-                SortDirection.DESCENDING
-            },
-        )
-    }
+    val collectionSort = collectionSorting.sort
+    val collectionDirection = collectionSorting.direction
     val countIds =
         remember(isStoredCollection, collectionSort, collectionEntries) {
             if (isStoredCollection && collectionSort == CollectionSort.MOST_PLAYED) collectionEntries.map { it.songId } else emptyList()
@@ -459,24 +461,17 @@ internal fun MobileSongCollectionScreen(
     var isLoading by remember(type, localPlaylistId) { mutableStateOf(true) }
     var loadError by remember(type, localPlaylistId) { mutableStateOf(false) }
     var retryGeneration by remember(type, localPlaylistId) { mutableIntStateOf(0) }
-    var playlistSort by remember(type, localPlaylistId) {
-        mutableStateOf(
-            if (localPlaylistId != null) {
-                PlaylistSongSort.ORIGINAL
-            } else {
-                Settings.shared.likedSongSort
-            },
+    val defaultPlaylistSort = if (localPlaylistId != null) Settings.shared.playlistSongSort else Settings.shared.likedSongSort
+    val defaultPlaylistDirection =
+        if (localPlaylistId != null) Settings.shared.playlistSongSortDirection else Settings.shared.likedSongSortDirection
+    val playlistSorting =
+        Settings.shared.playlistSongSorting(
+            playlistSortingKey,
+            defaultPlaylistSort,
+            defaultPlaylistDirection,
         )
-    }
-    var playlistSortDirection by remember(type, localPlaylistId) {
-        mutableStateOf(
-            if (localPlaylistId != null) {
-                SortDirection.ASCENDING
-            } else {
-                Settings.shared.likedSongSortDirection
-            },
-        )
-    }
+    val playlistSort = playlistSorting.sort
+    val playlistSortDirection = playlistSorting.direction
     var playlistReorderMode by remember(type, localPlaylistId) { mutableStateOf(false) }
     val selection = rememberSelectionState(localPlaylistId ?: type)
     var selectionQuery by remember(localPlaylistId ?: type) { mutableStateOf("") }
@@ -626,7 +621,6 @@ internal fun MobileSongCollectionScreen(
         remember(localPlaylistId, playlistEntries, loadedSongs, blocked) {
             if (localPlaylistId != null) playlistEntries.map { it.first } else loadedSongs.filterNot(blocked::isBlocked)
         }
-    val isLikedCollection = localPlaylistId == null && type == "liked"
     val songs =
         remember(
             baseSongs,
@@ -881,24 +875,17 @@ internal fun MobileSongCollectionScreen(
                                 onQueryChange = { collectionQuery = it },
                                 sort = collectionSort,
                                 onSortChange = {
-                                    collectionSort = it
-                                    collectionDirection = it.defaultDirection
-                                    if (type == "downloaded") {
-                                        Settings.shared.downloadedCollectionSort = it
-                                        Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
-                                    } else {
-                                        Settings.shared.cachedCollectionSort = it
-                                        Settings.shared.cachedCollectionSortDirection = it.defaultDirection
-                                    }
+                                    Settings.shared.setPlaylistCollectionSorting(
+                                        playlistSortingKey,
+                                        SavedPlaylistCollectionSorting(it, it.defaultDirection),
+                                    )
                                 },
                                 sortDirection = collectionDirection,
                                 onSortDirectionChange = {
-                                    collectionDirection = it
-                                    if (type == "downloaded") {
-                                        Settings.shared.downloadedCollectionSortDirection = it
-                                    } else {
-                                        Settings.shared.cachedCollectionSortDirection = it
-                                    }
+                                    Settings.shared.setPlaylistCollectionSorting(
+                                        playlistSortingKey,
+                                        SavedPlaylistCollectionSorting(collectionSort, it),
+                                    )
                                 },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
@@ -912,12 +899,16 @@ internal fun MobileSongCollectionScreen(
                                 reorderMode = playlistReorderMode,
                                 canReorder = true,
                                 onSortChange = {
-                                    playlistSort = it
-                                    if (isLikedCollection) Settings.shared.likedSongSort = it
+                                    Settings.shared.setPlaylistSongSorting(
+                                        playlistSortingKey,
+                                        SavedPlaylistSongSorting(it, playlistSortDirection),
+                                    )
                                 },
                                 onSortDirectionChange = {
-                                    playlistSortDirection = it
-                                    if (isLikedCollection) Settings.shared.likedSongSortDirection = it
+                                    Settings.shared.setPlaylistSongSorting(
+                                        playlistSortingKey,
+                                        SavedPlaylistSongSorting(playlistSort, it),
+                                    )
                                 },
                                 onReorderModeChange = {
                                     playlistReorderMode = it

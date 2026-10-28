@@ -52,6 +52,10 @@ class PlaylistSongSortingTest {
         val restored = Settings(preferences)
         assertEquals(PlaylistSongSort.TITLE, restored.playlistSongSort)
         assertEquals(SortDirection.ASCENDING, restored.playlistSongSortDirection)
+        assertEquals(
+            listOf("3", "2", "1"),
+            songs.sortedForPlaylist(restored.playlistSongSort, restored.playlistSongSortDirection).map { it.id },
+        )
         assertEquals(PlaylistSongSort.DATE_ADDED, restored.likedSongSort)
         assertEquals(SortDirection.DESCENDING, restored.likedSongSortDirection)
         restored.likedSongSortDirection = SortDirection.ASCENDING

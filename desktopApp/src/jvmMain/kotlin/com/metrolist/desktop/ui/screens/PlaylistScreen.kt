@@ -102,6 +102,7 @@ import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.settings.HiddenLibraryItems
+import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -145,8 +146,26 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     val currentSongs = PlaylistAlbumState.playlistData.playlistSongs()
     val songs = remember(currentSongs) { currentSongs }
     val suggestions = PlaylistAlbumState.playlistData.playlistSuggestions()
-    var sortMode by remember { mutableStateOf(Settings.shared.playlistSongSort) }
-    var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    var sortMode by remember(playlistInfo?.id) {
+        mutableStateOf(
+            Settings.shared
+                .playlistSongSorting(
+                    "playlist:${playlistInfo?.id.orEmpty()}",
+                    Settings.shared.playlistSongSort,
+                    Settings.shared.playlistSongSortDirection,
+                ).sort,
+        )
+    }
+    var sortDirection by remember(playlistInfo?.id) {
+        mutableStateOf(
+            Settings.shared
+                .playlistSongSorting(
+                    "playlist:${playlistInfo?.id.orEmpty()}",
+                    Settings.shared.playlistSongSort,
+                    Settings.shared.playlistSongSortDirection,
+                ).direction,
+        )
+    }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
     val selection = rememberSelectionState(playlistInfo?.id)
@@ -476,12 +495,18 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         val selected = it
                         PlaylistAlbumState.withCompletePlaylist {
                             sortMode = selected
-                            Settings.shared.playlistSongSort = selected
+                            Settings.shared.setPlaylistSongSorting(
+                                "playlist:${playlistInfo?.id.orEmpty()}",
+                                SavedPlaylistSongSorting(selected, sortDirection),
+                            )
                         }
                     },
                     onSortDirectionChange = {
                         sortDirection = it
-                        Settings.shared.playlistSongSortDirection = it
+                        Settings.shared.setPlaylistSongSorting(
+                            "playlist:${playlistInfo?.id.orEmpty()}",
+                            SavedPlaylistSongSorting(sortMode, it),
+                        )
                     },
                     onReorderModeChange = {
                         selection.exit()

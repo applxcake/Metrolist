@@ -145,6 +145,7 @@ import com.metrolist.shared.model.preparePlaylistPresentation
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.settings.HiddenLibraryItems
+import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -239,8 +240,26 @@ fun PlaylistScreen(
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
     var searchOpen by remember(playlistInfo?.id) { mutableStateOf(false) }
-    var sortType by remember { mutableStateOf(Settings.shared.playlistSongSort) }
-    var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    var sortType by remember(playlistId) {
+        mutableStateOf(
+            Settings.shared
+                .playlistSongSorting(
+                    "playlist:$playlistId",
+                    Settings.shared.playlistSongSort,
+                    Settings.shared.playlistSongSortDirection,
+                ).sort,
+        )
+    }
+    var sortDirection by remember(playlistId) {
+        mutableStateOf(
+            Settings.shared
+                .playlistSongSorting(
+                    "playlist:$playlistId",
+                    Settings.shared.playlistSongSort,
+                    Settings.shared.playlistSongSortDirection,
+                ).direction,
+        )
+    }
     val listState = rememberLazyListState()
     val selection = rememberSelectionState(playlistInfo?.id)
     val isEditablePlaylist =
@@ -725,11 +744,17 @@ fun PlaylistScreen(
                             canReorder = isEditablePlaylist,
                             onSortChange = {
                                 sortType = it
-                                Settings.shared.playlistSongSort = it
+                                Settings.shared.setPlaylistSongSorting(
+                                    "playlist:$playlistId",
+                                    SavedPlaylistSongSorting(it, sortDirection),
+                                )
                             },
                             onSortDirectionChange = {
                                 sortDirection = it
-                                Settings.shared.playlistSongSortDirection = it
+                                Settings.shared.setPlaylistSongSorting(
+                                    "playlist:$playlistId",
+                                    SavedPlaylistSongSorting(sortType, it),
+                                )
                             },
                             onReorderModeChange = {
                                 selection.exit()

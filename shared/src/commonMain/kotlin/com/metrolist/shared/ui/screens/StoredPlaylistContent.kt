@@ -49,6 +49,8 @@ import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
+import com.metrolist.shared.settings.SavedPlaylistCollectionSorting
+import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
@@ -91,20 +93,42 @@ fun StoredPlaylistContent(
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit = { _, _, content -> content() },
 ) {
     val isDownloadedCollection = id == "local:downloaded"
+    val playlistSortingKey = "special:${id.removePrefix("local:")}"
+    val defaultCollectionSort = if (isDownloadedCollection) Settings.shared.downloadedCollectionSort else CollectionSort.NEWEST
+    val defaultCollectionDirection =
+        if (isDownloadedCollection) Settings.shared.downloadedCollectionSortDirection else SortDirection.DESCENDING
+    val defaultPlaylistSorting =
+        Settings.shared.playlistSongSorting(
+            playlistSortingKey,
+            Settings.shared.likedSongSort,
+            Settings.shared.likedSongSortDirection,
+        )
     var collectionDirection by remember(id) {
         mutableStateOf(
-            if (isDownloadedCollection) Settings.shared.downloadedCollectionSortDirection else SortDirection.DESCENDING,
+            Settings.shared
+                .playlistCollectionSorting(
+                    playlistSortingKey,
+                    defaultCollectionSort,
+                    defaultCollectionDirection,
+                ).direction,
         )
     }
     val playback = LocalPlaybackController.current
     val playbackState by remember(playback) { playback.listState }.collectAsState(playback.state.value.listState())
     var query by remember(id) { mutableStateOf("") }
     var collectionSort by remember(id) {
-        mutableStateOf(if (isDownloadedCollection) Settings.shared.downloadedCollectionSort else CollectionSort.NEWEST)
+        mutableStateOf(
+            Settings.shared
+                .playlistCollectionSorting(
+                    playlistSortingKey,
+                    defaultCollectionSort,
+                    defaultCollectionDirection,
+                ).sort,
+        )
     }
     LaunchedEffect(id, collectionSort) { onCollectionSortChange(collectionSort) }
-    var playlistSort by remember(id) { mutableStateOf(Settings.shared.likedSongSort) }
-    var playlistSortDirection by remember(id) { mutableStateOf(Settings.shared.likedSongSortDirection) }
+    var playlistSort by remember(id) { mutableStateOf(defaultPlaylistSorting.sort) }
+    var playlistSortDirection by remember(id) { mutableStateOf(defaultPlaylistSorting.direction) }
     var reorderMode by remember(id) { mutableStateOf(false) }
     val selection = rememberSelectionState(id)
     var confirmSelectedRemoval by remember { mutableStateOf(false) }
@@ -256,15 +280,18 @@ fun StoredPlaylistContent(
                             onSortChange = {
                                 collectionSort = it
                                 collectionDirection = it.defaultDirection
-                                if (isDownloadedCollection) {
-                                    Settings.shared.downloadedCollectionSort = it
-                                    Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
-                                }
+                                Settings.shared.setPlaylistCollectionSorting(
+                                    playlistSortingKey,
+                                    SavedPlaylistCollectionSorting(it, it.defaultDirection),
+                                )
                             },
                             sortDirection = collectionDirection,
                             onSortDirectionChange = {
                                 collectionDirection = it
-                                if (isDownloadedCollection) Settings.shared.downloadedCollectionSortDirection = it
+                                Settings.shared.setPlaylistCollectionSorting(
+                                    playlistSortingKey,
+                                    SavedPlaylistCollectionSorting(collectionSort, it),
+                                )
                             },
                             onClear = { confirmClear = true },
                             modifier = Modifier.padding(horizontal = 8.dp),
@@ -282,11 +309,17 @@ fun StoredPlaylistContent(
                             canReorder = true,
                             onSortChange = {
                                 playlistSort = it
-                                Settings.shared.likedSongSort = it
+                                Settings.shared.setPlaylistSongSorting(
+                                    playlistSortingKey,
+                                    SavedPlaylistSongSorting(it, playlistSortDirection),
+                                )
                             },
                             onSortDirectionChange = {
                                 playlistSortDirection = it
-                                Settings.shared.likedSongSortDirection = it
+                                Settings.shared.setPlaylistSongSorting(
+                                    playlistSortingKey,
+                                    SavedPlaylistSongSorting(playlistSort, it),
+                                )
                             },
                             onReorderModeChange = {
                                 reorderMode = it

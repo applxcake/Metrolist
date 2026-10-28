@@ -6,6 +6,7 @@ import com.metrolist.shared.constants.LibraryGridColumnsKey
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.model.CollectionSort
+import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
@@ -15,6 +16,44 @@ import kotlin.test.assertFalse
 import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
+    @Test
+    fun playlistSortingPersistsIndependentlyForEachPlaylist() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        val playlistA = "local:playlist-a"
+        val playlistB = "local:playlist-b"
+        val downloaded = "special:downloaded"
+        val cached = "special:cached"
+
+        settings.setPlaylistSongSorting(playlistA, SavedPlaylistSongSorting(PlaylistSongSort.TITLE, SortDirection.ASCENDING))
+        settings.setPlaylistSongSorting(playlistB, SavedPlaylistSongSorting(PlaylistSongSort.ARTIST, SortDirection.DESCENDING))
+        settings.setPlaylistSongSorting(downloaded, SavedPlaylistSongSorting(PlaylistSongSort.ALBUM, SortDirection.DESCENDING))
+        settings.setPlaylistCollectionSorting(downloaded, SavedPlaylistCollectionSorting(CollectionSort.SIZE, SortDirection.ASCENDING))
+        settings.setPlaylistCollectionSorting(cached, SavedPlaylistCollectionSorting(CollectionSort.NEWEST, SortDirection.DESCENDING))
+
+        val restored = Settings(backing)
+        assertEquals(
+            SavedPlaylistSongSorting(PlaylistSongSort.TITLE, SortDirection.ASCENDING),
+            restored.playlistSongSorting(playlistA, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING),
+        )
+        assertEquals(
+            SavedPlaylistSongSorting(PlaylistSongSort.ARTIST, SortDirection.DESCENDING),
+            restored.playlistSongSorting(playlistB, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING),
+        )
+        assertEquals(
+            SavedPlaylistSongSorting(PlaylistSongSort.ALBUM, SortDirection.DESCENDING),
+            restored.playlistSongSorting(downloaded, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING),
+        )
+        assertEquals(
+            SavedPlaylistCollectionSorting(CollectionSort.SIZE, SortDirection.ASCENDING),
+            restored.playlistCollectionSorting(downloaded, CollectionSort.NEWEST, SortDirection.DESCENDING),
+        )
+        assertEquals(
+            SavedPlaylistCollectionSorting(CollectionSort.NEWEST, SortDirection.DESCENDING),
+            restored.playlistCollectionSorting(cached, CollectionSort.SIZE, SortDirection.ASCENDING),
+        )
+    }
+
     @Test
     fun cachedCollectionSortingSurvivesRestartAndBackupIndependentlyOfDownloads() {
         val backing = MapSettings()

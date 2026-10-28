@@ -105,6 +105,8 @@ import com.metrolist.shared.constants.PlaybackPitchKey
 import com.metrolist.shared.constants.PlaybackSpeedKey
 import com.metrolist.shared.constants.PlayerConfigRemoteEtagKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
+import com.metrolist.shared.constants.PlaylistCollectionSortingsKey
+import com.metrolist.shared.constants.PlaylistSongSortingsKey
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
@@ -614,6 +616,8 @@ class Settings(
     var cachedCollectionSortDirection by preference(CachedCollectionSortDirectionKey, SortDirection.DESCENDING)
     var downloadedCollectionSort by preference(DownloadedCollectionSortKey, CollectionSort.NEWEST)
     var downloadedCollectionSortDirection by preference(DownloadedCollectionSortDirectionKey, SortDirection.DESCENDING)
+    private var playlistSongSortingsJson by preference(PlaylistSongSortingsKey, "{}")
+    private var playlistCollectionSortingsJson by preference(PlaylistCollectionSortingsKey, "{}")
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)
@@ -658,6 +662,41 @@ class Settings(
         },
     )
     private var librarySortingByFilterJson by preference(LibrarySortingByFilterKey, "{}")
+
+    fun playlistSongSorting(
+        playlistKey: String,
+        defaultSort: PlaylistSongSort,
+        defaultDirection: SortDirection,
+    ): SavedPlaylistSongSorting = playlistSongSortings()[playlistKey] ?: SavedPlaylistSongSorting(defaultSort, defaultDirection)
+
+    fun setPlaylistSongSorting(
+        playlistKey: String,
+        sorting: SavedPlaylistSongSorting,
+    ) {
+        playlistSongSortingsJson = Json.encodeToString(playlistSongSortings() + (playlistKey to sorting))
+    }
+
+    fun playlistCollectionSorting(
+        playlistKey: String,
+        defaultSort: CollectionSort,
+        defaultDirection: SortDirection,
+    ): SavedPlaylistCollectionSorting =
+        playlistCollectionSortings()[playlistKey] ?: SavedPlaylistCollectionSorting(defaultSort, defaultDirection)
+
+    fun setPlaylistCollectionSorting(
+        playlistKey: String,
+        sorting: SavedPlaylistCollectionSorting,
+    ) {
+        playlistCollectionSortingsJson = Json.encodeToString(playlistCollectionSortings() + (playlistKey to sorting))
+    }
+
+    private fun playlistSongSortings(): Map<String, SavedPlaylistSongSorting> =
+        runCatching { Json.decodeFromString<Map<String, SavedPlaylistSongSorting>>(playlistSongSortingsJson) }
+            .getOrDefault(emptyMap())
+
+    private fun playlistCollectionSortings(): Map<String, SavedPlaylistCollectionSorting> =
+        runCatching { Json.decodeFromString<Map<String, SavedPlaylistCollectionSorting>>(playlistCollectionSortingsJson) }
+            .getOrDefault(emptyMap())
 
     fun librarySorting(filter: LibraryFilterType): LibrarySorting =
         librarySortingByFilter()[filter.takeUnless { it == LibraryFilterType.DEFAULT } ?: LibraryFilterType.ALL]

@@ -144,6 +144,8 @@ import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
+import com.metrolist.shared.settings.SavedPlaylistCollectionSorting
+import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -281,17 +283,31 @@ fun AutoPlaylistScreen(
     var collectionQuery by remember { mutableStateOf("") }
     var collectionDirection by remember(currentType) {
         mutableStateOf(
-            if (currentType ==
-                "downloaded"
-            ) {
-                Settings.shared.downloadedCollectionSortDirection
-            } else {
-                Settings.shared.cachedCollectionSortDirection
-            },
+            Settings.shared
+                .playlistCollectionSorting(
+                    "special:$currentType",
+                    if (currentType == "downloaded") Settings.shared.downloadedCollectionSort else Settings.shared.cachedCollectionSort,
+                    if (currentType == "downloaded") {
+                        Settings.shared.downloadedCollectionSortDirection
+                    } else {
+                        Settings.shared.cachedCollectionSortDirection
+                    },
+                ).direction,
         )
     }
     var collectionSort by remember(currentType) {
-        mutableStateOf(if (currentType == "downloaded") Settings.shared.downloadedCollectionSort else Settings.shared.cachedCollectionSort)
+        mutableStateOf(
+            Settings.shared
+                .playlistCollectionSorting(
+                    "special:$currentType",
+                    if (currentType == "downloaded") Settings.shared.downloadedCollectionSort else Settings.shared.cachedCollectionSort,
+                    if (currentType == "downloaded") {
+                        Settings.shared.downloadedCollectionSortDirection
+                    } else {
+                        Settings.shared.cachedCollectionSortDirection
+                    },
+                ).sort,
+        )
     }
     val countIds =
         remember(currentType, collectionSort, collectionEntries) {
@@ -305,10 +321,24 @@ fun AutoPlaylistScreen(
         if (countIds.isEmpty()) flowOf(emptyMap()) else database.collectionPlayCounts(countIds)
     }.collectAsState(emptyMap())
     var playlistSort by remember(currentType) {
-        mutableStateOf(if (currentType == "liked") Settings.shared.likedSongSort else Settings.shared.playlistSongSort)
+        mutableStateOf(
+            Settings.shared
+                .playlistSongSorting(
+                    "special:$currentType",
+                    if (currentType == "liked") Settings.shared.likedSongSort else Settings.shared.playlistSongSort,
+                    if (currentType == "liked") Settings.shared.likedSongSortDirection else Settings.shared.playlistSongSortDirection,
+                ).sort,
+        )
     }
     var playlistSortDirection by remember(currentType) {
-        mutableStateOf(if (currentType == "liked") Settings.shared.likedSongSortDirection else Settings.shared.playlistSongSortDirection)
+        mutableStateOf(
+            Settings.shared
+                .playlistSongSorting(
+                    "special:$currentType",
+                    if (currentType == "liked") Settings.shared.likedSongSort else Settings.shared.playlistSongSort,
+                    if (currentType == "liked") Settings.shared.likedSongSortDirection else Settings.shared.playlistSongSortDirection,
+                ).direction,
+        )
     }
     // My top: the listening period, and whether the most (descending) or the least listened songs come first.
     var topPeriod by remember { mutableStateOf(TopPlaylistPeriod.ALL_TIME) }
@@ -788,22 +818,18 @@ fun AutoPlaylistScreen(
                                         onSortChange = {
                                             collectionSort = it
                                             collectionDirection = it.defaultDirection
-                                            if (currentType == "downloaded") {
-                                                Settings.shared.downloadedCollectionSort = it
-                                                Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
-                                            } else {
-                                                Settings.shared.cachedCollectionSort = it
-                                                Settings.shared.cachedCollectionSortDirection = it.defaultDirection
-                                            }
+                                            Settings.shared.setPlaylistCollectionSorting(
+                                                "special:$currentType",
+                                                SavedPlaylistCollectionSorting(it, it.defaultDirection),
+                                            )
                                         },
                                         sortDirection = collectionDirection,
                                         onSortDirectionChange = {
                                             collectionDirection = it
-                                            if (currentType == "downloaded") {
-                                                Settings.shared.downloadedCollectionSortDirection = it
-                                            } else {
-                                                Settings.shared.cachedCollectionSortDirection = it
-                                            }
+                                            Settings.shared.setPlaylistCollectionSorting(
+                                                "special:$currentType",
+                                                SavedPlaylistCollectionSorting(collectionSort, it),
+                                            )
                                         },
                                         modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
                                         showSearch = false,
@@ -831,16 +857,17 @@ fun AutoPlaylistScreen(
                                     canReorder = isLikedCollection,
                                     onSortChange = {
                                         playlistSort = it
-                                        if (isLikedCollection) Settings.shared.likedSongSort = it else Settings.shared.playlistSongSort = it
+                                        Settings.shared.setPlaylistSongSorting(
+                                            "special:$currentType",
+                                            SavedPlaylistSongSorting(it, playlistSortDirection),
+                                        )
                                     },
                                     onSortDirectionChange = {
                                         playlistSortDirection = it
-                                        if (isLikedCollection) {
-                                            Settings.shared.likedSongSortDirection = it
-                                        } else {
-                                            Settings.shared.playlistSongSortDirection =
-                                                it
-                                        }
+                                        Settings.shared.setPlaylistSongSorting(
+                                            "special:$currentType",
+                                            SavedPlaylistSongSorting(playlistSort, it),
+                                        )
                                     },
                                     onReorderModeChange = {
                                         likedReorderMode = it
