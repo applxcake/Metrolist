@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -203,7 +205,7 @@ private fun LyricsBgReveal(
     val pivotX =
         when (alignment) {
             TextAlign.Center, TextAlign.Justify -> 0.5f
-            TextAlign.End -> 1f
+            TextAlign.Right, TextAlign.End -> 1f
             else -> 0f
         }
     val pivotY = if (bgBeforeMain) 1f else 0f
@@ -785,18 +787,38 @@ internal fun InlineLyricsLine(
         remember(textColor, lineLook) { ColorProducer { textColor.copy(alpha = lineLook.translationAlpha) } }
 
     val displayedMainText = mainText.orEmpty()
-    val isRtlContent = remember(displayedMainText) { isRtlText(displayedMainText) }
+    val isRtlContent =
+        remember(displayedMainText, entry.text) {
+            isRtlText(displayedMainText) || isRtlText(entry.text)
+        }
     val hasJoiningScript = remember(displayedMainText) { isJoiningScript(displayedMainText) }
+
+    val layoutDirection = LocalLayoutDirection.current
+    val isVisuallyRightAligned =
+        when (alignment) {
+            TextAlign.Right -> true
+            TextAlign.Left -> false
+            TextAlign.Center, TextAlign.Justify -> false
+            TextAlign.End -> if (isRtlContent) false else layoutDirection != LayoutDirection.Rtl
+            else -> if (isRtlContent) true else layoutDirection == LayoutDirection.Rtl
+        }
+
+    val visualAlignment =
+        when {
+            alignment == TextAlign.Center || alignment == TextAlign.Justify -> TextAlign.Center
+            isVisuallyRightAligned -> TextAlign.Right
+            else -> TextAlign.Left
+        }
 
     val bodyFontFamily = MaterialTheme.typography.bodyLarge.fontFamily
     val mainStyle =
-        remember(lyricsTextSize, lyricsLineSpacing, hasJoiningScript, alignment, isRtlContent, bodyFontFamily) {
+        remember(lyricsTextSize, lyricsLineSpacing, hasJoiningScript, visualAlignment, isRtlContent, bodyFontFamily) {
             TextStyle(
                 fontSize = lyricsTextSize.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = (lyricsTextSize * lyricsLineSpacing).sp,
                 letterSpacing = if (hasJoiningScript) 0.sp else (-0.5).sp,
-                textAlign = alignment,
+                textAlign = visualAlignment,
                 textDirection = if (isRtlContent) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
                 fontFamily = bodyFontFamily,
                 textMotion = TextMotion.Animated,
@@ -832,22 +854,24 @@ internal fun InlineLyricsLine(
     val bgDisplayStyle = remember(bgStyle, bgText) { bgStyle.forDisplayedText(bgText) }
 
     val hAlign =
-        when (alignment) {
+        when (visualAlignment) {
             TextAlign.Center -> Alignment.CenterHorizontally
-            TextAlign.End -> Alignment.End
-            else -> Alignment.Start
+            TextAlign.Right -> if (layoutDirection == LayoutDirection.Rtl) Alignment.Start else Alignment.End
+            else -> if (layoutDirection == LayoutDirection.Rtl) Alignment.End else Alignment.Start
+        }
+
+    val pivotX =
+        when (visualAlignment) {
+            TextAlign.Center -> 0.5f
+            TextAlign.Right -> 1f
+            else -> 0f
         }
 
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .graphicsLayer {
-                    val s = lineLook.scale
-                    scaleX = s
-                    scaleY = s
-                    transformOrigin = TransformOrigin.Center
-                }.then(
+                .then(
                     if (isSelected) {
                         Modifier
                             .background(
@@ -870,13 +894,24 @@ internal fun InlineLyricsLine(
                     },
                 ).padding(horizontal = LYRICS_LINE_HORIZONTAL_PADDING, vertical = 12.dp),
         contentAlignment =
-            when (alignment) {
+            when (visualAlignment) {
                 TextAlign.Center -> Alignment.Center
-                TextAlign.End -> Alignment.CenterEnd
-                else -> Alignment.CenterStart
+                TextAlign.Right -> if (layoutDirection == LayoutDirection.Rtl) Alignment.CenterStart else Alignment.CenterEnd
+                else -> if (layoutDirection == LayoutDirection.Rtl) Alignment.CenterEnd else Alignment.CenterStart
             },
     ) {
-        Column(horizontalAlignment = hAlign) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val s = lineLook.scale
+                        scaleX = s
+                        scaleY = s
+                        transformOrigin = TransformOrigin(pivotX, 0.5f)
+                    },
+            horizontalAlignment = hAlign,
+        ) {
             val bgMargin = 10.dp
             val bgBeforeMain =
                 remember(mainWords, bgWords) {
@@ -940,7 +975,7 @@ internal fun InlineLyricsLine(
                         expressiveAccent = textColor,
                         isBackground = false,
                         focusedAlpha = focusedAlphaProvider,
-                        alignment = alignment,
+                        alignment = visualAlignment,
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
                         animationStyle = animStyle,
@@ -973,7 +1008,7 @@ internal fun InlineLyricsLine(
                     LyricsBgReveal(
                         visible = isActive || isSelectionMode,
                         bgBeforeMain = bgBeforeMain,
-                        alignment = alignment,
+                        alignment = visualAlignment,
                         onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
                         durationMs = { flipShifter?.scrollDurationMs ?: 400L },
                         zeta = { flipShifter?.scrollZeta ?: SPRING_ZETA_DEFAULT },
@@ -1001,7 +1036,7 @@ internal fun InlineLyricsLine(
                                     expressiveAccent = textColor,
                                     isBackground = true,
                                     focusedAlpha = focusedAlphaProvider,
-                                    alignment = alignment,
+                                    alignment = visualAlignment,
                                     textMeasurer = textMeasurer,
                                     isPlaying = isPlaying,
                                     animationStyle = animStyle,
@@ -1038,7 +1073,7 @@ internal fun InlineLyricsLine(
                                     expressiveAccent = textColor,
                                     isBackground = false,
                                     focusedAlpha = focusedAlphaProvider,
-                                    alignment = alignment,
+                                    alignment = visualAlignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
                                     isPlaying = isPlaying,
@@ -1080,7 +1115,7 @@ internal fun InlineLyricsLine(
                                     expressiveAccent = textColor,
                                     isBackground = false,
                                     focusedAlpha = focusedAlphaProvider,
-                                    alignment = alignment,
+                                    alignment = visualAlignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
                                     isPlaying = isPlaying,
@@ -1103,7 +1138,7 @@ internal fun InlineLyricsLine(
                     LyricsBgReveal(
                         visible = isActive || isSelectionMode,
                         bgBeforeMain = bgBeforeMain,
-                        alignment = alignment,
+                        alignment = visualAlignment,
                         onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
                         durationMs = { flipShifter?.scrollDurationMs ?: 400L },
                         zeta = { flipShifter?.scrollZeta ?: SPRING_ZETA_DEFAULT },
@@ -1130,7 +1165,7 @@ internal fun InlineLyricsLine(
                                     expressiveAccent = textColor,
                                     isBackground = true,
                                     focusedAlpha = focusedAlphaProvider,
-                                    alignment = alignment,
+                                    alignment = visualAlignment,
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
                                     isPlaying = isPlaying,
@@ -1173,7 +1208,7 @@ internal fun InlineLyricsLine(
                     text = translated,
                     style = translatedStyle ?: bgStyle,
                     color = translationColor,
-                    textAlign = alignment,
+                    textAlign = visualAlignment,
                     modifier =
                         translationFlipModifier
                             .fillMaxWidth()

@@ -1068,7 +1068,13 @@ fun LyricsView(
                                                 val idx = listItem.index
                                                 val isActive = activeLineIndices.contains(idx)
                                                 val signedDistance =
-                                                    if (predictiveLineIndex >= 0) {
+                                                    if (activeIndicesList.isNotEmpty()) {
+                                                        when {
+                                                            idx < activeIndicesList.first() -> idx - activeIndicesList.first()
+                                                            idx > activeIndicesList.last() -> idx - activeIndicesList.last()
+                                                            else -> 0
+                                                        }
+                                                    } else if (predictiveLineIndex >= 0) {
                                                         idx - predictiveLineIndex
                                                     } else {
                                                         idx - lastActiveLineIndex
