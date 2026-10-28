@@ -1792,7 +1792,7 @@
     <string name="basic_settings">Configurações básicas</string>
     <string name="lastfm_scrobble_percentage">Porcentagem: %1$d%2$s</string>
     <string name="lastfm_login_session_invalid">Resposta de sessão inválida</string>
-    <string name="listenbrainz_description">Conectar o ListenBrainz e ajustar o comportamento de scrobble</string>
+    <string name="listenbrainz_description">Conecte o ListenBrainz e ajuste o comportamento do scrobble</string>
     <string name="listenbrainz_connected_as">Conectado como %1$s</string>
     <string name="listenbrainz_not_connected">Não conectado</string>
     <string name="update_settings">Configurações de Atualização</string>
@@ -2209,14 +2209,14 @@
     <string name="pause_music_when_media_is_muted_desc">Pause a reprodução quando o volume do dispositivo estiver mutado e continue quando for restaurado</string>
     <string name="no_episode_description">Não há nenhuma descrição disponível para esse episódio.</string>
     <plurals name="episode_duration_hours">
-        <item quantity="one">%1$d hr.</item>
-        <item quantity="many">%1$d hr.</item>
-        <item quantity="other">%1$d hr.</item>
+        <item quantity="one">%1$d hr</item>
+        <item quantity="many">%1$d hr</item>
+        <item quantity="other">%1$d hr</item>
     </plurals>
     <plurals name="episode_duration_minutes">
-        <item quantity="one">%1$d min.</item>
-        <item quantity="many">%1$d min.</item>
-        <item quantity="other">%1$d min.</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="many">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <string name="database_newer_version">Sua biblioteca foi criada por uma versão nova do Metrolist (Base de dados %1$d; esse aplicativo suporta %2$d). Instale o novo aplicativo para o abrir. Sua biblioteca não foi mudada.</string>
     <string name="varispeed">Ativar o varispeed</string>
