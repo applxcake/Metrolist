@@ -348,9 +348,11 @@ fun LyricsView(
     val hasMultipleSingers =
         remember(lineAlignments, agents, lyrics, Settings.shared.respectAgentPositioning) {
             Settings.shared.respectAgentPositioning &&
-                (lineAlignments.values.distinct().size > 1 ||
-                    agents.size > 1 ||
-                    lyrics.mapNotNull { it.agent }.distinct().size > 1)
+                (
+                    lineAlignments.values.distinct().size > 1 ||
+                        agents.size > 1 ||
+                        lyrics.mapNotNull { it.agent }.distinct().size > 1
+                )
         }
 
     val providerTextAlign =

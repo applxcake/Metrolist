@@ -997,7 +997,7 @@ internal object FixedMotionDurationScale : MotionDurationScale {
 
 internal val LyricsClearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
 
-private val joiningLayerPaint = Paint()
+private val joiningLayerPaint by lazy { Paint() }
 
 private const val OPAQUE_EPS = 0.999f
 
