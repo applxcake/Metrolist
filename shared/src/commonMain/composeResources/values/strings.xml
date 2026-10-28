@@ -5042,6 +5042,8 @@
 <string name="listen_together_join_room_title">Join a room</string>
 <string name="equalizer_create_custom">Create custom EQ</string>
 <string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
+<string name="metroeq_q_value">Q: %1$s</string>
+<string name="metroeq_frequency_value">%1$s Hz</string>
 <string name="api_key">API key</string>
 <string name="credits">Credits</string>
 <string name="genre">Genre</string>
@@ -5227,4 +5229,5 @@
     <string name="backup_invalid_data">The backup could not be read or validated. It may be damaged or contain unsupported data.</string>
     <string name="search_history_removal_failed">Could not clear account search history. Please try again when connected.</string>
     <string name="ios_song_cache_transfer_description">After a song finishes, download a separate copy for offline playback. This uses additional data.</string>
+    <string name="onboarding_notification_new_releases">New release alerts (coming soon)</string>
 </resources>

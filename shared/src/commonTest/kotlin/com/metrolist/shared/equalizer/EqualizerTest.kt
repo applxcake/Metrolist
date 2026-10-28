@@ -189,6 +189,105 @@ class EqualizerTest {
     }
 
     @Test
+    fun bypassPreservesUnsavedTuningAndRestoresItLive() {
+        val profile = EqualizerProfiles.createCustom("Custom EQ")
+        EqualizerProfiles.editCurrent(
+            profile.copy(
+                bands =
+                    profile.bands.mapIndexed { index, band ->
+                        if (index ==
+                            0
+                        ) {
+                            band.copy(gain = 4.5)
+                        } else {
+                            band
+                        }
+                    },
+            ),
+        )
+        EqualizerProfiles.setPreamp(-3.0)
+
+        EqualizerProfiles.setEnabled(false)
+        assertEquals(EqualizerConfiguration(null, 0.0), EqualizerProfiles.configuration)
+        assertEquals(
+            4.5,
+            EqualizerProfiles.activeProfile
+                ?.bands
+                ?.first()
+                ?.gain,
+        )
+        assertEquals(-3.0, EqualizerProfiles.selectedConfiguration.preampDb)
+        assertTrue(EqualizerProfiles.hasUnsavedChanges)
+
+        EqualizerProfiles.saveCurrent("Saved while bypassed")
+        assertFalse(EqualizerProfiles.isEnabled)
+        assertEquals(EqualizerConfiguration(null, 0.0), EqualizerProfiles.configuration)
+
+        EqualizerProfiles.setEnabled(true)
+        assertEquals(
+            4.5,
+            EqualizerProfiles.configuration.profile
+                ?.bands
+                ?.first()
+                ?.gain,
+        )
+        assertEquals(-3.0, EqualizerProfiles.configuration.preampDb)
+    }
+
+    @Test
+    fun existingPreampWithoutAProfileRemainsActiveUntilBypassed() {
+        Settings.shared.audioBoostDb = 6f
+        assertEquals(6.0, EqualizerProfiles.configuration.preampDb)
+        assertTrue(EqualizerProfiles.isEnabled)
+
+        EqualizerProfiles.setEnabled(false)
+        assertEquals(0.0, EqualizerProfiles.configuration.preampDb)
+        assertEquals(6.0, EqualizerProfiles.selectedConfiguration.preampDb)
+    }
+
+    @Test
+    fun resetRestoresSavedBandParametersWithoutDiscardingOtherEdits() {
+        val saved = EqualizerProfiles.createCustom("Custom EQ")
+        EqualizerProfiles.editCurrent(
+            saved.copy(
+                bands =
+                    saved.bands.mapIndexed { index, band ->
+                        when (index) {
+                            0 -> band.copy(frequency = 45.0, gain = 5.0, q = 2.5)
+                            1 -> band.copy(gain = -4.0)
+                            else -> band
+                        }
+                    },
+            ),
+        )
+
+        EqualizerProfiles.resetBand(0)
+        assertEquals(saved.bands[0], EqualizerProfiles.activeProfile?.bands?.get(0))
+        assertEquals(
+            -4.0,
+            EqualizerProfiles.activeProfile
+                ?.bands
+                ?.get(1)
+                ?.gain,
+        )
+
+        EqualizerProfiles.resetAllBands()
+        assertEquals(saved.bands, EqualizerProfiles.activeProfile?.bands)
+        assertFalse(EqualizerProfiles.hasUnsavedChanges)
+    }
+
+    @Test
+    fun resetBuiltInPresetRestoresFactoryBands() {
+        EqualizerProfiles.activatePreset(EqualizerPreset.BASS, "Bass")
+        val original = checkNotNull(EqualizerProfiles.activeProfile)
+        EqualizerProfiles.editCurrent(original.copy(bands = original.bands.map { it.copy(gain = 0.0) }))
+
+        EqualizerProfiles.resetAllBands()
+
+        assertEquals(original.bands, EqualizerProfiles.activeProfile?.bands)
+    }
+
+    @Test
     fun workingConfigurationAndNamedProfilesSurviveRestartAndBackupRestore() {
         val store = MapSettings()
         Settings.replaceSharedForTest(Settings(store))

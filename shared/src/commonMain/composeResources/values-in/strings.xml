@@ -1750,4 +1750,7 @@
     <string name="onboarding_sentry_private">Kredensial, token, cookie, dan URL bertanda tangan tidak disertakan dalam laporan.</string>
     <string name="onboarding_account_picture">Foto profil %1$s</string>
     <string name="new_badge">Baru</string>
+    <string name="onboarding_notification_new_releases">Notifikasi rilis baru (akan segera hadir)</string>
+    <string name="metroeq_q_value">Q: %1$s</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
 </resources>

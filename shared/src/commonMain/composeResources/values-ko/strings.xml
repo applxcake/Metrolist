@@ -424,4 +424,6 @@
     <string name="new_badge">신규</string>
     <string name="start_typing_to_search_music">YouTube Music에서 검색하려면 입력하세요</string>
     <string name="filter_episodes">에피소드</string>
+    <string name="metroeq_q_value">Q: %1$s</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
 </resources>

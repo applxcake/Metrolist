@@ -36,7 +36,9 @@
     "metroeq_save_as",
     "metroeq_profile_name",
     "metroeq_custom_profile",
-    "metroeq_unsaved_changes"
+    "metroeq_unsaved_changes",
+    "metroeq_q_value",
+    "metroeq_frequency_value"
   ],
   "translations": {
     "values-ar": [
@@ -76,7 +78,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s هرتز"
     ],
     "values-be": [
       "Несінхранізаваны тэкст",
@@ -115,7 +119,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Гц"
     ],
     "values-bg": [
       "Несинхронизиран текст",
@@ -154,7 +160,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-bn": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -193,7 +201,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s হার্টজ"
     ],
     "values-bn-rIN": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -232,7 +242,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s হার্টজ"
     ],
     "values-bs": [
       "Nesinhronizirani tekst",
@@ -271,7 +283,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-ca": [
       "Lletres no sincronitzades",
@@ -310,7 +324,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-da": [
       "Usynkroniserede sangtekster",
@@ -349,7 +365,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-cs": [
       "Nesynchronizovaný text",
@@ -388,7 +406,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-de": [
       "Nicht synchronisierter Liedtext",
@@ -427,7 +447,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-el": [
       "Μη συγχρονισμένοι στίχοι",
@@ -466,7 +488,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-en": [
       "Unsynced lyrics",
@@ -505,7 +529,9 @@
       "Save as",
       "Profile name",
       "Custom profile",
-      "Unsaved changes"
+      "Unsaved changes",
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-en-rCA": [
       "Unsynced lyrics",
@@ -544,7 +570,9 @@
       "Save as",
       "Profile name",
       "Custom profile",
-      "Unsaved changes"
+      "Unsaved changes",
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-es": [
       "Letra sin sincronizar",
@@ -583,7 +611,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-es-rUS": [
       "Letra sin sincronizar",
@@ -622,7 +652,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-et": [
       "Sünkroonimata laulusõnad",
@@ -661,7 +693,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-fa": [
       "متن ترانه بدون همگام‌سازی",
@@ -700,7 +734,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s هرتز"
     ],
     "values-fi": [
       "Synkronoimattomat sanoitukset",
@@ -739,7 +775,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-fil": [
       "Lirikong walang tiyempo",
@@ -778,7 +816,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-fr": [
       "Paroles non synchronisées",
@@ -817,7 +857,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-hi": [
       "बिना समन्वय वाले बोल",
@@ -856,7 +898,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s हर्ट्ज़"
     ],
     "values-b+hi+Latn": [
       "Bina sync ke lyrics",
@@ -895,7 +939,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-hr": [
       "Nesinkronizirani stihovi",
@@ -934,7 +980,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-hu": [
       "Nem szinkronizált dalszöveg",
@@ -973,7 +1021,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-in": [
       "Lirik tanpa sinkronisasi",
@@ -1012,7 +1062,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-it": [
       "Testo non sincronizzato",
@@ -1051,7 +1103,9 @@
       "Salva con nome",
       "Nome del profilo",
       "Profilo personalizzato",
-      "Modifiche non salvate"
+      "Modifiche non salvate",
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-iw": [
       "מילים לא מסונכרנות",
@@ -1090,7 +1144,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s הרץ"
     ],
     "values-ja": [
       "同期なしの歌詞",
@@ -1129,7 +1185,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-ko": [
       "동기화되지 않은 가사",
@@ -1168,7 +1226,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-lt": [
       "Nesinchronizuoti dainų žodžiai",
@@ -1207,7 +1267,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-lv": [
       "Nesinhronizēti dziesmu vārdi",
@@ -1246,7 +1308,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-ml": [
       "സമന്വയിപ്പിക്കാത്ത വരികൾ",
@@ -1285,7 +1349,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s ഹെർട്സ്"
     ],
     "values-ms": [
       "Lirik tidak disegerakkan",
@@ -1324,7 +1390,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-ne": [
       "असिङ्क्रोनाइज गरिएका लिरिक्स",
@@ -1363,7 +1431,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s हर्ट्ज"
     ],
     "values-nb-rNO": [
       "Usynkronisert sangtekst",
@@ -1402,7 +1472,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-nl": [
       "Niet-gesynchroniseerde songtekst",
@@ -1441,7 +1513,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-nn": [
       "Usynkronisert songtekst",
@@ -1480,7 +1554,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-pa": [
       "ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ",
@@ -1519,7 +1595,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s ਹਰਟਜ਼"
     ],
     "values-pl": [
       "Niezsynchronizowany tekst",
@@ -1558,7 +1636,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-pt": [
       "Letra não sincronizada",
@@ -1597,7 +1677,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-pt-rBR": [
       "Letra não sincronizada",
@@ -1636,7 +1718,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-ro": [
       "Versuri nesincronizate",
@@ -1675,7 +1759,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-ru": [
       "Несинхронизированный текст",
@@ -1714,7 +1800,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Гц"
     ],
     "values-si": [
       "සමමුහුර්ත නොකළ ගී පද",
@@ -1753,7 +1841,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s හර්ට්ස්"
     ],
     "values-sk": [
       "Nesynchronizovaný text",
@@ -1792,7 +1882,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-sl": [
       "Nesinhronizirano besedilo",
@@ -1831,7 +1923,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-sr": [
       "Несинхронизовани стихови",
@@ -1870,7 +1964,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-sv": [
       "Osynkroniserad låttext",
@@ -1909,7 +2005,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-ta": [
       "ஒத்திசைக்கப்படாத பாடல்வரிகள்",
@@ -1948,7 +2046,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s ஹெர்ட்ஸ்"
     ],
     "values-te": [
       "సమకాలీకరించని పాట సాహిత్యం",
@@ -1987,7 +2087,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s హెర్ట్జ్"
     ],
     "values-th": [
       "เนื้อเพลงไม่มีการจับเวลา",
@@ -2026,7 +2128,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s เฮิรตซ์"
     ],
     "values-tr": [
       "Eşzamanlanmamış şarkı sözleri",
@@ -2065,7 +2169,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-uk": [
       "Несинхронізований текст",
@@ -2104,7 +2210,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Гц"
     ],
     "values-ur": [
       "غیر ہم وقت گانے کے بول",
@@ -2143,7 +2251,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s ہرٹز"
     ],
     "values-vi": [
       "Lời bài hát chưa đồng bộ",
@@ -2182,7 +2292,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s Hz"
     ],
     "values-zh-rCN": [
       "未同步歌词",
@@ -2221,7 +2333,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s 赫兹"
     ],
     "values-zh-rTW": [
       "未同步歌詞",
@@ -2260,7 +2374,9 @@
       null,
       null,
       null,
-      null
+      null,
+      "Q: %1$s",
+      "%1$s 赫茲"
     ]
   }
 }

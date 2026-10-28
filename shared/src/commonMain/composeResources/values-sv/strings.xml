@@ -1654,4 +1654,7 @@
     <string name="onboarding_backup_picker_error">Kunde inte öppna väljaren för säkerhetskopior: %1$s</string>
     <string name="onboarding_backup_restore_failed">Återställning misslyckades: %1$s</string>
     <string name="new_badge">Nytt</string>
+    <string name="onboarding_notification_new_releases">Notifieringar om nya utgåvor (kommer snart)</string>
+    <string name="metroeq_q_value">Q: %1$s</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
 </resources>

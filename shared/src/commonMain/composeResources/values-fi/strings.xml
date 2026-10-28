@@ -2193,4 +2193,7 @@
     <string name="top_period_past_month">Viimeinen kuukausi</string>
     <string name="top_period_past_year">Viimeinen vuosi</string>
     <string name="new_badge">Uusi</string>
+    <string name="onboarding_notification_new_releases">Ilmoitukset uusista julkaisuista (tulossa pian)</string>
+    <string name="metroeq_q_value">Q: %1$s</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
 </resources>

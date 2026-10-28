@@ -2305,4 +2305,7 @@
     <string name="top_period_past_month">Poslední měsíc</string>
     <string name="top_period_past_year">Poslední rok</string>
     <string name="new_badge">Nové</string>
+    <string name="onboarding_notification_new_releases">Upozornění na nové vydání (již brzy)</string>
+    <string name="metroeq_q_value">Q: %1$s</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
 </resources>

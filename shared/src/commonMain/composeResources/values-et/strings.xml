@@ -563,4 +563,6 @@
     <string name="new_badge">Uus</string>
     <string name="start_typing_to_search_music">Alusta kirjutamist, et otsida YouTube Musicust</string>
     <string name="filter_episodes">Jaod</string>
+    <string name="metroeq_q_value">Q: %1$s</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
 </resources>

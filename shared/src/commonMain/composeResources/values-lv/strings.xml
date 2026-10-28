@@ -255,4 +255,6 @@
     <string name="new_badge">Jauns</string>
     <string name="start_typing_to_search_music">Sāciet rakstīt, lai meklētu pakalpojumā YouTube Music</string>
     <string name="filter_episodes">Sērijas</string>
+    <string name="metroeq_q_value">Q: %1$s</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
 </resources>

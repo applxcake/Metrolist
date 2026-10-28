@@ -1081,4 +1081,6 @@
     <string name="onboarding_backup_restore_failed">Vraćanje nije uspelo: %1$s</string>
     <string name="new_badge">Novo</string>
     <string name="start_typing_to_search_music">Почни да куцаш за претрагу на YouTube Music-у</string>
+    <string name="metroeq_q_value">Q: %1$s</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
 </resources>
