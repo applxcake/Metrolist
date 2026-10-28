@@ -72,6 +72,31 @@ class LibraryDeletionTest {
     }
 
     @Test
+    fun mergeLibraryItemsKeepsLocalPlaylistArtworkState() {
+        val local =
+            PlaylistItem(
+                id = "PL1",
+                title = "Local playlist",
+                thumbnail = null,
+                isLocal = true,
+                artworkThumbnails = listOf("track-1", "track-2", "track-3", "track-4"),
+            )
+        val remote = PlaylistItem(id = "PL1", title = "Remote playlist", thumbnail = "generated-collage")
+
+        val merged = mergeLibraryItems(listOf(local), listOf(remote)).single() as PlaylistItem
+
+        assertTrue(merged.isLocal)
+        assertEquals(null, merged.thumbnail)
+        assertEquals(local.artworkThumbnails, merged.artworkThumbnails)
+        assertEquals(null, merged.customThumbnail)
+
+        val explicitCover = local.copy(thumbnail = "cover.jpg", customThumbnail = "cover.jpg")
+        val mergedExplicitCover = mergeLibraryItems(listOf(explicitCover), listOf(remote)).single() as PlaylistItem
+        assertEquals("cover.jpg", mergedExplicitCover.thumbnail)
+        assertEquals("cover.jpg", mergedExplicitCover.customThumbnail)
+    }
+
+    @Test
     fun mergeLibraryItemsMarksDownloadedAccountCollections() {
         val remote =
             listOf(

@@ -603,7 +603,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 val ytId = PlaylistImportManager.parsePlaylistId(trimmed)
                 if (ytId != null && (trimmed.contains("youtube.com") || trimmed.contains("youtu.be"))) {
                     update(ImportProgressState.FetchingMetadata(youtubeSource))
-                    val (title, songs) = playlistImportManager.loadYouTubePlaylist(trimmed).getOrThrow()
+                    val (title, songs, coverUrl) = playlistImportManager.loadYouTubePlaylist(trimmed).getOrThrow()
                     ImportedPlaylistData(
                         title = title,
                         tracks =
@@ -616,6 +616,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             },
                         source = youtubeSource,
                         sourceYouTubePlaylistId = PlaylistImportManager.parsePlaylistId(trimmed),
+                        coverUrl = coverUrl,
                     )
                 } else {
                     UnifiedPlaylistImporter

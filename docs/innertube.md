@@ -32,7 +32,7 @@ Desktop publishes the first page of an uncached playlist while completing it in 
 
 Content language and country follow user settings or the system locale. Country choices must be ISO countries, not locale macroregions. The selective JSON decoder must preserve continuations, menu tokens, occurrence IDs and unknown fields, and syntax-check skipped data. Use its existing decoder fallback for unsupported syntax.
 
-Playlist imports disable offline search fallback and report exhausted search failures separately from unmatched songs. Metadata matching compares title and artist, rejects conflicting durations, and prefers the source album; unresolved tracks remain available for review. Local playlist writes are atomic. Spotify link imports fail when continuation loading cannot establish a complete source playlist.
+Playlist imports disable offline search fallback and report exhausted search failures separately from unmatched songs. Metadata matching compares title and artist, rejects conflicting durations, and prefers the source album; unresolved tracks remain available for review. Provider playlist artwork is stored as the imported playlist cover, but generated mosaics are treated as missing artwork. Playlists without an explicit photo use the Metrolist logo instead of a generated collage. Local playlist writes are atomic. Spotify link imports fail when continuation loading cannot establish a complete source playlist.
 
 ## Uploads and playback
 

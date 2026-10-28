@@ -700,6 +700,7 @@ internal fun MobileSongCollectionScreen(
                         thumbnail = songs.firstOrNull()?.thumbnail,
                         author = null,
                         songCount = "${songs.size}",
+                        isLocal = localPlaylistId != null,
                     )
                 }
             val fallbackIcon =

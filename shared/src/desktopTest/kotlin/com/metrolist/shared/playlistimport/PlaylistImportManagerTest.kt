@@ -202,9 +202,11 @@ class PlaylistImportManagerTest {
                             "List",
                             listOf(song, other, song),
                             PlaylistImportManager.Destination.NewLocal,
+                            coverUrl = "https://example.com/source-cover.jpg",
                         ).getOrThrow()
                 assertEquals(3, result.importedSongCount)
                 val dao = database.dao()
+                assertEquals("https://example.com/source-cover.jpg", result.playlist.customThumbnailUrl)
                 assertEquals(listOf("song", "other", "song"), dao.playlistSongs(result.playlist.id).first().map { it.song.id })
                 dao.move(result.playlist.id, 0, 2)
                 val reordered = dao.playlistSongs(result.playlist.id).first().map { it.toSongItem() }
@@ -294,7 +296,7 @@ class PlaylistImportManagerTest {
             val database = getDatabaseBuilder(path.toFile()).build()
             val body =
                 """
-                {"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Source playlist"}}},
+                {"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Source playlist"},"thumbnail":{"croppedSquareThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/playlist-cover.jpg"}]}}}}},
                 "contents":{"sectionListRenderer":{"contents":[
                   {"musicPlaylistShelfRenderer":{"title":{"simpleText":"Tracks"},"contents":[
                     {"musicResponsiveListItemRenderer":{
@@ -323,9 +325,10 @@ class PlaylistImportManagerTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             try {
                 val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
-                val (title, songs) = manager.loadYouTubePlaylist("PL1234567890").getOrThrow()
+                val (title, songs, coverUrl) = manager.loadYouTubePlaylist("PL1234567890").getOrThrow()
 
                 assertEquals("Source playlist", title)
+                assertEquals("https://example.com/playlist-cover.jpg", coverUrl)
                 assertEquals(listOf("song", "episode"), songs.map(SongItem::id))
                 assertEquals("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", songs.last().musicVideoType)
             } finally {

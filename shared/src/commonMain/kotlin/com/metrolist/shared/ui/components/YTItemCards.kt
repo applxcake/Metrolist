@@ -919,6 +919,7 @@ fun GridCard(
     localArtwork: List<String>? = null,
     artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
     artworkAspectRatio: Float = 1f,
+    isPlaylistArtwork: Boolean = false,
 ) {
     Column(
         Modifier.fillMaxWidth(),
@@ -937,6 +938,7 @@ fun GridCard(
                 cornerRadius = uiEnhanced(ThumbnailCornerRadius, 12.dp),
                 iconModifier = iconModifier,
                 overlay = artworkOverlay,
+                isPlaylistArtwork = isPlaylistArtwork,
             )
         }
         Text(
@@ -979,6 +981,7 @@ fun ListCard(
     localArtwork: List<String>? = null,
     artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
     artworkAspectRatio: Float = 1f,
+    isPlaylistArtwork: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxWidth().height(48.dp),
@@ -994,6 +997,7 @@ fun ListCard(
             cornerRadius = ThumbnailCornerRadius,
             iconModifier = iconModifier,
             overlay = artworkOverlay,
+            isPlaylistArtwork = isPlaylistArtwork,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -1031,12 +1035,15 @@ fun Artwork(
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
+    isPlaylistArtwork: Boolean = false,
 ) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (cover != null) {
             Image(painterResource(cover), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (isPlaylistArtwork) {
+            PlaylistCoverImage(thumbnail, Modifier.fillMaxSize())
         } else if (localArtwork != null) {
-            LocalPlaylistArtwork(localArtwork, Modifier.fillMaxSize())
+            LocalPlaylistArtwork(Modifier.fillMaxSize())
         } else if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (icon != null) {

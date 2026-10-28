@@ -165,6 +165,7 @@ fun StoredPlaylistContent(
                 title = title,
                 thumbnail = songs.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail,
                 author = subtitle,
+                isLocal = true,
             ),
         songs = displayedSongs,
         text = playlistContentText(useTrackCount = id.removePrefix("local:") in setOf("podcasts", "SE")),

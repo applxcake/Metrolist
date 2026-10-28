@@ -40,6 +40,7 @@ data class ImportedPlaylistData(
     val csv: CsvPlaylist? = null,
     val sourcePlaylistCount: Int = 1,
     val sourceYouTubePlaylistId: String? = null,
+    val coverUrl: String? = null,
 )
 
 sealed interface ImportProgressState {
@@ -244,6 +245,7 @@ object UnifiedPlaylistImporter {
         destination: PlaylistImportManager.Destination,
         provider: ImportSourceType? = null,
         sourceYouTubePlaylistId: String? = null,
+        coverUrl: String? = null,
         onStateUpdate: (ImportProgressState) -> Unit,
     ): Result<ImportProgressState.Completed> {
         return try {
@@ -301,6 +303,7 @@ object UnifiedPlaylistImporter {
                     destination = destination,
                     provider = provider,
                     sourceYouTubePlaylistId = sourceYouTubePlaylistId,
+                    coverUrl = coverUrl,
                 ) { imported, total, _ ->
                     onStateUpdate(ImportProgressState.SavingToLibrary(imported, total))
                 }

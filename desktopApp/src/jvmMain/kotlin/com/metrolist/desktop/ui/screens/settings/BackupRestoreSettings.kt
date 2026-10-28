@@ -442,6 +442,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             destination = destination,
                             provider = data.provider,
                             sourceYouTubePlaylistId = data.sourceYouTubePlaylistId,
+                            coverUrl = data.coverUrl,
                         ) { state ->
                             liveProgressState = state
                             PlaylistImportStatusManager.updateProgress(statusId, state)
@@ -518,7 +519,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     PlaylistImportStatusManager.updateProgress(statusId, ImportProgressState.FetchingMetadata("YouTube Music"))
                     val ytResult = playlistImportManager.loadYouTubePlaylist(trimmed)
                     ytResult
-                        .onSuccess { (title, songs) ->
+                        .onSuccess { (title, songs, coverUrl) ->
                             customPlaylistTitle = title
                             val tracks =
                                 songs.map {
@@ -534,6 +535,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                     tracks = tracks,
                                     source = getString(Res.string.youtube_music),
                                     sourceYouTubePlaylistId = ytId,
+                                    coverUrl = coverUrl,
                                 )
                             showDestinationPicker = true
                             PlaylistImportStatusManager.clear(statusId)

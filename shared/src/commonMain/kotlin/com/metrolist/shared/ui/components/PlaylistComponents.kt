@@ -57,7 +57,6 @@ import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.highResolutionArtworkUrl
@@ -204,10 +203,9 @@ fun PlaylistHeaderMedium(
                 if (cover != null) {
                     Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
                 } else if (!playlist?.customThumbnail.isNullOrBlank()) {
-                    AsyncImage(
+                    PlaylistCoverImage(
                         url = playlist.customThumbnail,
                         modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
-                        contentScale = ContentScale.Crop,
                     )
                 } else if (playlist?.isLocal == true) {
                     Image(
@@ -232,11 +230,9 @@ fun PlaylistHeaderMedium(
                         }
                     }
                 } else {
-                    AsyncImage(
+                    PlaylistCoverImage(
                         url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
-                        previewUrl = previewThumbnail,
                         modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
-                        contentScale = ContentScale.Crop,
                     )
                 }
                 if (onEditCover != null) {
@@ -343,13 +339,9 @@ private fun PlaylistHeaderCompact(
             if (cover != null) {
                 Image(painterResource(cover), null, coverModifier)
             } else if (!playlist?.customThumbnail.isNullOrBlank()) {
-                AsyncImage(
-                    url = playlist.customThumbnail,
-                    modifier = coverModifier,
-                    contentScale = ContentScale.Crop,
-                )
+                PlaylistCoverImage(url = playlist.customThumbnail, modifier = coverModifier)
             } else if (playlist?.isLocal == true) {
-                LocalPlaylistArtwork(playlist.artworkThumbnails, coverModifier)
+                Image(painterResource(Res.drawable.logo), null, coverModifier, contentScale = ContentScale.Crop)
             } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                 Surface(
                     modifier = coverModifier,
@@ -366,12 +358,7 @@ private fun PlaylistHeaderCompact(
                     }
                 }
             } else if (!playlist?.thumbnail.isNullOrBlank()) {
-                AsyncImage(
-                    url = highResolutionArtworkUrl(playlist.thumbnail),
-                    previewUrl = previewThumbnail,
-                    modifier = coverModifier,
-                    contentScale = ContentScale.Crop,
-                )
+                PlaylistCoverImage(url = highResolutionArtworkUrl(playlist.thumbnail), modifier = coverModifier)
             }
             if (onEditCover != null &&
                 (
@@ -463,10 +450,9 @@ private fun PlaylistHeaderWide(
                     Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
                 )
             } else if (!playlist?.customThumbnail.isNullOrBlank()) {
-                AsyncImage(
+                PlaylistCoverImage(
                     url = playlist.customThumbnail,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                    contentScale = ContentScale.Crop,
                 )
             } else if (playlist?.isLocal == true) {
                 Image(
@@ -491,11 +477,9 @@ private fun PlaylistHeaderWide(
                     }
                 }
             } else {
-                AsyncImage(
+                PlaylistCoverImage(
                     url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
-                    previewUrl = previewThumbnail,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                    contentScale = ContentScale.Crop,
                 )
             }
             if (onEditCover != null) {

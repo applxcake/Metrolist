@@ -83,6 +83,7 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlbumPlayButton
 import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
+import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.isAutoPlaylistIcon
@@ -327,6 +328,13 @@ fun YtGridItem(
                         iconIdentifier = item.thumbnail,
                         modifier = base.shadow(8.dp, shape),
                         shape = shape,
+                    )
+                } else if (item is PlaylistItem) {
+                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize)
+                    val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
+                    PlaylistCoverImage(
+                        url = item.customThumbnail ?: item.thumbnail,
+                        modifier = imageModifier.shadow(8.dp, shape, clip = false),
                     )
                 } else if (item.thumbnail != null) {
                     val aspectRatio = item.thumbnailAspectRatio

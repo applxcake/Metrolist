@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -124,6 +125,7 @@ object DeezerPlaylistImporter {
         }
 
         val title = root["title"]?.jsonPrimitive?.content ?: fallbackTitles?.playlist ?: getString(Res.string.playlist)
+        val coverUrl = root["picture_xl"]?.jsonPrimitive?.contentOrNull
         val totalExpected = root["nb_tracks"]?.jsonPrimitive?.content?.toIntOrNull()
 
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
@@ -188,6 +190,7 @@ object DeezerPlaylistImporter {
                 title = title,
                 tracks = tracks,
                 source = "Deezer",
+                coverUrl = coverUrl,
             ),
         )
     }

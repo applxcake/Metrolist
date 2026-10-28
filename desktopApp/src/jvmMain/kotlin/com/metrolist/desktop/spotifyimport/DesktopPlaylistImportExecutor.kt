@@ -95,6 +95,7 @@ internal class DesktopPlaylistImportExecutor(
                                     matches,
                                     PlaylistImportManager.Destination.NewSynced,
                                     provider,
+                                    coverUrl = playlist.image,
                                 ) { imported, total, _ ->
                                     PlaylistImportStatusManager.updateProgress(
                                         statusId,

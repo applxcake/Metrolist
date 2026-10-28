@@ -257,7 +257,24 @@ class PlaylistLibraryStatsTest {
             val scope = CoroutineScope(StandardTestDispatcher())
             try {
                 val dao = database.dao()
-                dao.upsert(PlaylistEntity(id = "filled", name = "Filled", isLocal = true, remoteSongCount = 1))
+                dao.upsert(
+                    PlaylistEntity(
+                        id = "filled",
+                        name = "Filled",
+                        isLocal = true,
+                        thumbnailUrl = "legacy-collage",
+                        remoteSongCount = 1,
+                    ),
+                )
+                dao.upsert(
+                    PlaylistEntity(
+                        id = "custom-cover",
+                        name = "Custom cover",
+                        isLocal = true,
+                        thumbnailUrl = "legacy-collage",
+                        customThumbnailUrl = "custom-cover.jpg",
+                    ),
+                )
                 dao.upsert(PlaylistEntity(id = "empty", name = "Empty", isLocal = true, remoteSongCount = 5))
                 val songAddedAt = LocalDateTime(2026, 1, 3, 4, 5)
                 dao.upsert(
@@ -312,6 +329,8 @@ class PlaylistLibraryStatsTest {
                 assertEquals("2", playlists.getValue("filled").songCount)
                 assertEquals("0", playlists.getValue("empty").songCount)
                 assertEquals(listOf("first-cover", "second-cover"), playlists.getValue("filled").artworkThumbnails)
+                assertNull(playlists.getValue("filled").thumbnail, "Legacy local collage URLs should defer to the Metrolist logo")
+                assertEquals("custom-cover.jpg", playlists.getValue("custom-cover").thumbnail)
                 assertEquals(emptyList(), playlists.getValue("empty").artworkThumbnails)
                 assertEquals(emptyList(), playlists.getValue("PLknown").artworkThumbnails)
                 assertEquals("7", playlists.getValue("PLknown").songCount)

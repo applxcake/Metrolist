@@ -98,10 +98,11 @@ class PlaylistImportManager(
         destination: Destination,
         provider: ImportSourceType?,
         sourceYouTubePlaylistId: String? = null,
+        coverUrl: String? = null,
         onProgress: (imported: Int, total: Int, currentSong: SongItem?) -> Unit = { _, _, _ -> },
     ): Result<ImportResult> {
         val songs = matches.map { it.second }
-        val result = importVerbose(name, songs, destination, sourceYouTubePlaylistId, onProgress)
+        val result = importVerbose(name, songs, destination, sourceYouTubePlaylistId, coverUrl, onProgress)
         val playlist = result.getOrNull()?.playlist ?: (result.exceptionOrNull() as? IncompleteImportException)?.playlist
         if (provider != null && playlist != null) {
             val importedIds = database.dao().playlistSongMaps(playlist.id, 0).mapTo(mutableSetOf()) { it.songId }
@@ -122,16 +123,17 @@ class PlaylistImportManager(
     suspend fun loadYouTubePlaylist(
         input: String,
         fallbackTitle: String? = null,
-    ): Result<Pair<String, List<SongItem>>> =
+    ): Result<Triple<String, List<SongItem>, String?>> =
         try {
             val playlistId = parsePlaylistId(input) ?: error("Enter a valid YouTube or YouTube Music playlist URL")
             val sections = repository.getPlaylist(playlistId, applyContentFilters = false)
             val items = sections.values.flatten()
             val title =
                 items.filterIsInstance<PlaylistItem>().firstOrNull()?.title ?: fallbackTitle ?: getString(Res.string.imported_playlist)
+            val coverUrl = items.filterIsInstance<PlaylistItem>().firstOrNull()?.thumbnail
             val songs = sections.playlistSongOccurrences()
             check(songs.isNotEmpty()) { "The playlist has no importable songs" }
-            Result.success(title to songs.take(MAX_PLAYLIST_TRACKS))
+            Result.success(Triple(title, songs.take(MAX_PLAYLIST_TRACKS), coverUrl))
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -150,6 +152,7 @@ class PlaylistImportManager(
         songs: List<SongItem>,
         destination: Destination,
         sourceYouTubePlaylistId: String? = null,
+        coverUrl: String? = null,
         onProgress: (imported: Int, total: Int, currentSong: SongItem?) -> Unit = { _, _, _ -> },
     ): Result<ImportResult> {
         val importSongs = if (destination == Destination.Favorites) songs.distinctBy { it.id } else songs
@@ -231,7 +234,8 @@ class PlaylistImportManager(
                             bookmarkedAt = now,
                             createdAt = now,
                             lastUpdateTime = now,
-                            thumbnailUrl = firstThumbnail,
+                            thumbnailUrl = coverUrl?.takeIf(String::isNotBlank) ?: firstThumbnail,
+                            customThumbnailUrl = coverUrl?.takeIf(String::isNotBlank),
                             remoteSongCount = importSongs.size,
                         )
                     }
@@ -248,7 +252,8 @@ class PlaylistImportManager(
                             isEditable = true,
                             isAutoSync = true,
                             isLocal = false,
-                            thumbnailUrl = firstThumbnail,
+                            thumbnailUrl = coverUrl?.takeIf(String::isNotBlank) ?: firstThumbnail,
+                            customThumbnailUrl = coverUrl?.takeIf(String::isNotBlank),
                             remoteSongCount = importSongs.size,
                         )
                     }

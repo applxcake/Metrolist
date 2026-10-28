@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +41,6 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.create_playlist
 import com.metrolist.shared.generated.resources.playlist_update_failed
 import com.metrolist.shared.generated.resources.song_count
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import org.jetbrains.compose.resources.pluralStringResource
@@ -142,23 +140,13 @@ internal fun PlaylistChooser(
                     item =
                         Material3MenuItemData(
                             icon = {
-                                if (!playlist.thumbnailUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        url = playlist.thumbnailUrl,
-                                        contentDescription = null,
-                                        modifier =
-                                            Modifier
-                                                .size(40.dp)
-                                                .clip(ComponentShapes.SmallThumbnailShape),
-                                        contentScale = ContentScale.Crop,
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
+                                PlaylistCoverImage(
+                                    url = playlist.thumbnailUrl,
+                                    modifier =
+                                        Modifier
+                                            .size(40.dp)
+                                            .clip(ComponentShapes.SmallThumbnailShape),
+                                )
                             },
                             title = { Text(playlist.title) },
                             description = {

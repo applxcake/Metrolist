@@ -17,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -158,6 +160,14 @@ object AmazonMusicPlaylistImporter {
                     ?: JsonArray(emptyList())
 
             val title = root["name"]?.jsonPrimitive?.content ?: fallbackTitles?.playlist ?: getString(Res.string.playlist)
+            val coverUrl =
+                root["image"]?.let { image ->
+                    when (image) {
+                        is JsonArray -> image.firstOrNull()?.jsonPrimitive?.contentOrNull
+                        is JsonObject -> image["url"]?.jsonPrimitive?.contentOrNull
+                        else -> image.jsonPrimitive.contentOrNull
+                    }
+                }
 
             for (item in trackList) {
                 val obj = item.jsonObject
@@ -185,6 +195,7 @@ object AmazonMusicPlaylistImporter {
                         title = title,
                         tracks = tracks,
                         source = "Amazon Music",
+                        coverUrl = coverUrl,
                     ),
                 )
             }
@@ -221,6 +232,14 @@ object AmazonMusicPlaylistImporter {
         if (jsonLdMatch != null) {
             val root = json.parseToJsonElement(jsonLdMatch.groupValues[1]).jsonObject
             val title = root["name"]?.jsonPrimitive?.content ?: fallbackTitles?.album ?: getString(Res.string.album)
+            val coverUrl =
+                root["image"]?.let { image ->
+                    when (image) {
+                        is JsonArray -> image.firstOrNull()?.jsonPrimitive?.contentOrNull
+                        is JsonObject -> image["url"]?.jsonPrimitive?.contentOrNull
+                        else -> image.jsonPrimitive.contentOrNull
+                    }
+                }
             val albumArtist =
                 root["byArtist"]
                     ?.jsonObject
@@ -260,6 +279,7 @@ object AmazonMusicPlaylistImporter {
                         title = title,
                         tracks = tracks,
                         source = "Amazon Music",
+                        coverUrl = coverUrl,
                     ),
                 )
             }

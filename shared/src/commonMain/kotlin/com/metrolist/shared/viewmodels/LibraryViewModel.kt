@@ -107,6 +107,15 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
 
         this is PlaylistItem && local is PlaylistItem -> {
             copy(
+                thumbnail =
+                    if (local.isLocal && local.customThumbnail.isNullOrBlank()) {
+                        null
+                    } else {
+                        local.thumbnail ?: thumbnail
+                    },
+                isLocal = local.isLocal,
+                artworkThumbnails = local.artworkThumbnails,
+                customThumbnail = local.customThumbnail,
                 isDownloaded = local.isDownloaded,
                 author = author ?: local.author,
                 songCount = local.songCount ?: songCount,
@@ -507,7 +516,9 @@ class LibraryViewModel(
                     id = entity.browseId ?: entity.id,
                     isDownloaded = "playlist:${entity.browseId ?: entity.id}" in downloadedKeys,
                     title = entity.name,
-                    thumbnail = entity.customThumbnailUrl ?: entity.thumbnailUrl,
+                    thumbnail =
+                        entity.customThumbnailUrl
+                            ?: entity.thumbnailUrl.takeUnless { entity.isLocal || entity.browseId == null },
                     author = if (entity.isLocal || entity.browseId == null) "You" else null,
                     songCount =
                         if (entity.isLocal || entity.browseId == null) {

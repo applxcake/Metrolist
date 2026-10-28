@@ -908,9 +908,10 @@ private fun LibraryItem(
                     GridCard(
                         title = item.displayTitle,
                         subtitle = subtitle,
-                        thumbnail = item.displayThumbnailUrl,
+                        thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
                         localArtwork = null,
                         cover = defaultLogoCover,
+                        isPlaylistArtwork = item is PlaylistItem,
                         icon = null,
                         isArtist = isArtist,
                         artworkModifier = artworkModifier,
@@ -929,9 +930,10 @@ private fun LibraryItem(
                     ListCard(
                         title = item.displayTitle,
                         subtitle = subtitle,
-                        thumbnail = item.displayThumbnailUrl,
+                        thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
                         localArtwork = null,
                         cover = defaultLogoCover,
+                        isPlaylistArtwork = item is PlaylistItem,
                         icon = null,
                         artworkModifier = artworkModifier,
                         titleModifier = titleModifier,

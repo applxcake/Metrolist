@@ -119,6 +119,7 @@ fun IosPlaylistImportSettings(
     var tracks by remember { mutableStateOf<List<PlaylistImportManager.CsvTrack>>(emptyList()) }
     var pendingCsv by remember { mutableStateOf<CsvPlaylist?>(null) }
     var sourceYouTubePlaylistId by remember { mutableStateOf<String?>(null) }
+    var coverUrl by remember { mutableStateOf<String?>(null) }
     var provider by remember { mutableStateOf<ImportSourceType?>(null) }
     var destination by remember { mutableStateOf<PlaylistImportManager.Destination>(PlaylistImportManager.Destination.NewLocal) }
     var progress by remember { mutableStateOf<ImportProgressState>(ImportProgressState.Idle) }
@@ -149,6 +150,7 @@ fun IosPlaylistImportSettings(
                 pendingCsv = null
                 provider = null
                 sourceYouTubePlaylistId = null
+                coverUrl = null
                 title = ""
                 progress = ImportProgressState.FetchingMetadata(file?.name ?: input)
                 try {
@@ -172,10 +174,11 @@ fun IosPlaylistImportSettings(
                             val playlistId = PlaylistImportManager.parsePlaylistId(value)
                             if (playlistId != null && UnifiedPlaylistImporter.isYouTubePlaylistInput(value)) {
                                 val loaded = manager.loadYouTubePlaylist(playlistId, fallbackTitles.importedPlaylist).getOrThrow()
+                                val (title, songs, coverUrl) = loaded
                                 ImportedPlaylistData(
-                                    title = loaded.first,
+                                    title = title,
                                     tracks =
-                                        loaded.second.map { song ->
+                                        songs.map { song ->
                                             PlaylistImportManager.CsvTrack(
                                                 song.title,
                                                 song.artists.joinToString(", ") { it.name },
@@ -184,6 +187,7 @@ fun IosPlaylistImportSettings(
                                         },
                                     source = youtubeMusicSource,
                                     sourceYouTubePlaylistId = playlistId,
+                                    coverUrl = coverUrl,
                                 )
                             } else {
                                 UnifiedPlaylistImporter
@@ -196,6 +200,7 @@ fun IosPlaylistImportSettings(
                     pendingCsv = data.csv
                     provider = data.provider
                     sourceYouTubePlaylistId = data.sourceYouTubePlaylistId
+                    coverUrl = data.coverUrl
                     title = data.title
                     progress =
                         if (data.csv == null) {
@@ -247,6 +252,7 @@ fun IosPlaylistImportSettings(
                             target,
                             provider,
                             sourceYouTubePlaylistId,
+                            coverUrl,
                         ) { progress = it }
                         .getOrThrow()
                 } catch (error: CancellationException) {

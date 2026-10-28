@@ -153,6 +153,7 @@ import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -919,14 +920,12 @@ fun PlaylistScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             if (dialogPreview != null) {
-                                AsyncImage(
+                                PlaylistCoverImage(
                                     url = dialogPreview,
-                                    contentDescription = null,
                                     modifier =
                                         Modifier
                                             .size(72.dp)
                                             .clip(RoundedCornerShape(12.dp)),
-                                    contentScale = ContentScale.Crop,
                                 )
                             } else {
                                 Image(

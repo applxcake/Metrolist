@@ -119,6 +119,11 @@ object TidalPlaylistImporter {
                     ?.replace(" | TIDAL", "")
                     ?.trim()
                 ?: fallbackTitles?.playlist ?: getString(Res.string.playlist)
+        val coverUrl =
+            Regex("""<meta\s+property="og:image"\s+content="([^"]+)""", RegexOption.IGNORE_CASE)
+                .find(html)
+                ?.groupValues
+                ?.get(1)
 
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
 
@@ -182,6 +187,7 @@ object TidalPlaylistImporter {
                 title = title,
                 tracks = tracks,
                 source = "Tidal",
+                coverUrl = coverUrl,
             ),
         )
     }
