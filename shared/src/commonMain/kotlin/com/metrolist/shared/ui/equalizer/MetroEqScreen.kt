@@ -143,8 +143,10 @@ import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -602,7 +604,7 @@ private fun EqualizerGraph(
     onSelectedBand: (Int) -> Unit,
 ) {
     var rate by remember { mutableIntStateOf(AudioSpectrumMeter.sampleRate) }
-    var levels by remember { mutableStateOf(AudioSpectrumMeter.levels()) }
+    var levels by remember { mutableStateOf(AudioSpectrumMeter.snapshotLevels()) }
     val latestProfile by rememberUpdatedState(profile)
     val latestOnSelectedBand by rememberUpdatedState(onSelectedBand)
     val preamp =
@@ -647,7 +649,7 @@ private fun EqualizerGraph(
     LaunchedEffect(Unit) {
         while (true) {
             rate = AudioSpectrumMeter.sampleRate
-            levels = AudioSpectrumMeter.levels()
+            levels = withContext(Dispatchers.Default) { AudioSpectrumMeter.levels() }
             delay(33)
         }
     }

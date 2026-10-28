@@ -126,6 +126,8 @@ object AudioSpectrumMeter {
         }
     }
 
+    fun snapshotLevels(): FloatArray = currentLevels.copyOf()
+
     fun levels(): FloatArray {
         val snapshot =
             synchronized(lock) {

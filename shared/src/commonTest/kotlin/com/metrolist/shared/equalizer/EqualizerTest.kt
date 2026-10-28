@@ -575,6 +575,25 @@ class EqualizerTest {
     }
 
     @Test
+    fun spectrumSnapshotsPreservePendingFramesAndCachedLevels() {
+        AudioSpectrumMeter.reset()
+        val samples =
+            ShortArray(2048) { index ->
+                (8_000 * sin(2 * PI * 1_000 * index / 48_000)).toInt().toShort()
+            }
+        AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
+
+        assertContentEquals(FloatArray(AudioSpectrumMeter.bandCount), AudioSpectrumMeter.snapshotLevels())
+        val levels = AudioSpectrumMeter.levels()
+        assertTrue(levels[9] > 0.2f)
+
+        val snapshot = AudioSpectrumMeter.snapshotLevels()
+        assertContentEquals(levels, snapshot)
+        snapshot.fill(0f)
+        assertContentEquals(levels, AudioSpectrumMeter.snapshotLevels())
+    }
+
+    @Test
     fun spectrumMeterSeparatesLowBassBands() {
         fun measure(frequency: Int): FloatArray {
             AudioSpectrumMeter.reset()
