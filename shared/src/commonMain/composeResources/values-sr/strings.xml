@@ -1083,4 +1083,7 @@
     <string name="start_typing_to_search_music">Почни да куцаш за претрагу на YouTube Music-у</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (подкасти)</string>
+    <string name="sponsorblock_podcasts_description">Прескочи спонзоре, самопромоцију и позиве на интеракцију само у епизодама подкаста. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Промотивни сегмент прескочен</string>
 </resources>

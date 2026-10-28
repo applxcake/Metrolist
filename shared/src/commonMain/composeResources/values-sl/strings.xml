@@ -545,4 +545,7 @@
     <string name="filter_episodes">Epizode</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (podkasti)</string>
+    <string name="sponsorblock_podcasts_description">Preskoči sponzorje, samopromocijo in pozive k sodelovanju samo v epizodah podkastov. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Promocijski odsek preskočen</string>
 </resources>

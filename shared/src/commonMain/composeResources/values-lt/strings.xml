@@ -262,4 +262,7 @@
     <string name="filter_episodes">Epizodai</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (tinklalaidės)</string>
+    <string name="sponsorblock_podcasts_description">Praleisti rėmėjus, savireklamą ir raginimus bendrauti tik tinklalaidžių epizoduose. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Reklaminis segmentas praleistas</string>
 </resources>

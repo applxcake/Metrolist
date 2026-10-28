@@ -97,6 +97,7 @@ import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
+import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.BlockedContent
@@ -755,6 +756,24 @@ class MusicService :
     }
 
     private fun observePlaybackEvents() {
+        serviceScope.launch {
+            observeSponsorBlockSkipping(
+                currentSong = player.currentSong,
+                currentPosition = player.currentPosition,
+                duration = player.duration,
+                isPlaying = player.isPlaying,
+                enabled = snapshotFlow { Settings.shared.sponsorBlockEnabled },
+                canSeek = {
+                    Settings.shared.sponsorBlockEnabled && !castManager.state.value.isConnected &&
+                        !AndroidListenTogetherManager.isGuestPlaybackLocked && !AndroidDeviceConnect.manager.remote.isActive
+                },
+                seekTo = { position ->
+                    updatePendingRestorePosition(position)
+                    player.seekTo(position)
+                },
+                onSkipped = { PlaybackSnackbarEvents.emit(getString(R.string.sponsorblock_skipped)) },
+            )
+        }
         serviceScope.launch {
             releaseIdleTokenProvider(player.wantsPlaybackState, isPlaybackLoading, tokenProvider)
         }

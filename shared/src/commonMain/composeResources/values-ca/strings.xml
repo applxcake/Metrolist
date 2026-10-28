@@ -2222,4 +2222,7 @@
     <string name="onboarding_notification_new_releases">Alertes de noves versions (pròximament)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (pòdcasts)</string>
+    <string name="sponsorblock_podcasts_description">Omet els patrocinadors, l’autopromoció i les peticions d’interacció només als episodis de pòdcast. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">S’ha omès un segment promocional</string>
 </resources>

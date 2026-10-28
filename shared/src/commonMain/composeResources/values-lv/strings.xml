@@ -257,4 +257,7 @@
     <string name="filter_episodes">Sērijas</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (raidieraksti)</string>
+    <string name="sponsorblock_podcasts_description">Izlaist sponsorus, pašreklāmu un aicinājumus iesaistīties tikai raidierakstu epizodēs. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Reklāmas segments izlaists</string>
 </resources>

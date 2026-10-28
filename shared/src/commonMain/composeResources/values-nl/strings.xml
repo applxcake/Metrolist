@@ -1293,4 +1293,7 @@
     <string name="onboarding_notification_new_releases">Meldingen over nieuwe releases (binnenkort beschikbaar)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (podcasts)</string>
+    <string name="sponsorblock_podcasts_description">Sla sponsors, zelfpromotie en oproepen tot interactie alleen in podcastafleveringen over. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Promotiesegment overgeslagen</string>
 </resources>

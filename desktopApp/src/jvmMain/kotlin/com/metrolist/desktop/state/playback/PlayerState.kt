@@ -14,6 +14,7 @@ import com.metrolist.desktop.history.HistoryEntry
 import com.metrolist.desktop.history.HistoryRepository
 import com.metrolist.desktop.history.HistoryStat
 import com.metrolist.desktop.playback.PlaybackErrorReporter
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.desktop.storage.DownloadManager
@@ -54,6 +55,7 @@ import com.metrolist.shared.generated.resources.playback_error_no_music_video
 import com.metrolist.shared.generated.resources.playback_error_track_not_found
 import com.metrolist.shared.generated.resources.playback_error_track_unavailable
 import com.metrolist.shared.generated.resources.playback_error_unable_to_play_link
+import com.metrolist.shared.generated.resources.sponsorblock_skipped
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
@@ -83,6 +85,7 @@ import com.metrolist.shared.playback.hasSameStructure
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
 import com.metrolist.shared.playback.songsShareAlbum
+import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -1085,6 +1088,23 @@ object PlayerState {
     }
 
     init {
+        scope.launch {
+            observeSponsorBlockSkipping(
+                currentSong = player.currentSong,
+                currentPosition = player.currentPosition,
+                duration = player.duration,
+                isPlaying = player.isPlaying,
+                enabled = snapshotFlow { Settings.shared.sponsorBlockEnabled },
+                canSeek = {
+                    Settings.shared.sponsorBlockEnabled && !castManager.state.value.isConnected &&
+                        !isListenTogetherGuest() && !deviceConnect.isFollowing
+                },
+                seekTo = ::seekToPosition,
+                onSkipped = {
+                    scope.launch { AppState.snackbarHostState.showSnackbar(getString(Res.string.sponsorblock_skipped)) }
+                },
+            )
+        }
         scope.launch {
             snapshotFlow { Settings.shared.songCacheEnabled }.distinctUntilChanged().collect { enabled ->
                 if (!enabled) {

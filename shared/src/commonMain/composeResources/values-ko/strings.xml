@@ -426,4 +426,7 @@
     <string name="filter_episodes">에피소드</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (팟캐스트)</string>
+    <string name="sponsorblock_podcasts_description">팟캐스트 에피소드에서만 스폰서, 자기 홍보 및 참여 요청 구간을 건너뜁니다. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">홍보 구간을 건너뛰었습니다</string>
 </resources>

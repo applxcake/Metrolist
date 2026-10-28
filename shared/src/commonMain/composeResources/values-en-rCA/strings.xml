@@ -262,4 +262,7 @@
     <string name="filter_episodes">Episodes</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (podcasts)</string>
+    <string name="sponsorblock_podcasts_description">Skip sponsors, self-promotion and interaction reminders in podcast episodes only. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Skipped promotional segment</string>
 </resources>

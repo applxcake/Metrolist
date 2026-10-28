@@ -654,4 +654,7 @@
     <string name="filter_episodes">ఎపిసోడ్‌లు</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s హెర్ట్జ్</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (పాడ్‌కాస్ట్‌లు)</string>
+    <string name="sponsorblock_podcasts_description">పాడ్‌కాస్ట్ ఎపిసోడ్‌లలో మాత్రమే స్పాన్సర్లు, స్వీయ ప్రచారం మరియు ప్రతిస్పందన అభ్యర్థనలను దాటవేయండి. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">ప్రచార భాగం దాటవేయబడింది</string>
 </resources>

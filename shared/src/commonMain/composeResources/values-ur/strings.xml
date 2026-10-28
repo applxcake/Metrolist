@@ -255,4 +255,7 @@
     <string name="filter_episodes">اقساط</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s ہرٹز</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (پوڈکاسٹ)</string>
+    <string name="sponsorblock_podcasts_description">صرف پوڈکاسٹ اقساط میں اسپانسرز، ذاتی تشہیر اور ردعمل کی درخواستیں چھوڑیں۔ (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">تشہیری حصہ چھوڑ دیا گیا</string>
 </resources>

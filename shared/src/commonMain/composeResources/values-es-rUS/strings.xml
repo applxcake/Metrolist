@@ -2171,4 +2171,7 @@
     <string name="onboarding_notification_new_releases">Alertas de nuevos lanzamientos (próximamente)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (pódcasts)</string>
+    <string name="sponsorblock_podcasts_description">Omitir patrocinadores, autopromoción y solicitudes de interacción solo en episodios de pódcast. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Segmento promocional omitido</string>
 </resources>

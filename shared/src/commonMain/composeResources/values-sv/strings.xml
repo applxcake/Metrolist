@@ -1657,4 +1657,7 @@
     <string name="onboarding_notification_new_releases">Notifieringar om nya utgåvor (kommer snart)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (poddar)</string>
+    <string name="sponsorblock_podcasts_description">Hoppa över sponsorer, egenreklam och uppmaningar till interaktion endast i poddavsnitt. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Reklamsegment överhoppat</string>
 </resources>

@@ -426,4 +426,7 @@
     <string name="filter_episodes">Các tập</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (podcast)</string>
+    <string name="sponsorblock_podcasts_description">Chỉ bỏ qua nhà tài trợ, tự quảng bá và lời kêu gọi tương tác trong các tập podcast. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Đã bỏ qua đoạn quảng bá</string>
 </resources>

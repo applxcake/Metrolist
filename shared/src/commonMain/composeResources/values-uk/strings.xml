@@ -450,4 +450,7 @@
     <string name="filter_episodes">Епізоди</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Гц</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (подкасти)</string>
+    <string name="sponsorblock_podcasts_description">Пропускати спонсорські вставки, саморекламу та заклики до взаємодії лише в епізодах подкастів. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Рекламний сегмент пропущено</string>
 </resources>

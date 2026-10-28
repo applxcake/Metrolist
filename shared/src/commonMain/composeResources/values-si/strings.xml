@@ -256,4 +256,7 @@
     <string name="filter_episodes">කථාංග</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s හර්ට්ස්</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (පොඩ්කාස්ට්)</string>
+    <string name="sponsorblock_podcasts_description">පොඩ්කාස්ට් කථාංගවල පමණක් අනුග්‍රාහකයන්, ස්වයං ප්‍රචාරණය සහ ප්‍රතිචාර ඉල්ලීම් මඟ හරින්න. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">ප්‍රචාරක කොටස මඟ හැරිණි</string>
 </resources>

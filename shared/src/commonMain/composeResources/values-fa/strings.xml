@@ -529,4 +529,7 @@
     <string name="filter_episodes">قسمت‌ها</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s هرتز</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (پادکست‌ها)</string>
+    <string name="sponsorblock_podcasts_description">رد کردن حامیان مالی، تبلیغ شخصی و درخواست‌های تعامل فقط در قسمت‌های پادکست. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">بخش تبلیغاتی رد شد</string>
 </resources>

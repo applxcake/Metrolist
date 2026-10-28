@@ -1137,4 +1137,7 @@
     <string name="filter_episodes">एपिसोड</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s हर्ट्ज़</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (पॉडकास्ट)</string>
+    <string name="sponsorblock_podcasts_description">केवल पॉडकास्ट एपिसोड में प्रायोजक, आत्म-प्रचार और सहभागिता के अनुरोध छोड़ें। (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">प्रचार वाला हिस्सा छोड़ा गया</string>
 </resources>

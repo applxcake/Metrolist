@@ -422,4 +422,7 @@
     <string name="filter_episodes">அத்தியாயங்கள்</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s ஹெர்ட்ஸ்</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (பாட்காஸ்ட்கள்)</string>
+    <string name="sponsorblock_podcasts_description">பாட்காஸ்ட் அத்தியாயங்களில் மட்டும் ஆதரவாளர்கள், சுய விளம்பரம் மற்றும் கருத்துப் பகிர்வுக்கான கோரிக்கைகளைத் தவிர்க்கவும். (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">விளம்பரப் பகுதி தவிர்க்கப்பட்டது</string>
 </resources>

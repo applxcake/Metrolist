@@ -5230,4 +5230,7 @@
     <string name="search_history_removal_failed">Could not clear account search history. Please try again when connected.</string>
     <string name="ios_song_cache_transfer_description">After a song finishes, download a separate copy for offline playback. This uses additional data.</string>
     <string name="onboarding_notification_new_releases">New release alerts (coming soon)</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (podcasts)</string>
+    <string name="sponsorblock_podcasts_description">Skip sponsors, self-promotion and interaction reminders in podcast episodes only. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Skipped promotional segment</string>
 </resources>

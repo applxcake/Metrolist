@@ -565,4 +565,7 @@
     <string name="filter_episodes">Jaod</string>
     <string name="metroeq_q_value">Q: %1$s</string>
     <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (taskuhäälingud)</string>
+    <string name="sponsorblock_podcasts_description">Jäta sponsorid, enesereklaam ja suhtluskutsed vahele ainult taskuhäälingu osades. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Reklaamilõik jäeti vahele</string>
 </resources>

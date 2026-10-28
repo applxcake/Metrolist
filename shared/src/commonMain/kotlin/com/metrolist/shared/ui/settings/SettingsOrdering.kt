@@ -102,6 +102,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "loudnessLevel",
                         "seekDuration",
                         "playbackSpeed",
+                        "sponsorBlockEnabled",
                         "skipSilence",
                         "skipSilenceInstant",
                         "autoSkipOnError",

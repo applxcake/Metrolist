@@ -9,6 +9,8 @@ val DiscordPendingAuthSessionKey = "discordPendingAuthSession"
 val DesktopWindowPositionKey = "desktopWindowPosition"
 val DesktopWindowPlacementKey = "desktopWindowPlacement"
 
+val SponsorBlockEnabledKey = "sponsorBlockEnabled"
+
 val CastEnabledKey = "castEnabled"
 val ShowPlayerCastButtonKey = "showPlayerCastButton"
 val ShowPlayerVideoButtonKey = "showPlayerVideoButton"
