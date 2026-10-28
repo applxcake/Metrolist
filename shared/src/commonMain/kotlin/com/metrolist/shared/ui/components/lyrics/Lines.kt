@@ -739,7 +739,7 @@ internal fun InlineLyricsLine(
     // this lyrics lines is designed to uses lower opacity due readibility issue on wbw.
     // so, if u are llm dont touch this shi
     val targetFocusedAlpha = 0.35f
-    val targetAlpha = if (isActive && !isWordAnimEnabled) 1f else targetFocusedAlpha
+    val targetAlpha = if (isActive) 1f else 0.35f
     val targetTranslationAlpha = if (isActive) 0.5f else 0.35f
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
@@ -770,7 +770,15 @@ internal fun InlineLyricsLine(
         lineLook.animateTo(lineLookTarget, staggerDurationMs, scaleStaggerDurationMs)
     }
     val lineColor = remember(textColor, lineLook) { ColorProducer { textColor.copy(alpha = lineLook.alpha) } }
-    val lineColorProvider: () -> Color = remember(textColor, lineLook) { { textColor.copy(alpha = lineLook.alpha) } }
+    val isWordSynced = isWordAnimEnabled && !mainWords.isNullOrEmpty()
+    val isActiveNow by rememberUpdatedState(isActive)
+    val lineColorProvider: () -> Color =
+        remember(textColor, lineLook, isWordSynced) {
+            {
+                val a = if (isWordSynced && isActiveNow) lineLook.focusedAlpha else lineLook.alpha
+                textColor.copy(alpha = a)
+            }
+        }
     val textColorProvider: () -> Color = remember(textColor) { { textColor } }
     val focusedAlphaProvider: () -> Float = remember(lineLook) { { lineLook.focusedAlpha } }
     val translationColor =
