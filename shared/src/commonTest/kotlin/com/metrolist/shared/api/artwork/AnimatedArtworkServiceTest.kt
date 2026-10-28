@@ -8,17 +8,78 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 class AnimatedArtworkServiceTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun bothFetchesWaitForBackgroundCacheLoad() =
+        runBlocking {
+            withFreshSettings {
+                val client = HttpClient(MockEngine { error("Cached artwork should not require a request") })
+                val dispatcher = StandardTestDispatcher()
+                val service = AnimatedArtworkService(client, dispatcher)
+                seedArtworkCaches()
+
+                try {
+                    val cover = async(start = CoroutineStart.UNDISPATCHED) { service.fetchAnimatedCover("Sharks", "Imagine Dragons") }
+                    val artist = async(start = CoroutineStart.UNDISPATCHED) { service.fetchArtistArtwork("Cached Artist") }
+                    assertFalse(cover.isCompleted)
+                    assertFalse(artist.isCompleted)
+
+                    dispatcher.scheduler.runCurrent()
+
+                    assertEquals(SINGLE_MP4, cover.await()?.url)
+                    val artwork = artist.await() as ArtistArtworkFetchResult.Found
+                    assertEquals(CACHED_ARTIST_IMAGE_URL, artwork.artwork.imageUrl)
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun clearWaitsForBackgroundCacheLoadAndClearsBothCaches() =
+        runBlocking {
+            withFreshSettings {
+                val client = buildClient(songSearch(singleTrack), mapOf(SINGLE_ID to ALBUM_MP4))
+                val dispatcher = StandardTestDispatcher()
+                val service = AnimatedArtworkService(client, dispatcher)
+                seedArtworkCaches()
+
+                try {
+                    val clear = async(start = CoroutineStart.UNDISPATCHED) { service.clearCache() }
+                    assertFalse(clear.isCompleted)
+
+                    dispatcher.scheduler.runCurrent()
+                    clear.await()
+
+                    assertEquals("{}", Settings.shared.animatedCoverCacheJson)
+                    assertEquals("{}", Settings.shared.appleMusicArtistCacheJson)
+                    assertEquals(ALBUM_MP4, service.fetchAnimatedCover("Sharks", "Imagine Dragons")?.url)
+                    assertEquals(ArtistArtworkFetchResult.Missing, service.fetchArtistArtwork("Cached Artist"))
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
     @Test
     fun propagatesRequestCancellation(): Unit =
         runBlocking {
@@ -1267,6 +1328,15 @@ $ARTIST_VIDEO_1080
             }
         }
 
+    private fun seedArtworkCaches() {
+        val now = Clock.System.now().toEpochMilliseconds() / 1000
+        Settings.shared.enableAppleMusicArtistImages = true
+        Settings.shared.animatedCoverCacheJson =
+            """{"v8|imagine dragons|T|sharks|RMEDIUM_720|CUS":{"url":"$SINGLE_MP4","cachedAt":$now}}"""
+        Settings.shared.appleMusicArtistCacheJson =
+            """{"us||cached artist|true|false|MEDIUM_720":{"imageUrl":"$CACHED_ARTIST_IMAGE_URL","cachedAt":$now,"isMissing":false,"shortLived":false}}"""
+    }
+
     private suspend fun <T> withFreshSettings(block: suspend () -> T): T {
         Settings.replaceSharedForTest(
             Settings(MapSettings()).apply {
@@ -1425,6 +1495,7 @@ $ARTIST_VIDEO_1080
         private const val MERCURY_SINGLE_ID = 1102L
 
         private const val ARTIST_VIDEO = "https://mvod.itunes.apple.com/itunes-assets/profile.m3u8"
+        private const val CACHED_ARTIST_IMAGE_URL = "https://is1-ssl.mzstatic.com/image/thumb/cached.webp"
         private const val ARTIST_VIDEO_360 = "https://mvod.itunes.apple.com/itunes-assets/profile-360.m3u8"
         private const val ARTIST_VIDEO_LOW = "https://mvod.itunes.apple.com/itunes-assets/profile-low.m3u8"
         private const val ARTIST_VIDEO_HIGH_QUERY = "https://mvod.itunes.apple.com/itunes-assets/profile-high.m3u8?token=1"

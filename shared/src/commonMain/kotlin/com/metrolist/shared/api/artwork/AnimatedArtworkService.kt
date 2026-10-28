@@ -12,6 +12,7 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -90,9 +91,12 @@ internal fun matchesAppleMusicExplicitness(
  *
  * Resolution selection respects [Settings.shared.animatedCoverResolution].
  */
-class AnimatedArtworkService(
+class AnimatedArtworkService internal constructor(
     private val httpClient: HttpClient,
+    cacheLoadDispatcher: CoroutineDispatcher,
 ) {
+    constructor(httpClient: HttpClient) : this(httpClient, Dispatchers.Default)
+
     private val cache = mutableMapOf<String, CacheEntry>()
     private val cacheMutex = Mutex()
     private val artistCache = mutableMapOf<String, ArtistCacheEntry>()
@@ -109,10 +113,11 @@ class AnimatedArtworkService(
     private var tokenCache: TokenCache? = null
     private val tokenMutex = Mutex()
 
-    init {
-        loadCacheFromDisk()
-        loadArtistCacheFromDisk()
-    }
+    private val cacheLoadJob =
+        scope.launch(cacheLoadDispatcher) {
+            loadCacheFromDisk()
+            loadArtistCacheFromDisk()
+        }
 
     internal fun dispose() {
         scope.cancel()
@@ -276,6 +281,8 @@ class AnimatedArtworkService(
         val includeVideo = Settings.shared.enableAppleMusicArtistVideos
         if (!includeImage && !includeVideo) return ArtistArtworkFetchResult.Unavailable
 
+        cacheLoadJob.join()
+
         val country =
             Settings.shared.lastResolvedContentCountry
                 .lowercase()
@@ -368,6 +375,8 @@ class AnimatedArtworkService(
         explicit: Boolean? = null,
     ): AnimatedCoverResult? {
         if (!Settings.shared.enableAnimatedCovers) return null
+
+        cacheLoadJob.join()
 
         val artworkExplicitness = resolveArtworkExplicitness(album, explicit)
         val cacheKey = buildCacheKey(title, artist, album, artworkExplicitness)
@@ -477,6 +486,7 @@ class AnimatedArtworkService(
      * Does NOT clear the ExoPlayer disk cache — that is managed separately.
      */
     suspend fun clearCache() {
+        cacheLoadJob.join()
         cacheMutex.withLock {
             cache.clear()
             artistCache.clear()

@@ -36,6 +36,8 @@ Verify these layouts on a device or emulator, including scrolling, return to the
 
 Android and desktop resolve covers on the device, without Lyprio canvas searches. `DirectCanvasProvider` uses only the device's saved Spotify import session. `AnimatedArtworkService` searches Apple's public catalog without an Apple account. Requests and responses are bounded, media URLs must use trusted HTTPS hosts, and content locale follows user settings or the system. Static artwork remains available on API or video failure.
 
+`AnimatedArtworkService` loads its cover and artist URL caches in one background job. Fetches and cache clearing wait for that job, so initialization cannot restore entries after a clear; generation checks continue to reject stale fetch results and saves.
+
 Android's Canvas style can also play matching YouTube clips or full music videos. Follow the configured source order and try the next source on failure. Resolving a song/video counterpart must not replace the current item's thumbnail until playback actually switches to that item.
 Short YouTube clips use the resolved video stream's duration, and Android bounds prepared clips to the extracted video track duration before seeking.
 Android short clips start from the source stream while a continuous loop file is prepared, including when persistent Canvas caching is disabled. The same player switches to the completed file and retains the source as recovery; startup streaming never writes full-video bytes under the compact loop cache key. Keep static artwork visible until the first video frame and remove uncached files when playback releases. Music-video surfaces also retain artwork until their own first-frame callback; knowing the video dimensions does not mean a frame has rendered.
