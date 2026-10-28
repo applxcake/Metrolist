@@ -68,6 +68,7 @@ import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PLAYBACK_PRE_CACHE_DELAY_MS
 import com.metrolist.shared.playback.PlaybackErrorContext
+import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.PlaybackRecoveryAction
@@ -98,7 +99,9 @@ import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.formatPlaybackLogDetails
 import com.metrolist.shared.youtube.playback.playbackErrorResource
+import com.metrolist.shared.youtube.playback.throwableDiagnostics
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -618,6 +621,7 @@ object PlayerState {
         video.discardSource()
         showPlayerError = false
         playerErrorMessage = ""
+        playerErrorDetails = ""
         if (castManager.state.value.status != CastConnectionStatus.DISCONNECTED) {
             scope.launch { castManager.disconnect() }
         }
@@ -732,8 +736,7 @@ object PlayerState {
                     UiState.showVideoViewer = false
                     UiState.showVideoFullscreen = false
                     scope.launch {
-                        playerErrorMessage = getString(Res.string.music_video_unavailable)
-                        showPlayerError = true
+                        reportPlayerError(getString(Res.string.music_video_unavailable))
                     }
                 }
             },
@@ -878,8 +881,7 @@ object PlayerState {
                         }
                     if (!isCurrentSource()) return@launch
                     if (target == null || resolved == null) {
-                        playerErrorMessage = getString(Res.string.playback_error_no_music_video)
-                        showPlayerError = true
+                        reportPlayerError(getString(Res.string.playback_error_no_music_video))
                         return@launch
                     }
                     val positionMs = player.currentPlaybackPositionMs()
@@ -906,8 +908,7 @@ object PlayerState {
                         }
                     if (!isCurrentSource()) return@launch
                     if (resource == null || !resource.hasVideo || (resource.musicVideoId ?: resource.videoId) != target.id) {
-                        playerErrorMessage = getString(Res.string.playback_error_no_music_video)
-                        showPlayerError = true
+                        reportPlayerError(getString(Res.string.playback_error_no_music_video))
                         return@launch
                     }
                     if (target.id != song.id) {
@@ -1024,6 +1025,35 @@ object PlayerState {
     var showPlayerError by mutableStateOf(false)
     var playerErrorMessage by mutableStateOf("")
         private set
+    var playerErrorDetails by mutableStateOf("")
+        private set
+
+    private fun reportPlayerError(
+        message: String,
+        error: Throwable? = null,
+        failure: PlaybackFailure? = null,
+    ) {
+        playerErrorMessage = message
+        playerErrorDetails = if (error == null && failure == null) "" else playbackErrorDetails(error, failure)
+        showPlayerError = true
+    }
+
+    private fun playbackErrorDetails(
+        error: Throwable?,
+        failure: PlaybackFailure?,
+    ): String {
+        val details =
+            buildMap {
+                currentTrack?.let {
+                    put("videoId", it.id)
+                    putAll(it.toPlaybackLogDetails())
+                }
+                player.currentPlaybackResource.value?.let { putAll(it.toPlaybackLogDetails()) }
+                failure?.let { putAll(it.toPlaybackLogDetails()) }
+                putAll(throwableDiagnostics(error))
+            }
+        return PlaybackErrorMessages.describe(error) + "\n\n" + formatPlaybackLogDetails(details).trimIndent()
+    }
 
     // Liked songs
     val likedSongs: List<SongItem>
@@ -1135,8 +1165,7 @@ object PlayerState {
                                 recovered = false,
                             ),
                     )
-                    playerErrorMessage = failure.message
-                    showPlayerError = true
+                    reportPlayerError(failure.message, failure.cause, failure)
                     PlaybackEventLog.error(
                         PlaybackEventKind.PLAYER,
                         "Terminal load failure (${failure.stage}): ${failure.message}. ${PlaybackErrorMessages.describe(failure.cause)}",
@@ -1349,8 +1378,7 @@ object PlayerState {
                             ),
                     )
                     streamRecoveryBudgets.remove(videoId)
-                    showPlayerError = true
-                    playerErrorMessage = failure.message
+                    reportPlayerError(failure.message, recoveryError, failure)
                     player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
                 }
             }
@@ -1912,8 +1940,7 @@ object PlayerState {
             player.stop()
             updateCurrentTrack(track)
             syncSession.setReady(false)
-            playerErrorMessage = getString(Res.string.playback_error_track_unavailable)
-            showPlayerError = true
+            reportPlayerError(getString(Res.string.playback_error_track_unavailable))
             return@withContext
         }
         if (needsTrackLoad) {
@@ -2328,8 +2355,7 @@ object PlayerState {
         }
 
     private suspend fun showPlaybackFetchError(error: Throwable) {
-        playerErrorMessage = playbackFetchErrorMessage(error)
-        showPlayerError = true
+        reportPlayerError(playbackFetchErrorMessage(error), error)
         PlaybackEventLog.error(
             PlaybackEventKind.RESOLVE,
             PlaybackErrorMessages.describe(error),
@@ -3054,8 +3080,7 @@ object PlayerState {
                             ?: recommendations.await().firstOrNull { it.id == videoId }
                             ?: run {
                                 if (isCurrentPlaybackTransition(generation)) {
-                                    playerErrorMessage = getString(Res.string.playback_error_track_not_found)
-                                    showPlayerError = true
+                                    reportPlayerError(getString(Res.string.playback_error_track_not_found))
                                 }
                                 return@launch
                             }
@@ -3067,8 +3092,7 @@ object PlayerState {
                             withContext(Dispatchers.IO) { player.play(target, resource) }
                             onTrackPlaybackStarted(target, resource, generation)
                         } else if (resource == null && isCurrentPlaybackTransition(generation)) {
-                            playerErrorMessage = getString(Res.string.playback_error_unable_to_play_link)
-                            showPlayerError = true
+                            reportPlayerError(getString(Res.string.playback_error_unable_to_play_link))
                         }
                     }
                     val songs = recommendations.await()
@@ -3077,8 +3101,7 @@ object PlayerState {
                     throw error
                 } catch (_: Exception) {
                     if (isCurrentPlaybackTransition(generation)) {
-                        playerErrorMessage = getString(Res.string.playback_error_unable_to_play_link)
-                        showPlayerError = true
+                        reportPlayerError(getString(Res.string.playback_error_unable_to_play_link))
                     }
                 }
             }

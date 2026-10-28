@@ -31,8 +31,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -75,6 +81,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -151,6 +158,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
 import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.database_newer_version
 import com.metrolist.shared.generated.resources.desktop_display_unavailable
 import com.metrolist.shared.generated.resources.desktop_platform_unsupported
@@ -158,6 +166,7 @@ import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playback_error
 import com.metrolist.shared.generated.resources.startup_error_title
+import com.metrolist.shared.generated.resources.technical_information
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.scrobble.ScrobbleSessions
@@ -424,12 +433,38 @@ private fun WindowScope.AppContent(
                 AlertDialog(
                     onDismissRequest = { PlayerState.showPlayerError = false },
                     title = { Text(stringResource(Res.string.playback_error)) },
-                    text = { Text(PlayerState.playerErrorMessage) },
+                    text = {
+                        val details = PlayerState.playerErrorDetails
+                        Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                            Text(PlayerState.playerErrorMessage)
+                            if (details.isNotBlank()) {
+                                Text(
+                                    stringResource(Res.string.technical_information),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                                )
+                                SelectionContainer {
+                                    Text(details, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                                }
+                            }
+                        }
+                    },
                     confirmButton = {
                         TextButton(onClick = { PlayerState.showPlayerError = false }, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(Res.string.ok))
                         }
                     },
+                    dismissButton =
+                        PlayerState.playerErrorDetails.takeIf { it.isNotBlank() }?.let { details ->
+                            {
+                                TextButton(
+                                    onClick = { AppState.copyToClipboard("${PlayerState.playerErrorMessage}\n\n$details") },
+                                    shapes = ButtonDefaults.shapes(),
+                                ) {
+                                    Text(stringResource(Res.string.copy))
+                                }
+                            }
+                        },
                 )
             }
             Box(
