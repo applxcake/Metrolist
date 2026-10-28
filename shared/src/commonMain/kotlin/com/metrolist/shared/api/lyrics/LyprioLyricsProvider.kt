@@ -22,7 +22,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.content.TextContent
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -34,13 +40,14 @@ import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
-class LyprioLyricsProvider private constructor(
+class LyprioLyricsProvider internal constructor(
     httpClient: HttpClient,
     private val baseUrl: String,
     private val signingKey: ByteArray,
     private val nowEpochSeconds: () -> Long,
     private val delayMillis: suspend (Long) -> Unit,
     private val nextJitterMs: () -> Long,
+    private val isMlxFormat: (String) -> Boolean = MlxParser::isMlxFormat,
 ) {
     private val httpClient =
         HttpClient(httpClient.engine) {
@@ -57,6 +64,8 @@ class LyprioLyricsProvider private constructor(
         }
     private val json = Json { ignoreUnknownKeys = true }
     private var v2UnsupportedUntil: Long? = null
+    private val requestsLock = SynchronizedObject()
+    private val inFlight = mutableMapOf<String, CompletableDeferred<SearchResult>>()
 
     suspend fun getLyrics(
         title: String,
@@ -95,9 +104,41 @@ class LyprioLyricsProvider private constructor(
                 allSources = allSources,
             )
         val body = json.encodeToString(request)
-        return withTimeout(SEARCH_TIMEOUT_MS) {
-            if (isV2Unsupported()) return@withTimeout SearchResult(requestV1(body, title, artist), complete = true)
-            requestV2(body, title, artist)
+        return withTimeout(SEARCH_TIMEOUT_MS) { coalescedRequest(body, title, artist) }
+    }
+
+    private suspend fun coalescedRequest(
+        body: String,
+        title: String,
+        artist: String,
+    ): SearchResult {
+        while (true) {
+            val request = CompletableDeferred<SearchResult>()
+            val pending = synchronized(requestsLock) { inFlight.getOrPut(body) { request } }
+            if (pending !== request) {
+                try {
+                    return pending.await()
+                } catch (error: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    // Retry within this caller's budget if the owner was cancelled.
+                    synchronized(requestsLock) { if (inFlight[body] === pending) inFlight.remove(body) }
+                    continue
+                }
+            }
+            try {
+                val result =
+                    if (isV2Unsupported()) {
+                        SearchResult(requestV1(body, title, artist), complete = true)
+                    } else {
+                        requestV2(body, title, artist)
+                    }
+                return result.also(request::complete)
+            } catch (error: Throwable) {
+                request.completeExceptionally(error)
+                throw error
+            } finally {
+                synchronized(requestsLock) { if (inFlight[body] === request) inFlight.remove(body) }
+            }
         }
     }
 
@@ -113,7 +154,11 @@ class LyprioLyricsProvider private constructor(
         title: String,
         artist: String,
     ): SearchResult {
-        val results = linkedMapOf<String, LyprioLyricsResult>()
+        val results = linkedMapOf<String, ConvertedLyrics>()
+        // Keep only the last ready payload, including rejected results, rather than a search-wide cache.
+        var previousConversions = emptyMap<LyprioLyricsResult, String?>()
+
+        fun accumulated(complete: Boolean) = SearchResult(results.values.sortedByDescending { it.quality }.map { it.lyrics }, complete)
         var totalWaitMs = 0L
         var response = sendRequest(V2_SEARCH_PATH, body)
         val pollingStarted = TimeSource.Monotonic.markNow()
@@ -136,21 +181,27 @@ class LyprioLyricsProvider private constructor(
             when (response.status) {
                 HttpStatusCode.OK -> {
                     check(responseStatus == "ready") { "Lyprio returned an invalid ready response" }
-                    val usable = payload.results.filter { it.toMlx(title, artist) != null }
-                    check(usable.isNotEmpty()) { "Lyprio returned no usable lyrics" }
-                    for (result in usable) {
+                    val conversions =
+                        payload.results.distinct().associateWith { result ->
+                            if (result in previousConversions) previousConversions[result] else result.toMlx(title, artist)
+                        }
+                    previousConversions = conversions
+                    check(conversions.values.any { it != null }) { "Lyprio returned no usable lyrics" }
+                    for (result in payload.results) {
+                        val lyrics = conversions[result] ?: continue
                         val previous = results[result.subprovider]
-                        if (previous == null || result.syncQuality() >= previous.syncQuality()) {
-                            results[result.subprovider] = result
+                        val quality = result.syncQuality()
+                        if (previous == null || quality >= previous.quality) {
+                            results[result.subprovider] = ConvertedLyrics(lyrics, quality)
                         }
                     }
-                    if (payload.complete) return SearchResult(results.values.toMlxResults(title, artist), complete = true)
+                    if (payload.complete) return accumulated(complete = true)
                 }
 
                 HttpStatusCode.NotFound -> {
                     check(responseStatus == "not_found" && payload.complete) { "Lyprio returned an invalid miss response" }
                     check(payload.results.isEmpty()) { "Lyprio returned results with a miss status" }
-                    return SearchResult(results.values.toMlxResults(title, artist), complete = true)
+                    return accumulated(complete = true)
                 }
 
                 HttpStatusCode.Accepted, HttpStatusCode.TooManyRequests, HttpStatusCode.ServiceUnavailable -> {
@@ -183,7 +234,7 @@ class LyprioLyricsProvider private constructor(
             totalWaitMs += waitMs
         }
         check(results.isNotEmpty()) { "Lyprio polling budget exhausted without usable lyrics" }
-        return SearchResult(results.values.toMlxResults(title, artist), complete = false)
+        return accumulated(complete = false)
     }
 
     private fun retryDelayMs(
@@ -271,7 +322,7 @@ class LyprioLyricsProvider private constructor(
         val content = lyrics.takeIf { it.isNotBlank() } ?: return null
         return when (format.lowercase()) {
             "mlx" -> {
-                content.takeIf(MlxParser::isMlxFormat)
+                content.takeIf(isMlxFormat)
             }
 
             "ttml" -> {
@@ -299,6 +350,11 @@ class LyprioLyricsProvider private constructor(
             }
         }
     }
+
+    private data class ConvertedLyrics(
+        val lyrics: String,
+        val quality: Int,
+    )
 
     private data class SearchResult(
         val lyrics: List<String>,
