@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
 
 @Composable
 internal fun SimpleWordAnimation(
@@ -50,7 +51,7 @@ internal fun SimpleWordAnimation(
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
     val gradientWidth = fontSizePx * 1.25f
-    val extraPaddingPx = fontSizePx * 0.3f
+    val extraPaddingPx = minOf(fontSizePx * 0.3f, with(density) { LYRICS_LINE_HORIZONTAL_PADDING.toPx() })
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val widthPx = constraints.maxWidth

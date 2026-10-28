@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
@@ -80,7 +81,7 @@ internal fun AppleWordAnimation(
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
     val gradientWidth = fontSizePx * 1f
     val elevationAmount = fontSizePx * 0.05f
-    val extraPaddingPx = fontSizePx * 0.4f
+    val extraPaddingPx = minOf(fontSizePx * 0.4f, with(density) { LYRICS_LINE_HORIZONTAL_PADDING.toPx() })
 
     val emphasisLiftEm = 0.05f
     val emphasisRiseEm = 0.035f

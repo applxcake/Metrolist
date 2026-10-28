@@ -506,12 +506,6 @@ fun LyricsView(
         val viewportHeightPx = constraints.maxHeight.toFloat()
         val anchorY = viewportHeightPx * LYRICS_ANCHOR_RATIO
         val density = LocalDensity.current
-        // The line's own padding covers most animated glyph bleed; keep both synced modes aligned.
-        val horizontalPadding =
-            (
-                with(density) { (Settings.shared.lyricsTextSize * textSizeMultiplier).sp.toDp() * 0.4f } -
-                    LYRICS_LINE_HORIZONTAL_PADDING
-            ).coerceAtLeast(0.dp)
         val keepAliveZoneDp =
             (
                 LYRICS_KEEP_ALIVE_ZONE_BASE_DP *
@@ -960,8 +954,6 @@ fun LyricsView(
                                         },
                                 contentPadding =
                                     PaddingValues(
-                                        start = horizontalPadding,
-                                        end = horizontalPadding,
                                         top = topPaddingDp,
                                         bottom = bottomPaddingDp,
                                     ),
