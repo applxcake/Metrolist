@@ -343,6 +343,14 @@ fun LyricsView(
             )
         }
 
+    val hasMultipleSingers =
+        remember(lineAlignments, agents, lyrics, Settings.shared.respectAgentPositioning) {
+            Settings.shared.respectAgentPositioning &&
+                (lineAlignments.values.distinct().size > 1 ||
+                    agents.size > 1 ||
+                    lyrics.mapNotNull { it.agent }.distinct().size > 1)
+        }
+
     val providerTextAlign =
         when (Settings.shared.lyricsTextPosition.uppercase()) {
             "LEFT" -> TextAlign.Start
@@ -1153,6 +1161,7 @@ fun LyricsView(
                                                         isSelected = selectedIndices.contains(idx),
                                                         isSelectionMode = isSelectionMode,
                                                         alignment = lineAlignments[idx] ?: TextAlign.Start,
+                                                        hasMultipleSingers = hasMultipleSingers,
                                                         textSizeMultiplier = textSizeMultiplier,
                                                         textColor = textColor,
                                                         textMeasurer = textMeasurer,

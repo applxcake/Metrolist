@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -76,6 +77,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 internal val LYRICS_LINE_HORIZONTAL_PADDING = 12.dp
+private const val MULTI_SINGER_PADDING_RATIO = 0.10f
 
 private fun TextStyle.forDisplayedText(text: String): TextStyle =
     copy(
@@ -671,6 +673,7 @@ internal fun InlineLyricsLine(
     onSeek: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     alignment: TextAlign,
+    hasMultipleSingers: Boolean = false,
     isSelected: Boolean = false,
     isSelectionMode: Boolean = false,
     textSizeMultiplier: Float = 1.0f,
@@ -867,7 +870,9 @@ internal fun InlineLyricsLine(
             else -> 0f
         }
 
-    Box(
+    val isRtlLayout = layoutDirection == LayoutDirection.Rtl
+
+    BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -900,6 +905,22 @@ internal fun InlineLyricsLine(
                 else -> if (layoutDirection == LayoutDirection.Rtl) Alignment.CenterEnd else Alignment.CenterStart
             },
     ) {
+        val sidePadding = maxWidth * MULTI_SINGER_PADDING_RATIO
+        val centerPadding = sidePadding / 2f
+        val (visualLeftPadding, visualRightPadding) =
+            if (hasMultipleSingers) {
+                when (visualAlignment) {
+                    TextAlign.Left -> 0.dp to sidePadding
+                    TextAlign.Right -> sidePadding to 0.dp
+                    TextAlign.Center -> centerPadding to centerPadding
+                    else -> 0.dp to 0.dp
+                }
+            } else {
+                0.dp to 0.dp
+            }
+        val startPadding = if (isRtlLayout) visualRightPadding else visualLeftPadding
+        val endPadding = if (isRtlLayout) visualLeftPadding else visualRightPadding
+
         Column(
             modifier =
                 Modifier
@@ -909,7 +930,7 @@ internal fun InlineLyricsLine(
                         scaleX = s
                         scaleY = s
                         transformOrigin = TransformOrigin(pivotX, 0.5f)
-                    },
+                    }.padding(start = startPadding, end = endPadding),
             horizontalAlignment = hAlign,
         ) {
             val bgMargin = 10.dp
