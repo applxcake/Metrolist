@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +66,13 @@ object SongLikeState {
     private val voteSyncMutex = Mutex()
     private val voteRevision = atomic(0L)
     private val remoteSyncGate = LatestCallGate()
+    private val persistenceGate = SynchronizedObject()
+    private val persistenceRevision = atomic(0L)
+    private var customOrdersSettings: Settings? = null
+    private var customOrdersCache: Map<String, List<String>>? = null
+    private var customOrderUpdates = emptyMap<String, List<SongItem>?>()
+    private var pendingWrite = CompletableDeferred(Unit)
+    private val snapshotWriter = SongLikeSnapshotWriter(scope, ::persistSnapshot)
     val newLikes = _newLikes.asSharedFlow()
     val likedSongsFlow: StateFlow<List<SongItem>> = _likedSongsFlow.asStateFlow()
 
@@ -84,8 +92,14 @@ object SongLikeState {
         synchronized(remoteSyncGate) {
             remoteSyncGate.begin()
             voteRevision.incrementAndGet()
-            updateLikedSongs(loadLikedSongs())
-            dislikedSongIds = loadDislikedSongIds()
+            synchronized(persistenceGate) {
+                persistenceRevision.incrementAndGet()
+                customOrdersSettings = null
+                customOrdersCache = null
+                customOrderUpdates = emptyMap()
+                updateLikedSongs(loadLikedSongs())
+                dislikedSongIds = loadDislikedSongIds()
+            }
         }
 
     private fun loadLikedSongs(): List<SongItem> {
@@ -97,16 +111,27 @@ object SongLikeState {
         }
     }
 
-    private fun loadCustomOrders(): MutableMap<String, List<String>> =
-        runCatching {
-            Json.decodeFromString<Map<String, List<String>>>(Settings.shared.likedSongsCustomOrdersJson).toMutableMap()
-        }.getOrDefault(mutableMapOf())
+    private fun loadCustomOrders(): Map<String, List<String>> {
+        val settings = Settings.shared
+        if (customOrdersSettings !== settings) {
+            persistenceRevision.incrementAndGet()
+            customOrdersSettings = settings
+            customOrdersCache = null
+            customOrderUpdates = emptyMap()
+        }
+        return customOrdersCache ?: runCatching {
+            Json.decodeFromString<Map<String, List<String>>>(settings.likedSongsCustomOrdersJson)
+        }.getOrDefault(emptyMap()).also { customOrdersCache = it }
+    }
 
-    private fun currentOrderAccount(): String {
-        val authUser = Settings.shared.innerTubeAuthUser
-        val dataSyncId = Settings.shared.dataSyncId
+    private fun savedCustomOrder(account: String): List<String>? =
+        if (account in customOrderUpdates) customOrderUpdates[account]?.map(SongItem::id) else loadCustomOrders()[account]
+
+    private fun currentOrderAccount(settings: Settings = Settings.shared): String {
+        val authUser = settings.innerTubeAuthUser
+        val dataSyncId = settings.dataSyncId
         if (dataSyncId.isNotBlank()) return "$dataSyncId|$authUser"
-        val credential = supportedYouTubeAuthCredential(Settings.shared.innerTubeCookie)
+        val credential = supportedYouTubeAuthCredential(settings.innerTubeCookie)
         val identity =
             credential?.let {
                 DeviceCrypto
@@ -122,62 +147,98 @@ object SongLikeState {
             Unit
         }
 
-    private fun activateOrderAccount(): Pair<Boolean, List<String>?> {
+    private fun activateOrderAccount(): Boolean {
         val current = currentOrderAccount()
         val previous = Settings.shared.likedSongsOrderAccount
-        val orders = loadCustomOrders()
+        loadCustomOrders()
         if (previous.isBlank()) {
             Settings.shared.likedSongsOrderAccount = current
-            if (Settings.shared.likedSongsOrderCustomized && current !in orders) {
-                Settings.shared.likedSongsOrderCustomized = true
-                orders[current] = _likedSongsFlow.value.map(SongItem::id)
-                Settings.shared.likedSongsCustomOrdersJson = Json.encodeToString(orders)
+            if (Settings.shared.likedSongsOrderCustomized && savedCustomOrder(current) == null) {
+                saveLikedSongs()
             }
-            return false to orders[current].takeIf { Settings.shared.likedSongsOrderCustomized }
+            return false
         }
-        if (previous == current) return false to orders[current].takeIf { Settings.shared.likedSongsOrderCustomized }
+        if (previous == current) return false
 
         remoteSyncGate.begin()
         Settings.shared.pendingSongVotesJson = "{}"
         voteRevision.incrementAndGet()
-        // The order is persisted on every mutation; an empty pre-refresh snapshot must not overwrite it.
-        Settings.shared.likedSongsOrderAccount = current
-        val savedOrder = orders[current]
-        Settings.shared.likedSongsOrderCustomized = savedOrder != null
-        Settings.shared.likedSongsCustomOrdersJson = Json.encodeToString(orders)
+        // An empty pre-refresh snapshot must not overwrite the account's saved or queued order.
+        customOrdersCache = null
+        val savedOrder = savedCustomOrder(current)
         updateLikedSongs(emptyList())
-        saveLikedSongsSnapshot(emptyList())
-        return true to savedOrder
-    }
-
-    private fun persistCurrentCustomOrder() {
-        val account = Settings.shared.likedSongsOrderAccount.takeIf(String::isNotBlank) ?: return
-        val orders = loadCustomOrders()
-        if (Settings.shared.likedSongsOrderCustomized) {
-            orders[account] = _likedSongsFlow.value.map(SongItem::id)
-        } else {
-            orders.remove(account)
+        synchronized(persistenceGate) {
+            persistenceRevision.incrementAndGet()
+            Settings.shared.likedSongsOrderAccount = current
+            Settings.shared.likedSongsOrderCustomized = savedOrder != null
+            Settings.shared.likedSongsJson = "[]"
+            Settings.shared.likedSongIds = ""
         }
-        Settings.shared.likedSongsCustomOrdersJson = Json.encodeToString(orders)
+        enqueueSnapshot()
+        return true
     }
 
     private fun saveLikedSongs() {
+        val account = Settings.shared.likedSongsOrderAccount
+        customOrderUpdates = customOrderUpdates + (account to _likedSongsFlow.value.takeIf { Settings.shared.likedSongsOrderCustomized })
+        enqueueSnapshot()
+    }
+
+    private fun enqueueSnapshot() {
+        val orders = loadCustomOrders()
+        pendingWrite =
+            snapshotWriter.submit(
+                SongLikeSnapshot(
+                    Settings.shared,
+                    Settings.shared.likedSongsOrderAccount,
+                    persistenceRevision.incrementAndGet(),
+                    _likedSongsFlow.value,
+                    orders,
+                    customOrderUpdates,
+                ),
+            )
+    }
+
+    private fun persistSnapshot(snapshot: SongLikeSnapshot) {
         try {
-            saveLikedSongsSnapshot(_likedSongsFlow.value)
-            persistCurrentCustomOrder()
+            if (persistenceRevision.value != snapshot.revision) return
+            val songsJson = Json.encodeToString(snapshot.songs)
+            val songIds = snapshot.songs.joinToString(",", transform = SongItem::id)
+            val orders = snapshot.customOrders.toMutableMap()
+            snapshot.customOrderUpdates.forEach { (account, songs) ->
+                if (songs == null) orders.remove(account) else orders[account] = songs.map(SongItem::id)
+            }
+            val ordersJson = Json.encodeToString(orders)
+            synchronized(persistenceGate) {
+                if (persistenceRevision.value != snapshot.revision || Settings.shared !== snapshot.settings ||
+                    snapshot.settings.likedSongsOrderAccount != snapshot.account ||
+                    currentOrderAccount(snapshot.settings) != snapshot.account
+                ) {
+                    return
+                }
+                snapshot.settings.likedSongsJson = songsJson
+                snapshot.settings.likedSongIds = songIds
+                snapshot.settings.likedSongsCustomOrdersJson = ordersJson
+            }
+            synchronized(remoteSyncGate) {
+                if (persistenceRevision.value == snapshot.revision && Settings.shared === snapshot.settings) {
+                    customOrdersCache = orders
+                    customOrderUpdates = emptyMap()
+                }
+            }
         } catch (_: Exception) {
         }
     }
 
-    private fun saveLikedSongsSnapshot(songs: List<SongItem>) {
-        Settings.shared.likedSongsJson = Json.encodeToString(songs)
-        Settings.shared.likedSongIds = songs.joinToString(",") { it.id }
-    }
+    internal suspend fun awaitPersistence() = synchronized(remoteSyncGate) { pendingWrite }.await()
 
-    private fun updateLikedSongs(songs: List<SongItem>) {
+    private fun updateLikedSongs(
+        songs: List<SongItem>,
+        ids: Set<String> = songs.mapTo(hashSetOf(), SongItem::id),
+    ) {
         _likedSongsFlow.value = songs
         likedSongs = songs
-        likedSongIds = songs.mapTo(hashSetOf(), SongItem::id)
+        likedSongIds = ids
     }
 
     private fun loadDislikedSongIds(): Set<String> =
@@ -199,11 +260,9 @@ object SongLikeState {
         songs: List<SongItem>,
         localSnapshot: List<SongItem> = _likedSongsFlow.value,
     ) = synchronized(remoteSyncGate) {
-        val (accountChanged, activatedOrder) = activateOrderAccount()
+        val accountChanged = activateOrderAccount()
         val savedOrder =
-            activatedOrder
-                ?: loadCustomOrders()[Settings.shared.likedSongsOrderAccount]
-                    ?.takeIf { Settings.shared.likedSongsOrderCustomized }
+            if (Settings.shared.likedSongsOrderCustomized) savedCustomOrder(Settings.shared.likedSongsOrderAccount) else null
         val pending = pendingVotes().toMutableMap()
         val remoteIds = songs.mapTo(mutableSetOf(), SongItem::id)
         pending.entries.removeAll { (id, vote) ->
@@ -255,7 +314,7 @@ object SongLikeState {
         val reordered = moveLikedSong(_likedSongsFlow.value, songId, targetSongId)
         if (reordered != _likedSongsFlow.value) {
             Settings.shared.likedSongsOrderCustomized = true
-            updateLikedSongs(reordered)
+            updateLikedSongs(reordered, likedSongIds)
             saveLikedSongs()
         }
     }
@@ -371,7 +430,7 @@ object SongLikeState {
             val ids = _likedSongsFlow.value.mapTo(hashSetOf(), SongItem::id)
             val added = songs.filter { it.id.isNotBlank() && ids.add(it.id) }
             if (added.isEmpty()) return 0
-            updateLikedSongs(added.asReversed() + _likedSongsFlow.value)
+            updateLikedSongs(added.asReversed() + _likedSongsFlow.value, ids)
             added.forEach { removeDislike(it.id, sync = false) }
             saveLikedSongs()
             queueVotes(added.associate { it.id to SongVote.LIKE })
@@ -387,7 +446,7 @@ object SongLikeState {
             val toAdd = songs.filter { existingIds.add(it.id) }
             if (toAdd.isNotEmpty()) {
                 currentList.addAll(toAdd)
-                updateLikedSongs(currentList)
+                updateLikedSongs(currentList, existingIds)
                 saveLikedSongs()
             }
         }
@@ -542,6 +601,42 @@ object SongLikeState {
                 }
             }
         }
+}
+
+internal data class SongLikeSnapshot(
+    val settings: Settings,
+    val account: String,
+    val revision: Long,
+    val songs: List<SongItem>,
+    val customOrders: Map<String, List<String>>,
+    val customOrderUpdates: Map<String, List<SongItem>?>,
+)
+
+internal class SongLikeSnapshotWriter(
+    scope: CoroutineScope,
+    write: suspend (SongLikeSnapshot) -> Unit,
+) {
+    private data class PendingWrite(
+        val snapshot: SongLikeSnapshot,
+        val completion: CompletableDeferred<Unit> = CompletableDeferred(),
+    )
+
+    private val pending = Channel<PendingWrite>(Channel.CONFLATED, onUndeliveredElement = { it.completion.complete(Unit) })
+
+    init {
+        scope.launch {
+            for (request in pending) {
+                try {
+                    write(request.snapshot)
+                } finally {
+                    request.completion.complete(Unit)
+                }
+            }
+        }
+    }
+
+    fun submit(snapshot: SongLikeSnapshot): CompletableDeferred<Unit> =
+        PendingWrite(snapshot).also { pending.trySend(it).getOrThrow() }.completion
 }
 
 internal class LatestCallGate : SynchronizedObject() {
