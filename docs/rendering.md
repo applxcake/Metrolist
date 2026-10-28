@@ -56,6 +56,12 @@ When song artwork colors are off, a saved custom theme color takes precedence ov
 
 Refresh wallpaper colors on configuration changes and contrast through a lifecycle-scoped listener. Custom-seed and artwork themes also follow accessibility contrast. Apply pure-black surfaces after scheme generation.
 
+## Lyrics source selection
+
+Explicit lyrics-source selections and local edits retain their text and provider across video/audio mode changes and cached reloads. Video timing adapts a selected synced audio-track source without replacing it; selected native-video lyrics keep their original video timeline, and plain lyrics remain untimed. Automatic selection still prefers video-specific lyrics, and explicit refetch retains the existing automatic lookup behavior. Keep the persisted raw source on its original timeline, separate from display retiming and per-video offsets. Native video songs use their own offset even when the video viewer is closed, so offset edits and reloads address the same timeline.
+
+Database version 57 adds `lyrics.isUserSelected` without rebuilding or clearing tables. Existing local edits are marked selected; older provider caches have no recoverable selection provenance, so users must select those sources again to pin them. Verify preserved-data upgrades, source selection in video mode, close/reopen, track changes, app restart, offsets and automatic fallback. Backend coverage lives in `LyricsPersistenceTest`, `DesktopDatabaseMigrationTest`, `PlayerLyricsRetryTest` and `MusicVideoLyricsRetimerTest`.
+
 ## Verification
 
 ```bash

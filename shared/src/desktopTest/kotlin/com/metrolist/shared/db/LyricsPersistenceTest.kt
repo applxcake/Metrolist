@@ -79,6 +79,45 @@ class LyricsPersistenceTest {
         }
 
     @Test
+    fun manualSelectionSurvivesDatabaseReopenAndProtectsIdenticalSourceFromStaleFetch() =
+        runBlocking {
+            val path = Files.createTempFile("lyrics-selection", ".db")
+            Files.delete(path)
+            var database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("No network expected") })
+            try {
+                val lyrics = "[00:01.00]Chosen source"
+                val automatic = LyricsEntity("song", lyrics, "Lyprio/KKBOX", offsetMs = 450)
+                database.dao().saveLyrics(automatic)
+                val repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                repository.selectProviderResult(
+                    "song",
+                    LyricsProviderResult(LyricsProvider.LYPRIO, automatic.provider, lyrics, LyricsTimingKind.LINE_SYNCED),
+                )
+                val selected = requireNotNull(database.dao().cachedLyrics("song"))
+                assertTrue(selected.isUserSelected)
+                assertEquals(450, selected.offsetMs)
+                assertEquals(selected, database.dao().cacheLyricsIfUnchanged(automatic, automatic))
+                database.close()
+                database = getDesktopDatabaseBuilder(path.toFile()).build()
+                val reopened = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                val expected = LyricsWithProvider(lyrics, automatic.provider, isUserSelected = true)
+                assertEquals(expected, reopened.getLyrics("song", "Song", "Artist", null))
+                assertEquals(expected, reopened.getVideoSpecificLyrics("song", "Song", "Artist", null))
+                assertEquals(450, reopened.getLyricsOffset("song"))
+                reopened.saveCustomLyrics("song", "Edited source")
+                assertTrue(requireNotNull(database.dao().cachedLyrics("song")).isUserSelected)
+                // An explicit refresh still returns control to automatic selection.
+                reopened.getLyrics("song", "Song", "Artist", null, preferredProviders = emptyList(), skipCache = true)
+                assertFalse(requireNotNull(database.dao().cachedLyrics("song")).isUserSelected)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun partialLyricsAreReturnedWithoutCachingAndCompletedLyricsAreRefetched() =
         runBlocking {
             val path = Files.createTempFile("lyrics-partial", ".db")

@@ -287,7 +287,7 @@ class LyricsRepository(
                     entity.provider != LyricsEntity.LYRICS_NOT_FOUND &&
                         entity.lyrics.isNotBlank() &&
                         (isLocalLyricsProvider(entity.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(entity.lyrics)))
-                }?.let { entity -> return LyricsWithProviderModel(entity.lyrics, entity.provider) }
+                }?.let { entity -> return LyricsWithProviderModel(entity.lyrics, entity.provider, isUserSelected = entity.isUserSelected) }
         }
 
         var finalResult: LyricsWithProviderModel? = null
@@ -371,7 +371,7 @@ class LyricsRepository(
                 ?.takeIf {
                     it.lyrics.isNotBlank() &&
                         (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
-                }?.let { LyricsWithProviderModel(it.lyrics, it.provider) }
+                }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
         }
 
         return finalResult
@@ -483,6 +483,7 @@ class LyricsRepository(
                 id = videoId,
                 lyrics = result.lyrics,
                 provider = result.providerName,
+                isUserSelected = true,
             ),
         )
     }
@@ -504,7 +505,7 @@ class LyricsRepository(
                 ?.takeIf {
                     it.provider != LyricsEntity.LYRICS_NOT_FOUND && it.lyrics.isNotBlank() &&
                         (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
-                }?.let { return LyricsWithProviderModel(it.lyrics, it.provider) }
+                }?.let { return LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
         }
         val enabled = LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders)
         var bestResult: LyricsWithProviderModel? = null
@@ -560,7 +561,7 @@ class LyricsRepository(
         album: String? = null,
         minimumScore: Float = MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE,
     ): MlxDocument? {
-        if (richLyrics.meta.ignoreRetiming) return null
+        if (richLyrics.meta.ignoreRetiming || lyricsTimingKind(richLyrics.lines) == LyricsTimingKind.UNSYNCED) return null
         val unisonResult =
             try {
                 lyricsClient.getLyrics(
@@ -1108,6 +1109,7 @@ class LyricsRepository(
                 id = videoId,
                 lyrics = lyricsText,
                 provider = LOCAL_LYRICS_PROVIDER,
+                isUserSelected = true,
                 // Clear stale translation cache so it is re-evaluated if the user later
                 // re-enables AI translation.
                 translatedLyrics = "",

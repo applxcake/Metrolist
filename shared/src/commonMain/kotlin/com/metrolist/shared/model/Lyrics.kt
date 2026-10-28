@@ -152,6 +152,7 @@ data class LyricsWithProvider(
     val lyrics: String,
     val provider: String,
     val isComplete: Boolean = true,
+    val isUserSelected: Boolean = false,
 )
 
 enum class LyricsTimingKind {

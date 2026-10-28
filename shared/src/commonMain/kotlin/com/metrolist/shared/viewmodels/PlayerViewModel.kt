@@ -18,6 +18,7 @@ import com.metrolist.shared.api.artwork.youtubeCanvasPlaybackClips
 import com.metrolist.shared.api.isLiveLyricsVideo
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
+import com.metrolist.shared.api.lyrics.lyricsTimingKind
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -30,6 +31,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
@@ -67,7 +69,9 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -267,6 +271,8 @@ class PlayerViewModel(
                     lyricsAgents = if (isNewSong) emptyMap() else _uiState.value.lyricsAgents,
                     lyricsSongwriters = if (isNewSong) emptyList() else _uiState.value.lyricsSongwriters,
                     rawLyrics = if (isNewSong) null else _uiState.value.rawLyrics,
+                    rawLyricsProvider = if (isNewSong) null else _uiState.value.rawLyricsProvider,
+                    lyricsUserSelected = !isNewSong && _uiState.value.lyricsUserSelected,
                     isLyricsLoading = if (isNewSong) false else _uiState.value.isLyricsLoading,
                     lyricsProvider = if (isNewSong) null else _uiState.value.lyricsProvider,
                     lyricsQueryTitle = if (isNewSong) null else _uiState.value.lyricsQueryTitle,
@@ -1351,6 +1357,8 @@ class PlayerViewModel(
                             lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
                             lyricsSongwriters = mlxSongwriters,
                             rawLyrics = rawLyrics,
+                            rawLyricsProvider = result?.provider,
+                            lyricsUserSelected = result?.isUserSelected == true,
                             lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
                             lyricsOffsetMs = lyricsOffsetMs,
                             isLyricsLoading = false,
@@ -1400,6 +1408,10 @@ class PlayerViewModel(
         val currentSong = _uiState.value.currentSong ?: return
         val rawLyrics = _uiState.value.rawLyrics ?: return
         val isVideoContext = _uiState.value.isVideoModeActive || currentSong.isVideoSong
+        val isUserSelected = _uiState.value.lyricsUserSelected
+        retimeLyricsJob?.cancel()
+        // Native-video selections are already on this video's timeline.
+        if (isUserSelected && currentSong.isVideoSong) return
 
         Logger.d(
             TAG,
@@ -1414,7 +1426,6 @@ class PlayerViewModel(
                     TAG,
                     "[LyricsRetimer] restoring original studio lyrics timing for $songId",
                 )
-                retimeLyricsJob?.cancel()
                 retimeLyricsJob =
                     viewModelScope.launch {
                         val lyricsDoc =
@@ -1424,10 +1435,12 @@ class PlayerViewModel(
                         val parsedLyrics = lyricsDoc.lines
                         val enrichedLyrics =
                             enrichLyrics(songId, parsedLyrics, requestId, forceAiTranslation)
+                        currentCoroutineContext().ensureActive()
                         if (isCurrentLyricsRequest(songId, requestId)) {
                             _uiState.value =
                                 _uiState.value.copy(
                                     lyrics = enrichedLyrics,
+                                    lyricsProvider = lyricsProviderLabel(_uiState.value.rawLyricsProvider, lyricsDoc),
                                     lyricsAgents = lyricsDoc.agents,
                                     lyricsSongwriters =
                                         lyricsDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
@@ -1439,7 +1452,6 @@ class PlayerViewModel(
             return
         }
 
-        retimeLyricsJob?.cancel()
         retimeLyricsJob =
             viewModelScope.launch {
                 val lyricsDoc =
@@ -1474,21 +1486,27 @@ class PlayerViewModel(
                     } else {
                         _uiState.value.mvVideoId ?: currentSong.id
                     }
+                // An explicit source owns the text; only its timing may follow the video.
                 val videoLyrics =
-                    lyricsRepository.getVideoSpecificLyrics(
-                        videoId = videoId,
-                        title = currentSong.title,
-                        artist = currentSong.artists.joinToString { it.name },
-                        duration = currentSong.duration,
-                        album = currentSong.album,
-                        skipCache = skipCache,
-                    )
+                    if (isUserSelected) {
+                        null
+                    } else {
+                        lyricsRepository.getVideoSpecificLyrics(
+                            videoId = videoId,
+                            title = currentSong.title,
+                            artist = currentSong.artists.joinToString { it.name },
+                            duration = currentSong.duration,
+                            album = currentSong.album,
+                            skipCache = skipCache,
+                        )
+                    }
                 val videoLyricsDoc =
                     videoLyrics?.let { result ->
                         withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(result.lyrics) }
                     }
                 if (videoLyrics != null && videoLyricsDoc?.lines?.isNotEmpty() == true) {
                     val enrichedVideoLyrics = enrichLyrics(songId, videoLyricsDoc.lines, requestId, forceAiTranslation)
+                    currentCoroutineContext().ensureActive()
                     if (isCurrentLyricsRequest(songId, requestId)) {
                         _uiState.value =
                             _uiState.value.copy(
@@ -1503,6 +1521,8 @@ class PlayerViewModel(
                     Logger.d(TAG, "[LyricsRetimer] using video-specific lyrics from ${videoLyrics.provider} for $videoId")
                     return@launch
                 }
+
+                if (lyricsTimingKind(lyricsDoc.lines) == LyricsTimingKind.UNSYNCED) return@launch
 
                 val mapRetimedDoc =
                     positionMap?.let {
@@ -1558,6 +1578,7 @@ class PlayerViewModel(
             "[LyricsRetimer] successfully retimed ${retimedDoc.lines.size} lines for $songId",
         )
         val enrichedRetimed = enrichLyrics(songId, retimedDoc.lines, requestId, forceAiTranslation)
+        currentCoroutineContext().ensureActive()
         if (isCurrentLyricsRequest(songId, requestId)) {
             _uiState.value =
                 _uiState.value.copy(
@@ -1661,6 +1682,8 @@ class PlayerViewModel(
                         lyricsAgents = document?.agents ?: emptyMap(),
                         lyricsSongwriters = mlxSongwriters,
                         rawLyrics = result.lyrics,
+                        rawLyricsProvider = result.providerName,
+                        lyricsUserSelected = true,
                         lyricsProvider = lyricsProviderLabel(result.providerName, document),
                         manualAiTranslationEnabled = false,
                         mvLyricsRetimed = false,
@@ -1699,10 +1722,12 @@ class PlayerViewModel(
         isVideoActive: Boolean,
     ): String {
         val currentSong = _uiState.value.currentSong
-        return if (isVideoActive) {
-            if (currentSong?.isVideoSong == true) currentSong.id else (_uiState.value.mvVideoId ?: songId)
+        return if (currentSong?.isVideoSong == true) {
+            currentSong.id
+        } else if (isVideoActive) {
+            _uiState.value.mvVideoId ?: songId
         } else {
-            if (currentSong?.isVideoSong == true) (_uiState.value.counterpartTrackId ?: songId) else songId
+            songId
         }
     }
 
@@ -1772,6 +1797,8 @@ class PlayerViewModel(
                         lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
                         lyricsSongwriters = mlxSongwriters,
                         rawLyrics = lyricsText,
+                        rawLyricsProvider = LOCAL_LYRICS_PROVIDER,
+                        lyricsUserSelected = true,
                         lyricsProvider = LOCAL_LYRICS_PROVIDER,
                         mvLyricsRetimed = false,
                     )
@@ -1813,6 +1840,8 @@ class PlayerViewModel(
         val lyricsSongwriters: List<String> = emptyList(),
         /** Raw lyrics string exactly as stored in the database (LRC/MLX/plain). Used for the edit dialog. */
         val rawLyrics: String? = null,
+        val rawLyricsProvider: String? = null,
+        val lyricsUserSelected: Boolean = false,
         val isLyricsLoading: Boolean = false,
         val lyricsProvider: String? = null,
         val lyricsQueryTitle: String? = null,

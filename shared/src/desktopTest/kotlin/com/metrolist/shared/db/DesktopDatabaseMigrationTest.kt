@@ -23,7 +23,7 @@ class DesktopDatabaseMigrationTest {
         runBlocking {
             val directory = createTempDirectory("database-migration").toFile()
             try {
-                listOf(47, 52, 55).forEach { version ->
+                listOf(47, 52, 55, 56).forEach { version ->
                     val file = File(directory, "library-$version.db")
                     createLibrary(file, version)
                     val database = getDesktopDatabaseBuilder(file).build()
@@ -46,6 +46,13 @@ class DesktopDatabaseMigrationTest {
                                 .map { it.song.id },
                         )
                         assertEquals(1, database.dao().eventCount().first())
+                        val cached = requireNotNull(database.dao().cachedLyrics("song"))
+                        assertEquals("[00:01]Saved source", cached.lyrics)
+                        assertEquals("SimpMusic", cached.provider)
+                        assertEquals(425, cached.offsetMs)
+                        assertEquals("Saved translation", cached.translatedLyrics)
+                        assertFalse(cached.isUserSelected)
+                        assertTrue(requireNotNull(database.dao().cachedLyrics("local")).isUserSelected)
                     } finally {
                         database.close()
                     }
@@ -154,6 +161,11 @@ class DesktopDatabaseMigrationTest {
             connection.execSQL("INSERT INTO playlist (id, name) VALUES ('playlist', 'Keep my playlist')")
             connection.execSQL("INSERT INTO playlist_song_map (playlistId, songId, position) VALUES ('playlist', 'song', 0)")
             connection.execSQL("INSERT INTO event (id, songId, timestamp, playTime) VALUES (1, 'song', 1000, 30000)")
+            connection.execSQL(
+                "INSERT INTO lyrics (id, lyrics, provider, offsetMs, translatedLyrics) " +
+                    "VALUES ('song', '[00:01]Saved source', 'SimpMusic', 425, 'Saved translation')",
+            )
+            connection.execSQL("INSERT INTO lyrics (id, lyrics, provider) VALUES ('local', 'My edit', 'METROLIST_LOCAL')")
         }
     }
 }

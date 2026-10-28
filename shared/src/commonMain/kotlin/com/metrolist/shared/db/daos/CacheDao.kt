@@ -50,7 +50,14 @@ interface CacheDao {
         val current = cachedLyrics(lyrics.id)
         // An offset-only row may appear while the first lyrics fetch is in flight.
         val previous = expected ?: LyricsEntity(id = lyrics.id, lyrics = "")
-        if (current != expected && (current?.lyrics != previous.lyrics || current.provider != previous.provider)) return current
+        if (current != expected &&
+            (
+                current?.lyrics != previous.lyrics || current.provider != previous.provider ||
+                    current.isUserSelected != previous.isUserSelected
+            )
+        ) {
+            return current
+        }
         val updated = lyrics.copy(offsetMs = current?.offsetMs ?: lyrics.offsetMs)
         upsert(updated)
         return updated

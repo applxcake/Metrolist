@@ -41,7 +41,13 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 56
+const val DATABASE_VERSION = 57
+
+internal val MIGRATION_56_57_SQL =
+    listOf(
+        "ALTER TABLE lyrics ADD COLUMN isUserSelected INTEGER NOT NULL DEFAULT false",
+        "UPDATE lyrics SET isUserSelected = true WHERE provider IN ('METROLIST_LOCAL', 'Local')",
+    )
 
 // Add indexes in place: Room's table rebuild would cascade-delete playlist membership.
 internal val MIGRATION_55_56_SQL =

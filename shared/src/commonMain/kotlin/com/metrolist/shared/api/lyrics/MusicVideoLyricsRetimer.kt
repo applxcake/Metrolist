@@ -7,6 +7,7 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.WordTimestamp
 import kotlin.math.abs
@@ -37,7 +38,7 @@ object MusicVideoLyricsRetimer {
         lyrics: MlxDocument,
         positionMap: CounterpartPositionMap,
     ): MlxDocument {
-        if (lyrics.meta.ignoreRetiming || positionMap.segments.isEmpty()) {
+        if (lyrics.meta.ignoreRetiming || positionMap.segments.isEmpty() || lyricsTimingKind(lyrics.lines) == LyricsTimingKind.UNSYNCED) {
             return lyrics
         }
         val retimedLines =

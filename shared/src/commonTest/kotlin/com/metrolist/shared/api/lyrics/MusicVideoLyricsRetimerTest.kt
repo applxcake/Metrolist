@@ -58,6 +58,23 @@ class MusicVideoLyricsRetimerTest {
     }
 
     @Test
+    fun positionMapPreservesPlainLyricsAndRetimesZeroTimestampLyrics() {
+        val text = "never gonna give you up"
+        val map = CounterpartPositionMap(listOf(CounterpartSegment(0, 10_000, 60_000)))
+        val plain = MlxParser.parse(text)
+        assertEquals(plain, MusicVideoLyricsRetimer.retimeLyricsWithPositionMap(plain, map))
+        val timed = MlxParser.parse("[00:00.000]$text")
+        assertEquals(
+            10_000L,
+            MusicVideoLyricsRetimer
+                .retimeLyricsWithPositionMap(timed, map)
+                .lines
+                .single()
+                .time,
+        )
+    }
+
+    @Test
     fun retimesLineStartingAtZeroWithAnEndTime() {
         val lyrics = doc(lineEntry(0L, "never gonna give you up", endTime = 5000L))
         val result = assertNotNull(MusicVideoLyricsRetimer.retimeLyrics(lyrics, listOf(cue("never gonna give you up", 10000L, 5000L))))
