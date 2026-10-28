@@ -6,16 +6,17 @@
 package com.metrolist.android
 
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.SystemClock
 import android.webkit.WebView
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -74,6 +75,7 @@ import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import timber.log.Timber
+import java.io.File
 
 class App :
     Application(),
@@ -110,9 +112,10 @@ class App :
     }
 
     override fun attachBaseContext(base: Context) {
-        if (getProcessName() == "${base.packageName}:potoken") {
+        if (currentProcessName() == "${base.packageName}:potoken") {
             super.attachBaseContext(base)
-            WebView.setDataDirectorySuffix("potoken")
+            // Android 9 introduced the per-process WebView data directory lock this avoids.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) WebView.setDataDirectorySuffix("potoken")
         } else {
             super.attachBaseContext(AppLocale.wrap(base))
         }
@@ -126,14 +129,15 @@ class App :
         val appStart = SystemClock.elapsedRealtime()
         instance = this
         AndroidContextProvider.applicationContext = applicationContext
-        if (getProcessName() == "$packageName:potoken") {
+        val processName = currentProcessName()
+        if (processName == "$packageName:potoken") {
             // AndroidX Startup providers run only in the main process.
             OkHttp.initialize(this)
             // BotGuard owns its client; no Settings, YouTube client, or app services are needed.
             if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
             return
         }
-        if (getProcessName() == "$packageName:restore_restart" || getProcessName() == "$packageName:crash") return
+        if (processName == "$packageName:restore_restart" || processName == "$packageName:crash") return
         // Install before starting asynchronous restore so failures keep the existing crash UI.
         CrashHandler.install(this)
         val hasPendingRestore = BackupRestoreManager.hasPendingRestore(this)
@@ -217,31 +221,26 @@ class App :
             BlockedContent.refreshAiSlopBlocklist()
         }
 
-        val channel =
-            NotificationChannel(
-                AppUpdateManager.CHANNEL_ID,
-                getString(R.string.updates_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = getString(R.string.updates_channel_description)
-            }
-        val downloadChannel =
-            NotificationChannel(
-                SongDownloadManager.CHANNEL_ID,
-                getString(R.string.downloads),
-                NotificationManager.IMPORTANCE_LOW,
-            )
-        val downloadCompletionChannel =
-            NotificationChannel(
-                SongDownloadManager.COMPLETION_CHANNEL_ID,
-                getString(R.string.completed_downloads),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            )
-
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(channel)
-        nm.createNotificationChannel(downloadChannel)
-        nm.createNotificationChannel(downloadCompletionChannel)
+        val nm = NotificationManagerCompat.from(this)
+        nm.createNotificationChannel(
+            NotificationChannelCompat
+                .Builder(AppUpdateManager.CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                .setName(getString(R.string.updates_channel_name))
+                .setDescription(getString(R.string.updates_channel_description))
+                .build(),
+        )
+        nm.createNotificationChannel(
+            NotificationChannelCompat
+                .Builder(SongDownloadManager.CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
+                .setName(getString(R.string.downloads))
+                .build(),
+        )
+        nm.createNotificationChannel(
+            NotificationChannelCompat
+                .Builder(SongDownloadManager.COMPLETION_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                .setName(getString(R.string.completed_downloads))
+                .build(),
+        )
         AndroidPlaylistImportNotifier.ensureChannel(this)
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
@@ -354,3 +353,10 @@ class App :
 
     override fun newImageLoader(context: Context): ImageLoader = createAppImageLoader(context)
 }
+
+private fun currentProcessName(): String =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        Application.getProcessName()
+    } else {
+        File("/proc/self/cmdline").readText().substringBefore('\u0000')
+    }

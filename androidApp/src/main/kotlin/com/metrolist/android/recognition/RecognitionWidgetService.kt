@@ -1,14 +1,14 @@
 package com.metrolist.android.recognition
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.metrolist.android.App
 import com.metrolist.android.MainActivity
@@ -66,13 +66,12 @@ class RecognitionWidgetService : Service() {
     }
 
     private fun startInForeground() {
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.widget_recognizer_channel_name),
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply { description = getString(R.string.widget_recognizer_channel_desc) },
+        NotificationManagerCompat.from(this).createNotificationChannel(
+            NotificationChannelCompat
+                .Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
+                .setName(getString(R.string.widget_recognizer_channel_name))
+                .setDescription(getString(R.string.widget_recognizer_channel_desc))
+                .build(),
         )
         val notification =
             NotificationCompat

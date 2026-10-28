@@ -296,7 +296,9 @@ object AppUpdateManager {
         activeDownload?.cancel()
     }
 
-    fun canInstallPackages(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
+    // Before Android 8 unknown sources is a global setting checked by the installer prompt itself.
+    fun canInstallPackages(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
     fun install(
         context: Context,
@@ -435,7 +437,13 @@ object AppUpdateManager {
     ): Boolean =
         runCatching {
             val packageManager = context.packageManager
-            val flags = PackageManager.GET_SIGNING_CERTIFICATES
+            val flags =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    @Suppress("DEPRECATION")
+                    PackageManager.GET_SIGNATURES
+                }
             val archive = packageManager.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
             if (archive.packageName != context.packageName) return false
             val installed = packageManager.getPackageInfo(context.packageName, flags)
@@ -446,10 +454,21 @@ object AppUpdateManager {
             )
         }.getOrDefault(false)
 
-    private fun PackageInfo.currentSignerBytes(): List<ByteArray> = signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
+    private fun PackageInfo.currentSignerBytes(): List<ByteArray> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
+        } else {
+            @Suppress("DEPRECATION")
+            signatures.orEmpty().map { it.toByteArray() }
+        }
 
+    // Signing key rotation history only exists from Android 9.
     private fun PackageInfo.signerHistoryBytes(): List<ByteArray> =
-        signingInfo?.signingCertificateHistory.orEmpty().map { it.toByteArray() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            signingInfo?.signingCertificateHistory.orEmpty().map { it.toByteArray() }
+        } else {
+            emptyList()
+        }
 
     internal fun signerDigestsMatch(
         installedCurrentSigners: List<ByteArray>,

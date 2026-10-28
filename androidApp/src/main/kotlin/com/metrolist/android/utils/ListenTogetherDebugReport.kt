@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.PowerManager
+import androidx.core.content.pm.PackageInfoCompat
 import com.metrolist.android.BuildConfig
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.utils.redactDiagnosticText
@@ -50,7 +51,7 @@ internal fun buildListenTogetherDebugReport(
 
         appendLine("-- App --")
         appendLine("Package: ${context.packageName}")
-        appendLine("Version: ${BuildConfig.VERSION_NAME} (code ${packageInfo?.longVersionCode ?: "unknown"})")
+        appendLine("Version: ${BuildConfig.VERSION_NAME} (code ${packageInfo?.let(PackageInfoCompat::getLongVersionCode) ?: "unknown"})")
         appendLine("Debug build: ${BuildConfig.DEBUG}")
         packageInfo?.let {
             appendLine("First installed: ${Instant.ofEpochMilli(it.firstInstallTime)}")

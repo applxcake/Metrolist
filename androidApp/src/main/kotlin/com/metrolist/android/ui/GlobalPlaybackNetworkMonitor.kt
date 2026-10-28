@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.DeadSystemException
 import android.os.Handler
 import android.os.Looper
@@ -67,10 +68,44 @@ class GlobalPlaybackNetworkMonitor(
             }
         }
 
+    // Before Android 8 there is no handler overload, so forward callbacks to the main thread ourselves.
+    private val registeredCallback =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            callback
+        } else {
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    mainHandler.post { callback.onAvailable(network) }
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    capabilities: NetworkCapabilities,
+                ) {
+                    mainHandler.post { callback.onCapabilitiesChanged(network, capabilities) }
+                }
+
+                override fun onLinkPropertiesChanged(
+                    network: Network,
+                    linkProperties: LinkProperties,
+                ) {
+                    mainHandler.post { callback.onLinkPropertiesChanged(network, linkProperties) }
+                }
+
+                override fun onLost(network: Network) {
+                    mainHandler.post { callback.onLost(network) }
+                }
+            }
+        }
+
     fun start() {
         if (started) return
         withLiveSystem {
-            connectivityManager.registerDefaultNetworkCallback(callback, mainHandler)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                connectivityManager.registerDefaultNetworkCallback(callback, mainHandler)
+            } else {
+                connectivityManager.registerDefaultNetworkCallback(registeredCallback)
+            }
             started = true
             refresh()
         }
@@ -80,7 +115,7 @@ class GlobalPlaybackNetworkMonitor(
         if (!started) return
         started = false
         mainHandler.removeCallbacksAndMessages(null)
-        withLiveSystem { connectivityManager.unregisterNetworkCallback(callback) }
+        withLiveSystem { connectivityManager.unregisterNetworkCallback(registeredCallback) }
     }
 
     fun refresh() =

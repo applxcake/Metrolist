@@ -26,7 +26,7 @@ Install the Android SDK required by `androidApp/build.gradle.kts`, accept its li
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ```
 
-Use a connected device or booted emulator running Android 9 or later. Open Metrolist from its launcher after installing. Releases use one universal APK; ABI splits are unsupported.
+Use a connected device or booted emulator running Android 7 or later. Open Metrolist from its launcher after installing. Releases use one universal APK; ABI splits are unsupported.
 
 Debug APKs include unshrunk code and debugging dependencies. Compare release APKs when measuring shipped size. Incremental ZIP packaging can retain unused bytes, so delete the APK output directory and package again before comparing sizes.
 

@@ -125,6 +125,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -241,7 +242,8 @@ fun RecognitionScreen(
             hasPermission = granted
             showPermissionDialog = !granted
             if (granted) {
-                context.startForegroundService(
+                ContextCompat.startForegroundService(
+                    context,
                     Intent(context, RecognitionWidgetService::class.java).setAction(RecognitionWidgetService.ACTION_START),
                 )
             }
@@ -250,7 +252,8 @@ fun RecognitionScreen(
     fun startRecognition() {
         if (!hasMicrophone) return
         if (hasPermission) {
-            context.startForegroundService(
+            ContextCompat.startForegroundService(
+                context,
                 Intent(context, RecognitionWidgetService::class.java).setAction(RecognitionWidgetService.ACTION_START),
             )
         } else {

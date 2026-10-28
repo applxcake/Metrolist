@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        minSdk = 28
+        minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -80,6 +80,8 @@ abstract class BuildOpusJni
             fs.delete { delete(outputDirectory) }
             for (abi in abis.get()) {
                 val buildDir = workDirectory.get().asFile.resolve(abi)
+                // Reconfiguring a stale tree for a new ANDROID_PLATFORM produced a larger library than a clean build.
+                fs.delete { delete(buildDir) }
                 exec.exec {
                     commandLine(
                         cmakeBin.resolve("cmake$executableSuffix"),
@@ -133,7 +135,7 @@ val buildOpusJni =
         ndkVersion.set(opusNdkVersion)
         cmakeVersion.set(opusCmakeVersion)
         abis.set(opusAbis)
-        minSdk.set(28)
+        minSdk.set(24)
         sdkDirectory.set(androidComponents.sdkComponents.sdkDirectory)
         workDirectory.set(layout.buildDirectory.dir("opus-cmake"))
         outputDirectory.set(layout.buildDirectory.dir("opus-jniLibs"))

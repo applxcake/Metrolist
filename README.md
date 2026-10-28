@@ -64,7 +64,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 </div>
 
 - YouTube Music playback with or without signing in
-- Android 9+, iOS 17+, Windows 10+, macOS 15+ and Linux support
+- Android 7+, iOS 17+, Windows 10+, macOS 15+ and Linux support
 - Material 3 Expressive design
 - Discord Rich Presence and scrobbling through Last.fm and ListenBrainz
 - No ads
@@ -137,7 +137,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
   <tr>
     <td align="center" valign="top" width="33%">
       <h2>Android</h2>
-      <p>Android 9+</p>
+      <p>Android 7+</p>
       <p>
         <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest/download/Metrolist-KMP.apk">
           <img alt="Download the stable Android APK" src="assets/badges/platform/android-stable.svg">

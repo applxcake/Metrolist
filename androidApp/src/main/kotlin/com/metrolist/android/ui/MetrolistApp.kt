@@ -1109,7 +1109,7 @@ fun MetrolistApp(
                         )
 
                     LaunchedEffect(isInPipMode, isPlaying, videoSize, hasVideo) {
-                        if (activity != null) {
+                        if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             PictureInPictureHelper.updatePictureInPictureParams(
                                 activity = activity,
                                 isPlaying = isPlaying,

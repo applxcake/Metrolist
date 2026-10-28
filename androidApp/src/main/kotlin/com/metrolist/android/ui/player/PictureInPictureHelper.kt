@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Rational
+import androidx.annotation.RequiresApi
 import androidx.media3.common.VideoSize
 import com.metrolist.android.R
 import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
@@ -17,6 +18,7 @@ import com.metrolist.android.widget.WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.WidgetActionReceiver
 import timber.log.Timber
 
+@RequiresApi(Build.VERSION_CODES.O)
 object PictureInPictureHelper {
     private const val MIN_ASPECT_RATIO = 0.41841f
     private const val MAX_ASPECT_RATIO = 2.39f

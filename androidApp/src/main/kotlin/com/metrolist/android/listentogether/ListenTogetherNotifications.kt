@@ -2,8 +2,6 @@ package com.metrolist.android.listentogether
 
 import android.Manifest
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -12,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -39,7 +38,10 @@ internal class ListenTogetherNotifications(
 
     init {
         notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, application.getString(R.string.listen_together), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannelCompat
+                .Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_HIGH)
+                .setName(application.getString(R.string.listen_together))
+                .build(),
         )
         // Notifications may survive process death, but approval actions require the live room session.
         notifications.activeNotifications.filter { it.tag?.startsWith("metrolist-approval://") == true }.forEach {

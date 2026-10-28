@@ -1,7 +1,5 @@
 package com.metrolist.android.playback
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
@@ -17,6 +15,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -706,13 +706,11 @@ class MusicService :
     }
 
     private fun setupNotificationChannel() {
-        val notificationManager = getSystemService(NotificationManager::class.java)
-        notificationManager.createNotificationChannel(
-            NotificationChannel(
-                "playback",
-                getString(R.string.playback_notification_channel_name),
-                NotificationManager.IMPORTANCE_LOW,
-            ),
+        NotificationManagerCompat.from(this).createNotificationChannel(
+            NotificationChannelCompat
+                .Builder("playback", NotificationManagerCompat.IMPORTANCE_LOW)
+                .setName(getString(R.string.playback_notification_channel_name))
+                .build(),
         )
     }
 

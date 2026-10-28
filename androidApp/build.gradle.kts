@@ -202,7 +202,7 @@ android {
 
     defaultConfig {
         applicationId = "com.metrolist.music"
-        minSdk = 28
+        minSdk = 24
         targetSdk = 37
         versionCode = 200 // high version code, since legacy android operates on <200 version codes
         versionName = appVersion

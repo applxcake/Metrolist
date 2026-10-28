@@ -86,7 +86,8 @@ class AndroidPlayerPlatform(
     private val playerConnection: PlayerConnection,
     private val listenTogetherManager: ListenTogetherManager?,
 ) : PlayerPlatform {
-    override val supportsPictureInPicture = true
+    // Phones gained picture-in-picture in Android 8.
+    override val supportsPictureInPicture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
     override val supportsVideoPlayback = true
     override val supportsCasting = true
 
@@ -197,6 +198,7 @@ class AndroidPlayerPlatform(
         isPlaying: Boolean,
         hasVideo: Boolean,
     ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val activity = activity ?: return
         val videoPlayer = playerConnection.videoPlayer
         PictureInPictureHelper.enterPictureInPicture(
@@ -226,7 +228,7 @@ class AndroidPlayerPlatform(
             useSurfaceView = useSurfaceView,
             showControls = showControls,
             onFullscreenClick = onFullscreenClick,
-            onPiPClick = onPiPClick,
+            onPiPClick = onPiPClick.takeIf { supportsPictureInPicture },
         )
     }
 

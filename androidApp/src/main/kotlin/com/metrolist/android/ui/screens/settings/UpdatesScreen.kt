@@ -3,6 +3,7 @@
 package com.metrolist.android.ui.screens.settings
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.icu.text.RelativeDateTimeFormatter
 import android.os.Build
@@ -154,11 +155,7 @@ fun UpdatesScreen(
                                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             } else if (enabled && !notificationsAllowed) {
                                 AppSettings.shared.updateNotifications = true
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_APP_NOTIFICATION_SETTINGS,
-                                    ).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                                )
+                                context.startActivity(appNotificationSettingsIntent(context))
                             } else {
                                 AppSettings.shared.updateNotifications = enabled
                             }
@@ -167,9 +164,7 @@ fun UpdatesScreen(
                     SettingsSubScreenItem(
                         title = stringResource(Res.string.updates_notification_settings),
                         onClick = {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                            )
+                            context.startActivity(appNotificationSettingsIntent(context))
                         },
                     ),
                 ),
@@ -537,3 +532,11 @@ private fun InfoTile(
         )
     }
 }
+
+// Per-app notification settings only exist from Android 8; older versions manage them on the app details page.
+private fun appNotificationSettingsIntent(context: Context): Intent =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+    }

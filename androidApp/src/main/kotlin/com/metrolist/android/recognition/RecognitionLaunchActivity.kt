@@ -3,6 +3,7 @@ package com.metrolist.android.recognition
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 
 // This visible trampoline starts the microphone foreground service; it does not draw a splash screen.
@@ -12,7 +13,8 @@ class RecognitionLaunchActivity : Activity() {
         super.onResume()
         // Microphone foreground services must start while the activity is visible.
         if (MusicRecognitionService.hasRecordPermission(this)) {
-            startForegroundService(
+            ContextCompat.startForegroundService(
+                this,
                 Intent(this, RecognitionWidgetService::class.java).setAction(
                     if (intent.action ==
                         RecognitionWidgetService.ACTION_TOGGLE

@@ -250,7 +250,7 @@ kotlin {
         compileSdk {
             version = release(37) { minorApiLevel = 1 }
         }
-        minSdk = 28
+        minSdk = 24
         androidResources.enable = true
         withHostTest {}
         withDeviceTestBuilder {
