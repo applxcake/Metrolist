@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,7 +79,7 @@ fun LiquidBackground(
                 .precision(Precision.INEXACT)
                 .build()
         }
-    val painter = rememberAsyncImagePainter(model = request)
+    val painter = key(artworkUrl) { rememberAsyncImagePainter(model = request) }
     val painterState by painter.state.collectAsState()
 
     var activeArt by remember(artworkUrl) {
@@ -99,7 +100,7 @@ fun LiquidBackground(
             previousArt = null
             lastRenderedArt = null
             crossfadeAlpha.snapTo(1f)
-        } else if (state is AsyncImagePainter.State.Success && state.result.request.data == artworkUrl) {
+        } else if (state is AsyncImagePainter.State.Success) {
             val newPainter = state.painter
             val bitmapImage = state.result.image as? BitmapImage
             val pixelW = bitmapImage?.width?.toFloat()

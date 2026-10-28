@@ -10,11 +10,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.skiaCanvas
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import coil3.toBitmap
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Image
@@ -30,6 +34,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
 import org.jetbrains.skia.Canvas as SkiaCanvas
 import org.jetbrains.skia.ColorFilter as SkiaColorFilter
@@ -47,13 +52,30 @@ private class DesktopArtImageSlot : AutoCloseable {
         image?.close()
         art = target
         image =
-            target?.image?.let { img ->
-                runCatching {
-                    val skiaBitmap = (img as? coil3.BitmapImage)?.bitmap ?: img.toBitmap()
-                    if (!skiaBitmap.isImmutable) {
-                        skiaBitmap.setImmutable()
+            target?.let { layer ->
+                layer.image?.let { img ->
+                    runCatching {
+                        val skiaBitmap = (img as? coil3.BitmapImage)?.bitmap ?: img.toBitmap()
+                        if (!skiaBitmap.isImmutable) {
+                            skiaBitmap.setImmutable()
+                        }
+                        Image.makeFromBitmap(skiaBitmap)
+                    }.getOrNull()
+                } ?: runCatching {
+                    val size = 128
+                    val bitmap = ImageBitmap(size, size)
+                    val canvas = ComposeCanvas(bitmap)
+                    CanvasDrawScope().draw(
+                        density = Density(1f),
+                        layoutDirection = LayoutDirection.Ltr,
+                        canvas = canvas,
+                        size = Size(size.toFloat(), size.toFloat()),
+                    ) {
+                        with(layer.painter) {
+                            draw(size = Size(size.toFloat(), size.toFloat()))
+                        }
                     }
-                    Image.makeFromBitmap(skiaBitmap)
+                    Image.makeFromBitmap(bitmap.asSkiaBitmap())
                 }.getOrNull()
             }
         return image
