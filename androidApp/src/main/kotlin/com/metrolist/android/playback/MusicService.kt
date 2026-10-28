@@ -339,6 +339,8 @@ class MusicService :
         isRunning = true
 
         setupNotificationChannel()
+        // An idle session with a restored queue but no current song renders as a blank "is running" card.
+        setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
 
         val mediaNotificationProvider =
             PromotedMediaNotificationProvider(
