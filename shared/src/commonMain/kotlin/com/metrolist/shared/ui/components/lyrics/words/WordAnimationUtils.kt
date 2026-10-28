@@ -24,11 +24,17 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -990,6 +996,89 @@ internal object FixedMotionDurationScale : MotionDurationScale {
 
 internal val LyricsClearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
 
+private val joiningLayerPaint = Paint()
+
+private const val OPAQUE_EPS = 0.999f
+
+private fun joiningLayerBounds(
+    vc: VisualCluster,
+    topLeft: Offset,
+): Rect {
+    val pad = maxOf(8f, vc.subLayout.size.height * 0.5f)
+    return Rect(
+        left = topLeft.x - pad,
+        top = topLeft.y - pad,
+        right = topLeft.x + vc.subLayout.size.width + pad,
+        bottom = topLeft.y + vc.subLayout.size.height + pad,
+    )
+}
+
+private fun needsOverlapSafeDraw(
+    vc: VisualCluster,
+    color: Color?,
+): Boolean = vc.isJoiningScript && color != null && color.alpha > 0f && color.alpha < OPAQUE_EPS
+
+internal fun DrawScope.drawClusterText(
+    vc: VisualCluster,
+    topLeft: Offset,
+    brush: Brush,
+    shadow: Shadow = LyricsClearShadow,
+) {
+    val color = (brush as? SolidColor)?.value
+    if (!needsOverlapSafeDraw(vc, color)) {
+        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = shadow)
+        return
+    }
+    val c = color!!
+    val bounds = joiningLayerBounds(vc, topLeft)
+    drawIntoCanvas { canvas ->
+        joiningLayerPaint.alpha = c.alpha
+        joiningLayerPaint.blendMode = BlendMode.SrcOver
+        canvas.saveLayer(bounds, joiningLayerPaint)
+        drawText(
+            textLayoutResult = vc.subLayout,
+            topLeft = topLeft,
+            color = c.copy(alpha = 1f),
+            shadow = shadow,
+        )
+        canvas.restore()
+    }
+}
+
+internal fun DrawScope.drawClusterBandText(
+    vc: VisualCluster,
+    topLeft: Offset,
+    bandBrush: Brush,
+    unlitColor: Color,
+    shadow: Shadow = LyricsClearShadow,
+) {
+    if (!vc.isJoiningScript || unlitColor.alpha >= OPAQUE_EPS) {
+        drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = bandBrush, shadow = shadow)
+        return
+    }
+    val bounds = joiningLayerBounds(vc, topLeft)
+    drawIntoCanvas { canvas ->
+        joiningLayerPaint.alpha = 1f
+        joiningLayerPaint.blendMode = BlendMode.SrcOver
+        canvas.saveLayer(bounds, joiningLayerPaint)
+        drawText(
+            textLayoutResult = vc.subLayout,
+            topLeft = topLeft,
+            color = Color.Black,
+            shadow = shadow,
+        )
+        translate(topLeft.x, topLeft.y) {
+            drawRect(
+                brush = bandBrush,
+                topLeft = Offset(bounds.left - topLeft.x, bounds.top - topLeft.y),
+                size = Size(bounds.width, bounds.height),
+                blendMode = BlendMode.SrcIn,
+            )
+        }
+        canvas.restore()
+    }
+}
+
 internal fun DrawScope.drawWipeText(
     vc: VisualCluster,
     topLeft: Offset,
@@ -1028,11 +1117,11 @@ internal fun DrawScope.drawWipeText(
     )
     when (wipe.mode) {
         WIPE_PAST -> {
-            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = pastBrush, shadow = shadow)
+            drawClusterText(vc = vc, topLeft = topLeft, brush = pastBrush, shadow = shadow)
         }
 
         WIPE_UNLIT -> {
-            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
+            drawClusterText(vc = vc, topLeft = topLeft, brush = unlitBrush, shadow = shadow)
         }
 
         else -> {
@@ -1045,7 +1134,22 @@ internal fun DrawScope.drawWipeText(
                     start = Offset(wipe.bandStart, 0f),
                     end = Offset(wipe.bandEnd, 0f),
                 )
-            drawText(textLayoutResult = vc.subLayout, topLeft = topLeft, brush = brush, shadow = shadow)
+            if (vc.isJoiningScript) {
+                drawClusterBandText(
+                    vc = vc,
+                    topLeft = topLeft,
+                    bandBrush = brush,
+                    unlitColor = unlitColor,
+                    shadow = shadow,
+                )
+            } else {
+                drawText(
+                    textLayoutResult = vc.subLayout,
+                    topLeft = topLeft,
+                    brush = brush,
+                    shadow = shadow,
+                )
+            }
         }
     }
 }

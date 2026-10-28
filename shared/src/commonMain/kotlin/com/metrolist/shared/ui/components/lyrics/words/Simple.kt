@@ -315,8 +315,8 @@ internal fun SimpleWordAnimation(
                 val topLeft = Offset(statics.baseX[idx] + extraPaddingPx, statics.baseY[idx] + extraPaddingPx)
 
                 if (lineBrush != null) {
-                    drawText(
-                        textLayoutResult = vc.subLayout,
+                    drawClusterText(
+                        vc = vc,
                         topLeft = topLeft,
                         brush = lineBrush,
                         shadow = clearShadow,

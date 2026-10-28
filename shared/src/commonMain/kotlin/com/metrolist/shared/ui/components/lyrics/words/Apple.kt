@@ -945,8 +945,8 @@ internal fun AppleWordAnimation(
                             )
                         }) {
                             if (inactiveBrush != null) {
-                                drawText(
-                                    textLayoutResult = vc.subLayout,
+                                drawClusterText(
+                                    vc = vc,
                                     topLeft = Offset.Zero,
                                     brush = inactiveBrush,
                                     shadow = LyricsClearShadow,
@@ -977,8 +977,8 @@ internal fun AppleWordAnimation(
                         }
                     } else {
                         if (inactiveBrush != null) {
-                            drawText(
-                                textLayoutResult = vc.subLayout,
+                            drawClusterText(
+                                vc = vc,
                                 topLeft = topLeft,
                                 brush = inactiveBrush,
                                 shadow = LyricsClearShadow,

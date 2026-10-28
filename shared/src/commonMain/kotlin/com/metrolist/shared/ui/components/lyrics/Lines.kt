@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -79,6 +80,77 @@ private fun TextStyle.forDisplayedText(text: String): TextStyle =
         letterSpacing = if (isJoiningScript(text)) 0.sp else letterSpacing,
         textDirection = if (isRtlText(text)) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
     )
+
+@Composable
+private fun AlphaSafeText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    softWrap: Boolean = true,
+    overflow: TextOverflow = TextOverflow.Clip,
+) {
+    val needsLayer = color.alpha > 0f && color.alpha < 1f && remember(text) { isJoiningScript(text) }
+    if (needsLayer) {
+        val layerAlpha = color.alpha
+        Text(
+            text = text,
+            style = style.copy(color = color.copy(alpha = 1f)),
+            textAlign = textAlign,
+            maxLines = maxLines,
+            softWrap = softWrap,
+            overflow = overflow,
+            modifier =
+                modifier.graphicsLayer {
+                    alpha = layerAlpha
+                    compositingStrategy = CompositingStrategy.Offscreen
+                },
+        )
+    } else {
+        Text(
+            text = text,
+            style = style.copy(color = color),
+            textAlign = textAlign,
+            maxLines = maxLines,
+            softWrap = softWrap,
+            overflow = overflow,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun AnimatedAlphaSafeText(
+    text: String,
+    style: TextStyle,
+    textColor: Color,
+    alpha: () -> Float,
+    lineColor: ColorProducer,
+    modifier: Modifier = Modifier,
+) {
+    if (remember(text) { isJoiningScript(text) }) {
+        val opaqueStyle = remember(style, textColor) { style.copy(color = textColor) }
+        Text(
+            text = text,
+            style = opaqueStyle,
+            modifier =
+                modifier.graphicsLayer {
+                    val a = alpha().coerceIn(0f, 1f)
+                    this.alpha = a
+                    compositingStrategy = if (a < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                },
+        )
+    } else {
+        Text(
+            text = text,
+            style = style,
+            color = lineColor,
+            modifier = modifier,
+        )
+    }
+}
 
 @Composable
 private fun LyricsBgReveal(
@@ -305,25 +377,53 @@ fun ActiveLyricsLineContent(
                         scrollState.animateScrollTo(wordX.coerceIn(0, scrollState.maxValue))
                     }
                 }
-                Text(
-                    text = displayText,
-                    style = mainStyle.copy(color = color),
-                    textAlign = TextAlign.Start,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip,
-                    modifier = Modifier.horizontalScroll(scrollState, reverseScrolling = false),
-                )
+                val isJoining = remember(displayText) { isJoiningScript(displayText) }
+                if (isJoining) {
+                    AlphaSafeText(
+                        text = displayText,
+                        style = mainStyle,
+                        color = color,
+                        textAlign = TextAlign.Start,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.horizontalScroll(scrollState, reverseScrolling = false),
+                    )
+                } else {
+                    Text(
+                        text = displayText,
+                        style = mainStyle.copy(color = color),
+                        textAlign = TextAlign.Start,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.horizontalScroll(scrollState, reverseScrolling = false),
+                    )
+                }
             } else {
-                Text(
-                    text = displayText,
-                    style = mainStyle.copy(color = color),
-                    textAlign = alignment,
-                    maxLines = maxLines,
-                    softWrap = true,
-                    overflow = TextOverflow.Clip,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                val isJoining = remember(displayText) { isJoiningScript(displayText) }
+                if (isJoining) {
+                    AlphaSafeText(
+                        text = displayText,
+                        style = mainStyle,
+                        color = color,
+                        textAlign = alignment,
+                        maxLines = maxLines,
+                        softWrap = true,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Text(
+                        text = displayText,
+                        style = mainStyle.copy(color = color),
+                        textAlign = alignment,
+                        maxLines = maxLines,
+                        softWrap = true,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
 
@@ -349,6 +449,15 @@ fun ActiveLyricsLineContent(
                         animationStyle = animationStyle,
                         showSyllableRomanization = false,
                     )
+                } else if (remember(displayedSecondary) { isJoiningScript(displayedSecondary) }) {
+                    AlphaSafeText(
+                        text = displayedSecondary,
+                        style = displayedSecondaryStyle,
+                        color = secondaryColor,
+                        textAlign = alignment,
+                        maxLines = maxLines,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
                     Text(
                         text = displayedSecondary,
@@ -363,17 +472,26 @@ fun ActiveLyricsLineContent(
 
         if (!singleLine) {
             translation?.let { translation ->
-                Text(
-                    text = translation,
-                    style =
-                        (
-                            prep.translationStyle
-                                ?: secondaryStyle
-                        ).copy(color = textColor.copy(alpha = if (isActive) 0.7f else 0.3f)),
-                    textAlign = alignment,
-                    maxLines = maxLines,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                )
+                val transStyle = prep.translationStyle ?: secondaryStyle
+                val transColor = textColor.copy(alpha = if (isActive) 0.7f else 0.3f)
+                if (remember(translation) { isJoiningScript(translation) }) {
+                    AlphaSafeText(
+                        text = translation,
+                        style = transStyle,
+                        color = transColor,
+                        textAlign = alignment,
+                        maxLines = maxLines,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                } else {
+                    Text(
+                        text = translation,
+                        style = transStyle.copy(color = transColor),
+                        textAlign = alignment,
+                        maxLines = maxLines,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                }
             }
         }
     }
@@ -823,6 +941,15 @@ internal fun InlineLyricsLine(
                         showSyllableRomanization = isSyllableRomanizationActive,
                         prewarmMasks = isActive || signedDistance in -1..1,
                     )
+                } else if (hasJoiningScript) {
+                    AnimatedAlphaSafeText(
+                        text = mainText,
+                        style = mainStyle,
+                        textColor = textColor,
+                        alpha = { lineLook.alpha },
+                        lineColor = lineColor,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
                     Text(
                         text = mainText,
@@ -907,6 +1034,15 @@ internal fun InlineLyricsLine(
                                     textMeasurer = textMeasurer,
                                     animationStyle = animStyle,
                                     isPlaying = isPlaying,
+                                )
+                            } else if (remember(entry.text) { isJoiningScript(entry.text) }) {
+                                AnimatedAlphaSafeText(
+                                    text = entry.text,
+                                    style = origDisplayStyle,
+                                    textColor = textColor,
+                                    alpha = { lineLook.alpha },
+                                    lineColor = lineColor,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             } else {
                                 Text(

@@ -847,8 +847,8 @@ internal fun ExpressiveWordAnimation(
                             )
                         }) {
                             if (inactiveBrush != null) {
-                                drawText(
-                                    textLayoutResult = vc.subLayout,
+                                drawClusterText(
+                                    vc = vc,
                                     topLeft = Offset.Zero,
                                     brush = inactiveBrush,
                                     shadow = LyricsClearShadow,
@@ -879,8 +879,8 @@ internal fun ExpressiveWordAnimation(
                         }
                     } else {
                         if (inactiveBrush != null) {
-                            drawText(
-                                textLayoutResult = vc.subLayout,
+                            drawClusterText(
+                                vc = vc,
                                 topLeft = topLeft,
                                 brush = inactiveBrush,
                                 shadow = LyricsClearShadow,
