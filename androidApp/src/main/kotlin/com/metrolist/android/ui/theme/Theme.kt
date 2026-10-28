@@ -86,11 +86,12 @@ fun MetrolistTheme(
             val configuration = LocalConfiguration.current
             val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
             remember(context, configuration, darkTheme, contrast, paletteStyle, wallpaperSeed) {
+                val systemScheme = systemDynamicColorScheme(context, darkTheme)
                 // Tonal Spot is Android's own style, so keep the exact system roles for it.
                 if (paletteStyle == PaletteStyle.TonalSpot) {
-                    systemDynamicColorScheme(context, darkTheme)
+                    systemScheme
                 } else {
-                    artworkColorScheme(wallpaperSeed, darkTheme, paletteStyle, contrast)
+                    wallpaperColorScheme(wallpaperSeed, darkTheme, paletteStyle, contrast, systemScheme)
                 }
             }
         } else {
@@ -203,26 +204,44 @@ internal fun artworkColorScheme(
             contrastLevel = contrast.toDouble(),
             specVersion = ColorSpec.SpecVersion.SPEC_2025,
         )
-    return scheme.copy(
-        background = calm.background,
-        onBackground = calm.onBackground,
-        surface = calm.surface,
-        onSurface = calm.onSurface,
-        surfaceVariant = calm.surfaceVariant,
-        onSurfaceVariant = calm.onSurfaceVariant,
-        inverseSurface = calm.inverseSurface,
-        inverseOnSurface = calm.inverseOnSurface,
-        outline = calm.outline,
-        outlineVariant = calm.outlineVariant,
-        surfaceBright = calm.surfaceBright,
-        surfaceDim = calm.surfaceDim,
-        surfaceContainerLowest = calm.surfaceContainerLowest,
-        surfaceContainerLow = calm.surfaceContainerLow,
-        surfaceContainer = calm.surfaceContainer,
-        surfaceContainerHigh = calm.surfaceContainerHigh,
-        surfaceContainerHighest = calm.surfaceContainerHighest,
-    )
+    return scheme.withNeutralRolesFrom(calm)
 }
+
+internal fun wallpaperColorScheme(
+    seedColor: Color,
+    darkTheme: Boolean,
+    paletteStyle: PaletteStyle,
+    contrast: Float,
+    systemScheme: ColorScheme,
+): ColorScheme =
+    dynamicColorScheme(
+        seedColor = seedColor,
+        isDark = darkTheme,
+        style = paletteStyle,
+        contrastLevel = contrast.toDouble(),
+        specVersion = ColorSpec.SpecVersion.SPEC_2025,
+    ).withNeutralRolesFrom(systemScheme)
+
+private fun ColorScheme.withNeutralRolesFrom(source: ColorScheme): ColorScheme =
+    copy(
+        background = source.background,
+        onBackground = source.onBackground,
+        surface = source.surface,
+        onSurface = source.onSurface,
+        surfaceVariant = source.surfaceVariant,
+        onSurfaceVariant = source.onSurfaceVariant,
+        inverseSurface = source.inverseSurface,
+        inverseOnSurface = source.inverseOnSurface,
+        outline = source.outline,
+        outlineVariant = source.outlineVariant,
+        surfaceBright = source.surfaceBright,
+        surfaceDim = source.surfaceDim,
+        surfaceContainerLowest = source.surfaceContainerLowest,
+        surfaceContainerLow = source.surfaceContainerLow,
+        surfaceContainer = source.surfaceContainer,
+        surfaceContainerHigh = source.surfaceContainerHigh,
+        surfaceContainerHighest = source.surfaceContainerHighest,
+    )
 
 private const val MAX_NEUTRAL_CHROMA = 5.0
 private const val MAX_NEUTRAL_VARIANT_CHROMA = 8.5

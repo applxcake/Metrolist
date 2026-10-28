@@ -42,6 +42,8 @@ Desktop player canvases crop portrait frames to fill the artwork slot. Show stat
 
 `androidApp/.../ui/theme/SystemDynamicColorScheme.kt` handles Material You. Android 12 and 13 use Compose dynamic colors. Android 14+ normally reads resolved platform roles and system accessibility contrast.
 
+Non-Tonal Spot wallpaper styles generate accent colors from the wallpaper seed while retaining the system scheme's neutral surface roles. This keeps the device's background tint across palette styles.
+
 Samsung roles can disagree with the selected wallpaper palette. On Samsung Android 14+, pass all five `system_accent{1,2,3}_500` and `system_neutral{1,2}_500` colors to MaterialKolor with `SPEC_2025` and `UiModeManager.contrast`. Regenerating from only the primary seed discards the other palettes. Do not assume a later One UI version fixes the platform roles.
 
 When song artwork colors are off, a saved custom theme color takes precedence over the system palette. Without a custom color, Material You uses the system palette.

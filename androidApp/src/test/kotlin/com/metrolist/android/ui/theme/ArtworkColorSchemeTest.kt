@@ -62,6 +62,33 @@ class ArtworkColorSchemeTest {
         }
     }
 
+    @Test
+    fun wallpaperStylesKeepSystemSurfacesAndGeneratedAccents() {
+        val wallpaperSeed = Color(0xFFE07060)
+        for (dark in listOf(false, true)) {
+            val system =
+                dynamicColorScheme(
+                    seedColor = Color(0xFF204A87),
+                    isDark = dark,
+                    style = PaletteStyle.TonalSpot,
+                    specVersion = ColorSpec.SpecVersion.SPEC_2025,
+                )
+            for (style in PaletteStyle.entries.filter { it != PaletteStyle.TonalSpot }) {
+                val result = wallpaperColorScheme(wallpaperSeed, dark, style, 0f, system)
+                val styled = artworkColorScheme(wallpaperSeed, dark, style, 0f)
+                assertEquals(system.background, result.background)
+                assertEquals(system.surface, result.surface)
+                assertEquals(system.surfaceContainer, result.surfaceContainer)
+                assertEquals(system.surfaceContainerHighest, result.surfaceContainerHighest)
+                assertEquals(system.surfaceVariant, result.surfaceVariant)
+                assertEquals(system.onSurface, result.onSurface)
+                assertEquals(system.outline, result.outline)
+                assertEquals(styled.primary, result.primary)
+                assertEquals(styled.tertiaryContainer, result.tertiaryContainer)
+            }
+        }
+    }
+
     private fun contrastRatio(
         first: Color,
         second: Color,
