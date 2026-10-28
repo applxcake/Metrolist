@@ -512,6 +512,9 @@ fun LyricsView(
                 .focusable(enabled = isSelectionMode),
     ) {
         val viewportHeightPx = constraints.maxHeight.toFloat()
+        // Keep the active-line anchor clear when player controls reduce the lyrics viewport.
+        val fadeTop = minOf(LYRICS_FADE_TOP_DP, maxHeight / 4)
+        val fadeBottom = minOf(LYRICS_FADE_BOTTOM_DP, maxHeight / 4)
         val anchorY = viewportHeightPx * LYRICS_ANCHOR_RATIO
         val density = LocalDensity.current
         val keepAliveZoneDp =
@@ -857,8 +860,8 @@ fun LyricsView(
                                 .fillMaxSize()
                                 .expressiveEntrance()
                                 .fadingEdge(
-                                    top = LYRICS_FADE_TOP_DP,
-                                    bottom = LYRICS_FADE_BOTTOM_DP,
+                                    top = fadeTop,
+                                    bottom = fadeBottom,
                                     blendMode = if (isLiquidBackground) BlendMode.Plus else BlendMode.SrcOver,
                                 ),
                     ) {
@@ -874,7 +877,7 @@ fun LyricsView(
                             LazyColumn(
                                 state = plainScrollState,
                                 modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP),
+                                contentPadding = PaddingValues(top = fadeTop, bottom = fadeBottom),
                             ) {
                                 itemsIndexed(lyrics, key = { index, _ -> index }) { index, entry ->
                                     Text(

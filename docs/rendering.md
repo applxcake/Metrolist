@@ -24,6 +24,12 @@ The shared slider supplies progress through its value provider so position sampl
 
 Backend `PlaybackDisplayStateTest` checks pixel error, invalid inputs, seek and resize samples, and the reduction in distinct display values for a five-minute track. This is not a frame-time benchmark: repeat device CPU and `gfxinfo` measurements for the expanded player and both mini-player styles, including pause, seek, rotation, lyrics, video and casting. Animated slider styles, artwork, lyrics and video continue to animate as configured.
 
+## Lyrics viewports
+
+Lyrics edge fades are capped at one quarter of the available height so they cannot overlap the active-line anchor in compact players or while the offset editor is open. Plain lyrics use the same bounded fade lengths for their scroll padding.
+
+Verify these layouts on a device or emulator, including scrolling, return to the current line, pause/seek, fullscreen and opening the offset editor. Build checks do not establish text legibility.
+
 ## Animated covers
 
 Android and desktop resolve covers on the device, without Lyprio canvas searches. `DirectCanvasProvider` uses only the device's saved Spotify import session. `AnimatedArtworkService` searches Apple's public catalog without an Apple account. Requests and responses are bounded, media URLs must use trusted HTTPS hosts, and content locale follows user settings or the system. Static artwork remains available on API or video failure.
