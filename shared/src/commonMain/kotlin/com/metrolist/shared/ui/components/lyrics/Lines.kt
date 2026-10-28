@@ -797,13 +797,12 @@ internal fun InlineLyricsLine(
             val isSyllableRomanizationActive =
                 isWordAnimEnabled &&
                     !mainWords.isNullOrEmpty() &&
-                    distance <= 2 &&
                     roman != null &&
                     hasTimedRoman &&
                     Settings.shared.lyricsSyllableRomanizationEnabled
 
             val mainContent: @Composable () -> Unit = {
-                if (isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2) {
+                if (isWordAnimEnabled && !mainWords.isNullOrEmpty()) {
                     WordLevelLyrics(
                         mainText = mainText,
                         words = mainWords,
@@ -855,7 +854,7 @@ internal fun InlineLyricsLine(
                                         clip = false
                                     },
                         ) {
-                            if (isWordAnimEnabled && distance <= 2) {
+                            if (isWordAnimEnabled && !bgWords.isNullOrEmpty()) {
                                 WordLevelLyrics(
                                     mainText = bgText,
                                     words = bgWords,
@@ -892,7 +891,7 @@ internal fun InlineLyricsLine(
                                     .fillMaxWidth()
                                     .padding(top = 4.dp),
                         ) {
-                            if (distance <= 2 && isWordAnimEnabled && !origWords.isNullOrEmpty()) {
+                            if (isWordAnimEnabled && !origWords.isNullOrEmpty()) {
                                 WordLevelLyrics(
                                     mainText = entry.text,
                                     words = origWords,
@@ -925,7 +924,7 @@ internal fun InlineLyricsLine(
                                     .fillMaxWidth()
                                     .padding(top = 4.dp),
                         ) {
-                            if (distance <= 2 && isWordAnimEnabled && !romanMainWords.isNullOrEmpty()) {
+                            if (isWordAnimEnabled && !romanMainWords.isNullOrEmpty()) {
                                 WordLevelLyrics(
                                     mainText = romanMainText,
                                     words = romanMainWords,
@@ -975,7 +974,7 @@ internal fun InlineLyricsLine(
                                         clip = false
                                     },
                         ) {
-                            if (distance <= 2 && isWordAnimEnabled && !romanBgWords.isNullOrEmpty()) {
+                            if (isWordAnimEnabled && !romanBgWords.isNullOrEmpty()) {
                                 WordLevelLyrics(
                                     mainText = romanBgText,
                                     words = romanBgWords,

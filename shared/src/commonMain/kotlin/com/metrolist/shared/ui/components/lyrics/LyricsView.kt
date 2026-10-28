@@ -1125,7 +1125,7 @@ fun LyricsView(
                                                         distance = lineDistance,
                                                         staggerDelayMs = staggerDelayMs,
                                                         currentPosition = {
-                                                            if (lineDistance <= 2) lyricsPositionState.value else 0L
+                                                            if (lineDistance < 2) lyricsPositionState.value else 0L
                                                         },
                                                         adjustedEndTimeMs = adjustedEndTimeMs,
                                                         isAutoScrollEnabled = isAutoScrollEnabled,
