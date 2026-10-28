@@ -8,11 +8,13 @@ import android.os.PowerManager
 import android.os.Process
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 
 actual fun restartApp() {
     val context = AndroidContextProvider.applicationContext
     val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+    Settings.shared.flush()
     launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     context.startActivity(launchIntent)
 }

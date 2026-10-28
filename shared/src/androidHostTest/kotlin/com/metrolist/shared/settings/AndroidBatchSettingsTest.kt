@@ -3,13 +3,22 @@ package com.metrolist.shared.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -17,8 +26,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.IOException
+import java.util.concurrent.ExecutionException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
@@ -26,7 +40,7 @@ class AndroidBatchSettingsTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test
-    fun synchronousReadsUseOneSnapshotAndSuccessfulWritesPublishTheirCommittedValues() {
+    fun synchronousReadsUseOneSnapshotAndWritesAreDurableAfterFlush() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val store = PreferenceDataStoreFactory.create(scope = scope) { temporary.root.resolve("settings.preferences_pb") }
         var reads = 0
@@ -58,11 +72,13 @@ class AndroidBatchSettingsTest {
             settings.remove("count")
             assertEquals(false, settings.hasKey("count"))
             assertEquals(1, reads)
+            settings.flush()
             val reopened = AndroidBatchSettings(store)
             assertEquals("saved", reopened.getStringOrNull("name"))
             assertEquals(null, reopened.getIntOrNull("count"))
             settings.clear()
             assertEquals(emptySet(), settings.keys)
+            settings.flush()
         } finally {
             scope.cancel()
         }
@@ -85,6 +101,7 @@ class AndroidBatchSettingsTest {
             val backing = AndroidFileSettings(context, AndroidSecureSettings(context, AndroidBatchSettings(counted)))
             backing.flush()
             val settings = Settings(backing)
+            settings.flush()
             val snapshot = settings.exportBackupSettings()
             writes = 0
             settings.importBackupSettings(
@@ -125,8 +142,130 @@ class AndroidBatchSettingsTest {
                 )
             }
             assertEquals("old", settings.getStringOrNull("value"))
+            settings.flush()
         } finally {
             scope.cancel()
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun queuedWritesPreserveOrderAndReadYourWritesUntilFlushIsDurable() =
+        runBlocking {
+            withTimeout(5_000) {
+                val firstStarted = CompletableDeferred<Unit>()
+                val secondStarted = CompletableDeferred<Unit>()
+                val releaseFirst = CompletableDeferred<Unit>()
+                val releaseSecond = CompletableDeferred<Unit>()
+                val store =
+                    RecordingDataStore { write ->
+                        when (write) {
+                            1 -> {
+                                firstStarted.complete(Unit)
+                                releaseFirst.await()
+                            }
+
+                            2 -> {
+                                secondStarted.complete(Unit)
+                                releaseSecond.await()
+                            }
+
+                            else -> {
+                                Unit
+                            }
+                        }
+                    }
+                val settings = AndroidBatchSettings(store)
+                try {
+                    settings.putString("value", "first")
+                    firstStarted.await()
+                    settings.putString("value", "second")
+                    settings.putInt("count", 1)
+                    settings.remove("value")
+                    val entries = mutableListOf(PortableSetting("value", SettingType.STRING, "batch"))
+                    val removedKeys = mutableSetOf("count")
+                    settings.applyBatch(entries, removedKeys)
+                    entries.clear()
+                    removedKeys.clear()
+                    assertEquals("batch", settings.getStringOrNull("value"))
+                    assertFalse(settings.hasKey("count"))
+                    assertEquals(
+                        emptySet(),
+                        store.data
+                            .first()
+                            .asMap()
+                            .keys,
+                    )
+
+                    val flushStarted = CompletableDeferred<Unit>()
+                    val flushing =
+                        async(Dispatchers.IO) {
+                            flushStarted.complete(Unit)
+                            settings.flush()
+                        }
+                    flushStarted.await()
+                    assertNull(withTimeoutOrNull(100) { flushing.await() })
+                    releaseFirst.complete(Unit)
+                    secondStarted.await()
+                    assertEquals("batch", settings.getStringOrNull("value"))
+                    assertFalse(flushing.isCompleted)
+                    releaseSecond.complete(Unit)
+                    flushing.await()
+
+                    val value = stringPreferencesKey("value")
+                    val count = intPreferencesKey("count")
+                    assertEquals(listOf("first", "second", "second", null, "batch"), store.writes.map { it[value] })
+                    assertEquals(listOf(null, null, 1, 1, null), store.writes.map { it[count] })
+                    assertEquals("batch", AndroidBatchSettings(store).getStringOrNull("value"))
+
+                    settings.clear()
+                    assertEquals(emptySet(), settings.keys)
+                    settings.flush()
+                    assertTrue(
+                        store.data
+                            .first()
+                            .asMap()
+                            .isEmpty(),
+                    )
+                } finally {
+                    releaseFirst.complete(Unit)
+                    releaseSecond.complete(Unit)
+                }
+            }
+        }
+
+    @Test(timeout = 10_000)
+    fun flushReportsFailureAndRetriesPendingChangesInOrder() {
+        var failing = true
+        val store = RecordingDataStore { if (failing) throw IOException("disk full") }
+        val settings = AndroidBatchSettings(store)
+        settings.putString("value", "pending")
+        val failure = assertFailsWith<ExecutionException> { settings.flush() }
+        assertTrue(failure.cause is IOException)
+        assertEquals("pending", settings.getStringOrNull("value"))
+        assertTrue(store.writes.isEmpty())
+
+        failing = false
+        settings.putInt("count", 2)
+        settings.flush()
+        assertEquals(1, store.writes.size)
+        assertEquals("pending", store.writes.single()[stringPreferencesKey("value")])
+        assertEquals(2, store.writes.single()[intPreferencesKey("count")])
+    }
+
+    private class RecordingDataStore(
+        private val beforeWrite: suspend (Int) -> Unit,
+    ) : DataStore<Preferences> {
+        private val stored = MutableStateFlow(emptyPreferences())
+        override val data: Flow<Preferences> = stored
+        val writes = mutableListOf<Preferences>()
+        private var attempts = 0
+
+        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+            beforeWrite(++attempts)
+            val updated = transform(stored.value).toPreferences()
+            writes.add(updated)
+            stored.value = updated
+            return updated
         }
     }
 }

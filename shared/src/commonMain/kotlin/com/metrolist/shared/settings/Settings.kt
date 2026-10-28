@@ -836,6 +836,10 @@ class Settings(
 
     fun exportBackupSettings(): PortableSettings = exportSettings(backupExcludedKeys)
 
+    fun flush() {
+        (settings as? FlushableSettings)?.flush()
+    }
+
     private fun exportSettings(excludedKeys: Set<String>): PortableSettings =
         PortableSettings(
             entries =
@@ -912,7 +916,7 @@ class Settings(
                 PortableSetting("enableAnimatedCovers", SettingType.BOOLEAN, (canvas.value.toBooleanStrict() && covers).toString())
         }
         settings.applyBatch(entries.values.toList(), removedKeys)
-        (settings as? FlushableSettings)?.flush()
+        flush()
         preferenceRefreshers.values.forEach { it() }
     }
 

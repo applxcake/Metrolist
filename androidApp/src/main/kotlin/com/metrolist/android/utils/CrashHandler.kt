@@ -12,6 +12,7 @@ import android.os.Build
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.R
 import com.metrolist.android.ui.screens.CrashActivity
+import com.metrolist.shared.settings.Settings
 import timber.log.Timber
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -29,6 +30,8 @@ class CrashHandler private constructor(
         try {
             val crashLog = buildCrashLog(throwable)
             Timber.e(throwable, "App crashed")
+            runCatching { Settings.shared.flush() }
+                .onFailure { Timber.e(it, "Could not flush settings after crash") }
 
             // Launch crash activity
             val intent =

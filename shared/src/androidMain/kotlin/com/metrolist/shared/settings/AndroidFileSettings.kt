@@ -59,7 +59,11 @@ internal class AndroidFileSettings(
     }
 
     override fun flush() {
-        read { writeFailures.values.firstOrNull()?.let { throw it } }
+        try {
+            read { writeFailures.values.firstOrNull()?.let { throw it } }
+        } finally {
+            (delegate as? FlushableSettings)?.flush()
+        }
     }
 
     override fun applyBatch(

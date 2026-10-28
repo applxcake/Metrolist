@@ -97,6 +97,7 @@ class BackupRestoreManager(
     suspend fun backup(uri: Uri): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
+                Settings.shared.flush()
                 val databasePath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
                 val snapshot = File(context.cacheDir, "backup-$BACKUP_DATABASE_ENTRY").canonicalFile
                 val archive = File(context.cacheDir, "metrolist-backup.zip.tmp").canonicalFile
@@ -273,6 +274,7 @@ class BackupRestoreManager(
                     }
 
                     restoreStage = RestoreStage.INSTALLING_DATABASE
+                    Settings.shared.flush()
                     pendingRestore(context).stage(
                         database = stagedDb.takeIf { foundDb },
                         settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings)),
@@ -527,6 +529,7 @@ class BackupRestoreManager(
                     Settings.shared.likedSongsJson = json.encodeToString(likedSongs)
                     Settings.shared.likedSongIds = likedSongs.joinToString(",") { it.id }
                 }
+                Settings.shared.flush()
             }
         }
     }

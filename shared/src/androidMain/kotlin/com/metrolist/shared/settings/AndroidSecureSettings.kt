@@ -25,7 +25,8 @@ internal class AndroidSecureSettings(
     private val delegate: Settings,
     private val keyAccess: SecureSettingsKeyAccess = AndroidKeystoreKeyAccess,
 ) : Settings by delegate,
-    BatchSettings {
+    BatchSettings,
+    FlushableSettings {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     @Volatile
@@ -33,6 +34,10 @@ internal class AndroidSecureSettings(
 
     init {
         migratePlaintextSecrets()
+    }
+
+    override fun flush() {
+        (delegate as? FlushableSettings)?.flush()
     }
 
     override fun applyBatch(

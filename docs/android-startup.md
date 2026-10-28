@@ -14,6 +14,8 @@ Backup restore finishes before infrastructure and database readers initialize. W
 
 Account-restoration requests may apply visitor data only if their original credentials and visitor data are unchanged. Login, logout or another update invalidates the result; cancellation stops restoration.
 
+Preference writes update the in-memory snapshot immediately and persist on one ordered background worker. `Settings.flush()` blocks until earlier blob and preference writes are durable, retrying pending preference changes and propagating persistence failures. Backup, restore completion, app restart and crash handoff use this boundary. Ordinary writes can still be lost if Android kills the process before persistence completes.
+
 ## Service binding
 
 Browsing creates `PlayerConnection` without creating `MusicService`. It restores paused metadata and a queue summary on IO. The preview has no live occurrence keys and must connect before exposing an editable queue. Dismissing it clears saved playback without creating the service.

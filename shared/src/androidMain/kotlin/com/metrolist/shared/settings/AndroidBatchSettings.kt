@@ -2,6 +2,7 @@
 
 package com.metrolist.shared.settings
 
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -17,14 +18,18 @@ import com.russhwolf.settings.ExperimentalSettingsImplementation
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.Executors
 
 internal class AndroidBatchSettings(
     private val store: DataStore<Preferences>,
 ) : Settings,
-    BatchSettings {
+    BatchSettings,
+    FlushableSettings {
     @Volatile
     private var snapshot = runBlocking { store.data.first() }
     private val writeLock = Any()
+    private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "settings-preferences").apply { isDaemon = true } }
+    private val pendingChanges = mutableListOf<(MutablePreferences) -> Unit>()
 
     override val keys: Set<String> get() = snapshot.asMap().keys.mapTo(mutableSetOf()) { it.name }
     override val size: Int get() = snapshot.asMap().size
@@ -33,8 +38,31 @@ internal class AndroidBatchSettings(
 
     private fun edit(change: (MutablePreferences) -> Unit) {
         synchronized(writeLock) {
-            snapshot = runBlocking { store.edit(change) }
+            val updated = snapshot.toMutablePreferences()
+            change(updated)
+            snapshot = updated.toPreferences()
+            worker.submit {
+                pendingChanges.add(change)
+                persistPending()
+            }
         }
+    }
+
+    private fun persistPending() {
+        if (pendingChanges.isEmpty()) return
+        try {
+            runBlocking { store.edit { preferences -> pendingChanges.forEach { it(preferences) } } }
+            pendingChanges.clear()
+        } catch (error: Exception) {
+            // Keep failed changes ahead of later edits and retry them at the next write or flush.
+            Log.e("Settings", "Could not persist preferences", error)
+            throw error
+        }
+    }
+
+    override fun flush() {
+        val write = synchronized(writeLock) { worker.submit { persistPending() } }
+        write.get()
     }
 
     override fun clear() = edit { it.clear() }
@@ -117,13 +145,15 @@ internal class AndroidBatchSettings(
         entries: List<PortableSetting>,
         removedKeys: Set<String>,
     ) {
+        val batchEntries = entries.toList()
+        val batchRemovedKeys = removedKeys.toSet()
         edit { preferences ->
             preferences
                 .asMap()
                 .keys
-                .filter { it.name in removedKeys }
+                .filter { it.name in batchRemovedKeys }
                 .forEach { preferences.remove(it) }
-            entries.forEach { entry ->
+            batchEntries.forEach { entry ->
                 when (entry.type) {
                     SettingType.STRING -> preferences[stringPreferencesKey(entry.key)] = entry.value
                     SettingType.BOOLEAN -> preferences[booleanPreferencesKey(entry.key)] = entry.value.toBooleanStrict()
