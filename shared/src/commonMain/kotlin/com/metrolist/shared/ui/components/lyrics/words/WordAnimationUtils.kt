@@ -35,11 +35,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.ResolvedTextDirection
@@ -1290,23 +1288,18 @@ internal fun buildVisualClusters(
     expressiveAccent: Color,
     textMeasurer: TextMeasurer,
 ): List<VisualCluster> {
-    fun measureRun(text: String): TextLayoutResult {
-        val annotated =
-            buildAnnotatedString {
-                append(text)
-                addStyle(
-                    style = SpanStyle(letterSpacing = lyricStyle.letterSpacing),
-                    start = 0,
-                    end = text.length,
-                )
-            }
-        return textMeasurer.measure(
-            text = annotated,
-            style = lyricStyle.copy(textAlign = TextAlign.Start, color = expressiveAccent),
+    fun measureRun(text: String): TextLayoutResult =
+        textMeasurer.measure(
+            text = text,
+            style =
+                lyricStyle.copy(
+                    textAlign = TextAlign.Start,
+                    color = expressiveAccent,
+                    letterSpacing = lyricStyle.letterSpacing,
+                ),
             constraints = Constraints(),
             skipCache = false,
         )
-    }
 
     var sylPointer = 0
 
