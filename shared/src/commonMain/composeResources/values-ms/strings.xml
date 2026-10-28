@@ -943,13 +943,13 @@
     <plurals name="song_count">
         <item quantity="other">%1$d lagu</item>
     </plurals>
-    <string name="animated_cover_resolution_desc">Klip peleraian tunggal menggunakan peleraian asalnya.</string>
+    <string name="animated_cover_resolution_desc">Klip resolusi tunggal menggunakan resolusi asalnya</string>
     <string name="apple_music_artist_images_title">Imej artis Apple Music</string>
-    <string name="apple_music_artist_images_description">Gunakan imej profil Apple Music resolusi tinggi pada halaman artis.</string>
+    <string name="apple_music_artist_images_description">Gunakan imej profil Apple Music beresolusi tinggi pada halaman artis</string>
     <string name="apple_music_artist_videos_title">Video profil artis Apple Music</string>
-    <string name="apple_music_artist_videos_description">Mainkan video profil Apple Music animasi pada halaman artis apabila tersedia.</string>
+    <string name="apple_music_artist_videos_description">Mainkan video profil Apple Music animasi pada halaman artis apabila tersedia</string>
     <string name="apple_music_artist_video_quality_title">Kualiti video profil artis</string>
-    <string name="apple_music_artist_video_quality_description">Pilih peleraian maksimum untuk video profil artis animasi.</string>
+    <string name="apple_music_artist_video_quality_description">Pilih resolusi maksimum untuk video profil artis animasi</string>
     <string name="youtube_canvas_quality">Kualiti kanvas YouTube</string>
     <string name="youtube_canvas_quality_desc">Resolusi digunakan untuk video muzik YouTube yang ditunjukkan sebagai latar belakang kanvas.</string>
     <string name="youtube_canvas_mode">main balik kanvas YouTube</string>
@@ -1029,4 +1029,6 @@
     <string name="downloads_empty_hint">Lagu yang anda simpan untuk didengari di luar talian akan dipaparkan di sini semasa ia dimuat turun.</string>
     <string name="edit_playlist_cover">Edit kulit senarai main</string>
     <string name="edit_playlist_cover_note">Akaun anda mesti dipautkan ke nombor telefon dan disahkan di YouTube Music untuk menukar kulit senarai main</string>
+    <string name="song_cache_location_custom">Folder tersuai</string>
+    <string name="song_cache_location_custom_desc">Folder tersuai dipilih melalui Rangka Kerja Akses Storan</string>
 </resources>
