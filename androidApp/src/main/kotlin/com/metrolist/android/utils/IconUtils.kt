@@ -19,6 +19,7 @@ import com.metrolist.shared.generated.resources.app_icon_pride_special
 import com.metrolist.shared.generated.resources.app_icon_static
 import com.metrolist.shared.generated.resources.app_icon_zenith_black
 import com.metrolist.shared.generated.resources.app_icon_zenith_white
+import com.metrolist.shared.settings.Settings
 import org.jetbrains.compose.resources.StringResource
 
 private const val MANIFEST_PACKAGE = "com.metrolist.android"
@@ -85,6 +86,11 @@ enum class AppIcon(
 }
 
 object IconUtils {
+    // Reads the preference under the same lock so a concurrent settings change cannot be reverted.
+    @Synchronized
+    fun syncWithPreference(context: Context) = setIcon(context, AppIcon.fromPreference(Settings.shared.appIcon))
+
+    @Synchronized
     fun setIcon(
         context: Context,
         icon: AppIcon,

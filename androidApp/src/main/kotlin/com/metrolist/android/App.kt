@@ -35,7 +35,6 @@ import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
 import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.update.AppUpdateManager
-import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.SentryManager
@@ -215,7 +214,10 @@ class App :
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
 
-        IconUtils.setIcon(this, AppIcon.fromPreference(Settings.shared.appIcon))
+        get<CoroutineScope>().launch {
+            // Each launcher alias costs a binder call to the package manager; keep them off the splash-screen path.
+            IconUtils.syncWithPreference(this@App)
+        }
 
         get<CoroutineScope>().launch {
             BlockedContent.refreshAiSlopBlocklist()
