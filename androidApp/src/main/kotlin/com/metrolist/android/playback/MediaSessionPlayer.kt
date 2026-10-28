@@ -110,24 +110,21 @@ internal class MediaSessionItemCache(
     private var revision = -1L
     private var aliases: String? = null
     private var item: MediaItem? = null
-    private var cachedArtworkUri: Uri? = null
 
     fun get(
         song: SongItem?,
         entryKey: Long? = null,
     ): MediaItem? {
-        val resolvedSong = song?.let(SongMetadataState::apply)
-        val resolvedArtwork = resolvedSong?.thumbnail?.let(artworkUri)
-        if (cachedArtworkUri != resolvedArtwork || this.song !== song || this.entryKey != entryKey ||
-            revision != SongMetadataState.revision.value ||
-            aliases != Settings.shared.artistNameAliasesJson
+        val revision = SongMetadataState.revision.value
+        val aliases = Settings.shared.artistNameAliasesJson
+        if (this.song !== song || this.entryKey != entryKey || this.revision != revision ||
+            this.aliases != aliases
         ) {
             this.song = song
             this.entryKey = entryKey
-            revision = SongMetadataState.revision.value
-            aliases = Settings.shared.artistNameAliasesJson
-            cachedArtworkUri = resolvedArtwork
-            item = resolvedSong?.toMediaItem(entryKey) { resolvedArtwork }
+            this.revision = revision
+            this.aliases = aliases
+            item = song?.let(SongMetadataState::apply)?.toMediaItem(entryKey, artworkUri)
         }
         return item
     }
@@ -225,6 +222,10 @@ internal class MediaSessionTimelineCache(
 
     private var key: Key? = null
     private var timeline: Timeline = Timeline.EMPTY
+    private var sourceEntries: List<MusicQueueEntry>? = null
+    private var fallbackSong: SongItem? = null
+    private var metadataRevision = -1L
+    private var resolvedEntries: List<MusicQueueEntry> = emptyList()
 
     fun get(
         entries: List<MusicQueueEntry>,
@@ -232,10 +233,23 @@ internal class MediaSessionTimelineCache(
         currentDurationMs: Long,
         isSeekable: Boolean,
         artistAliases: String = "",
+        metadataRevision: Long = SongMetadataState.revision.value,
+        fallbackSong: SongItem? = null,
     ): Timeline {
-        val nextKey = Key(entries, currentIndex, currentDurationMs, isSeekable, artistAliases, PlaybackNetworkStateStore.current.connected)
+        val currentSong = fallbackSong.takeIf { entries.isEmpty() }
+        if (sourceEntries !== entries || this.metadataRevision != metadataRevision || this.fallbackSong !== currentSong) {
+            resolvedEntries =
+                entries
+                    .ifEmpty { currentSong?.let { listOf(MusicQueueEntry(-1, it)) }.orEmpty() }
+                    .map { it.copy(song = SongMetadataState.apply(it.song)) }
+            sourceEntries = entries
+            this.metadataRevision = metadataRevision
+            this.fallbackSong = currentSong
+        }
+        val nextKey =
+            Key(resolvedEntries, currentIndex, currentDurationMs, isSeekable, artistAliases, PlaybackNetworkStateStore.current.connected)
         if (nextKey != key) {
-            timeline = mediaSessionTimeline(entries, currentIndex, currentDurationMs, isSeekable, artworkUri)
+            timeline = mediaSessionTimeline(resolvedEntries, currentIndex, currentDurationMs, isSeekable, artworkUri)
             key = nextKey
         }
         return timeline
@@ -676,19 +690,14 @@ class MediaSessionPlayer(
 
     override fun getCurrentTimeline(): Timeline {
         val queueState = musicPlayer.queueState.value
-        val entries =
-            queueState.entries.ifEmpty {
-                musicPlayer.currentSong.value
-                    ?.let { listOf(MusicQueueEntry(-1, it)) }
-                    .orEmpty()
-            }
-        val currentIndex = queueState.currentIndex.takeIf { it in entries.indices } ?: 0
+        val currentIndex = queueState.currentIndex.takeIf { it in queueState.entries.indices } ?: 0
         return timelineCache.get(
-            entries = entries.map { it.copy(song = SongMetadataState.apply(it.song)) },
+            entries = queueState.entries,
             currentIndex = currentIndex,
             currentDurationMs = duration,
             isSeekable = !isPlaybackLockedProvider(),
             artistAliases = Settings.shared.artistNameAliasesJson,
+            fallbackSong = musicPlayer.currentSong.value,
         )
     }
 

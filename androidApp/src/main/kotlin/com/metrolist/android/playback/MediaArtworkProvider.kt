@@ -28,22 +28,15 @@ import java.util.concurrent.ConcurrentHashMap
 internal fun mediaArtworkUri(
     context: Context,
     url: String?,
-): Uri? = mediaArtworkUri(context.packageName, context.imageLoader.diskCache, url)
+): Uri? = mediaArtworkUri(context.packageName, url)
 
 internal fun mediaArtworkUri(
     packageName: String,
-    cache: DiskCache?,
     url: String?,
 ): Uri? {
     if (url == null) return null
     val uri = url.toUri()
     if (uri.scheme == "content" || uri.scheme == "android.resource") return uri
-    for (key in (listOf(url) + artworkCacheCandidates(url, 1)).distinct()) {
-        cache?.openSnapshot(key)?.use {
-            if (it.data.toFile().length() > 0) return artworkContentUri(packageName, key, url)
-        }
-    }
-    if (uri.scheme != "https") return null
     return artworkContentUri(packageName, canonicalArtworkUrl(url), url)
 }
 
@@ -95,15 +88,15 @@ class MediaArtworkProvider : ContentProvider() {
         val key = uri.getQueryParameter("key") ?: throw FileNotFoundException()
         val url = synchronized(approvedArtwork) { approvedArtwork[key] } ?: throw FileNotFoundException()
         val appContext = context ?: throw FileNotFoundException()
-        val loader = appContext.imageLoader
-        val cache = loader.diskCache
-        try {
-            return openMediaArtwork(cache, key)
-        } catch (_: FileNotFoundException) {
-            if (url.toUri().scheme != "https") throw FileNotFoundException()
-            return try {
-                runBlocking(Dispatchers.IO) {
-                    withTimeout(30_000) {
+        return try {
+            runBlocking(Dispatchers.IO) {
+                withTimeout(30_000) {
+                    val loader = appContext.imageLoader
+                    val cache = loader.diskCache
+                    try {
+                        openMediaArtwork(cache, url)
+                    } catch (_: FileNotFoundException) {
+                        if (url.toUri().scheme != "https") throw FileNotFoundException()
                         val result =
                             loader.execute(
                                 ImageRequest
@@ -115,7 +108,7 @@ class MediaArtworkProvider : ContentProvider() {
                                     .build(),
                             )
                         try {
-                            openMediaArtwork(cache, key)
+                            openMediaArtwork(cache, url)
                         } catch (_: FileNotFoundException) {
                             val image = (result as? SuccessResult)?.image ?: throw FileNotFoundException()
                             val file = File.createTempFile("media-artwork-", ".png", appContext.cacheDir)
@@ -133,9 +126,9 @@ class MediaArtworkProvider : ContentProvider() {
                         }
                     }
                 }
-            } catch (error: Exception) {
-                throw FileNotFoundException().apply { initCause(error) }
             }
+        } catch (error: Exception) {
+            throw FileNotFoundException().apply { initCause(error) }
         }
     }
 
@@ -174,9 +167,16 @@ class MediaArtworkProvider : ContentProvider() {
 
 internal fun openMediaArtwork(
     cache: DiskCache?,
-    key: String,
-): ParcelFileDescriptor =
-    cache?.openSnapshot(key)?.use {
-        // Open the descriptor before releasing the snapshot so eviction cannot race the open.
-        ParcelFileDescriptor.open(it.data.toFile(), ParcelFileDescriptor.MODE_READ_ONLY)
-    } ?: throw FileNotFoundException()
+    url: String,
+): ParcelFileDescriptor {
+    for (key in (listOf(url) + artworkCacheCandidates(url, 1)).distinct()) {
+        cache?.openSnapshot(key)?.use {
+            val file = it.data.toFile()
+            if (file.length() > 0) {
+                // Open the descriptor before releasing the snapshot so eviction cannot race the open.
+                return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            }
+        }
+    }
+    throw FileNotFoundException()
+}

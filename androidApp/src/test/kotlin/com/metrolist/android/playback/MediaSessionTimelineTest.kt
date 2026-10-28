@@ -4,6 +4,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueEntry
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -132,6 +133,86 @@ class MediaSessionTimelineTest {
         assertEquals(10_000, original.getWindow(0, Timeline.Window()).durationMs)
         assertTrue(original.getWindow(0, Timeline.Window()).isSeekable)
         assertEquals(0, cache.get(emptyList(), 0, 0, false).windowCount)
+    }
+
+    @Test
+    fun `timeline queries reuse transformed entries until the source or metadata revision changes`() {
+        val song = SongItem(id = "song", title = "Original", artists = emptyList(), album = null, thumbnail = null)
+        var reads = 0
+        val entries =
+            object : AbstractList<MusicQueueEntry>() {
+                override val size = 2
+
+                override fun get(index: Int): MusicQueueEntry {
+                    reads++
+                    return MusicQueueEntry(index.toLong(), song)
+                }
+            }
+        val cache = MediaSessionTimelineCache()
+        val original = cache.get(entries, 0, 10_000, true, metadataRevision = 0)
+        assertEquals(2, reads)
+
+        repeat(5) {
+            assertSame(original, cache.get(entries, 0, 10_000, true, metadataRevision = 0))
+            original.getWindow(0, Timeline.Window())
+        }
+        val changed = cache.get(entries, 1, 20_000, false, artistAliases = "updated", metadataRevision = 0)
+        assertNotSame(original, changed)
+        val network = PlaybackNetworkStateStore.current
+        try {
+            PlaybackNetworkStateStore.publish(network.copy(connected = !network.connected))
+            assertNotSame(changed, cache.get(entries, 1, 20_000, false, artistAliases = "updated", metadataRevision = 0))
+        } finally {
+            PlaybackNetworkStateStore.publish(network)
+        }
+        assertEquals(2, reads)
+
+        cache.get(entries, 1, 20_000, false, metadataRevision = 1)
+        assertEquals(4, reads)
+        cache.get(entries, 1, 20_000, false, metadataRevision = 1)
+        assertEquals(4, reads)
+        val replacement =
+            listOf(MusicQueueEntry(1, song.copy(customTitle = "Edited")), MusicQueueEntry(0, song))
+        val edited = cache.get(replacement, 1, 20_000, false, metadataRevision = 1)
+        assertEquals(
+            "Edited",
+            edited
+                .getWindow(0, Timeline.Window())
+                .mediaItem.mediaMetadata.title,
+        )
+        assertEquals(
+            "Original",
+            original
+                .getWindow(0, Timeline.Window())
+                .mediaItem.mediaMetadata.title,
+        )
+        assertNotEquals(original.getUidOfPeriod(0), edited.getUidOfPeriod(0))
+    }
+
+    @Test
+    fun `timeline cache retains and replaces the current song fallback without changing occurrence identity`() {
+        val song = SongItem(id = "fallback", title = "Original", artists = emptyList(), album = null, thumbnail = null)
+        val cache = MediaSessionTimelineCache()
+        val original = cache.get(emptyList(), 0, 10_000, true, fallbackSong = song)
+        assertSame(original, cache.get(emptyList(), 0, 10_000, true, fallbackSong = song))
+        assertEquals(song.id, original.getWindow(0, Timeline.Window()).mediaItem.mediaId)
+        val edited = cache.get(emptyList(), 0, 10_000, true, fallbackSong = song.copy(customTitle = "Edited"))
+        assertEquals(
+            "Edited",
+            edited
+                .getWindow(0, Timeline.Window())
+                .mediaItem.mediaMetadata.title,
+        )
+        assertEquals(original.getUidOfPeriod(0), edited.getUidOfPeriod(0))
+        val queued = cache.get(listOf(MusicQueueEntry(4, song)), 0, 10_000, true, fallbackSong = song.copy(title = "Ignored"))
+        assertEquals(
+            "Original",
+            queued
+                .getWindow(0, Timeline.Window())
+                .mediaItem.mediaMetadata.title,
+        )
+        assertNotEquals(original.getUidOfPeriod(0), queued.getUidOfPeriod(0))
+        assertEquals(0, cache.get(emptyList(), 0, 0, true).windowCount)
     }
 
     @Test

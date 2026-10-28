@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.media3.common.C
 import androidx.media3.common.HeartRating
@@ -384,16 +385,33 @@ class MediaSessionPlayerTest {
 
     @Test
     fun `current media item cache reuses objects and invalidates metadata and queue identity`() {
-        val cache = MediaSessionItemCache()
-        val original = song("track")
+        var resolutions = 0
+        val cache =
+            MediaSessionItemCache { url ->
+                resolutions++
+                url?.let(Uri::parse)
+            }
+        val original = song("track").copy(thumbnail = "https://example.com/artwork", artists = listOf(ArtistTiny("artist", "Original")))
         val first = cache.get(original, 1L)
         assertSame(first, cache.get(original, 1L))
+        assertEquals(1, resolutions)
         val edited = cache.get(original.copy(customTitle = "Changed"), 1L)
         assertEquals("Changed", edited?.mediaMetadata?.title)
         assertNotSame(first, edited)
         val moved = cache.get(original, 2L)
         assertNotSame(first, moved)
+        assertEquals(3, resolutions)
+        ArtistNameAliases.restore(mapOf("artist" to "Renamed"))
+        val renamed = cache.get(original, 2L)
+        assertNotSame(moved, renamed)
+        assertEquals("Renamed", renamed?.mediaMetadata?.artist)
+        assertSame(renamed, cache.get(original, 2L))
+        assertEquals(4, resolutions)
+        val newArtwork = cache.get(original.copy(thumbnail = "https://example.com/replaced"), 2L)
+        assertEquals("https://example.com/replaced", newArtwork?.mediaMetadata?.artworkUri?.toString())
+        assertEquals(5, resolutions)
         assertEquals(null, cache.get(null))
+        assertEquals(5, resolutions)
     }
 
     @Test

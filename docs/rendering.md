@@ -8,6 +8,8 @@ Android and iOS share `ArtworkSizingInterceptor`. It chooses source-image resolu
 
 Previous artwork previews are displayed only while replacement artwork is loading. A failed replacement clears the preview and its blurred backdrop.
 
+Android media-session and Android Auto artwork use stable content URIs. Metadata queries do not inspect the disk cache; the artwork provider resolves the original URL and cached size variants on IO when a client opens the URI. Cache misses fetch only approved HTTPS URLs, with a temporary descriptor when image disk caching is disabled.
+
 Speed Dial titles on Android, desktop and iOS have a dark backing across the full label row, in addition to the artwork gradient. The backing follows the text height so white labels remain legible over bright artwork or embedded titles at larger font scales. Keep the title text and tile actions accessible.
 
 `ArtworkBackgroundShader.kt` supplies AGSL/SkSL for liquid, blurred and mirrored artwork and artist headers. Android uses `RuntimeShader` from API 33; desktop and iOS use Skia `RuntimeEffect`. On compilation or drawing failure, disable the renderer for that composition and use the CPU compositor or native blur fallback. On Android 7–11, player artwork backgrounds preblur a reduced-resolution texture off the UI thread because render-effect blur is unavailable.
