@@ -293,7 +293,8 @@ private fun ProfilesPage(
                     ExpressiveSwitch(
                         checked = EqualizerProfiles.isEnabled,
                         onCheckedChange = { enabled ->
-                            if (enabled && activeProfile == null && EqualizerProfiles.selectedConfiguration.preampDb == 0.0) {
+                            // Without a profile there are no bands to tune, so start a flat custom one.
+                            if (enabled && activeProfile == null) {
                                 EqualizerProfiles.createCustom(customProfileName)
                             } else {
                                 EqualizerProfiles.setEnabled(enabled)
@@ -630,10 +631,12 @@ private fun EqualizerGraph(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val gainLabels = listOf(range, 0.0, -range).map { stringResource(Res.string.loudness_value, it.toInt().toString()) }
     val density = LocalDensity.current
-    val left = gainLabels.maxOf { textMeasurer.measure(it, labelStyle).size.width }.toFloat() + with(density) { 12.dp.toPx() }
-    val right = with(density) { 12.dp.toPx() }
-    val top = with(density) { 12.dp.toPx() }
-    val bottom = with(density) { 28.dp.toPx() }
+    // Insets keep the axis labels clear of the large rounded corners.
+    val labelInset = with(density) { 16.dp.toPx() }
+    val left = labelInset + gainLabels.maxOf { textMeasurer.measure(it, labelStyle).size.width }.toFloat() + with(density) { 8.dp.toPx() }
+    val right = with(density) { 16.dp.toPx() }
+    val top = with(density) { 20.dp.toPx() }
+    val bottom = with(density) { 32.dp.toPx() }
     val frequencies = listOf(100, 1000, 10000).filter { it < maxFrequency }
     val frequencyLabels = frequencies.map { stringResource(Res.string.sample_rate_value, it) }
     val lineColor = MaterialTheme.colorScheme.primary
@@ -729,8 +732,8 @@ private fun EqualizerGraph(
                     topLeft =
                         Offset(
                             (px - label.size.width / 2).coerceIn(
-                                2.dp.toPx(),
-                                maxOf(2.dp.toPx(), size.width - label.size.width - 2.dp.toPx()),
+                                left,
+                                maxOf(left, size.width - label.size.width - labelInset),
                             ),
                             top + height + 4.dp.toPx(),
                         ),
@@ -740,7 +743,7 @@ private fun EqualizerGraph(
                 val py = y(gain)
                 drawLine(gridColor, Offset(left, py), Offset(left + width, py), if (gain == 0.0) 2.dp.toPx() else 1.dp.toPx())
                 val label = textMeasurer.measure(gainLabels[index], labelStyle)
-                drawText(label, topLeft = Offset(2.dp.toPx(), py - label.size.height / 2))
+                drawText(label, topLeft = Offset(labelInset, py - label.size.height / 2))
             }
             clipRect(left, top, left + width, top + height) {
                 val barWidth = width / 24
@@ -798,7 +801,7 @@ private fun PreampControl() {
                 color = MaterialTheme.colorScheme.primary,
             )
             val boostLabel = stringResource(Res.string.audio_boost)
-            val boostValue = stringResource(Res.string.loudness_value, preamp.toString())
+            val boostValue = stringResource(Res.string.loudness_value, (round(preamp * 2) / 2).toString())
             Text(boostValue, style = MaterialTheme.typography.labelLarge)
             val preampState =
                 rememberSliderState(

@@ -9,6 +9,7 @@ import com.metrolist.shared.settings.Settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
+import kotlin.math.round
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -152,8 +153,8 @@ object EqualizerProfiles {
     }
 
     fun createCustom(name: String): EqualizerProfile {
-        val profile = newCustom(name)
-        add(profile)
+        // Keep the user's current preamp instead of resetting it with the new flat bands.
+        add(newCustom(name).copy(outputGainDb = null))
         return checkNotNull(activeProfile)
     }
 
@@ -201,7 +202,8 @@ object EqualizerProfiles {
             }
 
     fun setPreamp(db: Double) {
-        val bounded = db.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
+        // Slider steps land on float noise such as -0.9999995; store the half-dB step itself.
+        val bounded = (round(db * 2) / 2).coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
         val current = activeProfile
         Settings.shared.audioBoostDb = bounded.toFloat()
         if (current != null) Settings.shared.equalizerCurrentProfileJson = json.encodeToString(current.copy(outputGainDb = bounded))

@@ -143,6 +143,16 @@ class EqualizerTest {
     }
 
     @Test
+    fun preampSnapsToHalfDecibelStepsAndSurvivesNewCustomProfile() {
+        EqualizerProfiles.setPreamp(-0.9999995)
+        assertEquals(-1.0, EqualizerProfiles.selectedConfiguration.preampDb)
+
+        EqualizerProfiles.createCustom("Custom EQ")
+
+        assertEquals(-1.0, EqualizerProfiles.selectedConfiguration.preampDb)
+    }
+
+    @Test
     fun profileCacheUsesSerializedContentInsteadOfStringIdentity() {
         EqualizerProfiles.importText("Bass ParametricEQ.txt", "Filter 1: ON PK Fc 100 Hz Gain 3 dB Q 1")
         val first = EqualizerProfiles.profiles
