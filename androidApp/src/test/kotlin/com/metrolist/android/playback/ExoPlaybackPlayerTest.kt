@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
 import android.app.Application
+import android.media.AudioManager
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -68,6 +69,16 @@ class ExoPlaybackPlayerTest {
                 .single()
                 .positionMs,
         )
+    }
+
+    @Test
+    fun screenOffFocusRecoveryRequiresScreenOffNoCallAndLocalPlayback() {
+        assertTrue(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(true, AudioManager.MODE_NORMAL, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_CALL, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_COMMUNICATION, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_RINGTONE, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, true))
     }
 
     @Test

@@ -362,7 +362,7 @@ class MusicService :
                 localAddresses = ::castNetworkAddresses,
                 appVersion = BuildConfig.APP_VERSION,
             )
-        player = ExoPlaybackPlayer(this)
+        player = ExoPlaybackPlayer(this) { castManager.state.value.isConnected }
         queueCoordinator =
             AndroidQueueCoordinator(
                 context = this,

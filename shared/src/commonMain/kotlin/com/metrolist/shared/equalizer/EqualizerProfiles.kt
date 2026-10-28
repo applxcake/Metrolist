@@ -98,6 +98,14 @@ object EqualizerProfiles {
         Settings.shared.equalizerEnabled = enabled
     }
 
+    fun ensureDefaultProfile() {
+        if (activeProfile != null) return
+        val profile =
+            presetProfile(EqualizerPreset.FLAT, EqualizerPreset.FLAT.name)
+                .copy(outputGainDb = Settings.shared.audioBoostDb.toDouble())
+        activate(profile, Settings.shared.equalizerEnabled)
+    }
+
     val activeProfile: EqualizerProfile? get() = selectedConfiguration.profile
     val activeProfileId: String? get() = activeProfile?.id
 

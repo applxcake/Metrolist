@@ -25,6 +25,41 @@ class EqualizerTest {
     fun tearDown() = Settings.replaceSharedForTest(null)
 
     @Test
+    fun defaultFlatPresetStartsEnabledAndCanBeDisabledWithoutLosingSelection() {
+        Settings.shared.audioBoostDb = 4.5f
+        EqualizerProfiles.ensureDefaultProfile()
+
+        val selected = checkNotNull(EqualizerProfiles.activeProfile)
+        assertEquals(EqualizerPreset.FLAT.profileId, selected.id)
+        assertTrue(selected.bands.all { it.gain == 0.0 })
+        assertEquals(4.5, selected.outputGainDb)
+        assertTrue(EqualizerProfiles.isEnabled)
+
+        EqualizerProfiles.setEnabled(false)
+        EqualizerProfiles.ensureDefaultProfile()
+
+        assertFalse(EqualizerProfiles.isEnabled)
+        assertEquals(selected, EqualizerProfiles.activeProfile)
+        assertNull(EqualizerProfiles.configuration.profile)
+
+        EqualizerProfiles.setEnabled(true)
+        assertEquals(selected, EqualizerProfiles.configuration.profile)
+    }
+
+    @Test
+    fun defaultProfileInitializationPreservesExistingSelectionAndDisabledState() {
+        val existing =
+            EqualizerProfiles.createCustom("Existing").also {
+                EqualizerProfiles.setEnabled(false)
+            }
+
+        EqualizerProfiles.ensureDefaultProfile()
+
+        assertEquals(existing.id, EqualizerProfiles.activeProfileId)
+        assertFalse(EqualizerProfiles.isEnabled)
+    }
+
+    @Test
     fun importedBandGainsKeepTheirFullRangeWhenSavedAndReloaded() {
         val imported =
             EqualizerProfiles.importText(

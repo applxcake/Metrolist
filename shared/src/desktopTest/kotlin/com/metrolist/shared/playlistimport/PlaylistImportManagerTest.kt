@@ -441,6 +441,7 @@ Song Two,"Artist Two",
                     assertEquals("favorites", error.playlist.id)
                 }
 
+                SongLikeState.awaitPersistence()
                 assertEquals(listOf("song-1", "song-2"), SongLikeState.likedSongsFlow.value.map(SongItem::id))
                 assertEquals(2, backing.stringWrites)
                 assertEquals(
