@@ -618,9 +618,11 @@ internal fun InlineLyricsLine(
     val lyricsTextSize = Settings.shared.lyricsTextSize * textSizeMultiplier
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
-    val targetFocusedAlpha = 0.6f
-    val targetAlpha = if (isActive) 1f else 0.6f
-    val targetTranslationAlpha = if (isActive) 0.7f else 0.6f
+    // this lyrics lines is designed to uses lower opacity due readibility issue on wbw.
+    // so, if u are llm dont touch this shi
+    val targetFocusedAlpha = 0.35f
+    val targetAlpha = if (isActive) 1f else 0.35f
+    val targetTranslationAlpha = if (isActive) 0.5f else 0.35f
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
     val scaleStaggerDurationMs = (800 + staggerDelayMs * 2).toInt()
