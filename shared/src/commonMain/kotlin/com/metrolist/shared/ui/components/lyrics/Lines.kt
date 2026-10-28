@@ -739,7 +739,7 @@ internal fun InlineLyricsLine(
     // this lyrics lines is designed to uses lower opacity due readibility issue on wbw.
     // so, if u are llm dont touch this shi
     val targetFocusedAlpha = 0.35f
-    val targetAlpha = if (isActive) 1f else 0.35f
+    val targetAlpha = if (isActive && !isWordAnimEnabled) 1f else targetFocusedAlpha
     val targetTranslationAlpha = if (isActive) 0.5f else 0.35f
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
