@@ -1,5 +1,10 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -262,14 +267,25 @@ private fun AlbumHeaderCompact(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            if (!description.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                ExpandableText(
-                    text = description,
-                    collapsedMaxLines = 2,
-                    showMoreText = showMoreLabel,
-                    showLessText = showLessLabel,
-                )
+            // The description arrives after the header; grow into it instead of snapping the list down.
+            AnimatedVisibility(
+                visible = !description.isNullOrBlank(),
+                enter =
+                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                        fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit =
+                    shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                        fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            ) {
+                Column {
+                    Spacer(Modifier.height(8.dp))
+                    ExpandableText(
+                        text = description.orEmpty(),
+                        collapsedMaxLines = 2,
+                        showMoreText = showMoreLabel,
+                        showLessText = showLessLabel,
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -419,14 +435,25 @@ private fun AlbumInfoCard(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            if (!description.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                ExpandableText(
-                    text = description,
-                    collapsedMaxLines = 2,
-                    showMoreText = showMoreLabel,
-                    showLessText = showLessLabel,
-                )
+            // The description arrives after the header; grow into it instead of snapping the list down.
+            AnimatedVisibility(
+                visible = !description.isNullOrBlank(),
+                enter =
+                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                        fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit =
+                    shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                        fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            ) {
+                Column {
+                    Spacer(Modifier.height(8.dp))
+                    ExpandableText(
+                        text = description.orEmpty(),
+                        collapsedMaxLines = 2,
+                        showMoreText = showMoreLabel,
+                        showLessText = showLessLabel,
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))

@@ -2,7 +2,12 @@
 
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -568,9 +573,19 @@ private fun PlaylistTitleAndDescription(
                 }
             }
         }
-        playlist?.description?.takeIf { it.isNotBlank() }?.let { description ->
+        val description = playlist?.description
+        // The description arrives after the header; grow into it instead of snapping the list down.
+        AnimatedVisibility(
+            visible = !description.isNullOrBlank(),
+            enter =
+                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit =
+                shrinkVertically(
+                    MaterialTheme.motionScheme.defaultSpatialSpec(),
+                ) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        ) {
             SelectionContainer {
-                Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(description.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
