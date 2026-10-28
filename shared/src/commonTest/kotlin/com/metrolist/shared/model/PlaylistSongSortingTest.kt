@@ -137,6 +137,53 @@ class PlaylistSongSortingTest {
     }
 
     @Test
+    fun artistSortBuildsEachKeyOnceAndKeepsCaseInsensitiveTiesStable() {
+        var artistReads = 0
+        val songs =
+            listOf("Zulu", "alpha", "ALPHA", "Beta").mapIndexed { index, name ->
+                val artists =
+                    object : AbstractList<ArtistTiny>() {
+                        override val size = 2
+
+                        override fun get(index: Int): ArtistTiny {
+                            artistReads++
+                            return ArtistTiny(null, if (index == 0) name else "Guest")
+                        }
+                    }
+                SongItem("$index", name, null, artists, null)
+            }
+
+        for (direction in SortDirection.entries) {
+            artistReads = 0
+            val sorted = songs.sortedForPlaylist(PlaylistSongSort.ARTIST, direction)
+            assertEquals(songs.size * 2, artistReads)
+            val expected = if (direction == SortDirection.ASCENDING) listOf("1", "2", "3", "0") else listOf("0", "3", "1", "2")
+            assertEquals(expected, sorted.map { it.id })
+        }
+    }
+
+    @Test
+    fun cachedNullableKeysKeepUnknownValuesLastAndDuplicateOccurrencesStable() {
+        val unknown = song("unknown", "Unknown", "Artist", null, null, null)
+        val first = song("repeat", "Same", "Artist", "alpha", 100L, 2020).copy(playlistSetVideoId = "first")
+        val duplicate = first.copy(album = AlbumTiny(null, "ALPHA"), playlistSetVideoId = "second")
+        val last = song("last", "Last", "Artist", "Beta", 200L, 2021)
+        val secondUnknown = unknown.copy(playlistSetVideoId = "unknown-2")
+        val songs = listOf(unknown, first, duplicate, secondUnknown, last)
+
+        for (sort in listOf(PlaylistSongSort.ALBUM, PlaylistSongSort.DURATION, PlaylistSongSort.YEAR)) {
+            assertEquals(
+                listOf(first, duplicate, last, unknown, secondUnknown),
+                songs.sortedForPlaylist(sort, SortDirection.ASCENDING),
+            )
+            assertEquals(
+                listOf(last, first, duplicate, unknown, secondUnknown),
+                songs.sortedForPlaylist(sort, SortDirection.DESCENDING),
+            )
+        }
+    }
+
+    @Test
     fun playlistSearchMatchesTitleArtistAndAlbum() {
         assertEquals(listOf("3"), songs.filterForPlaylistSearch("other").map { it.id })
         assertEquals(listOf("2"), songs.filterForPlaylistSearch("beta").map { it.id })

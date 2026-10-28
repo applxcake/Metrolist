@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +89,8 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.viewmodels.AutoPlaylistPresentationInput
+import com.metrolist.android.viewmodels.prepareAutoPlaylistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.collectionPlayCounts
 import com.metrolist.shared.db.entities.CachedAudioEntity
@@ -129,19 +132,12 @@ import com.metrolist.shared.generated.resources.uploaded_song_to_youtube_music
 import com.metrolist.shared.generated.resources.uploading
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
-import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.TopPlaylistPeriod
 import com.metrolist.shared.model.defaultDirection
-import com.metrolist.shared.model.filterForPlaylistSearch
-import com.metrolist.shared.model.presentCollection
-import com.metrolist.shared.model.sortedForLikedPlaylist
-import com.metrolist.shared.model.sortedForPlaylist
-import com.metrolist.shared.model.sortedForTopPlaylist
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
@@ -340,55 +336,36 @@ fun AutoPlaylistScreen(
         }
     }
 
-    val collectionEntryMap = remember(collectionEntries) { collectionEntries.associateBy(CachedAudioEntity::songId) }
     val isStoredCollection = currentType == "downloaded" || currentType == "cached"
     val isLikedCollection = currentType == "liked"
     val isTopCollection = currentType == "top100"
     val metadataRevision by SongMetadataState.revision.collectAsState()
-    val displayedSongs =
-        remember(
-            songs,
-            metadataRevision,
-            collectionEntryMap,
-            collectionQuery,
-            collectionSort,
-            collectionDirection,
-            playCounts,
-            isStoredCollection,
-            isLikedCollection,
-            isTopCollection,
-            playlistSort,
-            playlistSortDirection,
-            topDirection,
-            likedReorderMode,
-        ) {
-            when {
-                isStoredCollection -> {
-                    songs.presentCollection(collectionQuery, collectionSort, collectionDirection) { song ->
-                        collectionEntryMap[song.id]?.let { entry ->
-                            CollectionMeta(
-                                timestamp = entry.cachedAt,
-                                fileSize = entry.fileSize,
-                                lastAccessed = entry.lastAccessedAt,
-                                playCount = playCounts[song.id] ?: 0,
-                            )
-                        }
-                    }
-                }
 
-                isTopCollection -> {
-                    songs.sortedForTopPlaylist(topDirection).filterForPlaylistSearch(collectionQuery)
-                }
+    fun presentationInput() =
+        AutoPlaylistPresentationInput(
+            type = currentType,
+            songs = songs,
+            metadataRevision = metadataRevision,
+            collectionEntries = collectionEntries,
+            query = collectionQuery,
+            collectionSort = collectionSort,
+            collectionDirection = collectionDirection,
+            playCounts = playCounts,
+            playlistSort = playlistSort,
+            playlistDirection = playlistSortDirection,
+            topDirection = topDirection,
+            reorder = likedReorderMode,
+        )
 
-                isLikedCollection && !likedReorderMode -> {
-                    songs.sortedForLikedPlaylist(playlistSort, playlistSortDirection).filterForPlaylistSearch(collectionQuery)
-                }
-
-                else -> {
-                    songs.filterForPlaylistSearch(collectionQuery)
-                }
-            }
+    var preparedSongs by remember(currentType) { mutableStateOf<List<SongItem>>(emptyList()) }
+    LaunchedEffect(currentType) {
+        snapshotFlow { presentationInput() }.collectLatest { input ->
+            val prepared = prepareAutoPlaylistSongs(input)
+            if (presentationInput() == input) preparedSongs = prepared
         }
+    }
+    // Drag moves must be visible on the next frame, before background preparation catches up.
+    val displayedSongs = if (isLikedCollection && likedReorderMode && collectionQuery.isBlank()) songs else preparedSongs
     val selectedSongs =
         remember(displayedSongs, selection.selectedIds) {
             if (selection.selectedIds.isEmpty()) emptyList() else displayedSongs.filter { selection.isSelected(it.id) }

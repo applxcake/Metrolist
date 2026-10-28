@@ -103,19 +103,16 @@ internal fun DesktopQueueContent(
     fun SongItem.toQueueTrack(
         entryKey: Long,
         queueIndex: Int,
-        isActive: Boolean,
         isSuggested: Boolean,
     ) = QueueTrack(
         id = id,
         title = title,
         artist = artists.joinToString(", ") { it.displayName },
         thumbnailUrl = thumbnail,
-        duration = formatQueueDuration(duration?.times(1000L)),
+        duration = duration?.times(1000L),
         isExplicit = isExplicit,
         isLiked = PlayerState.isLiked(id),
         isSaved = false,
-        isActive = isActive,
-        isPlaying = isActive && PlayerState.isPlaying,
         isDownloaded = downloadStates[id] == DownloadState.DOWNLOADED,
         isSuggested = isSuggested,
         canRemove = !isSuggested && queueIndex > queueState.currentIndex && !isQueueLocked,
@@ -130,11 +127,11 @@ internal fun DesktopQueueContent(
             SongMetadataState
                 .apply(
                     entry.song,
-                ).toQueueTrack(entry.key, index, isActive = index == queueState.currentIndex, isSuggested = false)
+                ).toQueueTrack(entry.key, index, isSuggested = false)
         }
     val suggestedTracks =
         keyedSuggestions.map { (key, song) ->
-            SongMetadataState.apply(song).toQueueTrack(key, -1, isActive = false, isSuggested = true)
+            SongMetadataState.apply(song).toQueueTrack(key, -1, isSuggested = true)
         }
     val queueSongs = queueState.entries.map { it.song }
     val totalDuration = queueSongs.sumOf { it.duration ?: 0L }.takeIf { queueSongs.all { song -> song.duration != null } }
@@ -177,6 +174,8 @@ internal fun DesktopQueueContent(
                             },
                         isQueueLoading = PlayerState.isRelatedLoading && queueSongs.isEmpty(),
                         selectedEntryKeys = selectedEntryKeys,
+                        currentEntryKey = queueState.entries.getOrNull(queueState.currentIndex)?.key,
+                        isPlaying = PlayerState.isPlaying,
                     ),
                 isListenTogetherGuest = isListenTogetherGuest,
                 onDismiss = onDismiss,

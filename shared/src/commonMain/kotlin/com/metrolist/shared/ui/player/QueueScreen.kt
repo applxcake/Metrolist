@@ -228,12 +228,10 @@ data class QueueTrack(
     val title: String,
     val artist: String,
     val thumbnailUrl: String?,
-    val duration: String,
+    val duration: Long?,
     val isExplicit: Boolean,
     val isLiked: Boolean,
     val isSaved: Boolean,
-    val isActive: Boolean,
-    val isPlaying: Boolean,
     val isDownloaded: Boolean = false,
     val isSuggested: Boolean = false,
     val canRemove: Boolean = true,
@@ -243,6 +241,39 @@ data class QueueTrack(
     val uniqueKey: String = id,
     val thumbnailAspectRatio: Float = 1f,
 )
+
+internal fun prepareQueueTracks(
+    items: List<PlayerViewModel.QueueItemUiModel>,
+    entryKeys: List<Long>,
+    downloadedSongIds: Set<String>,
+    defaultSourceTitle: String?,
+): List<QueueTrack> =
+    items.mapIndexed { index, item ->
+        val entryKey = entryKeys[index]
+        QueueTrack(
+            id = item.id,
+            title = item.title,
+            artist = item.artists,
+            thumbnailUrl = item.thumbnail,
+            duration = item.duration,
+            isExplicit = item.isExplicit,
+            isLiked = item.isLiked,
+            isSaved = item.isSaved,
+            isDownloaded = item.id in downloadedSongIds,
+            isSuggested = item.isSuggested,
+            canRemove = entryKey >= 0,
+            queueIndex = index,
+            sourceTitle = item.sourceTitle ?: defaultSourceTitle,
+            entryKey = entryKey,
+            uniqueKey = entryKey.toString(),
+            thumbnailAspectRatio = item.thumbnailAspectRatio,
+        )
+    }
+
+internal fun QueueTrack.durationText(
+    isActive: Boolean,
+    currentDuration: Long?,
+): String = formatQueueDuration(duration ?: currentDuration?.takeIf { isActive && it > 0L })
 
 internal fun reconcileReorderedTracks(
     current: List<QueueTrack>,
@@ -272,6 +303,9 @@ data class QueueScreenState(
     val isQueueLoading: Boolean = false,
     val selectedEntryKeys: Set<Long> = emptySet(),
     val canControlPlayback: Boolean = true,
+    val currentEntryKey: Long? = null,
+    val isPlaying: Boolean = false,
+    val currentDuration: Long? = null,
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -299,18 +333,20 @@ fun QueueScreen(
     val toolbarFocusRequester = remember { FocusRequester() }
     val canControlPlayback = state.canControlPlayback && !isListenTogetherGuest
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val allTracks = state.tracks + state.suggestedTracks
+    val allTracks = remember(state.tracks, state.suggestedTracks) { state.tracks + state.suggestedTracks }
     var hasScrolledToCurrent by remember { mutableStateOf(false) }
     val currentListIndex =
-        state.tracks
-            .indexOfFirst(QueueTrack::isActive)
-            .takeIf { it >= 0 }
-            ?.plus(1)
-            ?: state.suggestedTracks
-                .indexOfFirst(QueueTrack::isActive)
+        remember(state.tracks, state.suggestedTracks, state.currentEntryKey) {
+            state.tracks
+                .indexOfFirst { it.entryKey == state.currentEntryKey }
                 .takeIf { it >= 0 }
-                ?.let { state.tracks.size + 3 + it }
-            ?: -1
+                ?.plus(1)
+                ?: state.suggestedTracks
+                    .indexOfFirst { it.entryKey == state.currentEntryKey }
+                    .takeIf { it >= 0 }
+                    ?.let { state.tracks.size + 3 + it }
+                ?: -1
+        }
 
     LaunchedEffect(currentListIndex) {
         if (!hasScrolledToCurrent && currentListIndex >= 0) {
@@ -453,6 +489,7 @@ fun QueueScreen(
                         ) { index, track ->
                             val queueIndex = track.queueIndex
                             val isSelected = track.entryKey in state.selectedEntryKeys
+                            val isActive = track.entryKey == state.currentEntryKey
 
                             ReorderableItem(
                                 state = reorderableState,
@@ -484,6 +521,9 @@ fun QueueScreen(
                                 ) {
                                     TrackItem(
                                         track = track,
+                                        isActive = isActive,
+                                        isPlaying = isActive && state.isPlaying,
+                                        currentDuration = state.currentDuration.takeIf { isActive },
                                         trackIndex = queueIndex,
                                         isFirst = index == 0,
                                         isLast = index == state.tracks.lastIndex,
@@ -520,7 +560,7 @@ fun QueueScreen(
                                                 )
                                             } else {
                                                 onEvent(
-                                                    if (track.isActive) {
+                                                    if (isActive) {
                                                         QueueEvent.TogglePlayPause
                                                     } else {
                                                         QueueEvent.PlayTrack(track.entryKey)
@@ -545,6 +585,7 @@ fun QueueScreen(
                                 items = state.suggestedTracks,
                                 key = { _, item -> item.uniqueKey },
                             ) { index, track ->
+                                val isActive = track.entryKey == state.currentEntryKey
                                 Box(modifier = Modifier.padding(horizontal = 8.dp)) {
                                     QueueTrackSwipeToDismissBox(
                                         trackKey = track.uniqueKey,
@@ -557,6 +598,9 @@ fun QueueScreen(
                                     ) {
                                         TrackItem(
                                             track = track,
+                                            isActive = isActive,
+                                            isPlaying = isActive && state.isPlaying,
+                                            currentDuration = state.currentDuration.takeIf { isActive },
                                             trackIndex = track.queueIndex,
                                             isFirst = index == 0,
                                             isLast = index == state.suggestedTracks.lastIndex,
@@ -565,7 +609,7 @@ fun QueueScreen(
                                             onEvent = onEvent,
                                             onClick = {
                                                 onEvent(
-                                                    if (track.isActive) {
+                                                    if (isActive) {
                                                         QueueEvent.TogglePlayPause
                                                     } else {
                                                         QueueEvent.PlayTrack(track.entryKey)
@@ -998,6 +1042,9 @@ private fun QueueTrackSwipeToDismissBox(
 @Composable
 private fun TrackItem(
     track: QueueTrack,
+    isActive: Boolean,
+    isPlaying: Boolean,
+    currentDuration: Long?,
     trackIndex: Int,
     isFirst: Boolean,
     isLast: Boolean,
@@ -1029,7 +1076,7 @@ private fun TrackItem(
             when {
                 showSelectionCheckbox && isSelected -> Res.string.deselect_track_by_artist
                 showSelectionCheckbox -> Res.string.select_track_by_artist
-                track.isPlaying -> Res.string.pause_track_by_artist
+                isPlaying -> Res.string.pause_track_by_artist
                 else -> Res.string.play_track_by_artist
             },
             track.title,
@@ -1041,7 +1088,7 @@ private fun TrackItem(
                 MaterialTheme.colorScheme.primaryContainer
             }
 
-            track.isActive -> {
+            isActive -> {
                 MaterialTheme.colorScheme.secondaryContainer
             }
 
@@ -1052,6 +1099,7 @@ private fun TrackItem(
 
     val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
     val secondaryContentColor = if (isSelected) contentColor else MaterialTheme.colorScheme.secondary
+    val durationText = remember(track.duration, isActive, currentDuration) { track.durationText(isActive, currentDuration) }
 
     Surface(
         color = backgroundColor,
@@ -1122,7 +1170,7 @@ private fun TrackItem(
                         modifier = Modifier.size(24.dp),
                     )
                 }
-                if (track.isActive) {
+                if (isActive) {
                     Box(
                         modifier =
                             Modifier
@@ -1130,7 +1178,7 @@ private fun TrackItem(
                                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.52f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (track.isPlaying) {
+                        if (isPlaying) {
                             NowPlayingBars(
                                 isPlaying = true,
                                 color = MaterialTheme.colorScheme.primary,
@@ -1183,7 +1231,7 @@ private fun TrackItem(
                     }
                     Text(
                         text =
-                            listOf(track.artist, track.duration)
+                            listOf(track.artist, durationText)
                                 .filter { it.isNotBlank() }
                                 .joinToString(" \u00b7 "),
                         style =
@@ -1348,46 +1396,18 @@ fun QueueScreen(
             ?.title
             ?.takeIf { it.isNotBlank() }
             ?.let { stringResource(Res.string.queue_source_started_from, it) }
+    val currentEntryKey = uiState.queueEntryKeys.getOrNull(uiState.currentQueueIndex)
 
     val tracks =
         remember(
             uiState.queueItems,
             uiState.queueEntryKeys,
-            uiState.currentQueueIndex,
-            uiState.isPlaying,
-            uiState.duration,
             uiState.queueTitle,
             startedFromTitle,
             downloadedSongIds,
         ) {
             val defaultSourceTitle = uiState.queueTitle?.takeIf { it.isNotBlank() } ?: startedFromTitle
-            uiState.queueItems.mapIndexed { index, item ->
-                val entryKey = uiState.queueEntryKeys[index]
-                QueueTrack(
-                    id = item.id,
-                    title = item.title,
-                    artist = item.artists,
-                    thumbnailUrl = item.thumbnail,
-                    duration =
-                        formatQueueDuration(
-                            item.duration
-                                ?: uiState.duration.takeIf { index == uiState.currentQueueIndex && it > 0L },
-                        ),
-                    isExplicit = item.isExplicit,
-                    isLiked = item.isLiked,
-                    isSaved = item.isSaved,
-                    isActive = index == uiState.currentQueueIndex,
-                    isPlaying = index == uiState.currentQueueIndex && uiState.isPlaying,
-                    isDownloaded = item.id in downloadedSongIds,
-                    isSuggested = item.isSuggested,
-                    canRemove = entryKey >= 0,
-                    queueIndex = index,
-                    sourceTitle = item.sourceTitle ?: defaultSourceTitle,
-                    entryKey = entryKey,
-                    uniqueKey = entryKey.toString(),
-                    thumbnailAspectRatio = item.thumbnailAspectRatio,
-                )
-            }
+            prepareQueueTracks(uiState.queueItems, uiState.queueEntryKeys, downloadedSongIds, defaultSourceTitle)
         }
 
     LaunchedEffect(uiState.queueEntryKeys, tracks) {
@@ -1446,7 +1466,7 @@ fun QueueScreen(
     }
 
     val totalDuration =
-        remember(uiState.queueItems, uiState.currentQueueIndex, uiState.duration) {
+        remember(uiState.queueItems, uiState.queueEntryKeys, uiState.currentQueueIndex, uiState.duration) {
             val durations =
                 uiState.queueItems.mapIndexed { index, item ->
                     if (uiState.queueEntryKeys[index] < 0) {
@@ -1457,11 +1477,17 @@ fun QueueScreen(
                 }
             if (durations.any { it == null }) null else durations.filterNotNull().sumOf { it.coerceAtLeast(0L) }
         }
+    val (queuedTracks, suggestedTracks) =
+        remember(reorderableTracks, tracks) {
+            reorderableTracks.ifEmpty { tracks }.partition { !it.isSuggested }
+        }
 
     val state =
         remember(
             uiState.currentSong,
+            currentEntryKey,
             uiState.isPlaying,
+            uiState.duration,
             uiState.queueTitle,
             uiState.queueChips,
             uiState.queueItems.size,
@@ -1475,8 +1501,6 @@ fun QueueScreen(
             canControlPlayback,
             queueTitleFallback,
         ) {
-            val displayedTracks = reorderableTracks.ifEmpty { tracks }
-            val (queuedTracks, suggestedTracks) = displayedTracks.partition { !it.isSuggested }
             QueueScreenState(
                 playlist =
                     PlaylistInfo(
@@ -1496,6 +1520,9 @@ fun QueueScreen(
                 isQueueLoading = uiState.isQueueLoading,
                 selectedEntryKeys = selectedEntryKeys,
                 canControlPlayback = canControlPlayback,
+                currentEntryKey = currentEntryKey,
+                isPlaying = uiState.isPlaying,
+                currentDuration = uiState.duration,
             )
         }
 
@@ -1646,7 +1673,7 @@ fun QueueScreen(
         if (track != null && song != null) {
             platform.QueueMenu(
                 song = song.copy(thumbnail = track.thumbnailUrl ?: song.thumbnail),
-                durationText = track.duration,
+                durationText = track.durationText(track.entryKey == currentEntryKey, uiState.duration),
                 isLiked = track.isLiked,
                 onDismiss = { trackMenuEntryKey = null },
                 onRemoveFromQueue =

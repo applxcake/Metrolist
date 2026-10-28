@@ -36,45 +36,25 @@ fun List<SongItem>.sortedForPlaylist(
         return if (direction == dateAddedOrder) this else asReversed()
     }
 
-    val valueComparator =
-        Comparator<SongItem> { left, right ->
-            val result =
-                when (sort) {
-                    PlaylistSongSort.TITLE -> {
-                        left.title.lowercase().compareTo(right.title.lowercase())
-                    }
-
-                    PlaylistSongSort.ARTIST -> {
-                        left.artists
-                            .joinToString { it.name }
-                            .lowercase()
-                            .compareTo(right.artists.joinToString { it.name }.lowercase())
-                    }
-
-                    PlaylistSongSort.ALBUM -> {
-                        compareNullable(left.album?.name?.lowercase(), right.album?.name?.lowercase(), direction)
-                    }
-
-                    PlaylistSongSort.DURATION -> {
-                        compareNullable(left.duration, right.duration, direction)
-                    }
-
-                    PlaylistSongSort.YEAR -> {
-                        compareNullable(left.year, right.year, direction)
-                    }
-
-                    PlaylistSongSort.ORIGINAL, PlaylistSongSort.DATE_ADDED -> {
-                        0
-                    }
-                }
-            if (sort in setOf(PlaylistSongSort.TITLE, PlaylistSongSort.ARTIST) && direction == SortDirection.DESCENDING) -result else result
-        }
-    return withIndex()
-        .sortedWith { left, right ->
-            valueComparator.compare(left.value, right.value).takeIf { it != 0 }
-                ?: left.index.compareTo(right.index)
-        }.map { it.value }
+    return when (sort) {
+        PlaylistSongSort.TITLE -> sortedForPlaylistBy(direction) { it.title.lowercase() }
+        PlaylistSongSort.ARTIST -> sortedForPlaylistBy(direction) { it.artists.joinToString { artist -> artist.name }.lowercase() }
+        PlaylistSongSort.ALBUM -> sortedForPlaylistBy(direction) { it.album?.name?.lowercase() }
+        PlaylistSongSort.DURATION -> sortedForPlaylistBy(direction) { it.duration }
+        PlaylistSongSort.YEAR -> sortedForPlaylistBy(direction) { it.year }
+        PlaylistSongSort.ORIGINAL, PlaylistSongSort.DATE_ADDED -> this
+    }
 }
+
+private fun <T : Comparable<T>> List<SongItem>.sortedForPlaylistBy(
+    direction: SortDirection,
+    key: (SongItem) -> T?,
+): List<SongItem> =
+    mapIndexed { index, song -> Triple(index, song, key(song)) }
+        .sortedWith { left, right ->
+            compareNullable(left.third, right.third, direction).takeIf { it != 0 }
+                ?: left.first.compareTo(right.first)
+        }.map { it.second }
 
 // YouTube likes and the persisted local snapshot put newly liked songs first.
 fun List<SongItem>.sortedForLikedPlaylist(
