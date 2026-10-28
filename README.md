@@ -4,14 +4,14 @@
       <h1>Metrolist [KMP]</h1>
       <h3>A Material Design YouTube Music client for Android, iOS and desktop</h3>
       <div style="display: flex; gap: 1rem;">
-        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases">
-          <img src="https://img.shields.io/github/v/release/MetrolistGroup/Metrolist-KMP?style=for-the-badge&labelColor=0d1117" alt="Latest release" />
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases">
+          <img src="https://img.shields.io/github/v/release/MetrolistGroup/Metrolist?style=for-the-badge&labelColor=0d1117" alt="Latest release" />
         </a>
         <a href="https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE">
           <img src="https://img.shields.io/github/license/MetrolistGroup/metrolist?style=for-the-badge&labelColor=0d1117" alt="License" />
         </a>
-        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases">
-          <img src="https://img.shields.io/github/downloads/MetrolistGroup/Metrolist-KMP/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" />
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases">
+          <img src="https://img.shields.io/github/downloads/MetrolistGroup/Metrolist/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" />
         </a>
       </div>
   </div>
@@ -89,7 +89,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 <h1><a id="download-now"></a>Download now</h1>
 
 <p>
-  <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">Choose a KMP release for your device</a>
+  <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest">Choose a KMP release for your device</a>
 </p>
 
 <table>
@@ -98,12 +98,12 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <h2>Windows</h2>
       <p>Windows 10+ · x64</p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest">
           <img alt="Download the Windows installer (.exe)" src="assets/badges/platform/windows-installer.svg">
         </a>
       </p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest/download/Metrolist-Desktop-windows.zip">
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-Desktop-windows.zip">
           <img alt="Download the portable Windows package (.zip)" src="assets/badges/platform/windows-portable.svg">
         </a>
       </p>
@@ -113,12 +113,12 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <p>macOS 15+ · pick your chip</p>
       <p><sub>Unsigned app: see <a href="docs/desktop.md#macos-first-launch">first-launch steps</a>.</sub></p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest">
           <img alt="Download Metrolist for macOS on Apple silicon (.dmg)" src="assets/badges/platform/macos-apple-silicon.svg">
         </a>
       </p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest">
           <img alt="Download Metrolist for macOS on Intel (.dmg)" src="assets/badges/platform/macos-intel.svg">
         </a>
       </p>
@@ -127,7 +127,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <h2>iOS</h2>
       <p>iPhone &amp; iPad · iOS 17+</p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest/download/Metrolist.ipa">
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist.ipa">
           <img alt="Download the iOS IPA package" src="assets/badges/platform/ios-ipa.svg">
         </a>
       </p>
@@ -139,7 +139,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <h2>Android</h2>
       <p>Android 7+</p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest/download/Metrolist-KMP.apk">
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist.apk">
           <img alt="Download the stable Android APK" src="assets/badges/platform/android-stable.svg">
         </a>
       </p>
@@ -151,7 +151,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <h2>Linux</h2>
       <p>x86_64 · AppImage or packages</p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">
+        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest">
           <img alt="Download the x86_64 Linux AppImage" src="assets/badges/platform/linux-appimage.svg">
         </a>
       </p>
@@ -173,7 +173,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <h2>Android stores</h2>
       <p>Use Obtainium for KMP releases.</p>
       <p>
-        <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MetrolistGroup/Metrolist-KMP/">
+        <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MetrolistGroup/Metrolist/">
           <img alt="Add the Metrolist KMP repository to Obtainium" src="assets/badges/platform/store-obtainium.svg">
         </a>
       </p>
