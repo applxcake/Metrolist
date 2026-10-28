@@ -88,9 +88,11 @@ import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -139,8 +141,8 @@ fun AlbumScreen(
 
     val downloadedSongIds by
         remember(database) {
-            database.dao().cachedAudioByKind(KIND_DOWNLOAD).map { cached ->
-                cached.mapTo(mutableSetOf()) { it.songId }
+            database.dao().cachedAudioIdsByKind(KIND_DOWNLOAD).distinctUntilChanged().map { ids ->
+                withContext(Dispatchers.Default) { ids.toSet() }
             }
         }.collectAsState(emptySet())
 

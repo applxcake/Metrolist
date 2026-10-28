@@ -174,6 +174,19 @@ class OfflineAlbumTest {
                     listOf("local-playlist"),
                     repository.searchFiltered("Playlist", SearchFilter.COMMUNITY_PLAYLIST).items.map { it.id },
                 )
+                assertEquals(
+                    assertNotNull(database.loadOfflineAlbum("album", setOf("track-2"))).album,
+                    repository.searchFiltered("Album", SearchFilter.ALBUM).items.single(),
+                )
+                assertEquals(
+                    assertNotNull(database.loadOfflinePlaylist("local-playlist", setOf("track-2")))["header"],
+                    repository.searchFiltered("Playlist", SearchFilter.COMMUNITY_PLAYLIST).items,
+                )
+                database.dao().updateCachedInfo("track-1", true)
+                database.dao().updateDownloadedInfo("track-1", true, null)
+                assertEquals(emptyList(), database.searchOfflineMedia("Album", emptySet()))
+                assertEquals(emptyList(), database.searchOfflineMedia("Playlist", emptySet()))
+                assertEquals(listOf("track-2"), repository.searchFiltered("Album", SearchFilter.SONG).items.map { it.id })
                 assertEquals(listOf("track-2"), repository.getSongsMetadata(listOf("track-1", "track-2")).map { it.id })
                 val searchSummary = repository.getSearchSummary("track")
                 assertEquals(listOf("track-2"), searchSummary.summaries.flatMap { it.items }.map { it.id })
@@ -234,6 +247,23 @@ class OfflineAlbumTest {
                         .name,
                 )
                 assertNotNull(database.loadOfflineArtist("artist"))
+                assertEquals(loaded.album, database.searchOfflineMedia("Album").filterIsInstance<AlbumItem>().single())
+                database.dao().upsertHistorySong(
+                    page.songs.last().copy(
+                        thumbnail = "available-cover",
+                        artists = listOf(ArtistTiny("available-artist", "Available artist")),
+                        isExplicit = true,
+                    ),
+                )
+                val header = database.searchOfflineMedia("Album", setOf("track-2")).filterIsInstance<AlbumItem>().single()
+                assertEquals("Album", header.title)
+                assertEquals("available-cover", header.thumbnail)
+                assertEquals(listOf(ArtistTiny("available-artist", "Available artist")), header.artists)
+                assertTrue(header.isExplicit)
+                assertNull(header.songCount)
+                assertNull(header.duration)
+                assertEquals(assertNotNull(database.loadOfflineAlbum("album", setOf("track-2"))).album, header)
+                assertEquals(emptyList(), database.searchOfflineMedia("Album", emptySet()))
             } finally {
                 database.close()
                 Files.deleteIfExists(path)
@@ -411,6 +441,14 @@ class OfflineAlbumTest {
                 assertEquals(listOf(song.id), repository.getArtistSongs("artist").map { it.id })
                 assertEquals(listOf(song.id), repository.getPlaylistPageData("VLPLsaved").songs.map { it.id })
                 assertEquals(listOf(song.id), repository.searchFiltered("track", SearchFilter.SONG).items.map { it.id })
+                assertEquals(
+                    assertNotNull(database.loadOfflineAlbum("album", emptySet())).album,
+                    repository.searchFiltered("Album", SearchFilter.ALBUM).items.single(),
+                )
+                assertEquals(
+                    assertNotNull(database.loadOfflinePlaylist("PLsaved", emptySet()))["header"],
+                    repository.searchFiltered("Saved", SearchFilter.COMMUNITY_PLAYLIST).items,
+                )
                 assertEquals(listOf(song.id), repository.getSongsMetadata(listOf("track-1", "track-2")).map { it.id })
             } finally {
                 client.close()

@@ -60,6 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -847,8 +848,8 @@ class PlaylistViewModel(
 
     private fun loadDownloadedSongIds() {
         viewModelScope.launch {
-            database.dao().cachedAudioByKind(KIND_DOWNLOAD).collect { cached ->
-                _downloadedSongIds.value = withContext(Dispatchers.Default) { cached.mapTo(mutableSetOf()) { it.songId } }
+            database.dao().cachedAudioIdsByKind(KIND_DOWNLOAD).distinctUntilChanged().collect { ids ->
+                _downloadedSongIds.value = withContext(Dispatchers.Default) { ids.toSet() }
             }
         }
     }
