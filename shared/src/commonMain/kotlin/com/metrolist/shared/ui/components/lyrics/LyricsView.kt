@@ -869,26 +869,30 @@ fun LyricsView(
                                 contentPadding = PaddingValues(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP),
                             ) {
                                 itemsIndexed(lyrics, key = { index, _ -> index }) { index, entry ->
-                                    val canShare = onShareSelection != null && entry.text.isNotBlank()
-                                    InlineLyricsLine(
-                                        entry = entry,
-                                        isActive = true,
-                                        signedDistance = 0,
-                                        distance = 0,
-                                        currentPosition = { 0L },
-                                        adjustedEndTimeMs = null,
-                                        isAutoScrollEnabled = false,
-                                        isLrcSynced = false,
-                                        onSeek = { selection.toggle(index) },
-                                        onLongClick = if (canShare) ({ selection.select(index) }) else null,
-                                        isInteractive = canShare,
-                                        isSelected = index in selectedIndices,
-                                        isSelectionMode = isSelectionMode,
-                                        alignment = providerTextAlign,
-                                        textSizeMultiplier = textSizeMultiplier,
-                                        textColor = textColor,
-                                        textMeasurer = textMeasurer,
-                                        isPlaying = false,
+                                    Text(
+                                        text = entry.text,
+                                        color = textColor,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .then(
+                                                    if (onShareSelection != null && entry.text.isNotBlank()) {
+                                                        Modifier
+                                                            .combinedClickable(
+                                                                onClick = { if (isSelectionMode) selection.toggle(index) },
+                                                                onLongClick = { selection.select(index) },
+                                                            ).semantics { selected = index in selectedIndices }
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ).background(
+                                                    if (index in selectedIndices) {
+                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                                    } else {
+                                                        Color.Transparent
+                                                    },
+                                                ),
+                                        textAlign = providerTextAlign,
                                     )
                                 }
                                 if (!provider.isNullOrEmpty() || validSongwriters.isNotEmpty()) {
