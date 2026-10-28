@@ -1453,30 +1453,9 @@ fun MetrolistApp(
                                                                     }
                                                                 },
                                                                 sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                                transitionSpec = {
-                                                                    if (useDesktopUi) {
-                                                                        navigationMotion.fadeThrough()
-                                                                    } else {
-                                                                        navigationMotion
-                                                                            .push()
-                                                                    }
-                                                                },
-                                                                popTransitionSpec = {
-                                                                    if (useDesktopUi) {
-                                                                        navigationMotion.fadeThrough()
-                                                                    } else {
-                                                                        navigationMotion
-                                                                            .pop()
-                                                                    }
-                                                                },
-                                                                predictivePopTransitionSpec = {
-                                                                    if (useDesktopUi) {
-                                                                        navigationMotion.fadeThrough()
-                                                                    } else {
-                                                                        navigationMotion
-                                                                            .predictivePop()
-                                                                    }
-                                                                },
+                                                                transitionSpec = { navigationMotion.transition() },
+                                                                popTransitionSpec = { navigationMotion.transition() },
+                                                                predictivePopTransitionSpec = { navigationMotion.transition() },
                                                             )
                                                         }
                                                     }

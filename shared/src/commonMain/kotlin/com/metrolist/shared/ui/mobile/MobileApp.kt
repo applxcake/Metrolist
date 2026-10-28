@@ -1636,15 +1636,8 @@ fun MobileApp(
                     ) {
                         val navigationMotion = rememberNavigationMotion()
                         AnimatedContent(
-                            // Stack depth gives the direction: deeper pushes, shallower pops, equal switches tabs.
                             targetState = routeStack.size to currentRoute,
-                            transitionSpec = {
-                                when {
-                                    targetState.first > initialState.first -> navigationMotion.push()
-                                    targetState.first < initialState.first -> navigationMotion.pop()
-                                    else -> navigationMotion.fadeThrough()
-                                }
-                            },
+                            transitionSpec = { navigationMotion.transition() },
                             label = "mobileNavigation",
                         ) { (_, route) ->
                             RenderRoute(route)

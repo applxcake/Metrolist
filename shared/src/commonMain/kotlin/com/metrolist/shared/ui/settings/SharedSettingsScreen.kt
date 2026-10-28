@@ -160,8 +160,6 @@ internal fun SharedSettingsRegistryScreen(
     val selectedPageName = pageStack.lastOrNull()
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
     val navigationMotion = rememberNavigationMotion()
-    // Picks the pop transition for the next page change.
-    var navigatingBack by remember { mutableStateOf(false) }
     val compactStateHolder = rememberSaveableStateHolder()
     // Predictive back and AnimatedContent must share the same saved scroll positions.
     val homeListState = rememberLazyListState()
@@ -181,14 +179,12 @@ internal fun SharedSettingsRegistryScreen(
             host.onOpenPage(pageId)
         } else {
             highlightedItemId = null
-            navigatingBack = false
             pageStack = if (push && pageStack.isNotEmpty()) pageStack + pageId.name else listOf(pageId.name)
         }
     }
 
     fun closePage() {
         highlightedItemId = null
-        navigatingBack = true
         pageStack = pageStack.dropLast(1)
     }
 
@@ -272,7 +268,7 @@ internal fun SharedSettingsRegistryScreen(
                     ) {
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = { navigationMotion.fadeThrough() },
+                            transitionSpec = { navigationMotion.transition() },
                             contentAlignment = Alignment.CenterStart,
                             label = "desktopSettingsTitle",
                             modifier = Modifier.weight(1f),
@@ -296,7 +292,7 @@ internal fun SharedSettingsRegistryScreen(
                     ) {
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = { navigationMotion.fadeThrough() },
+                            transitionSpec = { navigationMotion.transition() },
                             label = "desktopSettingsPage",
                             modifier = Modifier.fillMaxSize(),
                         ) { pageId ->
@@ -364,7 +360,7 @@ internal fun SharedSettingsRegistryScreen(
                                 .graphicsLayer {
                                     val progress = backProgress()
                                     alpha = progress
-                                    val scale = 0.9f + (0.1f * progress)
+                                    val scale = 0.96f + (0.04f * progress)
                                     scaleX = scale
                                     scaleY = scale
                                 },
@@ -377,10 +373,8 @@ internal fun SharedSettingsRegistryScreen(
                     transitionSpec = {
                         if (suppressNextTransition) {
                             EnterTransition.None togetherWith ExitTransition.None
-                        } else if (navigatingBack) {
-                            navigationMotion.pop()
                         } else {
-                            navigationMotion.push()
+                            navigationMotion.transition()
                         }
                     },
                     label = "settingsPage",
@@ -390,7 +384,7 @@ internal fun SharedSettingsRegistryScreen(
                             .graphicsLayer {
                                 val progress = backProgress()
                                 alpha = 1f - progress
-                                val scale = 1f - (0.1f * progress)
+                                val scale = 1f - (0.04f * progress)
                                 scaleX = scale
                                 scaleY = scale
                             },
