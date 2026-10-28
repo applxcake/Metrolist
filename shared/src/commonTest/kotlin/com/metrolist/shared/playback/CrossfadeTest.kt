@@ -1,5 +1,8 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.LoudnessLevel
 import kotlin.math.nextDown
 import kotlin.test.Test
@@ -9,6 +12,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CrossfadeTest {
+    @Test
+    fun albumIdentityUsesIdsOrBothAlbumAndArtistIdentity() {
+        val song = SongItem("one", "One", null, listOf(ArtistTiny("artist-a", "A")), AlbumTiny(null, "Greatest Hits"))
+        assertTrue(songsShareAlbum(song, song.copy(id = "two")))
+        assertFalse(songsShareAlbum(song, song.copy(id = "two", artists = listOf(ArtistTiny("artist-b", "B")))))
+        assertFalse(songsShareAlbum(song.copy(artists = emptyList()), song.copy(artists = emptyList())))
+        assertFalse(songsShareAlbum(song, song.copy(album = AlbumTiny("known", "Greatest Hits"))))
+        assertTrue(songsShareAlbum(song.copy(album = AlbumTiny("known", "A")), song.copy(album = AlbumTiny("known", "B"))))
+        assertFalse(songsShareAlbum(song.copy(album = AlbumTiny("first", "A")), song.copy(album = AlbumTiny("second", "A"))))
+    }
+
     @Test
     fun completedCrossfadeCannotCoverAnotherTrackAfterPreloadedSkip() {
         val controller = PlaybackCrossfadeController<String>()

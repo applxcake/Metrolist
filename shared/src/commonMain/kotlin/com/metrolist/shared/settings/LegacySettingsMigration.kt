@@ -434,8 +434,7 @@ internal fun migrateAnimatedArtworkCacheSettings(settings: KmpSettings) {
             ),
         )
     }
-    settings.remove(CanvasCacheSizeKey)
-    settings.remove(AnimatedCoverCacheSizeKey)
+    settings.removeExisting(CanvasCacheSizeKey, AnimatedCoverCacheSizeKey)
 }
 
 private fun rawLegacyValue(

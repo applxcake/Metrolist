@@ -11,7 +11,7 @@ class GlobalPlaybackNetworkMonitorTest {
     fun blockedNetworkRecoversWithoutAnotherAvailableCallbackAndOldCallbacksCannotOverwriteNewDefault() {
         val state = DefaultPlaybackNetworkState<String>()
         state.available("wifi")
-        state.capabilities("wifi", true)
+        state.capabilities("wifi", true, true)
         assertTrue(state.connected)
         state.blocked("wifi", true)
         assertFalse(state.connected)
@@ -20,17 +20,29 @@ class GlobalPlaybackNetworkMonitorTest {
         state.blocked("wifi", false)
         assertTrue(state.connected)
         state.available("mobile")
-        state.capabilities("mobile", true)
+        state.capabilities("mobile", true, true)
         assertFalse(state.lost("wifi"))
         assertFalse(state.blocked("wifi", true))
-        assertFalse(state.capabilities("wifi", false))
+        assertFalse(state.capabilities("wifi", false, false))
         assertTrue(state.connected)
         assertEquals("mobile", state.network)
         state.lost("mobile")
         assertFalse(state.connected)
         state.available("wifi")
-        state.capabilities("wifi", true)
+        state.capabilities("wifi", true, true)
         assertTrue(state.connected)
+    }
+
+    @Test
+    fun captivePortalRemainsOfflineUntilValidationAndReturnsOfflineWhenValidationIsLost() {
+        val state = DefaultPlaybackNetworkState<String>()
+        state.available("portal")
+        state.capabilities("portal", true, false)
+        assertFalse(state.connected)
+        state.capabilities("portal", true, true)
+        assertTrue(state.connected)
+        state.capabilities("portal", true, false)
+        assertFalse(state.connected)
     }
 
     @Test

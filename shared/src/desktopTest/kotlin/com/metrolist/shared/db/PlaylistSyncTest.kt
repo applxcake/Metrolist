@@ -45,6 +45,7 @@ class PlaylistSyncTest {
             Files.delete(path)
             val database = getDesktopDatabaseBuilder(path.toFile()).build()
             var failContinuation = true
+            var firstPagePublished = false
             val requests = mutableListOf<String?>()
 
             fun row(occurrence: String) =
@@ -56,6 +57,7 @@ class PlaylistSyncTest {
                         val continuation = payload["continuation"]?.jsonPrimitive?.content
                         requests += continuation
                         if (continuation != null) {
+                            assertTrue(firstPagePublished)
                             assertEquals(
                                 listOf("cached"),
                                 database
@@ -92,7 +94,13 @@ class PlaylistSyncTest {
                 assertEquals("PLsaved", (cached["header"]!!.single() as PlaylistItem).id)
                 assertEquals(listOf("cached"), cached.playlistSongs().map { it.id })
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
-                assertFailsWith<InnerTubeHttpException> { database.loadAndCachePlaylistPage(repository, "VLPLsaved") }
+                assertFailsWith<InnerTubeHttpException> {
+                    database.loadAndCachePlaylistPage(repository, "VLPLsaved") { first ->
+                        assertTrue(first.hasMore)
+                        assertEquals(listOf("first"), first.songs.map { it.playlistSetVideoId })
+                        firstPagePublished = true
+                    }
+                }
                 assertEquals(cached, database.cachedRemotePlaylistSections("LPsaved"))
                 assertEquals(
                     listOf("cached"),
@@ -104,7 +112,12 @@ class PlaylistSyncTest {
                 )
                 assertEquals(emptyList(), database.dao().downloadedCollectionKeys(listOf("song")).first())
                 failContinuation = false
-                val page = database.loadAndCachePlaylistPage(repository, "VLPLsaved")
+                val page =
+                    database.loadAndCachePlaylistPage(repository, "VLPLsaved") { first ->
+                        assertTrue(first.hasMore)
+                        assertEquals(listOf("first"), first.songs.map { it.playlistSetVideoId })
+                        firstPagePublished = true
+                    }
                 assertFalse(page.hasMore)
                 assertFalse(page.isOffline)
                 assertTrue((page.sections["header"]!!.single() as PlaylistItem).isEditable)

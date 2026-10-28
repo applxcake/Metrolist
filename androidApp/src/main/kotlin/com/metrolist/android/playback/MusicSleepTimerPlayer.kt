@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.combine
 
 internal class MusicSleepTimerPlayer(
     private val player: AndroidPlaybackPlayer,
+    private val pausePlayback: () -> Unit,
     private val cancelCrossfade: () -> Unit,
 ) : SleepTimerPlayer {
     override val isAvailable: Boolean
@@ -18,7 +19,7 @@ internal class MusicSleepTimerPlayer(
         get() = false
         set(value) {}
 
-    override fun pause() = player.pause()
+    override fun pause() = pausePlayback()
 
     override fun cancelCrossfadeTransition() = cancelCrossfade()
 

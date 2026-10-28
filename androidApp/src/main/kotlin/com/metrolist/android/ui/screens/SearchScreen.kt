@@ -101,6 +101,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalPlayerExpanded
+import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
@@ -123,6 +124,7 @@ import com.metrolist.shared.generated.resources.play_playlist
 import com.metrolist.shared.generated.resources.playlist_link
 import com.metrolist.shared.generated.resources.recognize_music
 import com.metrolist.shared.generated.resources.remove_from_speed_dial
+import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.shuffle_playlist
@@ -198,6 +200,10 @@ fun SearchScreen(
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val historyRemovalFailed = stringResource(Res.string.search_history_removal_failed)
+    LaunchedEffect(searchUiState.historyMutationFailures) {
+        if (searchUiState.historyMutationFailures > 0) Toast.makeText(context, historyRemovalFailed, Toast.LENGTH_LONG).show()
+    }
 
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAlbumMenu by remember { mutableStateOf<AlbumItem?>(null) }
@@ -227,7 +233,6 @@ fun SearchScreen(
     var predictiveBackInProgress by remember { mutableStateOf(false) }
     var suppressNextContentTransition by remember { mutableStateOf(false) }
     val isPlayerExpanded = LocalPlayerExpanded.current
-    var hasRequestedInitialFocus by rememberSaveable { mutableStateOf(false) }
     var showFloatingAction by remember { mutableStateOf(true) }
 
     val dismissKeyboardAndFocus = {
@@ -235,8 +240,11 @@ fun SearchScreen(
         focusManager.clearFocus(force = true)
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(searchViewModel, context) {
         onDispose {
+            if (context.findActivity()?.isChangingConfigurations != true) {
+                searchViewModel.hasRequestedInitialFocus = false
+            }
             dismissKeyboardAndFocus()
             onSearchResultsVisible(false)
         }
@@ -262,7 +270,7 @@ fun SearchScreen(
 
     val returnToMainSearch = {
         dismissKeyboardAndFocus()
-        hasRequestedInitialFocus = false
+        searchViewModel.hasRequestedInitialFocus = false
         selectedFilterState?.let { searchViewModel.shared.clearFilter() }
         searchViewModel.shared.resetSearch()
     }
@@ -382,8 +390,8 @@ fun SearchScreen(
         if (isTv || isPlayerExpanded) {
             keyboardController?.hide()
         } else if (!isQuerySubmitted && initialQuery.isNullOrBlank()) {
-            if (!hasRequestedInitialFocus && query.isEmpty()) {
-                hasRequestedInitialFocus = true
+            if (!searchViewModel.hasRequestedInitialFocus && query.isEmpty()) {
+                searchViewModel.hasRequestedInitialFocus = true
                 focusRequester.requestFocus()
             }
         }
@@ -487,6 +495,7 @@ fun SearchScreen(
                         onClearRecentItems = searchViewModel.shared::clearRecentPlayedSearchSongs,
                         onFilterSelected = {},
                         onLoadMore = {},
+                        onRetryLoadMore = searchViewModel.shared::retryLoadMoreFilteredResults,
                         currentSongId = currentSong?.id,
                         isPlaying = isPlaying,
                         contentPadding = PaddingValues(bottom = bottomOverlayInset),
@@ -588,6 +597,7 @@ fun SearchScreen(
                         if (filter == null) searchViewModel.shared.clearFilter() else searchViewModel.shared.searchFiltered(filter)
                     },
                     onLoadMore = searchViewModel.shared::loadMoreFilteredResults,
+                    onRetryLoadMore = searchViewModel.shared::retryLoadMoreFilteredResults,
                     currentSongId = currentSong?.id,
                     isPlaying = isPlaying,
                     contentPadding = PaddingValues(bottom = bottomOverlayInset + 24.dp),
@@ -633,7 +643,7 @@ fun SearchScreen(
             }
 
             AnimatedVisibility(
-                visible = (LocalIsTv.current || showFloatingAction) && !isImeVisible,
+                visible = !isQuerySubmitted && (isTv || showFloatingAction) && !isImeVisible,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =

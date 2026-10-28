@@ -5,6 +5,8 @@ import com.metrolist.shared.db.JdbcSQLiteDriver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -13,6 +15,7 @@ import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -26,10 +29,59 @@ class PrismBackupImportTest {
     private val directory = Files.createTempDirectory("prism-import").toFile()
     private val driver = JdbcSQLiteDriver()
 
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
     @AfterTest
     fun cleanUp() {
+        Settings.replaceSharedForTest(null)
         directory.deleteRecursively()
     }
+
+    @Test
+    fun companionMetadataFillsDatabaseGapsWithoutReplacingListeningState() {
+        val companion = checkNotNull(prismArchiveFile(directory, "files/library/prism.json"))
+        companion.parentFile.mkdirs()
+        companion.writeText(
+            """{"lists":[{"title":"List","songs":[{"id":"song","title":"Track","artists":[{"id":"UCartist","name":"Artist"}],"album":{"id":"album","title":"Album"},"durationSec":180,"thumbnail":"cover"}]}]}""",
+        )
+        val library =
+            ForeignLibrary(
+                ForeignLibraryFamily.PRISM,
+                listOf(ForeignSong("song", "song", liked = true, totalPlayTimeMs = 99)),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+            )
+        val song = library.withPrismArchive(directory).songs.single()
+        assertEquals("Track", song.title)
+        assertEquals(listOf(ForeignArtist("UCartist", "Artist")), song.artists)
+        assertEquals("Album", song.albumName)
+        assertEquals(180, song.durationSeconds)
+        assertEquals("cover", song.thumbnailUrl)
+        assertTrue(song.liked)
+        assertEquals(99, song.totalPlayTimeMs)
+    }
+
+    @Test
+    fun malformedOptionalFavoritesDoNotDiscardValidLibraryCollections() =
+        runBlocking {
+            val source = sourceDatabase()
+            for (favorites in listOf("<map>", "<map><string name=\"favorites\">not-json</string></map>")) {
+                val archive = archive(source, companions() + ("shared_prefs/artist_prefs.xml" to favorites))
+                withDestination { database ->
+                    val summary = archive.inputStream().use { database.importForeignBackup(it, staging(), driver) }
+                    assertEquals(ForeignLibraryFamily.PRISM, summary.family)
+                    assertNotNull(database.dao().getSongById("ddddddddddd"))
+                    assertNotNull(database.dao().findPlaylistByName("My Prism list"))
+                    assertNotNull(database.dao().getArtistById("UCfollowed")?.bookmarkedAt)
+                    assertNotNull(database.dao().getArtistById("UCstarred"))
+                }
+            }
+        }
 
     @Test
     fun detectsSchemaAndReadsLikesArtistCreditsDurationsAndListeningTime() {

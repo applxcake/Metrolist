@@ -17,6 +17,7 @@ import dev.nucleusframework.media.control.MediaPlaybackState
 import dev.nucleusframework.media.control.MediaPlaybackStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
@@ -30,6 +31,7 @@ import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
 // System media controls: SMTC on Windows, Now Playing on macOS, MPRIS on Linux.
+@OptIn(FlowPreview::class)
 object SystemMediaManager {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val mutex = Mutex()
@@ -83,9 +85,8 @@ object SystemMediaManager {
                         }
                     }.distinctUntilChanged()
                         .collect { metadata ->
-                            if (metadata == null) return@collect
                             withContext(Dispatchers.IO) {
-                                mutex.withLock { MediaControlService.setMetadata(metadata) }
+                                mutex.withLock { MediaControlService.setMetadata(metadata ?: MediaMetadata()) }
                             }
                         }
                 }

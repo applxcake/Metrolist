@@ -7,6 +7,21 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class PortableMessageCodecTest {
+    @Test
+    fun defaultRestartAndEmptyStateAreValidProtoMessages() {
+        assertEquals(ServerRestartingPayload(0, null), codec.decodePayload(MessageTypes.SERVER_RESTARTING, byteArrayOf()))
+        val state = codec.decodePayload(MessageTypes.SYNC_STATE, byteArrayOf()) as SyncStatePayload
+        assertNull(state.currentTrack)
+        assertEquals(emptyList(), state.queue)
+    }
+
+    @Test
+    fun excessiveFieldRepetitionIsRejectedBeforeAllocatingTheWholePayload() {
+        val repetitions = ByteArray(100_000 * 2) { if (it % 2 == 0) 8 else 1 }
+        assertFailsWith<IllegalArgumentException> { codec.decodePayload(MessageTypes.PING, repetitions) }
+        assertEquals(PingPayload(2, 0), codec.decodePayload(MessageTypes.PING, byteArrayOf(8, 1, 8, 2)))
+    }
+
     private val codec = PortableMessageCodec()
 
     @Test
@@ -92,6 +107,7 @@ class PortableMessageCodecTest {
         }
         assertFailsWith<IllegalArgumentException> { codec.encode(MessageTypes.CREATE_ROOM, PingPayload(1, 2)) }
         assertFailsWith<IllegalArgumentException> { codec.decode("0a07666f726569676e".hexToByteArray()) }
-        assertFailsWith<IllegalArgumentException> { codec.decodePayload(MessageTypes.SYNC_STATE, byteArrayOf()) }
+        assertFailsWith<IllegalArgumentException> { codec.decodePayload(MessageTypes.JOIN_APPROVED, byteArrayOf()) }
+        assertEquals(SyncStatePayload(null, false, 0L, 0L, emptyList(), 0f), codec.decodePayload(MessageTypes.SYNC_STATE, byteArrayOf()))
     }
 }

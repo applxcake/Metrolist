@@ -5,11 +5,32 @@
 
 package com.metrolist.desktop.update
 
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class DesktopUpdateManagerTest {
+    @Test
+    fun portableAndDevelopmentProcessesCannotUpdateRegisteredInstallation() {
+        val directory = Files.createTempDirectory("installed-desktop")
+        try {
+            val installed = Files.createDirectories(directory.resolve("installed/app")).resolve("Metrolist.exe")
+            val portable = Files.createDirectories(directory.resolve("portable/app")).resolve("Metrolist.exe")
+            Files.createFile(installed)
+            Files.createFile(portable)
+            val root = installed.parent.parent
+            assertTrue(isRunningRegisteredDesktop(root, installed.toString()))
+            assertFalse(isRunningRegisteredDesktop(root, portable.toString()))
+            assertFalse(isRunningRegisteredDesktop(root, null))
+            assertFalse(isRunningRegisteredDesktop(root, directory.resolve("java.exe").toString()))
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun parsesRequiredGitHubDigest() {
         val digest = "00ff" + "11".repeat(30)

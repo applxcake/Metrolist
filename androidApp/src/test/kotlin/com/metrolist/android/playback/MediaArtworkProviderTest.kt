@@ -163,7 +163,12 @@ class MediaArtworkProviderTest {
                     .appendPath("artwork")
                     .appendQueryParameter("key", "https://unapproved.example/image")
                     .build()
+            cache.openEditor(unapproved.getQueryParameter("key")!!)!!.apply {
+                data.toFile().writeBytes(byteArrayOf(7, 8, 9))
+                commit()
+            }
             assertThrows(FileNotFoundException::class.java) { provider.openFile(unapproved, "r") }
+            assertEquals(1, fetches)
         } finally {
             Settings.replaceSharedForTest(null)
             SingletonImageLoader.reset()

@@ -29,7 +29,7 @@ internal class AndroidSecureSettings(
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     @Volatile
-    private var key = runCatching(keyAccess::loadOrCreate).getOrNull()
+    private var key: SecretKey? = null
 
     init {
         migratePlaintextSecrets()
@@ -88,11 +88,8 @@ internal class AndroidSecureSettings(
             delegate.putString(key, value)
             return
         }
-        try {
-            putSecret(key, value)
-        } finally {
-            delegate.remove(key)
-        }
+        putSecret(key, value)
+        delegate.remove(key)
     }
 
     override fun getString(
@@ -110,7 +107,7 @@ internal class AndroidSecureSettings(
     private fun migratePlaintextSecrets() {
         for (secretKey in secureSettingsKeys) {
             if (preferences.contains(secretKey)) {
-                delegate.remove(secretKey)
+                if (delegate.hasKey(secretKey)) delegate.remove(secretKey)
                 continue
             }
             val plaintext = delegate.getStringOrNull(secretKey) ?: continue
@@ -148,9 +145,8 @@ internal class AndroidSecureSettings(
     private fun decrypt(
         name: String,
         value: String,
-    ): String? {
-        if (key == null) return null
-        return runCatching {
+    ): String? =
+        runCatching {
             val payload = Base64.decode(value, Base64.NO_WRAP)
             require(payload.size > GCM_NONCE_BYTES)
             withKey { secretKey ->
@@ -165,11 +161,10 @@ internal class AndroidSecureSettings(
             }
             null
         }
-    }
 
     @Synchronized
     private fun <T> withKey(block: (SecretKey) -> T): T {
-        val secretKey = checkNotNull(key) { "Android secure settings key is unavailable" }
+        val secretKey = key ?: keyAccess.loadOrCreate().also { key = it }
         return try {
             block(secretKey)
         } catch (e: KeyPermanentlyInvalidatedException) {

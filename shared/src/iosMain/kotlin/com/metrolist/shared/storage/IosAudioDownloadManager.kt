@@ -629,6 +629,11 @@ class IosAudioDownloadManager(
                     return@songLock
                 }
 
+                if (kind == KIND_CACHE && resource.contentLengthBytes != null) {
+                    val reservation = resource.contentLengthBytes
+                    checkCacheBudget(reservation)
+                    evictCacheLocked(reservation)
+                }
                 activeTemporaryPaths.add(temporaryPath)
             }
             var finalPath: String? = null
@@ -649,6 +654,10 @@ class IosAudioDownloadManager(
                             ?.trim()
                             ?.lowercase()
                     require(isIosPlayableAudioMimeType(storedMimeType)) { "Resolved audio format is not supported by iOS playback" }
+                    if (kind == KIND_CACHE && resource.contentLengthBytes == null) {
+                        checkCacheBudget(size)
+                        evictCacheLocked(size, completedTemporaryBytes = size)
+                    }
                     val extension = audioExtension(storedMimeType)
                     val publishedPath = "$directory/$id-$unique$extension"
                     finalPath = publishedPath
@@ -767,7 +776,16 @@ class IosAudioDownloadManager(
             return downloadAudioWithRanges(
                 client = httpClient,
                 resource = resource,
-                maxBytes = (availableBytes - STORAGE_RESERVE_BYTES).coerceAtLeast(0L),
+                maxBytes =
+                    minOf(
+                        (availableBytes - STORAGE_RESERVE_BYTES).coerceAtLeast(0L),
+                        if (path.substringBeforeLast('/') == cacheDirectory) {
+                            val configured = Settings.shared.maxSongCacheSize.toLong() * BYTES_PER_MEGABYTE
+                            if (configured < 0L) MAXIMUM_CACHE_FILE_BYTES else minOf(configured, MAXIMUM_CACHE_FILE_BYTES)
+                        } else {
+                            Long.MAX_VALUE
+                        },
+                    ),
             ) { offset, bytes, length ->
                 file.seekToFileOffset(offset.toULong())
                 writeChunk(file, bytes, length)
@@ -792,16 +810,30 @@ class IosAudioDownloadManager(
 
     private suspend fun evictCache() = withContext(Dispatchers.Default) { storageMutex.withLock { evictCacheLocked() } }
 
-    private suspend fun evictCacheLocked() {
-        val maxMb = Settings.shared.maxSongCacheSize
-        if (maxMb < 0) return
-        val maxBytes = maxMb.toLong() * BYTES_PER_MEGABYTE
+    private fun checkCacheBudget(bytes: Long) {
+        val configuredBytes = Settings.shared.maxSongCacheSize.toLong() * BYTES_PER_MEGABYTE
+        check(configuredBytes < 0L || bytes <= configuredBytes) { "Audio exceeds cache budget" }
+    }
+
+    private suspend fun evictCacheLocked(
+        reservedBytes: Long = 0L,
+        completedTemporaryBytes: Long = 0L,
+    ) {
         var used = totalAudioSize(database.dao().cachedAudioByLastAccessed(KIND_CACHE).map { audioSize(it.filePath) })
+        val maxBytes =
+            audioCacheBudget(
+                Settings.shared.maxSongCacheSize.toLong() * BYTES_PER_MEGABYTE,
+                used,
+                availableSpace(cacheDirectory),
+                STORAGE_RESERVE_BYTES,
+                completedTemporaryBytes = completedTemporaryBytes,
+            )
         for (entry in database.dao().cachedAudioByLastAccessed(KIND_CACHE)) {
-            if (used <= maxBytes) break
+            if (used + reservedBytes <= maxBytes) break
             val size = audioSize(entry.filePath)
             if (removeStoredAudio(entry)) used = (used - size).coerceAtLeast(0L)
         }
+        check(reservedBytes == 0L || used + reservedBytes <= maxBytes) { "Insufficient space for audio cache" }
     }
 
     private fun updateRequestLocked(
@@ -941,6 +973,7 @@ class IosAudioDownloadManager(
     }
 
     companion object {
+        private const val MAXIMUM_CACHE_FILE_BYTES = 512L * 1024 * 1024
         private const val STORAGE_RESERVE_BYTES = 16L * 1024L * 1024L
         private const val BYTES_PER_MEGABYTE = 1_048_576L
         private const val IOS_DOWNLOAD_LOCATION = "IOS_APPLICATION_SUPPORT"

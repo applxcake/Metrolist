@@ -76,6 +76,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -139,6 +140,7 @@ import com.metrolist.shared.generated.resources.removed_downloads
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save_changes
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.settings_diagnostic_logging_description
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sign_in
@@ -197,12 +199,14 @@ import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.listentogether.ListenTogetherHostChangeEvents
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
 import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
+import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -270,6 +274,7 @@ fun MobileApp(
     playbackController: PlaybackController,
     listenTogetherManager: ListenTogetherManager,
     playerServices: PlayerPlatformServices,
+    touchExplorationEnabled: Boolean,
     resolveAndPlayVideo: suspend (String) -> Boolean,
     systemCountry: String,
     systemLanguage: String,
@@ -295,6 +300,7 @@ fun MobileApp(
     val formatFileSize = rememberFileSizeFormatter()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    ListenTogetherHostChangeEvents(listenTogetherManager) { snackbarHostState.showSnackbar(it) }
     val onSwipeFeedback: (String) -> Unit = { message ->
         snackbarHostState.currentSnackbarData?.dismiss()
         scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) }
@@ -342,6 +348,10 @@ fun MobileApp(
         }
     val homeState by homeViewModel.uiState.collectAsState()
     val searchState by searchViewModel.uiState.collectAsState()
+    val historyRemovalFailed = stringResource(Res.string.search_history_removal_failed)
+    LaunchedEffect(searchState.historyMutationFailures) {
+        if (searchState.historyMutationFailures > 0) snackbarHostState.showSnackbar(historyRemovalFailed)
+    }
     val playerState by remember(playbackController) {
         playbackController.state.map { it.copy(positionMs = 0L, bufferedPositionMs = 0L) }.distinctUntilChanged()
     }.collectAsState(initial = playbackController.state.value.copy(positionMs = 0L, bufferedPositionMs = 0L))
@@ -398,19 +408,27 @@ fun MobileApp(
         remember(database, scope) {
             MobilePlaylistEditor(
                 scope = scope,
+                canEditRemote = { GlobalYouTubeRepository.instance.canManagePlaylists() },
                 rename = { id, name ->
                     renameStoredPlaylist(database, GlobalYouTubeRepository.instance, id, name).onSuccess {
                         routeStack.indices.forEach { index ->
                             val route = routeStack[index]
                             if (route is MobileRoute.SongCollection && route.localPlaylistId == id) {
                                 routeStack[index] = route.copy(title = name)
+                            } else if (route is MobileRoute.Playlist && route.id.removePrefix("VL") == id.removePrefix("VL")) {
+                                routeStack[index] = route.copy(title = name)
                             }
                         }
+                        libraryViewModel.refresh(force = true)
                     }
                 },
                 delete = { id ->
                     deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, id).onSuccess {
-                        routeStack.removeAll { it is MobileRoute.SongCollection && it.localPlaylistId == id }
+                        routeStack.removeAll {
+                            (it is MobileRoute.SongCollection && it.localPlaylistId == id) ||
+                                (it is MobileRoute.Playlist && it.id.removePrefix("VL") == id.removePrefix("VL"))
+                        }
+                        libraryViewModel.refresh(force = true)
                     }
                 },
             )
@@ -464,8 +482,9 @@ fun MobileApp(
     }
 
     fun open(route: MobileRoute) {
+        setPlayerVisible(false)
         cancelVideoLookup()
-        routeStack += route
+        if (routeStack.lastOrNull() != route) routeStack += route
     }
 
     fun dismissKeyboard() {
@@ -480,6 +499,7 @@ fun MobileApp(
     }
 
     fun selectTab(route: MobileRoute) {
+        setPlayerVisible(false)
         cancelVideoLookup()
         dismissKeyboard()
         if (selectedTab == route && routeStack.isEmpty()) {
@@ -625,7 +645,8 @@ fun MobileApp(
     }
 
     val adaptiveLayout =
-        currentAdaptiveLayout(AdaptiveFormFactor.TOUCH).let { layout ->
+        currentAdaptiveLayout(AdaptiveFormFactor.TOUCH, forceBottomNavBar = Settings.shared.forceBottomNavBar).let { layout ->
+            if (!layout.navigationSuiteType.isNavigationBar) return@let layout
             val navType =
                 if (Settings.shared.slimNavBar) {
                     NavigationSuiteType.ShortNavigationBarCompact
@@ -786,11 +807,13 @@ fun MobileApp(
                                                 onNavigateToIntegrations = { open(MobileRoute.Integrations) },
                                                 onNavigateToSettings = { open(MobileRoute.Settings()) },
                                                 onLogout = { complete ->
-                                                    account.logout()
-                                                    appRevision++
-                                                    homeViewModel.refresh {}
-                                                    libraryViewModel.refresh()
-                                                    complete()
+                                                    scope.launch {
+                                                        account.logout()
+                                                        appRevision++
+                                                        homeViewModel.refresh {}
+                                                        libraryViewModel.refresh()
+                                                        complete()
+                                                    }
                                                 },
                                                 showStatistics = true,
                                                 showIntegrations = true,
@@ -829,11 +852,15 @@ fun MobileApp(
                                             },
                                         ).padding(bottom = if (isModernMiniPlayer) ModernMiniPlayerBottomSpacing else 0.dp)
                                         .pointerInput(Unit) {
-                                            detectVerticalDragGestures { _, dragAmount ->
-                                                if (dragAmount < -15f) {
-                                                    setPlayerVisible(true)
-                                                }
-                                            }
+                                            var dragDistance = 0f
+                                            val threshold = 15.dp.toPx()
+                                            detectVerticalDragGestures(
+                                                onDragStart = { dragDistance = 0f },
+                                                onVerticalDrag = { _, dragAmount ->
+                                                    dragDistance += dragAmount
+                                                    if (dragDistance < -threshold) setPlayerVisible(true)
+                                                },
+                                            )
                                         },
                             ) {
                                 val artist = song.artists.firstOrNull { !it.id.isNullOrBlank() }
@@ -925,7 +952,7 @@ fun MobileApp(
                                     }
 
                                 var replacedHomeSkeleton by remember { mutableStateOf(false) }
-                                if (homeState.isLoading && homeState.hasNoHomeContent()) {
+                                if (homeState.isContentLoading || (homeState.isLoading && homeState.hasNoHomeContent())) {
                                     SideEffect { replacedHomeSkeleton = true }
                                     HomeLoadingPlaceholder(Modifier.fillMaxSize().padding(padding))
                                 } else {
@@ -1033,7 +1060,10 @@ fun MobileApp(
                             }
 
                             MobileRoute.Search -> {
+                                val searchFocusRequester = remember { FocusRequester() }
+                                LaunchedEffect(searchViewModel) { searchViewModel.refreshSearchHistory() }
                                 SearchScreen(
+                                    focusRequester = searchFocusRequester,
                                     itemContainer = { item, content ->
                                         if (item is SongItem) SongSwipeActions(item, onSwipeFeedback, content = content) else content()
                                     },
@@ -1087,6 +1117,8 @@ fun MobileApp(
                                     onHistoryItemInsert = { query ->
                                         cancelVideoLookup()
                                         searchViewModel.onQueryChange(query)
+                                        searchFocusRequester.requestFocus()
+                                        keyboardController?.show()
                                     },
                                     onClearHistory = searchViewModel::clearSearchHistory,
                                     onFilterSelected = { filter ->
@@ -1098,6 +1130,7 @@ fun MobileApp(
                                         }
                                     },
                                     onLoadMore = searchViewModel::loadMoreFilteredResults,
+                                    onRetryLoadMore = searchViewModel::retryLoadMoreFilteredResults,
                                     onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
                                     onRemoveRecentItem = searchViewModel::removeRecentPlayedSearchSong,
                                     onClearRecentItems = searchViewModel::clearRecentPlayedSearchSongs,
@@ -1223,6 +1256,7 @@ fun MobileApp(
                                     SharedSettingsHost(
                                         platform = SettingsPlatform.IOS,
                                         initialPage = route.initialPage,
+                                        isAudioProcessingAvailable = playerState.isAudioProcessingAvailable,
                                         onClose = ::back,
                                         onOpenArtist = { open(MobileRoute.Artist(it, "")) },
                                         bottomContentPadding = padding.calculateBottomPadding(),
@@ -1749,8 +1783,15 @@ fun MobileApp(
                 exit = slideOutVertically(tween(220)) { it },
             ) {
                 val playerPlatform =
-                    remember(database, downloadSongs, removeDownloads, listenTogetherManager) {
-                        MobilePlayerPlatform(database, downloadSongs, removeDownloads, playlistWorkflow::select, listenTogetherManager)
+                    remember(database, downloadSongs, removeDownloads, listenTogetherManager, touchExplorationEnabled) {
+                        MobilePlayerPlatform(
+                            database,
+                            downloadSongs,
+                            removeDownloads,
+                            playlistWorkflow::select,
+                            listenTogetherManager,
+                            touchExplorationEnabled,
+                        )
                     }
                 val playerUiState by playerViewModel.uiState.collectAsState()
                 IosPlayerVisibilityEffect(

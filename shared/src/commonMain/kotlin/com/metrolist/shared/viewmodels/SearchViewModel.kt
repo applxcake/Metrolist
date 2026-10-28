@@ -48,6 +48,7 @@ class SearchViewModel(
     private var loadingContinuation: String? = null
     private var loadMoreGeneration = 0
     private var unfilteredRecentSearchItems = emptyList<YTItem>()
+    private var localSearchHistory = emptyList<String>()
 
     init {
         scope.launch {
@@ -76,6 +77,7 @@ class SearchViewModel(
         }
         val saved = Settings.shared.searchHistory
         val history = SearchHistoryCodec.decode(saved)
+        localSearchHistory = history
         if (history.isNotEmpty()) {
             _uiState.update { it.copy(searchHistory = history) }
         }
@@ -85,6 +87,7 @@ class SearchViewModel(
     }
 
     private fun persistSearchHistory(history: List<String>) {
+        localSearchHistory = history
         Settings.shared.searchHistory = SearchHistoryCodec.encode(history)
     }
 
@@ -103,7 +106,7 @@ class SearchViewModel(
                         _uiState.update { state ->
                             state.copy(
                                 searchSuggestions =
-                                    result.copy(
+                                    result?.copy(
                                         recommendedItems = BlockedContent.filterItems(result.recommendedItems),
                                     ),
                             )
@@ -147,6 +150,7 @@ class SearchViewModel(
                 _uiState.update {
                     it.copy(
                         isSearching = true,
+                        searchFailed = false,
                         hasSearched = true,
                         selectedFilter = null,
                         unfilteredResults = null,
@@ -165,6 +169,7 @@ class SearchViewModel(
                             state.copy(
                                 unfilteredSearchSummary = summary,
                                 searchSummary = summary.withoutBlockedSongs(),
+                                searchFailed = summary.onlineSearchFailed,
                                 isSearching = false,
                             )
                         }
@@ -172,9 +177,9 @@ class SearchViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    if (_uiState.value.query == currentQuery) {
+                    if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                         clearResults()
-                        _uiState.update { it.copy(isSearching = false) }
+                        _uiState.update { it.copy(isSearching = false, searchFailed = true) }
                     }
                 }
             }
@@ -193,7 +198,7 @@ class SearchViewModel(
         filterJob =
             scope.launch {
                 pendingHistoryMutation?.join()
-                _uiState.update { it.copy(isSearching = true, selectedFilter = filter) }
+                _uiState.update { it.copy(isSearching = true, selectedFilter = filter, searchFailed = false) }
 
                 try {
                     val result =
@@ -207,6 +212,7 @@ class SearchViewModel(
                             state.copy(
                                 unfilteredResults = result,
                                 filteredResults = result.withoutBlockedItems(),
+                                searchFailed = result.onlineSearchFailed,
                                 isSearching = false,
                             )
                         }
@@ -220,12 +226,18 @@ class SearchViewModel(
                             it.copy(
                                 unfilteredResults = emptyResult,
                                 filteredResults = emptyResult,
+                                searchFailed = true,
                                 isSearching = false,
                             )
                         }
                     }
                 }
             }
+    }
+
+    fun retryLoadMoreFilteredResults() {
+        _uiState.update { it.copy(loadMoreFailed = false) }
+        loadMoreFilteredResults()
     }
 
     fun loadMoreFilteredResults() {
@@ -243,7 +255,7 @@ class SearchViewModel(
         loadMoreJob =
             scope.launch {
                 pendingHistoryMutation?.join()
-                _uiState.update { it.copy(isLoadingMore = true) }
+                _uiState.update { it.copy(isLoadingMore = true, loadMoreFailed = false) }
                 try {
                     val nextPage =
                         repository.searchFiltered(
@@ -272,6 +284,16 @@ class SearchViewModel(
                     }
                 } catch (e: CancellationException) {
                     throw e
+                } catch (_: Exception) {
+                    if (loadMoreGeneration == generation) {
+                        _uiState.update { current ->
+                            if (isCurrentSearchRequest(current, query, filter, submitted)) {
+                                current.copy(loadMoreFailed = true)
+                            } else {
+                                current
+                            }
+                        }
+                    }
                 } finally {
                     if (loadMoreGeneration == generation) {
                         loadingContinuation = null
@@ -286,7 +308,7 @@ class SearchViewModel(
         loadMoreJob = null
         loadMoreGeneration++
         loadingContinuation = null
-        _uiState.update { it.copy(isLoadingMore = false) }
+        _uiState.update { it.copy(isLoadingMore = false, loadMoreFailed = false) }
     }
 
     fun clearFilter() {
@@ -301,6 +323,7 @@ class SearchViewModel(
         if (!shouldAddSearchHistory(query, Settings.shared.pauseSearchHistory)) return
         historySyncJob?.cancel()
         searchHistoryRevisions[query] = ++nextSearchHistoryRevision
+        persistSearchHistory((listOf(query) + localSearchHistory.filterNot { it == query }).take(10))
         _uiState.update { state ->
             val currentHistory = state.searchHistory.toMutableList()
             currentHistory.remove(query)
@@ -308,7 +331,6 @@ class SearchViewModel(
             if (currentHistory.size > 10) {
                 currentHistory.removeAt(currentHistory.size - 1)
             }
-            persistSearchHistory(currentHistory)
             state.copy(searchHistory = currentHistory)
         }
     }
@@ -327,8 +349,7 @@ class SearchViewModel(
                 pendingMutation?.join()
                 val remoteHistory = repository.getSearchHistory() ?: return@launch
                 _uiState.update { state ->
-                    val syncedHistory = remoteHistory.map { it.query }.distinctBy(String::lowercase).take(10)
-                    persistSearchHistory(syncedHistory)
+                    val syncedHistory = (remoteHistory.map { it.query } + localSearchHistory).distinctBy(String::lowercase).take(10)
                     state.copy(
                         searchHistory = syncedHistory,
                         remoteSearchHistoryFeedbackTokens =
@@ -355,15 +376,20 @@ class SearchViewModel(
         historySyncJob?.cancel()
         val state = _uiState.value
         val remoteTokens = state.remoteSearchHistoryFeedbackTokens.values.toList()
-        removeLocalSearchHistory(state.searchHistory.toSet())
+        val revisions =
+            (state.searchHistory + localSearchHistory).distinct().associateWith { query ->
+                searchHistoryRevisions.getOrPut(query) { ++nextSearchHistoryRevision }
+            }
         historyMutationJob =
             scope.launch {
                 historyMutationMutex.withLock {
                     try {
                         repository.clearSearchHistory(remoteTokens)
+                        removeLocalSearchHistory(revisions.filter { (query, revision) -> searchHistoryRevisions[query] == revision }.keys)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
+                        _uiState.update { it.copy(historyMutationFailures = it.historyMutationFailures + 1) }
                     }
                 }
             }
@@ -374,7 +400,7 @@ class SearchViewModel(
         queries.forEach(searchHistoryRevisions::remove)
         _uiState.update { state ->
             val updated = state.searchHistory.filterNot(queries::contains)
-            persistSearchHistory(updated)
+            persistSearchHistory(localSearchHistory.filterNot(queries::contains))
             state.copy(
                 searchHistory = updated,
                 remoteSearchHistoryFeedbackTokens = state.remoteSearchHistoryFeedbackTokens - queries,
@@ -397,6 +423,7 @@ class SearchViewModel(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
+                        _uiState.update { it.copy(historyMutationFailures = it.historyMutationFailures + 1) }
                         return@withLock
                     }
                     val unchangedQueries =
@@ -476,12 +503,15 @@ class SearchViewModel(
                 query = "",
                 isQuerySubmitted = false,
                 hasSearched = false,
+                searchFailed = false,
                 searchSummary = null,
                 unfilteredSearchSummary = null,
                 filteredResults = null,
                 unfilteredResults = null,
                 selectedFilter = null,
                 searchSuggestions = null,
+                loadMoreFailed = false,
+                isSearching = false,
             )
         }
     }
@@ -517,11 +547,14 @@ class SearchViewModel(
         val filteredResults: SearchResultPage? = null,
         val selectedFilter: SearchFilter? = null,
         val searchHistory: List<String> = emptyList(),
+        val historyMutationFailures: Int = 0,
         val remoteSearchHistoryFeedbackTokens: Map<String, String> = emptyMap(),
         val recentSearchItems: List<YTItem> = emptyList(),
         val hasSearched: Boolean = false,
         val searchSuggestions: SearchSuggestions? = null,
         val isLoadingMore: Boolean = false,
+        val searchFailed: Boolean = false,
+        val loadMoreFailed: Boolean = false,
     )
 }
 
@@ -581,7 +614,9 @@ fun queryChangeState(
         query = query,
         isQuerySubmitted = false,
         isSearching = false,
-        searchSuggestions = state.searchSuggestions.takeIf { query.length >= 2 },
+        searchSuggestions = null,
+        searchFailed = false,
+        loadMoreFailed = false,
     )
 
 internal fun shouldPreviewSearch(
@@ -623,6 +658,7 @@ internal fun canLoadMoreFilteredResults(
         state.filteredResults?.continuation != null &&
         !state.isSearching &&
         !state.isLoadingMore &&
+        !state.loadMoreFailed &&
         loadingContinuation == null
 
 internal fun shouldAddSearchHistory(

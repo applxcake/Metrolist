@@ -16,6 +16,7 @@ class LegacyInstallMigrationTest {
             "3c6be733ec5070e0c77075f266e55cfe",
             "f9dcf29fe3bf6a19566c256ed40f3ab2",
             "e7e4f07ce4641e2a1c5ffc29f13c2b44",
+            "7b8f98cc39e22247f55efd73850c79cc",
         ).forEach { assertTrue(LegacyInstallMigration.isKmpIdentity(it)) }
         assertFalse(LegacyInstallMigration.isKmpIdentity("legacy-v13"))
     }

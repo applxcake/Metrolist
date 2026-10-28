@@ -36,6 +36,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -110,6 +111,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -119,8 +125,11 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -240,7 +249,7 @@ internal fun Modifier.artworkSeekGestures(
     progressive: Boolean = false,
     onSeek: (Long) -> Unit,
 ): Modifier {
-    if (onTap != null) {
+    if (!seekEnabled && onTap != null) {
         return this.clickable(
             interactionSource = null,
             indication = null,
@@ -249,22 +258,41 @@ internal fun Modifier.artworkSeekGestures(
         )
     }
     if (!seekEnabled) return this
+    val currentOnTap by rememberUpdatedState(onTap)
     val currentOnSeek by rememberUpdatedState(onSeek)
     val currentProgressive by rememberUpdatedState(progressive)
     var skipMultiplier by remember { mutableStateOf(1) }
     var lastTapMark by remember { mutableStateOf<TimeMark?>(null) }
-    return this.pointerInput(stepMs) {
-        detectTapGestures(
-            onDoubleTap = { offset ->
-                val elapsedMs = lastTapMark?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE
-                skipMultiplier =
-                    if (currentProgressive) nextSeekMultiplier(skipMultiplier, elapsedMs) else 1
-                lastTapMark = TimeSource.Monotonic.markNow()
-                val amount = stepMs * skipMultiplier
-                currentOnSeek(if (offset.x < size.width / 2f) -amount else amount)
-            },
-        )
-    }
+    return this
+        .semantics {
+            if (onTap != null) {
+                role = Role.Button
+                onClick(label = tapLabel) {
+                    onTap()
+                    true
+                }
+            }
+        }.onKeyEvent { event ->
+            if (onTap != null && (event.key == Key.Enter || event.key == Key.DirectionCenter || event.key == Key.Spacebar)) {
+                if (event.type == KeyEventType.KeyUp) onTap()
+                true
+            } else {
+                false
+            }
+        }.focusable(enabled = onTap != null)
+        .pointerInput(stepMs) {
+            detectTapGestures(
+                onTap = { currentOnTap?.invoke() },
+                onDoubleTap = { offset ->
+                    val elapsedMs = lastTapMark?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE
+                    skipMultiplier =
+                        if (currentProgressive) nextSeekMultiplier(skipMultiplier, elapsedMs) else 1
+                    lastTapMark = TimeSource.Monotonic.markNow()
+                    val amount = stepMs * skipMultiplier
+                    currentOnSeek(if (offset.x < size.width / 2f) -amount else amount)
+                },
+            )
+        }
 }
 
 internal fun nextSeekMultiplier(
@@ -771,8 +799,11 @@ fun PlayerScreen(
                     fadeOut(animationSpec = tween(canvasFadeDuration))
             val lyricsFullscreenTransition = updateTransition(uiState.isLyricsExpanded, label = "lyricsFullscreen")
 
-            LaunchedEffect(showQueue, useLandscapeLayout) {
-                if (showQueue && !useLandscapeLayout) {
+            LaunchedEffect(useLandscapeLayout) {
+                if (useLandscapeLayout && queueSheetState.progress > 0f) {
+                    showQueue = true
+                    queueSheetState.collapse(snap())
+                } else if (showQueue && !useLandscapeLayout) {
                     showQueue = false
                     queueSheetState.expandSoft()
                 }
@@ -958,6 +989,7 @@ fun PlayerScreen(
                         val sharedTransitionScope = this
                         if (uiState.isFullscreen) {
                             FullscreenPlayerContent(
+                                canControlPlayback = !isListenTogetherGuest,
                                 viewModel = viewModel,
                                 currentSong = currentSong,
                                 isPlaying = isPlaying,
@@ -1110,12 +1142,17 @@ fun PlayerScreen(
                                         ) {
                                             // Modern Top Header: Center Video/Song toggle pill, Right Cast & More actions
                                             AnimatedVisibility(
-                                                visible = !canvasMinimalUi && !compactPortraitHeight,
+                                                visible = !canvasMinimalUi,
                                                 enter = canvasControlsEnter,
                                                 exit = canvasControlsExit,
                                             ) {
                                                 Box(
-                                                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).height(48.dp),
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(
+                                                                bottom = if (compactPortraitHeight) 0.dp else 12.dp,
+                                                            ).height(48.dp),
                                                     contentAlignment = Alignment.Center,
                                                 ) {
                                                     val songText =
@@ -1506,13 +1543,7 @@ fun PlayerScreen(
                                                                             boundsTransform = albumArtBoundsTransform,
                                                                             clipInOverlayDuringTransition = OverlayClip(albumArtShape),
                                                                         ).aspectRatio(
-                                                                            if (currentSong?.isVideoSong ==
-                                                                                true
-                                                                            ) {
-                                                                                16f / 9f
-                                                                            } else {
-                                                                                1f
-                                                                            },
+                                                                            if (currentSong.isVideoSong) 16f / 9f else 1f,
                                                                         ).clip(albumArtShape),
                                                                 contentScale = ContentScale.Crop,
                                                             )
@@ -1520,7 +1551,7 @@ fun PlayerScreen(
 
                                                         artworkOverlay(
                                                             Modifier
-                                                                .aspectRatio(if (currentSong?.isVideoSong == true) 16f / 9f else 1f)
+                                                                .aspectRatio(if (currentSong.isVideoSong) 16f / 9f else 1f)
                                                                 .clip(albumArtShape),
                                                         )
                                                     }
@@ -2084,9 +2115,18 @@ fun PlayerScreen(
                                                 viewModel = viewModel,
                                                 onClose = { queueSheetState.collapseSoft() },
                                                 onShowSleepTimer = { showSleepTimerDialog = true },
-                                                onNavigateToAlbum = onNavigateToAlbum,
-                                                onNavigateToArtist = onNavigateToArtist,
-                                                onNavigateToListenTogether = onNavigateToListenTogether,
+                                                onNavigateToAlbum = { albumId ->
+                                                    queueSheetState.collapseSoft()
+                                                    onNavigateToAlbum(albumId)
+                                                },
+                                                onNavigateToArtist = { artistId ->
+                                                    queueSheetState.collapseSoft()
+                                                    onNavigateToArtist(artistId)
+                                                },
+                                                onNavigateToListenTogether = {
+                                                    queueSheetState.collapseSoft()
+                                                    onNavigateToListenTogether()
+                                                },
                                                 modifier = Modifier.fillMaxWidth().weight(1f),
                                                 nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
                                                 backHandlerEnabled = isPlayerBackHandlerEnabled && queueHandlesBack,

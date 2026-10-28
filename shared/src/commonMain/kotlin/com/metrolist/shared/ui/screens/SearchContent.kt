@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +85,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -93,7 +98,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.explicit
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.search_load_more_failed
+import com.metrolist.shared.generated.resources.search_online_failed
 import com.metrolist.shared.generated.resources.song_type
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -103,6 +113,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchSuggestions
+import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
@@ -160,6 +171,8 @@ data class SearchContentText(
     val filterVideos: String,
     val filterPodcasts: String,
     val filterEpisodes: String,
+    val browse: String,
+    val verifiedArtists: String,
     val filterFeaturedPlaylists: String,
     val filterCommunityPlaylists: String,
     val filterProfiles: String,
@@ -203,6 +216,7 @@ fun SearchContent(
     onClearHistory: () -> Unit,
     onFilterSelected: (SearchFilter?) -> Unit,
     onLoadMore: () -> Unit,
+    onRetryLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -261,6 +275,7 @@ fun SearchContent(
                             SearchSuggestionsList(
                                 suggestions = suggestions,
                                 onSuggestionClick = onHistoryItemClick,
+                                onSuggestionInsert = onHistoryItemInsert,
                                 onItemClick = onItemClick,
                                 text = text,
                                 bottomContentPadding = contentPadding.calculateBottomPadding(),
@@ -295,6 +310,7 @@ fun SearchContent(
                             onItemClick = onItemClick,
                             onItemLongClick = onItemLongClick,
                             onLoadMore = onLoadMore,
+                            onRetryLoadMore = onRetryLoadMore,
                             currentSongId = currentSongId,
                             isPlaying = isPlaying,
                             text = text,
@@ -457,7 +473,7 @@ private fun SearchEmptyState(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            searchHistory.take(8).forEach { historyItem ->
+                            searchHistory.forEach { historyItem ->
                                 Row(
                                     modifier =
                                         Modifier
@@ -636,6 +652,7 @@ private fun RecentSearchItemCard(
 private fun SearchSuggestionsList(
     suggestions: SearchSuggestions,
     onSuggestionClick: (String) -> Unit,
+    onSuggestionInsert: (String) -> Unit,
     onItemClick: (YTItem) -> Unit,
     text: SearchContentText,
     bottomContentPadding: Dp = 0.dp,
@@ -680,7 +697,7 @@ private fun SearchSuggestionsList(
                             text = text,
                             shape = searchListItemShape(index, querySuggestions.size),
                             onClick = { onSuggestionClick(suggestion) },
-                            onInsertClick = { onSuggestionClick(suggestion) },
+                            onInsertClick = { onSuggestionInsert(suggestion) },
                         )
                     }
                 }
@@ -913,6 +930,7 @@ private fun SearchResultsList(
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
     onLoadMore: () -> Unit,
+    onRetryLoadMore: () -> Unit,
     currentSongId: String?,
     isPlaying: Boolean,
     text: SearchContentText,
@@ -934,22 +952,25 @@ private fun SearchResultsList(
     val filteredResults = uiState.filteredResults
     val hasSearched = uiState.hasSearched
     val resultsFocusRequester = remember(uiState.query) { FocusRequester() }
+    val hasVisibleItems by remember(listState) { derivedStateOf { listState.layoutInfo.visibleItemsInfo.isNotEmpty() } }
     RequestTvFocus(
         resultsFocusRequester,
-        enabled = hasSearched && !isSearching && listState.layoutInfo.visibleItemsInfo.isNotEmpty(),
+        enabled = hasSearched && !isSearching && hasVisibleItems,
     )
 
     val summaries = searchSummary?.summaries.orEmpty()
     val filteredItems = filteredResults?.items.orEmpty()
     val showingFilteredResults = selectedFilter != null && filteredResults != null
     val allResultsEmpty = summaries.all { it.items.isEmpty() }
-    val showNoResults = hasSearched && !isSearching && if (showingFilteredResults) filteredItems.isEmpty() else allResultsEmpty
+    val showNoResults =
+        hasSearched && !isSearching && !uiState.searchFailed &&
+            if (showingFilteredResults) filteredItems.isEmpty() && filteredResults.continuation == null else allResultsEmpty
 
-    LaunchedEffect(selectedFilter, filteredResults?.continuation, filteredItems.size, isLoadingMore) {
+    LaunchedEffect(selectedFilter, filteredResults?.continuation, filteredItems.size, isLoadingMore, uiState.loadMoreFailed) {
         snapshotFlow {
             listState.layoutInfo.totalItemsCount > 0 && !listState.canScrollForward
         }.distinctUntilChanged().collect { atEnd ->
-            if (atEnd && showingFilteredResults && filteredResults.continuation != null && !isLoadingMore) {
+            if (atEnd && showingFilteredResults && filteredResults.continuation != null && !isLoadingMore && !uiState.loadMoreFailed) {
                 onLoadMore()
             }
         }
@@ -1004,12 +1025,23 @@ private fun SearchResultsList(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
                         SearchEnterMotion {
-                            SearchResultsShimmer()
+                            SearchResultsShimmer(sectioned = selectedFilter == null)
                         }
                     }
                 }
             }
             return@LazyColumn
+        }
+
+        if (uiState.searchFailed) {
+            item(key = "search_failed") {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(Res.string.search_online_failed))
+                    TextButton(onClick = { onFilterSelected(selectedFilter) }) {
+                        Text(stringResource(Res.string.retry))
+                    }
+                }
+            }
         }
 
         if (showNoResults) {
@@ -1055,6 +1087,16 @@ private fun SearchResultsList(
                     }
                 }
             }
+            if (uiState.loadMoreFailed) {
+                item(key = "filtered_results_retry") {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(Res.string.search_load_more_failed))
+                        TextButton(onClick = onRetryLoadMore) {
+                            Text(stringResource(Res.string.retry))
+                        }
+                    }
+                }
+            }
             if (isLoadingMore) {
                 item(key = "filtered_results_loading") {
                     Box(
@@ -1068,7 +1110,7 @@ private fun SearchResultsList(
         } else {
             summaries.forEachIndexed { index, summary ->
                 if (summary.items.isNotEmpty()) {
-                    val sectionTitle = searchSectionTitle(summary.title, index, text)
+                    val sectionTitle = searchSectionTitle(summary, text)
                     item(key = "section_${index}_${summary.title}") {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
@@ -1448,7 +1490,7 @@ private fun TopResultCard(
                                             if (mainItem.isExplicit) {
                                                 Icon(
                                                     imageVector = SongStatusIcons.Explicit,
-                                                    contentDescription = null,
+                                                    contentDescription = stringResource(Res.string.explicit),
                                                     tint = subtitleColor,
                                                     modifier = Modifier.size(14.dp).padding(end = 4.dp),
                                                 )
@@ -1692,7 +1734,7 @@ private fun TopResultItem(
                 if (item is SongItem && item.isExplicit) {
                     Icon(
                         imageVector = SongStatusIcons.Explicit,
-                        contentDescription = null,
+                        contentDescription = stringResource(Res.string.explicit),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(14.dp).padding(end = 4.dp),
                     )
@@ -1850,14 +1892,25 @@ private fun SearchResultGroup(
 }
 
 @Composable
-private fun SearchResultsShimmer() {
+private fun SearchResultsShimmer(sectioned: Boolean) {
+    val loadingText = stringResource(Res.string.loading)
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animate = lifecycleState == Lifecycle.State.RESUMED
 
     Column(
-        modifier = Modifier.fillMaxWidth().then(if (animate) Modifier.shimmer() else Modifier),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clearAndSetSemantics {
+                    contentDescription = loadingText
+                    liveRegion = LiveRegionMode.Polite
+                }.then(if (animate) Modifier.shimmer() else Modifier),
+        verticalArrangement = Arrangement.spacedBy(if (sectioned) 24.dp else 8.dp),
     ) {
+        if (!sectioned) {
+            repeat(10) { SearchResultItemPlaceholder() }
+            return@Column
+        }
         repeat(3) { sectionIndex ->
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -1983,19 +2036,21 @@ private fun SectionHeader(
 }
 
 private fun searchSectionTitle(
-    title: String,
-    index: Int,
+    summary: SearchSummary,
     text: SearchContentText,
 ): String =
     when {
-        index == 0 -> text.topResults
-        title.equals("Songs", ignoreCase = true) -> text.filterSongs
-        title.equals("Videos", ignoreCase = true) -> text.filterVideos
-        title.equals("Albums", ignoreCase = true) -> text.filterAlbums
-        title.equals("Artists", ignoreCase = true) -> text.filterArtists
-        title.equals("Playlists", ignoreCase = true) -> text.filterPlaylists
-        title.equals("Podcasts", ignoreCase = true) -> text.filterPodcasts
-        else -> title
+        summary.isTopResult -> text.topResults
+        summary.title.equals("Songs", ignoreCase = true) -> text.filterSongs
+        summary.title.equals("Videos", ignoreCase = true) -> text.filterVideos
+        summary.title.equals("Albums", ignoreCase = true) -> text.filterAlbums
+        summary.title.equals("Artists", ignoreCase = true) -> text.filterArtists
+        summary.title.equals("Playlists", ignoreCase = true) -> text.filterPlaylists
+        summary.title.equals("Podcasts", ignoreCase = true) -> text.filterPodcasts
+        summary.title.equals("Episodes", ignoreCase = true) -> text.filterEpisodes
+        summary.title.equals("Browse", ignoreCase = true) -> text.browse
+        summary.title.equals("Verified Artists", ignoreCase = true) -> text.verifiedArtists
+        else -> summary.title
     }
 
 private fun searchItemSubtitle(

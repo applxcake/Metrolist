@@ -124,6 +124,7 @@ internal class FcastSession(
                     }
                 }
         }
+        setVolume(volume)
         val mimeType = requireNotNull(media.resource.mimeType).substringBefore(';').trim()
         send(
             OPCODE_PLAY,

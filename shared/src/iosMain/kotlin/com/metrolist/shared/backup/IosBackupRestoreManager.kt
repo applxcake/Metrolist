@@ -7,6 +7,7 @@ import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getIosDatabaseBuilder
 import com.metrolist.shared.db.iosDatabaseFilePath
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
 import kotlinx.cinterop.BetaInteropApi
@@ -21,6 +22,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import no.synth.kmpzip.io.InputStream
@@ -29,8 +31,15 @@ import no.synth.kmpzip.io.fileSeekableSource
 import no.synth.kmpzip.zip.ZipEntry
 import no.synth.kmpzip.zip.ZipFile
 import no.synth.kmpzip.zip.ZipOutputStream
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileProtectionComplete
+import platform.Foundation.NSFileProtectionKey
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSUUID
+import platform.Foundation.NSUserDefaults
 import platform.posix.fclose
 import platform.posix.feof
 import platform.posix.fflush
@@ -48,6 +57,70 @@ class IosBackupRestoreManager(
     private val databasePath: String = iosDatabaseFilePath(),
     private val settings: Settings = Settings.shared,
 ) {
+    private val recoveryPath = "$databasePath.restore-state".toPath()
+    private val previousDatabase = "$databasePath.restore-rollback"
+
+    /** Called before opening the library or reading restored preferences at startup. */
+    fun recoverInterruptedRestore() {
+        val fs = FileSystem.SYSTEM
+        if (!fs.exists(recoveryPath)) return
+        check(fs.metadata(recoveryPath).size!! <= BackupArchiveLimits.SETTINGS_BYTES) { "Restore recovery state is too large" }
+        val state = json.decodeFromString<RestoreRecovery>(fs.read(recoveryPath) { readUtf8() })
+        if (state.hasDatabase) {
+            removeDatabaseSidecars(databasePath)
+            if (state.hadDatabase) {
+                val recoveryCopy = "$databasePath.restore-recovery"
+                fs.copy(previousDatabase.toPath(), recoveryCopy.toPath())
+                replaceFile(recoveryCopy, databasePath)
+            } else {
+                fs.delete(databasePath.toPath(), mustExist = false)
+            }
+        }
+        settings.restoreBackupSettingsSnapshot(state.settings)
+        finishRestoreRecovery()
+    }
+
+    internal fun prepareRestoreRecovery(
+        previousSettings: PortableSettings,
+        hasDatabase: Boolean,
+        hadDatabase: Boolean,
+    ) {
+        val fs = FileSystem.SYSTEM
+        check(!fs.exists(recoveryPath)) { "An interrupted restore still needs recovery" }
+        val staged = "$recoveryPath.tmp".toPath()
+        check(
+            NSFileManager.defaultManager.createFileAtPath(
+                staged.toString(),
+                contents = null,
+                attributes =
+                    mapOf(NSFileProtectionKey to NSFileProtectionComplete),
+            ),
+        ) {
+            "Could not create protected restore recovery state"
+        }
+        check(NSURL.fileURLWithPath(staged.toString()).setResourceValue(true, NSURLIsExcludedFromBackupKey, error = null)) {
+            "Could not exclude restore recovery state from backups"
+        }
+        val state = json.encodeToString(RestoreRecovery(previousSettings, hasDatabase, hadDatabase))
+        check(state.encodeToByteArray().size <= BackupArchiveLimits.SETTINGS_BYTES) { "Restore recovery state is too large" }
+        fs.write(staged) { writeUtf8(state) }
+        fs.atomicMove(staged, recoveryPath)
+    }
+
+    private fun finishRestoreRecovery() {
+        // Preferences must reach disk before deleting the cross-store rollback journal.
+        check(NSUserDefaults.standardUserDefaults.synchronize()) { "Could not persist restored settings" }
+        FileSystem.SYSTEM.delete(recoveryPath, mustExist = true)
+        NSFileManager.defaultManager.removeItemAtPath(previousDatabase, error = null)
+    }
+
+    @Serializable
+    private data class RestoreRecovery(
+        val settings: PortableSettings,
+        val hasDatabase: Boolean,
+        val hadDatabase: Boolean,
+    )
+
     suspend fun backup(destinationPath: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             operationMutex.lock()
@@ -131,18 +204,25 @@ class IosBackupRestoreManager(
     ): Result<Unit> {
         var databaseClosed = false
         return try {
+            check(!FileSystem.SYSTEM.exists(recoveryPath)) { "An interrupted restore still needs recovery" }
             val stagedDatabase = temporaryPath("restore-staged")
-            val previousDatabase = "$databasePath.restore-rollback"
             val fileManager = NSFileManager.defaultManager
             fileManager.removeItemAtPath(stagedDatabase, error = null)
             try {
-                val restored = readArchive(sourcePath, stagedDatabase)
-                if (fileManager.fileExistsAtPath(stagedDatabase)) validateAndMigrateDatabase(stagedDatabase, restored.manifest)
+                val restored =
+                    try {
+                        readArchive(sourcePath, stagedDatabase).also { backup ->
+                            if (fileManager.fileExistsAtPath(stagedDatabase)) validateAndMigrateDatabase(stagedDatabase, backup.manifest)
+                        }
+                    } catch (error: Exception) {
+                        if (error is CancellationException || error is BackupValidationException) throw error
+                        throw BackupValidationException(BackupValidationFailure.INVALID_DATA, error)
+                    }
 
                 val previousSettings = settings.exportBackupSettings()
                 val hadDatabase = fileManager.fileExistsAtPath(databasePath)
                 var databaseBackupCreated = false
-                var databasePromoted = false
+                var recoveryPrepared = false
                 try {
                     if (restored.hasDatabase) {
                         databaseClosed = true
@@ -157,10 +237,15 @@ class IosBackupRestoreManager(
                             check(createHardLink(databasePath, previousDatabase) == 0) { "Could not preserve the current database" }
                             databaseBackupCreated = true
                         }
+                        prepareRestoreRecovery(previousSettings, hasDatabase = true, hadDatabase = hadDatabase)
+                        recoveryPrepared = true
                         removeDatabaseSidecars(databasePath)
                         replaceFile(stagedDatabase, databasePath)
-                        databasePromoted = true
                         verifyDatabaseOpens(databasePath)
+                    }
+                    if (!recoveryPrepared) {
+                        prepareRestoreRecovery(previousSettings, hasDatabase = false, hadDatabase = hadDatabase)
+                        recoveryPrepared = true
                     }
                     val migrateLikes = restored.hasDatabase && restored.migrateDatabaseLikes
                     val likes = if (migrateLikes) readLikedSongs(databasePath) else emptyList()
@@ -171,22 +256,21 @@ class IosBackupRestoreManager(
                             settings.likedSongIds = likes.joinToString(",") { it.id }
                         }
                     }
-                    if (hadDatabase && restored.hasDatabase) fileManager.removeItemAtPath(previousDatabase, error = null)
+                    finishRestoreRecovery()
                     Result.success(Unit)
                 } catch (error: Throwable) {
-                    if (databaseClosed) {
+                    val recovered =
                         runCatching {
-                            if (databasePromoted) {
-                                rollbackDatabase(databasePath, previousDatabase, hadDatabase)
-                            } else if (databaseBackupCreated) {
-                                fileManager.removeItemAtPath(previousDatabase, error = null)
+                            withContext(NonCancellable + Dispatchers.Main) {
+                                if (recoveryPrepared) {
+                                    recoverInterruptedRestore()
+                                } else {
+                                    if (databaseBackupCreated) fileManager.removeItemAtPath(previousDatabase, error = null)
+                                    settings.restoreBackupSettingsSnapshot(previousSettings)
+                                }
                             }
                         }.onFailure(error::addSuppressed)
-                    }
-                    runCatching {
-                        withContext(NonCancellable + Dispatchers.Main) { settings.restoreBackupSettingsSnapshot(previousSettings) }
-                    }.onFailure(error::addSuppressed)
-                    if (databaseClosed) {
+                    if (databaseClosed && recovered.isSuccess) {
                         runCatching { withContext(NonCancellable + Dispatchers.Main) { reopenDatabase() } }
                             .onFailure(error::addSuppressed)
                     }
@@ -209,21 +293,22 @@ class IosBackupRestoreManager(
         validateZipEntryCount(sourcePath)
         ZipFile(fileSeekableSource(sourcePath)).use { archive ->
             val entries = archive.entries
-            check(entries.size <= BackupArchiveLimits.ENTRY_COUNT) { "Backup contains too many entries" }
+            requireBackupSize(entries.size.toLong(), BackupArchiveLimits.ENTRY_COUNT.toLong())
             check(entries.map(ZipEntry::name).distinct().size == entries.size) { "Backup contains duplicate entries" }
             entries.forEach { entry ->
                 check(isSafeEntryName(entry.name)) { "Backup contains an unsafe entry name" }
                 val limit = entryLimit(entry.name)
-                check(entry.size in 0..limit) { "Backup entry is too large" }
+                check(entry.size >= 0) { "Backup entry size is invalid" }
+                requireBackupSize(entry.size, limit)
             }
             var totalSize = 0L
             entries.forEach { totalSize += it.size }
-            check(totalSize <= BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
+            requireBackupSize(totalSize, BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES)
             var extractedSize = 0L
 
             fun accountExtracted(size: Long) {
                 extractedSize += size
-                check(extractedSize <= BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
+                requireBackupSize(extractedSize, BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES)
             }
             val manifest =
                 entries.singleOrNull { it.name == BACKUP_MANIFEST_ENTRY }?.let { entry ->
@@ -250,15 +335,32 @@ class IosBackupRestoreManager(
                 legacySettingsEntry?.let {
                     readEntry(archive, it, BackupArchiveLimits.SETTINGS_BYTES).also { bytes -> accountExtracted(bytes.size.toLong()) }
                 }
-            val portableSettings =
+            var portableSettings =
                 portableBytes?.let {
                     json.decodeFromString(PortableSettings.serializer(), it.decodeToString()).also(settings::validatePortableSettings)
                 } ?: legacyBytes?.let {
                     settings.portableSettingsFromLegacy(decodeLegacyPreferences(it)).also(settings::validatePortableSettings)
                 }
+            entries.singleOrNull { it.name == ArtistNameAliases.BACKUP_FILENAME }?.let { entry ->
+                val bytes = readEntry(archive, entry, BackupArchiveLimits.SETTINGS_BYTES)
+                accountExtracted(bytes.size.toLong())
+                portableSettings =
+                    portableSettings.withLegacyArtistNameAliases(bytes.decodeToString()).also(settings::validatePortableSettings)
+            }
             entries
-                .filter { it.name !in setOf(BACKUP_MANIFEST_ENTRY, BACKUP_DATABASE_ENTRY, BACKUP_SETTINGS_ENTRY, LEGACY_SETTINGS_ENTRY) }
-                .forEach { accountExtracted(drainEntry(archive, it, entryLimit(it.name))) }
+                .filter {
+                    it.name !in
+                        setOf(
+                            BACKUP_MANIFEST_ENTRY,
+                            BACKUP_DATABASE_ENTRY,
+                            BACKUP_SETTINGS_ENTRY,
+                            LEGACY_SETTINGS_ENTRY,
+                            ArtistNameAliases.BACKUP_FILENAME,
+                        )
+                }.forEach {
+                    val limit = if (it.name == "$BACKUP_DATABASE_ENTRY-wal") 0L else entryLimit(it.name)
+                    accountExtracted(drainEntry(archive, it, limit))
+                }
             return RestoredBackup(
                 manifest = manifest,
                 settings = portableSettings,
@@ -275,7 +377,6 @@ class IosBackupRestoreManager(
         validateDatabaseIntegrity(path)
         val version = databaseVersion(path)
         check(version > 0) { "Backup database version is missing or invalid" }
-        check(version <= DATABASE_VERSION) { "Backup database version $version is newer than supported version $DATABASE_VERSION" }
         requireSupportedBackupDatabaseVersion(version, DATABASE_VERSION)
         manifest?.databaseVersion?.let { check(it == version) { "Backup database version does not match its manifest" } }
         if (shouldConvertRestoredDatabase(version, databaseIdentityHash(path), DATABASE_VERSION, databaseIdentityHash(databasePath))) {
@@ -449,20 +550,6 @@ class IosBackupRestoreManager(
         }
     }
 
-    private fun rollbackDatabase(
-        live: String,
-        previous: String,
-        existed: Boolean,
-    ) {
-        removeDatabaseSidecars(live)
-        if (existed) {
-            check(NSFileManager.defaultManager.fileExistsAtPath(previous)) { "Previous database recovery file is missing" }
-            replaceFile(previous, live)
-        } else {
-            check(NSFileManager.defaultManager.removeItemAtPath(live, error = null)) { "Could not remove restored database" }
-        }
-    }
-
     private fun createHardLink(
         source: String,
         destination: String,
@@ -536,7 +623,7 @@ class IosBackupRestoreManager(
                 if (read < 0) break
                 check(read > 0) { "Backup entry read made no progress" }
                 total += read
-                check(total <= limit) { "Backup entry is too large" }
+                requireBackupSize(total.toLong(), limit)
                 chunks += buffer.copyOf(read)
             }
         }
@@ -564,14 +651,15 @@ class IosBackupRestoreManager(
     private fun entryLimit(name: String): Long =
         when (name) {
             BACKUP_DATABASE_ENTRY, "$BACKUP_DATABASE_ENTRY-wal", "$BACKUP_DATABASE_ENTRY-shm" -> BackupArchiveLimits.DATABASE_BYTES
-            BACKUP_SETTINGS_ENTRY, LEGACY_SETTINGS_ENTRY -> BackupArchiveLimits.SETTINGS_BYTES
+            BACKUP_SETTINGS_ENTRY, LEGACY_SETTINGS_ENTRY, ArtistNameAliases.BACKUP_FILENAME -> BackupArchiveLimits.SETTINGS_BYTES
             BACKUP_MANIFEST_ENTRY -> BackupArchiveLimits.MANIFEST_BYTES
             else -> BackupArchiveLimits.UNKNOWN_ENTRY_BYTES
         }
 
     private fun validateZipEntryCount(path: String) {
         fileSeekableSource(path).use { source ->
-            check(source.size in 22..MAX_ARCHIVE_BYTES) { "Backup archive is too large or truncated" }
+            requireBackupSize(source.size, MAX_ARCHIVE_BYTES)
+            check(source.size >= 22) { "Backup archive is truncated" }
             val length = minOf(source.size, 65_557L).toInt()
             val tail = ByteArray(length)
             var copied = 0
@@ -587,7 +675,7 @@ class IosBackupRestoreManager(
                 } ?: error("Backup archive is corrupt")
             check(tail.readLeShort(eocd + 4) == 0 && tail.readLeShort(eocd + 6) == 0) { "Split archives are not supported" }
             val count = tail.readLeShort(eocd + 10)
-            check(count != 0xffff && count <= BackupArchiveLimits.ENTRY_COUNT) { "Backup contains too many entries" }
+            requireBackupSize(count.toLong(), BackupArchiveLimits.ENTRY_COUNT.toLong())
             check(tail.readLeShort(eocd + 8) == count) { "Backup archive is corrupt" }
             val centralSize = tail.readLeInt(eocd + 12)
             val centralOffset = tail.readLeInt(eocd + 16)
@@ -767,7 +855,7 @@ private fun InputStream.copyTo(
         if (count < 0) return total
         check(count > 0) { "Backup entry read made no progress" }
         total += count
-        check(total <= limit) { "Backup entry is too large" }
+        requireBackupSize(total, limit)
         output.write(buffer, 0, count)
     }
 }

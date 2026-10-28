@@ -1,6 +1,8 @@
 package com.metrolist.shared.utils
 
+import android.app.LocaleManager
 import android.content.Intent
+import android.content.res.Resources
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
@@ -80,7 +82,12 @@ actual fun tryOpenUrl(
     onResult(opened)
 }
 
-actual fun getSystemLanguage(): String =
-    java.util.Locale
-        .getDefault()
-        .language
+actual fun getSystemLanguage(): String {
+    val systemLocales =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            AndroidContextProvider.applicationContext.getSystemService(LocaleManager::class.java)?.systemLocales
+        } else {
+            null
+        }
+    return (systemLocales?.takeUnless { it.isEmpty } ?: Resources.getSystem().configuration.locales)[0].language
+}

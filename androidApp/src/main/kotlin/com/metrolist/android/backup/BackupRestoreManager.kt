@@ -11,6 +11,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
 import android.os.Process
+import androidx.core.database.sqlite.transaction
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.driver.AndroidSQLiteDriver
@@ -77,12 +78,8 @@ internal fun createFrameworkDatabaseSnapshot(
                 "Could not disable write-ahead logging for snapshot"
             }
         }
-        database.beginTransaction()
-        try {
+        database.transaction {
             source.copyTo(destination, overwrite = true)
-            database.setTransactionSuccessful()
-        } finally {
-            database.endTransaction()
         }
     } finally {
         if (wasWriteAheadLoggingEnabled) {
@@ -124,11 +121,13 @@ class BackupRestoreManager(
                         zip.closeEntry()
                         zip.putNextEntry(ZipEntry(BACKUP_SETTINGS_ENTRY))
                         zip.write(
-                            json.encodeToString(PortableSettings.serializer(), Settings.shared.exportBackupSettings()).toByteArray(),
+                            json.encodeToString(PortableSettings.serializer(), Settings.shared.exportBackupSettings()).toByteArray().also {
+                                check(it.size <= BackupArchiveLimits.SETTINGS_BYTES) { "Backup settings are too large" }
+                            },
                         )
                         zip.closeEntry()
                         zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
-                        snapshot.inputStream().buffered().use { it.copyTo(zip) }
+                        snapshot.inputStream().buffered().use { it.copyTo(zip, BackupArchiveLimits.DATABASE_BYTES) }
                         zip.closeEntry()
                     }
                     context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
@@ -145,140 +144,153 @@ class BackupRestoreManager(
     suspend fun restore(uri: Uri): Result<Unit> =
         withContext(Dispatchers.IO) {
             var restoreStage = RestoreStage.READING_BACKUP
+            val stagedDb = File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY")
+            val stagedSettings = File(context.cacheDir, "restore-$BACKUP_SETTINGS_ENTRY")
+            val stagedLegacySettings = File(context.cacheDir, "restore-$LEGACY_SETTINGS_ENTRY")
+
             runCatching {
-                val currentDbPath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
-                val currentDbVersion = database.openHelper.writableDatabase.version
-                val stagedDb = File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY")
-                val stagedSettings = File(context.cacheDir, "restore-$BACKUP_SETTINGS_ENTRY")
-                val stagedLegacySettings = File(context.cacheDir, "restore-$LEGACY_SETTINGS_ENTRY")
+                try {
+                    val currentDbPath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
+                    val currentDbVersion = database.openHelper.writableDatabase.version
 
-                stagedDb.delete()
-                stagedSettings.delete()
-                stagedLegacySettings.delete()
+                    stagedDb.delete()
+                    stagedSettings.delete()
+                    stagedLegacySettings.delete()
 
-                var aliasJson: String? = null
-                var foundDb = false
-                var foundSettings = false
-                var foundLegacySettings = false
-                var manifest: BackupManifest? = null
-                var entryCount = 0
-                var extractedBytes = 0L
-                context.contentResolver.openInputStream(uri)?.use { rawInput ->
-                    ZipInputStream(rawInput.buffered()).use { zip ->
-                        var entry = zip.nextEntry
-                        while (entry != null) {
-                            check(++entryCount <= BackupArchiveLimits.ENTRY_COUNT) { "Backup contains too many entries" }
-                            when (entry.name) {
-                                BACKUP_DATABASE_ENTRY -> {
-                                    check(!foundDb) { "Backup contains duplicate database entries" }
-                                    foundDb = true
-                                    extractedBytes +=
-                                        stagedDb.outputStream().buffered().use {
-                                            zip.copyTo(it, BackupArchiveLimits.DATABASE_BYTES)
-                                        }
+                    var aliasJson: String? = null
+                    var foundDb = false
+                    var foundSettings = false
+                    var foundLegacySettings = false
+                    var manifest: BackupManifest? = null
+                    var entryCount = 0
+                    var extractedBytes = 0L
+                    context.contentResolver.openInputStream(uri)?.use { rawInput ->
+                        ZipInputStream(rawInput.buffered()).use { zip ->
+                            var entry = zip.nextEntry
+                            while (entry != null) {
+                                check(++entryCount <= BackupArchiveLimits.ENTRY_COUNT) { "Backup contains too many entries" }
+                                when (entry.name) {
+                                    BACKUP_DATABASE_ENTRY -> {
+                                        check(!foundDb) { "Backup contains duplicate database entries" }
+                                        foundDb = true
+                                        extractedBytes +=
+                                            stagedDb.outputStream().buffered().use {
+                                                zip.copyTo(it, BackupArchiveLimits.DATABASE_BYTES)
+                                            }
+                                    }
+
+                                    BACKUP_SETTINGS_ENTRY -> {
+                                        check(!foundSettings) { "Backup contains duplicate settings entries" }
+                                        foundSettings = true
+                                        extractedBytes +=
+                                            stagedSettings.outputStream().buffered().use {
+                                                zip.copyTo(it, BackupArchiveLimits.SETTINGS_BYTES)
+                                            }
+                                    }
+
+                                    LEGACY_SETTINGS_ENTRY -> {
+                                        check(!foundLegacySettings) { "Backup contains duplicate legacy settings entries" }
+                                        foundLegacySettings = true
+                                        extractedBytes +=
+                                            stagedLegacySettings.outputStream().buffered().use {
+                                                zip.copyTo(it, BackupArchiveLimits.SETTINGS_BYTES)
+                                            }
+                                    }
+
+                                    ArtistNameAliases.BACKUP_FILENAME -> {
+                                        check(aliasJson == null) { "Backup contains duplicate artist aliases" }
+                                        val bytes = zip.readLimited(BackupArchiveLimits.SETTINGS_BYTES)
+                                        extractedBytes += bytes.size
+                                        aliasJson = bytes.decodeToString()
+                                    }
+
+                                    BACKUP_MANIFEST_ENTRY -> {
+                                        check(manifest == null) { "Backup contains duplicate manifests" }
+                                        val bytes = zip.readLimited(BackupArchiveLimits.MANIFEST_BYTES)
+                                        extractedBytes += bytes.size
+                                        manifest = json.decodeFromString(BackupManifest.serializer(), bytes.decodeToString())
+                                    }
+
+                                    "$BACKUP_DATABASE_ENTRY-wal" -> {
+                                        zip.discard(0L)
+                                    }
+
+                                    "$BACKUP_DATABASE_ENTRY-shm" -> {
+                                        extractedBytes += zip.discard(BackupArchiveLimits.DATABASE_BYTES)
+                                    }
+
+                                    else -> {
+                                        extractedBytes += zip.discard(BackupArchiveLimits.UNKNOWN_ENTRY_BYTES)
+                                    }
                                 }
-
-                                BACKUP_SETTINGS_ENTRY -> {
-                                    check(!foundSettings) { "Backup contains duplicate settings entries" }
-                                    foundSettings = true
-                                    extractedBytes +=
-                                        stagedSettings.outputStream().buffered().use {
-                                            zip.copyTo(it, BackupArchiveLimits.SETTINGS_BYTES)
-                                        }
-                                }
-
-                                LEGACY_SETTINGS_ENTRY -> {
-                                    check(!foundLegacySettings) { "Backup contains duplicate legacy settings entries" }
-                                    foundLegacySettings = true
-                                    extractedBytes +=
-                                        stagedLegacySettings.outputStream().buffered().use {
-                                            zip.copyTo(it, BackupArchiveLimits.SETTINGS_BYTES)
-                                        }
-                                }
-
-                                ArtistNameAliases.BACKUP_FILENAME -> {
-                                    check(aliasJson == null) { "Backup contains duplicate artist aliases" }
-                                    val bytes = zip.readLimited(BackupArchiveLimits.SETTINGS_BYTES)
-                                    extractedBytes += bytes.size
-                                    aliasJson = bytes.decodeToString()
-                                }
-
-                                BACKUP_MANIFEST_ENTRY -> {
-                                    check(manifest == null) { "Backup contains duplicate manifests" }
-                                    val bytes = zip.readLimited(BackupArchiveLimits.MANIFEST_BYTES)
-                                    extractedBytes += bytes.size
-                                    manifest = json.decodeFromString(BackupManifest.serializer(), bytes.decodeToString())
-                                }
-
-                                "$BACKUP_DATABASE_ENTRY-wal", "$BACKUP_DATABASE_ENTRY-shm" -> {
-                                    extractedBytes += zip.discard(BackupArchiveLimits.DATABASE_BYTES)
-                                }
-
-                                else -> {
-                                    extractedBytes += zip.discard(BackupArchiveLimits.UNKNOWN_ENTRY_BYTES)
-                                }
+                                check(extractedBytes <= BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
+                                zip.closeEntry()
+                                entry = zip.nextEntry
                             }
-                            check(extractedBytes <= BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES) { "Backup is too large" }
-                            zip.closeEntry()
-                            entry = zip.nextEntry
+                        }
+                    } ?: error("Could not open backup")
+
+                    if (!foundDb && !foundSettings && !foundLegacySettings && aliasJson == null) {
+                        error("Backup does not contain Metrolist data")
+                    }
+                    manifest?.requireSupportedFormat()
+
+                    restoreStage = RestoreStage.READING_SETTINGS
+                    var restoredSettings =
+                        if (foundSettings) {
+                            json
+                                .decodeFromString(
+                                    PortableSettings.serializer(),
+                                    stagedSettings.readText(),
+                                ).also(Settings.shared::validatePortableSettings)
+                        } else if (foundLegacySettings) {
+                            readLegacySettings(stagedLegacySettings)
+                        } else {
+                            null
+                        }
+
+                    aliasJson?.let { restoredSettings = restoredSettings.withLegacyArtistNameAliases(it) }
+
+                    if (foundDb) {
+                        restoreStage = RestoreStage.VALIDATING_DATABASE
+                        val backupMetadata = readDatabaseMetadata(stagedDb)
+                        check(backupMetadata.version > 0) { "Backup database version is missing or invalid" }
+                        if (backupMetadata.version > currentDbVersion) {
+                            throw IncompatibleBackupException(backupMetadata.version, currentDbVersion)
+                        }
+                        val currentIdentityHash = readRoomIdentityHash(File(currentDbPath))
+                        val requiresConversion =
+                            shouldConvertRestoredDatabase(
+                                backupVersion = backupMetadata.version,
+                                backupIdentityHash = backupMetadata.identityHash,
+                                currentVersion = currentDbVersion,
+                                currentIdentityHash = currentIdentityHash,
+                            )
+                        if (requiresConversion) {
+                            restoreStage = RestoreStage.CONVERTING_DATABASE
+                            convertLegacyDatabase(stagedDb, File(currentDbPath))
                         }
                     }
-                } ?: error("Could not open backup")
 
-                if (!foundDb && !foundSettings && !foundLegacySettings && aliasJson == null) {
-                    error("Backup does not contain Metrolist data")
-                }
-                manifest?.requireSupportedFormat()
-
-                restoreStage = RestoreStage.READING_SETTINGS
-                var restoredSettings =
-                    if (foundSettings) {
-                        json
-                            .decodeFromString(
-                                PortableSettings.serializer(),
-                                stagedSettings.readText(),
-                            ).also(Settings.shared::validatePortableSettings)
-                    } else if (foundLegacySettings) {
-                        readLegacySettings(stagedLegacySettings)
-                    } else {
-                        null
+                    restoreStage = RestoreStage.INSTALLING_DATABASE
+                    pendingRestore(context).stage(
+                        database = stagedDb.takeIf { foundDb },
+                        settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings)),
+                    )
+                    stagedDb.delete()
+                    stagedSettings.delete()
+                    stagedLegacySettings.delete()
+                    restoreStage = RestoreStage.RESTARTING_APP
+                    scheduleRestart()
+                    withContext(Dispatchers.Main) {
+                        Process.killProcess(Process.myPid())
                     }
-
-                aliasJson?.let { restoredSettings = restoredSettings.withLegacyArtistNameAliases(it) }
-
-                if (foundDb) {
-                    restoreStage = RestoreStage.VALIDATING_DATABASE
-                    val backupMetadata = readDatabaseMetadata(stagedDb)
-                    check(backupMetadata.version > 0) { "Backup database version is missing or invalid" }
-                    if (backupMetadata.version > currentDbVersion) {
-                        throw IncompatibleBackupException(backupMetadata.version, currentDbVersion)
-                    }
-                    val currentIdentityHash = readRoomIdentityHash(File(currentDbPath))
-                    val requiresConversion =
-                        shouldConvertRestoredDatabase(
-                            backupVersion = backupMetadata.version,
-                            backupIdentityHash = backupMetadata.identityHash,
-                            currentVersion = currentDbVersion,
-                            currentIdentityHash = currentIdentityHash,
-                        )
-                    if (requiresConversion) {
-                        restoreStage = RestoreStage.CONVERTING_DATABASE
-                        convertLegacyDatabase(stagedDb, File(currentDbPath))
-                    }
-                }
-
-                restoreStage = RestoreStage.INSTALLING_DATABASE
-                pendingRestore(context).stage(
-                    database = stagedDb.takeIf { foundDb },
-                    settings = json.encodeToString(PendingRestoreRequest(foundDb, restoredSettings)),
-                )
-                stagedDb.delete()
-                stagedSettings.delete()
-                stagedLegacySettings.delete()
-                restoreStage = RestoreStage.RESTARTING_APP
-                scheduleRestart()
-                withContext(Dispatchers.Main) {
-                    Process.killProcess(Process.myPid())
+                } finally {
+                    stagedDb.delete()
+                    File("${stagedDb.path}-wal").delete()
+                    File("${stagedDb.path}-shm").delete()
+                    stagedSettings.delete()
+                    stagedLegacySettings.delete()
                 }
             }.recoverCatching { error ->
                 if (error is CancellationException || error is RestoreException) throw error
@@ -386,11 +398,16 @@ class BackupRestoreManager(
     ) {
         val legacyVersion = readDatabaseVersion(legacy)
         val converted = File(context.cacheDir, "converted-$BACKUP_DATABASE_ENTRY")
-        createDatabaseSnapshot(current, converted)
-        AndroidSQLiteDriver().open(converted.path).use { copyLegacyBackupTables(it, legacy.absolutePath, legacyVersion) }
-        check(readDatabaseVersion(converted) == DATABASE_VERSION) { "Legacy database conversion failed" }
-        converted.copyTo(legacy, overwrite = true)
-        converted.delete()
+        try {
+            createDatabaseSnapshot(current, converted)
+            AndroidSQLiteDriver().open(converted.path).use { copyLegacyBackupTables(it, legacy.absolutePath, legacyVersion) }
+            check(readDatabaseVersion(converted) == DATABASE_VERSION) { "Legacy database conversion failed" }
+            converted.copyTo(legacy, overwrite = true)
+        } finally {
+            converted.delete()
+            File("${converted.path}-wal").delete()
+            File("${converted.path}-shm").delete()
+        }
     }
 
     internal fun verifyRestoredDatabaseOpens(): List<SongItem> = verifyRestoredDatabaseOpens(context)

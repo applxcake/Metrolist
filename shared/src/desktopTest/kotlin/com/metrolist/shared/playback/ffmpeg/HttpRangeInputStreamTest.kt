@@ -18,6 +18,32 @@ import kotlin.test.assertTrue
 
 class HttpRangeInputStreamTest {
     @Test
+    fun rateLimitRetainsRetryAfterAndDoesNotRetryTheSameRange() {
+        var requests = 0
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    requests++
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(429)
+                        .message("Too Many Requests")
+                        .header("Retry-After", "120")
+                        .body(ByteArray(0).toResponseBody())
+                        .build()
+                }.build()
+        HttpRangeInputStream(client, "https://media.example.test/audio", emptyMap(), 1024, prefetchAhead = false).use { input ->
+            val failure = assertFailsWith<HttpMediaStatusException> { input.read() }
+            assertEquals(429, failure.playbackHttpStatusCode)
+            assertEquals("120", failure.retryAfter)
+            assertEquals(1, requests)
+        }
+    }
+
+    @Test
     fun demandReadReplacesPrefetchCancelledBeforeItStarted() {
         var requests = 0
         val client =

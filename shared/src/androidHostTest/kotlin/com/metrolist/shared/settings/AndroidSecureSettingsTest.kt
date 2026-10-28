@@ -13,6 +13,7 @@ import java.security.InvalidKeyException
 import java.security.SecureRandom
 import javax.crypto.SecretKey
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
@@ -28,6 +29,60 @@ class AndroidSecureSettingsTest {
             .edit()
             .clear()
             .commit()
+    }
+
+    @Test
+    fun ordinarySettingsDoNotLoadTheKeyButSecretsStillMigrateAndDecrypt() {
+        val keyAccess = TestKeyAccess()
+        val backing = MapSettings("appLanguage" to "SYSTEM")
+        val settings = AndroidSecureSettings(context, backing, keyAccess)
+        assertEquals("SYSTEM", settings.getStringOrNull("appLanguage"))
+        assertNull(settings.getStringOrNull("innerTubeCookie"))
+        assertEquals(0, keyAccess.loads)
+        settings.putString("innerTubeCookie", "saved cookie")
+        assertEquals(1, keyAccess.loads)
+        val reopened = AndroidSecureSettings(context, backing, keyAccess)
+        assertEquals(1, keyAccess.loads)
+        assertEquals("saved cookie", reopened.getStringOrNull("innerTubeCookie"))
+        assertEquals(2, keyAccess.loads)
+        backing.putString("visitorData", "legacy visitor")
+        val migrated = AndroidSecureSettings(context, backing, keyAccess)
+        assertEquals("legacy visitor", migrated.getStringOrNull("visitorData"))
+        assertFalse(backing.hasKey("visitorData"))
+        assertEquals(3, keyAccess.loads)
+    }
+
+    @Test
+    fun customServerCredentialsMigrateToEncryptedSettings() {
+        val url = "wss://user:secret@host.example/ws?access_token=private"
+        val backing =
+            MapSettings().apply {
+                putString("listenTogetherServerUrl", url)
+                putString("listenTogetherCustomServers", url)
+            }
+        val settings = AndroidSecureSettings(context, backing, TestKeyAccess())
+        for (name in listOf("listenTogetherServerUrl", "listenTogetherCustomServers")) {
+            assertFalse(backing.hasKey(name))
+            assertEquals(url, settings.getStringOrNull(name))
+            val stored = context.getSharedPreferences("secure_settings", Context.MODE_PRIVATE).getString(name, null).orEmpty()
+            assertFalse("private" in stored)
+            assertFalse("secret" in stored)
+        }
+    }
+
+    @Test
+    fun failedMigrationAndWriteRetainPlaintextUntilEncryptionSucceeds() {
+        val keyAccess = TestKeyAccess()
+        keyAccess.current.unavailable = true
+        val delegate = MapSettings().apply { putString("innerTubeCookie", "original cookie") }
+        val settings = AndroidSecureSettings(context, delegate, keyAccess)
+
+        assertFails { settings.putString("innerTubeCookie", "replacement cookie") }
+        assertEquals("original cookie", delegate.getStringOrNull("innerTubeCookie"))
+        keyAccess.current.unavailable = false
+        settings.putString("innerTubeCookie", "replacement cookie")
+        assertNull(delegate.getStringOrNull("innerTubeCookie"))
+        assertEquals("replacement cookie", settings.getStringOrNull("innerTubeCookie"))
     }
 
     @Test
@@ -85,7 +140,13 @@ class AndroidSecureSettingsTest {
         var deletions = 0
             private set
 
-        override fun loadOrCreate(): SecretKey = current
+        var loads = 0
+            private set
+
+        override fun loadOrCreate(): SecretKey {
+            loads++
+            return current
+        }
 
         override fun delete() {
             deletions++

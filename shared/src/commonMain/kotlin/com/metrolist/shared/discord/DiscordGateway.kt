@@ -53,6 +53,10 @@ sealed interface GatewayEvent {
     ) : GatewayEvent
 
     data object RefreshToken : GatewayEvent
+
+    data class Fatal(
+        val code: Int,
+    ) : GatewayEvent
 }
 
 class DiscordGateway(
@@ -129,7 +133,7 @@ class DiscordGateway(
                             Logger.e(TAG, "WebSocket incoming loop error", e)
                         } finally {
                             val reason = closeReason.await()
-                            handleClose(reason?.code?.toInt() ?: 1000, remote = true, generation)
+                            handleClose(reason?.code?.toInt() ?: 1000, generation = generation)
                         }
                     }
                 } catch (e: CancellationException) {
@@ -145,7 +149,7 @@ class DiscordGateway(
                     if (!connectedDeferred.isCompleted) {
                         connectedDeferred.completeExceptionally(e)
                     }
-                    handleClose(4000, remote = false, generation, force = true)
+                    handleClose(4000, generation = generation, force = true)
                 }
             }
         connectionJob.invokeOnCompletion { error ->
@@ -169,9 +173,10 @@ class DiscordGateway(
         heartbeatJob?.cancel()
         heartbeatJob = null
         val generation = connectionGeneration.current()
+        if (code == 1000) connectionGeneration.next()
         val activeSession = session
         if (activeSession == null) {
-            if (connectionGeneration.isCurrent(generation)) isOpen = false
+            isOpen = false
             return
         }
         externalScope.launch(start = CoroutineStart.UNDISPATCHED) { closeSession(activeSession, code, reason, generation) }
@@ -185,9 +190,10 @@ class DiscordGateway(
         heartbeatJob?.cancel()
         heartbeatJob = null
         val generation = connectionGeneration.current()
+        if (code == 1000) connectionGeneration.next()
         val activeSession = session
         if (activeSession == null) {
-            if (connectionGeneration.isCurrent(generation)) isOpen = false
+            isOpen = false
             return
         }
         closeSession(activeSession, code, reason, generation, finalFrameJson)
@@ -230,7 +236,12 @@ class DiscordGateway(
                 throw cancelled
             } catch (error: Throwable) {
                 Logger.e(TAG, "Failed to close WebSocket", error)
-                handleClose(code, remote = false, generation)
+                handleClose(code, generation = generation)
+            } finally {
+                if (code == 1000 && session === activeSession) {
+                    session = null
+                    isOpen = false
+                }
             }
         }
     }
@@ -248,7 +259,7 @@ class DiscordGateway(
     internal suspend fun sendAndAwait(frameJson: String): Boolean =
         sendMutex.withLock {
             val activeSession = session
-            if (activeSession == null || !isOpen) return@withLock false
+            if (activeSession == null || !isOpen || !connectionAllowed()) return@withLock false
             try {
                 activeSession.send(frameJson)
                 true
@@ -364,7 +375,6 @@ class DiscordGateway(
 
     private suspend fun handleClose(
         code: Int,
-        remote: Boolean,
         generation: Long,
         force: Boolean = false,
     ) {
@@ -377,16 +387,12 @@ class DiscordGateway(
 
         _events.emit(GatewayEvent.Disconnected(code))
 
-        if (code == 1000 && remote) {
-            resetForFreshIdentify()
-            return
-        }
-
         val action = DiscordReconnectStrategy.decide(code, _sessionId != null, _currentSeq, _sessionId)
 
         when (action) {
             is ReconnectAction.SurfaceFatal -> {
                 resetForFreshIdentify()
+                _events.emit(GatewayEvent.Fatal(code))
             }
 
             is ReconnectAction.RefreshAndReIdentify -> {
@@ -394,7 +400,7 @@ class DiscordGateway(
             }
 
             is ReconnectAction.Resume, is ReconnectAction.ReIdentify -> {
-                delay(reconnectBackoff.nextDelayMs(rateLimited = code == 429).milliseconds)
+                delay(reconnectBackoff.nextDelayMs(rateLimited = code == 4008).milliseconds)
                 if (connectionGeneration.isCurrent(generation) && connectionAllowed()) performReconnect(action)
             }
         }

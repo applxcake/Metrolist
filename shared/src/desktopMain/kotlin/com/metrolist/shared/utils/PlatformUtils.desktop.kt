@@ -3,6 +3,7 @@ package com.metrolist.shared.utils
 import java.awt.Desktop
 import java.awt.GraphicsEnvironment
 import java.net.URI
+import java.util.Locale
 import kotlin.system.exitProcess
 
 actual fun restartApp() {
@@ -69,7 +70,7 @@ actual val isPullToRefreshSupported: Boolean = false
 
 actual val isDesktop: Boolean = true
 
-actual fun getSystemLanguage(): String =
-    java.util.Locale
-        .getDefault()
-        .language
+// Capture before the desktop host applies the app-language override.
+val desktopSystemLocale: Locale = Locale.getDefault()
+
+actual fun getSystemLanguage(): String = desktopSystemLocale.language

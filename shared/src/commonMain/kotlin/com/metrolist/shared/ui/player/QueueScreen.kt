@@ -85,11 +85,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -109,13 +104,14 @@ import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.clear_selection
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.delete
-import com.metrolist.shared.generated.resources.drag_to_reorder
+import com.metrolist.shared.generated.resources.deselect_track_by_artist
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.liked
 import com.metrolist.shared.generated.resources.lock_queue
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.n_selected
+import com.metrolist.shared.generated.resources.pause_track_by_artist
 import com.metrolist.shared.generated.resources.play_track_by_artist
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.queue_current_paused
@@ -143,7 +139,6 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.ReorderMenu
-import com.metrolist.shared.ui.components.consumeReorderHandleTouches
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.haptics.HapticType
@@ -318,10 +313,9 @@ fun QueueScreen(
             ?: -1
 
     LaunchedEffect(currentListIndex) {
-        if (!(session?.hasScrolledToCurrent ?: hasScrolledToCurrent) && currentListIndex >= 0) {
+        if (!hasScrolledToCurrent && currentListIndex >= 0) {
             lazyListState.scrollToItem(currentListIndex)
             hasScrolledToCurrent = true
-            session?.hasScrolledToCurrent = true
         }
     }
 
@@ -432,12 +426,13 @@ fun QueueScreen(
                             listModifier
                                 .focusRequester(queueFocusRequester)
                                 .focusRestorer()
-                                .onPreviewKeyEvent { event ->
-                                    if (isTv && !hasSelection && canControlPlayback && event.key == Key.DirectionRight) {
-                                        if (event.type == KeyEventType.KeyDown) toolbarFocusRequester.requestFocus()
-                                        true
-                                    } else {
-                                        false
+                                .focusProperties {
+                                    onExit = {
+                                        if (isTv && !hasSelection && canControlPlayback &&
+                                            requestedFocusDirection == FocusDirection.Right
+                                        ) {
+                                            toolbarFocusRequester.requestFocus()
+                                        }
                                     }
                                 }.focusGroup(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -474,7 +469,7 @@ fun QueueScreen(
                                                 onDragStarted = {
                                                     hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                 },
-                                            ).consumeReorderHandleTouches()
+                                            )
                                     } else {
                                         Modifier
                                     }
@@ -1031,7 +1026,12 @@ private fun TrackItem(
 
     val trackActionDescription =
         stringResource(
-            if (showSelectionCheckbox) Res.string.select_track_by_artist else Res.string.play_track_by_artist,
+            when {
+                showSelectionCheckbox && isSelected -> Res.string.deselect_track_by_artist
+                showSelectionCheckbox -> Res.string.select_track_by_artist
+                track.isPlaying -> Res.string.pause_track_by_artist
+                else -> Res.string.play_track_by_artist
+            },
             track.title,
             track.artist,
         )
@@ -1067,6 +1067,8 @@ private fun TrackItem(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
+                    onLongClickLabel = stringResource(Res.string.more_options),
+                    onLongClick = { onEvent(QueueEvent.OpenTrackMenu(track.entryKey, contextMenu.offset)) },
                 ).semantics {
                     contentDescription = trackActionDescription
                     selected = isSelected
@@ -1087,21 +1089,12 @@ private fun TrackItem(
                     ) + shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (LocalIsTv.current) {
-                        ReorderMenu(onMoveUp = onMoveUp, onMoveDown = onMoveDown, modifier = Modifier.size(36.dp))
-                    } else {
-                        Box(
-                            modifier = Modifier.size(36.dp).then(dragHandleModifier),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.Outlined.DragIndicator,
-                                contentDescription = stringResource(Res.string.drag_to_reorder),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
+                    ReorderMenu(
+                        onMoveUp = onMoveUp,
+                        onMoveDown = onMoveDown,
+                        modifier = Modifier.size(36.dp),
+                        dragHandleModifier = if (LocalIsTv.current) Modifier else dragHandleModifier,
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
                 }
             }
@@ -1303,7 +1296,6 @@ private fun ExplicitTag(
 class QueueSession internal constructor(
     val listState: LazyListState,
 ) {
-    internal var hasScrolledToCurrent by mutableStateOf(false)
     internal var selectedEntryKeys by mutableStateOf(setOf<Long>())
     internal var reorderableTracks by mutableStateOf(listOf<QueueTrack>())
     internal var trackMenuEntryKey by mutableStateOf<Long?>(null)
@@ -1399,7 +1391,8 @@ fun QueueScreen(
         }
 
     LaunchedEffect(uiState.queueEntryKeys, tracks) {
-        selectedEntryKeys = selectedEntryKeys.intersect(uiState.queueEntryKeys.toSet())
+        selectedEntryKeys =
+            selectedEntryKeys.intersect(tracks.filter { !it.isSuggested && it.canRemove }.mapTo(mutableSetOf(), QueueTrack::entryKey))
         trackMenuEntryKey = trackMenuEntryKey?.takeIf { it in uiState.queueEntryKeys }
         reorderableTracks = reconcileReorderedTracks(reorderableTracks, tracks, pendingReorder != null)
         if (pendingReorder != null && reorderableTracks.map(QueueTrack::uniqueKey) == tracks.map(QueueTrack::uniqueKey)) {
@@ -1582,7 +1575,7 @@ fun QueueScreen(
                 }
 
                 QueueEvent.SelectAll -> {
-                    selectedEntryKeys = uiState.queueEntryKeys.filterTo(mutableSetOf()) { it >= 0 }
+                    selectedEntryKeys = tracks.filter { !it.isSuggested && it.canRemove }.mapTo(mutableSetOf(), QueueTrack::entryKey)
                 }
 
                 QueueEvent.AddSelectedToPlaylist -> {

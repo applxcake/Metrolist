@@ -131,7 +131,10 @@ fun SharedSettingsScreen(
             inlinePages = host.inlinePages + SettingsPageId.EQUALIZER,
             pageContent = { page ->
                 if (page == SettingsPageId.EQUALIZER) {
-                    MetroEqScreen(rememberProfilePicker = host.rememberMetroEqProfilePicker)
+                    MetroEqScreen(
+                        rememberProfilePicker = host.rememberMetroEqProfilePicker,
+                        isAudioProcessingAvailable = host.isAudioProcessingAvailable,
+                    )
                 } else {
                     host.pageContent(page)
                 }
@@ -215,8 +218,7 @@ internal fun SharedSettingsRegistryScreen(
 
     var containerWidth by remember { mutableIntStateOf(0) }
     val expanded =
-        host.platform == SettingsPlatform.DESKTOP &&
-            with(LocalDensity.current) { containerWidth.toDp() >= 840.dp }
+        with(LocalDensity.current) { containerWidth.toDp() >= 840.dp }
     Box(
         modifier =
             modifier
@@ -916,16 +918,12 @@ internal fun SettingsNavigationRow(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontSize = titleFontSize,
-                maxLines = 1,
-                modifier = Modifier.singleLineMarquee(),
             )
             subtitle?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.singleLineMarquee(),
                 )
             }
         }
@@ -963,8 +961,6 @@ internal fun SettingsItemGroup(
                         it,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.singleLineMarquee(),
                     )
                 }
             }
@@ -996,9 +992,15 @@ private fun SettingsItemRow(
     onSettingValueChanged: () -> Unit,
     onClick: () -> Unit,
 ) {
+    val needsOutline = MaterialTheme.colorScheme.surfaceContainer == MaterialTheme.colorScheme.background
     if (item.control == SettingsControl.CUSTOM) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier.fillMaxWidth().border(
+                    width = if (needsOutline) 1.dp else 0.dp,
+                    color = if (needsOutline) MaterialTheme.colorScheme.outlineVariant else Color.Transparent,
+                    shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
+                ),
             shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
@@ -1041,8 +1043,22 @@ private fun SettingsItemRow(
                     .clip(shape)
                     .background(background)
                     .border(
-                        width = if (focused) 3.dp else 0.dp,
-                        color = if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        width =
+                            if (focused) {
+                                3.dp
+                            } else if (needsOutline) {
+                                1.dp
+                            } else {
+                                0.dp
+                            },
+                        color =
+                            if (focused) {
+                                MaterialTheme.colorScheme.primary
+                            } else if (needsOutline) {
+                                MaterialTheme.colorScheme.outlineVariant
+                            } else {
+                                Color.Transparent
+                            },
                         shape = shape,
                     ).then(
                         if (item.control == SettingsControl.SWITCH && item.checked != null) {
@@ -1084,8 +1100,7 @@ private fun SettingsItemRow(
                             } else {
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                             },
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f).singleLineMarquee(),
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 (item.annotatedDescription ?: item.description?.let(::AnnotatedString))?.let {
@@ -1093,8 +1108,6 @@ private fun SettingsItemRow(
                         it,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (item.enabled) 1f else 0.38f),
-                        maxLines = 1,
-                        modifier = Modifier.singleLineMarquee(),
                     )
                 }
             }
@@ -1116,8 +1129,7 @@ private fun SettingsItemRow(
                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                 },
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(max = 128.dp).singleLineMarquee(),
-                            maxLines = 1,
+                            modifier = Modifier.widthIn(max = 128.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                     }
@@ -1144,8 +1156,7 @@ private fun SettingsItemRow(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(max = 128.dp).singleLineMarquee(),
-                            maxLines = 1,
+                            modifier = Modifier.widthIn(max = 128.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                     }
@@ -1159,8 +1170,7 @@ private fun SettingsItemRow(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(max = 128.dp).singleLineMarquee(),
-                            maxLines = 1,
+                            modifier = Modifier.widthIn(max = 128.dp),
                         )
                     }
                 }
@@ -1223,15 +1233,11 @@ private fun NavigationPaneItem(
                 page.title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                modifier = Modifier.singleLineMarquee(),
             )
             Text(
                 page.subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier.singleLineMarquee(),
             )
         }
     }

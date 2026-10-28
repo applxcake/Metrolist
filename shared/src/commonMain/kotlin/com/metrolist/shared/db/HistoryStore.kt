@@ -10,6 +10,7 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -87,7 +88,7 @@ internal class HistorySyncIndex(
         rows.forEach(::add)
     }
 
-    fun find(token: String?): HistorySyncRow? = token?.let(tokens::get)
+    fun find(token: String?): HistorySyncRow? = token?.takeIf(String::isNotBlank)?.let(tokens::get)
 
     fun containsDay(
         songId: String,
@@ -95,7 +96,7 @@ internal class HistorySyncIndex(
     ): Boolean = (songId to playedAt / HISTORY_DAY_MS) in days
 
     fun add(row: HistorySyncRow) {
-        row.remoteFeedbackToken?.let { token ->
+        row.remoteFeedbackToken?.takeIf(String::isNotBlank)?.let { token ->
             val previous = tokens[token]
             if (previous == null || (previous.playTimeMs != null && row.playTimeMs == null) || previous.id == row.id) tokens[token] = row
         }
@@ -159,14 +160,15 @@ internal suspend fun MusicDatabase.historySyncIndex(entries: List<Pair<YouTubeHi
     return HistorySyncIndex(rows.values.sortedWith(compareByDescending<HistorySyncRow> { it.playedAt }.thenByDescending { it.id }))
 }
 
-suspend fun MusicDatabase.syncYouTubeHistory(estimate: (String, Int) -> Long?): Boolean =
+suspend fun MusicDatabase.syncYouTubeHistory(estimate: (String, Int, String) -> Long?): Boolean =
     historySyncMutex.withLock {
         val repository = GlobalYouTubeRepository.instance
         if (!repository.isHistorySyncEnabled()) return@withLock false
         val now = Clock.System.now().toEpochMilliseconds()
         if (now - lastHistorySyncMs < 5 * 60_000L) return@withLock false
+        val contentLanguage = GlobalInnerTube.instance.locale.hl
         val result = repository.getHistoryResult()
-        val entries = result.entries.mapIndexed { index, entry -> entry to estimate(entry.playedText, index) }
+        val entries = result.entries.mapIndexed { index, entry -> entry to estimate(entry.playedText, index, contentLanguage) }
         val known = historySyncIndex(entries)
         var changed = false
         entries.forEach { (entry, playedAt) ->
@@ -190,8 +192,10 @@ internal suspend fun MusicDatabase.applyYouTubeHistoryEntry(
         rows.update(existing, playedAt)
         return true
     }
-    if (existing != null || rows.containsDay(entry.song.id, playedAt)) return false
-    val id = recordHistoryPlay(entry.song, playedAt, "YOUTUBE", entry.feedbackToken, remoteSynced = true) ?: return false
+    if (existing != null || (entry.feedbackToken.isNullOrBlank() && rows.containsDay(entry.song.id, playedAt))) return false
+    val id =
+        recordHistoryPlay(entry.song, playedAt, "YOUTUBE", entry.feedbackToken?.takeIf(String::isNotBlank), remoteSynced = true)
+            ?: return false
     rows.add(HistorySyncRow(id, entry.song.id, playedAt, "YOUTUBE", entry.feedbackToken, null, true))
     return true
 }
@@ -381,3 +385,22 @@ suspend fun MusicDatabase.recentVisibleHistory(
     before: HistoryCursor? = null,
     catalogArtistIds: Boolean = false,
 ): List<StoredHistoryRow> = visibleHistoryRows(limit, sinceMs, untilMs, before, catalogArtistIds)
+
+suspend fun MusicDatabase.deleteHistoryEntries(
+    ids: Set<Long>,
+    removeRemote: (suspend (List<String>) -> Unit)? = null,
+) {
+    if (ids.isEmpty()) return
+    val chunks = ids.toList().chunked(500)
+    if (removeRemote != null) {
+        val tokens =
+            chunks
+                .flatMap { dao().historyTokens(it) }
+                .filter(String::isNotBlank)
+                .distinct()
+        removeRemote(tokens)
+    }
+    withDatabaseTransaction {
+        chunks.forEach { dao().deleteHistoryIds(it) }
+    }
+}

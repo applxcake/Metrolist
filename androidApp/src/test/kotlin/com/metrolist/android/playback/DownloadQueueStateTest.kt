@@ -85,6 +85,31 @@ class DownloadQueueStateTest {
     }
 
     @Test
+    fun cancelAllPreservesCompletedSongsForLaterTrackedDownloads() {
+        val done = DownloadRequest(song("done"), DownloadQueueState.COMPLETED, enqueuedAt = 1L)
+        val active = DownloadRequest(song("active"), DownloadQueueState.RUNNING, enqueuedAt = 1L)
+        val cancelled = cancelDownloadQueue(listOf(done, active))
+        assertEquals(done, cancelled.first())
+        assertEquals(DownloadQueueState.CANCELLED, cancelled.last().state)
+        val restored = mergeTrackedPlaylistDownloads(cancelled, listOf(song("done"), song("active")), 2L)
+        assertEquals(DownloadQueueState.QUEUED, restored.first().state)
+        assertEquals(DownloadQueueState.CANCELLED, restored.last().state)
+    }
+
+    @Test
+    fun repeatedBatchPreservesPendingRequestsAndAddsOnlyNewSongs() {
+        val original =
+            listOf(
+                DownloadRequest(song("queued"), DownloadQueueState.QUEUED, enqueuedAt = 1L),
+                DownloadRequest(song("running"), DownloadQueueState.RUNNING, enqueuedAt = 1L),
+            )
+        assertEquals(original, mergeDownloadQueue(original, original.map { it.song }, 2L))
+        val changed = mergeDownloadQueue(original, original.map { it.song } + song("new"), 2L)
+        assertEquals(original, changed.take(2))
+        assertEquals("new", changed.last().song.id)
+    }
+
+    @Test
     fun trackedPlaylistReconciliationQueuesOnlyNewSongs() {
         val songs = listOf(song("a"), song("b"), song("b"))
 

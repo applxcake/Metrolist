@@ -43,7 +43,7 @@ class DownloadSpaceBudgetTest {
         budget.beforeWrite(5)
         assertEquals(1, queries)
         space = 101
-        assertThrows(IllegalStateException::class.java) { budget.beforeWrite(1) }
+        assertThrows(InsufficientAudioStorageException::class.java) { budget.beforeWrite(1) }
         assertEquals(2, queries)
     }
 }

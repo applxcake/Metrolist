@@ -23,6 +23,10 @@ Android lint uses `androidApp/lint-baseline.xml`. Translation and resource check
 
 Live YouTube tests are opt-in and never run in CI. See [InnerTube live tests](innertube.md#live-tests).
 
+`.editorconfig` changes run Android and desktop ktlint checks. Flatpak manifest and Makefile changes run manifest parsing and packaging-target dry runs in repository checks.
+
+`make ios-test` parses all Swift host sources with the iOS Simulator SDK on macOS; it requires Xcode command-line tools.
+
 ## Repository scripts
 
 Run the relevant tests when changing scripts, translations, hooks or packaging:
@@ -31,7 +35,9 @@ Run the relevant tests when changing scripts, translations, hooks or packaging:
 python3 scripts/check_compose_resource_escapes.py
 python3 scripts/test_compose_resource_escapes.py
 python3 scripts/test_hooks.py
+python3 scripts/test_deps.py
 python3 scripts/test_build_ios.py
+python3 scripts/test_deps.py
 python3 scripts/test_build_appimage.py
 python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
 python3 .github/tests/test_desktop_launcher.py
@@ -77,7 +83,7 @@ Preserve these rules when changing workflows:
 
 - Verification builds use `-Pmetrolist.sourceRevision=` to avoid invalidating Kotlin compilation on every commit. Published packages retain the real revision. On iOS, clear it only for backend tests, not the Xcode archive.
 - Give each distinct task graph its own `prepare-ci-gradle` cache scope. Android debug and release, and iOS tests and packaging, must not overwrite each other's caches.
-- Do not persist the configuration cache for builds that read credentials during configuration. Release Android and desktop packaging use `--no-configuration-cache` to avoid serializing secrets into a cache entry.
+- Do not persist the configuration cache for builds that read credentials during configuration, including Android debug and iOS jobs. Release Android and desktop packaging use `--no-configuration-cache` to avoid serializing secrets into a cache entry.
 - Pull requests may restore caches but must not save them. Keep native cache keys specific to runner architecture, OS and toolchain. iOS caches `~/.konan` separately; test and packaging jobs must both pass.
 - Release Android skips `lintVitalRelease` with `-x` because debug verification already runs lint. Do not replace this with `checkReleaseBuilds = false`, which unregisters the task.
 

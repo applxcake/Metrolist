@@ -11,14 +11,20 @@ import kotlin.test.assertEquals
 
 class SpeedDialPolicyTest {
     @Test
-    fun mergedSpeedDialReservesSurpriseSlotAfterDeduplication() {
+    fun everyStoredPinIsVisible() {
+        val pins = List(27) { song("pin-$it") }
+        assertEquals(pins, mergeSpeedDialItems(pins, listOf(song("extra"))))
+    }
+
+    @Test
+    fun mergedSpeedDialKeepsAllSupportedPinsAndDeduplicatesRecommendations() {
         val pins = listOf(song("pinned"), song("duplicate"))
         val recommendations = listOf(song("duplicate")) + List(30) { song("recommendation-$it") }
 
         val result = mergeSpeedDialItems(pins, recommendations)
 
-        assertEquals(pins + recommendations.drop(1).take(24), result)
-        assertEquals(27, result.size + if (shouldShowSpeedDialSurprise(result.size, false)) 1 else 0)
+        assertEquals(pins + recommendations.drop(1).take(25), result)
+        assertEquals(28, result.size + if (shouldShowSpeedDialSurprise(result.size, false)) 1 else 0)
     }
 
     @Test

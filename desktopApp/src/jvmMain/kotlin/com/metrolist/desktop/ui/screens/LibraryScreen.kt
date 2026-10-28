@@ -106,7 +106,6 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -152,6 +151,12 @@ fun LibraryScreen(
     var isSearchOpen by remember { mutableStateOf(false) }
     val hiddenItemVersion by HiddenLibraryItems.version.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(UiState.createPlaylistRequested) {
+        if (UiState.createPlaylistRequested) {
+            showCreateDialog = true
+            UiState.createPlaylistRequested = false
+        }
+    }
     var showNewPlaylistMenu by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
     var playlistToRename by remember { mutableStateOf<PlaylistItem?>(null) }
@@ -172,6 +177,8 @@ fun LibraryScreen(
                 autoPlaylists = autoPlaylists,
                 hiddenItemKeys = hiddenItemKeys,
                 isLoading = LibraryContentState.isLibraryLoading,
+                error = LibraryContentState.libraryError,
+                onRetry = { LibraryContentState.fetchLibraryData(force = true) },
                 isGridView = isGridView,
                 selectedFilter = selectedFilter,
                 manualOrder = manualOrder,
@@ -206,8 +213,17 @@ fun LibraryScreen(
                     searchQuery = it
                     LibraryContentState.updateLibrarySearchQuery(it)
                 },
-                onSearchToggle = { isSearchOpen = !isSearchOpen },
+                onSearchToggle = {
+                    isSearchOpen = !isSearchOpen
+                    if (!isSearchOpen) {
+                        searchQuery = ""
+                        LibraryContentState.updateLibrarySearchQuery("")
+                    }
+                },
                 contentMatchedSongs = LibraryContentState.contentMatchedSongs,
+                contentSearchHasMore = LibraryContentState.contentSearchHasMore.collectAsState().value,
+                onLoadMoreContentMatches = LibraryContentState::loadMoreContentMatches,
+                onSearchDescendingChange = LibraryContentState::setSearchDescending,
                 scrollState = libraryGridState,
                 itemContainer = { hiddenItem, item, onClick, itemContent ->
                     val playlist = item as? PlaylistItem
@@ -336,35 +352,33 @@ fun LibraryScreen(
                 },
             )
         }
-        if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
-            Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)) {
-                ExtendedFloatingActionButton(
-                    expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
-                    onClick = { showNewPlaylistMenu = true },
-                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(Res.string.new_playlist)) },
-                )
-                DropdownMenuPopup(
-                    expanded = showNewPlaylistMenu,
-                    onDismissRequest = { showNewPlaylistMenu = false },
-                ) {
-                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.create_playlist)) },
-                            onClick = {
-                                showNewPlaylistMenu = false
-                                showCreateDialog = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.import_playlist)) },
-                            onClick = {
-                                showNewPlaylistMenu = false
-                                UiState.openPlaylistImportRequested = true
-                                UiState.showSettings = true
-                            },
-                        )
-                    }
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)) {
+            ExtendedFloatingActionButton(
+                expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
+                onClick = { showNewPlaylistMenu = true },
+                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                text = { Text(stringResource(Res.string.new_playlist)) },
+            )
+            DropdownMenuPopup(
+                expanded = showNewPlaylistMenu,
+                onDismissRequest = { showNewPlaylistMenu = false },
+            ) {
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.create_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            showCreateDialog = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.import_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            UiState.openPlaylistImportRequested = true
+                            UiState.showSettings = true
+                        },
+                    )
                 }
             }
         }

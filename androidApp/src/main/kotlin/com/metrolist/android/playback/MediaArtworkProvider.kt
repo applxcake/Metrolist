@@ -52,7 +52,7 @@ private fun artworkContentUri(
     key: String,
     url: String,
 ): Uri {
-    if (url.toUri().scheme == "https") MediaArtworkProvider.approve(key, url)
+    MediaArtworkProvider.approve(key, url)
     return Uri
         .Builder()
         .scheme("content")
@@ -93,13 +93,14 @@ class MediaArtworkProvider : ContentProvider() {
             throw SecurityException()
         }
         val key = uri.getQueryParameter("key") ?: throw FileNotFoundException()
+        val url = synchronized(approvedArtwork) { approvedArtwork[key] } ?: throw FileNotFoundException()
         val appContext = context ?: throw FileNotFoundException()
         val loader = appContext.imageLoader
         val cache = loader.diskCache
         try {
             return openMediaArtwork(cache, key)
         } catch (_: FileNotFoundException) {
-            val url = synchronized(approvedArtwork) { approvedArtwork[key] } ?: throw FileNotFoundException()
+            if (url.toUri().scheme != "https") throw FileNotFoundException()
             return try {
                 runBlocking(Dispatchers.IO) {
                     withTimeout(30_000) {

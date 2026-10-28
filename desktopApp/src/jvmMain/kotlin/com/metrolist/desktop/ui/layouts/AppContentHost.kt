@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.BrowseState
 import com.metrolist.desktop.state.content.LibraryContentState
@@ -67,6 +68,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.listentogether.ListenTogetherHostChangeEvents
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationTransition
 import com.metrolist.shared.ui.navigation.Screen
@@ -84,6 +86,7 @@ fun AppContentHost(
     onSearchChange: (String) -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
+    ListenTogetherHostChangeEvents(ListenTogetherState.listenTogetherManager) { AppState.snackbarHostState.showSnackbar(it) }
     val deviceConnectState by DesktopDeviceConnect.manager.state.collectAsState()
     if (Settings.shared.deviceConnectAvailable) {
         DeviceConnectPairingHost(

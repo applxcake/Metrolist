@@ -208,7 +208,10 @@ data class LibraryItemsResult(
     val unresolvedPlaylistEditabilityIds: Set<String> = emptySet(),
 )
 
-fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> = playlistSongOccurrences().distinctBy { it.id to it.playlistSetVideoId }
+fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> =
+    playlistSongOccurrences().distinctBy {
+        listOf(it.id, it.playlistSetVideoId, it.playlistLocalMappingId, it.playlistAddedOrder)
+    }
 
 internal fun Map<String, List<YTItem>>.playlistSongOccurrences(): List<SongItem> {
     fun List<YTItem>.asSongs(): List<SongItem> =
@@ -565,14 +568,21 @@ class YouTubeRepository(
             Result.failure(e)
         }
 
-    /** Returns the uploads once one outside [knownIds] is listed, or null if YouTube is still processing it. */
-    suspend fun awaitProcessedUpload(knownIds: Set<String>): List<SongItem>? {
+    /** Upload responses have no track ID, so keep refreshing for the full processing window. */
+    suspend fun awaitProcessedUpload(
+        knownIds: Set<String>,
+        onUpdate: (List<SongItem>) -> Unit = {},
+    ): List<SongItem>? {
+        var processed: List<SongItem>? = null
         repeat(UPLOAD_PROCESSING_POLLS) {
             delay(UPLOAD_PROCESSING_POLL_INTERVAL)
             val songs = getLibraryUploadSongsResult(limit = null).getOrNull() ?: return@repeat
-            if (songs.any { it.id !in knownIds }) return songs
+            if (songs.any { it.id !in knownIds }) {
+                processed = songs
+                onUpdate(songs)
+            }
         }
-        return null
+        return processed
     }
 
     private suspend fun offlineArtist(channelId: String): ArtistPageResult =
@@ -599,25 +609,41 @@ class YouTubeRepository(
     suspend fun getArtistSongs(
         channelId: String,
         page: ArtistPageResult? = null,
-    ): List<SongItem> = loadArtistSongs(page ?: getArtist(channelId), ::getBrowseItems)
+        onFailure: suspend () -> Unit = {},
+    ): List<SongItem> =
+        try {
+            loadArtistSongs(page ?: getArtist(channelId)) { browseId, params ->
+                val result = getAllBrowseItems(browseId, params)
+                check(result.complete) { "Artist songs pagination ended before the final page" }
+                result.items
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            onFailure()
+            emptyList()
+        }
 
     suspend fun getPlaylist(
         playlistId: String,
         applyContentFilters: Boolean = true,
         allowOfflineFallback: Boolean = true,
-    ): Map<String, List<YTItem>> =
+    ): Map<String, List<YTItem>> = getPlaylistResult(playlistId, applyContentFilters, allowOfflineFallback).getOrDefault(emptyMap())
+
+    suspend fun getPlaylistResult(
+        playlistId: String,
+        applyContentFilters: Boolean = true,
+        allowOfflineFallback: Boolean = true,
+    ): Result<Map<String, List<YTItem>>> =
         try {
             val initial = getPlaylistPageData(playlistId, applyContentFilters)
-            if (initial.isOffline && !allowOfflineFallback) {
-                emptyMap()
-            } else {
-                completePlaylistPage(initial, applyContentFilters).sections
-            }
+            check(!initial.isOffline || allowOfflineFallback) { "Playlist is only available offline" }
+            Result.success(completePlaylistPage(initial, applyContentFilters).sections)
         } catch (e: CancellationException) {
             throw e
         } catch (error: Exception) {
             YtLogger.e(TAG, "getPlaylist failed type=${error::class.simpleName ?: "unknown"}")
-            emptyMap()
+            Result.failure(error)
         }
 
     suspend fun getPlaylistPageData(
@@ -811,18 +837,22 @@ class YouTubeRepository(
     fun getPodcastPages(
         podcastId: String,
         savedEpisodes: List<EpisodeItem> = emptyList(),
+        initialPage: PodcastPage? = null,
     ): Flow<PodcastPage> =
         flow {
             val session = innerTube.sessionSnapshot()
-            val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = podcastId, setLogin = true)
-            check(response.status.isSuccess()) { "Podcast browse failed with HTTP ${response.status.value}" }
+            require(initialPage == null || initialPage.podcast.id == podcastId)
             val first =
-                withContext(responseDecodeDispatcher) {
-                    YouTubePodcastParser.parsePodcast(
-                        response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT),
-                        podcastId,
-                        savedEpisodes,
-                    )
+                initialPage ?: run {
+                    val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = podcastId, setLogin = true)
+                    check(response.status.isSuccess()) { "Podcast browse failed with HTTP ${response.status.value}" }
+                    withContext(responseDecodeDispatcher) {
+                        YouTubePodcastParser.parsePodcast(
+                            response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT),
+                            podcastId,
+                            savedEpisodes,
+                        )
+                    }
                 }
             requireCurrentSession(session)
             emitAll(
@@ -835,7 +865,10 @@ class YouTubeRepository(
             )
         }
 
-    suspend fun getPodcast(podcastId: String): PodcastPage? =
+    suspend fun getPodcast(
+        podcastId: String,
+        initialPage: PodcastPage? = null,
+    ): PodcastPage? =
         try {
             val session = innerTube.sessionSnapshot()
             val savedEpisodes = getSavedEpisodes(limit = null)
@@ -843,7 +876,7 @@ class YouTubeRepository(
             val episodes = mutableListOf<EpisodeItem>()
             var last: PodcastPage? = null
             try {
-                getPodcastPages(podcastId, savedEpisodes).collect { page ->
+                getPodcastPages(podcastId, savedEpisodes, initialPage).collect { page ->
                     episodes.addAll(page.episodes)
                     last = page
                 }
@@ -1171,8 +1204,9 @@ class YouTubeRepository(
         query: String,
         recordSearchHistory: Boolean = false,
     ): SearchSummaryPage {
+        val wasConnected = PlaybackNetworkStateStore.current.connected
         val remote =
-            if (PlaybackNetworkStateStore.current.connected) {
+            if (wasConnected) {
                 searchOperations.getSearchSummary(
                     query,
                     recordSearchHistory,
@@ -1189,10 +1223,11 @@ class YouTubeRepository(
                 SearchSummary(getString(Res.string.artists), local.filterIsInstance<ArtistItem>()),
                 SearchSummary(getString(Res.string.playlists), local.filterIsInstance<PlaylistItem>()),
             ).filter { it.items.isNotEmpty() },
+            onlineSearchFailed = wasConnected,
         )
     }
 
-    suspend fun getSearchSuggestions(query: String): SearchSuggestions = searchOperations.getSearchSuggestions(query)
+    suspend fun getSearchSuggestions(query: String): SearchSuggestions? = searchOperations.getSearchSuggestions(query)
 
     suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry>? = searchOperations.getSearchHistory()
 
@@ -1205,19 +1240,24 @@ class YouTubeRepository(
         filter: SearchFilter,
         continuation: String? = null,
         recordSearchHistory: Boolean = false,
+        allowOfflineFallback: Boolean = true,
     ): SearchResultPage {
+        check(allowOfflineFallback || PlaybackNetworkStateStore.current.connected) { "Network unavailable for track resolution" }
+        val wasConnected = PlaybackNetworkStateStore.current.connected
         val remote =
-            if (PlaybackNetworkStateStore.current.connected) {
+            if (wasConnected) {
                 searchOperations.searchFiltered(
                     query,
                     filter,
                     continuation,
                     recordSearchHistory,
+                    throwOnFailure = !allowOfflineFallback,
                 )
             } else {
                 null
             }
-        if (remote != null || continuation != null) return remote ?: SearchResultPage(emptyList())
+        if (remote != null) return remote
+        check(continuation == null) { "Search continuation failed" }
         val local =
             searchOffline(query).filter {
                 when (filter) {
@@ -1230,7 +1270,7 @@ class YouTubeRepository(
                     SearchFilter.PODCAST, SearchFilter.PROFILE -> false
                 }
             }
-        return SearchResultPage(local)
+        return SearchResultPage(local, onlineSearchFailed = wasConnected)
     }
 
     /**
@@ -1561,29 +1601,62 @@ class YouTubeRepository(
 
     suspend fun getUserPlaylists(): List<PlaylistItem> = getUserPlaylistsResult().items.filterIsInstance<PlaylistItem>()
 
-    suspend fun resolveMissingPlaylistCounts(items: List<YTItem>): List<YTItem> =
+    private data class CachedPlaylistCount(
+        val resolvedAt: Long,
+        val sourceCount: String?,
+        val count: String?,
+        val author: String?,
+    )
+
+    private val playlistCounts = mutableMapOf<Pair<InnerTube.SessionSnapshot, String>, CachedPlaylistCount>()
+
+    suspend fun resolveMissingPlaylistCounts(
+        items: List<YTItem>,
+        onResolved: suspend (PlaylistItem) -> Unit = {},
+    ): List<YTItem> =
         coroutineScope {
+            val requestSession = innerTube.sessionSnapshot()
+            val now = Clock.System.now().toEpochMilliseconds()
+            synchronized(playlistLibraryLock) {
+                playlistCounts.entries.removeAll { it.key.first != requestSession || now - it.value.resolvedAt >= 5 * 60_000L }
+            }
             items.chunked(PLAYLIST_EDITABILITY_CONCURRENCY).flatMap { batch ->
                 batch
                     .map { item ->
                         async {
                             if (item !is PlaylistItem || parseDisplayCount(item.songCount) != null) return@async item
-                            try {
-                                val detail =
-                                    getPlaylistPageData(item.id, applyContentFilters = false)
-                                        .sections["header"]
-                                        ?.firstOrNull() as? PlaylistItem
-                                item.copy(
-                                    songCount = detail?.songCount?.takeIf { parseDisplayCount(it) != null } ?: item.songCount,
-                                    author = item.author ?: detail?.author,
-                                )
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                item
-                            }
+                            val key = requestSession to item.id
+                            val cached =
+                                synchronized(playlistLibraryLock) { playlistCounts[key] }
+                                    ?.takeIf { it.sourceCount == item.songCount }
+                            val resolved =
+                                cached ?: try {
+                                    requireCurrentSession(requestSession)
+                                    val detail =
+                                        getPlaylistPageData(item.id, applyContentFilters = false)
+                                            .sections["header"]
+                                            ?.firstOrNull() as? PlaylistItem
+                                    requireCurrentSession(requestSession)
+                                    CachedPlaylistCount(
+                                        now,
+                                        item.songCount,
+                                        detail?.songCount?.takeIf { parseDisplayCount(it) != null },
+                                        detail?.author,
+                                    ).also { synchronized(playlistLibraryLock) { playlistCounts[key] = it } }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            item.copy(songCount = resolved?.count ?: item.songCount, author = item.author ?: resolved?.author)
                         }
                     }.awaitAll()
+                    .also { resolved ->
+                        requireCurrentSession(requestSession)
+                        resolved.zip(batch).forEach { (item, original) ->
+                            if (item is PlaylistItem && item != original) onResolved(item)
+                        }
+                    }
             }
         }
 

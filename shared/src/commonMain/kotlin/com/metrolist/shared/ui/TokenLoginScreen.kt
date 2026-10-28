@@ -65,10 +65,8 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -368,7 +366,20 @@ fun TokenLoginScreen(
     val authManager = remember { AuthManager() }
     val coroutineScope = rememberCoroutineScope()
 
-    var rawToken by remember { mutableStateOf("") }
+    var rawToken by remember {
+        mutableStateOf(
+            buildTokenText(
+                authManager.innerTubeCookie,
+                authManager.visitorData,
+                authManager.dataSyncId,
+                authManager.authUser,
+                authManager.accountName,
+                authManager.accountEmail,
+                authManager.accountChannelHandle,
+            ),
+        )
+    }
+    var tokenEdited by remember { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
     var hasSavedToken by remember { mutableStateOf(authManager.innerTubeCookie.isNotBlank()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -391,10 +402,13 @@ fun TokenLoginScreen(
                 if (!freshVisitorData.isNullOrBlank()) {
                     savedVisitorData = freshVisitorData
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (_: Exception) {
             }
         }
 
+        if (tokenEdited) return@LaunchedEffect
         hasSavedToken = savedCookie.isNotBlank()
         rawToken =
             buildTokenText(
@@ -445,6 +459,7 @@ fun TokenLoginScreen(
                         text = text,
                         rawToken = rawToken,
                         onRawTokenChange = { newValue ->
+                            tokenEdited = true
                             rawToken = newValue
                             errorMessage = null
                             val parsedCookie = parseToken(newValue).cookie
@@ -488,24 +503,27 @@ fun TokenLoginScreen(
                                                     authManager.accountThumbnail,
                                                 ),
                                         )
-                                    withContext(Dispatchers.IO) {
-                                        authManager.saveCredentials(
-                                            cookie = credentials.cookie,
-                                            visitorData = credentials.visitorData,
-                                            dataSyncId = credentials.dataSyncId,
-                                            accountInfo = credentials.accountInfo,
-                                            authUser = credentials.authUser,
-                                        )
-                                    }
-
-                                    withTimeoutOrNull(10_000L.milliseconds) {
-                                        authManager.fetchAndSaveAccountInfo()
+                                    val validated =
+                                        withTimeoutOrNull(10_000L.milliseconds) {
+                                            authManager.validateAndSaveCredentials(
+                                                cookie = credentials.cookie,
+                                                visitorData = credentials.visitorData,
+                                                dataSyncId = credentials.dataSyncId,
+                                                authUser = credentials.authUser,
+                                            )
+                                        } == true
+                                    if (!validated) {
+                                        errorMessage = text.loginFailed
+                                        return@launch
                                     }
                                     SongLikeState.refreshLikesFromRemoteAsync()
                                     isSaving = false
                                     onNavigateBack()
+                                } catch (error: CancellationException) {
+                                    throw error
                                 } catch (_: Exception) {
                                     errorMessage = text.loginFailed
+                                } finally {
                                     isSaving = false
                                 }
                             }

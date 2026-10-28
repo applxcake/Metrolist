@@ -81,6 +81,29 @@ class LibraryPresentationTest {
         }
 
     @Test
+    fun searchExcludesHiddenBlockedAndFilteredSongs() =
+        runTest {
+            val visible = SongItem("visible", "Match", null, emptyList(), null)
+            val blocked = visible.copy(id = "blocked")
+            val hidden = visible.copy(id = "hidden")
+            val explicit = visible.copy(id = "explicit", isExplicit = true)
+            Settings.shared.setSongBlocked(blocked.id, true)
+            Settings.shared.hideExplicit = true
+            val presentation = LibraryPresentation(StandardTestDispatcher(testScheduler))
+            val search =
+                input.copy(
+                    items = emptyList(),
+                    filter = null,
+                    searchQuery = "Match",
+                    hiddenItemKeys = setOf(HiddenLibraryItemKey(HiddenLibraryItemType.OTHER, hidden.id)),
+                    contentMatchedSongs = listOf(visible, blocked, hidden, explicit),
+                )
+            assertEquals(listOf(visible), presentation.prepare(search))
+            Settings.shared.setSongBlocked(blocked.id, false)
+            assertEquals(listOf(visible, blocked), presentation.prepare(search.copy(contentFilterVersion = 1)))
+        }
+
+    @Test
     fun cancelledPreparationKeepsTheLastCompleteSnapshot() =
         runTest {
             val presentation = LibraryPresentation(StandardTestDispatcher(testScheduler))

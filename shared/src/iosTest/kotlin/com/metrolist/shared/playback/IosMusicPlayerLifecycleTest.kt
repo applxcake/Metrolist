@@ -10,7 +10,9 @@ import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.maxBitmapSize
 import coil3.size.Size
+import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
@@ -18,6 +20,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -30,7 +33,9 @@ import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.AVPlayerItemFailedToPlayToEndTimeNotification
 import platform.AVFoundation.currentItem
+import platform.AVFoundation.volume
 import platform.Foundation.NSNotificationCenter
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -39,6 +44,62 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class IosMusicPlayerLifecycleTest {
+    @Test
+    fun pcmNormalizationBoostsQuietSamplesAndStillProtectsPeaks() {
+        Settings.shared.audioBoostDb = 0f
+        val gain = MutableStateFlow(playbackNormalizationGain(null, true, LoudnessLevel.BALANCED, -30.0))
+        val tap =
+            IosAudioTapState(gain).apply {
+                sampleRate = 48_000
+                channelCount = 2
+                equalizer = ParametricEqualizer(sampleRate, channelCount)
+                samples = floatArrayOf(0.1f, -0.1f)
+            }
+        tap.process(2)
+        assertTrue(tap.samples[0] > 0.14f)
+        assertEquals(-tap.samples[0], tap.samples[1])
+        tap.samples = floatArrayOf(0.9f, -0.9f)
+        tap.process(2)
+        assertTrue(tap.samples.all { abs(it) <= 0.98f })
+        gain.value = 1f
+        tap.equalizer = ParametricEqualizer(48_000, 2)
+        tap.samples = floatArrayOf(0.1f, -0.1f)
+        tap.process(2)
+        assertEquals(0.1f, tap.samples[0])
+    }
+
+    @Test
+    fun normalizationUsesPerceptualLoudnessAndReactsToLevelChanges() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.audioNormalization = true
+            Settings.shared.loudnessLevel = LoudnessLevel.BALANCED
+            val native = AVPlayer()
+            val player = MusicPlayer(native) { 1f }
+            val resource =
+                PlaybackResource(
+                    "song",
+                    "https://example.invalid/audio.m3u8",
+                    emptyMap(),
+                    -10.0,
+                    null,
+                    perceptualLoudnessDb = -10.0,
+                    requireBoundedRange = false,
+                )
+            try {
+                player.play(song, resource, startPlaying = false)
+                runCurrent()
+                assertEquals(playbackNormalizationGain(-10.0, true, LoudnessLevel.BALANCED, -10.0), native.volume)
+                Settings.shared.loudnessLevel = LoudnessLevel.AGGRESSIVE
+                Snapshot.sendApplyNotifications()
+                runCurrent()
+                // AVPlayer volume only attenuates; HLS bypasses the tap, so the boost is capped at unity.
+                assertEquals(playbackNormalizationGain(-10.0, true, LoudnessLevel.AGGRESSIVE, -10.0).coerceAtMost(1f), native.volume)
+            } finally {
+                player.release()
+            }
+        }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))

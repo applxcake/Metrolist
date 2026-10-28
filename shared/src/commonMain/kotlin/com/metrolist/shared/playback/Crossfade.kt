@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.LoudnessLevel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,6 +62,21 @@ fun shouldStartPlaybackCrossfade(
     fadeDurationMs: Long,
     incomingIsRendering: Boolean,
 ): Boolean = incomingIsRendering && currentPositionMs > 0L && durationMs - currentPositionMs in 1L..fadeDurationMs
+
+fun songsShareAlbum(
+    first: SongItem?,
+    second: SongItem?,
+): Boolean {
+    val firstAlbum = first?.album ?: return false
+    val secondAlbum = second?.album ?: return false
+    if (!firstAlbum.id.isNullOrBlank() || !secondAlbum.id.isNullOrBlank()) {
+        return !firstAlbum.id.isNullOrBlank() && firstAlbum.id == secondAlbum.id
+    }
+    return firstAlbum.name.isNotBlank() && firstAlbum.name == secondAlbum.name &&
+        first.artists.isNotEmpty() &&
+        first.artists.map { it.id?.takeIf(String::isNotBlank) ?: it.name }.toSet() ==
+        second.artists.map { it.id?.takeIf(String::isNotBlank) ?: it.name }.toSet()
+}
 
 fun playbackCrossfadeDurationMs(
     enabled: Boolean,

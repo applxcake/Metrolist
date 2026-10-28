@@ -21,6 +21,7 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.set
 import kotlinx.cinterop.staticCFunction
 import kotlinx.cinterop.value
+import kotlinx.coroutines.flow.StateFlow
 import platform.AVFoundation.AVAsset
 import platform.AVFoundation.AVAssetTrack
 import platform.AVFoundation.AVMediaTypeAudio
@@ -47,19 +48,34 @@ import platform.MediaToolbox.kMTAudioProcessingTapCallbacksVersion_0
 import platform.MediaToolbox.kMTAudioProcessingTapCreationFlag_PreEffects
 import platform.darwin.OSStatus
 
-private class IosAudioTapState {
+internal class IosAudioTapState(
+    val normalizationGain: StateFlow<Float>,
+) {
     var sampleRate = 0
     var channelCount = 0
     var maxFrames = 0
     var supportsFloat32 = false
     var samples = FloatArray(0)
     var equalizer: ParametricEqualizer? = null
+
+    fun process(sampleCount: Int) {
+        val eq = equalizer ?: return
+        val current = EqualizerProfiles.configuration
+        eq.update(current.profile)
+        val gainDb = current.preampDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
+        // Apply positive normalization before peak protection; AVPlayer handles attenuation and fades.
+        val gain = normalizationGain.value
+        for (index in 0 until sampleCount) samples[index] *= gain
+        eq.processPcmFloat(samples, sampleCount, gainDb)
+        AudioSpectrumMeter.accept(samples, sampleCount, channelCount, sampleRate, eq.gainReductionDb.toFloat())
+    }
 }
 
 @OptIn(ExperimentalForeignApi::class)
 internal fun installIosAudioProcessingTap(
     asset: AVAsset,
     item: AVPlayerItem,
+    normalizationGain: StateFlow<Float>,
     onReady: (Boolean) -> Unit,
 ) {
     asset.loadTracksWithMediaType(AVMediaTypeAudio) { tracks, error ->
@@ -69,7 +85,7 @@ internal fun installIosAudioProcessingTap(
             return@loadTracksWithMediaType
         }
         val tap =
-            createIosAudioProcessingTap() ?: run {
+            createIosAudioProcessingTap(normalizationGain) ?: run {
                 onReady(false)
                 return@loadTracksWithMediaType
             }
@@ -84,8 +100,8 @@ internal fun installIosAudioProcessingTap(
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun createIosAudioProcessingTap(): MTAudioProcessingTapRef? {
-    val state = IosAudioTapState()
+private fun createIosAudioProcessingTap(normalizationGain: StateFlow<Float>): MTAudioProcessingTapRef? {
+    val state = IosAudioTapState(normalizationGain)
     val stableState = StableRef.create(state)
     return memScoped {
         val callbacks = alloc<MTAudioProcessingTapCallbacks>()
@@ -183,39 +199,46 @@ private fun processIosAudioTap(
     }
     val state = audioTapState(tap) ?: return
     val frames = framesOut.pointed.value.toInt()
-    val channels = state.channelCount
+    if (!state.supportsFloat32 || frames <= 0 || frames > state.maxFrames) return
+    if (state.equalizer == null) return
+    // The scratch buffer is state.samples, which process() normalizes and equalizes in place.
+    processIosFloatAudioBuffers(buffers, frames, state.channelCount, state.samples) { _, sampleCount -> state.process(sampleCount) }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+internal fun processIosFloatAudioBuffers(
+    buffers: CPointer<AudioBufferList>,
+    frames: Int,
+    channels: Int,
+    scratch: FloatArray,
+    process: (FloatArray, Int) -> Unit,
+) {
+    if (frames <= 0 || channels <= 0 || frames > scratch.size / channels) return
     val sampleCount = frames * channels
-    val list = buffers.pointed
-    val bufferCount = list.mNumberBuffers.toInt()
-    if (!state.supportsFloat32 || frames <= 0 || frames > state.maxFrames || channels <= 0 || sampleCount > state.samples.size) return
+    val bufferCount = buffers.pointed.mNumberBuffers.toInt()
     if (bufferCount != 1 && bufferCount != channels) return
-    val audioBuffers = list.mBuffers
+    val audioBuffers = buffers.pointed.mBuffers
     if (bufferCount == 1) {
         val buffer = audioBuffers[0]
-        if (buffer.mNumberChannels.toInt() != channels || buffer.mDataByteSize.toInt() < sampleCount * Float.SIZE_BYTES) return
+        if (buffer.mNumberChannels.toInt() != channels || buffer.mDataByteSize.toLong() < sampleCount.toLong() * Float.SIZE_BYTES) return
         val samples = buffer.mData?.reinterpret<FloatVar>() ?: return
-        for (index in 0 until sampleCount) state.samples[index] = samples[index]
+        for (index in 0 until sampleCount) scratch[index] = samples[index]
     } else {
         for (channel in 0 until channels) {
             val buffer = audioBuffers[channel]
-            if (buffer.mNumberChannels != 1u || buffer.mDataByteSize.toInt() < frames * Float.SIZE_BYTES) return
+            if (buffer.mNumberChannels != 1u || buffer.mDataByteSize.toLong() < frames.toLong() * Float.SIZE_BYTES) return
             val samples = buffer.mData?.reinterpret<FloatVar>() ?: return
-            for (frame in 0 until frames) state.samples[frame * channels + channel] = samples[frame]
+            for (frame in 0 until frames) scratch[frame * channels + channel] = samples[frame]
         }
     }
-    val eq = state.equalizer ?: return
-    val current = EqualizerProfiles.configuration
-    eq.update(current.profile)
-    val gainDb = current.preampDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
-    eq.processPcmFloat(state.samples, sampleCount, gainDb)
-    AudioSpectrumMeter.accept(state.samples, sampleCount, channels, state.sampleRate, eq.gainReductionDb.toFloat())
+    process(scratch, sampleCount)
     if (bufferCount == 1) {
         val samples = audioBuffers[0].mData?.reinterpret<FloatVar>() ?: return
-        for (index in 0 until sampleCount) samples[index] = state.samples[index]
+        for (index in 0 until sampleCount) samples[index] = scratch[index]
     } else {
         for (channel in 0 until channels) {
             val samples = audioBuffers[channel].mData?.reinterpret<FloatVar>() ?: return
-            for (frame in 0 until frames) samples[frame] = state.samples[frame * channels + channel]
+            for (frame in 0 until frames) samples[frame] = scratch[frame * channels + channel]
         }
     }
 }

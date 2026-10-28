@@ -370,7 +370,6 @@ fun YTListItem(
                         buildAnnotatedString {
                             when (item) {
                                 is SongItem -> {
-                                    Unit
                                 }
 
                                 is AlbumItem -> {

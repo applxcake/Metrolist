@@ -14,6 +14,88 @@ import kotlin.test.assertTrue
 
 class DesktopShortcutsTest {
     @Test
+    fun searchDoesNotOpenOverSettings() {
+        UiState.showSettings = true
+        UiState.showFloatingSearch = false
+        try {
+            for (key in listOf(Key.K, Key.F)) {
+                assertFalse(handleShortcut(true, true, false, key, false, {}, {}, modalActive = true))
+                assertFalse(UiState.showFloatingSearch)
+            }
+        } finally {
+            UiState.showSettings = false
+        }
+    }
+
+    @Test
+    fun overlayShortcutsCanStillCloseTheirOwnOverlay() {
+        try {
+            UiState.showFloatingSearch = true
+            assertTrue(handleShortcut(false, true, false, Key.K, false, {}, {}))
+            assertFalse(UiState.showFloatingSearch)
+            UiState.showShortcutsDialog = true
+            assertTrue(handleShortcut(false, true, false, Key.Grave, false, {}, {}))
+            assertFalse(UiState.showShortcutsDialog)
+        } finally {
+            UiState.showFloatingSearch = false
+            UiState.showShortcutsDialog = false
+        }
+    }
+
+    @Test
+    fun modifiedLettersAreLeftToMenusAndFocusedButtonsKeepSpace() {
+        val volume = PlayerState.volume
+        for (key in listOf(Key.N, Key.M, Key.R, Key.S, Key.Spacebar)) {
+            assertFalse(handleShortcut(true, false, false, key, false, {}, {}))
+            assertFalse(handleShortcut(false, true, false, key, false, {}, {}))
+            assertFalse(handleShortcut(false, false, false, key, false, {}, {}, alt = true))
+        }
+        assertFalse(handleShortcut(false, false, false, Key.Spacebar, false, {}, {}))
+        assertEquals(volume, PlayerState.volume)
+    }
+
+    @Test
+    fun heldToggleActsOnceButVolumeCanRepeatAndFocusLossResets() {
+        val tracker = ShortcutPressTracker()
+        val owner = object : Component() {}
+
+        fun event(
+            id: Int,
+            key: Int,
+        ) = KeyEvent(owner, id, 123L, 0, key, KeyEvent.CHAR_UNDEFINED)
+        var toggles = 0
+        repeat(3) {
+            assertTrue(
+                tracker.dispatch(event(KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE)) {
+                    toggles++
+                    true
+                },
+            )
+        }
+        assertEquals(1, toggles)
+        tracker.dispatch(event(KeyEvent.KEY_RELEASED, KeyEvent.VK_SPACE)) { error("release") }
+        tracker.dispatch(event(KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE)) {
+            toggles++
+            true
+        }
+        assertEquals(2, toggles)
+        tracker.clear()
+        tracker.dispatch(event(KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE)) {
+            toggles++
+            true
+        }
+        assertEquals(3, toggles)
+        var volumeSteps = 0
+        repeat(3) {
+            tracker.dispatch(event(KeyEvent.KEY_PRESSED, KeyEvent.VK_UP)) {
+                volumeSteps++
+                true
+            }
+        }
+        assertEquals(3, volumeSteps)
+    }
+
+    @Test
     fun nativeBackButtonMappingDistinguishesX11HorizontalScrollingFromBack() {
         for ((toolkit, expectedBack) in listOf(
             "sun.awt.X11.XToolkit" to 6,
@@ -178,11 +260,11 @@ class DesktopShortcutsTest {
                 assertFalse(handleShortcut(false, false, false, up, false, {}, {}))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
                 // Restoring background focus must still respect an active text/modal guard.
-                assertFalse(handleShortcut(false, false, false, up, true, {}, {}, allowVolumeArrowShortcuts = true))
+                assertFalse(handleShortcut(false, false, false, up, true, {}, {}, isPlaybackBackgroundFocused = true))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
-                assertTrue(handleShortcut(false, false, false, up, false, {}, {}, allowVolumeArrowShortcuts = true))
+                assertTrue(handleShortcut(false, false, false, up, false, {}, {}, isPlaybackBackgroundFocused = true))
                 assertEquals(0.6f, PlayerState.volume, 0.001f)
-                assertTrue(handleShortcut(false, false, false, down, false, {}, {}, allowVolumeArrowShortcuts = true))
+                assertTrue(handleShortcut(false, false, false, down, false, {}, {}, isPlaybackBackgroundFocused = true))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
                 assertFalse(handleShortcut(false, false, false, down, false, {}, {}))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
@@ -210,14 +292,14 @@ class DesktopShortcutsTest {
                         suppressUnmodified = false,
                         onRefresh = {},
                         toggleWindowFullscreen = {},
-                        allowVolumeArrowShortcuts = true,
+                        isPlaybackBackgroundFocused = true,
                         alt = modifier == 3,
                     ),
                 )
             }
         }
         for (key in listOf(Key.DirectionUp, Key.DirectionDown, Key.Plus, Key.Equals, Key.Minus)) {
-            assertFalse(handleShortcut(false, false, false, key, true, {}, {}, allowVolumeArrowShortcuts = true))
+            assertFalse(handleShortcut(false, false, false, key, true, {}, {}, isPlaybackBackgroundFocused = true))
         }
         assertEquals(volume, PlayerState.volume)
     }

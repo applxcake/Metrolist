@@ -27,9 +27,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.filter_library
@@ -126,6 +128,10 @@ fun MetrolistNavigationScaffold(
         } else {
             visibleNavigationItems()
         }
+    val layoutDirection = LocalLayoutDirection.current
+    val selectedScreen =
+        (navigationState.currentRoute.takeIf { it in screens } ?: navigationState.topLevelRoute)
+            .takeIf { it in screens } ?: screens.first()
     val items =
         screens.mapNotNull { screen ->
             val label = screen.labelRes?.let { stringResource(it) } ?: return@mapNotNull null
@@ -177,7 +183,7 @@ fun MetrolistNavigationScaffold(
     AdaptiveNavigationScaffold(
         layout = adaptiveLayout,
         items = items,
-        selectedKey = navigationState.currentRoute.takeIf { it in screens } ?: navigationState.topLevelRoute,
+        selectedKey = selectedScreen,
         onSelect = { screen ->
             if (screen == Screen.Search && suppressSearchClick) {
                 suppressSearchClick = false
@@ -214,9 +220,9 @@ fun MetrolistNavigationScaffold(
                     if (usesNavigationRail && isTv) {
                         Modifier.focusRequester(itemFocusRequesters[index]).focusProperties {
                             up = itemFocusRequesters.getOrNull(index - 1) ?: FocusRequester.Cancel
-                            down = itemFocusRequesters.getOrNull(index + 1) ?: FocusRequester.Cancel
-                            left = FocusRequester.Cancel
-                            right = contentFocusRequester
+                            down = itemFocusRequesters.getOrNull(index + 1) ?: bottomExitFocusRequester
+                            left = if (layoutDirection == LayoutDirection.Ltr) FocusRequester.Cancel else contentFocusRequester
+                            right = if (layoutDirection == LayoutDirection.Ltr) contentFocusRequester else FocusRequester.Cancel
                         }
                     } else if (usesNavigationRail && index == screens.lastIndex) {
                         Modifier.focusProperties { down = bottomExitFocusRequester }
@@ -224,7 +230,7 @@ fun MetrolistNavigationScaffold(
                         Modifier
                     },
                 ).then(
-                    if (usesNavigationRail && navigationState.topLevelRoute == screen) {
+                    if (usesNavigationRail && selectedScreen == screen) {
                         Modifier.focusRequester(selectedItemFocusRequester)
                     } else {
                         Modifier

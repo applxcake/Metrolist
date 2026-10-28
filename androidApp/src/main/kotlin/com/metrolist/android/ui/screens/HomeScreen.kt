@@ -37,12 +37,14 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,7 +91,9 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.home_load_failed
 import com.metrolist.shared.generated.resources.home_load_item_failed
+import com.metrolist.shared.generated.resources.home_offline_empty
 import com.metrolist.shared.generated.resources.metadata_refreshed
 import com.metrolist.shared.generated.resources.no_newer_metadata
 import com.metrolist.shared.generated.resources.no_playable_items
@@ -105,6 +109,7 @@ import com.metrolist.shared.generated.resources.share_podcast
 import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.song_updated
+import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -114,6 +119,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.editSongMetadata
+import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.refetchSongMetadata
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -192,12 +198,12 @@ fun HomeScreen(
     }.collectAsStateWithLifecycle(initialValue = emptySet())
     val isOffline = !networkState.connected
     val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
-        !isOffline || item !is SongItem || item.isLocal || item.id in cachedSongIds
+        !isOffline || item.isAvailableOffline(cachedSongIds)
     }
 
     val listState = rememberLazyListState()
 
-    var lastScrollToTopEvent by rememberSaveable { mutableStateOf(-1L) }
+    var lastScrollToTopEvent by rememberSaveable { mutableLongStateOf(-1L) }
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collect { event ->
             if (event != lastScrollToTopEvent) {
@@ -236,15 +242,22 @@ fun HomeScreen(
 
     val selectedChip = uiState.selectedChip
 
-    LaunchedEffect(rootLifecycle) {
+    LaunchedEffect(rootLifecycle, selectedChip) {
         rootLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var lastRequestedContinuation: String? = null
             snapshotFlow {
-                listState.layoutInfo.visibleItemsInfo
-                    .lastOrNull()
-                    ?.index
-            }.collect { lastVisibleIndex ->
-                val len = listState.layoutInfo.totalItemsCount
-                if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
+                val layout = listState.layoutInfo
+                val lastVisibleIndex = layout.visibleItemsInfo.lastOrNull()?.index
+                if (lastVisibleIndex != null && lastVisibleIndex >= layout.totalItemsCount - 3 &&
+                    !uiState.isLoading && !uiState.isContentLoading && !uiState.isLoadingMore && !uiState.loadMoreError
+                ) {
+                    uiState.continuation
+                } else {
+                    null
+                }
+            }.collect { continuation ->
+                if (continuation != null && continuation != lastRequestedContinuation) {
+                    lastRequestedContinuation = continuation
                     viewModel.shared.loadMoreSections()
                 }
             }
@@ -253,7 +266,7 @@ fun HomeScreen(
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val enablePullToRefresh = !isLandscape
+    val enablePullToRefresh = !isTv
     val topPadding = tabContentTopPadding()
 
     val initialTvFocusRequester = remember { FocusRequester() }
@@ -280,6 +293,7 @@ fun HomeScreen(
         HomeContent(
             uiState = uiState,
             shelfCache = viewModel.shared.shelfCache,
+            onLoadMoreRetry = viewModel.shared::loadMoreSections,
             text = sharedText,
             onItemClick = { item ->
                 handleItemClick(
@@ -339,9 +353,15 @@ fun HomeScreen(
                     }
                 }
                 when {
-                    uiState.isLoading -> {
+                    uiState.isLoading || uiState.isContentLoading -> {
                         item(key = "home_loading") {
                             HomeLoadingPlaceholder()
+                        }
+                    }
+
+                    isOffline && uiState.hasNoHomeContent() -> {
+                        item(key = "home_offline") {
+                            Text(stringResource(Res.string.home_offline_empty), modifier = Modifier.padding(24.dp))
                         }
                     }
 
@@ -351,7 +371,10 @@ fun HomeScreen(
                                 modifier = Modifier.padding(16.dp),
                             ) {
                                 Text(stringResource(Res.string.error_occurred))
-                                ErrorBox(uiState.error ?: stringResource(Res.string.error_unknown))
+                                ErrorBox(stringResource(Res.string.home_load_failed))
+                                TextButton(onClick = { viewModel.shared.refresh {} }, shapes = ButtonDefaults.shapes()) {
+                                    Text(stringResource(Res.string.try_again))
+                                }
                             }
                         }
                     }

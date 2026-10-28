@@ -8,7 +8,9 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import java.nio.file.Files
 import kotlin.test.Test
@@ -16,6 +18,26 @@ import kotlin.test.assertEquals
 import kotlin.time.Instant
 
 class HistoryStatisticsTest {
+    @Test
+    fun snapshotBucketsUseTheSameLocalCalendarAsTheCharts() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val path = Files.createTempFile("history-local-time", ".db")
+            Files.delete(path)
+            val db = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val timestamp = LocalDateTime(2026, 10, 27, 0, 30).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+                db.recordHistoryPlay(SongItem("midnight", "After midnight", null, emptyList(), null), timestamp)
+                val snapshot = db.historyStatisticsSnapshot(0, Long.MAX_VALUE)
+                assertEquals(listOf(HistoryBucket("2026-10-27", 1)), snapshot.daily)
+                assertEquals(listOf(HistoryBucket("00", 1)), snapshot.hourly)
+            } finally {
+                db.close()
+                Files.deleteIfExists(path)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun aggregatesUncappedHistoryWithPeriodAndSnapshotVisibility() =
         runBlocking {
@@ -48,6 +70,22 @@ class HistoryStatisticsTest {
                 val songs = db.historySongStatistics(start, until, true)
                 assertEquals(10_003, songs.single().playCount)
                 assertEquals("Title", songs.single().title)
+                val snapshot = db.historyStatisticsSnapshot(start, until, true)
+                assertEquals(
+                    listOf("Earth, Wind & Fire"),
+                    snapshot.songItems
+                        .single()
+                        .artists
+                        .map { it.name },
+                )
+                val editedStats = db.historyStatisticsSnapshot(start + 20_000, start + 20_001, true)
+                assertEquals(
+                    listOf("Tyler, The Creator"),
+                    editedStats.songItems
+                        .single()
+                        .artists
+                        .map { it.name },
+                )
                 val artists = db.historyArtistStatistics(start, until, true).associateBy { it.name }
                 assertEquals(10_002, artists.getValue("Earth, Wind & Fire").playCount)
                 assertEquals(23L, artists.getValue("Tyler, The Creator").playTimeMs)

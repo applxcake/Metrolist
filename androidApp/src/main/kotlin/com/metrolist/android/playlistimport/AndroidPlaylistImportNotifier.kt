@@ -9,10 +9,12 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 
 object AndroidPlaylistImportNotifier {
-    const val CHANNEL_ID = "playlist_import"
+    const val CHANNEL_ID = "playlist_import_progress"
+    const val RESULT_CHANNEL_ID = "playlist_import"
     const val PROGRESS_NOTIFICATION_ID = 4101
     private const val RESULT_NOTIFICATION_ID = 4102
 
@@ -24,12 +26,21 @@ object AndroidPlaylistImportNotifier {
         val channel =
             NotificationChannel(
                 CHANNEL_ID,
-                context.getString(R.string.import_notification_channel_name),
+                context.getString(R.string.import_notification_progress_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description = context.getString(R.string.import_notification_channel_desc)
             }
         nm.createNotificationChannel(channel)
+        nm.createNotificationChannel(
+            NotificationChannel(
+                RESULT_CHANNEL_ID,
+                context.getString(R.string.import_notification_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = context.getString(R.string.import_notification_channel_desc)
+            },
+        )
     }
 
     fun showProgress(
@@ -62,7 +73,7 @@ object AndroidPlaylistImportNotifier {
             PendingIntent.getActivity(
                 context,
                 PROGRESS_NOTIFICATION_ID,
-                Intent(context, MainActivity::class.java),
+                Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_PLAYLIST_IMPORT),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         val cancelIntent =
@@ -102,15 +113,6 @@ object AndroidPlaylistImportNotifier {
         ensureChannel(context)
         context.getSystemService(NotificationManager::class.java)?.cancel(PROGRESS_NOTIFICATION_ID)
 
-        val intent = Intent(context, MainActivity::class.java)
-        val pendingIntent =
-            PendingIntent.getActivity(
-                context,
-                RESULT_NOTIFICATION_ID,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
         val text =
             if (unimportedTracks.isEmpty()) {
                 context.getString(R.string.import_notification_success, importedCount, playlistTitle)
@@ -120,12 +122,12 @@ object AndroidPlaylistImportNotifier {
 
         val builder =
             NotificationCompat
-                .Builder(context, CHANNEL_ID)
+                .Builder(context, RESULT_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.import_status_completed))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setContentIntent(pendingIntent)
+                .setContentIntent(resultPendingIntent(context, text))
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
 
@@ -140,30 +142,54 @@ object AndroidPlaylistImportNotifier {
         ensureChannel(context)
         context.getSystemService(NotificationManager::class.java)?.cancel(PROGRESS_NOTIFICATION_ID)
 
-        val intent = Intent(context, MainActivity::class.java)
-        val pendingIntent =
-            PendingIntent.getActivity(
-                context,
-                RESULT_NOTIFICATION_ID,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
         val text = context.getString(R.string.import_notification_failed, playlistTitle, errorMessage)
 
         val builder =
             NotificationCompat
-                .Builder(context, CHANNEL_ID)
+                .Builder(context, RESULT_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.import_status_failed))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setContentIntent(pendingIntent)
+                .setContentIntent(resultPendingIntent(context, text))
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
 
         context.getSystemService(NotificationManager::class.java)?.notify(RESULT_NOTIFICATION_ID, builder.build())
     }
+
+    fun showCancelled(
+        context: Context,
+        cancelled: ImportProgressState.Cancelled,
+    ) {
+        ensureChannel(context)
+        cancelProgress(context)
+        val message = context.getString(R.string.import_cancelled_partial, cancelled.saved, cancelled.destinationName)
+        val notification =
+            NotificationCompat
+                .Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(cancelled.destinationName)
+                .setContentText(message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                .setContentIntent(resultPendingIntent(context, message))
+                .setAutoCancel(true)
+                .build()
+        context.getSystemService(NotificationManager::class.java)?.notify(RESULT_NOTIFICATION_ID, notification)
+    }
+
+    private fun resultPendingIntent(
+        context: Context,
+        message: String,
+    ): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            RESULT_NOTIFICATION_ID,
+            Intent(context, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_PLAYLIST_IMPORT)
+                .putExtra(MainActivity.EXTRA_IMPORT_RESULT_MESSAGE, message),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     fun cancelProgress(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.cancel(PROGRESS_NOTIFICATION_ID)

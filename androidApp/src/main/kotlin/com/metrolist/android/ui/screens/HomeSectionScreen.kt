@@ -31,6 +31,7 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -61,11 +62,13 @@ import com.metrolist.shared.constants.currentGridCells
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.auto_playlist
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.home_load_failed
 import com.metrolist.shared.generated.resources.n_track
 import com.metrolist.shared.generated.resources.nothing_to_show
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -176,6 +179,17 @@ fun HomeSectionScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             ContainedLoadingIndicator()
+                        }
+                    }
+                }
+
+                items.isEmpty() && uiState.error != null -> {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                            Text(stringResource(Res.string.home_load_failed))
+                            TextButton(onClick = { viewModel.shared.refresh {} }, shapes = ButtonDefaults.shapes()) {
+                                Text(stringResource(Res.string.try_again))
+                            }
                         }
                     }
                 }

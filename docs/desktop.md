@@ -2,19 +2,27 @@
 
 For a first build, follow [development.md](development.md). This page covers platform dependencies, packaging and support diagnostics. Desktop audio uses the FFmpeg libraries packaged by `shared`.
 
+Inline search history supports arrow-key selection, Enter to submit and Delete to remove the selected entry.
+
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
+
+The bottom player gives song metadata more of the row at expanded widths (960–1279 dp). Inline lyrics beside the metadata appear only at extra-large widths (1600 dp and above), and do not reserve space when disabled or unavailable. The compact and medium layouts, swapped controls, and action order are preserved. Check title and artist readability around 1000, 1192, 1280, 1400 and 1600 dp in both control orders; text that still exceeds its available width uses the existing marquee.
 
 ## Linux login and window integration
 
-Embedded login requires GTK3, WebKitGTK 4.1 and JavaScriptCore. The app checks whether these libraries load before creating a WebView. Keep successful probe handles alive for the process lifetime. Unloading them can leave native background threads executing unmapped code.
+Linux launchers default GTK to X11 (`GDK_BACKEND=x11`), including on Wayland through XWayland, because embedded login windows are children of AWT X11 windows. Explicit environment overrides are preserved.
+
+Embedded login requires GTK3, WebKitGTK 4.1 and JavaScriptCore. The app checks whether these libraries load on an I/O dispatcher before creating a WebView, showing a loading indicator while discovery runs. The `ldconfig` probe has a two-second process timeout. Keep successful probe handles alive for the process lifetime. Unloading them can leave native background threads executing unmapped code.
+
+If `DISPLAY` is missing, startup accepts only a verified display from the session’s `XDG_RUNTIME_DIR/x11-display` file; it never selects another login’s global X socket.
 
 Launchers default `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` to use shared-memory buffers for login and avoid GPU-buffer allocation failures. Explicit environment values win. Set it to `0` to restore WebKitGTK's default buffer transport. This does not disable the app's GPU renderer.
 
 Custom title-bar dragging under AWT's X11 toolkit, including XWayland sessions, uses [`_NET_WM_MOVERESIZE`](https://specifications.freedesktop.org/wm-spec/latest/ar01s04.html) so the window manager handles moving and snapping. The Gradle runner and packages open `sun.awt` and `sun.awt.X11` for access to AWT's X11 connection. Other toolkits retain Compose's manual dragging where supported.
 
-Cursor and scale discovery runs before AWT initialization with bounded process waits. `METROLIST_CURSOR_CONFIGURED=1` prevents repeating launcher queries in the JVM. Do not turn this into unbounded startup shell calls.
+Cursor and scale discovery runs before AWT initialization. JVM startup probes share a two-second process deadline. `METROLIST_CURSOR_CONFIGURED=1` prevents repeating launcher queries in the JVM. Do not turn this into unbounded startup shell calls.
 
-On GNOME, scale discovery reads Mutter's primary logical monitor scale. If no scale probe succeeds, the app leaves the toolkit density unchanged.
+On GNOME, startup scale discovery reads Mutter's primary logical monitor scale, and the background watcher refreshes every active monitor's geometry and scale. Window density follows the monitor with the largest window intersection. If no scale probe succeeds, the app leaves the toolkit density unchanged.
 
 Hyprland visibility handling is in `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/window/HyprlandRenderVisibility.kt`. Test workspace changes, visible-window animation and actual audio-control latency on Hyprland when changing it. Backend tests cannot establish native presentation latency. Investigation history is associated with issue #345.
 
@@ -22,7 +30,7 @@ Linux MPRIS volume should update both the in-app slider and D-Bus readback. With
 
 ## Fullscreen player and window placement
 
-The player fullscreen button and Escape (when no dialog or overlay takes priority) use the same toggle. On Windows 10/11 the custom borderless window restores its previous style, frame and placement when leaving fullscreen. On macOS and Linux, entering player fullscreen records the current window placement, including native fullscreen; leaving returns to that placement. Exiting native fullscreen separately cancels the player's fullscreen state so Escape cannot reopen it. Quitting while maximized or fullscreen retains the previously saved floating window size for the next launch. Confirm native frame restoration on a Windows host after switching from both floating and maximized windows.
+The player fullscreen button and Escape (when no dialog or overlay takes priority) use the same toggle. On Windows 10/11 the custom borderless window restores its previous style, frame and placement when leaving fullscreen. On macOS and Linux, entering player fullscreen records the current window placement, including native fullscreen; leaving returns to that placement. Exiting native fullscreen separately cancels the player's fullscreen state so Escape cannot reopen it. Quitting while maximized or fullscreen retains the latest floating window size and position. Window placement is restored on launch; positions whose title bar is outside all connected displays are recentered. Confirm native frame restoration on a Windows host after switching from both floating and maximized windows.
 
 ## Linux ARM64
 
@@ -38,6 +46,10 @@ rustup toolchain install 1.97.1 --profile minimal --no-self-update
 ```
 
 Other distributions need equivalent development packages for building and runtime libraries for login. Test interactive login, audio, tray integration and video on the target desktop environment.
+
+## Updates
+
+Windows installations managed by the installer can check for updates automatically or from Settings. Check failures show a retry action; download diagnostics go to the application log. Linux and macOS show the installed version and a link to releases instead of an inactive automatic-update switch.
 
 ## Native packages
 
@@ -55,6 +67,10 @@ The Windows taskbar thumbnail controls use outlined ICO glyphs from `desktopApp/
 
 Sidecar binaries under `desktopApp/src/desktopMain/resources/{linux,macos,windows}/` are gitignored. `generateSidecarChecksums` records checksums for those present during packaging.
 
+### macOS first launch
+
+Open the downloaded DMG and copy Metrolist to Applications. Try opening the app once. If macOS blocks it because the developer cannot be verified, and you trust the downloaded release, open System Settings → Privacy & Security, scroll to Security, click Open Anyway for Metrolist, then confirm Open. This creates an exception for this app without disabling Gatekeeper. See [Apple's instructions for unsigned apps](https://support.apple.com/en-us/102445).
+
 ### Flatpak
 
 The manifest is `flatpak/com.metrolist.desktop.yaml`; the app ID is `com.metrolist.desktop`. Builds use the working tree, including uncommitted changes, and require initialized submodules.
@@ -68,7 +84,7 @@ make flatpak-bundle
 
 `make flatpak-run` runs from the build directory without installing. The manifest uses GNOME Platform/SDK 50 and a pinned, checksum-verified Temurin 25. Update the manifest and `FLATPAK_RUNTIME_VERSION` in `Makefile` together when changing the runtime.
 
-Flatpak permits network access for Gradle downloads and copies the verified jpackage image into `/app`. It forces `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` for the sandboxed WebView, unlike other Linux packages. The manifest is not ready for Flathub. Submission requires vendored dependencies and a pinned source instead of the local directory.
+Flatpak permits network access for Gradle downloads and copies the verified jpackage image into `/app`. It forces `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` for the sandboxed WebView, unlike other Linux packages. The README links to these local build instructions, not a published KMP Flathub package. The manifest is not ready for Flathub. Submission requires vendored dependencies and a pinned source instead of the local directory.
 
 ## Runtime and CDS cache
 
@@ -86,6 +102,8 @@ Keep archives outside read-only app mounts. An absent or incompatible archive do
 
 Windows uses DPAPI, Linux uses Secret Service, and macOS encrypts its credential file with an AES-GCM key from Keychain. If secure storage is unavailable, Linux and macOS may save new credentials to owner-only `secrets.properties`, but an existing encrypted macOS file must never be replaced with plaintext. Linux deletes fallback credentials only after successful migration to secure storage; newer fallback values take precedence.
 
+Initial credential subprocesses share a one-second startup deadline. A timed-out Linux lookup stays pending, and an unavailable macOS Keychain is retried in the background after startup.
+
 When Secret Service exists but its lookup fails while the keyring is locked or starting, Linux reads and writes the owner-only fallback file meanwhile and retries in the background; recovery merges those values into Secret Service. Once the lookup succeeds, desktop settings and the active session reload. If `secret-tool` or Secret Service is absent, the owner-only file fallback remains available.
 
 If a macOS key no longer authenticates the file, startup preserves it as a unique owner-only `secrets.properties.*.bak` and continues without those credentials. Sign in again to create a new file. Keep the backup if the original Keychain might be restored; only the original key can decrypt it. A locked or unavailable Keychain must not trigger this recovery. Log paths and exception types, never credential values.
@@ -99,3 +117,7 @@ Sanitized WARNING and ERROR records always go to `$XDG_STATE_HOME/metrolist/logs
 Signed URLs, authorization and cookie headers, URL credentials and IP addresses must be sanitized before writing. Native termination may lose buffered records. Stream recovery reports to Sentry only after retries are exhausted; intermediate failures belong in the local playback log.
 
 `scripts/metromem --help` describes AppImage, PID and Gradle profiling modes. Logs go under `$XDG_STATE_HOME/metrolist/memory-logs`. Keep dumps and traces local because they may contain private data.
+
+## Backup restore recovery
+
+Backup archives use unique temporary files with owner-only access from creation. Interrupted installs retain the original database, sidecars and settings snapshot until the restore succeeds or rollback completes. If launching the restart helper fails, the restore is disarmed and the settings screen reports the failure.

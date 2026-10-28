@@ -618,54 +618,9 @@ internal fun InlineLyricsLine(
     val lyricsTextSize = Settings.shared.lyricsTextSize * textSizeMultiplier
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
-    val targetFocusedAlpha =
-        if (isSelectionMode) {
-            0.35f
-        } else if (!isAutoScrollEnabled) {
-            0.6f
-        } else {
-            0.15f
-        }
-    val targetInactiveAlpha =
-        if (isSelectionMode) {
-            0.4f
-        } else if (!isAutoScrollEnabled) {
-            0.6f
-        } else if (isLrcSynced) {
-            when (distance) {
-                0 -> targetFocusedAlpha
-                1, 2 -> 0.12f
-                3 -> 0.09f
-                else -> 0.06f
-            }
-        } else {
-            0.6f
-        }
-    val targetAlpha =
-        if (isActive) {
-            1f
-        } else {
-            targetInactiveAlpha
-        }
-    val targetTranslationAlpha =
-        if (isSelectionMode) {
-            0.4f
-        } else if (!isAutoScrollEnabled) {
-            0.6f
-        } else if (isLrcSynced) {
-            if (isActive) {
-                0.45f
-            } else {
-                when (distance) {
-                    0 -> targetFocusedAlpha
-                    1, 2 -> 0.12f
-                    3 -> 0.09f
-                    else -> 0.06f
-                }
-            }
-        } else {
-            0.6f
-        }
+    val targetFocusedAlpha = 0.6f
+    val targetAlpha = if (isActive) 1f else 0.6f
+    val targetTranslationAlpha = if (isActive) 0.7f else 0.6f
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
     val scaleStaggerDurationMs = (800 + staggerDelayMs * 2).toInt()

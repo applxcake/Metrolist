@@ -7,6 +7,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.utils.LogBridge
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -18,9 +19,11 @@ import okhttp3.Call
 import okhttp3.Request
 import java.io.IOException
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.util.Collections
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -33,6 +36,45 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class CastProtocolTest {
+    @Test
+    fun rejectedHandoffSeekFailsBeforeStartingPlayback() =
+        runBlocking {
+            val actions = Collections.synchronizedList(mutableListOf<String>())
+            val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+            server.createContext("/") { exchange ->
+                val action = exchange.requestHeaders.getFirst("SOAPAction").orEmpty()
+                actions += action
+                val body =
+                    if (exchange.requestMethod == "GET") {
+                        """<root><device><friendlyName>Receiver</friendlyName><UDN>receiver</UDN><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/control</controlURL></service></serviceList></device></root>"""
+                    } else {
+                        "<response/>"
+                    }
+                exchange.requestBody.use { it.readBytes() }
+                exchange.sendResponseHeaders(if ("#Seek" in action) 500 else 200, body.toByteArray().size.toLong())
+                exchange.responseBody.use { it.write(body.toByteArray()) }
+            }
+            server.start()
+            val session = DlnaSession(this, "http://127.0.0.1:${server.address.port}/device.xml")
+            try {
+                val media =
+                    CastMedia(
+                        SongItem("id", "Title", null, emptyList(), null),
+                        null,
+                        PlaybackResource("id", "https://media.example.test/audio", emptyMap(), null, null, mimeType = "audio/mp4"),
+                        60_000,
+                    )
+                assertFails { session.load("http://127.0.0.1/audio", media, 30_000, true, 0.5f, 1) }
+                assertTrue(actions.any { "#Seek" in it })
+                assertTrue(actions.none { "#Play" in it })
+                assertFalse(session.state.value.isPlaying)
+                assertEquals(0L, session.state.value.positionMs)
+            } finally {
+                session.close()
+                server.stop(0)
+            }
+        }
+
     @Test
     fun proxyDiagnosticsOmitSensitiveExceptionMessages() {
         val previous = LogBridge.sink
@@ -319,7 +361,7 @@ class CastProtocolTest {
                 mediaGeneration = 7L,
             )
 
-        val disconnected = state.afterUnexpectedDisconnect(CastError.PLAYBACK_FAILED)
+        val disconnected = state.afterDisconnect(CastError.PLAYBACK_FAILED)
 
         assertEquals(42_000L, disconnected.positionMs)
         assertTrue(disconnected.isPlaying)

@@ -18,6 +18,70 @@ import kotlin.test.assertTrue
 
 class DirectPlaybackCacheTest {
     @Test
+    fun startupAndClearRemoveOrphanCapturesBeforePlaybackStarts() {
+        for (clear in listOf(false, true)) {
+            val directory = Files.createTempDirectory("orphan-playback-tee").toFile()
+            try {
+                val stale = directory.resolve("playback-crashed.part").apply { writeBytes(ByteArray(2048)) }
+                val unrelated = directory.resolve("other.part").apply { writeText("keep") }
+                if (clear) DirectPlaybackCache.clear(directory) else DirectPlaybackCache.reconcileDirectory(directory)
+                assertFalse(stale.exists())
+                assertEquals("keep", unrelated.readText())
+                val resource = resource("active-$clear", 2048)
+                val capture = DirectPlaybackCache.begin(resource, directory, 4096)!!
+                capture.record(0, ByteArray(1024), 2048)
+                DirectPlaybackCache.reconcileDirectory(directory)
+                assertNotNull(capture.read(0, 1024))
+                capture.discard()
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun tailProbeAndSeekToEofDoNotCompleteAbandonedPlayback() =
+        runBlocking {
+            val directory = Files.createTempDirectory("playback-tail-probe").toFile()
+            val bytes = ByteArray(8192) { it.toByte() }
+            val resource = resource("tail-only", bytes.size.toLong())
+            val capture = DirectPlaybackCache.begin(resource, directory, 16384)!!
+            var requests = 0
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        requests++
+                        respondWithBytes(chain, bytes)
+                    }.build()
+            try {
+                HttpRangeInputStream(
+                    client,
+                    resource.url,
+                    emptyMap(),
+                    bytes.size.toLong(),
+                    chunkSize = 1024,
+                    cacheCapture = capture,
+                    prefetchAhead = false,
+                ).use {
+                    it.readAtMediaPosition(7168, ByteArray(1024), 0, 1024)
+                    assertEquals(-1, it.readAtMediaPosition(8192, ByteArray(1), 0, 1))
+                    it.seekToMediaPosition(7168)
+                    assertEquals(1024, it.readBytes().size)
+                    it.seekToMediaPosition(0)
+                    assertEquals(0, it.read())
+                    it.seekToMediaPosition(8192)
+                }
+                val requestsBeforeClose = requests
+                assertFalse(DirectPlaybackCache.awaitCompletion(resource, client))
+                assertEquals(requestsBeforeClose, requests)
+            } finally {
+                capture.discard()
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
     fun clearingReleasesWaitersAndDiscardsCompleteAndPartialFiles() =
         runBlocking {
             val directory = Files.createTempDirectory("playback-tee-test").toFile()

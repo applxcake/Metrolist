@@ -28,6 +28,7 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -67,6 +68,7 @@ class JvmCastManager(
     private val _state = MutableStateFlow(CastState())
     val state: StateFlow<CastState> = _state.asStateFlow()
     private val discovering = AtomicBoolean(false)
+    private val discoveryGeneration = AtomicLong()
     private var discoveryJob: Job? = null
     private var sessionStateJob: Job? = null
     private var session: CastSession? = null
@@ -79,10 +81,8 @@ class JvmCastManager(
                 if (!enabled) {
                     stopDiscovery()
                     discoveryJob?.join()
-                    operationLock.withLock { disconnectLocked(stopRemote = true) }
-                    synchronized(devicesLock) {
-                        devicesById.clear()
-                        publishDevices()
+                    operationLock.withLock {
+                        disconnectLocked(stopRemote = true, finalState = _state.value.afterDisconnect())
                     }
                 }
             }
@@ -90,7 +90,7 @@ class JvmCastManager(
 
     fun startDiscovery() {
         if (!settings.castEnabled || !discovering.compareAndSet(false, true)) return
-        _state.value = _state.value.copy(error = null)
+        val generation = discoveryGeneration.incrementAndGet()
         val previousDiscovery = discoveryJob
         discoveryJob =
             scope.launch(Dispatchers.IO) {
@@ -98,9 +98,14 @@ class JvmCastManager(
                 try {
                     if (!settings.castEnabled || !discovering.get()) return@launch
                     val discovery = mdnsDiscovery ?: discoveryFactory().also { mdnsDiscovery = it }
-                    discovery.start(::addDevice, ::removeDevice)
+                    discovery.start(
+                        { addDevice(it, generation) },
+                        { removeDevice(it, generation) },
+                    ) { error ->
+                        if (discovering.get()) showError(error)
+                    }
                     while (discovering.get() && settings.castEnabled) {
-                        runCatching { discoverDlna(localAddresses()) }
+                        runCatching { discoverDlna(localAddresses(), generation) }
                         delay(DISCOVERY_INTERVAL_MS.milliseconds)
                     }
                 } finally {
@@ -111,7 +116,12 @@ class JvmCastManager(
 
     fun stopDiscovery() {
         discovering.set(false)
+        discoveryGeneration.incrementAndGet()
         discoveryJob?.cancel()
+        synchronized(devicesLock) {
+            devicesById.clear()
+            publishDevices()
+        }
     }
 
     fun showError(error: CastError) {
@@ -124,9 +134,10 @@ class JvmCastManager(
         positionMs: Long,
         autoplay: Boolean,
         volume: Float,
+        shouldCommit: () -> Boolean = { true },
     ): Boolean =
         operationLock.withLock {
-            if (!settings.castEnabled) return@withLock false
+            if (!settings.castEnabled || !shouldCommit()) return@withLock false
             disconnectLocked(stopRemote = true)
             markMediaActive()
             val nextMediaGeneration = ++mediaGeneration
@@ -159,9 +170,10 @@ class JvmCastManager(
                             }
                         nextProxy to nextSession
                     }
-                if (!settings.castEnabled) {
+                if (!settings.castEnabled || !shouldCommit()) {
                     nextSession.close()
                     nextProxy.close()
+                    disconnectLocked(stopRemote = false)
                     return@withLock false
                 }
                 proxy = nextProxy
@@ -175,6 +187,10 @@ class JvmCastManager(
                     volume = volume.coerceIn(0f, 1f),
                     mediaGeneration = nextMediaGeneration,
                 )
+                if (!settings.castEnabled || !shouldCommit()) {
+                    disconnectLocked(stopRemote = true)
+                    return@withLock false
+                }
                 _state.value =
                     _state.value.copy(
                         status = CastConnectionStatus.CONNECTED,
@@ -182,13 +198,10 @@ class JvmCastManager(
                         isPlaying = autoplay,
                         positionMs = positionMs.coerceAtLeast(0L),
                         durationMs = media.durationMs,
+                        volume = nextSession.state.value.volume,
                         hasEnded = false,
                         error = null,
                     )
-                if (!settings.castEnabled) {
-                    disconnectLocked(stopRemote = true)
-                    return@withLock false
-                }
                 observeSessionState(nextSession, device, nextMediaGeneration)
                 true
             } catch (e: CancellationException) {
@@ -201,7 +214,11 @@ class JvmCastManager(
                 )
                 disconnectLocked(
                     stopRemote = false,
-                    finalState = CastState(error = CastError.CONNECTION_FAILED, mediaGeneration = nextMediaGeneration),
+                    finalState =
+                        CastState(
+                            error = CastError.CONNECTION_FAILED.takeIf { shouldCommit() },
+                            mediaGeneration = nextMediaGeneration,
+                        ),
                 )
                 false
             }
@@ -251,7 +268,7 @@ class JvmCastManager(
                         isPlaying = autoplay,
                         positionMs = positionMs.coerceAtLeast(0L),
                         durationMs = media.durationMs,
-                        volume = volume.coerceIn(0f, 1f),
+                        volume = activeSession.state.value.volume,
                         hasEnded = false,
                         error = null,
                         mediaGeneration = nextMediaGeneration,
@@ -270,7 +287,7 @@ class JvmCastManager(
                 val lastState = _state.value
                 disconnectLocked(
                     stopRemote = false,
-                    finalState = lastState.afterUnexpectedDisconnect(CastError.PLAYBACK_FAILED, mediaGeneration),
+                    finalState = lastState.afterDisconnect(CastError.PLAYBACK_FAILED, mediaGeneration),
                 )
                 false
             }
@@ -351,7 +368,7 @@ class JvmCastManager(
                                 }
                                 disconnectLocked(
                                     stopRemote = false,
-                                    finalState = lastState.afterUnexpectedDisconnect(CastError.PLAYBACK_FAILED),
+                                    finalState = lastState.afterDisconnect(CastError.PLAYBACK_FAILED),
                                 )
                             }
                         }
@@ -366,7 +383,6 @@ class JvmCastManager(
                             durationMs = playback.durationMs,
                             volume = playback.volume,
                             hasEnded = acceptedCastPlaybackEnd(playback.hasEnded, operationLock.remoteStopRequested),
-                            error = null,
                             mediaGeneration = expectedMediaGeneration,
                         )
                 }
@@ -386,14 +402,14 @@ class JvmCastManager(
             val lastState = _state.value
             disconnectLocked(
                 stopRemote = false,
-                finalState = lastState.afterUnexpectedDisconnect(CastError.PLAYBACK_FAILED),
+                finalState = lastState.afterDisconnect(CastError.PLAYBACK_FAILED),
             )
         }
     }
 
     private suspend fun disconnectLocked(
         stopRemote: Boolean,
-        finalState: CastState = CastState(),
+        finalState: CastState = CastState(error = _state.value.error, mediaGeneration = _state.value.mediaGeneration),
     ) {
         operationLock.markMediaActive()
         val oldSession = session
@@ -462,16 +478,23 @@ class JvmCastManager(
             ?: error("No route to Cast receiver ($receiverAddress)")
     }
 
-    private fun addDevice(device: CastDevice) {
-        if (!settings.castEnabled || !discovering.get()) return
+    private fun addDevice(
+        device: CastDevice,
+        generation: Long,
+    ) {
         synchronized(devicesLock) {
+            if (!settings.castEnabled || !discovering.get() || generation != discoveryGeneration.get()) return
             devicesById[device.id] = device
             publishDevices()
         }
     }
 
-    private fun removeDevice(id: String) {
+    private fun removeDevice(
+        id: String,
+        generation: Long,
+    ) {
         synchronized(devicesLock) {
+            if (generation != discoveryGeneration.get()) return
             devicesById.remove(id)
             publishDevices()
         }
@@ -482,7 +505,10 @@ class JvmCastManager(
             devicesById.values.sortedWith(compareBy<CastDevice> { it.name.lowercase() }.thenBy { it.protocol.ordinal })
     }
 
-    private suspend fun discoverDlna(addresses: List<InetAddress>) {
+    private suspend fun discoverDlna(
+        addresses: List<InetAddress>,
+        generation: Long,
+    ) {
         val locations =
             withContext(Dispatchers.IO) {
                 addresses
@@ -491,26 +517,31 @@ class JvmCastManager(
                     .distinct()
                     .take(MAX_DLNA_DEVICES)
             }
-        coroutineScope {
-            locations
-                .map { location ->
-                    async(Dispatchers.IO) {
-                        runCatching {
-                            val descriptor = fetchDlnaDescriptor(location)
-                            val uri = URI(location)
-                            CastDevice(
-                                id = "dlna:${descriptor.id}",
-                                name = descriptor.name,
-                                protocol = if (descriptor.isSonos) CastProtocol.SONOS else CastProtocol.DLNA,
-                                host = uri.host,
-                                port = uri.port.takeIf { it >= 0 } ?: 80,
-                                endpoint = location,
-                            )
-                        }.getOrNull()
-                    }
-                }.awaitAll()
-                .filterNotNull()
-                .forEach(::addDevice)
+        val discovered =
+            coroutineScope {
+                locations
+                    .map { location ->
+                        async(Dispatchers.IO) {
+                            runCatching {
+                                val descriptor = fetchDlnaDescriptor(location)
+                                val uri = URI(location)
+                                CastDevice(
+                                    id = "dlna:${descriptor.id}",
+                                    name = descriptor.name,
+                                    protocol = if (descriptor.isSonos) CastProtocol.SONOS else CastProtocol.DLNA,
+                                    host = uri.host,
+                                    port = uri.port.takeIf { it >= 0 } ?: 80,
+                                    endpoint = location,
+                                )
+                            }.getOrNull()
+                        }
+                    }.awaitAll()
+                    .filterNotNull()
+            }
+        synchronized(devicesLock) {
+            if (!settings.castEnabled || !discovering.get() || generation != discoveryGeneration.get()) return
+            devicesById.replaceDlnaDevices(discovered)
+            publishDevices()
         }
     }
 
@@ -562,6 +593,11 @@ class JvmCastManager(
     }
 }
 
+internal fun MutableMap<String, CastDevice>.replaceDlnaDevices(discovered: List<CastDevice>) {
+    entries.removeAll { it.value.protocol == CastProtocol.DLNA || it.value.protocol == CastProtocol.SONOS }
+    discovered.forEach { put(it.id, it) }
+}
+
 internal suspend fun completeCastDisconnect(
     finalState: CastState,
     closeResources: suspend () -> Unit,
@@ -571,8 +607,8 @@ internal suspend fun completeCastDisconnect(
     publish(finalState)
 }
 
-internal fun CastState.afterUnexpectedDisconnect(
-    error: CastError,
+internal fun CastState.afterDisconnect(
+    error: CastError? = this.error,
     mediaGeneration: Long = this.mediaGeneration,
 ): CastState =
     copy(

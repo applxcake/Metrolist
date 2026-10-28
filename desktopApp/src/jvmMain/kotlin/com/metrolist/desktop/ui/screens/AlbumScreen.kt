@@ -58,6 +58,7 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.ui.components.AlbumContextMenu
+import com.metrolist.desktop.ui.components.RetryableError
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.shared.generated.resources.Res
@@ -88,6 +89,12 @@ fun AlbumScreen(
 ) {
     val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
 
+    if (PlaylistAlbumState.albumLoadFailed && !PlaylistAlbumState.isAlbumLoading) {
+        RetryableError(stringResource(Res.string.error_occurred)) {
+            PlaylistAlbumState.fetchAlbumData(albumId, addToHistory = false)
+        }
+        return
+    }
     if (PlaylistAlbumState.isAlbumLoading || PlaylistAlbumState.albumPageData == null) {
         LoadingScreen()
         return
@@ -115,10 +122,10 @@ fun AlbumScreen(
             onSearchQueryChange = { searchQuery = it },
             text = albumContentText(),
             isFavorite = isFavorite,
-            onPlayAll = { if (displayedSongs.isNotEmpty()) PlayerState.playTrack(displayedSongs[0], displayedSongs) },
-            onShuffle = {
-                if (displayedSongs.isNotEmpty()) {
-                    val shuffled = displayedSongs.shuffled()
+            onPlayAll = { queue -> queue.firstOrNull()?.let { PlayerState.playTrack(it, queue) } },
+            onShuffle = { queue ->
+                if (queue.isNotEmpty()) {
+                    val shuffled = queue.shuffled()
                     PlayerState.playTrack(shuffled[0], shuffled)
                 }
             },
@@ -132,8 +139,8 @@ fun AlbumScreen(
                 }
             },
             onArtistClick = { ArtistState.fetchArtistData(it) },
-            onTrackClick = { song, _ ->
-                if (selection.active) selection.toggle(song.id) else PlayerState.playTrack(song, displayedSongs)
+            onTrackClick = { song, queue, _ ->
+                if (selection.active) selection.toggle(song.id) else PlayerState.playTrack(song, queue)
             },
             onTrackLongClick = { song -> selection.begin(song.id) },
             selectionControls =

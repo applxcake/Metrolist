@@ -75,6 +75,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -288,15 +289,15 @@ internal fun SleepTimerDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
+                val sliderState = rememberSliderState(value = minutes.toFloat(), trackRange = 5f..120f, steps = 22)
+                sliderState.value = minutes.toFloat()
                 Slider(
-                    value = minutes.toFloat(),
+                    state = sliderState,
                     onValueChange = { minutes = it.roundToInt() },
-                    valueRange = 5f..120f,
-                    steps = 22,
                 )
                 OutlinedButton(
                     onClick = {
-                        PlayerState.startSleepTimer(0, stopAfterCurrentSong = true, fadeOut = false)
+                        PlayerState.startSleepTimer(0, stopAfterCurrentSong = true, fadeOut = fadeOut)
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -782,7 +783,10 @@ fun StandardBottomPlayer(
                                             } else {
                                                 MetrolistIcons.Rounded.PlayArrow
                                             },
-                                            contentDescription = stringResource(Res.string.play_pause),
+                                            contentDescription =
+                                                stringResource(
+                                                    if (PlayerState.isPlaying) Res.string.pause else Res.string.play,
+                                                ),
                                             tint = colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(20.dp),
                                         )
@@ -1029,17 +1033,13 @@ fun StandardBottomPlayer(
                                 }
                             }
 
-                            if (!isCentered && width >= 1100.dp) {
-                                Box(
-                                    modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.CenterStart,
-                                ) {
-                                    ActiveLyricsLine(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        textColor = colorScheme.onSurface,
-                                        compact = true,
-                                    )
-                                }
+                            // Inline lyrics need extra room beside the metadata and its actions.
+                            if (!isCentered && width >= 1600.dp) {
+                                ActiveLyricsLine(
+                                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                                    textColor = colorScheme.onSurface,
+                                    compact = true,
+                                )
                             }
                         }
                     }
@@ -1114,7 +1114,7 @@ fun StandardBottomPlayer(
 
                     val songInfoWeight =
                         when {
-                            isMedium -> 1.2f
+                            isMedium || isExpanded -> 1.2f
                             else -> 1f
                         }
                     val controlsWeight =

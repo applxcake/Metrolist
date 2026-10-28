@@ -19,8 +19,8 @@ import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsViewModel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.n_time
+import com.metrolist.shared.generated.resources.statistics_load_failed
 import com.metrolist.shared.generated.resources.statistics_play_count_duration
-import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -45,7 +45,7 @@ fun StatsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val playItem = rememberStatisticsPlaybackAction()
-    val openSongMenu = rememberStatisticsSongMenu(uiState.topSongs)
+    val openSongMenu = rememberStatisticsSongMenu(uiState.songItems)
     StatisticsScreen(
         state =
             StatisticsUiState(
@@ -60,9 +60,11 @@ fun StatsScreen(
                 albums = uiState.topAlbums.mapIndexed { index, item -> item.toStatisticsItem(index) },
                 artists = uiState.topArtists.mapIndexed { index, item -> item.toStatisticsItem(index) },
                 isLoading = uiState.isLoading,
+                hasLoaded = uiState.hasLoaded,
+                errorMessage = if (uiState.loadFailed) stringResource(Res.string.statistics_load_failed) else null,
             ),
         onPeriodSelected = { viewModel.setPeriod(StatsPeriod.valueOf(it.name)) },
-        onRefresh = null,
+        onRefresh = viewModel::refreshStats,
         onItemClick = { item ->
             val detail =
                 when {
@@ -90,7 +92,7 @@ fun StatsDetailScreen(
     val selectedPeriod = remember(period) { StatsPeriod.entries.firstOrNull { it.name == period } ?: StatsPeriod.WEEK }
     val selectedDetail = remember(detail) { StatisticsDetail.entries.firstOrNull { it.name == detail } ?: StatisticsDetail.TRACKS }
     val playItem = rememberStatisticsPlaybackAction()
-    val openSongMenu = rememberStatisticsSongMenu(uiState.topSongs)
+    val openSongMenu = rememberStatisticsSongMenu(uiState.songItems)
 
     LaunchedEffect(selectedPeriod) {
         if (uiState.period != selectedPeriod) viewModel.setPeriod(selectedPeriod)
@@ -170,7 +172,7 @@ private fun playCountDuration(
     )
 
 @Composable
-private fun rememberStatisticsSongMenu(songs: List<HistorySongStat>): (StatisticsItem) -> Unit {
+private fun rememberStatisticsSongMenu(songs: Map<String, SongItem>): (StatisticsItem) -> Unit {
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
     val player = LocalPlayerConnection.current
     menuSong?.let { song ->
@@ -184,15 +186,6 @@ private fun rememberStatisticsSongMenu(songs: List<HistorySongStat>): (Statistic
         )
     }
     return { item ->
-        songs.firstOrNull { it.songId == item.id.removePrefix("track:") }?.let { stat ->
-            menuSong =
-                SongItem(
-                    id = stat.songId,
-                    title = stat.title,
-                    artists = stat.artists.split(", ").map { ArtistTiny(null, it) },
-                    thumbnail = stat.thumbnailUrl,
-                    album = null,
-                )
-        }
+        menuSong = songs[item.id.removePrefix("track:")]
     }
 }

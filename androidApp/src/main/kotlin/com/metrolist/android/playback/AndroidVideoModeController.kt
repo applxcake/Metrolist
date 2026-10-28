@@ -178,6 +178,10 @@ internal class AndroidVideoModeController(
     }
 
     fun markQueueTarget(songId: String) {
+        if (songId != videoModeSongId) {
+            videoModeOriginalAudioSong = null
+            videoModePositionMap = null
+        }
         videoModeSongId = songId
     }
 
@@ -188,11 +192,14 @@ internal class AndroidVideoModeController(
     fun onQueuePlaybackStarted(
         song: SongItem,
         hasVideo: Boolean,
-        updateVisibility: Boolean = true,
     ) {
+        markQueueTarget(song.id)
+        if (!hasVideo) {
+            videoModeOriginalAudioSong = null
+            videoModePositionMap = null
+        }
         _isVideoModeActive.value = hasVideo
         videoModeSongId = song.id.takeIf { hasVideo }
-        if (updateVisibility || hasVideo) setVideoViewerVisible(hasVideo)
     }
 
     fun toggleVideoMode() {
@@ -209,13 +216,14 @@ internal class AndroidVideoModeController(
     fun setVideoMode(wantVideo: Boolean) {
         if (AndroidDeviceConnect.manager.remote.isFollowing) return
         if (wantVideo && !Settings.shared.musicVideoPlaybackEnabled) return
-        setVideoViewerVisible(wantVideo)
         if (!wantVideo && _isVideoModeResolving.value && !_isVideoModeActive.value) {
-            clearVideoMode()
+            clearVideoMode(resetViewerPreference = true)
         } else if (wantVideo && !_isVideoModeActive.value) {
             requestVideoMode(wantVideo = true)
         } else if (!wantVideo && _isVideoModeActive.value) {
             requestVideoMode(wantVideo = false)
+        } else {
+            setVideoViewerVisible(wantVideo)
         }
     }
 

@@ -32,10 +32,15 @@ internal fun ReorderMenu(
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    dragHandleModifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = IconButtonDefaults.shapes()) {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.tvFocusHighlight(CircleShape).then(dragHandleModifier),
+            shapes = IconButtonDefaults.shapes(),
+        ) {
             Icon(MetrolistIcons.Outlined.DragIndicator, stringResource(Res.string.playlist_reorder))
         }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {

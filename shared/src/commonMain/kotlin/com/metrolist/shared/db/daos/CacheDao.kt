@@ -5,13 +5,21 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.RoomRawQuery
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.FormatEntity
 import com.metrolist.shared.db.entities.LyricsEntity
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SetVideoIdEntity
+import com.metrolist.shared.db.entities.SongAlbumMap
+import com.metrolist.shared.db.entities.SongEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 data class CachedAudioPath(
     val songId: String,
@@ -30,6 +38,9 @@ interface CacheDao {
 
     @Query("SELECT * FROM lyrics WHERE id = :id")
     suspend fun cachedLyrics(id: String): LyricsEntity?
+
+    @Query("SELECT id FROM lyrics WHERE id IN (:ids)")
+    suspend fun cachedLyricsIds(ids: List<String>): List<String>
 
     @Transaction
     suspend fun cacheLyricsIfUnchanged(
@@ -96,29 +107,37 @@ interface CacheDao {
     )
     fun downloadedCollectionKeys(): Flow<List<String>>
 
-    @Query(
-        """
-        SELECT 'playlist:' || COALESCE(p.browseId, p.id) FROM playlist p
-        JOIN playlist_song_map m ON m.playlistId = p.id
-
-        GROUP BY p.id
-        HAVING COUNT(*) = SUM(CASE WHEN m.songId IN (:songIds) THEN 1 ELSE 0 END)
-          AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
-        UNION
-        SELECT 'album:' || a.id FROM album a
-        JOIN (
-            SELECT albumId, songId FROM song_album_map
-            UNION
-            SELECT albumId, id AS songId FROM song WHERE albumId IS NOT NULL
-        ) tracks ON tracks.albumId = a.id
-        JOIN song s ON s.id = tracks.songId
-
-        GROUP BY a.id
-        HAVING a.songCount > 0 AND COUNT(*) >= a.songCount
-          AND COUNT(*) = SUM(CASE WHEN s.id IN (:songIds) THEN 1 ELSE 0 END)
-        """,
+    @RawQuery(
+        observedEntities = [PlaylistEntity::class, PlaylistSongMap::class, AlbumEntity::class, SongAlbumMap::class, SongEntity::class],
     )
-    fun downloadedCollectionKeys(songIds: List<String>): Flow<List<String>>
+    fun downloadedCollectionKeys(query: RoomRawQuery): Flow<List<String>>
+
+    fun downloadedCollectionKeys(songIds: List<String>): Flow<List<String>> {
+        if (songIds.isEmpty()) return flowOf(emptyList())
+        // Hex literals keep external IDs out of SQL syntax without SQLite's bound-parameter limit.
+        val available = songIds.joinToString(",") { "CAST(X'${it.encodeToByteArray().toHexString()}' AS TEXT)" }
+        return downloadedCollectionKeys(
+            RoomRawQuery(
+                """
+                SELECT 'playlist:' || COALESCE(p.browseId, p.id) FROM playlist p
+                JOIN playlist_song_map m ON m.playlistId = p.id
+                GROUP BY p.id
+                HAVING COUNT(*) = SUM(m.songId IN ($available))
+                  AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
+                UNION
+                SELECT 'album:' || a.id FROM album a
+                JOIN (
+                    SELECT albumId, songId FROM song_album_map
+                    UNION
+                    SELECT albumId, id AS songId FROM song WHERE albumId IS NOT NULL
+                ) tracks ON tracks.albumId = a.id
+                JOIN song s ON s.id = tracks.songId
+                GROUP BY a.id
+                HAVING a.songCount > 0 AND COUNT(*) >= a.songCount AND COUNT(*) = SUM(s.id IN ($available))
+                """.trimIndent(),
+            ),
+        )
+    }
 
     @Query(
         """

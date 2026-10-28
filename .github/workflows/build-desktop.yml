@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.editorconfig'
       - '.github/workflows/build-desktop.yml'
       - '.github/workflows/reusable-desktop-*.yml'
       - '.github/actions/**'
@@ -26,6 +27,7 @@ on:
   pull_request:
     branches: [ main ]
     paths:
+      - '.editorconfig'
       - '.github/workflows/build-desktop.yml'
       - '.github/workflows/reusable-desktop-*.yml'
       - '.github/actions/**'

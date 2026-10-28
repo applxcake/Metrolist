@@ -52,6 +52,7 @@ open class SleepTimerController(
 
     private var timerJob: Job? = null
     private var appliedGain = 1f
+    private var fadeDurationMs: Long? = null
     private val _state = MutableStateFlow(SleepTimerState())
     val state: StateFlow<SleepTimerState> = _state.asStateFlow()
 
@@ -65,6 +66,7 @@ open class SleepTimerController(
         if (durationMs <= 0L) return
         cancel()
         val deadline = elapsedRealtimeMs() + durationMs
+        fadeDurationMs = minOf(FADE_DURATION_MS, durationMs)
         _state.value = SleepTimerState(true, durationMs, durationMs, fadeOut = fadeOut)
         timerJob =
             scope.launch {
@@ -90,6 +92,7 @@ open class SleepTimerController(
         player.cancelCrossfadeTransition()
         if (!player.isAvailable) return
         val remainingMs = currentTrackRemainingMs()
+        fadeDurationMs = remainingMs?.coerceIn(1L, FADE_DURATION_MS)
         player.pauseAtEndOfMediaItems = true
         _state.value = SleepTimerState(true, remainingMs, remainingMs, true, fadeOut)
         timerJob =
@@ -107,6 +110,7 @@ open class SleepTimerController(
         timerJob = null
         player.pauseAtEndOfMediaItems = false
         appliedGain = 1f
+        fadeDurationMs = null
         player.setSleepTimerGain(1f)
         _state.value = SleepTimerState()
     }
@@ -126,6 +130,7 @@ open class SleepTimerController(
         timerJob = null
         player.pauseAtEndOfMediaItems = false
         appliedGain = 1f
+        fadeDurationMs = null
         player.setSleepTimerGain(1f)
         _state.value = SleepTimerState()
     }
@@ -142,9 +147,11 @@ open class SleepTimerController(
     }
 
     private fun updateFade(remainingMs: Long?) {
+        if (fadeDurationMs == null && remainingMs != null) fadeDurationMs = remainingMs.coerceIn(1L, FADE_DURATION_MS)
+        val fadeDuration = fadeDurationMs ?: FADE_DURATION_MS
         val gain =
-            if (_state.value.fadeOut && remainingMs != null && remainingMs <= FADE_DURATION_MS) {
-                remainingMs.toFloat() / FADE_DURATION_MS
+            if (_state.value.fadeOut && remainingMs != null && remainingMs <= fadeDuration) {
+                remainingMs.toFloat() / fadeDuration
             } else {
                 1f
             }

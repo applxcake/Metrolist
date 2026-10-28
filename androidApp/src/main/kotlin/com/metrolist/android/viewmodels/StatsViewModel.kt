@@ -6,12 +6,16 @@ import com.metrolist.android.data.HistoryAlbumStat
 import com.metrolist.android.data.HistoryArtistStat
 import com.metrolist.android.data.HistorySongStat
 import com.metrolist.android.data.PlayHistoryRepository
+import com.metrolist.shared.db.HistoryStatisticsSnapshot
+import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 import com.metrolist.android.data.HistoryEntry as PlayHistoryEntry
@@ -41,6 +45,7 @@ enum class StatsPeriod {
 data class StatsUiState(
     val period: StatsPeriod = StatsPeriod.WEEK,
     val topSongs: List<HistorySongStat> = emptyList(),
+    val songItems: Map<String, SongItem> = emptyMap(),
     val topArtists: List<HistoryArtistStat> = emptyList(),
     val topAlbums: List<HistoryAlbumStat> = emptyList(),
     val totalScrobbles: Int = 0,
@@ -49,13 +54,18 @@ data class StatsUiState(
     val hourlyStats: Map<Int, Int> = emptyMap(),
     val recentScrobbles: List<PlayHistoryEntry> = emptyList(),
     val isLoading: Boolean = true,
+    val hasLoaded: Boolean = false,
+    val loadFailed: Boolean = false,
     val artistCount: Int = 0,
     val albumCount: Int = 0,
 )
 
-class StatsViewModel(
-    private val repository: PlayHistoryRepository,
+class StatsViewModel internal constructor(
+    private val loadSnapshot: suspend (Long, Long) -> HistoryStatisticsSnapshot,
+    private val loadRecent: suspend () -> List<PlayHistoryEntry>,
 ) : ViewModel() {
+    constructor(repository: PlayHistoryRepository) : this(repository::getStatisticsSnapshot, { repository.getRecentHistory(20) })
+
     private val _uiState = MutableStateFlow(StatsUiState())
     val uiState: StateFlow<StatsUiState> = _uiState.asStateFlow()
 
@@ -78,46 +88,56 @@ class StatsViewModel(
         statsJob?.cancel()
         statsJob =
             viewModelScope.launch {
-                _uiState.value = _uiState.value.copy(isLoading = true)
-                val (sinceMs, untilMs) = period.getRange()
+                _uiState.value = _uiState.value.copy(isLoading = true, loadFailed = false)
+                try {
+                    val (sinceMs, untilMs) = period.getRange()
 
-                val snapshot = repository.getStatisticsSnapshot(sinceMs, untilMs)
-                val songs =
-                    snapshot.songs.take(500).map {
-                        HistorySongStat(
-                            it.songId,
-                            it.title,
-                            it.artists,
-                            it.album,
-                            it.thumbnailUrl,
-                            it.playCount,
-                            it.playTimeMs,
-                            it.lastPlayedAt,
+                    val snapshot = loadSnapshot(sinceMs, untilMs)
+                    val songs =
+                        snapshot.songs.take(500).map {
+                            HistorySongStat(
+                                it.songId,
+                                it.title,
+                                it.artists,
+                                it.album,
+                                it.thumbnailUrl,
+                                it.playCount,
+                                it.playTimeMs,
+                                it.lastPlayedAt,
+                            )
+                        }
+                    val artists = snapshot.artists.map { HistoryArtistStat(it.name, it.playCount, it.playTimeMs, it.thumbnailUrl) }
+                    val albums = snapshot.albums.map { HistoryAlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount, it.playTimeMs) }
+                    val totals = snapshot.totals
+                    val daily = snapshot.daily.associate { it.bucket to it.playCount }
+                    val hourly = snapshot.hourly.associate { it.bucket.toInt() to it.playCount }
+                    val recent = loadRecent()
+
+                    currentCoroutineContext().ensureActive()
+                    _uiState.value =
+                        StatsUiState(
+                            period = period,
+                            topSongs = songs,
+                            songItems = snapshot.songItems.associateBy { it.id },
+                            topArtists = artists.take(500),
+                            topAlbums = albums.take(500),
+                            totalScrobbles = totals.playCount,
+                            totalTimeMs = totals.playTimeMs,
+                            dailyStats = daily,
+                            hourlyStats = hourly,
+                            recentScrobbles = recent,
+                            isLoading = false,
+                            hasLoaded = true,
+                            artistCount = artists.size,
+                            albumCount = albums.size,
                         )
-                    }
-                val artists = snapshot.artists.map { HistoryArtistStat(it.name, it.playCount, it.playTimeMs, it.thumbnailUrl) }
-                val albums = snapshot.albums.map { HistoryAlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount, it.playTimeMs) }
-                val totals = snapshot.totals
-                val daily = snapshot.daily.associate { it.bucket to it.playCount }
-                val hourly = snapshot.hourly.associate { it.bucket.toInt() to it.playCount }
-                val recent = repository.getRecentHistory(20)
-
-                currentCoroutineContext().ensureActive()
-                _uiState.value =
-                    StatsUiState(
-                        period = period,
-                        topSongs = songs,
-                        topArtists = artists.take(500),
-                        topAlbums = albums.take(500),
-                        totalScrobbles = totals.playCount,
-                        totalTimeMs = totals.playTimeMs,
-                        dailyStats = daily,
-                        hourlyStats = hourly,
-                        recentScrobbles = recent,
-                        isLoading = false,
-                        artistCount = artists.size,
-                        albumCount = albums.size,
-                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    _uiState.value = _uiState.value.copy(loadFailed = true)
+                } finally {
+                    if (currentCoroutineContext().isActive) _uiState.value = _uiState.value.copy(isLoading = false)
+                }
             }
     }
 }

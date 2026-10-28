@@ -20,6 +20,16 @@ class DiagnosticRedactionTest {
     }
 
     @Test
+    fun websocketUrlsRemoveAuthorityCredentialsQueriesAndFragments() {
+        for (scheme in listOf("ws", "wss", "WSS")) {
+            val url = "$scheme://name:secret@host.example/ws?access_token=private&custom=value#fragment"
+            assertEquals("$scheme://host.example/ws?<redacted>", redactDiagnosticUrl(url))
+            val report = redactDiagnosticText("Server: $url")
+            listOf("name", "secret", "private", "value", "fragment").forEach { assertFalse(it in report, report) }
+        }
+    }
+
+    @Test
     fun textKeepsContextAndRemovesCredentials() {
         val redacted =
             redactDiagnosticText(

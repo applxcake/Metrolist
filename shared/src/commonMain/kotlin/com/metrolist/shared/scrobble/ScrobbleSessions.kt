@@ -1,10 +1,12 @@
 package com.metrolist.shared.scrobble
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.concurrent.Volatile
 
 data class ScrobbleAccount(
     val provider: ScrobbleProvider,
@@ -15,9 +17,9 @@ data class ScrobbleAccount(
 object ScrobbleSessions {
     private val mutex = Mutex()
 
-    @Volatile private var lastFmAccount: ScrobbleAccount? = loadLastFmAccount()
+    private var lastFmAccount: ScrobbleAccount? by mutableStateOf(loadLastFmAccount())
 
-    @Volatile private var listenBrainzAccount: ScrobbleAccount? = loadListenBrainzAccount()
+    private var listenBrainzAccount: ScrobbleAccount? by mutableStateOf(loadListenBrainzAccount())
 
     fun current(provider: ScrobbleProvider): ScrobbleAccount? =
         when (provider) {
@@ -37,6 +39,11 @@ object ScrobbleSessions {
     ) = mutex.withLock {
         if (current(account.provider) == account) PendingScrobbleStore.upsert(scrobble)
     }
+
+    suspend fun enqueueIfCurrent(scrobbles: List<Pair<ScrobbleAccount, PendingScrobble>>) =
+        mutex.withLock {
+            PendingScrobbleStore.upsert(scrobbles.filter { (account, _) -> current(account.provider) == account }.map { it.second })
+        }
 
     suspend fun connectLastFm(
         account: String,

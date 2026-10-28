@@ -7,6 +7,7 @@ import com.metrolist.shared.db.HISTORY_SNAPSHOT_ARTIST_MATCH_SQL
 import com.metrolist.shared.db.HistoryCursor
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
+import com.metrolist.shared.db.deleteHistoryEntries
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.estimateHistoryPlayedAtMs
 import com.metrolist.shared.db.historyAlbumStatistics
@@ -29,6 +30,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
+import java.util.Locale
 import kotlin.time.Instant
 
 private const val HISTORY_LOG_TAG = "PlayHistory"
@@ -155,7 +157,7 @@ class PlayHistoryRepository(
     suspend fun getStatisticsSnapshot(
         sinceMs: Long,
         untilMs: Long,
-    ) = database.historyStatisticsSnapshot(sinceMs, untilMs, catalogArtistIds = true, localTime = false)
+    ) = database.historyStatisticsSnapshot(sinceMs, untilMs, catalogArtistIds = true)
 
     suspend fun getHistoryTotals(
         sinceMs: Long,
@@ -236,7 +238,7 @@ class PlayHistoryRepository(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<String, Int> =
-        database.historyTimeBuckets(sinceMs, untilMs, hourly = false, localTime = false, catalogArtistIds = true).associate {
+        database.historyTimeBuckets(sinceMs, untilMs, hourly = false, localTime = true, catalogArtistIds = true).associate {
             it.bucket to
                 it.playCount
         }
@@ -245,7 +247,7 @@ class PlayHistoryRepository(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<Int, Int> =
-        database.historyTimeBuckets(sinceMs, untilMs, hourly = true, localTime = false, catalogArtistIds = true).associate {
+        database.historyTimeBuckets(sinceMs, untilMs, hourly = true, localTime = true, catalogArtistIds = true).associate {
             it.bucket.toInt() to
                 it.playCount
         }
@@ -297,12 +299,15 @@ class PlayHistoryRepository(
         deleteRemote: Boolean = false,
     ) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext
-        val idList = ids.toList()
-        if (deleteRemote) {
-            val tokens = dao.historyTokens(idList).mapNotNull { it?.takeIf(String::isNotBlank) }.distinct()
-            GlobalYouTubeRepository.instance.removeHistoryItems(tokens)
-        }
-        db().delete("event", "id IN (${placeholders(idList.size)})", idList.map(Long::toString).toTypedArray())
+        database.deleteHistoryEntries(
+            ids,
+            removeRemote =
+                if (deleteRemote) {
+                    { tokens -> GlobalYouTubeRepository.instance.removeHistoryItems(tokens) }
+                } else {
+                    null
+                },
+        )
     }
 
     suspend fun updateHistoryEntry(
@@ -350,7 +355,8 @@ class PlayHistoryRepository(
     private fun estimatePlayedAtMs(
         playedText: String,
         index: Int,
-    ): Long? = estimateHistoryPlayedAtMs(playedText, index, System.currentTimeMillis())
+        contentLanguage: String,
+    ): Long? = estimateHistoryPlayedAtMs(playedText, index, System.currentTimeMillis(), Locale.forLanguageTag(contentLanguage))
 
     private fun queryInt(
         sql: String,

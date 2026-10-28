@@ -204,14 +204,14 @@ class HistorySyncTest {
                 assertEquals(start + 86_400_000L, db.history().single().playedAt)
                 assertEquals("YOUTUBE", db.history().single().source)
                 assertEquals(15_000L, db.history().single().playTimeMs)
-                db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "same-new-day"), start + 86_410_000L, known)
+                db.applyYouTubeHistoryEntry(first.copy(feedbackToken = null), start + 86_410_000L, known)
                 assertEquals(1, db.history().size)
 
                 db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "second"), start + 2 * 86_400_000L, known)
                 val second = db.history().first { it.remoteFeedbackToken == "second" }
                 assertEquals(db.history().first { it.remoteFeedbackToken == "second" }.id, second.id)
                 db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "second"), start + 3 * 86_400_000L, known)
-                db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "same-third-day"), start + 3 * 86_400_000L, known)
+                db.applyYouTubeHistoryEntry(first.copy(feedbackToken = null), start + 3 * 86_400_000L, known)
                 assertEquals(2, db.history().size)
                 assertEquals(start + 3 * 86_400_000L, db.history().first { it.id == second.id }.playedAt)
             } finally {
@@ -236,9 +236,11 @@ class HistorySyncTest {
                 db.applyYouTubeHistoryEntry(first, start + 90_000L)
                 assertEquals(start + 90_000L, db.history().single().playedAt)
                 db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "another"), start + 120_000L)
-                assertEquals(1, db.history().size)
-                db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "next-day"), start + 86_400_000L)
                 assertEquals(2, db.history().size)
+                db.applyYouTubeHistoryEntry(first.copy(feedbackToken = null), start + 180_000L)
+                assertEquals(2, db.history().size)
+                db.applyYouTubeHistoryEntry(first.copy(feedbackToken = "next-day"), start + 86_400_000L)
+                assertEquals(3, db.history().size)
                 assertEquals(0L, db.history().sumOf { it.playTimeMs ?: 0L })
             } finally {
                 db.close()

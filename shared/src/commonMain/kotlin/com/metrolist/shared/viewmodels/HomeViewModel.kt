@@ -13,6 +13,7 @@ import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.entities.withoutHistoryArtistPlaceholder
 import com.metrolist.shared.db.refreshSpeedDialArtwork
+import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -71,6 +72,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
 
 private const val MAX_LASTFM_AVATAR_CACHE_CHARS = 256 * 1024
 private const val MAX_LASTFM_AVATAR_ENTRIES = 256
@@ -88,7 +90,7 @@ internal fun HomeViewModel.HomeUiState.startupSnapshot(): HomeViewModel.HomeUiSt
     return copy(
         data = data?.bounded(),
         discoverySections = discoverySections.bounded(),
-        sections = sections.bounded(),
+        sections = sections.ifEmpty { uncategorizedHomeSections(data.orEmpty()) }.bounded(),
         // A continuation from the full feed would skip shelves omitted from this startup snapshot.
         continuation = null,
         trending = trending.take(HOME_SNAPSHOT_ITEMS),
@@ -127,6 +129,9 @@ internal fun HomeViewModel.HomeUiState.asOfflineSnapshot(): HomeViewModel.HomeUi
         isLoadingMore = false,
         error = null,
     )
+
+internal fun HomeViewModel.HomeUiState.loadingChip(chip: Chip): HomeViewModel.HomeUiState =
+    pendingHomeChipContent(this, chip).copy(isLoading = true)
 
 internal fun decodeCachedLastFmAvatars(value: String): Map<String, String>? {
     if (value.length > MAX_LASTFM_AVATAR_CACHE_CHARS) return null
@@ -252,7 +257,9 @@ class HomeViewModel(
         val restoreGeneration = contentLoadGeneration
         scope.launch {
             val restoredState = withContext(Dispatchers.Default) { loadLastHomePage() }
-            if (restoredState != null && restoreGeneration == contentLoadGeneration) {
+            if (restoredState != null && restoreGeneration == contentLoadGeneration &&
+                restoredState.sessionKey == GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
+            ) {
                 val userPlaylistIds = restoredState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                 speedDialRecommendationItems =
                     restoredState
@@ -454,6 +461,10 @@ class HomeViewModel(
                             chipUpdatedAt = emptyMap()
                             cachedAllContent = null
                             cachedSelectedChipContent = null
+                            speedDialRecommendationItems = emptyList()
+                            latestSpeedDialItemMetadata = emptyMap()
+                            Settings.shared.lastHomePageJson = ""
+                            _uiState.value = HomeUiState()
                         }
                         previousSession = session
                         val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
@@ -508,6 +519,7 @@ class HomeViewModel(
     ) {
         refreshLastFm()
         val generation = ++contentLoadGeneration
+        val sessionKey = GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
         cancelPagination()
         loadJob?.cancel()
         loadJob =
@@ -519,10 +531,10 @@ class HomeViewModel(
                 }
                 _uiState.update { state ->
                     state.copy(
-                        isLoading = !isRefresh && state.hasNoHomeContent(),
+                        isLoading = !isRefresh && (state.isContentLoading || state.hasNoHomeContent()),
                         isRefreshing = isRefresh,
                         // Background fetch replacing a restored or in-memory page.
-                        isRevalidating = !isRefresh && !state.hasNoHomeContent(),
+                        isRevalidating = !isRefresh && !state.isContentLoading && !state.hasNoHomeContent(),
                         error = null,
                         isLoadingMore = false,
                     )
@@ -600,7 +612,11 @@ class HomeViewModel(
                                 sections = rawHomeSections + exploreSections + rawSpeedDialSections,
                                 fallbackSongs = localQuickPicks + localForgottenFavorites + localKeepListening,
                             )
-                        if (generation != contentLoadGeneration) return@supervisorScope
+                        if (generation != contentLoadGeneration ||
+                            sessionKey != GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
+                        ) {
+                            return@supervisorScope
+                        }
                         // API home cards omit some local status fields; preserve them when the song is cached.
                         val homeSections = rawHomeSections.withLocalSongMetadata(localSongMetadata)
                         val discoverySections =
@@ -661,12 +677,17 @@ class HomeViewModel(
                                 pinned = if (isFiltered) emptyList() else localSpeedDial,
                                 recommendations = speedDialRecommendations,
                             )
-                        if (generation != contentLoadGeneration) return@supervisorScope
+                        if (generation != contentLoadGeneration ||
+                            sessionKey != GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
+                        ) {
+                            return@supervisorScope
+                        }
                         if (!isFiltered) speedDialRecommendationItems = speedDialRecommendations
 
                         val loadedState =
                             _uiState.value.copy(
                                 contentLocaleSignature = currentContentLocaleSignature(),
+                                sessionKey = sessionKey,
                                 data = sections,
                                 discoverySections = discoverySections,
                                 isLoading = false,
@@ -724,7 +745,11 @@ class HomeViewModel(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        if (generation != contentLoadGeneration) return@supervisorScope
+                        if (generation != contentLoadGeneration ||
+                            sessionKey != GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
+                        ) {
+                            return@supervisorScope
+                        }
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -777,11 +802,11 @@ class HomeViewModel(
                             chipContentCache =
                                 boundedHomeChipCache(chipContentCache, chipCacheKey(chip), merged)
                         }
-                        _uiState.value = merged.withoutBlockedContent()
+                        _uiState.value = merged.withoutBlockedContent().copy(isLoadingMore = true)
                     } else {
                         val merged = (cachedAllContent ?: _uiState.value).withMergedSections(hydratedNewSections, nextContinuation)
                         cacheAllContentState(merged)
-                        _uiState.value = merged.withoutBlockedContent()
+                        _uiState.value = merged.withoutBlockedContent().copy(isLoadingMore = true)
                     }
                 } catch (error: CancellationException) {
                     throw error
@@ -810,6 +835,7 @@ class HomeViewModel(
                 return
             }
         paginationJob?.cancel()
+        _uiState.update { it.copy(isLoadingMore = true) }
         paginationJob =
             scope.launch(Dispatchers.Default) {
                 try {
@@ -821,7 +847,7 @@ class HomeViewModel(
                     val hydratedNewSections = newSections.withLocalSongMetadata(pageMetadata)
                     val merged = (cachedAllContent ?: _uiState.value).withMergedSections(hydratedNewSections, nextContinuation)
                     cacheAllContentState(merged)
-                    _uiState.value = merged.withoutBlockedContent()
+                    _uiState.value = merged.withoutBlockedContent().copy(isLoadingMore = true)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
@@ -1104,7 +1130,7 @@ class HomeViewModel(
             if (isFreshHomeChip(chipUpdatedAt[chipKey], getCurrentTimeMillis())) return
         } else {
             cachedSelectedChipContent = null
-            _uiState.update { it.copy(selectedChip = chip, isContentLoading = true, error = null) }
+            _uiState.update { it.loadingChip(chip) }
         }
         loadHomeData(
             params = chip.params,
@@ -1238,8 +1264,13 @@ class HomeViewModel(
         return try {
             homeCacheJson
                 .decodeFromString<HomeUiState>(saved)
-                .let { cachedHomeStateForLocale(it, currentContentLocaleSignature()) }
-                ?.startupSnapshot()
+                .let {
+                    cachedHomeStateForSession(
+                        it,
+                        currentContentLocaleSignature(),
+                        GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey(),
+                    )
+                }?.startupSnapshot()
                 ?.normalizeCachedSections()
                 ?.let { it.copy(chips = homeChipsForSelection(it.chips, it.selectedChip)) }
         } catch (_: Exception) {
@@ -1276,12 +1307,11 @@ class HomeViewModel(
                 findSectionsByBrowseId(cachedSections, "FEmusic_listening_review")
                     .flatMap { it.items.filterIsInstance<PlaylistItem>() }
                     .ifEmpty { recapPlaylists },
-            sections = uncategorizedHomeSections(cachedSections),
         )
     }
 
     private fun saveLastHomePage(state: HomeUiState) {
-        if (state.hasNoHomeContent()) return
+        if (state.hasNoHomeContent() || state.sessionKey != GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()) return
         try {
             Settings.shared.lastHomePageJson =
                 homeCacheJson.encodeToString(
@@ -1389,6 +1419,7 @@ class HomeViewModel(
         val data: List<HomeSection>? = null,
         val discoverySections: List<HomeSection> = emptyList(),
         val contentLocaleSignature: String? = null,
+        val sessionKey: String? = null,
         val isLoading: Boolean = false,
         val isRefreshing: Boolean = false,
         val isRevalidating: Boolean = false,
@@ -1447,6 +1478,9 @@ class HomeViewModel(
         fun hasNoHomeContent(): Boolean =
             chips.isEmpty() &&
                 trending.isEmpty() &&
+                albumCharts.isEmpty() &&
+                data.orEmpty().all { it.items.isEmpty() } &&
+                discoverySections.all { it.items.isEmpty() } &&
                 quickPicks.isEmpty() &&
                 speedDialItems.isEmpty() &&
                 newReleases.isEmpty() &&
@@ -1487,10 +1521,11 @@ class HomeViewModel(
 
 private fun currentContentLocaleSignature(): String = GlobalYouTube.innerTube.locale.let { "${it.hl}:${it.gl}" }
 
-internal fun cachedHomeStateForLocale(
+internal fun cachedHomeStateForSession(
     state: HomeViewModel.HomeUiState,
     contentLocaleSignature: String,
-): HomeViewModel.HomeUiState? = state.takeIf { it.contentLocaleSignature == contentLocaleSignature }
+    sessionKey: String,
+): HomeViewModel.HomeUiState? = state.takeIf { it.contentLocaleSignature == contentLocaleSignature && it.sessionKey == sessionKey }
 
 internal fun homeContentForCurrentSelection(
     currentState: HomeViewModel.HomeUiState,
@@ -1502,6 +1537,18 @@ internal fun homeContentForCurrentSelection(
     } else {
         cachedSelectedChipContent?.takeIf { it.selectedChip == currentState.selectedChip }
     } ?: currentState
+
+internal fun pendingHomeChipContent(
+    currentState: HomeViewModel.HomeUiState,
+    chip: Chip,
+): HomeViewModel.HomeUiState =
+    HomeViewModel.HomeUiState(
+        selectedChip = chip,
+        chips = homeChipsForSelection(currentState.chips, chip),
+        contentLocaleSignature = currentState.contentLocaleSignature,
+        userPlaylists = currentState.userPlaylists,
+        isContentLoading = true,
+    )
 
 internal fun homeContentForAllSelection(
     currentState: HomeViewModel.HomeUiState,
@@ -1731,3 +1778,10 @@ private data class HomeChipKey(
     val browseId: String?,
     val params: String?,
 )
+
+internal fun InnerTube.SessionSnapshot.homeCacheSessionKey(): String =
+    Base64.encode(
+        DeviceCrypto.sha256(
+            Json.encodeToString(listOf(cookie, visitorData, dataSyncId, authUser, useLoginForBrowse.toString())).encodeToByteArray(),
+        ),
+    )

@@ -74,7 +74,7 @@ fun StorageContent(
 @Composable
 fun StorageSummary(
     usedBytes: Long,
-    totalBytes: Long,
+    totalBytes: Long? = null,
     loading: Boolean,
 ) {
     val formatFileSize = rememberFileSizeFormatter()
@@ -112,7 +112,7 @@ fun StorageSummary(
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.displayLarge.lineHeight),
                     modifier = Modifier.align(Alignment.Bottom),
                 )
-                if (totalBytes > 0) {
+                if (totalBytes != null && totalBytes > 0) {
                     Text(
                         stringResource(Res.string.storage_in_total, formatFileSize(totalBytes)),
                         style = MaterialTheme.typography.bodyMedium,
@@ -121,12 +121,14 @@ fun StorageSummary(
                 }
             }
         }
-        LinearProgressIndicator(
-            progress = { storageUsageFraction(usedBytes, totalBytes) },
-            modifier = Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(16.dp)),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.secondaryContainer,
-        )
+        if (totalBytes != null && totalBytes > 0) {
+            LinearProgressIndicator(
+                progress = { storageUsageFraction(usedBytes, totalBytes) },
+                modifier = Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(16.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.secondaryContainer,
+            )
+        }
     }
 }
 

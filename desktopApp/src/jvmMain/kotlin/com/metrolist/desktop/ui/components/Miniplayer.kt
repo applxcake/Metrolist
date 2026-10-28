@@ -105,7 +105,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun MiniplayerWindow() {
-    if (!PlayerState.showMiniplayer || UiState.showSettings) return
+    if (!PlayerState.showMiniplayer) return
 
     val isFocusMode = PlayerState.miniplayerFocusMode
     val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(420.dp, 160.dp)

@@ -55,6 +55,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,11 +83,15 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -119,6 +124,7 @@ import com.metrolist.shared.generated.resources.mute
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.subscribed_to_artist
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unmute
@@ -139,6 +145,8 @@ import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.MiniPlayerActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
+import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
+import com.metrolist.shared.ui.components.sliders.progressAtPixel
 import com.metrolist.shared.ui.haptics.HapticFeedbackManager
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -155,17 +163,19 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
+import kotlin.math.PI
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
 private const val MINI_PLAYER_BLUR_RADIUS_PX = 30f
+private val MiniPlayerProgressDiameter = 48.dp
 
 @UnstableApi
 @Composable
 fun MiniPlayer(
+    modifier: Modifier = Modifier,
     onExpand: () -> Unit = {},
     onDpadExpand: () -> Unit = onExpand,
-    modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
     cardFocusRequester: FocusRequester? = null,
 ) {
@@ -182,11 +192,6 @@ fun MiniPlayer(
     val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val isMuted = volume <= 0.01f
     val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
-    // The arc and bar advance about a pixel per second; redraw the window on visible steps, not on every position sample.
-    val rawProgress = playerConnection.progress.collectAsState(initial = 0f)
-    val rawBufferedProgress = playerConnection.bufferedProgress.collectAsState(initial = 0f)
-    val progress = remember(rawProgress) { derivedStateOf { rawProgress.value.toProgressStep() } }
-    val bufferedProgress = remember(rawBufferedProgress) { derivedStateOf { rawBufferedProgress.value.toProgressStep() } }
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = false)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
@@ -212,6 +217,17 @@ fun MiniPlayer(
 
     val layoutDirection = LocalLayoutDirection.current
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
+    var progressWidthPx by remember { mutableIntStateOf(0) }
+    val progressLengthPx =
+        if (isModern) (with(LocalDensity.current) { MiniPlayerProgressDiameter.toPx() } * PI).roundToInt() else progressWidthPx
+    val progress =
+        playerConnection.progress.collectPlaybackDisplayState(miniPlayerActive) {
+            progressAtPixel(it, progressLengthPx)
+        }
+    val bufferedProgress =
+        playerConnection.bufferedProgress.collectPlaybackDisplayState(miniPlayerActive && !isModern) {
+            progressAtPixel(it, progressLengthPx)
+        }
 
     val dragOffset = remember { mutableStateOf(Offset.Zero) }
     var offsetResetJob by remember { mutableStateOf<Job?>(null) }
@@ -231,7 +247,7 @@ fun MiniPlayer(
 
     // 73% → 1.0x (current behaviour), 100% → 0.73x (easier), 0% → 1.73x (harder).
     val sensitivityFactor = (173f - Settings.shared.swipeSensitivity) / 100f
-    val swipeThreshold = 100f * sensitivityFactor
+    val swipeThreshold = with(LocalDensity.current) { 100.dp.toPx() } * sensitivityFactor
 
     val marqueeModifier = rememberTrackMarquee(song.id, miniPlayerActive, 10_000L)
     val arcAlpha =
@@ -263,13 +279,14 @@ fun MiniPlayer(
                     },
                     onResetDragOffset = ::resetDragOffset,
                     swipeThreshold = swipeThreshold,
-                    canSkipNext = canSkipNext,
-                    canSkipPrevious = canSkipPrevious,
+                    canSkipNext = canSkipNext && !isListenTogetherGuest,
+                    canSkipPrevious = canSkipPrevious && !isListenTogetherGuest,
                     onSkipNext = { playerConnection.skipToNext() },
                     onSkipPrevious = { playerConnection.skipToPrevious() },
                 ),
     ) {
         MiniPlayerCard(
+            modifier = Modifier.onSizeChanged { progressWidthPx = it.width },
             currentSong = song,
             marqueeModifier = marqueeModifier,
             nextArtworkUrl = nextArtworkUrl,
@@ -297,6 +314,8 @@ fun MiniPlayer(
                     playerConnection.togglePlayPause()
                 }
             },
+            canSkipPrevious = canSkipPrevious && !isListenTogetherGuest,
+            onSkipPrevious = { playerConnection.skipToPrevious() },
             canSkipNext = canSkipNext && !isListenTogetherGuest,
             onSkipNext = {
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -404,6 +423,7 @@ private fun onHorizontalDragEnd(
 @Composable
 internal fun MiniPlayerCard(
     currentSong: SongItem,
+    modifier: Modifier = Modifier,
     marqueeModifier: Modifier,
     nextArtworkUrl: String? = null,
     artworkCrossfadeProgress: () -> Float = { 0f },
@@ -416,6 +436,8 @@ internal fun MiniPlayerCard(
     dragOffset: State<Offset>,
     onExpand: () -> Unit,
     onDpadExpand: () -> Unit,
+    canSkipPrevious: Boolean,
+    onSkipPrevious: () -> Unit,
     onTogglePlayPause: () -> Unit,
     canSkipNext: Boolean,
     onSkipNext: () -> Unit,
@@ -426,6 +448,8 @@ internal fun MiniPlayerCard(
     showVideo: Boolean,
     focusRequester: FocusRequester?,
 ) {
+    val previousLabel = stringResource(Res.string.previous)
+    val nextLabel = stringResource(Res.string.next)
     val isTv = LocalIsTv.current
     val artworkUrl = currentSong.thumbnail
     val useBlurMiniPlayer =
@@ -433,7 +457,6 @@ internal fun MiniPlayerCard(
     val useGradientMiniPlayer =
         Settings.shared.miniPlayerBackgroundStyle == "GRADIENT" && artworkUrl != null
     val useSolidBlackMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "SOLID_BLACK"
-    val nativeBlur = supportsNativeBlur()
     val context = LocalContext.current
     var gradientColors by remember(artworkUrl) { mutableStateOf<List<Color>>(emptyList()) }
     LaunchedEffect(artworkUrl, useGradientMiniPlayer, active) {
@@ -452,7 +475,7 @@ internal fun MiniPlayerCard(
     }
     val backgroundColor = if (useSolidBlackMiniPlayer) Color.Black else MaterialTheme.colorScheme.surfaceContainer
     val contentColor =
-        if (useSolidBlackMiniPlayer || useGradientMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
+        if (useSolidBlackMiniPlayer || useGradientMiniPlayer || useBlurMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryContentColor = contentColor.copy(alpha = 0.7f)
     val buttonBorderColor = contentColor.copy(alpha = 0.3f)
     val interactionSource = remember { MutableInteractionSource() }
@@ -473,7 +496,7 @@ internal fun MiniPlayerCard(
 
     Card(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .height(if (isModern) ModernMiniPlayerHeight else MiniPlayerHeight)
                 .graphicsLayer {
@@ -496,7 +519,27 @@ internal fun MiniPlayerCard(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onExpand,
-                ),
+                ).semantics {
+                    customActions =
+                        buildList {
+                            if (canSkipPrevious) {
+                                add(
+                                    CustomAccessibilityAction(previousLabel) {
+                                        onSkipPrevious()
+                                        true
+                                    },
+                                )
+                            }
+                            if (canSkipNext) {
+                                add(
+                                    CustomAccessibilityAction(nextLabel) {
+                                        onSkipNext()
+                                        true
+                                    },
+                                )
+                            }
+                        }
+                },
         shape = RoundedCornerShape(cornerRadius),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         colors =
@@ -533,7 +576,7 @@ internal fun MiniPlayerCard(
                         Modifier
                             .matchParentSize()
                             .background(
-                                backgroundColor.copy(alpha = if (nativeBlur) 0.48f else 0.78f),
+                                Color.Black.copy(alpha = 0.7f),
                             ),
                 )
             }
@@ -637,6 +680,7 @@ internal fun MiniPlayerCard(
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
                             .height(3.dp)
+                            .graphicsLayer()
                             .background(contentColor.copy(alpha = 0.08f))
                             .drawBehind {
                                 fun drawProgress(
@@ -661,6 +705,7 @@ internal fun MiniPlayerCard(
 
 @Composable
 private fun MiniPlayerContent(
+    modifier: Modifier = Modifier,
     metadataModifier: Modifier,
     currentSong: SongItem,
     marqueeModifier: Modifier,
@@ -690,6 +735,7 @@ private fun MiniPlayerContent(
 ) {
     if (miniPlayerType == MiniPlayerType.MODERN) {
         ModernMiniPlayerContent(
+            modifier = modifier,
             metadataModifier = metadataModifier,
             currentSong = currentSong,
             marqueeModifier = marqueeModifier,
@@ -716,6 +762,7 @@ private fun MiniPlayerContent(
         )
     } else {
         VintageMiniPlayerContent(
+            modifier = modifier,
             metadataModifier = metadataModifier,
             currentSong = currentSong,
             marqueeModifier = marqueeModifier,
@@ -739,6 +786,7 @@ private fun MiniPlayerContent(
 
 @Composable
 private fun ModernMiniPlayerContent(
+    modifier: Modifier = Modifier,
     metadataModifier: Modifier,
     currentSong: SongItem,
     marqueeModifier: Modifier,
@@ -770,7 +818,7 @@ private fun ModernMiniPlayerContent(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
-            Modifier
+            modifier
                 .fillMaxSize()
                 .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
@@ -836,6 +884,7 @@ private fun ModernMiniPlayerContent(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VintageMiniPlayerContent(
+    modifier: Modifier = Modifier,
     metadataModifier: Modifier,
     currentSong: SongItem,
     marqueeModifier: Modifier,
@@ -857,7 +906,7 @@ private fun VintageMiniPlayerContent(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
-            Modifier
+            modifier
                 .fillMaxSize()
                 .padding(horizontal = 10.dp),
     ) {
@@ -871,6 +920,7 @@ private fun VintageMiniPlayerContent(
             if (showVideo) {
                 MusicVideoSurface(
                     player = videoPlayer,
+                    artworkUrl = artworkUrl,
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 4.dp,
                     fillContainer = true,
@@ -981,6 +1031,15 @@ private fun PlayButtonWithProgress(
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
+    val actionLabel =
+        stringResource(
+            when {
+                isListenTogetherGuest && isMuted -> Res.string.unmute
+                isListenTogetherGuest -> Res.string.mute
+                isPlaying -> Res.string.pause
+                else -> Res.string.play
+            },
+        )
     val trackColor = outlineColor.copy(alpha = 0.2f)
     val strokeWidth = 3.dp
 
@@ -988,7 +1047,8 @@ private fun PlayButtonWithProgress(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier
-                .size(48.dp)
+                .size(MiniPlayerProgressDiameter)
+                .graphicsLayer()
                 .drawWithContent {
                     drawContent()
                     val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
@@ -1023,11 +1083,13 @@ private fun PlayButtonWithProgress(
                     .clip(CircleShape)
                     .testTag("mini_player_play")
                     .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
-                    .clickable(enabled = !isLoading, onClick = onClick),
+                    .semantics { contentDescription = actionLabel }
+                    .clickable(enabled = !isLoading, role = Role.Button, onClick = onClick),
         ) {
             if (showVideo) {
                 MusicVideoSurface(
                     player = videoPlayer,
+                    artworkUrl = thumbnailUrl,
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 18.dp,
                     fillContainer = true,
@@ -1066,12 +1128,7 @@ private fun PlayButtonWithProgress(
                         } else {
                             MetrolistIcons.Outlined.PlayArrow
                         },
-                    contentDescription =
-                        if (isListenTogetherGuest) {
-                            null
-                        } else {
-                            stringResource(Res.string.play)
-                        },
+                    contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )
@@ -1079,7 +1136,3 @@ private fun PlayButtonWithProgress(
         }
     }
 }
-
-private const val MINI_PLAYER_PROGRESS_STEPS = 1000f
-
-private fun Float.toProgressStep(): Float = (this * MINI_PLAYER_PROGRESS_STEPS).roundToInt() / MINI_PLAYER_PROGRESS_STEPS

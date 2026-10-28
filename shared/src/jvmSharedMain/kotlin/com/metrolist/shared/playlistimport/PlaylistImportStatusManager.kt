@@ -13,7 +13,7 @@ data class ActivePlaylistImport(
     val job: Job? = null,
 ) {
     val isRunning: Boolean
-        get() = state !is ImportProgressState.Completed && state !is ImportProgressState.Failed
+        get() = state !is ImportProgressState.Completed && state !is ImportProgressState.Failed && state !is ImportProgressState.Cancelled
 }
 
 object PlaylistImportStatusManager {
@@ -82,10 +82,24 @@ object PlaylistImportStatusManager {
     @Synchronized
     fun cancel(id: String) {
         val current = _activeImport.value ?: return
-        if (current.id == id) {
-            _activeImport.value = null
+        if (current.id == id && current.isRunning) {
+            if (current.state !is ImportProgressState.SavingToLibrary) _activeImport.value = null
             current.job?.cancel()
         }
+    }
+
+    @Synchronized
+    fun finishCancellation(
+        id: String,
+        error: Throwable,
+    ) {
+        val current = _activeImport.value ?: return
+        if (current.id != id || current.state is ImportProgressState.Cancelled) return
+        val partial = error as? PlaylistImportManager.CancelledImportException
+        _activeImport.value =
+            partial?.let {
+                current.copy(state = ImportProgressState.Cancelled(it.importedSongCount, it.playlist.name), job = null)
+            }
     }
 
     @Synchronized

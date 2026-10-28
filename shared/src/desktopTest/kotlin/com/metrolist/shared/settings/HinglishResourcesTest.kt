@@ -25,9 +25,9 @@ class HinglishResourcesTest {
                     "Ek hi resolution wale clips apne original resolution ka istemal karte hain.",
                     getString(Res.string.animated_cover_resolution_desc),
                 )
-                assertEquals("0 गाना", getPluralString(Res.plurals.song_count, 0, 0))
-                assertEquals("1 गाना", getPluralString(Res.plurals.song_count, 1, 1))
-                assertEquals("2 गाने", getPluralString(Res.plurals.song_count, 2, 2))
+                assertEquals("0 gaana", getPluralString(Res.plurals.song_count, 0, 0))
+                assertEquals("1 gaana", getPluralString(Res.plurals.song_count, 1, 1))
+                assertEquals("2 gaane", getPluralString(Res.plurals.song_count, 2, 2))
             } finally {
                 Locale.setDefault(previousLocale)
             }

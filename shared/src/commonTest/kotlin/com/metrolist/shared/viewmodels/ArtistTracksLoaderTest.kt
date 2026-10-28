@@ -1,0 +1,179 @@
+package com.metrolist.shared.viewmodels
+
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.ArtistViewModel.ArtistUiState
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ArtistTracksLoaderTest {
+    @BeforeTest
+    fun setUp() = Settings.replaceSharedForTest(Settings(MapSettings()))
+
+    @AfterTest
+    fun tearDown() = Settings.replaceSharedForTest(null)
+
+    @Test
+    fun visibleMetadataIsRequestedOnceAndUpdatesEveryOccurrenceWithoutReplacingTitles() =
+        runBlocking {
+            var requests = 0
+            val client =
+                client {
+                    requests++
+                    """{"queueDatas":[{"content":{"playlistPanelVideoRenderer":{"videoId":"song","title":{"runs":[{"text":"Remote title"}]},"lengthText":{"runs":[{"text":"3:20"}]}}}}]}"""
+                }
+            val job = Job()
+            val scope = CoroutineScope(coroutineContext + job)
+            try {
+                val song = SongItem("song", "Displayed title", null, emptyList(), null)
+                val known = song.copy(id = "known", duration = 45)
+                val sections = mapOf("Songs" to listOf(song, known), "Videos" to listOf(song))
+                val state = MutableStateFlow(ArtistUiState(sections = sections, unfilteredSections = sections))
+                val repository = YouTubeRepository(InnerTube(client))
+                val loader = ArtistTracksLoader("artist", scope, state) { repository }
+                loader.loadItemMetadata(listOf(song, known))
+                loader.loadItemMetadata(listOf(song))
+                job.children.toList().forEach { it.join() }
+                assertEquals(1, requests)
+                for (section in listOf("Songs", "Videos")) {
+                    val updated =
+                        state.value.sections
+                            .getValue(section)
+                            .first() as SongItem
+                    assertEquals(200L, updated.duration)
+                    assertEquals("Displayed title", updated.title)
+                }
+                assertEquals(
+                    known,
+                    state.value.sections
+                        .getValue("Songs")
+                        .last(),
+                )
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
+
+    @Test
+    fun resetDiscardsInFlightMetadataFromThePreviousPage() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val client =
+                client {
+                    started.complete(Unit)
+                    release.await()
+                    """{"queueDatas":[{"content":{"playlistPanelVideoRenderer":{"videoId":"song","title":{"runs":[{"text":"Old page"}]},"lengthText":{"runs":[{"text":"3:20"}]}}}}]}"""
+                }
+            val job = Job()
+            val scope = CoroutineScope(coroutineContext + job)
+            try {
+                val song = SongItem("song", "Song", null, emptyList(), null)
+                val sections = mapOf("Songs" to listOf(song))
+                val initial = ArtistUiState(sections = sections, unfilteredSections = sections)
+                val state = MutableStateFlow(initial)
+                val repository = YouTubeRepository(InnerTube(client))
+                val loader = ArtistTracksLoader("artist", scope, state) { repository }
+                loader.loadItemMetadata(listOf(song))
+                started.await()
+                assertEquals(setOf("song"), loader.reset())
+                release.complete(Unit)
+                job.children.toList().forEach { it.join() }
+                assertEquals(initial, state.value)
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
+
+    @Test
+    fun failedCarouselCanRetryAndAppendsNewSongsOnlyOnce() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        if (requests == 1) {
+                            respond("{}", HttpStatusCode.Forbidden)
+                        } else {
+                            val rows =
+                                listOf("first", "second").joinToString { id ->
+                                    """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$id","navigationEndpoint":{"watchEndpoint":{"videoId":"$id"}}}]}}}]}}"""
+                                }
+                            respond(
+                                """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Songs"}]},"contents":[$rows]}}]}}}""",
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val job = Job()
+            val scope = CoroutineScope(coroutineContext + job)
+            try {
+                val first = SongItem("first", "First", null, emptyList(), null)
+                val sections = mapOf("Songs" to listOf(first))
+                val state =
+                    MutableStateFlow(
+                        ArtistUiState(
+                            sections = sections,
+                            unfilteredSections = sections,
+                            sectionBrowseIds = mapOf("Songs" to ("VLsongs" to null)),
+                        ),
+                    )
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                val loader = ArtistTracksLoader("artist", scope, state) { repository }
+                loader.loadSection("Songs")
+                loader.loadSection("Songs")
+                job.children.toList().forEach { it.join() }
+                assertEquals(1, requests)
+                assertTrue("Songs" in state.value.failedSections)
+                assertTrue(state.value.loadingSections.isEmpty())
+                loader.loadSection("Songs")
+                job.children.toList().forEach { it.join() }
+                assertEquals(
+                    listOf("first", "second"),
+                    state.value.sections
+                        .getValue("Songs")
+                        .map { it.id },
+                )
+                assertTrue(state.value.failedSections.isEmpty())
+                assertFalse("Songs" in state.value.loadableSections)
+                loader.loadSection("Songs")
+                assertEquals(2, requests)
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
+
+    private fun client(body: suspend () -> String) =
+        HttpClient(
+            MockEngine {
+                respond(body(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+            },
+        ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+}

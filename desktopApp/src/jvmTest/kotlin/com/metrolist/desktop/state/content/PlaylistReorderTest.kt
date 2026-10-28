@@ -62,6 +62,20 @@ class PlaylistReorderTest {
     }
 
     @Test
+    fun localDuplicateMovesUseMappingIdentityAndPreserveHiddenOccurrences() {
+        val first = song("unused").copy(playlistSetVideoId = null, playlistLocalMappingId = 1)
+        val hidden = first.copy(playlistLocalMappingId = 2)
+        val third = first.copy(playlistLocalMappingId = 3)
+        val sections: Map<String, List<YTItem>> = mapOf("songs" to listOf(first, hidden, third))
+        val move = requireNotNull(sections.reorderPlaylistSong(third, first, afterTarget = true))
+        assertEquals(listOf(first, third, hidden), move.sections.playlistSongs())
+        assertEquals(3, move.localMappingId)
+        assertEquals(2, move.successorLocalMappingId)
+        assertNull(move.setVideoId)
+        assertNull(move.successorSetVideoId)
+    }
+
+    @Test
     fun staleOrMissingOccurrencesDoNotPrepareRemoteMoves() {
         val first = song("first")
         val second = song("second")

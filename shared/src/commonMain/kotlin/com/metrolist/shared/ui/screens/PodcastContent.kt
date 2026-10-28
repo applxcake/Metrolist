@@ -187,7 +187,7 @@ fun PodcastContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(error ?: stringResource(Res.string.unable_to_load_podcast), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.unable_to_load_podcast), color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(12.dp))
                     Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                 }
@@ -231,14 +231,19 @@ fun PodcastContent(
                             onShowDetails = { detailsEpisode = episode },
                         )
                     }
-                    if (page.continuation != null && onLoadMore != null) {
+                    if (error != null) {
+                        item(key = "podcast_load_error") {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(error, color = MaterialTheme.colorScheme.error)
+                                Button(onClick = onRetry, enabled = !isLoading, shapes = ButtonDefaults.shapes()) {
+                                    Text(stringResource(Res.string.retry))
+                                }
+                            }
+                        }
+                    } else if (page.continuation != null && onLoadMore != null) {
                         item(key = "podcast_load_more") {
                             LaunchedEffect(page.episodes.size, page.continuation) { onLoadMore() }
-                            if (error != null) {
-                                Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
-                            } else {
-                                ContainedLoadingIndicator()
-                            }
+                            ContainedLoadingIndicator()
                         }
                     }
                 }

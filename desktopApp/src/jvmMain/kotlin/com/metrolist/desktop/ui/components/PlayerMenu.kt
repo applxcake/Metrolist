@@ -743,7 +743,7 @@ fun PlayerMenuPanel(
                             onDismiss()
                         }
                     },
-                    (onShowSleepTimerDialog != null || sleepActive).takeIf { it }?.let {
+                    (onShowSleepTimerDialog != null || sleepActive).takeIf { it && !isListenTogetherGuest }?.let {
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Bedtime,
                             when {

@@ -187,7 +187,6 @@ class HttpRangeInputStream(
         }
         if (length == 0) return 0
         if (mediaSize > 0L && position >= mediaSize) {
-            reachedEof = true
             return -1
         }
 
@@ -201,7 +200,6 @@ class HttpRangeInputStream(
                         if (mediaSize > 0L) mediaSize - position else Long.MAX_VALUE,
                     ).toInt()
                 if (count > 0) {
-                    if (mediaSize > 0L && position + count >= mediaSize) reachedEof = true
                     activeChunkBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
                     return count
                 }
@@ -225,10 +223,8 @@ class HttpRangeInputStream(
                     if (mediaSize > 0L) mediaSize - position else Long.MAX_VALUE,
                 ).toInt()
             if (count <= 0) {
-                reachedEof = true
                 return -1
             }
-            if (mediaSize > 0L && position + count >= mediaSize) reachedEof = true
             activeChunkBytes.copyInto(buffer, offset, cacheOffset, cacheOffset + count)
             return count
         }
@@ -240,7 +236,7 @@ class HttpRangeInputStream(
         val bounded = if (mediaSize > 0L) position.coerceAtMost(mediaSize) else position
         synchronized(this) {
             this.position = bounded
-            if (mediaSize > 0L && bounded >= mediaSize) reachedEof = true
+            reachedEof = false
             if (bounded < activeChunkStart || bounded >= activeChunkStart + activeChunkBytes.size) {
                 prefetchJob?.cancel()
                 activeChunkBytes = byteArrayOf()
@@ -273,7 +269,7 @@ class HttpRangeInputStream(
             if (closed) return
             closed = true
         }
-        val isCompleted = reachedEof || (mediaSize > 0L && position >= mediaSize)
+        val isCompleted = reachedEof
         cacheCapture?.close(cacheCapturePrefetch, playbackCompleted = isCompleted)
         prefetchScope.cancel()
         synchronized(activeCalls) { activeCalls.toList() }.forEach(Call::cancel)
@@ -458,7 +454,7 @@ class HttpRangeInputStream(
                                 call.executeCancellable { response ->
                                     onResponseStatus(response.code)
                                     if (response.code != 200 && response.code != 206) {
-                                        throw HttpMediaStatusException(response.code)
+                                        throw HttpMediaStatusException(response.code, response.header("Retry-After"))
                                     }
                                     val total: Long?
                                     val responseSize: Long
@@ -536,8 +532,7 @@ class HttpRangeInputStream(
                     e is HttpMediaStatusException &&
                         e.playbackHttpStatusCode in 400..499 &&
                         e.playbackHttpStatusCode != 403 &&
-                        e.playbackHttpStatusCode != 408 &&
-                        e.playbackHttpStatusCode != 429
+                        e.playbackHttpStatusCode != 408
                 val isExpirableStatus =
                     e is HttpMediaStatusException &&
                         e.playbackHttpStatusCode in setOf(401, 403, 404, 410, 416)
@@ -593,5 +588,6 @@ class HttpRangeInputStream(
 
 internal class HttpMediaStatusException(
     override val playbackHttpStatusCode: Int,
+    val retryAfter: String? = null,
 ) : IOException("Direct media range returned HTTP $playbackHttpStatusCode"),
     PlaybackHttpStatusCarrier

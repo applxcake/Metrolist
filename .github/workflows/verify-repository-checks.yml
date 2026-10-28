@@ -4,10 +4,14 @@ on:
   push:
     branches: [ main ]
     paths:
+      - 'flatpak/**'
+      - 'Makefile'
       - '.githooks/**'
       - '.github/workflows/**'
       - '.github/actions/upload-desktop-sentry/**'
       - '.github/tests/test_desktop_launcher.py'
+      - '.github/tests/test_release_workflows.py'
+      - 'scripts/test_tester_release_version.py'
       - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
@@ -19,10 +23,14 @@ on:
   pull_request:
     branches: [ main ]
     paths:
+      - 'flatpak/**'
+      - 'Makefile'
       - '.githooks/**'
       - '.github/workflows/**'
       - '.github/actions/upload-desktop-sentry/**'
       - '.github/tests/test_desktop_launcher.py'
+      - '.github/tests/test_release_workflows.py'
+      - 'scripts/test_tester_release_version.py'
       - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
@@ -57,3 +65,25 @@ jobs:
           python3 scripts/test_build_appimage.py
           python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
           python3 .github/tests/test_desktop_launcher.py
+          python3 .github/tests/test_release_workflows.py
+          python3 scripts/test_tester_release_version.py
+
+  flatpak:
+    name: Validate Flatpak manifest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Flatpak builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak-builder
+      - name: Validate manifest and packaging targets
+        run: |
+          flatpak-builder --show-manifest flatpak/com.metrolist.desktop.yaml > /dev/null
+          make --dry-run flatpak-deps flatpak-build flatpak-install flatpak-bundle

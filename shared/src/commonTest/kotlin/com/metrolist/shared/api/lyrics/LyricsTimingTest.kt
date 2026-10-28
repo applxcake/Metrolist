@@ -35,6 +35,8 @@ class LyricsTimingTest {
     fun dynamicLyricsRequireLineOrWordTiming() {
         assertEquals(false, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(0L, "Unsynced chorus"))))
         assertEquals(true, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(1_000L, "Synced line"))))
+        assertEquals(true, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(0L, "Synced opening", endTime = 2_000L))))
+        assertEquals(false, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(0L, "Untimed opening", endTime = 0L))))
         assertEquals(
             true,
             LyricsUtils.hasPlaybackTiming(

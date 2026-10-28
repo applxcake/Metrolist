@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,8 +83,8 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.onboarding_notification_downloads
-import com.metrolist.shared.generated.resources.onboarding_notification_new_releases
 import com.metrolist.shared.generated.resources.onboarding_notification_playback
+import com.metrolist.shared.generated.resources.onboarding_privacy_open_failed
 import com.metrolist.shared.generated.resources.onboarding_privacy_policy
 import com.metrolist.shared.generated.resources.onboarding_sentry_diagnostics
 import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
@@ -203,6 +204,12 @@ fun OnboardingContent(
                                     Spacer(Modifier.height(24.dp))
                                 }
                                 Text(
+                                    stringResource(Res.string.onboarding_step_of, pageContent.step, pageContent.stepCount),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 8.dp),
+                                )
+                                Text(
                                     pageContent.title,
                                     style = MaterialTheme.typography.headlineLarge,
                                     fontWeight = FontWeight.Normal,
@@ -232,8 +239,6 @@ fun OnboardingContent(
                                                     stringResource(Res.string.onboarding_notification_playback),
                                                 MetrolistIcons.Outlined.Download to
                                                     stringResource(Res.string.onboarding_notification_downloads),
-                                                MetrolistIcons.Outlined.NewReleases to
-                                                    stringResource(Res.string.onboarding_notification_new_releases),
                                             )
                                         }
 
@@ -290,8 +295,23 @@ fun OnboardingContent(
 @Composable
 private fun PrivacyLink() {
     val uriHandler = LocalUriHandler.current
-    TextButton(onClick = { runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } }, shapes = ButtonDefaults.shapes()) {
-        Text(stringResource(Res.string.onboarding_privacy_policy))
+    val privacyUrl = "https://metrolist.cc/privacy"
+    var openFailed by remember { mutableStateOf(false) }
+    Column {
+        TextButton(
+            onClick = { openFailed = runCatching { uriHandler.openUri(privacyUrl) }.isFailure },
+            shapes = ButtonDefaults.shapes(),
+        ) {
+            Text(stringResource(Res.string.onboarding_privacy_policy))
+        }
+        if (openFailed) {
+            Text(
+                stringResource(Res.string.onboarding_privacy_open_failed),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            SelectionContainer { Text(privacyUrl) }
+        }
     }
 }
 
@@ -333,10 +353,10 @@ private fun OnboardingBottomActions(
                     .heightIn(min = if (content.page == OnboardingPage.WELCOME) 64.dp else 56.dp),
             shapes = ButtonDefaults.shapes(),
         ) {
+            Text(content.primaryLabel)
             if (content.page == OnboardingPage.WELCOME) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, contentDescription = content.primaryLabel)
-            } else {
-                Text(content.primaryLabel)
+                Spacer(Modifier.width(8.dp))
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
             }
         }
     }

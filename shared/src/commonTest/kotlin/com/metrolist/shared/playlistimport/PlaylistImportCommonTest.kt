@@ -1,5 +1,7 @@
 package com.metrolist.shared.playlistimport
 
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,6 +11,22 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlaylistImportCommonTest {
+    @Test
+    fun matchingRejectsDifferentRecordingsAndUsesAlbumAndDurationToRankCandidates() {
+        val track = PlaylistImportManager.CsvTrack("Song!", "Artist", null, album = "Album", durationSeconds = 180)
+        val exact = SongItem("exact", "Song", null, listOf(ArtistTiny(null, "Artist")), AlbumTiny(null, "Album"), 180)
+        val wrongTitle = exact.copy(id = "wrong-title", title = "Song live")
+        val wrongArtist = exact.copy(id = "wrong-artist", artists = listOf(ArtistTiny(null, "Cover band")))
+        val wrongDuration = exact.copy(id = "wrong-duration", duration = 240)
+        val otherAlbum = exact.copy(id = "other-album", album = AlbumTiny(null, "Compilation"))
+        assertEquals(exact, PlaylistImportManager.bestTrackMatch(track, listOf(wrongTitle, wrongArtist, wrongDuration, otherAlbum, exact)))
+        assertEquals(null, PlaylistImportManager.bestTrackMatch(track, listOf(wrongTitle, wrongArtist, wrongDuration)))
+        assertEquals(
+            exact,
+            PlaylistImportManager.bestTrackMatch(track.copy(artist = "", album = "", durationSeconds = null), listOf(wrongTitle, exact)),
+        )
+    }
+
     @Test
     fun parsesPortablePlaylistTextAndRejectsMalformedFiles() {
         val content = "Artist - Song"

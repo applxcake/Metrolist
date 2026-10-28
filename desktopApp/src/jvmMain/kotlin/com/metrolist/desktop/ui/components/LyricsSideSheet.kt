@@ -208,7 +208,8 @@ fun LyricsDrawer(
                                             LyricsProvider.parseTokenFromSettings(it)
                                         }
                                     val isCurrentProviderDisabled =
-                                        currentProvider != null && currentProvider !in LyricsState.lyricsEnabledProviders
+                                        currentProvider in LyricsProvider.userConfigurable &&
+                                            currentProvider !in LyricsState.lyricsEnabledProviders
                                     if (LyricsState.currentLyrics == null || isCurrentProviderDisabled) {
                                         LyricsState.fetchLyrics(track, skipCache = isCurrentProviderDisabled)
                                     }

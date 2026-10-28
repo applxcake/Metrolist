@@ -191,6 +191,7 @@ private fun Material3SettingsItemRow(
                             interactionSource = interactionSource,
                             indication = null,
                             enabled = item.enabled && item.onClick != null,
+                            onClickLabel = item.onClickLabel,
                             onClick = {
                                 Timber.tag("Haptics").d("Trigger Material3SettingsGroup item click")
                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -289,5 +290,6 @@ data class Material3SettingsItem(
     val searchDescription: String? = null,
     val modifier: Modifier = Modifier,
     val checked: Boolean? = null,
+    val onClickLabel: String? = null,
     val onClick: (() -> Unit)? = null,
 )

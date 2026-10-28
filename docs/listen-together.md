@@ -11,7 +11,7 @@ Do not modify the `metroproto` schema from this repository. Coordinate upstream 
 3. Kotlin models and validation in `shared/src/commonMain/.../listentogether/network/Protocol.kt`.
 4. Both `shared/src/jvmSharedMain/.../listentogether/codec/MessageCodec.kt` and the hand-written `PortableMessageCodec.kt` in `commonMain`.
 
-Import shared models from `com.metrolist.shared.listentogether.network.*`, not generated JVM types. The JVM codec import is `com.metrolist.listentogether.codec.MessageCodec`. Native targets have no generated protobuf runtime, so add fields and messages to the portable codec by hand.
+Import shared models from `com.metrolist.shared.listentogether.network.*`, not generated JVM types. The JVM codec import is `com.metrolist.listentogether.codec.MessageCodec`. Native targets have no generated protobuf runtime, so add fields and messages to the portable codec by hand. The portable parser rejects messages with more than 16,384 fields per protobuf object to bound allocation work. Room-entry responses require a state with matching room identifiers.
 
 `ProtocolFeatures.supported` advertises capabilities and the server returns the enabled subset. Older servers enable none. Preserve that compatibility path:
 
@@ -25,13 +25,15 @@ Import shared models from `com.metrolist.shared.listentogether.network.*`, not g
 
 Keep the previously committed queue and station metadata until room-track resolution succeeds. Failed or cancelled loads must not destroy that state. Recovery stays paused even when the host sends play. Host transport updates cannot change retained local playback before the guest has its room track. Empty sync snapshots cancel pending loads and pause without discarding the committed queue.
 
+Pending joins can be cancelled and are resubmitted after a transport reconnect. Approval decisions stay visible until delivery. After reconnect attempts are exhausted, Retry resumes the connection while Leave Room unlocks local playback. Failed guest track loads show the affected track and a retry action.
+
 Leaving a room unlocks local playback. Reconnecting a host on the same track resumes publication without a new track barrier. Reconcile disconnected queue/volume edits against the server snapshot before publishing them again.
 
 On Android, reading guest-lock state must not construct the network manager. Room entry and recovery request playback binding on demand; see [Android startup](android-startup.md). Read the playback position when synchronizing instead of forwarding an idle UI position clock.
 
 ## Invitation links
 
-Invitations prefill the join form. On iOS, `iosApp/Configuration/iosApp.entitlements` requests `applinks:metrolist.cc`, and URL/user-activity handlers forward to the shared parser.
+Invitations prefill the join form. Android and iOS use shared validation for eight-character room codes in HTTPS invitations and `metrolist://listen-together/<code>` links. Android also accepts invitations shared as plain text. If another room is active, the shared screen shows both room codes and asks whether to leave before opening the join form; dismissing the prompt keeps the current room. On iOS, `iosApp/Configuration/iosApp.entitlements` requests `applinks:metrolist.cc`, and URL/user-activity handlers forward to the shared parser.
 
 Direct delivery of `https://metrolist.cc/listen?code=...` still requires deployment work after the signed app identifier is known:
 
@@ -44,3 +46,5 @@ A preview deployment on another domain does not configure `metrolist.cc`. Verify
 ## Verification
 
 Run `./gradlew :shared:desktopTest` for generated JVM classes and codec tests. `PortableMessageCodecTest` is in `commonTest`. After protocol or synchronization changes, test guest failures, empty queues, reconnects, seeks and mixed server capabilities on devices. Do not infer native link or playback behavior from backend tests alone.
+
+Custom server URLs can contain credentials. Store both the selected URL and the custom-server list through secure settings. Diagnostic reports redact WebSocket URL credentials, query strings and fragments before local sharing or upload.

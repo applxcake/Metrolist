@@ -27,6 +27,7 @@ import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.desktop.auth.DiscordLoginNavigation
 import com.metrolist.desktop.ui.WaylandDensityProvider
+import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
@@ -98,7 +99,7 @@ fun DiscordLoginDialog(
                 onDismissRequest = { currentOnDismissRequest() },
             )
         }
-    if (OsUtil.isLinux && webKitAvailable && webViewDataDirectory.isSuccess) {
+    if (OsUtil.isLinux && webKitAvailable == true && webViewDataDirectory.isSuccess) {
         LinuxDiscordLoginWindow(
             session = session,
             dataDirectory = webViewDataDirectory.getOrThrow(),
@@ -114,6 +115,10 @@ fun DiscordLoginDialog(
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
+        if (webKitAvailable == null) {
+            WebViewAvailabilityLoading()
+            return@DialogWindow
+        }
         if (!webKitAvailable) {
             WebViewUnavailableContent(
                 title = stringResource(Res.string.discord_sign_in_unavailable),

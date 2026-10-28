@@ -9,6 +9,27 @@ import kotlin.test.assertNull
 
 class HistoryImportTest {
     @Test
+    fun yearFirstMonthHeadingsUseLocalizedPatterns() {
+        val now = Instant.parse("2026-10-04T12:00:00Z").toEpochMilli()
+        val september = Instant.parse("2026-09-01T00:00:00Z").toEpochMilli()
+        for ((tag, heading) in listOf("ja" to "2026年9月", "zh" to "2026年9月", "ko" to "2026년 9월")) {
+            assertEquals(september, estimateHistoryPlayedAtMs(heading, 0, now, Locale.forLanguageTag(tag), ZoneId.of("UTC")))
+        }
+    }
+
+    @Test
+    fun requestLocaleWinsOverAppLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            val now = Instant.parse("2026-10-04T12:00:00Z").toEpochMilli()
+            assertEquals(now, estimateHistoryPlayedAtMs("Dzisiaj", 0, now, Locale.forLanguageTag("pl")))
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test
     fun localizedHeadingsAndMonthsUseContentLocale() {
         val now = Instant.parse("2026-10-04T12:00:00Z").toEpochMilli()
         val utc = ZoneId.of("UTC")

@@ -23,7 +23,6 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PodcastMenu
-import com.metrolist.android.viewmodels.collectPodcastPages
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.removed_from_library
@@ -37,6 +36,8 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.ui.screens.PodcastContent
+import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.viewmodels.collectPodcastPages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -81,7 +82,8 @@ fun PodcastScreen(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (throwable: Exception) {
-            error = throwable.message ?: getString(Res.string.unable_to_load_podcast)
+            Logger.w("PodcastScreen", "Podcast loading failed", throwable)
+            error = getString(Res.string.unable_to_load_podcast)
         } finally {
             isLoading = false
         }
@@ -98,7 +100,8 @@ fun PodcastScreen(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                snackbarHostState.showSnackbar(failure.message ?: getString(Res.string.unable_to_load_podcast))
+                Logger.w("PodcastScreen", "Podcast loading failed", failure)
+                snackbarHostState.showSnackbar(getString(Res.string.unable_to_load_podcast))
             }
         }
     }

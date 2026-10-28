@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import com.metrolist.android.playlistimport.ProviderLoginWindow
+import com.metrolist.android.ui.isTrustedLoginUrl
+import com.metrolist.android.ui.openExternalLoginUrl
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.retry
@@ -172,7 +174,15 @@ fun SpotifyLoginScreen(
                                     override fun shouldOverrideUrlLoading(
                                         view: WebView,
                                         request: WebResourceRequest,
-                                    ): Boolean = request.isForMainFrame && request.url.scheme !in setOf("http", "https")
+                                    ): Boolean {
+                                        if (!request.isForMainFrame ||
+                                            isTrustedLoginUrl(request.url.toString(), "https://accounts.spotify.com")
+                                        ) {
+                                            return false
+                                        }
+                                        openExternalLoginUrl(view.context, request.url.toString())
+                                        return true
+                                    }
                                 }
                             settings.apply {
                                 javaScriptEnabled = true

@@ -74,6 +74,17 @@ class DiscordPlaybackSessionTest {
     }
 
     @Test
+    fun playbackSpeedScalesElapsedAndRemainingWallTime() {
+        val faster = assertNotNull(update(playing.copy(playbackSpeed = 2f)).activity)
+        assertEquals(85_000L, faster.startTimestamp)
+        assertEquals(145_000L, faster.endTimestamp)
+        val slower = assertNotNull(update(playing.copy(playbackSpeed = 0.5f)).activity)
+        assertEquals(40_000L, slower.startTimestamp)
+        assertEquals(280_000L, slower.endTimestamp)
+        assertNull(update(playing.copy(playbackSpeed = Float.NaN)).activity?.endTimestamp)
+    }
+
+    @Test
     fun disabledIntegrationConnectsOnlyForExplicitForegroundSettings() {
         settings.enableDiscordIntegration = false
         val update =

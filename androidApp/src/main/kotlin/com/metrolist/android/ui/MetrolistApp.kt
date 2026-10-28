@@ -6,6 +6,7 @@ import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.nfc.NfcAdapter
 import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.animation.AnimatedVisibility
@@ -71,6 +72,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,17 +108,22 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
+import androidx.core.net.toUri
 import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -235,6 +242,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_tit
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.generated.resources.login_failed_with_error
+import com.metrolist.shared.generated.resources.menu_stop
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.offline_mode
@@ -261,6 +269,7 @@ import com.metrolist.shared.generated.resources.updates_pending_parenthetical
 import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
+import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -281,16 +290,19 @@ import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
+import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.listentogether.ListenTogetherHostChangeEvents
 import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
 import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.mobile.rememberSongsPlaylistAdder
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
+import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.DesktopContentMaxWidth
 import com.metrolist.shared.ui.navigation.LocalContentObscured
@@ -313,6 +325,7 @@ import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.utils.BlockScreenshots
+import com.metrolist.shared.utils.parseYouTubeStartPositionMs
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -343,6 +356,8 @@ fun MetrolistApp(
 ) {
     val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
+    val directionToNavigationRail = if (LocalLayoutDirection.current == LayoutDirection.Ltr) FocusDirection.Left else FocusDirection.Right
+    val stopPlaybackLabel = stringResource(Res.string.menu_stop)
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val authManager = remember { AuthManager() }
     val playbackNetworkState by PlaybackNetworkStateStore.state.collectAsState()
@@ -359,6 +374,7 @@ fun MetrolistApp(
             materialYouEnabled = materialYouEnabled,
             songArtworkColorsEnabled = Settings.shared.dynamicTheme,
             supportsSystemDynamicColors = hasDynamicColorSdk,
+            hasCustomThemeColor = Settings.shared.selectedThemeColor != 0L,
         )
 
     val darkTheme =
@@ -460,7 +476,7 @@ fun MetrolistApp(
                 )
             }
 
-        var scrollToTopSequence by rememberSaveable { mutableStateOf(0L) }
+        var scrollToTopSequence by rememberSaveable { mutableLongStateOf(0L) }
 
         fun requestScrollToTop(screen: Screen) {
             scrollToTopSequence += 1
@@ -494,6 +510,7 @@ fun MetrolistApp(
             )
         }
         var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
+        var pendingRoomCode by rememberSaveable { mutableStateOf<String?>(null) }
         var continuePlaybackPromptHandled by rememberSaveable { mutableStateOf(false) }
         var showContinuePlaybackPrompt by rememberSaveable { mutableStateOf(false) }
 
@@ -614,6 +631,9 @@ fun MetrolistApp(
         val downloadManager: SongDownloadManager = koinInject()
         val database: MusicDatabase = koinInject()
         val snackbarHostState = remember { SnackbarHostState() }
+        listenTogetherManager?.let { manager ->
+            ListenTogetherHostChangeEvents(manager) { snackbarHostState.showSnackbar(it) }
+        }
         val addToPlaylist =
             rememberSongsPlaylistAdder(database) { completion ->
                 snackbarHostState.showSnackbar(
@@ -671,7 +691,8 @@ fun MetrolistApp(
         val usesDirectionalNavigation = isAndroidTv || isAutomotive
         val navigationSuiteType =
             when {
-                adaptiveFormFactor == AdaptiveFormFactor.TOUCH && isLandscape && !Settings.shared.forceBottomNavBar -> {
+                adaptiveFormFactor == AdaptiveFormFactor.TOUCH && isLandscape &&
+                    adaptiveLayout.widthBreakpoint >= AdaptiveWidthBreakpoint.MEDIUM && !Settings.shared.forceBottomNavBar -> {
                     NavigationSuiteType.WideNavigationRailCollapsed
                 }
 
@@ -687,6 +708,7 @@ fun MetrolistApp(
         val isImeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
         val shouldHideMiniPlayerForIme = isLandscape && isImeVisible
         val shouldShowMiniPlayer = hasMedia
+        val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
         val shouldShowTopBar =
@@ -696,10 +718,10 @@ fun MetrolistApp(
         val selectedRailFocusRequester = remember { FocusRequester() }
         val contentFocusRequester = remember { FocusRequester() }
 
-        LaunchedEffect(usesDirectionalNavigation, useNavigationRail) {
-            if (usesDirectionalNavigation && useNavigationRail) {
+        LaunchedEffect(usesDirectionalNavigation, useNavigationRail, shouldShowNavigationBar) {
+            if (usesDirectionalNavigation && useNavigationRail && shouldShowNavigationBar) {
                 withFrameNanos { }
-                selectedRailFocusRequester.requestFocus()
+                runCatching { selectedRailFocusRequester.requestFocus() }
             }
         }
 
@@ -744,19 +766,19 @@ fun MetrolistApp(
             }
         val miniPlayerHeight = if (isModernMiniPlayer) ModernMiniPlayerHeight else MiniPlayerHeight
         val miniPlayerCollapsedBound =
-            if (!shouldShowMiniPlayer) {
+            if (!shouldRenderMiniPlayer) {
                 0.dp
             } else {
                 miniPlayerHeight + miniPlayerBottomOffset
             }
 
         val hiddenMiniPlayerContentInset =
-            if (shouldShowMiniPlayer) {
+            if (shouldRenderMiniPlayer) {
                 miniPlayerHeight + hiddenMiniPlayerBottomOffset
             } else {
                 navigationBarBottomPadding
             }
-        val visibleMiniPlayerContentInset = if (shouldShowMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp
+        val visibleMiniPlayerContentInset = if (shouldRenderMiniPlayer) miniPlayerHeight + miniPlayerBottomSpacing else 0.dp
         val miniPlayerContentInset = {
             if (hasBottomNavigation) {
                 hiddenMiniPlayerContentInset +
@@ -768,7 +790,6 @@ fun MetrolistApp(
         val miniPlayerRailPadding = {
             if (
                 adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
-                isLandscape &&
                 useNavigationRail
             ) {
                 WideNavigationRailCollapsedWidth * navigationVisibilityProgress.value
@@ -786,6 +807,10 @@ fun MetrolistApp(
         NavigationContentProvider(
             miniPlayerContentInset,
             LocalTvAppHasFocus provides { tvAppHasFocus },
+            LocalTvNavigationFocusFallback provides {
+                shouldShowNavigationBar && useNavigationRail &&
+                    runCatching { selectedRailFocusRequester.requestFocus() }.getOrDefault(false)
+            },
             LocalOverscrollFactory provides overscrollFactory,
             LocalNavigator provides navigator,
             LocalPlaybackController provides playbackController,
@@ -915,31 +940,38 @@ fun MetrolistApp(
                         if (destination != null && destination !is IncomingDestination.Search) {
                             pendingSearchQuery = null
                         }
+                        if (destination != null && destination !is IncomingDestination.Player &&
+                            destination !is IncomingDestination.PlayVideo && destination !is IncomingDestination.PlaySearch
+                        ) {
+                            pendingOpenPlayer = false
+                            if (hasMedia) playerBottomSheetState.collapseSoft()
+                        }
                         when (destination) {
                             null -> {}
 
                             IncomingDestination.Home -> {
-                                navigationState.topLevelRoute = Screen.Home
+                                navigator.navigateToRoot(Screen.Home)
                             }
 
                             IncomingDestination.Library -> {
-                                navigationState.topLevelRoute = Screen.Library
+                                navigator.navigateToRoot(Screen.Library)
                             }
 
                             IncomingDestination.Downloads -> {
-                                pendingOpenPlayer = false
-                                if (hasMedia) playerBottomSheetState.collapseSoft()
                                 navigator.navigate(Screen.Downloads)
                             }
 
                             IncomingDestination.ListenTogetherRoom -> {
-                                pendingOpenPlayer = false
-                                if (hasMedia) playerBottomSheetState.collapseSoft()
+                                pendingRoomCode = null
                                 navigator.navigate(Screen.ListenTogether)
                             }
 
                             IncomingDestination.Updates -> {
                                 navigator.navigate(Screen.UpdateDetails)
+                            }
+
+                            IncomingDestination.Settings -> {
+                                navigator.navigate(Screen.Settings)
                             }
 
                             IncomingDestination.Login -> {
@@ -960,7 +992,7 @@ fun MetrolistApp(
 
                             is IncomingDestination.Search -> {
                                 pendingSearchQuery = destination.query
-                                navigationState.topLevelRoute = Screen.Search
+                                navigator.navigateToRoot(Screen.Search)
                             }
 
                             is IncomingDestination.PlaySearch -> {
@@ -975,7 +1007,9 @@ fun MetrolistApp(
                                     playerConnection.playQueue(songs, finite = true)
                                 } else {
                                     pendingSearchQuery = destination.query
-                                    navigationState.topLevelRoute = Screen.Search
+                                    pendingOpenPlayer = false
+                                    if (hasMedia) playerBottomSheetState.collapseSoft()
+                                    navigator.navigateToRoot(Screen.Search)
                                 }
                             }
 
@@ -1000,11 +1034,17 @@ fun MetrolistApp(
                             }
 
                             is IncomingDestination.ListenTogether -> {
-                                val manager = AndroidListenTogetherManager.initialize(context, playerConnection)
-                                listenTogetherManager = manager
-                                playerConnection.ensureConnected()
-                                manager.joinRoom(destination.roomCode)
+                                pendingRoomCode = destination.roomCode
+                                pendingOpenPlayer = false
+                                if (hasMedia) playerBottomSheetState.collapseSoft()
                                 navigator.navigate(Screen.ListenTogether)
+                            }
+
+                            is IncomingDestination.PlaylistImport -> {
+                                navigator.navigate(Screen.PlaylistImport)
+                                destination.resultMessage?.let { message ->
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(message) }
+                                }
                             }
 
                             is IncomingDestination.PlayVideo -> {
@@ -1015,7 +1055,7 @@ fun MetrolistApp(
                                         loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,
                                         loadPlayerInformation = GlobalYouTubeRepository.instance::getSongPlayerInformation,
                                     )
-                                playerConnection.playSong(song, "")
+                                playerConnection.playSong(song, "", startPositionMs = destination.startPositionMs)
                             }
                         }
                         onIncomingIntentConsumed(intent)
@@ -1029,7 +1069,9 @@ fun MetrolistApp(
                     }
 
                     LaunchedEffect(miniPlayerCollapsedBound) {
-                        if (shouldShowMiniPlayer && !playerBottomSheetState.isExpanded) {
+                        if (shouldShowMiniPlayer && !playerBottomSheetState.isExpanded &&
+                            playerBottomSheetState.targetAnchor != EXPANDED_ANCHOR
+                        ) {
                             playerBottomSheetState.collapse(
                                 spring(dampingRatio = 0.9f, stiffness = 700f),
                             )
@@ -1043,7 +1085,9 @@ fun MetrolistApp(
                             }
 
                             else -> {
-                                if (hasMedia && !playerBottomSheetState.isExpanded) {
+                                if (hasMedia && !playerBottomSheetState.isExpanded &&
+                                    playerBottomSheetState.targetAnchor != EXPANDED_ANCHOR
+                                ) {
                                     playerBottomSheetState.collapseSoft()
                                 }
                             }
@@ -1108,10 +1152,10 @@ fun MetrolistApp(
                                 onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                                 selectedItemFocusRequester = selectedRailFocusRequester,
                                 bottomExitFocusRequester =
-                                    if (shouldShowMiniPlayer) {
+                                    if (shouldRenderMiniPlayer) {
                                         miniPlayerFocusRequester
                                     } else {
-                                        FocusRequester.Default
+                                        FocusRequester.Cancel
                                     },
                                 contentFocusRequester = contentFocusRequester,
                                 onScrollToTop = ::requestScrollToTop,
@@ -1345,7 +1389,7 @@ fun MetrolistApp(
                                                                 if (useNavigationRail && shouldShowNavigationBar) {
                                                                     Modifier.focusProperties {
                                                                         onExit = {
-                                                                            if (requestedFocusDirection == FocusDirection.Left) {
+                                                                            if (requestedFocusDirection == directionToNavigationRail) {
                                                                                 selectedRailFocusRequester.requestFocus()
                                                                             }
                                                                         }
@@ -1362,6 +1406,7 @@ fun MetrolistApp(
                                                             context,
                                                             coroutineScope,
                                                             pendingSearchQuery,
+                                                            pendingRoomCode,
                                                             floatingActionsBottomInset,
                                                             homeScrollToTopEvents,
                                                             libraryScrollToTopEvents,
@@ -1373,6 +1418,7 @@ fun MetrolistApp(
                                                                 context,
                                                                 coroutineScope,
                                                                 pendingSearchQuery,
+                                                                pendingRoomCode,
                                                                 floatingActionsBottomInset,
                                                                 homeScrollToTopEvents,
                                                                 libraryScrollToTopEvents,
@@ -1492,7 +1538,7 @@ fun MetrolistApp(
                             isDraggableWhenCollapsed = true,
                             preserveContentWhenCollapsed = true,
                             collapsedContent = {
-                                if (shouldShowMiniPlayer && !shouldHideMiniPlayerForIme) {
+                                if (shouldRenderMiniPlayer) {
                                     MiniPlayer(
                                         onExpand = {
                                             focusManager.clearFocus(force = true)
@@ -1510,7 +1556,15 @@ fun MetrolistApp(
                                         cardFocusRequester = miniPlayerFocusRequester,
                                         modifier =
                                             Modifier
-                                                .onPreviewKeyEvent { event ->
+                                                .semantics {
+                                                    customActions =
+                                                        listOf(
+                                                            CustomAccessibilityAction(stopPlaybackLabel) {
+                                                                playerBottomSheetState.dismiss(playerConnection.prepareDismissal())
+                                                                true
+                                                            },
+                                                        )
+                                                }.onPreviewKeyEvent { event ->
                                                     if (isAndroidTv && event.key == Key.DirectionUp) {
                                                         event.type == KeyEventType.KeyUp ||
                                                             contentFocusRequester.requestFocus(FocusDirection.Up)
@@ -1630,6 +1684,7 @@ fun MetrolistApp(
                             if (hasVideo && videoPlayer != null) {
                                 MusicVideoSurface(
                                     player = videoPlayer,
+                                    artworkUrl = currentSong?.thumbnail,
                                     modifier = Modifier.fillMaxSize(),
                                     fillContainer = true,
                                     useSurfaceView = true,
@@ -1829,9 +1884,15 @@ sealed class IncomingDestination {
 
     object Downloads : IncomingDestination()
 
+    data class PlaylistImport(
+        val resultMessage: String?,
+    ) : IncomingDestination()
+
     object ListenTogetherRoom : IncomingDestination()
 
     object Updates : IncomingDestination()
+
+    object Settings : IncomingDestination()
 
     object Login : IncomingDestination()
 
@@ -1878,6 +1939,7 @@ sealed class IncomingDestination {
     data class PlayVideo(
         val videoId: String,
         val playlistId: String?,
+        val startPositionMs: Long = 0L,
     ) : IncomingDestination()
 }
 
@@ -1886,44 +1948,79 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
         return widgetTargetDestination()
     }
 
-    if (action == Intent.ACTION_VIEW) {
-        val rawUri = dataString ?: return null
-        when (val parsed = parseYouTubeUrl(rawUri)) {
-            is YouTubeUrlParser.ParsedUrl.Video -> {
-                return IncomingDestination.PlayVideo(parsed.id, null)
+    val urls =
+        when (action) {
+            Intent.ACTION_VIEW, NfcAdapter.ACTION_NDEF_DISCOVERED -> {
+                listOfNotNull(dataString)
             }
 
-            is YouTubeUrlParser.ParsedUrl.Playlist -> {
-                return IncomingDestination.Playlist(parsed.id)
-            }
-
-            is YouTubeUrlParser.ParsedUrl.Album -> {
-                return IncomingDestination.Album(parsed.id)
-            }
-
-            is YouTubeUrlParser.ParsedUrl.Artist -> {
-                return IncomingDestination.Artist(parsed.id)
-            }
-
-            null -> {
-                if (rawUri.startsWith("metrolist://listen-together/")) {
-                    return IncomingDestination.ListenTogether(rawUri.removePrefix("metrolist://listen-together/").sanitizeRoomCode())
+            Intent.ACTION_SEND -> {
+                if (type == "text/plain") {
+                    getCharSequenceExtra(Intent.EXTRA_TEXT)
+                        ?.toString()
+                        ?.trim()
+                        ?.split(Regex("\\s+"))
+                        .orEmpty()
+                } else {
+                    emptyList()
                 }
             }
+
+            else -> {
+                emptyList()
+            }
         }
-    }
+    urls.firstNotNullOfOrNull(::incomingUrlDestination)?.let { return it }
 
     return when (action) {
         MainActivity.ACTION_SEARCH -> IncomingDestination.Search(null)
         MainActivity.ACTION_LIBRARY -> IncomingDestination.Library
+        MainActivity.ACTION_PLAYLIST_IMPORT -> IncomingDestination.PlaylistImport(getStringExtra(MainActivity.EXTRA_IMPORT_RESULT_MESSAGE))
         MainActivity.ACTION_DOWNLOADS -> IncomingDestination.Downloads
         MainActivity.ACTION_LISTEN_TOGETHER -> IncomingDestination.ListenTogetherRoom
         MainActivity.ACTION_UPDATES -> IncomingDestination.Updates
-        MainActivity.ACTION_LOGIN, Intent.ACTION_APPLICATION_PREFERENCES -> IncomingDestination.Login
+        MainActivity.ACTION_LOGIN -> IncomingDestination.Login
+        Intent.ACTION_APPLICATION_PREFERENCES -> IncomingDestination.Settings
         MainActivity.ACTION_BACKUP_RESTORE -> IncomingDestination.BackupRestore
         MainActivity.ACTION_RECOGNITION -> IncomingDestination.Recognition
         else -> null
     }
+}
+
+private fun incomingUrlDestination(rawUri: String): IncomingDestination? {
+    parseListenTogetherInvitation(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
+    when (val parsed = parseYouTubeUrl(rawUri)) {
+        is YouTubeUrlParser.ParsedUrl.Video -> {
+            return IncomingDestination.PlayVideo(parsed.id, null, parseYouTubeStartPositionMs(rawUri))
+        }
+
+        is YouTubeUrlParser.ParsedUrl.Playlist -> {
+            return IncomingDestination.Playlist(parsed.id)
+        }
+
+        is YouTubeUrlParser.ParsedUrl.Album -> {
+            return IncomingDestination.Album(parsed.id)
+        }
+
+        is YouTubeUrlParser.ParsedUrl.Artist -> {
+            return IncomingDestination.Artist(parsed.id)
+        }
+
+        null -> {}
+    }
+    val uri = rawUri.toUri()
+    val host = uri.host?.lowercase()
+    if ((uri.scheme == "https" || uri.scheme == "http") &&
+        (host == "youtube.com" || host?.endsWith(".youtube.com") == true) &&
+        uri.path == "/search"
+    ) {
+        return uri
+            .getQueryParameter("q")
+            ?.trim()
+            ?.takeIf(String::isNotEmpty)
+            ?.let(IncomingDestination::Search)
+    }
+    return null
 }
 
 fun Intent.widgetTargetDestination(): IncomingDestination? {
@@ -1938,14 +2035,20 @@ fun Intent.widgetTargetDestination(): IncomingDestination? {
     }
 }
 
-fun String.sanitizeRoomCode(): String = filter { it.isLetterOrDigit() }.uppercase().take(6)
-
 fun resolveAndPersistStartupScreen(): Screen {
     val default =
-        when (defaultOpenTabRoot(Settings.shared.defaultOpenTab)) {
-            "SEARCH" -> Screen.Search
-            "LIBRARY" -> Screen.Library
-            else -> Screen.Home
+        when {
+            Settings.shared.defaultOpenTab == "MYSTERIOUS" -> {
+                Screen.EasterEgg
+            }
+
+            else -> {
+                when (defaultOpenTabRoot(Settings.shared.defaultOpenTab)) {
+                    "SEARCH" -> Screen.Search
+                    "LIBRARY" -> Screen.Library
+                    else -> Screen.Home
+                }
+            }
         }
     Settings.shared.isExpanded = false
     return default
@@ -1963,6 +2066,7 @@ fun getEntryProvider(
     context: Context,
     scope: CoroutineScope,
     pendingSearchQuery: String?,
+    pendingRoomCode: String?,
     floatingActionsBottomInset: State<Dp>,
     homeScrollToTopEvents: SharedFlow<Long>,
     libraryScrollToTopEvents: SharedFlow<Long>,
@@ -2210,6 +2314,7 @@ fun getEntryProvider(
 
         entry<Screen.ListenTogether>(metadata = navTabMetadata) {
             ListenTogetherScreen(
+                initialRoomCode = pendingRoomCode,
                 onNavigateBack = { navigator.goBack() },
                 onNavigateToSettings = { navigator.navigate(Screen.ListenTogetherSettings) },
             )
@@ -2306,7 +2411,10 @@ fun getEntryProvider(
         { route ->
             val entry = provider(route)
             NavEntry(navEntry = entry) {
-                TvNavigationFocus(requestInitialFocus = !route.isVisibleNavigationScreen()) {
+                TvNavigationFocus(
+                    requestInitialFocus = !route.isVisibleNavigationScreen(),
+                    hasFocusableContent = route != Screen.EasterEgg,
+                ) {
                     entry.Content()
                 }
             }

@@ -32,7 +32,14 @@ class GlobalPlaybackNetworkMonitor(
                 network: Network,
                 capabilities: NetworkCapabilities,
             ) {
-                if (state.capabilities(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))) publish()
+                if (state.capabilities(
+                        network,
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                    )
+                ) {
+                    publish()
+                }
             }
 
             override fun onLinkPropertiesChanged(
@@ -84,7 +91,11 @@ class GlobalPlaybackNetworkMonitor(
                 state.blocked(network, false)
                 httpProxy = connectivityManager.getLinkProperties(network)?.httpProxy?.toString()
                 connectivityManager.getNetworkCapabilities(network)?.let { capabilities ->
-                    state.capabilities(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                    state.capabilities(
+                        network,
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                    )
                 }
             }
             publish()
@@ -127,9 +138,10 @@ internal class DefaultPlaybackNetworkState<T> {
     fun capabilities(
         value: T,
         hasInternet: Boolean,
+        isValidated: Boolean,
     ): Boolean {
         if (network != value) return false
-        internet = hasInternet
+        internet = hasInternet && isValidated
         return true
     }
 

@@ -9,6 +9,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
+import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.viewmodels.libraryAccountKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,7 +34,7 @@ class LibrarySortingTest {
             ),
         )
         assertEquals(
-            listOf(items[0], match),
+            listOf(items[0]),
             prepareLibraryItems(
                 items,
                 LibraryFilter.PLAYLISTS,
@@ -45,6 +46,63 @@ class LibrarySortingTest {
                 listOf(match, match),
             ),
         )
+    }
+
+    @Test
+    fun searchCombinesFiltersAndSortsSongsWithCollections() {
+        val playlist = playlist("same", "Needle Beta", addedAt = 20)
+        val olderSong = SongItem("same", "Needle Alpha", null, emptyList(), null, libraryAddedAt = 10)
+        val newerSong = olderSong.copy(id = "new", title = "Needle Zulu", libraryAddedAt = 30)
+        val songs = listOf(olderSong, newerSong, olderSong)
+
+        fun prepare(
+            filter: LibraryFilter?,
+            sort: LibrarySortType,
+            hidden: Set<HiddenLibraryItemKey> = emptySet(),
+        ) = prepareLibraryItems(
+            listOf(playlist, playlist("other", "Other")),
+            filter,
+            hidden,
+            sort,
+            "",
+            SortDirection.DESCENDING,
+            "Needle",
+            songs,
+        )
+        assertEquals(listOf(newerSong, playlist, olderSong), prepare(null, LibrarySortType.NAME))
+        assertEquals(listOf(newerSong, playlist, olderSong), prepare(null, LibrarySortType.RECENTLY_ADDED))
+        assertEquals(listOf(playlist), prepare(LibraryFilter.PLAYLISTS, LibrarySortType.NAME))
+        listOf(LibraryFilter.ALBUMS, LibraryFilter.ARTISTS, LibraryFilter.OWNED, LibraryFilter.PODCASTS).forEach {
+            assertEquals(emptyList(), prepare(it, LibrarySortType.NAME))
+        }
+        assertEquals(
+            listOf(playlist, olderSong),
+            prepare(null, LibrarySortType.NAME, setOf(HiddenLibraryItemKey(HiddenLibraryItemType.OTHER, "new"))),
+        )
+    }
+
+    @Test
+    fun descendingMetadataKeepsMissingValuesLastAndTiesStable() {
+        val albums =
+            listOf(
+                album("missing-a"),
+                album("low", artist = "Alpha", year = "1999", songCount = 1, duration = 100, playtime = 10),
+                album("high-a", artist = "Zulu", year = "2024", songCount = 5, duration = 500, playtime = 50),
+                album("high-b", artist = "Zulu", year = "2024", songCount = 5, duration = 500, playtime = 50),
+                album("missing-b"),
+            )
+        listOf(
+            LibrarySortType.ARTIST,
+            LibrarySortType.YEAR,
+            LibrarySortType.SONG_COUNT,
+            LibrarySortType.LENGTH,
+            LibrarySortType.PLAYTIME,
+        ).forEach {
+            assertEquals(
+                listOf("high-a", "high-b", "low", "missing-a", "missing-b"),
+                sortLibraryItems(albums, it, "", SortDirection.DESCENDING).ids(),
+            )
+        }
     }
 
     @Test

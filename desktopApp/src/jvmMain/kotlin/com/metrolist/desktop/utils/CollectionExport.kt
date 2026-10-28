@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -33,21 +34,29 @@ fun exportCollection(
                         allowedExtensions = setOf(format.extension),
                         dialogSettings = FileKitDialogSettings(title = getString(Res.string.export_collection, title)),
                     )?.file ?: return@launch
-            val songs = loadSongs()
-            withContext(Dispatchers.IO) {
-                val temporary = Files.createTempFile(file.absoluteFile.parentFile.toPath(), ".playlist-", ".tmp")
-                try {
-                    Files.writeString(temporary, format.render(songs))
-                    Files.move(temporary, file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                } finally {
-                    Files.deleteIfExists(temporary)
-                }
-            }
+            writeCollectionExport(file, format, loadSongs)
             AppState.snackbarHostState.showSnackbar(getString(Res.string.export_saved))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             AppState.snackbarHostState.showSnackbar(getString(Res.string.export_failed))
+        }
+    }
+}
+
+internal suspend fun writeCollectionExport(
+    file: File,
+    format: CollectionExportFormat,
+    loadSongs: suspend () -> List<SongItem>,
+) {
+    val songs = loadSongs()
+    withContext(Dispatchers.IO) {
+        val temporary = Files.createTempFile(file.absoluteFile.parentFile.toPath(), ".playlist-", ".tmp")
+        try {
+            Files.writeString(temporary, format.render(songs))
+            Files.move(temporary, file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temporary)
         }
     }
 }

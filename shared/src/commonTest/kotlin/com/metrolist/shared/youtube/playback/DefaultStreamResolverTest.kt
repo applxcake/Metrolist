@@ -536,6 +536,26 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun failureCancelsPendingResolutionBeforeItCanReturnTheRejectedStream() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val extractor = FakeStreamExtractor(started = started, release = release)
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            try {
+                val pending = async { resolver.resolve("video") }
+                started.await()
+                resolver.reportPlaybackFailure("video", clientName = "client", responseCode = 403, profileId = "profile")
+                release.complete(Unit)
+                assertFailsWith<CancellationException> { pending.await() }
+                resolver.resolve("video")
+                assertEquals(2, extractor.calls)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
     fun reportPlaybackFailureInvalidatesInFlightAndForcesFreshResolution() =
         runBlocking {
             val extractor = RecordingStreamExtractor()

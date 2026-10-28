@@ -51,6 +51,7 @@ internal fun invalidateYouTubeSessionIfCurrent(
 private fun clearStoredYouTubeSession() {
     YtLogger
         .w("YouTubeSession", "Clearing stored YouTube session data from Settings")
+    runCatching { Settings.shared.lastHomePageJson = "" }
     runCatching { Settings.shared.innerTubeCookie = "" }
     runCatching { Settings.shared.visitorData = "" }
     runCatching { Settings.shared.dataSyncId = "" }

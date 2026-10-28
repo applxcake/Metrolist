@@ -18,6 +18,17 @@ import org.junit.Test
 
 class CrashLogUploaderTest {
     @Test
+    fun sharedReportRedactsCredentialsWithAndWithoutPaste() {
+        val log = "java.lang.IllegalStateException: Cookie: SID=private; other=secret\nhttps://example.com/media?signature=private"
+        for (paste in listOf(null, CrashPaste("id", "https://paste.example/id"))) {
+            val report = crashLogWithPaste(log, paste, "Paste ID: id", "Paste URL: https://paste.example/id")
+            assertTrue(!report.contains("private"))
+            assertTrue(!report.contains("secret"))
+            assertTrue(report.contains("https://example.com/media?"))
+        }
+    }
+
+    @Test
     fun uploadsCrashLogAndBuildsPasteLink() =
         runBlocking {
             var requestUrl: String? = null
@@ -49,11 +60,11 @@ class CrashLogUploaderTest {
                     CrashLogUploader(
                         client = client,
                         baseUrl = "https://paste.example/".toHttpUrl(),
-                    ).upload("crash contents")
+                    ).upload("Server: wss://user:private@host.example/ws?access_token=hidden")
 
                 assertEquals("https://paste.example/api/v2/pastes", requestUrl)
                 assertEquals(
-                    "crash contents",
+                    "Server: wss://host.example/ws?<redacted>",
                     Json
                         .parseToJsonElement(checkNotNull(requestBody))
                         .jsonObject["content"]

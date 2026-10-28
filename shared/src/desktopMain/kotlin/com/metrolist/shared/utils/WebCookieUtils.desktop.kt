@@ -7,7 +7,7 @@ import java.nio.file.LinkOption
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 
-actual fun clearWebCookies() {
+actual suspend fun clearWebCookies() {
     val osName = System.getProperty("os.name")
     val userHome = File(System.getProperty("user.home"))
     val (profileDirectories, allowedRoot) =

@@ -49,6 +49,23 @@ class StatisticsChartDataTest {
     }
 
     @Test
+    fun selectedPeriodOmitsUnknownDaysAndKeepsRealZeroDays() {
+        val weeks =
+            listeningActivityWeeks(
+                LocalDate(2024, 3, 1),
+                mapOf("2024-02-29" to 7, "2024-02-20" to 99),
+                firstDate = LocalDate(2024, 2, 23),
+            )
+        assertEquals(2, weeks.size)
+        assertTrue(weeks.first().take(4).all { it == null })
+        val days = weeks.flatten().filterNotNull()
+        assertEquals(8, days.size)
+        assertEquals(StatisticsDay(LocalDate(2024, 2, 23), 0), days.first())
+        assertEquals(7, days.sumOf { it.count })
+        assertNull(weeks.last()[5])
+    }
+
+    @Test
     fun emptyHistoryAndMondaySundayBoundariesKeepTodaySelectable() {
         val monday = listeningActivityWeeks(LocalDate(2026, 10, 5), emptyMap())
         assertEquals(StatisticsDay(LocalDate(2026, 10, 5), 0), monday.last().first())

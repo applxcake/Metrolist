@@ -417,7 +417,6 @@ private fun detailCount(
 private fun formatDetailCount(value: Long): String =
     DecimalFormat("#,###")
         .format(value)
-        .replace(",", " ")
 
 @Composable
 private fun streamSource(resource: PlaybackResource): String =

@@ -25,6 +25,28 @@ class SabrAudioDownloadTest {
     ) = SabrChunk(ByteArray(size) { it.toByte() }, start, start == 0L, null, null, null)
 
     @Test
+    fun unknownLengthStopsBeforeWritingAChunkBeyondTheConfiguredLimit() =
+        runBlocking {
+            val directory = Files.createTempDirectory("sabr-cache-limit").toFile()
+            val file = directory.resolve("audio.webm")
+            val progress = mutableListOf<Long>()
+            try {
+                assertFailsWith<IOException> {
+                    writeSabrAudio(flowOf(chunk(0), chunk(1024)), file, null, maxBytes = 1500L, onProgress = {
+                        bytes,
+                        _,
+                        ->
+                        progress += bytes
+                    })
+                }
+                assertEquals(listOf(1024L), progress)
+                assertFalse(file.exists())
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
     fun downloadsOriginalAudioBytesAndReportsByteProgress() =
         runBlocking {
             val directory = Files.createTempDirectory("sabr-download").toFile()

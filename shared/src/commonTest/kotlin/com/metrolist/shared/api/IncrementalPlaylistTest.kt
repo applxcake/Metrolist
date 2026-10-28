@@ -44,6 +44,28 @@ class IncrementalPlaylistTest {
     fun tearDown() = Settings.replaceSharedForTest(null)
 
     @Test
+    fun completePlaylistResultDistinguishesEmptyAndFailedFetches() =
+        runBlocking {
+            var status = HttpStatusCode.BadRequest
+            val client =
+                HttpClient(
+                    MockEngine { respond(page(0, 1, songsPerPage = 0), status, headersOf(HttpHeaders.ContentType, "application/json")) },
+                ) {
+                    install(ContentNegotiation) { json() }
+                }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                assertTrue(repository.getPlaylistResult("PLsource", allowOfflineFallback = false).isFailure)
+                status = HttpStatusCode.OK
+                val empty = repository.getPlaylistResult("PLsource", allowOfflineFallback = false)
+                assertTrue(empty.isSuccess)
+                assertTrue(empty.getOrThrow().playlistSongs().isEmpty())
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun missingSavedEpisodeTokenStopsAtTheFirstMatchingPage() =
         runBlocking {
             var browseRequests = 0
@@ -140,6 +162,7 @@ class IncrementalPlaylistTest {
                 val first = repository.getPlaylistPageData("PLsource", false)
                 assertEquals(100, first.songs.size)
                 assertFailsWith<InnerTubeHttpException> { repository.completePlaylistPage(first, false) }
+                assertTrue(repository.getPlaylistResult("PLsource", allowOfflineFallback = false).isFailure)
                 assertEquals(100, first.songs.size)
                 fail = false
                 assertEquals(200, repository.completePlaylistPage(first, false).songs.size)

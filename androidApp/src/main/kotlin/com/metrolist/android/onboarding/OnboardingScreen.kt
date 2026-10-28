@@ -31,16 +31,22 @@ import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.finish
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.onboarding_begin_setup
+import com.metrolist.shared.generated.resources.onboarding_continue_without_migration
 import com.metrolist.shared.generated.resources.onboarding_crash_reports_description
 import com.metrolist.shared.generated.resources.onboarding_crash_reports_title
 import com.metrolist.shared.generated.resources.onboarding_finish_description
 import com.metrolist.shared.generated.resources.onboarding_finish_title
 import com.metrolist.shared.generated.resources.onboarding_language_lyrics_description
+import com.metrolist.shared.generated.resources.onboarding_library_migrated_description
+import com.metrolist.shared.generated.resources.onboarding_library_migrated_title
 import com.metrolist.shared.generated.resources.onboarding_migrate_library
 import com.metrolist.shared.generated.resources.onboarding_migration_complete_description
 import com.metrolist.shared.generated.resources.onboarding_migration_complete_title
 import com.metrolist.shared.generated.resources.onboarding_migration_description
+import com.metrolist.shared.generated.resources.onboarding_migration_failed
+import com.metrolist.shared.generated.resources.onboarding_migration_recovery_description
 import com.metrolist.shared.generated.resources.onboarding_migration_title
+import com.metrolist.shared.generated.resources.onboarding_notifications_denied
 import com.metrolist.shared.generated.resources.onboarding_notifications_description
 import com.metrolist.shared.generated.resources.onboarding_notifications_title
 import com.metrolist.shared.generated.resources.onboarding_playback_description
@@ -74,12 +80,13 @@ internal fun OnboardingScreen(
         rememberSaveable {
             hasLegacyInstallationOverride ?: migration.hasLegacyInstallation()
         }
+    var libraryStartedFresh by rememberSaveable { mutableStateOf(false) }
     val pages =
-        remember(hasLegacyInstallation) {
+        remember(hasLegacyInstallation, libraryStartedFresh) {
             buildList {
                 add(OnboardingPage.WELCOME)
-                if (hasLegacyInstallation) add(OnboardingPage.MIGRATION)
-                if (hasLegacyInstallation) add(OnboardingPage.MIGRATION_COMPLETE)
+                if (hasLegacyInstallation && !libraryStartedFresh) add(OnboardingPage.MIGRATION)
+                if (hasLegacyInstallation && !libraryStartedFresh) add(OnboardingPage.MIGRATION_COMPLETE)
                 add(OnboardingPage.CRASH_REPORTS)
                 add(OnboardingPage.NOTIFICATIONS)
                 add(OnboardingPage.LANGUAGE_LYRICS)
@@ -89,6 +96,7 @@ internal fun OnboardingScreen(
         }
     var currentPageName by rememberSaveable { mutableStateOf(OnboardingPage.WELCOME.name) }
     var sendCrashReports by rememberSaveable { mutableStateOf(false) }
+    var startingFresh by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val migrationInProgress by migration.operationInProgress.collectAsState()
@@ -106,27 +114,36 @@ internal fun OnboardingScreen(
     }
 
     fun runMigration() {
+        startingFresh = false
         migration.clearResult()
         error = null
         scope.launch { migration.migrate() }
     }
 
+    val notificationsDenied = stringResource(Res.string.onboarding_notifications_denied)
     val notificationsLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            nextPage()
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            Settings.shared.updateNotifications = granted
+            if (granted) nextPage() else error = notificationsDenied
         }
     val safePageIndex = pages.indexOfFirst { it.name == currentPageName }.coerceAtLeast(0)
     val page = pages[safePageIndex]
 
+    val migrationFailed = stringResource(Res.string.onboarding_migration_failed)
     LaunchedEffect(page, migrationResult, migrationInProgress) {
         val result = migrationResult ?: return@LaunchedEffect
         if (page != OnboardingPage.MIGRATION || migrationInProgress) return@LaunchedEffect
         migration.clearResult()
         result
-            .onSuccess { nextPage() }
-            .onFailure {
-                error = it.message ?: "Migration failed. Your original data was restored."
-            }
+            .onSuccess {
+                if (startingFresh) {
+                    libraryStartedFresh = true
+                    error = null
+                    currentPageName = OnboardingPage.CRASH_REPORTS.name
+                } else {
+                    nextPage()
+                }
+            }.onFailure { error = migrationFailed }
     }
     val accounts = savedAccounts()
     BackHandler(enabled = working) {}
@@ -137,8 +154,20 @@ internal fun OnboardingScreen(
     val content =
         OnboardingPageContent(
             page = page,
-            title = page.title(),
-            description = page.description(),
+            title =
+                if (page == OnboardingPage.MIGRATION_COMPLETE && accounts.isEmpty()) {
+                    stringResource(Res.string.onboarding_library_migrated_title)
+                } else {
+                    page.title()
+                },
+            description =
+                if (page == OnboardingPage.MIGRATION && error != null) {
+                    stringResource(Res.string.onboarding_migration_recovery_description)
+                } else if (page == OnboardingPage.MIGRATION_COMPLETE && accounts.isEmpty()) {
+                    stringResource(Res.string.onboarding_library_migrated_description)
+                } else {
+                    page.description()
+                },
             icon =
                 when (page) {
                     OnboardingPage.WELCOME -> MetrolistIcons.Outlined.MusicNote
@@ -189,7 +218,7 @@ internal fun OnboardingScreen(
                     }
 
                     OnboardingPage.MIGRATION -> {
-                        null
+                        if (error != null) stringResource(Res.string.onboarding_continue_without_migration) else null
                     }
 
                     OnboardingPage.MIGRATION_COMPLETE -> {
@@ -236,6 +265,7 @@ internal fun OnboardingScreen(
 
                     OnboardingPage.NOTIFICATIONS -> {
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                            Settings.shared.updateNotifications = true
                             nextPage()
                         } else {
                             notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -253,24 +283,52 @@ internal fun OnboardingScreen(
             },
             onSecondary =
                 when (page) {
-                    OnboardingPage.WELCOME -> null
+                    OnboardingPage.WELCOME -> {
+                        null
+                    }
 
-                    OnboardingPage.MIGRATION -> null
-
-                    OnboardingPage.MIGRATION_COMPLETE -> null
-
-                    OnboardingPage.CRASH_REPORTS -> (
-                        {
-                            sendCrashReports = false
-                            nextPage()
+                    OnboardingPage.MIGRATION -> {
+                        if (error != null) {
+                            {
+                                startingFresh = true
+                                error = null
+                                migration.clearResult()
+                                scope.launch { migration.startFresh() }
+                            }
+                        } else {
+                            null
                         }
-                    )
+                    }
 
-                    OnboardingPage.NOTIFICATIONS -> ({ nextPage() })
+                    OnboardingPage.MIGRATION_COMPLETE -> {
+                        null
+                    }
 
-                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> null
+                    OnboardingPage.CRASH_REPORTS -> {
+                        (
+                            {
+                                sendCrashReports = false
+                                nextPage()
+                            }
+                        )
+                    }
 
-                    OnboardingPage.FINISH -> null
+                    OnboardingPage.NOTIFICATIONS -> {
+                        (
+                            {
+                                Settings.shared.updateNotifications = false
+                                nextPage()
+                            }
+                        )
+                    }
+
+                    OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> {
+                        null
+                    }
+
+                    OnboardingPage.FINISH -> {
+                        null
+                    }
                 },
             onBack =
                 when {

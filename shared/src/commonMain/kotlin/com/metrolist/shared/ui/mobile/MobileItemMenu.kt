@@ -37,6 +37,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
@@ -232,8 +233,22 @@ internal fun MobileItemMenu(
                     MediaMenuSheetContent(
                         playlistMediaMenuModel(
                             playlist = item,
-                            onRename = if (item.isLocal) ({ onRenamePlaylist(item) }) else null,
-                            onDelete = if (item.isLocal) ({ onDeletePlaylist(item) }) else null,
+                            onRename =
+                                if (item.isLocal ||
+                                    (item.isEditable && GlobalYouTubeRepository.instance.canManagePlaylists())
+                                ) {
+                                    ({ onRenamePlaylist(item) })
+                                } else {
+                                    null
+                                },
+                            onDelete =
+                                if (item.isLocal ||
+                                    (item.isEditable && GlobalYouTubeRepository.instance.canManagePlaylists())
+                                ) {
+                                    ({ onDeletePlaylist(item) })
+                                } else {
+                                    null
+                                },
                             onDismiss = { onDismiss() },
                             isPinned = pin.isPinned,
                             downloadState = playlistDownloadState,

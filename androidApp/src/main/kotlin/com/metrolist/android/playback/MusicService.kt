@@ -39,6 +39,7 @@ import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.cast.AndroidMdnsCastDiscovery
 import com.metrolist.android.constants.MediaSessionConstants
+import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
@@ -73,6 +74,7 @@ import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
+import com.metrolist.shared.discord.discordPlaybackTimestamps
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_track
@@ -110,6 +112,7 @@ import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
+import com.metrolist.shared.youtube.playback.playbackErrorResource
 import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -279,6 +282,9 @@ class MusicService :
     val isQueueLoading: StateFlow<Boolean> get() = queueCoordinator.isQueueLoading
     val isPlaybackLoading: StateFlow<Boolean> get() = queueCoordinator.isPlaybackLoading
     val queueTitle: StateFlow<String?> get() = queueCoordinator.queueTitle
+
+    internal fun setQueueTitleFromRemote(title: String?) = queueCoordinator.setTitle(title)
+
     val queueChips: StateFlow<List<RadioQueueChip>> get() = queueCoordinator.queueChips
     private lateinit var videoMode: AndroidVideoModeController
     val isVideoModeActive: StateFlow<Boolean> get() = videoMode.isVideoModeActive
@@ -336,9 +342,14 @@ class MusicService :
 
         val mediaNotificationProvider =
             PromotedMediaNotificationProvider(
-                DefaultMediaNotificationProvider(this).apply {
-                    setSmallIcon(R.drawable.ic_notification)
-                },
+                DefaultMediaNotificationProvider
+                    .Builder(this)
+                    .setChannelId("playback")
+                    .setChannelName(R.string.playback_notification_channel_name)
+                    .build()
+                    .apply {
+                        setSmallIcon(R.drawable.ic_notification)
+                    },
             )
         setMediaNotificationProvider(mediaNotificationProvider)
 
@@ -407,14 +418,16 @@ class MusicService :
                 onRemoteSeek = ::seekCastTo,
                 onRemoteVolumeChange = ::setCastVolume,
                 onQueueChanged = ::synchronizeMediaSessionQueue,
+                extendPlaylistBeforeSkip = ::extendPlaylistBeforeSkip,
                 mediaItemResolver = automotiveLibrary::resolveCachedSong,
                 automotivePlaybackRequestGate = automotivePlaybackRequestGate,
                 deviceConnectInterceptor = AndroidDeviceConnect::intercept,
+                isDeviceConnectFollowing = { AndroidDeviceConnect.manager.remote.isFollowing },
                 scope = serviceScope,
                 awaitLikes = { (application as App).startup.await() },
             )
         scrobbleManager = ScrobbleManager(serviceScope)
-        listeningHistory = AndroidListeningHistory(player, serviceScope, getKoin().get())
+        listeningHistory = AndroidListeningHistory(player, serviceScope, getKoin().get<PlayHistoryRepository>()::recordLocalPlay)
         syncPlayback =
             AndroidDeviceConnectPlayback(
                 context = this,
@@ -434,7 +447,7 @@ class MusicService :
             SleepTimerController(
                 scope = serviceScope,
                 player =
-                    MusicSleepTimerPlayer(player) {
+                    MusicSleepTimerPlayer(player, pausePlayback = { media3Player?.pause() }) {
                         transitions.cancelAndroidCrossfade()
                         transitions.cancelNextTrackPreload()
                     },
@@ -448,6 +461,7 @@ class MusicService :
         ScrobbleSessions
             .restorePersistedAccounts()
 
+        registerVolumeMuteObserver()
         setupMediaSession()
         observePlaybackEvents()
         observeCastState()
@@ -463,7 +477,6 @@ class MusicService :
         startPlaybackPersistence()
         startWidgetUpdates()
         observeSettingsChanges()
-        registerVolumeMuteObserver()
 
         running.value = true
         Timber.tag(TAG).d("MusicService created backend=Media3")
@@ -476,6 +489,7 @@ class MusicService :
             true,
             volumeMuteObserver,
         )
+        handleDeviceVolumeChanged()
     }
 
     private fun handleDeviceVolumeChanged() {
@@ -550,8 +564,22 @@ class MusicService :
             castManager.showError(CastError.NO_MEDIA)
             return
         }
+        val sessionId = queueCoordinator.queueSessionId
+        val requestId = player.latestQueuePlaybackRequestId
+        val playbackInstanceId = player.currentPlaybackInstanceId
+
+        fun isCurrentHandoff(): Boolean =
+            isCurrentQueuePlaybackTarget(
+                sessionId,
+                queueCoordinator.queueSessionId,
+                requestId,
+                player.latestQueuePlaybackRequestId,
+                song.id,
+                player.currentSong.value?.id,
+            ) && player.currentPlaybackInstanceId == playbackInstanceId
         serviceScope.launch {
             val resource = resolveCastResource(song, device.protocol)
+            if (!isCurrentHandoff()) return@launch
             if (!canStartCast()) return@launch
             if (resource == null) {
                 castManager.showError(CastError.UNSUPPORTED_STREAM)
@@ -572,6 +600,7 @@ class MusicService :
                         positionMs = position,
                         autoplay = playing,
                         volume = volume,
+                        shouldCommit = ::isCurrentHandoff,
                     )
                 } finally {
                     previousCastState?.let {
@@ -580,7 +609,7 @@ class MusicService :
                         )
                     }
                 }
-            if (!connected) restoreLocalPlaybackAfterCast(position, playing)
+            if (!connected && isCurrentHandoff()) restoreLocalPlaybackAfterCast(position, playing)
         }
     }
 
@@ -649,6 +678,12 @@ class MusicService :
 
     private fun observeSettingsChanges() {
         serviceScope.launch {
+            combine(player.playbackSpeed, player.duration) { _, _ -> Unit }.collect { syncDiscordState() }
+        }
+        serviceScope.launch {
+            DiscordRpcManager.settingsRevision.collect { syncDiscordState() }
+        }
+        serviceScope.launch {
             combine(
                 snapshotFlow { Settings.shared.enableDiscordIntegration },
                 player.isPlaying,
@@ -695,8 +730,9 @@ class MusicService :
             MediaLibrarySession
                 .Builder(this, media3Player!!, AutomotiveSessionCallback())
                 .setSessionActivity(sessionActivityPendingIntent)
-                .setMediaButtonPreferences(ImmutableList.of(createLikeButton(), createShuffleButton(), createRepeatButton()))
-                .build()
+                .setMediaButtonPreferences(
+                    ImmutableList.of(createPreviousButton(), createLikeButton(), createShuffleButton(), createRepeatButton()),
+                ).build()
                 .also(::addSession)
 
         serviceScope.launch {
@@ -707,6 +743,7 @@ class MusicService :
             }.distinctUntilChanged().collect {
                 mediaSession?.setMediaButtonPreferences(
                     ImmutableList.of(
+                        createPreviousButton(),
                         createLikeButton(),
                         createShuffleButton(),
                         createRepeatButton(),
@@ -733,6 +770,7 @@ class MusicService :
                     Settings.shared.pendingContinuePlayback = false
                     isPausedByVolumeMute = false
                     wasPlayingBeforeVolumeMute = false
+                    handleDeviceVolumeChanged()
                 }
                 if (Settings.shared.enableDiscordIntegration) syncDiscordState()
             }
@@ -884,7 +922,9 @@ class MusicService :
         }
 
         if (!PlaybackNetworkStateStore.current.connected) {
-            PlaybackNetworkStateStore.state.first { it.connected }
+            combine(PlaybackNetworkStateStore.state, player.wantsPlaybackState) { network, playing ->
+                network.connected && playing
+            }.first { it }
             streamRecoveryBudget = null
         }
         if (streamRecoveryVideoId != videoId) {
@@ -1261,7 +1301,13 @@ class MusicService :
                             PlaybackFetchResult(
                                 resource = recovery.resource,
                                 failure = recovery.failure,
-                                errorReason = recovery.failure?.message ?: resolveTimeoutMessage,
+                                errorReason =
+                                    recovery.failure?.let {
+                                        getString(
+                                            it.playbackErrorResource(Settings.shared.innerTubeCookie.isNotBlank()),
+                                        )
+                                    }
+                                        ?: resolveTimeoutMessage,
                             )
                         }
                 }
@@ -1365,7 +1411,8 @@ class MusicService :
                     budget = recovery.budget
                     resource = recovery.resource ?: run {
                         playbackFailure = recovery.failure ?: currentFailure
-                        errorReason = recovery.failure?.message
+                        errorReason =
+                            recovery.failure?.let { getString(it.playbackErrorResource(Settings.shared.innerTubeCookie.isNotBlank())) }
                         return@withQueueLoading false
                     }
                 }
@@ -1502,6 +1549,14 @@ class MusicService :
         }
         return false
     }
+
+    private fun createPreviousButton(): CommandButton =
+        CommandButton
+            .Builder(CommandButton.ICON_PREVIOUS)
+            .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
+            .setDisplayName(getString(R.string.previous))
+            .setSlots(CommandButton.SLOT_BACK)
+            .build()
 
     private fun createLikeButton(): CommandButton {
         val song = player.currentSong.value
@@ -1798,7 +1853,18 @@ class MusicService :
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
-    ) = queueCoordinator.playQueue(songs, startIndex, queueTitle, finite, fromRemote, shuffleModeEnabled, playlistPage, songsOnly)
+        startPositionMs: Long = 0L,
+    ) = queueCoordinator.playQueue(
+        songs,
+        startIndex,
+        queueTitle,
+        finite,
+        fromRemote,
+        shuffleModeEnabled,
+        playlistPage,
+        songsOnly,
+        startPositionMs,
+    )
 
     fun extendPlaylistBeforeSkip(): Boolean = queueCoordinator.extendPlaylistBeforeSkip()
 
@@ -1903,7 +1969,10 @@ class MusicService :
                         Timber.tag(MUSIC_VIDEO_TAG).w(fallbackError, "resource audio fallback failed videoId=%s", song.id)
                     }
                 }
-                PlaybackFetchResult(failure = e, errorReason = e.message)
+                PlaybackFetchResult(
+                    failure = e,
+                    errorReason = getString(e.playbackErrorResource(Settings.shared.innerTubeCookie.isNotBlank())),
+                )
             }
         }
 
@@ -2030,7 +2099,11 @@ class MusicService :
         }
         // Bound lifecycle blocking while the independent writer can still finish a slow checkpoint.
         val checkpoint = saveFinalPlaybackState()
-        runBlocking { awaitFinalPlaybackCheckpoint(checkpoint) }
+        val historyWrite = listeningHistory.flush()
+        runBlocking {
+            awaitFinalPlaybackCheckpoint(checkpoint)
+            awaitFinalPlaybackCheckpoint(historyWrite)
+        }
         isRunning = false
         running.value = false
         if (Settings.shared.enableDiscordIntegration) {
@@ -2362,7 +2435,7 @@ class MusicService :
                     }
                 val playable =
                     offlineAutomotiveQueue(
-                        AutomotiveSongResolution(resolved, 0),
+                        AutomotiveSongResolution(BlockedContent.filterSongs(resolved), 0),
                         PlaybackNetworkStateStore.current.connected,
                         offlineAvailability(),
                     )?.songs.orEmpty()
@@ -2446,7 +2519,13 @@ class MusicService :
                 val songQueue = requestedItem?.let { automotiveLibrary.resolveSongQueue(it) }
                 val individuallyResolvedSongs =
                     if (mediaItems.size != 1 || (pinnedQueue == null && songQueue == null)) {
-                        mediaItems.map { automotiveLibrary.resolveSong(it) }
+                        mediaItems.map { item ->
+                            if (requestedItem != null && AutomotiveMediaIds.browseSong(item.mediaId) != null && songQueue == null) {
+                                null
+                            } else {
+                                automotiveLibrary.resolveSong(item)
+                            }
+                        }
                     } else {
                         emptyList()
                     }
@@ -2493,12 +2572,14 @@ class MusicService :
             }
         val isPlaying = player.isPlaying.value
 
-        val now = System.currentTimeMillis()
-        val currentPosition = player.currentPosition.value
-        val startTime = if (isPlaying) now - currentPosition else 0L
-        val durationMs = player.duration.value
-        val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
-        val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
+        val timestamps =
+            discordPlaybackTimestamps(
+                now = System.currentTimeMillis(),
+                positionMs = player.currentPosition.value,
+                durationMs = player.duration.value,
+                speed = player.playbackSpeed(),
+                playing = isPlaying,
+            )
 
         val artistName = song.artists.joinToString { it.displayName }.ifEmpty { getString(R.string.unknown_artist) }
         val songTitle = song.title
@@ -2509,10 +2590,14 @@ class MusicService :
                 song = song,
                 artistName = artistName,
                 albumName = song.album?.name,
-                artistThumbnail = song.artists.firstOrNull()?.thumbnail,
+                artistThumbnail =
+                    song.artists
+                        .firstOrNull()
+                        ?.thumbnail
+                        .takeIf { settings.discordRpcShowArtistIcon },
                 songTitle = songTitle,
-                startTimestamp = startTime,
-                endTimestamp = endTime,
+                startTimestamp = timestamps.start,
+                endTimestamp = timestamps.end,
                 advancedMode = settings.discordAdvancedMode,
                 activityType = settings.discordActivityType.toIntOrNull() ?: 2,
                 activityName = settings.discordActivityName,

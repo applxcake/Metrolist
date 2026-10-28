@@ -1,6 +1,8 @@
 package com.metrolist.desktop.state.playback
 
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
+import com.metrolist.shared.api.musicvideo.CounterpartSegment
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
@@ -62,6 +64,34 @@ class DesktopVideoLifecycleTest {
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun persistedCounterpartPositionUsesTheQueuedAudioTimeline() =
+        runBlocking {
+            val player = MusicPlayer()
+            val song = SongItem("audio", "Audio", null, emptyList(), null)
+            val queue = MusicQueue().apply { setQueue(listOf(song)) }
+            val video =
+                DesktopVideoLifecycle(
+                    this,
+                    player,
+                    queue,
+                    status = { DesktopVideoPlaybackStatus(song, 0, { false }, false, 1f, true) },
+                    onUnavailable = {},
+                    fetchSource = { _, _ -> null },
+                )
+            try {
+                val audio = PlaybackResource(song.id, "audio", emptyMap(), null, null)
+                player.setCurrentSong(song, audio.copy(musicVideoId = "video"))
+                video.setCounterpart("video", CounterpartPositionMap(listOf(CounterpartSegment(0L, 12_000L, 180_000L))))
+                assertEquals(30_000L, video.originalSongPosition(42_000L))
+                player.setCurrentSong(song, audio)
+                assertEquals(30_000L, video.originalSongPosition(30_000L))
+            } finally {
+                video.close()
+                player.release()
+            }
+        }
 
     @Test
     fun backgroundCounterpartHandoffStartsVideoOnTheReplacementAudioInstance() =

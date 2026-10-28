@@ -2,9 +2,14 @@ package com.metrolist.shared.playlistimport
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
@@ -16,13 +21,271 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Files
+import kotlin.test.assertFailsWith
 import com.russhwolf.settings.Settings as KmpSettings
 
 class PlaylistImportManagerTest {
+    @Test
+    fun oversizedBatchFailsBeforeAnyTrackCanBeSilentlyDropped() =
+        runBlocking {
+            val path = Files.createTempFile("import-track-limit", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Oversized imports must not issue requests") })
+            try {
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
+                val tracks = List(PlaylistImportManager.MAX_PLAYLIST_TRACKS + 1) { PlaylistImportManager.CsvTrack("Song", "Artist", null) }
+                val error = assertFailsWith<ImportException> { manager.resolveImportTracks(tracks, null, null) }
+                assertEquals(ImportErrorKey.TooManyTracks, error.errorKey)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun unifiedImportCountsRepeatedSourceOccurrences() =
+        runBlocking {
+            val path = Files.createTempFile("unified-playlist-occurrences", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Local import must not request the network") })
+            try {
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
+                val track =
+                    PlaylistImportManager.CsvTrack(
+                        title = "Song",
+                        artist = "Artist",
+                        videoId = null,
+                        directReference = "file:///music/song.flac",
+                        isResolvedLocalReference = true,
+                    )
+                val states = mutableListOf<ImportProgressState>()
+                val result =
+                    UnifiedPlaylistImporter
+                        .executeImport(
+                            manager,
+                            "List",
+                            listOf(track, track),
+                            PlaylistImportManager.Destination.NewLocal,
+                            onStateUpdate = states::add,
+                        ).getOrThrow()
+                assertEquals(2, result.totalSourceTracks)
+                assertEquals(2, result.resolvedTracks)
+                assertEquals(2, result.importedTracks)
+                assertEquals(2, states.filterIsInstance<ImportProgressState.SavingToLibrary>().first().total)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun resolutionFailuresAreDistinctFromEmptySearchesAndDoNotSaveAPlaylist() =
+        runBlocking {
+            for (fail in listOf(false, true)) {
+                val path = Files.createTempFile("import-search", ".db")
+                Files.deleteIfExists(path)
+                val database = getDatabaseBuilder(path.toFile()).build()
+                var requests = 0
+                val client =
+                    HttpClient(
+                        MockEngine {
+                            requests++
+                            if (fail) throw IllegalStateException("Network unavailable")
+                            respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                        },
+                    ) { install(ContentNegotiation) { json() } }
+                Settings.replaceSharedForTest(Settings(MapSettings()))
+                try {
+                    val states = mutableListOf<ImportProgressState>()
+                    val result =
+                        UnifiedPlaylistImporter.executeImport(
+                            PlaylistImportManager(database, YouTubeRepository(InnerTube(client))),
+                            "Import",
+                            listOf(PlaylistImportManager.CsvTrack("Song", "Artist", null)),
+                            PlaylistImportManager.Destination.NewLocal,
+                            onStateUpdate = states::add,
+                        )
+                    val expected = if (fail) ImportErrorKey.ResolutionFailed else ImportErrorKey.NoLibraryMatches
+                    assertEquals(expected, (result.exceptionOrNull() as ImportException).errorKey)
+                    assertEquals(expected, (states.last() as ImportProgressState.Failed).errorKey)
+                    assertEquals(if (fail) 3 else 1, requests)
+                    assertEquals(null, database.dao().findPlaylistByName("Import"))
+                } finally {
+                    Settings.replaceSharedForTest(null)
+                    client.close()
+                    database.close()
+                    Files.deleteIfExists(path)
+                }
+            }
+        }
+
+    @Test
+    fun syncedImportReconcilesLostResponsesByOccurrenceCount() =
+        runBlocking {
+            val path = Files.createTempFile("playlist-remote-occurrences", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            var added = 0
+            var browses = 0
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val response =
+                            when {
+                                request.url.encodedPath.endsWith("/playlist/create") -> {
+                                    """{"playlistId":"PLcreated"}"""
+                                }
+
+                                request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
+                                    added++
+                                    if (added == 2) """{"status":"STATUS_FAILED"}""" else """{"status":"STATUS_SUCCEEDED"}"""
+                                }
+
+                                request.url.encodedPath.endsWith("/browse") -> {
+                                    browses++
+                                    val items =
+                                        (1..added).joinToString(",") { occurrence ->
+                                            """{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"}]}}}],"playlistItemData":{"videoId":"song","playlistSetVideoId":"set-$occurrence"}}}"""
+                                        }
+                                    """{"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[$items]}}]}}}"""
+                                }
+
+                                else -> {
+                                    error("Unexpected endpoint: ${request.url.encodedPath}")
+                                }
+                            }
+                        respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+                val manager = PlaylistImportManager(database, YouTubeRepository(innerTube))
+                val song = SongItem("song", "Song", null, emptyList(), null)
+                val result = manager.importVerbose("List", listOf(song, song), PlaylistImportManager.Destination.NewSynced).getOrThrow()
+                assertEquals(2, result.importedSongCount)
+                assertEquals(2, database.dao().checkInPlaylist(result.playlist.id, song.id))
+                assertEquals(2, added)
+                assertEquals(1, browses)
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun localImportsPreserveOccurrencesAndReimportsOnlyAddMissingCopies() =
+        runBlocking {
+            val path = Files.createTempFile("playlist-occurrences", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Local import must not request the network") })
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
+                val song = SongItem("song", "Song", null, emptyList(), null)
+                val other = song.copy(id = "other")
+                val result =
+                    manager
+                        .importVerbose(
+                            "List",
+                            listOf(song, other, song),
+                            PlaylistImportManager.Destination.NewLocal,
+                        ).getOrThrow()
+                assertEquals(3, result.importedSongCount)
+                val dao = database.dao()
+                assertEquals(listOf("song", "other", "song"), dao.playlistSongs(result.playlist.id).first().map { it.song.id })
+                dao.move(result.playlist.id, 0, 2)
+                val reordered = dao.playlistSongs(result.playlist.id).first().map { it.toSongItem() }
+                assertEquals(3, mapOf("songs" to reordered).playlistSongs().size)
+                assertEquals(
+                    listOf(
+                        "song",
+                        "other",
+                        "song",
+                    ),
+                    reordered.sortedForPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING).map {
+                        it.id
+                    },
+                )
+                val tracks = listOf(song, other, song, song).map { PlaylistImportManager.CsvTrack(it.title, "", it.id) to it }
+                val repeated =
+                    manager
+                        .importResolvedTracks(
+                            "List",
+                            tracks,
+                            PlaylistImportManager.Destination.EXISTING(result.playlist),
+                            null,
+                        ).getOrThrow()
+                assertEquals(1, repeated.importedSongCount)
+                assertEquals(3, dao.checkInPlaylist(result.playlist.id, "song"))
+                assertEquals(
+                    0,
+                    manager
+                        .importResolvedTracks(
+                            "List",
+                            tracks,
+                            PlaylistImportManager.Destination.EXISTING(result.playlist),
+                            null,
+                        ).getOrThrow()
+                        .importedSongCount,
+                )
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun failedLocalImportReportsCommittedBatchAndLeavesRemainingSongsUnsaved() =
+        runBlocking {
+            val path = Files.createTempFile("import-partial", ".db")
+            Files.deleteIfExists(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Local import must not use the network") })
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                val songs = (1..300).map { SongItem("song-$it", "Song $it", null, emptyList(), null) }
+                val result =
+                    PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
+                        .importVerbose("Partial", songs, PlaylistImportManager.Destination.NewLocal) { count, _, _ ->
+                            if (count == 250) error("Write failed")
+                        }
+                val failure = result.exceptionOrNull() as PlaylistImportManager.IncompleteImportException
+                assertEquals(250, failure.importedSongCount)
+                assertEquals(50, failure.failedSongCount)
+                assertEquals(failure.playlist.id, database.dao().findPlaylistByName("Partial")?.id)
+                assertEquals(250, database.dao().playlistSongMaps(failure.playlist.id, 0).size)
+                assertEquals(
+                    "song-1",
+                    database
+                        .dao()
+                        .getSongById("song-1")
+                        ?.song
+                        ?.id,
+                )
+                assertEquals(null, database.dao().getSongById("song-251"))
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun youtubeImportKeepsPlaylistEpisodesAndExcludesSuggestions() =
         runBlocking {
@@ -109,6 +372,46 @@ Song Two,"Artist Two",
     }
 
     @Test
+    fun cancelledLocalImportRetainsCommittedBatchAndCanResumeIntoSameDestination() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-local-cancel", ".db")
+            Files.deleteIfExists(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Local import must not use the network") })
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                val songs = (1..251).map { SongItem("song-$it", "Song $it", null, emptyList(), null) }
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
+                val cancelled =
+                    try {
+                        manager.importVerbose("Destination", songs, PlaylistImportManager.Destination.NewLocal) { saved, _, _ ->
+                            if (saved == 250) throw CancellationException()
+                        }
+                        throw AssertionError("Expected cancellation")
+                    } catch (error: PlaylistImportManager.CancelledImportException) {
+                        error
+                    }
+                assertEquals(250, cancelled.importedSongCount)
+                assertEquals(250, database.dao().playlistSongMaps(cancelled.playlist.id, 0).size)
+                val resumed =
+                    manager
+                        .importResolvedTracks(
+                            "Destination",
+                            songs.map { PlaylistImportManager.CsvTrack(it.title, "", it.id) to it },
+                            PlaylistImportManager.Destination.EXISTING(cancelled.playlist),
+                            null,
+                        ).getOrThrow()
+                assertEquals(1, resumed.importedSongCount)
+                assertEquals(251, database.dao().playlistSongMaps(cancelled.playlist.id, 0).size)
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun cancelledFavoritesImportPublishesCommittedLikesInOneSettingsBatch() =
         runBlocking {
             val path = Files.createTempFile("metrolist-favorites-cancel", ".db")
@@ -130,7 +433,9 @@ Song Two,"Artist Two",
                         if (imported == 2) throw CancellationException()
                     }
                     throw AssertionError("Import should have been cancelled")
-                } catch (_: CancellationException) {
+                } catch (error: PlaylistImportManager.CancelledImportException) {
+                    assertEquals(2, error.importedSongCount)
+                    assertEquals("favorites", error.playlist.id)
                 }
 
                 assertEquals(listOf("song-1", "song-2"), SongLikeState.likedSongsFlow.value.map(SongItem::id))

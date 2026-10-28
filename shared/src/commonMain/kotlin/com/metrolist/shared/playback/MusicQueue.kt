@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 data class MusicQueueEntry(
     val key: Long,
@@ -33,6 +34,7 @@ class MusicQueue {
     var recommendationsSongsOnly: Boolean = false
         private set
 
+    private var queueIdentity = Any()
     private var nextEntryKey = 0L
     private val _items = MutableStateFlow<List<SongItem>>(emptyList())
     val items: StateFlow<List<SongItem>> = _items.asStateFlow()
@@ -59,9 +61,10 @@ class MusicQueue {
             _shuffleEnabled.value = value
         }
 
-    fun snapshot(): MusicQueueSnapshot = _snapshots.value
+    fun snapshot(): MusicQueueSnapshot = _snapshots.value.also { it.undoIdentity = queueIdentity }
 
     fun restore(snapshot: MusicQueueSnapshot) {
+        queueIdentity = snapshot.undoIdentity ?: Any()
         val normalized = snapshot.forRestore(true)
         recommendationsSongsOnly = normalized.recommendationsSongsOnly
         originalEntries = normalized.originalItems.map { Entry(nextEntryKey++, it) }
@@ -75,6 +78,7 @@ class MusicQueue {
         startIndex: Int = 0,
         recommendationsSongsOnly: Boolean = false,
     ) {
+        queueIdentity = Any()
         this.recommendationsSongsOnly = recommendationsSongsOnly
         originalEntries = songs.map { Entry(nextEntryKey++, it) }
         displayedEntries = originalEntries
@@ -244,7 +248,9 @@ class MusicQueue {
         displayedEntries = displayedEntries.filterNot { it in removedEntries }
         originalEntries = originalEntries.filterNot { it in removedEntries }
         publishItems((previousCurrentIndex - validIndices.count { it < previousCurrentIndex }).coerceIn(-1, displayedEntries.lastIndex))
-        return QueueRemoval(removed, removedOriginal, previousCurrentIndex, _currentIndex.value, isShuffled)
+        return QueueRemoval(removed, removedOriginal, previousCurrentIndex, _currentIndex.value, isShuffled).also {
+            it.undoIdentity = queueIdentity
+        }
     }
 
     fun removeQueueItem(index: Int) {
@@ -256,17 +262,27 @@ class MusicQueue {
     }
 
     fun restore(removal: QueueRemoval) {
-        if (removal.items.size != removal.originalItems.size) return
+        if (removal.undoIdentity !== queueIdentity || removal.items.size != removal.originalItems.size) return
         val entries = removal.items.map { Entry(nextEntryKey++, it.song) }
-        val restored = displayedEntries.toMutableList()
         val currentIndexBeforeRestore = _currentIndex.value
-        var shiftedCurrentIndex = currentIndexBeforeRestore
+        val current = displayedEntries.getOrNull(currentIndexBeforeRestore)
         val restoredItems = if (isShuffled) removal.items else removal.originalItems
-        restoredItems.withIndex().sortedBy { it.value.index }.forEach { (index, entry) ->
-            val insertionIndex = entry.index.coerceIn(0, restored.size)
-            restored.add(insertionIndex, entries[index])
-            if (insertionIndex <= shiftedCurrentIndex) shiftedCurrentIndex++
-        }
+        val restoredCanonical = mergeRestoredEntries(originalEntries, removal.originalItems, entries)
+        val restored =
+            if (!isShuffled && removal.wasShuffled) {
+                val history = removal.items.withIndex().filter { it.value.index <= removal.previousCurrentIndex }
+                val prefix =
+                    mergeRestoredEntries(
+                        displayedEntries.take(currentIndexBeforeRestore + 1),
+                        history.map { it.value },
+                        history.map { entries[it.index] },
+                    )
+                val retained = prefix.toSet()
+                prefix + restoredCanonical.filterNot { it in retained }
+            } else {
+                mergeRestoredEntries(displayedEntries, restoredItems, entries)
+            }
+        val shiftedCurrentIndex = restored.indexOf(current)
         displayedEntries = restored
         val currentIndex =
             if (isShuffled == removal.wasShuffled && currentIndexBeforeRestore == removal.currentIndexAfterRemoval) {
@@ -274,14 +290,23 @@ class MusicQueue {
             } else {
                 shiftedCurrentIndex
             }.coerceIn(-1, restored.lastIndex)
-        originalEntries =
-            originalEntries.toMutableList().apply {
-                removal.originalItems.withIndex().sortedBy { it.value.index }.forEach { (index, entry) ->
-                    add(entry.index.coerceIn(0, size), entries[index])
-                }
-            }
+        originalEntries = if (isShuffled) restoredCanonical else restored
         publishItems(currentIndex)
     }
+
+    private fun mergeRestoredEntries(
+        retained: List<Entry>,
+        positions: List<IndexedQueueItem>,
+        entries: List<Entry>,
+    ): List<Entry> =
+        buildList(retained.size + entries.size) {
+            var retainedIndex = 0
+            positions.withIndex().sortedBy { it.value.index }.forEach { (index, item) ->
+                while (size < item.index && retainedIndex < retained.size) add(retained[retainedIndex++])
+                add(entries[index])
+            }
+            while (retainedIndex < retained.size) add(retained[retainedIndex++])
+        }
 
     fun removeSongs(
         songIds: Set<String>,
@@ -291,9 +316,11 @@ class MusicQueue {
         val current = displayedEntries.getOrNull(_currentIndex.value)
         val removed = displayedEntries.filter { it.song.id in songIds && (!keepCurrent || it !== current) }.toSet()
         if (removed.isEmpty()) return
+        val successorIndex = displayedEntries.take(_currentIndex.value.coerceAtLeast(0)).count { it !in removed }
         displayedEntries = displayedEntries.filterNot { it in removed }
         originalEntries = originalEntries.filterNot { it in removed }
-        publishItems(displayedEntries.indexOf(current))
+        // A subsequent next() must select the removed current occurrence's successor.
+        publishItems(if (current in removed) successorIndex - 1 else displayedEntries.indexOf(current))
     }
 
     fun restoreShuffleMode(enabled: Boolean) {
@@ -303,15 +330,13 @@ class MusicQueue {
 
     fun toggleShuffle() {
         if (displayedEntries.isEmpty()) return
-        val current = displayedEntries.getOrNull(_currentIndex.value)
+        val prefix = displayedEntries.take((_currentIndex.value + 1).coerceAtLeast(0))
+        val retained = prefix.toSet()
+        val upcoming = originalEntries.filterNot { it in retained }
         isShuffled = !isShuffled
-        displayedEntries =
-            if (isShuffled) {
-                listOfNotNull(current) + originalEntries.filterNot { it === current }.shuffled()
-            } else {
-                originalEntries
-            }
-        publishItems(if (isShuffled) 0 else originalEntries.indexOf(current))
+        displayedEntries = prefix + if (isShuffled) upcoming.shuffled() else upcoming
+        if (!isShuffled) originalEntries = displayedEntries
+        publishItems()
     }
 
     private fun publishItems(index: Int = _currentIndex.value) {
@@ -328,11 +353,12 @@ class MusicQueue {
                 currentIndex = index,
                 isShuffled = isShuffled,
                 recommendationsSongsOnly = recommendationsSongsOnly,
-            )
+            ).also { it.undoIdentity = queueIdentity }
     }
 
     private fun publishSnapshot() {
-        _snapshots.value = _snapshots.value.copy(currentIndex = _currentIndex.value, isShuffled = isShuffled)
+        _snapshots.value =
+            _snapshots.value.copy(currentIndex = _currentIndex.value, isShuffled = isShuffled).also { it.undoIdentity = queueIdentity }
     }
 }
 
@@ -348,6 +374,9 @@ data class MusicQueueSnapshot(
     val originalIndices: List<Int> = emptyList(),
     val recommendationsSongsOnly: Boolean = false,
 ) {
+    @Transient
+    internal var undoIdentity: Any? = null
+
     fun forRestore(rememberShuffle: Boolean): MusicQueueSnapshot {
         val canonical = originalItems.takeIf { it.hasSameOccurrencesAs(displayedItems) } ?: displayedItems
         val indices =
@@ -362,13 +391,16 @@ data class MusicQueueSnapshot(
             }
         val index = currentIndex.coerceIn(-1, displayedItems.lastIndex)
         if (!rememberShuffle && isShuffled && displayedItems.isNotEmpty()) {
+            val prefix = indices.take(index + 1)
+            val retained = prefix.toSet()
+            val ordered = (prefix + canonical.indices.filterNot { it in retained }).map(canonical::get)
             return copy(
-                displayedItems = canonical,
-                originalItems = canonical,
+                displayedItems = ordered,
+                originalItems = ordered,
                 originalIndices = canonical.indices.toList(),
-                currentIndex = indices.getOrNull(index) ?: -1,
+                currentIndex = index,
                 isShuffled = false,
-            )
+            ).also { it.undoIdentity = undoIdentity }
         }
         return copy(
             originalItems = canonical,
@@ -376,7 +408,7 @@ data class MusicQueueSnapshot(
             currentIndex = index,
             isShuffled =
                 isShuffled && displayedItems.isNotEmpty(),
-        )
+        ).also { it.undoIdentity = undoIdentity }
     }
 }
 
@@ -391,4 +423,6 @@ data class QueueRemoval(
     val previousCurrentIndex: Int,
     val currentIndexAfterRemoval: Int,
     val wasShuffled: Boolean,
-)
+) {
+    internal var undoIdentity: Any? = null
+}

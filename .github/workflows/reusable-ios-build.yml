@@ -8,6 +8,11 @@ on:
         required: false
         default: false
         type: boolean
+      artifact-name:
+        description: Workflow artifact name
+        required: false
+        default: Metrolist-iOS-IPA
+        type: string
       build-ipa:
         description: Build the IPA for stable releases
         required: false
@@ -73,6 +78,7 @@ jobs:
         uses: ./.github/actions/prepare-ci-gradle
         with:
           cache-scope: ios-test
+          persist-configuration-cache: 'false'
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -155,6 +161,7 @@ jobs:
         uses: ./.github/actions/prepare-ci-gradle
         with:
           cache-scope: ios-package
+          persist-configuration-cache: 'false'
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -239,7 +246,7 @@ jobs:
         if: inputs.upload-artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7 / v4
         with:
-          name: Metrolist-iOS-IPA
+          name: ${{ inputs.artifact-name }}
           path: dist/Metrolist.ipa
           if-no-files-found: error
           retention-days: 4

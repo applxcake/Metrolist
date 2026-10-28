@@ -160,21 +160,25 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 BlockedContent.contentFiltersChanged()
                 host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
             }
-            if (settings.hideShortSongs) {
-                slider(
-                    id = "minimumDuration",
-                    title = stringResource(Res.string.minimum_song_duration),
-                    description = stringResource(Res.string.minimum_song_duration_desc, settings.minimumSongDurationSeconds),
-                    valueLabel = "${settings.minimumSongDurationSeconds} s",
-                    value = settings.minimumSongDurationSeconds.toFloat(),
-                    range = 15f..180f,
-                    steps = 10,
-                    valueFormatter = { "${it.roundToInt()} s" },
-                ) {
-                    settings.minimumSongDurationSeconds = it.roundToInt()
-                    BlockedContent.contentFiltersChanged()
-                    host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
-                }
+            slider(
+                id = "minimumDuration",
+                title = stringResource(Res.string.minimum_song_duration),
+                description =
+                    if (settings.hideShortSongs) {
+                        stringResource(Res.string.minimum_song_duration_desc, settings.minimumSongDurationSeconds)
+                    } else {
+                        stringResource(Res.string.settings_requires_enabled, stringResource(Res.string.hide_short_songs))
+                    },
+                enabled = settings.hideShortSongs,
+                valueLabel = stringResource(Res.string.settings_seconds_value, settings.minimumSongDurationSeconds),
+                value = settings.minimumSongDurationSeconds.toFloat(),
+                range = 15f..180f,
+                steps = 10,
+                valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
+            ) {
+                settings.minimumSongDurationSeconds = it.roundToInt()
+                BlockedContent.contentFiltersChanged()
+                host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
             }
             switch(
                 id = "hidePodcasts",

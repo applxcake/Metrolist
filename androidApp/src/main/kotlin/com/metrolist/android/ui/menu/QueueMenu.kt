@@ -58,6 +58,7 @@ import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.start_radio
+import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.settings.displayName
@@ -396,7 +397,7 @@ private fun QueueMenuHeader(
             IconButton(onClick = action, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = stringResource(Res.string.action_like),
+                    contentDescription = stringResource(if (isLiked) Res.string.unlike else Res.string.action_like),
                     tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

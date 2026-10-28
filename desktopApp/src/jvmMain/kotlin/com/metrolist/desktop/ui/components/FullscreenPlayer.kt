@@ -173,7 +173,7 @@ fun FullscreenPlayerView(
                         contentScale = ContentScale.Crop,
                     )
                 }
-                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)))
             }
 
             PlayerBackgroundStyle.LIQUID -> {
@@ -184,7 +184,6 @@ fun FullscreenPlayerView(
             }
 
             PlayerBackgroundStyle.SOLID -> {
-                Unit
             }
         }
         BoxWithConstraints(

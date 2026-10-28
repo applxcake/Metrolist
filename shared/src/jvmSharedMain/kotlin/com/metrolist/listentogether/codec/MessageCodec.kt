@@ -51,6 +51,7 @@ import com.metrolist.shared.listentogether.network.UserReconnectedPayload
 import com.metrolist.shared.listentogether.network.knownMessageTypes
 import com.metrolist.shared.listentogether.network.payloadMatchesMessageType
 import com.metrolist.shared.listentogether.network.payloadlessMessageTypes
+import com.metrolist.shared.listentogether.network.validateRoomResponse
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
@@ -522,12 +523,7 @@ class MessageCodec(
     ): Any? {
         require(msgType in knownMessageTypes) { "Unsupported Listen Together message type: $msgType" }
         require(payloadBytes.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
-        if (payloadBytes.isEmpty()) {
-            require(msgType in payloadlessMessageTypes) {
-                "Payload is required for Listen Together message type: $msgType"
-            }
-            return null
-        }
+        if (payloadBytes.isEmpty() && msgType in payloadlessMessageTypes) return null
 
         return decodeProtobufPayload(msgType, payloadBytes)
     }
@@ -615,6 +611,7 @@ class MessageCodec(
 
             MessageTypes.ROOM_CREATED -> {
                 val pb = Listentogether.RoomCreatedPayload.parseFrom(payloadBytes)
+                require(pb.roomCode.isNotBlank() && pb.userId.isNotBlank() && pb.sessionToken.isNotBlank()) { "Missing room identifiers" }
                 RoomCreatedPayload(pb.roomCode, pb.userId, pb.sessionToken)
             }
 
@@ -625,6 +622,9 @@ class MessageCodec(
 
             MessageTypes.JOIN_APPROVED -> {
                 val pb = Listentogether.JoinApprovedPayload.parseFrom(payloadBytes)
+                require(pb.hasState()) { "Missing room state" }
+                require(pb.sessionToken.isNotBlank()) { "Missing room session token" }
+                validateRoomResponse(pb.roomCode, pb.userId, protoToRoomState(pb.state))
                 JoinApprovedPayload(
                     pb.roomCode,
                     pb.userId,
@@ -706,6 +706,8 @@ class MessageCodec(
 
             MessageTypes.RECONNECTED -> {
                 val pb = Listentogether.ReconnectedPayload.parseFrom(payloadBytes)
+                require(pb.hasState()) { "Missing room state" }
+                validateRoomResponse(pb.roomCode, pb.userId, protoToRoomState(pb.state))
                 ReconnectedPayload(
                     pb.roomCode,
                     pb.userId,

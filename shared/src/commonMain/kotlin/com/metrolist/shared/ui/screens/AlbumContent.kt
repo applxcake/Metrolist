@@ -87,12 +87,12 @@ fun AlbumContent(
     text: AlbumContentText,
     paginationContent: (@Composable () -> Unit)? = null,
     isFavorite: Boolean,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
+    onPlayAll: (List<SongItem>) -> Unit,
+    onShuffle: (List<SongItem>) -> Unit,
     onMoreOptions: (() -> Unit)? = null,
     onFavorite: () -> Unit,
     onArtistClick: (String) -> Unit,
-    onTrackClick: (SongItem, Int) -> Unit,
+    onTrackClick: (SongItem, List<SongItem>, Int) -> Unit,
     onTrackMenuClick: (SongItem) -> Unit,
     onBackClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -109,7 +109,7 @@ fun AlbumContent(
     searchQuery: String = "",
     onSearchQueryChange: ((String) -> Unit)? = null,
     searchAvailable: Boolean = true,
-    // Shows the shared sort row (sort split button and search toggle) under the header in the compact layout.
+    // Shows the shared sort row (sort split button and search toggle) above the tracks.
     sortAvailable: Boolean = false,
     onTrackLongClick: ((SongItem) -> Unit)? = null,
     selectionControls: @Composable (() -> Unit)? = null,
@@ -153,10 +153,6 @@ fun AlbumContent(
                 sortedSongs
             }
         }
-    // Callers queue the album in its original order, so a sorted row maps back to its index there.
-    val sourceIndexOf: (SongItem, Int) -> Int = { song, index ->
-        if (sortAvailable) songs.indexOfFirst { it === song }.takeIf { it >= 0 } ?: index else index
-    }
     val orderText =
         playlistOrderControlsText().let { base ->
             base.copy(sortLabels = base.sortLabels.filterKeys { it in AlbumSortOptions })
@@ -209,8 +205,8 @@ fun AlbumContent(
                                 songs = songs,
                                 isWide = true,
                                 onArtistClick = onArtistClick,
-                                onPlayAll = onPlayAll,
-                                onShuffle = onShuffle,
+                                onPlayAll = { onPlayAll(displayedSongs) },
+                                onShuffle = { onShuffle(displayedSongs) },
                                 onMoreOptions = onMoreOptions,
                                 onFavorite = onFavorite,
                                 isFavorite = isFavorite,
@@ -232,6 +228,19 @@ fun AlbumContent(
                         Column(
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         ) {
+                            if (sortAvailable) {
+                                PlaylistOrderControls(
+                                    text = orderText,
+                                    sort = sort,
+                                    sortDirection = sortDirection,
+                                    reorderMode = false,
+                                    canReorder = false,
+                                    onSortChange = { sort = it },
+                                    onSortDirectionChange = { sortDirection = it },
+                                    onReorderModeChange = {},
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                )
+                            }
                             if (searchAvailable) {
                                 Crossfade(
                                     targetState = isSearchOpen,
@@ -300,7 +309,7 @@ fun AlbumContent(
                                                         isCurrent = song.id == currentSongId,
                                                         isPlaying = isPlaying,
                                                         isDownloaded = song.id in downloadedSongIds,
-                                                        onClick = { onTrackClick(song, index) },
+                                                        onClick = { onTrackClick(song, displayedSongs, index) },
                                                         onShowMenu = { onTrackMenuClick(song) },
                                                         onLongClick = onTrackLongClick?.let { { it(song) } },
                                                         trailingContent = trackTrailingContent?.let { { it(song, index) } },
@@ -401,8 +410,8 @@ fun AlbumContent(
                                     songs = songs,
                                     isWide = false,
                                     onArtistClick = onArtistClick,
-                                    onPlayAll = onPlayAll,
-                                    onShuffle = onShuffle,
+                                    onPlayAll = { onPlayAll(displayedSongs) },
+                                    onShuffle = { onShuffle(displayedSongs) },
                                     onMoreOptions = onMoreOptions,
                                     onFavorite = onFavorite,
                                     isFavorite = isFavorite,
@@ -487,7 +496,7 @@ fun AlbumContent(
                                             isCurrent = song.id == currentSongId,
                                             isPlaying = isPlaying,
                                             isDownloaded = song.id in downloadedSongIds,
-                                            onClick = { onTrackClick(song, sourceIndexOf(song, index)) },
+                                            onClick = { onTrackClick(song, displayedSongs, index) },
                                             onShowMenu = { onTrackMenuClick(song) },
                                             onLongClick = onTrackLongClick?.let { { it(song) } },
                                             trailingContent = trackTrailingContent?.let { { it(song, index) } },

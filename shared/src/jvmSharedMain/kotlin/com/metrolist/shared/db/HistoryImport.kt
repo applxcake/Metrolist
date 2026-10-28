@@ -1,6 +1,6 @@
 package com.metrolist.shared.db
 
-import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalInnerTube
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatterBuilder
@@ -20,16 +20,15 @@ internal enum class HistoryDateUnit(
     YEAR(365 * DAY_MS),
 }
 
+internal expect fun historyYearMonthPattern(locale: Locale): String
+
 internal expect fun historyRelativeDateFormatter(locale: Locale): (Double, HistoryDateUnit, Boolean) -> String
 
 fun estimateHistoryPlayedAtMs(
     playedText: String,
     index: Int,
     now: Long,
-    locale: Locale =
-        Settings.shared.contentLanguage
-            .takeUnless { it == "SYSTEM" }
-            ?.let(Locale::forLanguageTag) ?: Locale.getDefault(),
+    locale: Locale = Locale.forLanguageTag(GlobalInnerTube.instance.locale.hl),
     zone: ZoneId = ZoneId.systemDefault(),
 ): Long? {
     fun normalize(text: String) =
@@ -72,7 +71,7 @@ fun estimateHistoryPlayedAtMs(
         if (age != null) {
             now - age
         } else {
-            sequenceOf("MMMM uuuu", "LLLL uuuu")
+            sequenceOf(historyYearMonthPattern(locale), "MMMM uuuu", "LLLL uuuu")
                 .mapNotNull { pattern ->
                     runCatching {
                         val parser = DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(locale)

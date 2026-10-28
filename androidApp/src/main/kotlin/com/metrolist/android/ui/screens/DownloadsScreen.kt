@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.metrolist.android.playback.DownloadFailureCode
 import com.metrolist.android.playback.DownloadQueueState
 import com.metrolist.android.playback.DownloadRequest
 import com.metrolist.android.playback.SongDownloadManager
@@ -48,6 +49,10 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.download_cancel_all
+import com.metrolist.shared.generated.resources.download_error_generic
+import com.metrolist.shared.generated.resources.download_error_network
+import com.metrolist.shared.generated.resources.download_error_storage_access
+import com.metrolist.shared.generated.resources.download_error_storage_full
 import com.metrolist.shared.generated.resources.download_pause_all
 import com.metrolist.shared.generated.resources.download_paused
 import com.metrolist.shared.generated.resources.download_queue_pending
@@ -248,10 +253,28 @@ private fun DownloadQueueRow(
             val progress = request.totalBytes?.takeIf { it > 0 }?.let { (request.downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
             val status =
                 when (request.state) {
-                    DownloadQueueState.RUNNING -> stringResource(Res.string.downloading)
-                    DownloadQueueState.QUEUED -> stringResource(Res.string.queued)
-                    DownloadQueueState.PAUSED -> stringResource(Res.string.download_paused)
-                    else -> request.lastError ?: stringResource(Res.string.error)
+                    DownloadQueueState.RUNNING -> {
+                        stringResource(Res.string.downloading)
+                    }
+
+                    DownloadQueueState.QUEUED -> {
+                        stringResource(Res.string.queued)
+                    }
+
+                    DownloadQueueState.PAUSED -> {
+                        stringResource(Res.string.download_paused)
+                    }
+
+                    else -> {
+                        stringResource(
+                            when (request.lastError) {
+                                DownloadFailureCode.STORAGE_FULL.name -> Res.string.download_error_storage_full
+                                DownloadFailureCode.STORAGE_ACCESS.name -> Res.string.download_error_storage_access
+                                DownloadFailureCode.NETWORK.name -> Res.string.download_error_network
+                                else -> Res.string.download_error_generic
+                            },
+                        )
+                    }
                 }
             Text(
                 status,

@@ -251,9 +251,8 @@ object SpotifyUrlPlaylistImporter {
                     ?.jsonPrimitive
                     ?.contentOrNull
 
-            if (!accessToken.isNullOrBlank()) {
-                paginatePlaylistTracks(id, accessToken, tracks, onProgress)
-            }
+            if (accessToken.isNullOrBlank()) throw ImportException(ImportErrorKey.IncompleteSource)
+            paginatePlaylistTracks(id, accessToken, trackList.size, tracks, onProgress)
         }
 
         onProgress(tracks.size, tracks.size)
@@ -274,12 +273,13 @@ object SpotifyUrlPlaylistImporter {
     private suspend fun paginatePlaylistTracks(
         playlistId: String,
         accessToken: String,
+        initialOffset: Int,
         tracks: MutableList<PlaylistImportManager.CsvTrack>,
         onProgress: (loaded: Int, total: Int?) -> Unit,
     ) {
-        val clientToken = getClientToken() ?: return
-        var offset = tracks.size
-        var totalCount: Int?
+        val clientToken = getClientToken() ?: throw ImportException(ImportErrorKey.IncompleteSource)
+        var offset = initialOffset
+        var rateLimitRetries = 0
 
         while (tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
             val variables =
@@ -326,30 +326,29 @@ object SpotifyUrlPlaylistImporter {
                     }
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
-                    break
+                } catch (error: Exception) {
+                    throw ImportException(ImportErrorKey.IncompleteSource, error)
                 }
 
             if (response.status.value == 429) {
                 val retryAfter = response.headers[HttpHeaders.RetryAfter]?.toLongOrNull() ?: 2L
-                if (retryAfter in 1..5) {
+                if (retryAfter in 1..5 && rateLimitRetries++ < 2) {
                     delay((retryAfter * 1000L).milliseconds)
                     continue
                 } else {
-                    break
+                    throw ImportException(ImportErrorKey.IncompleteSource)
                 }
             }
+            rateLimitRetries = 0
 
-            if (!response.status.isSuccess()) {
-                break
-            }
+            if (!response.status.isSuccess()) throw ImportException(ImportErrorKey.IncompleteSource)
 
-            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
+            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: throw ImportException(ImportErrorKey.IncompleteSource)
             val root =
                 try {
                     json.parseToJsonElement(body).jsonObject
-                } catch (_: Exception) {
-                    break
+                } catch (error: Exception) {
+                    throw ImportException(ImportErrorKey.IncompleteSource, error)
                 }
 
             val content =
@@ -359,14 +358,16 @@ object SpotifyUrlPlaylistImporter {
                     ?.jsonObject
                     ?.get("content")
                     ?.jsonObject
-            val items = content?.get("items")?.jsonArray.orEmpty()
-            totalCount = content
-                ?.get("totalCount")
-                ?.jsonPrimitive
-                ?.contentOrNull
-                ?.toIntOrNull() ?: items.size
+            val items = content?.get("items")?.jsonArray ?: throw ImportException(ImportErrorKey.IncompleteSource)
+            val totalCount =
+                content
+                    .get("totalCount")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?.toIntOrNull() ?: throw ImportException(ImportErrorKey.IncompleteSource)
 
-            if (items.isEmpty()) break
+            if (offset >= totalCount) return
+            if (items.isEmpty()) throw ImportException(ImportErrorKey.IncompleteSource)
 
             for (item in items) {
                 val entry = item as? JsonObject ?: continue
@@ -392,10 +393,9 @@ object SpotifyUrlPlaylistImporter {
 
             onProgress(tracks.size, totalCount)
 
-            offset += PAGE_SIZE
-            if (offset >= totalCount || tracks.size >= totalCount) {
-                break
-            }
+            offset += items.size
+            if (offset >= totalCount) return
         }
+        throw ImportException(ImportErrorKey.IncompleteSource)
     }
 }

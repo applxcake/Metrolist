@@ -96,6 +96,8 @@ import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.screens.HomeShelfBuilder
+import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsHomeSection
@@ -180,19 +182,18 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 }.sortedBy(SettingsChoice::label)
                 .toList()
     val homeSections =
-        HomeState.homePageData.sections.mapIndexed { index, section ->
+        HomeShelfBuilder.build(HomeState.uiState, homeContentText(), 1000.dp, includeHidden = true).map { section ->
             SettingsHomeSection(
-                id = "${section.browseId ?: section.title}:$index",
-                preferenceKey = section.title,
+                id = section.key,
+                preferenceKey = section.visibilityKey,
                 title = section.title,
                 description =
-                    section.subtitle
-                        ?: if (section.items.isNotEmpty()) {
-                            stringResource(Res.string.settings_home_section_items, section.items.size)
-                        } else {
-                            stringResource(Res.string.settings_home_section_dynamic)
-                        },
-                visible = Settings.shared.shouldShowHomeSection(section.title),
+                    if (section.items.isNotEmpty()) {
+                        stringResource(Res.string.settings_home_section_items, section.items.size)
+                    } else {
+                        stringResource(Res.string.settings_home_section_dynamic)
+                    },
+                visible = Settings.shared.shouldShowHomeSection(section.visibilityKey, section.title),
             )
         }
     val scope = rememberCoroutineScope()
@@ -310,7 +311,11 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         contentAlignment = Alignment.Center,
     ) {
         val downloadedFiles = LibraryState.downloadedFiles
-        val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
+        val cachedSongIds by produceState(emptySet<String>()) {
+            withContext(Dispatchers.IO) {
+                SongCacheManager.cachedSongIds.collect { value = it }
+            }
+        }
         val storageSizes by
             produceState<Pair<String, String>?>(null, downloadedFiles, cachedSongIds, formatFileSize) {
                 value =

@@ -11,7 +11,6 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -72,9 +72,12 @@ import com.metrolist.shared.generated.resources.clear_music_video_cache_desc
 import com.metrolist.shared.generated.resources.clear_music_video_cache_dialog
 import com.metrolist.shared.generated.resources.clear_song_cache
 import com.metrolist.shared.generated.resources.clear_song_cache_dialog
+import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.disable
+import com.metrolist.shared.generated.resources.download_folder_access_failed
 import com.metrolist.shared.generated.resources.download_location
+import com.metrolist.shared.generated.resources.download_migration_failed
 import com.metrolist.shared.generated.resources.downloaded_songs
 import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error_title
@@ -87,6 +90,7 @@ import com.metrolist.shared.generated.resources.music_video_quality
 import com.metrolist.shared.generated.resources.music_video_quality_auto
 import com.metrolist.shared.generated.resources.music_video_quality_resolution
 import com.metrolist.shared.generated.resources.ok
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.select_download_directory
 import com.metrolist.shared.generated.resources.song_cache
 import com.metrolist.shared.generated.resources.song_cache_directory
@@ -134,6 +138,7 @@ fun StorageSettingsScreen(
 ) {
     val formatFileSize = rememberFileSizeFormatter()
     val context = LocalContext.current
+    var showCacheDirectory by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val audioCacheManager: AudioCacheManager = koinInject()
     val songDownloadManager: SongDownloadManager = koinInject()
@@ -154,6 +159,9 @@ fun StorageSettingsScreen(
     var cacheWarningType by remember { mutableStateOf("") }
     var cacheWarningUsage by remember { mutableLongStateOf(0L) }
     var onCacheWarningConfirm by remember { mutableStateOf<suspend () -> Unit>({}) }
+    var migrationFailed by remember { mutableStateOf(false) }
+    var folderAccessFailed by remember { mutableStateOf(false) }
+    var migrationInProgress by remember { mutableStateOf(false) }
     var storageOperationFailed by remember { mutableStateOf(false) }
     var cacheSliderRevision by remember { mutableIntStateOf(0) }
 
@@ -180,9 +188,16 @@ fun StorageSettingsScreen(
     val selectDownloadLocation: (String) -> Unit = { location ->
         Settings.shared.downloadLocation = location
         downloadLocation = location
+        migrationFailed = false
+        migrationInProgress = true
         coroutineScope.launch {
             runCatching { audioCacheManager.migrateDownloadsToConfiguredLocation() }
-                .onFailure { Timber.w(it, "Failed to migrate downloads") }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    migrationFailed = true
+                    Timber.w(it, "Failed to migrate downloads")
+                }
+            migrationInProgress = false
             downloadSize = audioCacheManager.getDownloadSizeBytes()
         }
     }
@@ -198,6 +213,8 @@ fun StorageSettingsScreen(
                     context.contentResolver.takePersistableUriPermission(uri, flags)
                 } catch (e: Exception) {
                     Timber.w(e, "Failed to take persistable URI permission")
+                    folderAccessFailed = true
+                    return@rememberLauncherForActivityResult
                 }
                 Settings.shared.customDownloadPath = uri.toString()
                 selectDownloadLocation(AudioCacheManager.LOCATION_CUSTOM)
@@ -283,7 +300,16 @@ fun StorageSettingsScreen(
     val refreshStorageSizes: suspend () -> Unit = {
         isCalculatingSizes = true
         try {
-            deviceCapacity = withContext(Dispatchers.IO) { StatFs(context.filesDir.absolutePath).totalBytes }
+            deviceCapacity =
+                withContext(Dispatchers.IO) {
+                    if (Settings.shared.downloadLocation ==
+                        AudioCacheManager.LOCATION_CUSTOM
+                    ) {
+                        0L
+                    } else {
+                        audioCacheManager.downloadDirectory().totalSpace
+                    }
+                }
             songCacheSize = readSongCacheSize()
             downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
             imageCacheSize = readImageCacheSize()
@@ -523,6 +549,29 @@ fun StorageSettingsScreen(
         )
     }
 
+    if (migrationFailed || folderAccessFailed) {
+        StorageConfirmationDialog(
+            title = stringResource(Res.string.error_title),
+            message =
+                stringResource(
+                    if (folderAccessFailed) Res.string.download_folder_access_failed else Res.string.download_migration_failed,
+                ),
+            onDismiss = {
+                migrationFailed = false
+                folderAccessFailed = false
+            },
+            onConfirm = {
+                if (folderAccessFailed) {
+                    folderAccessFailed = false
+                    customFolderPickerLauncher.launch(null)
+                } else if (!migrationInProgress) {
+                    selectDownloadLocation(Settings.shared.downloadLocation)
+                }
+            },
+            confirmLabel = stringResource(Res.string.retry),
+        )
+    }
+
     if (storageOperationFailed) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.error_title),
@@ -530,6 +579,15 @@ fun StorageSettingsScreen(
             onDismiss = { storageOperationFailed = false },
             onConfirm = { storageOperationFailed = false },
             confirmLabel = stringResource(Res.string.ok),
+        )
+    }
+
+    if (showCacheDirectory) {
+        AlertDialog(
+            onDismissRequest = { showCacheDirectory = false },
+            title = { Text(stringResource(Res.string.song_cache_directory)) },
+            text = { SelectionContainer { Text(audioCacheManager.cacheDirectoryLabel()) } },
+            confirmButton = { TextButton(onClick = { showCacheDirectory = false }) { Text(stringResource(Res.string.close)) } },
         )
     }
 
@@ -542,7 +600,7 @@ fun StorageSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                StorageSummary(totalCacheSize, deviceCapacity, isCalculatingSizes)
+                StorageSummary(usedBytes = totalCacheSize, loading = isCalculatingSizes)
             }
 
             Column(
@@ -602,7 +660,7 @@ fun StorageSettingsScreen(
                     val isCustomLocation = downloadLocation == AudioCacheManager.LOCATION_CUSTOM
                     SettingsSubScreenItemRow(
                         item =
-                            ListChooserSettingsItem(
+                            listChooserSettingsItem(
                                 title = stringResource(Res.string.download_location),
                                 description =
                                     when (downloadLocation) {
@@ -711,7 +769,7 @@ fun StorageSettingsScreen(
                 ) {
                     SettingsSubScreenItemRow(
                         item =
-                            ListChooserSettingsItem(
+                            listChooserSettingsItem(
                                 title = stringResource(Res.string.music_video_quality),
                                 options = MusicVideoQuality.entries,
                                 selectedOption = musicVideoQuality,
@@ -776,6 +834,8 @@ fun StorageSettingsScreen(
                                 applyLimit = {
                                     Settings.shared.maxSongCacheSize = newValue
                                     maxSongCacheSize = newValue
+                                    audioCacheManager.enforceCacheLimit()
+                                    songCacheSize = audioCacheManager.getCacheSizeBytes()
                                 },
                             )
                         },
@@ -787,7 +847,7 @@ fun StorageSettingsScreen(
 
                     SettingsSubScreenItemRow(
                         item =
-                            ListChooserSettingsItem(
+                            listChooserSettingsItem(
                                 title = stringResource(Res.string.song_cache_location),
                                 description =
                                     when (audioCacheLocation) {
@@ -828,6 +888,7 @@ fun StorageSettingsScreen(
                             SettingsSubScreenItem(
                                 title = stringResource(Res.string.song_cache_directory),
                                 description = audioCacheManager.cacheDirectoryLabel(),
+                                onClick = { showCacheDirectory = true },
                             ),
                         isFirst = false,
                         isLast = false,

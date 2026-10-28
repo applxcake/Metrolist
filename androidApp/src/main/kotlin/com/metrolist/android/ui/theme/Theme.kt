@@ -18,16 +18,20 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
+import androidx.core.view.WindowCompat
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -35,6 +39,7 @@ import com.materialkolor.hct.Hct
 import com.materialkolor.ktx.DynamicScheme
 import com.materialkolor.ktx.toColor
 import com.materialkolor.palettes.TonalPalette
+import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
@@ -57,6 +62,16 @@ fun MetrolistTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val lightStatusBars = !darkTheme && SystemBarAppearance.imageOwners == 0
+    SideEffect {
+        context.findActivity()?.window?.let { window ->
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = lightStatusBars
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
     val isTv = remember(context) { context.isAndroidTv() }
     val paletteStyle = Settings.shared.themePaletteStyle.toMaterialKolorStyle()
 
@@ -213,3 +228,8 @@ private const val MAX_NEUTRAL_CHROMA = 5.0
 private const val MAX_NEUTRAL_VARIANT_CHROMA = 8.5
 
 private fun TonalPalette.withMaxChroma(max: Double): Color = Hct.from(hue, minOf(chroma, max), 50.0).toColor()
+
+// Headers can overlap during navigation transitions.
+internal object SystemBarAppearance {
+    var imageOwners by mutableIntStateOf(0)
+}

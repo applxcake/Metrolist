@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +48,7 @@ import com.metrolist.shared.generated.resources.android_auto_pinned_playlists
 import com.metrolist.shared.generated.resources.android_auto_pinned_playlists_count
 import com.metrolist.shared.generated.resources.android_auto_pinned_playlists_desc
 import com.metrolist.shared.generated.resources.android_auto_play_in_order
+import com.metrolist.shared.generated.resources.android_auto_playlists_load_failed
 import com.metrolist.shared.generated.resources.android_auto_title
 import com.metrolist.shared.generated.resources.android_auto_youtube_playlist
 import com.metrolist.shared.generated.resources.cached_playlist
@@ -56,6 +58,7 @@ import com.metrolist.shared.generated.resources.hidden_item_type_auto
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.my_top_100
 import com.metrolist.shared.generated.resources.podcasts
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.uploaded_playlist_name
@@ -84,11 +87,16 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
     var pinnedPlaylists by remember(storedPinsJson) { mutableStateOf(Settings.shared.getAutomotivePinnedPlaylists()) }
     var youtubePlaylists by remember { mutableStateOf<List<PlaylistItem>>(emptyList()) }
     var loadingYoutubePlaylists by remember { mutableStateOf(true) }
+    var youtubeLoadFailed by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableIntStateOf(0) }
     var showPlaylistDialog by remember { mutableStateOf(false) }
     var draftPins by remember { mutableStateOf(pinnedPlaylists) }
 
-    LaunchedEffect(Unit) {
-        youtubePlaylists = runCatching { GlobalYouTubeRepository.instance.getUserPlaylists() }.getOrDefault(emptyList())
+    LaunchedEffect(refreshKey) {
+        loadingYoutubePlaylists = true
+        val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
+        youtubePlaylists = result.items.filterIsInstance<PlaylistItem>()
+        youtubeLoadFailed = !result.complete
         loadingYoutubePlaylists = false
     }
 
@@ -157,6 +165,8 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
             playlists = (draftPins + availablePlaylists).distinctBy { it.source to it.id },
             selected = draftPins,
             loading = loadingYoutubePlaylists,
+            loadFailed = youtubeLoadFailed,
+            onRetry = { refreshKey++ },
             onToggle = { playlist ->
                 val selected = draftPins.any { it.source == playlist.source && it.id == playlist.id }
                 draftPins =
@@ -193,7 +203,7 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
                             showPlaylistDialog = true
                         },
                     ),
-                    ListChooserSettingsItem(
+                    listChooserSettingsItem(
                         title = stringResource(Res.string.android_auto_pinned_playlist_mode),
                         description = stringResource(Res.string.android_auto_pinned_playlist_mode_desc),
                         options = AutomotivePinnedPlaylistPlaybackMode.entries,
@@ -219,6 +229,8 @@ private fun PinnedPlaylistDialog(
     playlists: List<AutomotivePinnedPlaylist>,
     selected: List<AutomotivePinnedPlaylist>,
     loading: Boolean,
+    loadFailed: Boolean,
+    onRetry: () -> Unit,
     onToggle: (AutomotivePinnedPlaylist) -> Unit,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
@@ -238,7 +250,11 @@ private fun PinnedPlaylistDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (loading && playlists.isEmpty()) {
+                if (loadFailed) {
+                    Text(stringResource(Res.string.android_auto_playlists_load_failed), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry, enabled = !loading) { Text(stringResource(Res.string.retry)) }
+                }
+                if (loading) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                         horizontalArrangement = Arrangement.Center,

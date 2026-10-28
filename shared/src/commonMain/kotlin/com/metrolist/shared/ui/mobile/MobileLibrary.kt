@@ -70,7 +70,6 @@ import com.metrolist.shared.db.collectionPlayCounts
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
-import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.mostPlayedHistorySongs
 import com.metrolist.shared.generated.resources.Res
@@ -113,6 +112,8 @@ import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
+import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.playlist.moveSongInLocalPlaylist
 import com.metrolist.shared.playlist.removeSongFromLocalPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItems
@@ -177,6 +178,15 @@ internal fun MobileLibrary(
     onPlayAlbum: ((AlbumItem) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsState()
+    val contentSearchHasMore by viewModel.contentSearchHasMore.collectAsState()
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearchOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(searchQuery) { viewModel.setSearchQuery(searchQuery) }
+    NavigationBackHandler(enabled = isSearchOpen) {
+        isSearchOpen = false
+        searchQuery = ""
+    }
     val hiddenVersion by HiddenLibraryItems.version.collectAsState()
     var selectedFilter by remember {
         mutableStateOf(
@@ -217,7 +227,7 @@ internal fun MobileLibrary(
         )
     }
 
-    NavigationBackHandler(enabled = selectedFilter != null) {
+    NavigationBackHandler(enabled = selectedFilter != null && !isSearchOpen) {
         selectedFilter = null
         Settings.shared.libraryFilter = LibraryFilterType.ALL
     }
@@ -277,6 +287,17 @@ internal fun MobileLibrary(
                 LibraryContent(
                     text = libraryContentText(),
                     items = uiState.items,
+                    searchQuery = searchQuery,
+                    isSearchOpen = isSearchOpen,
+                    onSearchQueryChange = { searchQuery = it },
+                    onSearchToggle = {
+                        isSearchOpen = !isSearchOpen
+                        if (!isSearchOpen) searchQuery = ""
+                    },
+                    contentMatchedSongs = contentMatchedSongs,
+                    contentSearchHasMore = contentSearchHasMore,
+                    onLoadMoreContentMatches = viewModel::loadMoreContentMatches,
+                    onSearchDescendingChange = viewModel::setSearchDescending,
                     autoPlaylists = autoPlaylists,
                     hiddenItemKeys = HiddenLibraryItems.keys(),
                     isLoading = uiState.isLoading,
@@ -386,6 +407,8 @@ internal fun MobileSongCollectionScreen(
         mutableStateOf(
             if (localPlaylistId == null && type == "downloaded") {
                 Settings.shared.downloadedCollectionSort
+            } else if (localPlaylistId == null && type == "cached") {
+                Settings.shared.cachedCollectionSort
             } else {
                 CollectionSort.NEWEST
             },
@@ -395,6 +418,8 @@ internal fun MobileSongCollectionScreen(
         mutableStateOf(
             if (localPlaylistId == null && type == "downloaded") {
                 Settings.shared.downloadedCollectionSortDirection
+            } else if (localPlaylistId == null && type == "cached") {
+                Settings.shared.cachedCollectionSortDirection
             } else {
                 SortDirection.DESCENDING
             },
@@ -414,16 +439,45 @@ internal fun MobileSongCollectionScreen(
                     CollectionMeta(it.cachedAt, it.fileSize, it.lastAccessedAt, playCounts[it.songId] ?: 0)
             }
         }
-    var localPlaylistSongs by remember(localPlaylistId) {
-        mutableStateOf<List<Pair<SongItem, PlaylistSongMap>>>(emptyList())
-    }
+    val playlistReorder =
+        remember(localPlaylistId, database, scope) {
+            MobilePlaylistReorder(
+                scope = scope,
+                persist = { mappingId, successorMappingId ->
+                    moveSongInLocalPlaylist(database, checkNotNull(localPlaylistId), mappingId, successorMappingId)
+                },
+                reload = {
+                    database
+                        .dao()
+                        .playlistSongs(checkNotNull(localPlaylistId))
+                        .first()
+                        .map { it.toSongItem() to it.map }
+                },
+            )
+        }
     var loadedSongs by remember(type, localPlaylistId) { mutableStateOf<List<SongItem>>(emptyList()) }
     var isLoading by remember(type, localPlaylistId) { mutableStateOf(true) }
     var loadError by remember(type, localPlaylistId) { mutableStateOf(false) }
     var retryGeneration by remember(type, localPlaylistId) { mutableIntStateOf(0) }
-    var likedSort by remember { mutableStateOf(Settings.shared.likedSongSort) }
-    var likedSortDirection by remember { mutableStateOf(Settings.shared.likedSongSortDirection) }
-    var likedReorderMode by remember(type, localPlaylistId) { mutableStateOf(false) }
+    var playlistSort by remember(type, localPlaylistId) {
+        mutableStateOf(
+            if (localPlaylistId != null) {
+                PlaylistSongSort.ORIGINAL
+            } else {
+                Settings.shared.likedSongSort
+            },
+        )
+    }
+    var playlistSortDirection by remember(type, localPlaylistId) {
+        mutableStateOf(
+            if (localPlaylistId != null) {
+                SortDirection.ASCENDING
+            } else {
+                Settings.shared.likedSongSortDirection
+            },
+        )
+    }
+    var playlistReorderMode by remember(type, localPlaylistId) { mutableStateOf(false) }
     val selection = rememberSelectionState(localPlaylistId ?: type)
     var selectionQuery by remember(localPlaylistId ?: type) { mutableStateOf("") }
     var confirmRemoveSelected by remember(type) { mutableStateOf(false) }
@@ -446,7 +500,7 @@ internal fun MobileSongCollectionScreen(
                             .dao()
                             .playlistSongs(localPlaylistId)
                             .collect { entries ->
-                                localPlaylistSongs = entries.map { it.song.toSongItem() to it.map }
+                                playlistReorder.update(entries.map { it.toSongItem() to it.map })
                                 isLoading = false
                             }
                         return@LaunchedEffect
@@ -567,7 +621,7 @@ internal fun MobileSongCollectionScreen(
         isLoading = false
     }
 
-    val playlistEntries = remember(localPlaylistSongs, blocked) { localPlaylistSongs.filterNot { blocked.isBlocked(it.first) } }
+    val playlistEntries = remember(playlistReorder.entries, blocked) { playlistReorder.entries.filterNot { blocked.isBlocked(it.first) } }
     val baseSongs =
         remember(localPlaylistId, playlistEntries, loadedSongs, blocked) {
             if (localPlaylistId != null) playlistEntries.map { it.first } else loadedSongs.filterNot(blocked::isBlocked)
@@ -577,9 +631,9 @@ internal fun MobileSongCollectionScreen(
         remember(
             baseSongs,
             isLikedCollection,
-            likedSort,
-            likedSortDirection,
-            likedReorderMode,
+            playlistSort,
+            playlistSortDirection,
+            playlistReorderMode,
             isStoredCollection,
             metadata,
             collectionQuery,
@@ -588,8 +642,10 @@ internal fun MobileSongCollectionScreen(
         ) {
             if (isStoredCollection) {
                 baseSongs.presentCollection(collectionQuery, collectionSort, collectionDirection) { metadata[it.id] }
-            } else if (isLikedCollection && !likedReorderMode) {
-                baseSongs.sortedForLikedPlaylist(likedSort, likedSortDirection)
+            } else if (localPlaylistId != null && !playlistReorderMode) {
+                baseSongs.sortedForPlaylist(playlistSort, playlistSortDirection)
+            } else if (isLikedCollection && !playlistReorderMode) {
+                baseSongs.sortedForLikedPlaylist(playlistSort, playlistSortDirection)
             } else {
                 baseSongs
             }
@@ -694,7 +750,7 @@ internal fun MobileSongCollectionScreen(
             PlaylistContent(
                 isTrackSelected = { selection.isSelected(key(it)) },
                 trackContainer = { song, _, content ->
-                    SongSwipeActions(song, onSwipeFeedback, enabled = !likedReorderMode, content = content)
+                    SongSwipeActions(song, onSwipeFeedback, enabled = !playlistReorderMode, content = content)
                 },
                 playlist = playlist,
                 songs = displayedSongs,
@@ -798,12 +854,23 @@ internal fun MobileSongCollectionScreen(
                     }
                 },
                 onTrackMenuClick = { song, _ -> openSongMenu(song) },
-                reorderMode = likedReorderMode,
+                reorderMode = playlistReorderMode,
                 onReorder = { fromIndex, toIndex ->
-                    val from = songs.getOrNull(fromIndex)
-                    val to = songs.getOrNull(toIndex)
-                    if (from != null && to != null) SongLikeState.moveLike(from.id, to.id)
+                    val from = displayedSongs.getOrNull(fromIndex)
+                    val to = displayedSongs.getOrNull(toIndex)
+                    if (from != null && to != null) {
+                        if (localPlaylistId != null) {
+                            val fromMappingId = playlistEntries.firstOrNull { it.first === from }?.second?.id
+                            val toMappingId = playlistEntries.firstOrNull { it.first === to }?.second?.id
+                            if (fromMappingId != null && toMappingId != null) {
+                                playlistReorder.move(fromMappingId, toMappingId)
+                            }
+                        } else if (isLikedCollection) {
+                            SongLikeState.moveLike(from.id, to.id)
+                        }
+                    }
                 },
+                onReorderFinished = { playlistReorder.commit { onSwipeFeedback(errorText) } },
                 orderControls =
                     if (isStoredCollection) {
                         {
@@ -818,6 +885,9 @@ internal fun MobileSongCollectionScreen(
                                     if (type == "downloaded") {
                                         Settings.shared.downloadedCollectionSort = it
                                         Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
+                                    } else {
+                                        Settings.shared.cachedCollectionSort = it
+                                        Settings.shared.cachedCollectionSortDirection = it.defaultDirection
                                     }
                                 },
                                 sortDirection = collectionDirection,
@@ -825,29 +895,31 @@ internal fun MobileSongCollectionScreen(
                                     collectionDirection = it
                                     if (type == "downloaded") {
                                         Settings.shared.downloadedCollectionSortDirection = it
+                                    } else {
+                                        Settings.shared.cachedCollectionSortDirection = it
                                     }
                                 },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
-                    } else if (isLikedCollection) {
+                    } else if (isLikedCollection || localPlaylistId != null) {
                         {
                             PlaylistOrderControls(
                                 text = playlistOrderControlsText(),
-                                sort = likedSort,
-                                sortDirection = likedSortDirection,
-                                reorderMode = likedReorderMode,
+                                sort = playlistSort,
+                                sortDirection = playlistSortDirection,
+                                reorderMode = playlistReorderMode,
                                 canReorder = true,
                                 onSortChange = {
-                                    likedSort = it
-                                    Settings.shared.likedSongSort = it
+                                    playlistSort = it
+                                    if (isLikedCollection) Settings.shared.likedSongSort = it
                                 },
                                 onSortDirectionChange = {
-                                    likedSortDirection = it
-                                    Settings.shared.likedSongSortDirection = it
+                                    playlistSortDirection = it
+                                    if (isLikedCollection) Settings.shared.likedSongSortDirection = it
                                 },
                                 onReorderModeChange = {
-                                    likedReorderMode = it
+                                    playlistReorderMode = it
                                     selection.exit()
                                 },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

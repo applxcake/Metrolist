@@ -56,6 +56,7 @@ private val secretKeys =
         "spotifySession",
         "listenBrainzToken",
         "lyricsAiApiKey",
+        "lyricsAiApiKeys",
         LyricsOpenRouterOAuthKey,
         LyricsOpenRouterOAuthSessionKey,
         "lyricsDeepLApiKey",
@@ -103,27 +104,29 @@ internal actual fun defaultKmpSettings(): KmpSettings {
 
     val publicProperties = loadPublicProperties(settingsFile)
     val secretStore =
-        when {
-            OsUtil.isWindows -> {
-                WindowsEncryptedSecretStore(secretsFile)
-            }
+        withStartupCredentialDeadline {
+            when {
+                OsUtil.isWindows -> {
+                    WindowsEncryptedSecretStore(secretsFile)
+                }
 
-            OsUtil.isLinux -> {
-                runCatching { LinuxSecretServiceStore(secretsFile) }
-                    .getOrElse { UnavailableSecretStore(secretsFile, it) }
-            }
+                OsUtil.isLinux -> {
+                    runCatching { LinuxSecretServiceStore(secretsFile) }
+                        .getOrElse { UnavailableSecretStore(secretsFile, it) }
+                }
 
-            OsUtil.isMac -> {
-                runCatching { MacOsKeychainSecretStore(secretsFile) }
-                    .getOrElse { UnavailableSecretStore(secretsFile, it) }
-            }
+                OsUtil.isMac -> {
+                    runCatching { MacOsKeychainSecretStore(secretsFile) }
+                        .getOrElse { UnavailableSecretStore(secretsFile, it) { MacOsKeychainSecretStore(secretsFile) } }
+                }
 
-            else -> {
-                error("No secure desktop secret store is available on this platform")
+                else -> {
+                    error("No secure desktop secret store is available on this platform")
+                }
             }
         }
 
-    if ((secretStore as? LinuxSecretServiceStore)?.isPending != true) {
+    if (!secretStore.recoveryPending) {
         migratePublicSecrets(publicProperties, secretStore, settingsFile)
         migrateLegacyPreferences(publicProperties, secretStore, settingsFile)
     }
@@ -138,8 +141,8 @@ internal actual fun defaultKmpSettings(): KmpSettings {
     }
 }
 
-/** Returns null when no Linux credential recovery is needed, or whether a pending lookup recovered. */
-fun recoverDesktopCredentials(): Boolean? = desktopSettings?.recoverLinuxSecrets { Settings.shared.finishPendingSecretMigrations() }
+/** Returns null when no credential recovery is needed, or whether a pending lookup recovered. */
+fun recoverDesktopCredentials(): Boolean? = desktopSettings?.recoverSecrets { Settings.shared.finishPendingSecretMigrations() }
 
 fun refreshRecoveredDesktopCredentials() {
     Settings.shared.refreshStoredValues()
@@ -181,13 +184,13 @@ internal fun migratePublicSecrets(
 internal class DesktopFileSettings(
     private val settingsFile: File,
     private val publicProperties: Properties,
-    private val secretStore: SecretStore,
+    private var secretStore: SecretStore,
 ) : KmpSettings,
     BatchSettings,
     FlushableSettings,
     DeferredSecretMigrationSettings {
     override val secretRecoveryPending: Boolean
-        get() = (secretStore as? LinuxSecretServiceStore)?.isPending == true
+        get() = secretStore.recoveryPending
     private var pendingWrite: ScheduledFuture<*>? = null
     private var publicRevision = 0L
     private var persistedPublicRevision = 0L
@@ -327,18 +330,23 @@ internal class DesktopFileSettings(
         }
     }
 
-    internal fun recoverLinuxSecrets(afterRecovery: () -> Unit = {}): Boolean? {
-        val linuxStore = secretStore as? LinuxSecretServiceStore ?: return null
+    internal fun recoverSecrets(afterRecovery: () -> Unit = {}): Boolean? {
         synchronized(secretWriteLock) {
-            if (!linuxStore.isPending) return null
-            if (!linuxStore.recover()) return false
+            if (!secretStore.recoveryPending) return null
+            val recovered =
+                when (val current = secretStore) {
+                    is LinuxSecretServiceStore -> if (current.recover()) current else return false
+                    is UnavailableSecretStore -> current.recover() ?: return false
+                    else -> return null
+                }
+            secretStore = recovered
             runCatching {
-                migratePublicSecrets(publicProperties, linuxStore, settingsFile)
-                migrateLegacyPreferences(publicProperties, linuxStore, settingsFile)
+                migratePublicSecrets(publicProperties, recovered, settingsFile)
+                migrateLegacyPreferences(publicProperties, recovered, settingsFile)
             }.onFailure { System.err.println("Failed to finish desktop credential migration: ${it.javaClass.simpleName}") }
             synchronized(this) {
                 secretValues.clear()
-                secretValues.putAll(linuxStore.asMutableMap())
+                secretValues.putAll(recovered.asMutableMap())
             }
             runCatching(afterRecovery)
                 .onFailure { System.err.println("Failed to finish desktop settings migration: ${it.javaClass.simpleName}") }
@@ -570,7 +578,18 @@ internal interface SecretStore {
 internal class UnavailableSecretStore(
     private val legacyFile: File,
     cause: Throwable,
+    private val recoverStore: (() -> SecretStore)? = null,
 ) : SecretStore {
+    internal val isPending: Boolean get() = recoverStore != null
+
+    internal fun recover(): SecretStore? =
+        runCatching {
+            val recovered = recoverStore?.invoke() ?: return null
+            properties.forEach { (key, value) -> recovered.put(key.toString(), value.toString()) }
+            recovered.flush()
+            recovered
+        }.getOrNull()
+
     private val encryptedFilePresent =
         legacyFile.exists() &&
             legacyFile.length() > 0L &&
@@ -648,7 +667,7 @@ internal class LinuxSecretServiceStore(
             loadFromSecretService()
             migrateFallback()
         } catch (error: IllegalStateException) {
-            if (!servicePresent()) throw error
+            if (error !is CredentialServiceTimeoutException && !startupCredentialDeadlineExpired() && !servicePresent()) throw error
             // Until Secret Service answers, read and write the owner-only fallback; recovery merges it back.
             isPending = true
             properties.clear()
@@ -1048,21 +1067,52 @@ internal data class CredentialCommandResult(
     val error: String,
 )
 
+private val startupCredentialDeadline = ThreadLocal<Long>()
+
+private fun startupCredentialDeadlineExpired(): Boolean = startupCredentialDeadline.get()?.let { it <= System.nanoTime() } == true
+
+internal fun <T> withStartupCredentialDeadline(
+    timeoutMs: Long = 1_000L,
+    block: () -> T,
+): T {
+    startupCredentialDeadline.set(System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs))
+    return try {
+        block()
+    } finally {
+        startupCredentialDeadline.remove()
+    }
+}
+
+private class CredentialServiceTimeoutException : IllegalStateException("Credential service timed out")
+
+private val SecretStore.recoveryPending: Boolean
+    get() =
+        when (this) {
+            is LinuxSecretServiceStore -> isPending
+            is UnavailableSecretStore -> isPending
+            else -> false
+        }
+
 internal fun runCredentialCommand(
     command: List<String>,
     input: String = "",
     timeoutMs: Long = 30_000L,
 ): CredentialCommandResult {
+    val deadline =
+        minOf(
+            System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs),
+            startupCredentialDeadline.get() ?: Long.MAX_VALUE,
+        )
+    if (deadline <= System.nanoTime()) throw CredentialServiceTimeoutException()
     val process = ProcessBuilder(command).start()
     val workers = Executors.newFixedThreadPool(3) { task -> Thread(task, "DesktopCredentialIO").apply { isDaemon = true } }
-    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
 
     fun remainingNanos(): Long = (deadline - System.nanoTime()).coerceAtLeast(0L)
     val output = workers.submit<String> { process.inputStream.bufferedReader().use { it.readText() } }
     val error = workers.submit<String> { process.errorStream.bufferedReader().use { it.readText() } }
     val writing = workers.submit { process.outputStream.bufferedWriter().use { it.write(input) } }
     try {
-        check(process.waitFor(remainingNanos(), TimeUnit.NANOSECONDS)) { "Credential service timed out" }
+        if (!process.waitFor(remainingNanos(), TimeUnit.NANOSECONDS)) throw CredentialServiceTimeoutException()
         writing.get(remainingNanos(), TimeUnit.NANOSECONDS)
         return CredentialCommandResult(
             process.exitValue(),

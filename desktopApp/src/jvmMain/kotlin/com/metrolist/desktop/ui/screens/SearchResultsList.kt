@@ -106,6 +106,7 @@ fun SearchResultsList(
             onFilterSelected = { filter ->
                 SearchState.updateSearchFilter(filter)
             },
+            onRetryLoadMore = SearchState::retryLoadMoreFilteredResults,
             onLoadMore = {
                 SearchState.loadMoreFilteredResults()
             },

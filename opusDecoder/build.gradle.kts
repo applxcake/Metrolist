@@ -149,6 +149,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     api(libs.media3.decoder)
     implementation(libs.androidx.annotation)
+    // AndroidX annotations reference MigrationStatus in their class-file metadata.
+    compileOnly(libs.kotlin.annotations.jvm)
     testImplementation(libs.junit4)
     testImplementation("org.robolectric:robolectric:4.17")
 }

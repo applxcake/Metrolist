@@ -32,8 +32,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -51,11 +53,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -67,8 +71,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -95,6 +97,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.searchPresentation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -104,8 +107,15 @@ fun FloatingSearchOverlay(
     onDismiss: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
-    var query by remember { mutableStateOf("") }
+    val queryState = rememberTextFieldState()
+    val query = queryState.text.toString()
     var selectedIndex by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(queryState) {
+        snapshotFlow { queryState.text.toString() }.drop(1).collect {
+            SearchState.onQueryChange(it)
+            selectedIndex = -1
+        }
+    }
 
     // Internal state to trigger exit animations before actual dismissal
     var isVisible by remember { mutableStateOf(false) }
@@ -236,6 +246,7 @@ fun FloatingSearchOverlay(
         label = "scrimAlpha",
     )
 
+    var queryFocused by remember { mutableStateOf(false) }
     val searchPaneTitle = stringResource(Res.string.search)
 
     Box(
@@ -285,7 +296,7 @@ fun FloatingSearchOverlay(
                         .fillMaxWidth()
                         .focusGroup()
                         .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown) {
+                            if (event.type == KeyEventType.KeyDown && (queryFocused || event.key == Key.Escape)) {
                                 when (event.key) {
                                     Key.Escape -> {
                                         animateDismiss()
@@ -310,8 +321,7 @@ fun FloatingSearchOverlay(
                                         // Fill the selected suggestion text into the query field
                                         if (selectedIndex in querySuggestions.indices) {
                                             val suggestion = querySuggestions[selectedIndex].first
-                                            query = suggestion
-                                            SearchState.onQueryChange(suggestion)
+                                            queryState.setTextAndPlaceCursorAtEnd(suggestion)
                                             selectedIndex = -1
                                             true
                                         } else {
@@ -354,12 +364,7 @@ fun FloatingSearchOverlay(
                         Box(Modifier.weight(1f)) {
                             val searchMusicDesc = stringResource(Res.string.search_music)
                             BasicTextField(
-                                value = query,
-                                onValueChange = {
-                                    query = it
-                                    SearchState.onQueryChange(it)
-                                    selectedIndex = -1
-                                },
+                                state = queryState,
                                 textStyle =
                                     MaterialTheme.typography.titleLarge.copy(
                                         color = colorScheme.onSurface,
@@ -369,12 +374,13 @@ fun FloatingSearchOverlay(
                                     Modifier
                                         .fillMaxWidth()
                                         .semantics { contentDescription = searchMusicDesc }
+                                        .onFocusChanged { queryFocused = it.isFocused }
                                         .focusRequester(focusRequester),
-                                singleLine = true,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 cursorBrush = SolidColor(colorScheme.primary),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { performSubmitSearch() }),
-                                decorationBox = { inner ->
+                                onKeyboardAction = { performSubmitSearch() },
+                                decorator = { inner ->
                                     Box(contentAlignment = Alignment.CenterStart) {
                                         if (query.isEmpty()) {
                                             Text(
@@ -391,8 +397,7 @@ fun FloatingSearchOverlay(
                         if (query.isNotEmpty()) {
                             IconButton(
                                 onClick = {
-                                    query = ""
-                                    SearchState.onQueryChange("")
+                                    queryState.setTextAndPlaceCursorAtEnd("")
                                 },
                                 modifier = Modifier.size(40.dp),
                                 shapes = IconButtonDefaults.shapes(),
@@ -437,10 +442,7 @@ fun FloatingSearchOverlay(
                                             .padding(horizontal = 6.dp, vertical = 1.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(bg)
-                                            .semantics {
-                                                selected = isSelected
-                                                role = Role.RadioButton
-                                            }.clickable {
+                                            .clickable(role = Role.Button) {
                                                 if (PlayerState.isExpanded) PlayerState.exitExpanded()
                                                 SearchState.search(entry)
                                                 animateDismiss()
@@ -496,11 +498,7 @@ fun FloatingSearchOverlay(
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(bg)
-                                                .semantics {
-                                                    selected = isSelected
-                                                    role = Role.RadioButton
-                                                },
+                                                .background(bg),
                                     ) {
                                         YTListItem(item, colorScheme) {
                                             when (item) {

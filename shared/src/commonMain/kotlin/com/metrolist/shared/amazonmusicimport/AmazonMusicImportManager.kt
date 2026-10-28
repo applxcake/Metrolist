@@ -2,11 +2,15 @@ package com.metrolist.shared.amazonmusicimport
 
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.playlistimport.AmazonMusicPlaylistImporter
+import com.metrolist.shared.playlistimport.ImportErrorKey
+import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -27,36 +31,44 @@ class AmazonMusicImportManager internal constructor(
             isLenient = true
         }
 
-    private var cookieHeader: String? = null
+    private data class Session(
+        val cookies: String,
+        val marketplaceHost: String,
+    )
+
+    private var session: Session? = null
     private var closed = false
 
-    val isAuthenticated: Boolean get() = cookieHeader != null
+    val isAuthenticated: Boolean get() = session != null
 
-    fun authenticate(cookies: String) {
+    fun authenticate(
+        cookies: String,
+        host: String,
+    ) {
+        require(host in AmazonMusicPlaylistImporter.marketplaceHosts) { "Unsupported Amazon Music marketplace" }
         require(cookies.isNotBlank()) { "Amazon Music login did not return session cookies" }
         check(!closed) { "Amazon Music import is closed" }
-        cookieHeader = cookies
+        session = Session(cookies, host)
     }
 
     suspend fun loadPlaylists(likedSongsName: String = "Liked Songs"): List<LoadedPlaylist> {
-        val cookies = cookieHeader ?: error("Sign in to Amazon Music first")
+        val (cookies, marketplaceHost) = session ?: error("Sign in to Amazon Music first")
         val playlists = mutableListOf<LoadedPlaylist>()
 
         val response =
             withTimeout(15_000.milliseconds) {
                 httpClient.get(
-                    "https://music.amazon.com/api/library/playlists?adjustedTracks=true&maxResults=500&sortColumn=default&sortDirection=ASC",
+                    "https://$marketplaceHost/api/library/playlists?adjustedTracks=true&maxResults=500&sortColumn=default&sortDirection=ASC",
                 ) {
                     header("User-Agent", UA)
                     header("Cookie", cookies)
                     header("Accept", "application/json")
                 }
             }
-        val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: return playlists
-        if (!response.status.isSuccess()) return playlists
+        val body = response.importBody()
 
         val root = json.parseToJsonElement(body).jsonObject
-        val playlistsArray = root["playlists"]?.jsonArray ?: return playlists
+        val playlistsArray = root["playlists"]?.jsonArray ?: throw ImportException(ImportErrorKey.Generic)
         for (item in playlistsArray) {
             val obj = item.jsonObject
             val id = obj["playlistId"]?.jsonPrimitive?.content ?: continue
@@ -92,7 +104,7 @@ class AmazonMusicImportManager internal constructor(
         likedSongsName: String = "Liked Songs",
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): ImportedPlaylistData {
-        val cookies = cookieHeader ?: error("Sign in to Amazon Music first")
+        val (cookies, marketplaceHost) = session ?: error("Sign in to Amazon Music first")
         val likedSongs = playlist.type == PlaylistType.LIKED_SONGS
         val playlistName = if (likedSongs) likedSongsName else playlist.name
         val path =
@@ -105,19 +117,16 @@ class AmazonMusicImportManager internal constructor(
 
         val response =
             withTimeout(15_000.milliseconds) {
-                httpClient.get("https://music.amazon.com/api/library/$path") {
+                httpClient.get("https://$marketplaceHost/api/library/$path") {
                     header("User-Agent", UA)
                     header("Cookie", cookies)
                     header("Accept", "application/json")
                 }
             }
-        val body =
-            response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES)
-                ?: return ImportedPlaylistData(playlistName, emptyList(), source = "Amazon Music")
-        if (!response.status.isSuccess()) return ImportedPlaylistData(playlistName, emptyList(), source = "Amazon Music")
+        val body = response.importBody()
 
         val root = json.parseToJsonElement(body).jsonObject
-        val tracksArray = root["tracks"]?.jsonArray ?: return ImportedPlaylistData(playlistName, emptyList(), source = "Amazon Music")
+        val tracksArray = root["tracks"]?.jsonArray ?: throw ImportException(ImportErrorKey.Generic)
         for (item in tracksArray) {
             val obj = item.jsonObject
             val title = obj["title"]?.jsonPrimitive?.content?.trim() ?: continue
@@ -126,15 +135,21 @@ class AmazonMusicImportManager internal constructor(
         }
         onProgress(tracks.size, tracks.size)
 
-        check(tracks.isNotEmpty()) {
-            if (likedSongs) "No liked songs found in Amazon Music" else "No tracks found in this Amazon Music playlist"
-        }
+        if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksToImport)
         return ImportedPlaylistData(title = playlistName, tracks = tracks, source = "Amazon Music")
+    }
+
+    private suspend fun HttpResponse.importBody(): String {
+        if (!status.isSuccess()) {
+            throw ImportException(ImportErrorKey.Generic, IllegalStateException("Amazon Music request failed (${status.value})"))
+        }
+        return bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES)
+            ?: throw ImportException(ImportErrorKey.Generic, IllegalStateException("Amazon Music response exceeds size limit"))
     }
 
     override fun close() {
         closed = true
-        cookieHeader = null
+        session = null
     }
 
     enum class PlaylistType { PLAYLIST, LIKED_SONGS }

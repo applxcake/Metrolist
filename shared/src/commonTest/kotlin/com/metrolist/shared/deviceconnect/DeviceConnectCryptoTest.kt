@@ -465,8 +465,6 @@ class DeviceConnectCryptoTest {
         assertEquals(DeviceConnectPairingPath.NEW_PAIR, deviceConnectPairingPath(false, false))
 
         assertEquals(5 * 60 * 1_000L, DEVICE_CONNECT_PAIRING_TIMEOUT_MILLIS)
-        assertFalse(isDeviceConnectPairingDeadlineReached(100, 99))
-        assertTrue(isDeviceConnectPairingDeadlineReached(100, 100))
     }
 
     @Test
@@ -482,7 +480,7 @@ class DeviceConnectCryptoTest {
 
     @Test
     fun fingerprintsMatchForSameSecret() {
-        assertEquals(AccountIdentity.accountFingerprint("same"), AccountIdentity.accountFingerprint("same"))
+        assertEquals("2RyssyoEoI4Ek/IP7bvpvb0zzlcCIkYRt/7cSJBKYq8=", AccountIdentity.accountFingerprint("same"))
         assertNotEquals(
             AccountIdentity.accountFingerprint("a"),
             AccountIdentity.accountFingerprint("b"),

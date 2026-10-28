@@ -13,13 +13,17 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.history.HistoryScreenState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.HistoryContent
+import com.metrolist.shared.utils.formatHistoryMonth
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -53,7 +57,7 @@ fun HistoryScreen() {
         selectedIds = state.selectedIds.mapTo(mutableSetOf(), Long::toString),
         isLoading = state.isLoading,
         isDeleting = state.isDeleting,
-        error = null,
+        error = if (state.loadFailed) stringResource(Res.string.error_occurred) else null,
         canDeleteRemote = state.canDeleteRemote,
         onQueryChange = { state.query = it },
         onSortChange = {
@@ -87,7 +91,7 @@ fun HistoryScreen() {
         onDeleteSelected = { ids, alsoRemote ->
             state.deleteEntries(ids.mapTo(mutableSetOf(), String::toLong), alsoRemote, scope)
         },
-        formatMonth = ::formatHistoryMonth,
+        formatMonth = { formatHistoryMonth(it) },
         contentPadding = PaddingValues(bottom = 100.dp),
     )
     menuSong?.let { song ->
@@ -98,8 +102,3 @@ fun HistoryScreen() {
         })
     }
 }
-
-private fun formatHistoryMonth(playedAt: Long): String =
-    DateTimeFormatter
-        .ofPattern("MMMM yyyy", Locale.getDefault())
-        .format(Instant.ofEpochMilli(playedAt).atZone(ZoneId.systemDefault()))

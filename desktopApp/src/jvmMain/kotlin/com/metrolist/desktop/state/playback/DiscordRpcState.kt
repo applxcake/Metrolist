@@ -13,6 +13,7 @@ import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
+import com.metrolist.shared.discord.discordPlaybackTimestamps
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.discord_button1_text_default
@@ -52,7 +53,7 @@ object DiscordRpcState {
     ) {
         artistIconJob?.cancel()
         cachedArtistIcon = null
-        if (song == null || !discordRpcEnabled || !discordRpcShowArtistIcon) return
+        if (song == null || !discordRpcEnabled || !discordRpcShowArtistIcon || DiscordRpcManager.accessTokenFlow.value == null) return
         val artist = song.artists.firstOrNull() ?: return
         artistIconJob =
             scope.launch {
@@ -83,7 +84,7 @@ object DiscordRpcState {
                                 ?: ArtistState.fetchLastFmIcon(artist.name)
                         }
                     }
-                if (PlayerState.currentTrack?.id != song.id) return@launch
+                if (PlayerState.currentTrack?.id != song.id || DiscordRpcManager.accessTokenFlow.value == null) return@launch
                 cachedArtistIcon = (icon ?: artist.thumbnail)?.substringBefore("=w")
                 cachedArtistIcon?.let { artistIconCache[cacheKey] = it }
                 updateDiscordRpc()
@@ -129,13 +130,14 @@ object DiscordRpcState {
         val isPlaying = PlayerState.isPlaying
         val labels = labels()
 
-        val now = System.currentTimeMillis()
-        val currentPosition = PlayerState.player.currentPosition.value
-        val adjustedTime = currentPosition
-        val startTime = if (isPlaying) now - adjustedTime else 0L
-        val durationMs = song.duration?.times(1000L) ?: PlayerState.player.duration.value
-        val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
-        val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
+        val timestamps =
+            discordPlaybackTimestamps(
+                now = System.currentTimeMillis(),
+                positionMs = PlayerState.player.currentPosition.value,
+                durationMs = PlayerState.player.duration.value,
+                speed = PlayerState.player.playbackSpeed(),
+                playing = isPlaying,
+            )
 
         val artistName = song.artists.joinToString { it.displayName }.ifEmpty { labels.unknownArtist }
         val songTitle = song.title
@@ -146,10 +148,10 @@ object DiscordRpcState {
                 song = song,
                 artistName = artistName,
                 albumName = song.album?.name,
-                artistThumbnail = cachedArtistIcon ?: song.artists.firstOrNull()?.thumbnail,
+                artistThumbnail = (cachedArtistIcon ?: song.artists.firstOrNull()?.thumbnail).takeIf { settings.discordRpcShowArtistIcon },
                 songTitle = songTitle,
-                startTimestamp = startTime,
-                endTimestamp = endTime,
+                startTimestamp = timestamps.start,
+                endTimestamp = timestamps.end,
                 advancedMode = settings.discordAdvancedMode,
                 activityType = settings.discordActivityType.toIntOrNull() ?: 2,
                 activityName = settings.discordActivityName,

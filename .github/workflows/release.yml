@@ -133,6 +133,8 @@ jobs:
     with:
       upload-sentry: true
       build-ipa: true
+      upload-artifact: true
+      artifact-name: release-ios
     secrets:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -268,6 +270,7 @@ jobs:
             release-assets/Metrolist-Desktop-windows.zip
           expected=(
             "release-assets/Metrolist-KMP.apk"
+            "release-assets/Metrolist.ipa"
             "release-assets/Metrolist-Desktop-windows.zip"
             "release-assets/metrolist-installer-windows-x64-${APP_VERSION}.exe"
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"

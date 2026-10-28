@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.auth.readWindowsLoginHelperOutput
+import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareSpotifyWebViewDataDirectory
@@ -53,9 +55,6 @@ import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -63,9 +62,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
-import java.util.concurrent.atomic.AtomicReference
-
-private const val MAX_HELPER_OUTPUT_BYTES = 1024 * 1024
 
 @Composable
 internal fun SpotifyLoginDialog(
@@ -76,6 +72,8 @@ internal fun SpotifyLoginDialog(
         val webKitAvailable = rememberLinuxWebKitAvailable()
         if (OsUtil.isWindows) {
             SpotifyWindowsHelperContent(onDismissRequest, onSessionCookie)
+        } else if (webKitAvailable == null) {
+            WebViewAvailabilityLoading()
         } else if (!webKitAvailable) {
             WebViewUnavailableContent(
                 title = stringResource(Res.string.spotify_login_unavailable),
@@ -209,35 +207,16 @@ private suspend fun runSpotifyWindowsHelper(): Result<String> =
         val helper = resolveWindowsLoginHelper()
         try {
             check(helper.exists()) { "The Windows login helper was not found. Rebuild metro-wv2-helper." }
-            val processReference = AtomicReference<Process?>()
-            val cancellationHandle =
-                currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
-                    if (cause is CancellationException) processReference.get()?.destroyForcibly()
-                }
-            try {
-                val process =
-                    ProcessBuilder(helper.absolutePath, "--provider", "spotify")
-                        .redirectErrorStream(true)
-                        .start()
-                processReference.set(process)
-                val bytes = process.inputStream.use { it.readNBytes(MAX_HELPER_OUTPUT_BYTES + 1) }
-                currentCoroutineContext().ensureActive()
-                check(bytes.size <= MAX_HELPER_OUTPUT_BYTES) { "Login helper output exceeded the size limit." }
-                check(process.waitFor() == 0 && bytes.isNotEmpty()) {
-                    "The Spotify login window closed before sign-in completed."
-                }
-                val cookie =
-                    Json
-                        .parseToJsonElement(bytes.decodeToString())
-                        .jsonObject["spotifyCookie"]
-                        ?.jsonPrimitive
-                        ?.content
-                require(!cookie.isNullOrBlank()) { "The login helper did not return a Spotify session." }
-                Result.success(cookie)
-            } finally {
-                cancellationHandle?.dispose()
-                if (currentCoroutineContext()[Job]?.isCancelled == true) processReference.get()?.destroyForcibly()
-            }
+            val content = readWindowsLoginHelperOutput(ProcessBuilder(helper.absolutePath, "--provider", "spotify"))
+            check(content.isNotEmpty()) { "The Spotify login window closed before sign-in completed." }
+            val cookie =
+                Json
+                    .parseToJsonElement(content)
+                    .jsonObject["spotifyCookie"]
+                    ?.jsonPrimitive
+                    ?.content
+            require(!cookie.isNullOrBlank()) { "The login helper did not return a Spotify session." }
+            Result.success(cookie)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

@@ -1,10 +1,19 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -13,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.content.ArtistState
@@ -26,8 +36,10 @@ import com.metrolist.desktop.ui.components.ArtistContextMenu
 import com.metrolist.desktop.ui.components.EpisodeContextMenu
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
+import com.metrolist.desktop.ui.components.RetryableError
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.home_unavailable
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.refetch_desc
@@ -48,7 +60,7 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.MediaContextMenu
-import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.homeContentText
@@ -72,9 +84,14 @@ fun HomeScreen() {
 
     // Fade the first real page in only when it replaces the skeleton, not when a cached page is shown.
     var replacedSkeleton by remember { mutableStateOf(false) }
-    if (uiState.isContentLoading || ((uiState.isLoading || uiState.isRefreshing) && uiState.hasNoHomeContent())) {
+    if (uiState.chips.isEmpty() && (uiState.isLoading || uiState.isRefreshing) && uiState.hasNoHomeContent()) {
         SideEffect { replacedSkeleton = true }
         HomeLoadingPlaceholder(Modifier.fillMaxSize().padding(top = MdSpacing.sm))
+        return
+    }
+
+    if (uiState.error != null && uiState.hasNoHomeContent()) {
+        RetryableError(stringResource(Res.string.home_unavailable), HomeState::refresh)
         return
     }
 
@@ -102,7 +119,7 @@ fun HomeScreen() {
         Modifier
             .fillMaxSize()
             .then(if (replacedSkeleton) Modifier.expressiveEntrance() else Modifier)
-            .cursorContextMenu(contextMenu, openOnSecondaryClick = false),
+            .contextMenuAnchor(contextMenu),
     ) {
         HomeContent(
             uiState = uiState,
@@ -116,7 +133,6 @@ fun HomeScreen() {
                 }
             },
             onShuffleSongs = { songs -> songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } },
-            onSpeedDialItemLongClick = null,
             onSpeedDialItemSecondaryClick = { item ->
                 if (item !is BrowseItem) {
                     selectedMenuItem = item
@@ -124,11 +140,18 @@ fun HomeScreen() {
                     contextMenu.open()
                 }
             },
+            onShowSurpriseMenu = {
+                selectedMenuItem = null
+                showSurpriseMenu = true
+                contextMenu.open()
+            },
             onShowSurpriseSecondaryMenu = {
                 selectedMenuItem = null
                 showSurpriseMenu = true
                 contextMenu.open()
             },
+            onLoadMoreRetry = HomeState::loadMoreSections,
+            shelves = if (uiState.isContentLoading) emptyList() else null,
             onArtistClick = ArtistState::fetchArtistData,
             onAlbumClick = PlaylistAlbumState::fetchAlbumData,
             onPlayAlbum = { PlaylistAlbumState.playAlbum(it.id) },
@@ -147,6 +170,20 @@ fun HomeScreen() {
                             onSelectionChange = HomeState::toggleChip,
                             label = { it.title },
                         )
+                    }
+                }
+                if (uiState.isContentLoading) {
+                    item(key = "home_loading") {
+                        HomeLoadingPlaceholder(Modifier.fillMaxWidth().height(600.dp))
+                    }
+                } else if (!uiState.error.isNullOrBlank() && uiState.hasNoHomeContent()) {
+                    item(key = "home_error") {
+                        Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(homeContentText().homeUnavailable)
+                            TextButton(onClick = HomeState::refresh, shapes = ButtonDefaults.shapes()) {
+                                Text(homeContentText().tryAgain)
+                            }
+                        }
                     }
                 }
             },

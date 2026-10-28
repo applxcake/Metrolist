@@ -19,6 +19,7 @@
     <string name="songs">Songs</string>
     <!-- Translators: Bottom-navigation destination for the artist library. -->
     <string name="artists">Artists</string>
+    <string name="verified_artists">Verified artists</string>
     <!-- Translators: Bottom-navigation destination for the album library. -->
     <string name="albums">Albums</string>
     <!-- Translators: Label for singles; retained for translation compatibility but not currently referenced by app code. -->
@@ -1170,11 +1171,11 @@
     <!-- Translators: Heading for privacy settings in the Privacy settings. -->
     <string name="privacy_settings_title">Privacy</string>
     <!-- Translators: Option or section label for diagnostics in the Privacy settings. -->
-    <string name="privacy_diagnostics" translatable="false">Diagnostics</string>
+    <string name="privacy_diagnostics">Diagnostics</string>
     <!-- Translators: Error message about sentry error reporting in the settings. -->
-    <string name="sentry_error_reporting" translatable="false">Sentry error and performance reporting</string>
+    <string name="sentry_error_reporting">Sentry error and performance reporting</string>
     <!-- Translators: Supporting text beneath the sentry error reporting option in the settings. -->
-    <string name="sentry_error_reporting_desc" translatable="false">Send crashes, native tombstones, performance data, error messages with credentials removed, and playback diagnostics including track metadata, stream clients, user agents, and recent playback events. Enabled by default.</string>
+    <string name="sentry_error_reporting_desc">Send crashes, native tombstones, performance data, error messages with credentials removed, and playback diagnostics including track metadata, stream clients, user agents, and recent playback events. Enabled by default.</string>
     <!-- Translators: Supporting text beneath the duration option in the listening history. -->
     <string name="history_duration_desc">Minimum playback time before saving to history</string>
     <!-- Translators: Option or section label for blocklists in the Privacy settings. -->
@@ -1746,15 +1747,15 @@
 
     <!-- Crash report -->
     <!-- Translators: Message explaining upload disclosure in the crash reporting. -->
-    <string name="crash_upload_disclosure" translatable="false">Crash logs can contain sensitive device and account details. Review the log before uploading it to the public paste service.</string>
+    <string name="crash_upload_disclosure">Crash logs can contain sensitive device and account details. Review the log before uploading it to the public paste service.</string>
     <!-- Translators: Progress or status message for uploading in the crash reporting. -->
-    <string name="crash_uploading" translatable="false">Uploading crash log…</string>
+    <string name="crash_uploading">Uploading crash log…</string>
     <!-- Translators: Confirmation message about uploaded in the crash reporting. -->
-    <string name="crash_uploaded" translatable="false">Crash log uploaded</string>
+    <string name="crash_uploaded">Crash log uploaded</string>
     <!-- Translators: Error message about upload in the crash reporting. -->
-    <string name="crash_upload_failed" translatable="false">Could not upload the crash log. You can still share it manually.</string>
+    <string name="crash_upload_failed">Could not upload the crash log. You can still share it manually.</string>
     <!-- Translators: Label for paste ID in the crash reporting. %1$s is the uploaded paste identifier. -->
-    <string name="crash_paste_id" translatable="false">Paste ID: %1$s</string>
+    <string name="crash_paste_id">Paste ID: %1$s</string>
 
     <!-- Side Menu -->
     <!-- Translators: Label for welcome; retained for translation compatibility but not currently referenced by app code. -->
@@ -1977,17 +1978,17 @@
     <string name="could_not_queue_download">Could not queue download</string>
     <!-- Translators: Label for country poland; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for paste URL in the crash reporting. %1$s is the uploaded paste URL. -->
-    <string name="crash_paste_url" translatable="false">Paste URL: %1$s</string>
+    <string name="crash_paste_url">Paste URL: %1$s</string>
     <!-- Translators: Label for report android version in the crash reporting. %1$s is the Android version; %2$d is the Android SDK level. -->
-    <string name="crash_report_android_version" translatable="false">Android version: %1$s (SDK %2$d)</string>
+    <string name="crash_report_android_version">Android version: %1$s (SDK %2$d)</string>
     <!-- Translators: Label for report app version in the crash reporting. %1$s is the app version name; %2$d is the app version code. -->
-    <string name="crash_report_app_version" translatable="false">App version: %1$s (%2$d)</string>
+    <string name="crash_report_app_version">App version: %1$s (%2$d)</string>
     <!-- Translators: Label for report device in the crash reporting. %1$s is the device model. -->
-    <string name="crash_report_device" translatable="false">Device: %1$s</string>
+    <string name="crash_report_device">Device: %1$s</string>
     <!-- Translators: Label for report manufacturer in the crash reporting. %1$s is the device manufacturer. -->
-    <string name="crash_report_manufacturer" translatable="false">Manufacturer: %1$s</string>
+    <string name="crash_report_manufacturer">Manufacturer: %1$s</string>
     <!-- Translators: Label for report stacktrace in the crash reporting. -->
-    <string name="crash_report_stacktrace" translatable="false">Stacktrace:</string>
+    <string name="crash_report_stacktrace">Stacktrace:</string>
     <!-- Translators: Label for credits; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for decrease in the Android app. -->
     <!-- Translators: Option or section label for DeepL API key in the settings. -->
@@ -2306,9 +2307,9 @@
     <!-- Translators: Imperative action label for play album in the search. -->
     <!-- Translators: Error message about code; retained for translation compatibility but not currently referenced by app code. %1$s is the playback error name; %2$d is the numeric error code. -->
     <!-- Translators: Error message about error in the playback. %1$s is the error details. -->
-    <string name="playback_error_message" translatable="false">Playback error: %1$s</string>
+    <string name="playback_error_message">Playback error: %1$s</string>
     <!-- Translators: Error message about unable to play queued track in the playback. -->
-    <string name="playback_unable_to_play_queued_track" translatable="false">Unable to play this queued track.</string>
+    <string name="playback_unable_to_play_queued_track">Unable to play this queued track.</string>
     <!-- Translators: Imperative action label for play latest in the podcast screen. -->
     <string name="play_latest">Play latest</string>
     <!-- Translators: Imperative action label for play time; retained for translation compatibility but not currently referenced by app code. -->
@@ -2499,8 +2500,8 @@
     <!-- Translators: Label for sort value; retained for translation compatibility but not currently referenced by app code. %1$s is the active sort option. -->
     <!-- Translators: Label for source in the song details. -->
     <string name="source">Source</string>
-    <!-- Translators: Imperative action label for start typing to search music in the Home and browse screens. -->
-    <string name="start_typing_to_search_music">Start typing to search your music</string>
+    <!-- Translators: Empty-state prompt for searching the YouTube Music catalog, not the local library. -->
+    <string name="start_typing_to_search_music">Start typing to search YouTube Music</string>
     <!-- Translators: Label for activity in the listening statistics. -->
     <string name="statistics_activity">Activity</string>
     <!-- Translators: Label for detailed in the listening statistics. -->
@@ -3166,17 +3167,17 @@
 
     <!-- Crash Handler -->
     <!-- Translators: Heading for crash in the crash reporting. -->
-    <string name="crash_title" translatable="false">App crashed</string>
+    <string name="crash_title">App crashed</string>
     <!-- Translators: Supporting text beneath the crash option in the crash reporting. -->
-    <string name="crash_description" translatable="false">An unexpected error occurred. Share the crash report to help us fix it.</string>
+    <string name="crash_description">An unexpected error occurred. Share the crash report to help us fix it.</string>
     <!-- Translators: Imperative action label for share logs in the crash reporting. -->
-    <string name="crash_share_logs" translatable="false">Share logs</string>
+    <string name="crash_share_logs">Share logs</string>
     <!-- Translators: Heading for share in the crash reporting. -->
-    <string name="crash_share_title" translatable="false">Share crash report</string>
+    <string name="crash_share_title">Share crash report</string>
     <!-- Translators: Label for report subject in the crash reporting. -->
-    <string name="crash_report_subject" translatable="false">Metrolist crash report</string>
+    <string name="crash_report_subject">Metrolist crash report</string>
     <!-- Translators: Label for no log in the crash reporting. -->
-    <string name="crash_no_log" translatable="false">No crash log available</string>
+    <string name="crash_no_log">No crash log available</string>
 
     <!-- Translators: Imperative action label for play all in the Home screen. -->
 
@@ -3241,6 +3242,7 @@
     <!-- Translators: Label for tagline in the onboarding. -->
     <!-- Translators: Supporting text beneath the welcome option in the onboarding. -->
     <string name="onboarding_welcome_description">Set up privacy and system permissions before your first listen.</string>
+    <string name="onboarding_welcome_privacy_description">Set up your privacy preferences before your first listen.</string>
     <!-- Translators: Heading for migration in the onboarding. -->
     <string name="onboarding_migration_title">Your v13 library is here</string>
     <!-- Translators: Supporting text beneath the migration option in the onboarding. -->
@@ -3256,7 +3258,7 @@
     <!-- Translators: Heading for notifications in the onboarding. -->
     <string name="onboarding_notifications_title">Allow notifications</string>
     <!-- Translators: Supporting text beneath the notifications option in the onboarding. -->
-    <string name="onboarding_notifications_description">Enable alerts for playback, downloads, and new releases.</string>
+    <string name="onboarding_notifications_description">Enable alerts for playback and downloads.</string>
     <!-- Translators: Label for begin setup in the onboarding. -->
     <string name="onboarding_begin_setup">Begin setup</string>
     <!-- Translators: Label for migrate library in the onboarding. -->
@@ -3271,8 +3273,6 @@
     <string name="onboarding_sentry_private">Credentials, tokens, cookies, and signed URLs are excluded from reports.</string>
     <!-- Translators: Label for privacy policy in the onboarding. -->
     <string name="onboarding_privacy_policy">Read our privacy policy</string>
-    <!-- Translators: Label for notification new releases in the onboarding. -->
-    <string name="onboarding_notification_new_releases">New release alerts (coming soon)</string>
     <!-- Translators: Imperative action label for notification downloads in the onboarding. -->
     <string name="onboarding_notification_downloads">Download progress</string>
     <!-- Translators: Label for notification playback in the onboarding. -->
@@ -4704,6 +4704,7 @@
     <!-- Translators: Error message about status in the playlist import. -->
     <string name="import_status_failed">Import failed</string>
     <!-- Translators: Label for notification channel name in the playlist import. -->
+    <string name="import_notification_progress_channel_name">Playlist import progress</string>
     <string name="import_notification_channel_name">Playlist imports</string>
     <!-- Translators: Supporting text beneath the notification channel option in the playlist import. -->
     <string name="import_notification_channel_desc">Shows the progress and results of playlist imports</string>
@@ -4861,7 +4862,7 @@
     <!-- Translators: Option label for using Android AudioTrack hardware processing in the settings. -->
     <string name="audio_track_playback_params">Use hardware audio processing</string>
     <!-- Translators: Supporting text beneath the hardware audio processing option in the settings. -->
-    <string name="audio_track_playback_params_description">Use Android\u0027s AudioTrack for speed/pitch changes instead of software processing. More reliable for extreme pitch values</string>
+    <string name="audio_track_playback_params_description">Use Android\u0027s AudioTrack for speed/pitch changes instead of software processing. More reliable for extreme pitch values. Requires an app restart.</string>
     <string name="share_lyrics">Share lyrics</string>
     <string name="share_as_text">Share as text</string>
     <string name="customize_colors">Customize colors</string>
@@ -4916,7 +4917,7 @@
     <string name="show_player_cast_button">Show Cast button</string>
     <string name="show_player_video_button">Show audio/video picker</string>
     <string name="onboarding_language_lyrics_description">Choose the app language and how lyrics appear.</string>
-    <string name="onboarding_playback_description">Choose whether to show videos and play music on other devices.</string>
+    <string name="onboarding_playback_description">Choose whether to play music on TVs and speakers.</string>
     <string name="app_language_description">The language used in the app</string>
     <string name="play_music_videos_description">Show the video for songs that have one (uses more data)</string>
     <string name="cast_description">Play music on your TV, Chromecast or Sonos speakers using the same Wi-Fi</string>
@@ -5124,4 +5125,106 @@
 <string name="metroeq_save_as">Save as</string>
 <string name="metroeq_preset_bass">Bass boost</string>
 <string name="metroeq_presets">Presets</string>
+    <string name="cast_discovery_failed">Could not search for Cast devices. Close and reopen the device picker to try again.</string>
+    <string name="listen_together_pending_approvals">Pending approvals</string>
+    <string name="onboarding_library_migrated_title">Your library was migrated.</string>
+    <string name="onboarding_continue_without_migration">Continue with an empty library</string>
+    <string name="onboarding_migration_recovery_description">You can try again or continue with an empty library. A recovery copy of your original database will stay on this device. You can restore a backup after setup.</string>
+    <string name="onboarding_migration_failed">Could not prepare your library. Your original data has been preserved.</string>
+    <string name="onboarding_library_migrated_description">Your playlists, history, likes, and library data are ready in this version of Metrolist.</string>
+    <string name="onboarding_notifications_denied">Notifications are disabled. You can enable them later in Android app settings, or choose No to continue.</string>
+    <string name="mini_player_video_prerequisite">Enable Play music videos in Playback settings first.</string>
+    <string name="download_folder_access_failed">Access to this folder could not be saved. Choose a folder with read and write access.</string>
+    <string name="download_migration_failed">Some downloads could not be moved and remain in their previous location. Check storage access and free space, then retry.</string>
+    <string name="download_error_storage_full">Not enough storage. Free some space and retry.</string>
+    <string name="download_error_storage_access">Cannot access the download folder. Select it again in Storage settings and retry.</string>
+    <string name="download_error_network">Connection failed. Check your connection and retry.</string>
+    <string name="download_error_generic">The download failed. Please retry.</string>
+    <string name="amazon_music_marketplace">Choose your Amazon Music marketplace</string>
+    <string name="import_cancelled_partial">Import cancelled. Destination: %2$s. Tracks saved: at least %1$d. To continue, import again and choose this destination.</string>
+    <string name="recognition_history_save_failed">This song could not be saved to recognition history.</string>
+    <string name="device_connect_edit_name">Edit device name</string>
+    <string name="device_connect_server_failed">Device Connect could not start. Check your network and try again.</string>
+    <string name="device_connect_discovery_failed">Device discovery failed. Check local-network access and rescan.</string>
+    <string name="home_offline_empty">You are offline and no Home content is saved. Connect to the internet and refresh to load recommendations.</string>
+    <string name="home_load_failed">Could not load Home. Check your connection and try again.</string>
+    <string name="library_load_failed">Could not load your library. Check your connection and try again.</string>
+    <string name="recognition_microphone_permission_description">Allow microphone access to recognize music. If the permission prompt no longer appears, enable it in app settings.</string>
+    <string name="app_font_reset_confirm">Remove the imported font and use the system font?</string>
+    <string name="android_auto_playlists_load_failed">Could not load all YouTube playlists.</string>
+    <string name="import_choose_single_playlist">Choose a playlist or liked songs to import into its own destination.</string>
+    <string name="import_error_track_limit">Choose fewer playlists. One import can contain up to %1$d tracks.</string>
+    <string name="updates_notification_settings">Android notification settings</string>
+    <string name="widget_recognizer_open_result">Open identified song</string>
+    <string name="statistics_load_failed">Could not refresh statistics. Try again.</string>
+    <string name="desktop_platform_unsupported">This operating system is not supported by Metrolist. Use Windows 10 or later, macOS, or a Linux distribution other than Omarchy.</string>
+    <string name="shortcut_toggle_expanded">Toggle expanded player</string>
+    <string name="desktop_display_unavailable">Metrolist could not connect to this session’s X display. Launch it from your desktop session with DISPLAY set.</string>
+    <string name="webkit_install_hint">Embedded sign-in requires WebKitGTK 4.1 (%1$s). Install it using your system package manager.</string>
+    <string name="webkit_install_command">Install it with:\n%1$s</string>
+    <string name="webkit_appimage_hint">AppImage builds also use the system WebKitGTK libraries for sign-in.</string>
+    <string name="search_history_keyboard_hint">Use ↑/↓ to select, Enter to search, or Delete to remove.</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_resolution_optimal_value">%1$s (Optimal: %2$s)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d dropped (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_position_volume_value">%1$s | Vol: %2$s</string>
+    <string name="download_folder_unavailable">Could not use this folder. Choose a writable folder that your system or sandbox allows Metrolist to access.</string>
+    <string name="window_maximize">Maximize</string>
+    <string name="window_restore">Restore window</string>
+    <string name="equalizer_stream_unavailable">Equalizer and preamp are unavailable for this stream. Changes apply when a supported track plays.</string>
+    <string name="sleep_timer_end_current_song_description">Sleep timer: end of current song</string>
+    <string name="repeat_mode_description">Repeat: %1$s</string>
+    <string name="statistics_plays_label">Plays</string>
+    <plurals name="statistics_plays">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <string name="queue_youtube_history_paused_desc">Resume listen history to queue plays while offline.</string>
+    <string name="search_online_failed">Could not search online. Check your connection and try again.</string>
+    <string name="search_load_more_failed">Could not load more results.</string>
+    <string name="discord_error_gateway_configuration">Discord rejected the connection configuration. Update Metrolist before trying again.</string>
+    <string name="discord_preview_buttons_adjusted">Discord shortens long button labels and omits buttons whose links are too long. This preview shows the buttons that will be sent.</string>
+    <string name="discord_presence_status_warning">Enabling rich presence sends Online status to Discord and may override Invisible or Do Not Disturb, including when playback stops.</string>
+    <string name="discord_refresh_queued">Presence refresh queued.</string>
+    <string name="metroeq_delete_profile_confirm">Delete the saved profile “%1$s”?</string>
+    <string name="metroeq_switch_profile_confirm">Save your changes before switching profiles?</string>
+    <string name="metroeq_discard_changes">Discard</string>
+    <string name="listen_together_suggestion_submitted">Suggestion sent to the host</string>
+    <string name="listen_together_suggestion_approved">Your song suggestion was approved</string>
+    <string name="listen_together_suggestion_rejected">Your song suggestion was rejected</string>
+    <string name="listen_together_queue_too_large">The room queue is too large. Remove some tracks and try again.</string>
+    <string name="listen_together_track_load_failed">Could not load the room track</string>
+    <string name="listen_together_became_host">You are now the host and control room playback</string>
+    <string name="listen_together_participants">Participants</string>
+    <string name="listen_together_submitting_join">Sending your join request…</string>
+    <string name="listen_together_connection_lost_guest">Connection lost. Retry to resume room playback, or leave the room to control playback yourself.</string>
+    <string name="listen_together_suggestion_waiting">Waiting for the host to review your suggestion</string>
+    <string name="playlist_update_partially_failed">Playlist renamed, but the description could not be saved. Try editing the description again.</string>
+    <string name="import_error_resolution_failed">Could not search for songs. Check your connection and try the import again.</string>
+    <string name="import_error_incomplete_source">Could not load the complete playlist. Please try again.</string>
+    <string name="ios_screen_privacy">Hide screen previews and recordings</string>
+    <string name="ios_screen_privacy_description">Hide app content in the app switcher and during screen recording or mirroring. iOS still allows screenshots.</string>
+    <string name="speed_dial_surprise_action">Open a random item</string>
+    <string name="playback_position_time">%1$s of %2$s</string>
+    <string name="listen_together_invitation_leave_message">You are in room %1$s. Leave it to open the join form for room %2$s?</string>
+    <string name="onboarding_privacy_open_failed">Could not open the privacy policy. You can copy the address below and open it in your browser.</string>
+    <string name="deselect_track_by_artist">Deselect %1$s by %2$s</string>
+    <string name="pause_track_by_artist">Pause %1$s by %2$s</string>
+    <string name="settings_requires_enabled">Enable %1$s to change this setting.</string>
+    <string name="theme_color_purple">Purple</string>
+    <string name="theme_color_teal">Teal</string>
+    <string name="theme_color_green">Green</string>
+    <string name="theme_color_rose">Rose</string>
+    <string name="theme_color_red">Red</string>
+    <string name="theme_color_gold">Gold</string>
+    <string name="backup_unsupported_format">This backup format is not supported by this version of Metrolist.</string>
+    <string name="backup_unsupported_database">The database version in this backup is not supported by this version of Metrolist.</string>
+    <string name="backup_too_large">The backup exceeds a supported size or entry limit.</string>
+    <string name="backup_invalid_data">The backup could not be read or validated. It may be damaged or contain unsupported data.</string>
+    <string name="search_history_removal_failed">Could not clear account search history. Please try again when connected.</string>
+    <string name="ios_song_cache_transfer_description">After a song finishes, download a separate copy for offline playback. This uses additional data.</string>
 </resources>

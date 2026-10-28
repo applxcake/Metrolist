@@ -2,6 +2,7 @@ package com.metrolist.shared
 
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.backup.IosBackupRestoreManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
@@ -29,6 +30,7 @@ object MetrolistPlatform {
 
     fun initialize() {
         if (isInitialized) return
+        IosBackupRestoreManager().recoverInterruptedRestore()
         isInitialized = true
         startKoin {
             modules(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -29,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
@@ -36,6 +38,7 @@ import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.import_action_choose_file
 import com.metrolist.shared.generated.resources.import_action_start
 import com.metrolist.shared.generated.resources.import_cancel
+import com.metrolist.shared.generated.resources.import_cancelled_partial
 import com.metrolist.shared.generated.resources.import_default_imported_playlist_title
 import com.metrolist.shared.generated.resources.import_destination_favorites
 import com.metrolist.shared.generated.resources.import_duplicate_playlist_import_anyway
@@ -45,11 +48,14 @@ import com.metrolist.shared.generated.resources.import_duplicate_playlist_title
 import com.metrolist.shared.generated.resources.import_error_empty_input
 import com.metrolist.shared.generated.resources.import_error_file_read_failed
 import com.metrolist.shared.generated.resources.import_error_generic
+import com.metrolist.shared.generated.resources.import_error_incomplete_source
 import com.metrolist.shared.generated.resources.import_error_invalid_youtube_url
 import com.metrolist.shared.generated.resources.import_error_local_files_require_local_playlist
 import com.metrolist.shared.generated.resources.import_error_no_library_matches
 import com.metrolist.shared.generated.resources.import_error_no_tracks_recognized
 import com.metrolist.shared.generated.resources.import_error_no_tracks_to_import
+import com.metrolist.shared.generated.resources.import_error_resolution_failed
+import com.metrolist.shared.generated.resources.import_error_track_limit
 import com.metrolist.shared.generated.resources.import_error_unsupported_playlist_entries
 import com.metrolist.shared.generated.resources.import_error_youtube_dedicated_flow
 import com.metrolist.shared.generated.resources.import_source_text_file
@@ -244,7 +250,7 @@ fun IosPlaylistImportSettings(
                         ) { progress = it }
                         .getOrThrow()
                 } catch (error: CancellationException) {
-                    if (operation === currentJob) progress = ImportProgressState.Idle
+                    if (operation === currentJob && progress !is ImportProgressState.Cancelled) progress = ImportProgressState.Idle
                 } catch (error: Exception) {
                     if (operation ===
                         currentJob
@@ -416,8 +422,11 @@ private fun DestinationChoice(
     label: String,
     onSelect: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        RadioButton(selected = selected, onClick = onSelect)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+    ) {
+        RadioButton(selected = selected, onClick = null)
         Text(label, modifier = Modifier.padding(start = 8.dp))
     }
 }
@@ -455,6 +464,10 @@ private fun ImportProgressMessage(state: ImportProgressState) {
                 stringResource(Res.string.import_status_saving_tracks, state.saved, state.total)
             }
 
+            is ImportProgressState.Cancelled -> {
+                stringResource(Res.string.import_cancelled_partial, state.saved, state.destinationName)
+            }
+
             is ImportProgressState.Completed -> {
                 pluralStringResource(Res.plurals.playlist_import_success, state.importedTracks, state.importedTracks)
             }
@@ -477,6 +490,10 @@ private fun ImportProgressMessage(state: ImportProgressState) {
                         stringResource(Res.string.import_error_local_files_require_local_playlist)
                     }
 
+                    ImportErrorKey.TooManyTracks -> {
+                        stringResource(Res.string.import_error_track_limit, PlaylistImportManager.MAX_PLAYLIST_TRACKS)
+                    }
+
                     ImportErrorKey.FileReadFailed -> {
                         stringResource(Res.string.import_error_file_read_failed)
                     }
@@ -487,6 +504,14 @@ private fun ImportProgressMessage(state: ImportProgressState) {
 
                     ImportErrorKey.NoTracksToImport -> {
                         stringResource(Res.string.import_error_no_tracks_to_import)
+                    }
+
+                    ImportErrorKey.ResolutionFailed -> {
+                        stringResource(Res.string.import_error_resolution_failed)
+                    }
+
+                    ImportErrorKey.IncompleteSource -> {
+                        stringResource(Res.string.import_error_incomplete_source)
                     }
 
                     ImportErrorKey.NoLibraryMatches -> {

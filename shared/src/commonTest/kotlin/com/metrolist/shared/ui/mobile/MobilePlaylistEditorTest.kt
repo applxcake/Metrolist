@@ -66,6 +66,46 @@ class MobilePlaylistEditorTest {
         }
 
     @Test
+    fun ownedRemotePlaylistCanBeRenamedAndDeletedWhileAuthenticated() =
+        runTest {
+            var authenticated = true
+            val renamed = mutableListOf<Pair<String, String>>()
+            val deleted = mutableListOf<String>()
+            val remote = playlist.copy(id = "PLremote", isLocal = false, isEditable = true)
+            val editor =
+                MobilePlaylistEditor(
+                    backgroundScope,
+                    { id, name ->
+                        renamed += id to name
+                        Result.success(Unit)
+                    },
+                    { id ->
+                        deleted += id
+                        Result.success(Unit)
+                    },
+                    canEditRemote = { authenticated },
+                )
+            editor.show(remote.copy(isEditable = false), deleting = true)
+            assertNull(editor.playlist)
+            editor.show(remote, deleting = false)
+            editor.name = " Updated "
+            editor.confirm()
+            runCurrent()
+            assertEquals(listOf("PLremote" to "Updated"), renamed)
+            editor.show(remote, deleting = true)
+            authenticated = false
+            editor.confirm()
+            runCurrent()
+            assertTrue(editor.failed)
+            assertTrue(deleted.isEmpty())
+            authenticated = true
+            editor.confirm()
+            runCurrent()
+            assertEquals(listOf("PLremote"), deleted)
+            assertNull(editor.playlist)
+        }
+
+    @Test
     fun remotePlaylistsAreNotTreatedAsLocalEdits() =
         runTest {
             val editor = MobilePlaylistEditor(backgroundScope, { _, _ -> error("Unexpected rename") }, { error("Unexpected delete") })

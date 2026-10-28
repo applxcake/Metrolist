@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,11 +71,13 @@ import com.metrolist.shared.generated.resources.app_font_import_custom
 import com.metrolist.shared.generated.resources.app_font_installed
 import com.metrolist.shared.generated.resources.app_font_invalid
 import com.metrolist.shared.generated.resources.app_font_reset
+import com.metrolist.shared.generated.resources.app_font_reset_confirm
 import com.metrolist.shared.generated.resources.app_font_reset_description
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.calculating
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.language_hinglish
+import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.settings_updates_available_description
 import com.metrolist.shared.generated.resources.size_used
 import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
@@ -122,6 +125,11 @@ fun SettingsScreen(
     val audioCacheManager: AudioCacheManager = koinInject()
     val homeViewModel: HomeViewModel = koinViewModel()
     val searchViewModel: SearchViewModel = koinViewModel()
+    val searchState by searchViewModel.shared.uiState.collectAsState()
+    val historyRemovalFailed = stringResource(Res.string.search_history_removal_failed)
+    LaunchedEffect(searchState.historyMutationFailures) {
+        if (searchState.historyMutationFailures > 0) Toast.makeText(context, historyRemovalFailed, Toast.LENGTH_LONG).show()
+    }
     val scope = rememberCoroutineScope()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
 
@@ -200,6 +208,10 @@ fun SettingsScreen(
                 id = "resetFont",
                 title = stringResource(Res.string.app_font_reset),
                 description = stringResource(Res.string.app_font_reset_description),
+                confirmationMessage = if (hasCustomFont) stringResource(Res.string.app_font_reset_confirm) else null,
+                enabled =
+                    hasCustomFont || SharedPreferences.shared.androidActiveFontId != QuickFontManager.SYSTEM_ID ||
+                        SharedPreferences.shared.appFont != FontOption.SYSTEM,
                 onClick = {
                     SharedPreferences.shared.appFont = FontOption.SYSTEM
                     SharedPreferences.shared.androidActiveFontId = QuickFontManager.SYSTEM_ID
@@ -351,6 +363,9 @@ fun SettingsScreen(
             host =
                 SharedSettingsHost(
                     platform = SettingsPlatform.ANDROID,
+                    currentSeedColor =
+                        MaterialTheme.colorScheme.primary.value
+                            .toLong(),
                     rememberMetroEqProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
                     onClose = onNavigateBack,
                     onOpenArtist = onNavigateToArtist,

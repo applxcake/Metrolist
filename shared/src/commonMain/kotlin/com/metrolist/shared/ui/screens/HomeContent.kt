@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
@@ -63,6 +64,7 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -109,6 +111,7 @@ data class HomeShelf(
     val headerTitle: String? = null,
     val thumbnail: String? = null,
     val headerArtistId: String? = null,
+    val visibilityKey: String = key,
 )
 
 data class HomeContentText(
@@ -196,6 +199,14 @@ fun HomeContent(
                 speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
                 isWide = isWide,
             )
+
+            if (uiState.isContentLoading || uiState.isLoadingMore) {
+                item(key = "home_content_loading") {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        ContainedLoadingIndicator(Modifier.semantics { contentDescription = text.loading })
+                    }
+                }
+            }
 
             if (!uiState.isLoading && uiState.error.isNullOrBlank() && uiState.loadMoreError && onLoadMoreRetry != null) {
                 item(key = "home_load_more_retry") {
@@ -288,6 +299,50 @@ fun LazyListScope.renderHomeShelves(
     isWide: Boolean = false,
 ) {
     shelves.forEach { shelf ->
+        if (shelf.style == HomeShelfStyle.SONG_LIST) {
+            item(key = shelf.key, contentType = "home_list_header") {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
+                        HomeShelfHeader(
+                            shelf,
+                            shuffleLabel,
+                            onItemClick,
+                            onShuffleSongs,
+                            onLibraryClick,
+                            onLocalShelfClick,
+                            isItemEnabled,
+                            isWide,
+                        )
+                    }
+                }
+            }
+            itemsIndexed(
+                items = shelf.items,
+                key = { _, item -> "${shelf.key}_${canonicalHomeItemId(item)}" },
+                contentType = { _, _ -> HomeShelfStyle.SONG_LIST },
+            ) { index, item ->
+                Box(
+                    Modifier.fillMaxWidth().animateItem().padding(bottom = if (index == shelf.items.lastIndex) 16.dp else 0.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp)) {
+                        HomeListItem(
+                            item,
+                            onItemClick,
+                            onItemLongClick,
+                            onArtistClick,
+                            onAlbumClick,
+                            onPlayAlbum,
+                            currentSongId.takeUnless { Settings.shared.uiEnhancements },
+                            isPlaying,
+                            isItemEnabled,
+                            isWide,
+                        )
+                    }
+                }
+            }
+            return@forEach
+        }
         item(key = shelf.key, contentType = shelf.style) {
             Box(
                 modifier =
@@ -449,7 +504,7 @@ private fun HomeShelfHeader(
         artworkSeed = shelf.headerArtistId.orEmpty(),
         modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
         onClick =
-            if (shelf.items.size > 3) {
+            if (shelf.headerAction == HomeShelfHeaderAction.BROWSE || shelf.items.size > 3) {
                 when (shelf.headerAction) {
                     HomeShelfHeaderAction.BROWSE -> {
                         shelf.browseId?.takeIf(String::isNotBlank)?.let { id ->

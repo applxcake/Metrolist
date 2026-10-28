@@ -5,6 +5,9 @@
 
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.utils.systemCountryCode
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
@@ -787,11 +790,14 @@ class LyricsTranslationClient(
         try {
             if (apiKey.isBlank()) return Result.failure(IllegalArgumentException("DeepL API key is required"))
             val language =
-                when (targetLanguage.lowercase()) {
-                    "zh", "zh-cn", "zh-hans", "zh-tw", "zh-hant" -> "ZH"
-                    "en" -> "EN-US"
-                    "pt" -> "PT-PT"
-                    else -> targetLanguage.uppercase().take(2)
+                if (targetLanguage
+                        .substringBefore(
+                            '-',
+                        ).equals("zh", ignoreCase = true)
+                ) {
+                    "ZH"
+                } else {
+                    deepLTargetLanguage(targetLanguage).uppercase()
                 }
             val body =
                 buildJsonObject {
@@ -1294,12 +1300,13 @@ class LyricsTranslationClient(
     }
 
     private fun deepLTargetLanguage(code: String): String =
-        when (code.lowercase()) {
-            "zh-cn", "zh-hans" -> "zh-Hans"
-            "zh-tw", "zh-hant" -> "zh-Hant"
-            "en" -> "en-US"
-            "pt" -> "pt-BR"
-            else -> code
+        if (code.equals("en", ignoreCase = true) || code.equals("pt", ignoreCase = true)) {
+            resolveDeepLTargetLanguage(
+                code,
+                Settings.shared.contentCountry.takeUnless { it == GlobalYouTube.SYSTEM } ?: systemCountryCode(),
+            )
+        } else {
+            resolveDeepLTargetLanguage(code)
         }
 
     private companion object {
@@ -1336,3 +1343,15 @@ class LyricsTranslationClient(
             else -> code
         }
 }
+
+internal fun resolveDeepLTargetLanguage(
+    code: String,
+    country: String? = null,
+): String =
+    when (code.lowercase()) {
+        "zh-cn", "zh-hans" -> "zh-Hans"
+        "zh-tw", "zh-hant" -> "zh-Hant"
+        "en" -> if (country?.uppercase() in setOf("US", "GB")) "en-${country?.uppercase()}" else code
+        "pt" -> if (country?.uppercase() in setOf("PT", "BR")) "pt-${country?.uppercase()}" else code
+        else -> code
+    }

@@ -255,7 +255,8 @@ object BlockedContent {
     }
 }
 
-class SongBlockSnapshot internal constructor(
+@ConsistentCopyVisibility
+data class SongBlockSnapshot internal constructor(
     private val songIds: Set<String>,
     private val artistIds: Set<String>,
     private val artistNames: Set<String>,

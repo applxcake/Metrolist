@@ -158,7 +158,7 @@ fun BottomSheet(
                     if (!dragAccepted) return@awaitEachGesture
 
                     val onDismiss = currentPrepareDismissal?.invoke()
-                    val dragStartValue = state.value
+                    val dragStartTarget = state.targetValue
                     velocityTracker.resetTracking()
                     var verticalGesture: Boolean? = null
                     val drag =
@@ -177,23 +177,24 @@ fun BottomSheet(
                             }
                         } ?: return@awaitEachGesture
                     state.isDragging = true
-                    val completed =
-                        try {
+                    var completed = false
+                    try {
+                        completed =
                             verticalDrag(drag.id) { change ->
                                 velocityTracker.addPointerInputChange(change)
                                 state.dispatchRawDelta(change.positionChange().y)
                                 change.consume()
                             }
-                        } finally {
-                            state.isDragging = false
-                        }
+                    } finally {
+                        state.isDragging = false
+                        if (!completed) state.resumeAnimation(dragStartTarget)
+                    }
                     if (completed) {
                         val velocity = -velocityTracker.calculateVelocity().y
                         velocityTracker.resetTracking()
                         state.performFling(velocity, onDismiss)
                     } else {
                         velocityTracker.resetTracking()
-                        state.snapTo(dragStartValue)
                     }
                 }
             }
@@ -306,9 +307,18 @@ class BottomSheetState(
     private val animatable: Animatable<Dp, AnimationVector1D>,
     private val onAnchorChanged: (Int) -> Unit,
     initialCollapsedBound: Dp,
+    initialAnchor: Int = DISMISSED_ANCHOR,
 ) : DraggableState by draggableState {
     var collapsedBound by mutableStateOf(initialCollapsedBound)
         private set
+    var targetAnchor by mutableIntStateOf(initialAnchor)
+        private set
+
+    private fun changeAnchor(anchor: Int) {
+        targetAnchor = anchor
+        onAnchorChanged(anchor)
+    }
+
     private var onDismissComplete: (() -> Unit)? = null
     internal var isDragging by mutableStateOf(false)
 
@@ -326,6 +336,7 @@ class BottomSheetState(
         collapsed: Dp,
         targetAnchor: Int,
     ) {
+        this.targetAnchor = targetAnchor
         val target =
             when (targetAnchor) {
                 EXPANDED_ANCHOR -> expanded
@@ -388,6 +399,7 @@ class BottomSheetState(
         private set
 
     val value by animatable.asState()
+    internal val targetValue: Dp get() = animatable.targetValue
 
     val isDismissed by derivedStateOf {
         abs(value.value - dismissedBound.value) < 0.5f
@@ -407,7 +419,7 @@ class BottomSheetState(
 
     fun collapse(animationSpec: AnimationSpec<Dp>) {
         onDismissComplete = null
-        onAnchorChanged(COLLAPSED_ANCHOR)
+        changeAnchor(COLLAPSED_ANCHOR)
         coroutineScope.launch {
             animatable.animateTo(collapsedBound, animationSpec)
         }
@@ -415,7 +427,7 @@ class BottomSheetState(
 
     fun expand(animationSpec: AnimationSpec<Dp>) {
         onDismissComplete = null
-        onAnchorChanged(EXPANDED_ANCHOR)
+        changeAnchor(EXPANDED_ANCHOR)
         coroutineScope.launch {
             animatable.upperBound?.let { animatable.animateTo(it, animationSpec) }
         }
@@ -439,12 +451,19 @@ class BottomSheetState(
 
     fun dismiss(onComplete: (() -> Unit)? = null) {
         onDismissComplete = onComplete
-        onAnchorChanged(DISMISSED_ANCHOR)
+        changeAnchor(DISMISSED_ANCHOR)
         coroutineScope.launch {
             animatable.lowerBound?.let {
                 animatable.animateTo(it)
                 completeDismissal()
             }
+        }
+    }
+
+    internal fun resumeAnimation(target: Dp) {
+        coroutineScope.launch {
+            animatable.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow))
+            if (target == dismissedBound) completeDismissal()
         }
     }
 
@@ -597,6 +616,7 @@ fun rememberBottomSheetState(
                 coroutineScope = coroutineScope,
                 animatable = animatable,
                 initialCollapsedBound = collapsedBound,
+                initialAnchor = previousAnchor,
             )
         }
     LaunchedEffect(dismissedBound, expandedBound, collapsedBound) {

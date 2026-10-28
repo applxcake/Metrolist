@@ -56,6 +56,10 @@ def main():
     framework_phase = xcode_project.split('name = "Compile Kotlin Multiplatform Framework";', 1)[1].split("/* End PBXShellScriptBuildPhase section */", 1)[0]
     assert "./gradlew :shared:embedAndSignAppleFrameworkForXcode" in framework_phase
     assert "sourceRevision" not in framework_phase, "The Xcode archive must use the real commit revision"
+    assert "bash scripts/ios_version.sh" in framework_phase
+    assert '"$(DERIVED_FILE_DIR)/MetrolistVersion.h"' in framework_phase
+    assert "INFOPLIST_PREPROCESS = YES" in xcconfig
+    assert "INFOPLIST_PREFIX_HEADER = $(DERIVED_FILE_DIR)/MetrolistVersion.h" in xcconfig
     for setting, value in inherited_settings.items():
         assert f"{setting} = {value}" in xcconfig, setting
         assert f"{setting} =" not in xcode_project, setting
@@ -134,6 +138,7 @@ def main():
         (root / "gradle.properties").write_text("appVersion=14.0.0-a16\n")
         script = root / "scripts/build_ios.sh"
         shutil.copy2(Path(__file__).with_name("build_ios.sh"), script)
+        shutil.copy2(Path(__file__).with_name("ios_version.sh"), root / "scripts/ios_version.sh")
         xcode = root / "bin/xcodebuild"
         xcode.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$BUILD_TEST_ARGS"\nexit 77\n')
         xcode.chmod(0o755)
@@ -141,6 +146,17 @@ def main():
         env = dict(os.environ, PATH=f'{root / "bin"}:{os.environ["PATH"]}', BUILD_TEST_ARGS=str(args_file))
         for version in ("14.0.0-a16", "14.0.0-rc.test-42", "14.0.0"):
             (root / "gradle.properties").write_text(f"appVersion={version}\n")
+            header = root / "version.h"
+            subprocess.run(["bash", str(root / "scripts/ios_version.sh"), str(header)], check=True)
+            assert header.read_text() == "#define METROLIST_VERSION 14.0.0\n"
+            plist = subprocess.run(
+                ["cpp", "-P", "-traditional-cpp", "-include", str(header),
+                 str(repository / "iosApp/Configuration/Info.plist")],
+                check=True, capture_output=True,
+            )
+            info = plistlib.loads(plist.stdout.strip())
+            assert info["CFBundleShortVersionString"] == "14.0.0"
+            assert info["CFBundleVersion"] == "14.0.0"
             for option, configuration, command in (
                 ("--ipa", "Release", "archive"),
                 ("--release", "Release", "archive"),
@@ -157,6 +173,18 @@ def main():
                 if option in ("--ipa", "--release"):
                     assert "ARCHS=arm64" in args, (option, args)
                     assert "COMPILER_INDEX_STORE_ENABLE=NO" in args, (option, args)
+        (root / "gradle.properties").write_text("appVersion=invalid\n")
+        assert subprocess.run(["bash", str(root / "scripts/ios_version.sh")], capture_output=True).returncode != 0
+        xcode.unlink()
+        # Use an isolated PATH so this also exercises missing Xcode on macOS.
+        for name in ("dirname", "mkdir"):
+            (root / "bin" / name).symlink_to(shutil.which(name))
+        env["PATH"] = str(root / "bin")
+        for ci in ("", "true"):
+            env["CI"] = ci
+            result = subprocess.run([shutil.which("bash"), str(script), "--sim"], env=env, capture_output=True, text=True)
+            assert result.returncode != 0
+            assert "requires macOS" in result.stderr
     print("iOS build configuration checks passed")
 
 

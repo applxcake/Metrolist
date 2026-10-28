@@ -6,9 +6,33 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.file.Files
 
 class DownloadFileNamingTest {
+    @Test
+    fun collidingPublicNamesNeverOverwriteAnotherRecording() {
+        val directory = Files.createTempDirectory("public-audio").toFile()
+        try {
+            val paths =
+                listOf("abcdefgh001", "abcdefgh002", "abcdefgh003").map { id ->
+                    val source = directory.resolve("$id.tmp").apply { writeText(id) }
+                    moveAudioToDirectory(source, directory, "Artist - Title.mp3")
+                }
+            assertEquals(3, paths.toSet().size)
+            assertEquals(listOf("abcdefgh001", "abcdefgh002", "abcdefgh003"), paths.map { File(it).readText() })
+            val replacement = directory.resolve("replacement.tmp").apply { writeText("new") }
+            moveAudioToDirectory(replacement, directory, "Artist - Title.mp3")
+            assertEquals("abcdefgh001", File(paths.first()).readText())
+            repeat(2) { index ->
+                val source = directory.resolve("short-$index.tmp").apply { writeText(index.toString()) }
+                assertEquals(index.toString(), File(moveAudioToDirectory(source, directory, "x.mp3")).readText())
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun publicAudioRemuxPreservesMetadataAndKeepsOriginalOnFailure() {
         val directory = Files.createTempDirectory("audio-remux").toFile()

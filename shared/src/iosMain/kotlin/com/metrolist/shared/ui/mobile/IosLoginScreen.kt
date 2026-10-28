@@ -42,6 +42,7 @@ import androidx.compose.ui.viewinterop.UIKitView
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
+import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.authentication_data_extraction_failed
 import com.metrolist.shared.generated.resources.back
@@ -165,7 +166,10 @@ internal fun IosLoginScreen(
         }
     }
 
-    fun extractAndContinue(switchingAccount: Boolean) {
+    fun extractAndContinue(
+        switchingAccount: Boolean,
+        account: AccountsListResponse.Account? = null,
+    ) {
         val view = webView ?: return
         stage = IosLoginStage.CHECKING_ACCOUNTS
         scope.launch {
@@ -176,7 +180,13 @@ internal fun IosLoginScreen(
                 return@launch
             }
             if (switchingAccount) {
-                finalizeLogin(authData)
+                val identity = if (account == null) authData.dataSyncId else account.selectionDataSyncId(authData.dataSyncId)
+                if (identity == null) {
+                    errorMessage = loginError
+                    stage = IosLoginStage.AUTHENTICATING
+                    return@launch
+                }
+                finalizeLogin(authData.copy(dataSyncId = identity))
                 return@launch
             }
             val availableAccounts =
@@ -336,10 +346,15 @@ internal fun IosLoginScreen(
                 Button(
                     onClick = {
                         val account = selectedAccount ?: return@Button
-                        if (account.isSelected) {
-                            extractAndContinue(switchingAccount = true)
+                        if (account.isSelected || account.selectionDataSyncId("") != null) {
+                            extractAndContinue(switchingAccount = true, account = account)
                         } else {
-                            val signInUrl = account.signinUrl ?: return@Button
+                            val signInUrl = account.signinUrl?.takeIf(String::isNotBlank)
+                            if (signInUrl == null) {
+                                errorMessage = loginError
+                                stage = IosLoginStage.AUTHENTICATING
+                                return@Button
+                            }
                             stage = IosLoginStage.SWITCHING_ACCOUNT
                             webView?.loadRequest(
                                 NSURLRequest.requestWithURL(

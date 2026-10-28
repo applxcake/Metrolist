@@ -60,6 +60,12 @@ internal fun ForeignLibrary.withPrismArchive(directory: File): ForeignLibrary {
                     song
                 } else {
                     stored.copy(
+                        title = stored.title.takeUnless { it.isBlank() || it == stored.id } ?: song.title,
+                        artists = stored.artists.ifEmpty { song.artists },
+                        albumId = stored.albumId?.takeIf(String::isNotBlank) ?: song.albumId,
+                        albumName = stored.albumName?.takeIf(String::isNotBlank) ?: song.albumName,
+                        durationSeconds = stored.durationSeconds?.takeIf { it > 0 } ?: song.durationSeconds,
+                        thumbnailUrl = stored.thumbnailUrl?.takeIf(String::isNotBlank) ?: song.thumbnailUrl,
                         explicit = stored.explicit || song.explicit,
                         isLocal = stored.isLocal || song.isLocal,
                         isLive = stored.isLive || song.isLive,
@@ -116,27 +122,34 @@ internal fun ForeignLibrary.withPrismArchive(directory: File): ForeignLibrary {
         library.objects("albums").filter { it.text("kind") == "album" }.forEach { albums += it.bookmark("title", now) }
     }
     file(PRISM_ARTIST_PREFERENCES).takeIf(File::isFile)?.let { preferences ->
+        val favorites = mutableListOf<ForeignBookmark>()
         val xml = preferences.readText()
         if (xml.contains("<!DOCTYPE", ignoreCase = true)) throw UnsupportedForeignLibraryException()
-        val factory =
-            DocumentBuilderFactory.newInstance().apply {
-                isXIncludeAware = false
-                isExpandEntityReferences = false
+        try {
+            val factory =
+                DocumentBuilderFactory.newInstance().apply {
+                    isXIncludeAware = false
+                    isExpandEntityReferences = false
+                }
+            val builder =
+                factory.newDocumentBuilder().apply {
+                    setEntityResolver { _, _ -> throw UnsupportedForeignLibraryException() }
+                }
+            val document = builder.parse(InputSource(StringReader(xml)))
+            val strings = document.getElementsByTagName("string")
+            for (index in 0 until strings.length) {
+                val element = strings.item(index) as? Element ?: continue
+                if (element.getAttribute("name") != "favorites") continue
+                Json.parseToJsonElement(element.textContent).jsonArray.forEach { value ->
+                    val artist = value.jsonObject
+                    favorites.add(0, artist.bookmark("name", artist.long("at")?.takeIf { it > 0 } ?: now))
+                }
             }
-        val builder =
-            factory.newDocumentBuilder().apply {
-                setEntityResolver { _, _ -> throw UnsupportedForeignLibraryException() }
-            }
-        val document = builder.parse(InputSource(StringReader(xml)))
-        val strings = document.getElementsByTagName("string")
-        for (index in 0 until strings.length) {
-            val element = strings.item(index) as? Element ?: continue
-            if (element.getAttribute("name") != "favorites") continue
-            Json.parseToJsonElement(element.textContent).jsonArray.forEach { value ->
-                val artist = value.jsonObject
-                artists.add(0, artist.bookmark("name", artist.long("at")?.takeIf { it > 0 } ?: now))
-            }
+        } catch (_: Exception) {
+            // Favorites are optional; malformed metadata must not discard the library.
+            favorites.clear()
         }
+        artists.addAll(0, favorites)
     }
     return copy(songs = songs.values.toList(), playlists = playlists, artists = artists, albums = albums)
 }

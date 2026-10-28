@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,12 +33,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.minutes_short
 import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.model.albumTotalDuration
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.artistLinksText
 import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.pluralStringResource
 
@@ -245,18 +248,11 @@ private fun AlbumHeaderCompact(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = album.artists.joinToString(", ") { it.displayName },
+                text = artistLinksText(album.artists, onArtistClick) ?: AnnotatedString(""),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier.clickable {
-                        album.artists
-                            .firstOrNull()
-                            ?.id
-                            ?.let(onArtistClick)
-                    },
             )
             Text(
                 text = albumMetadataText(album, songs),
@@ -303,13 +299,15 @@ private fun albumMetadataText(
     album: AlbumItem,
     songs: List<SongItem>,
 ): String {
-    val songsCountText = pluralStringResource(Res.plurals.n_song, songs.size, songs.size)
-    val totalDuration = songs.sumOf { it.duration ?: 0L }
+    val songCount = album.songCount ?: songs.size
+    val songsCountText = pluralStringResource(Res.plurals.n_song, songCount, songCount)
+    val minutes = albumTotalDuration(album, songs)?.div(60)?.toInt()
+    val durationText = minutes?.let { pluralStringResource(Res.plurals.minutes_short, it, it) }
     return buildString {
         songs.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) }?.let { append("$it • ") }
         album.year?.let { append("$it • ") }
         append(songsCountText)
-        if (totalDuration > 0) append(" • ${totalDuration / 60}m")
+        if (durationText != null) append(" • $durationText")
     }
 }
 
@@ -405,18 +403,11 @@ private fun AlbumInfoCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = album.artists.joinToString(", ") { it.displayName },
+                text = artistLinksText(album.artists, onArtistClick) ?: AnnotatedString(""),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier.clickable {
-                        album.artists
-                            .firstOrNull()
-                            ?.id
-                            ?.let(onArtistClick)
-                    },
             )
 
             val metadata = albumMetadataText(album, songs)

@@ -13,11 +13,14 @@ import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.innertubex.utils.YouTubeUrlParser
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.SearchViewModel
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 
 object SearchState {
     private val controller by lazy {
@@ -32,7 +35,17 @@ object SearchState {
     val searchSuggestions get() = uiState.searchSuggestions
 
     init {
-        AppState.scope.launch { controller.uiState.collect { uiState = it } }
+        AppState.scope.launch {
+            controller.uiState.collect { state ->
+                val failed = state.historyMutationFailures > uiState.historyMutationFailures
+                uiState = state
+                if (failed) {
+                    AppState.scope.launch {
+                        AppState.snackbarHostState.showSnackbar(getString(Res.string.search_history_removal_failed))
+                    }
+                }
+            }
+        }
     }
 
     fun onQueryChange(query: String) = controller.onQueryChange(query)
@@ -81,6 +94,8 @@ object SearchState {
     }
 
     fun loadMoreFilteredResults() = controller.loadMoreFilteredResults()
+
+    fun retryLoadMoreFilteredResults() = controller.retryLoadMoreFilteredResults()
 
     fun reset() = controller.resetSearch()
 

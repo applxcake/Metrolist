@@ -50,13 +50,16 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,9 +84,11 @@ import com.metrolist.shared.constants.currentGridCells
 import com.metrolist.shared.constants.gridTileColumns
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.filter_downloaded
+import com.metrolist.shared.generated.resources.library_load_failed
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
+import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -128,6 +133,7 @@ import com.metrolist.shared.ui.player.staticConnectedLeadingButtonShapes
 import com.metrolist.shared.ui.player.staticConnectedTrailingButtonShapes
 import com.metrolist.shared.viewmodels.LibraryPresentation
 import com.metrolist.shared.viewmodels.LibraryPresentationInput
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 
 enum class LibraryFilter {
@@ -182,6 +188,8 @@ fun LibraryContent(
     autoPlaylists: List<LibraryAutoPlaylist>,
     hiddenItemKeys: Set<HiddenLibraryItemKey>,
     isLoading: Boolean,
+    error: String? = null,
+    onRetry: (() -> Unit)? = null,
     isGridView: Boolean,
     selectedFilter: LibraryFilter?,
     manualOrder: String,
@@ -204,6 +212,9 @@ fun LibraryContent(
     onSearchQueryChange: ((String) -> Unit)? = null,
     onSearchToggle: () -> Unit = {},
     contentMatchedSongs: List<SongItem> = emptyList(),
+    contentSearchHasMore: Boolean = false,
+    onLoadMoreContentMatches: () -> Unit = {},
+    onSearchDescendingChange: (Boolean) -> Unit = {},
     onPlayAlbum: ((AlbumItem) -> Unit)? = null,
     presentation: LibraryPresentation = remember { LibraryPresentation() },
 ) {
@@ -245,6 +256,22 @@ fun LibraryContent(
 
         value = presentation.prepare(presentationInput)
     }
+    LaunchedEffect(effectiveSortType, sortDirection) {
+        onSearchDescendingChange(effectiveSortType == LibrarySortType.NAME && sortDirection == SortDirection.DESCENDING)
+    }
+    LaunchedEffect(scrollState, preparedItems, contentMatchedSongs.size, contentSearchHasMore, rootActive, searchQuery, effectiveFilter) {
+        if (!rootActive || effectiveFilter != null || searchQuery.trim().length < 2 || !contentSearchHasMore ||
+            preparedItems == null
+        ) {
+            return@LaunchedEffect
+        }
+        snapshotFlow {
+            val layout = scrollState.layoutInfo
+            (layout.visibleItemsInfo.lastOrNull()?.index ?: 0) >= layout.totalItemsCount - 12
+        }.distinctUntilChanged().collect { nearEnd ->
+            if (nearEnd) onLoadMoreContentMatches()
+        }
+    }
     val visibleAutoPlaylists =
         remember(autoPlaylists, hiddenItemKeys, effectiveFilter, contentFilterVersion) {
             if (effectiveFilter in setOf(LibraryFilter.ARTISTS, LibraryFilter.ALBUMS, LibraryFilter.PODCASTS)) {
@@ -266,6 +293,10 @@ fun LibraryContent(
             }
         }
 
+    val toggleSearch = {
+        if (isSearchOpen) onSearchQueryChange?.invoke("")
+        onSearchToggle()
+    }
     Box(modifier.fillMaxSize()) {
         // A header-only first measure would clamp the restored scroll position before items arrive.
         val searchedItems = preparedItems
@@ -313,7 +344,7 @@ fun LibraryContent(
                         isGridView = isGridView,
                         sortType = effectiveSortType,
                         isSearchOpen = isSearchOpen,
-                        onSearchToggle = onSearchToggle,
+                        onSearchToggle = toggleSearch,
                         onFilterChange = onFilterChange,
                         onGridViewChange = onGridViewChange,
                     )
@@ -324,10 +355,22 @@ fun LibraryContent(
                             visible = isSearchOpen,
                             query = searchQuery,
                             onQueryChange = onSearchQueryChange,
-                            onClose = onSearchToggle,
+                            onClose = toggleSearch,
                             placeholder = text.searchPlaceholder,
                             modifier = Modifier.padding(top = 8.dp),
                         )
+                    }
+                }
+                if (!isLoading && error != null && items.isEmpty()) {
+                    item(key = "library_error", span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                            Text(stringResource(Res.string.library_load_failed), color = MaterialTheme.colorScheme.error)
+                            onRetry?.let { retry ->
+                                TextButton(onClick = retry, shapes = ButtonDefaults.shapes()) {
+                                    Text(stringResource(Res.string.try_again))
+                                }
+                            }
+                        }
                     }
                 }
                 items(
@@ -351,7 +394,7 @@ fun LibraryContent(
                         }
                     }
                 }
-                if (searchedItems.isEmpty() && searchedAutoPlaylists.isEmpty()) {
+                if (searchedItems.isEmpty() && searchedAutoPlaylists.isEmpty() && error == null) {
                     item(key = "library_empty", span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                             if (isLoading) {
@@ -375,7 +418,7 @@ fun LibraryContent(
                 } else {
                     items(
                         count = searchedItems.size,
-                        key = { index -> "${searchedItems[index]::class.simpleName}_${searchedItems[index].id}_$index" },
+                        key = { index -> "${searchedItems[index]::class.simpleName}_${searchedItems[index].id}" },
                         contentType = { index -> searchedItems[index]::class },
                         span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                     ) { index ->
@@ -461,11 +504,12 @@ private fun Modifier.libraryGridPinch(
                                 Settings.shared.libraryGridColumns
                             },
                         )
+                    val previousColumns = pinch.columns
                     val columns = pinch.zoomBy(event.calculateZoom())
-                    // Pinching out enlarges the cells (fewer columns), pinching in shrinks them.
-                    if (useGridItemSize) {
+                    // A second finger alone must not replace the adaptive layout with fixed columns.
+                    if (columns != previousColumns && useGridItemSize) {
                         Settings.shared.libraryPinchColumns = columns
-                    } else {
+                    } else if (columns != previousColumns) {
                         Settings.shared.libraryGridColumns = columns
                     }
                 }
@@ -958,55 +1002,66 @@ internal fun sortLibraryItems(
     sort: LibrarySortType,
     manualOrder: String,
     direction: SortDirection = sort.defaultDirection,
-): List<YTItem> {
-    val sorted =
-        when (sort) {
-            LibrarySortType.RECENTLY_ADDED -> {
-                items.sortedByDescending(YTItem::libraryAddedAt)
-            }
+): List<YTItem> =
+    when (sort) {
+        LibrarySortType.RECENTLY_ADDED -> {
+            items.sortedByLibraryMetadata(direction, YTItem::libraryAddedAt)
+        }
 
-            LibrarySortType.NAME -> {
-                items.sortedBy { it.title.lowercase() }
-            }
+        LibrarySortType.NAME -> {
+            items.sortedByLibraryMetadata(direction) { it.title.lowercase() }
+        }
 
-            LibrarySortType.LAST_UPDATED -> {
-                items.sortedByDescending(YTItem::libraryUpdatedAt)
-            }
+        LibrarySortType.LAST_UPDATED -> {
+            items.sortedByLibraryMetadata(direction, YTItem::libraryUpdatedAt)
+        }
 
-            LibrarySortType.ARTIST -> {
-                items.sortedBy {
-                    (it as? AlbumItem)
-                        ?.artists
-                        ?.firstOrNull()
-                        ?.name
-                        ?.lowercase()
-                        ?: "\uFFFF"
-                }
-            }
-
-            LibrarySortType.YEAR -> {
-                items.sortedBy { (it as? AlbumItem)?.year?.toIntOrNull() ?: Int.MAX_VALUE }
-            }
-
-            LibrarySortType.SONG_COUNT -> {
-                items.sortedBy(::librarySongCount)
-            }
-
-            LibrarySortType.LENGTH -> {
-                items.sortedBy { (it as? AlbumItem)?.duration ?: Long.MAX_VALUE }
-            }
-
-            LibrarySortType.PLAYTIME -> {
-                items.sortedBy(::libraryPlaytime)
-            }
-
-            LibrarySortType.MANUAL -> {
-                orderLibraryItems(items, manualOrder)
+        LibrarySortType.ARTIST -> {
+            items.sortedByLibraryMetadata(direction) {
+                (it as? AlbumItem)
+                    ?.artists
+                    ?.firstOrNull()
+                    ?.name
+                    ?.lowercase()
             }
         }
 
-    return if (sort == LibrarySortType.MANUAL || direction == sort.defaultDirection) sorted else sorted.asReversed()
-}
+        LibrarySortType.YEAR -> {
+            items.sortedByLibraryMetadata(direction) { (it as? AlbumItem)?.year?.toIntOrNull() }
+        }
+
+        LibrarySortType.SONG_COUNT -> {
+            items.sortedByLibraryMetadata(direction, ::librarySongCount)
+        }
+
+        LibrarySortType.LENGTH -> {
+            items.sortedByLibraryMetadata(direction) { (it as? AlbumItem)?.duration }
+        }
+
+        LibrarySortType.PLAYTIME -> {
+            items.sortedByLibraryMetadata(direction, ::libraryPlaytime)
+        }
+
+        LibrarySortType.MANUAL -> {
+            orderLibraryItems(items, manualOrder)
+        }
+    }
+
+private fun <T : Comparable<T>> List<YTItem>.sortedByLibraryMetadata(
+    direction: SortDirection,
+    value: (YTItem) -> T?,
+): List<YTItem> =
+    sortedWith { first, second ->
+        val left = value(first)
+        val right = value(second)
+        when {
+            left == null && right == null -> 0
+            left == null -> 1
+            right == null -> -1
+            direction == SortDirection.ASCENDING -> left.compareTo(right)
+            else -> right.compareTo(left)
+        }
+    }
 
 internal val LibrarySortType.defaultDirection: SortDirection
     get() =
@@ -1018,20 +1073,20 @@ internal val LibrarySortType.defaultDirection: SortDirection
             SortDirection.ASCENDING
         }
 
-private fun librarySongCount(item: YTItem): Int =
+private fun librarySongCount(item: YTItem): Int? =
     when (item) {
-        is ArtistItem -> item.songCount ?: Int.MAX_VALUE
-        is AlbumItem -> item.songCount ?: Int.MAX_VALUE
-        is PlaylistItem -> item.songCount?.toIntOrNull() ?: Int.MAX_VALUE
-        else -> Int.MAX_VALUE
+        is ArtistItem -> item.songCount
+        is AlbumItem -> item.songCount
+        is PlaylistItem -> item.songCount?.toIntOrNull()
+        else -> null
     }
 
-private fun libraryPlaytime(item: YTItem): Long =
+private fun libraryPlaytime(item: YTItem): Long? =
     when (item) {
-        is ArtistItem -> item.playtime ?: Long.MAX_VALUE
-        is AlbumItem -> item.playtime ?: Long.MAX_VALUE
-        is PlaylistItem -> item.playtime ?: Long.MAX_VALUE
-        else -> Long.MAX_VALUE
+        is ArtistItem -> item.playtime
+        is AlbumItem -> item.playtime
+        is PlaylistItem -> item.playtime
+        else -> null
     }
 
 @Composable
@@ -1054,12 +1109,12 @@ internal fun prepareLibraryItems(
     query: String,
     contentMatchedSongs: List<SongItem>,
 ): List<YTItem> {
-    val visible =
-        sortLibraryItems(
-            items.filterNot { it is SongItem || it is EpisodeItem }.filterForLibrary(filter, hiddenItemKeys),
-            sort,
-            manualOrder,
-            direction,
-        )
-    return if (query.isBlank()) visible else (visible.filterForLibrarySearch(query) + contentMatchedSongs).distinctBy { it.id }
+    val collections = items.filterNot { it is SongItem || it is EpisodeItem }.filterForLibrary(filter, hiddenItemKeys)
+    val matches =
+        if (query.isBlank()) {
+            collections
+        } else {
+            collections.filterForLibrarySearch(query) + contentMatchedSongs.filterForLibrary(filter, hiddenItemKeys)
+        }
+    return sortLibraryItems(matches.distinctBy { it::class to it.id }, sort, manualOrder, direction)
 }

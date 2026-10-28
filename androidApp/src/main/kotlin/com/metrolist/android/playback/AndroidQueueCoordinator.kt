@@ -279,6 +279,7 @@ internal class AndroidQueueCoordinator(
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
+        startPositionMs: Long = 0L,
     ) {
         val (playableSongs, adjustedStartIndex) =
             filteredQueueSelection(songs, startIndex, BlockedContent.snapshot()::isBlocked) ?: return
@@ -297,6 +298,7 @@ internal class AndroidQueueCoordinator(
                     title = queueTitle,
                     finite = finite ?: true,
                     enabled = shuffleEnabled,
+                    positionMs = startPositionMs,
                 ),
             )
         ) {
@@ -307,6 +309,7 @@ internal class AndroidQueueCoordinator(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
                 startPlaying = true,
+                startPositionMs = startPositionMs,
                 recommendationsSongsOnly = songsOnly,
             )
             if (shuffleEnabled) player.toggleShuffle()

@@ -54,7 +54,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
@@ -82,6 +84,7 @@ import com.metrolist.shared.generated.resources.updates_installing_description
 import com.metrolist.shared.generated.resources.updates_installing_title
 import com.metrolist.shared.generated.resources.updates_last_check
 import com.metrolist.shared.generated.resources.updates_no_updates
+import com.metrolist.shared.generated.resources.updates_notification_settings
 import com.metrolist.shared.generated.resources.updates_notifications
 import com.metrolist.shared.generated.resources.updates_pending_title
 import com.metrolist.shared.generated.resources.updates_release_date_age
@@ -111,9 +114,16 @@ fun UpdatesScreen(
     val releases by AppUpdateManager.releases.collectAsState()
     var expandedRelease by remember { mutableStateOf<GitHubRelease?>(null) }
 
+    var notificationsAllowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    LifecycleResumeEffect(context) {
+        notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        onPauseOrDispose { }
+    }
+
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             AppSettings.shared.updateNotifications = granted
+            notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
         }
 
     LaunchedEffect(Unit) {
@@ -131,20 +141,35 @@ fun UpdatesScreen(
             title = stringResource(Res.string.general),
             items =
                 listOf(
-                    SwitchSettingsItem(
+                    switchSettingsItem(
                         title = stringResource(Res.string.updates_auto_check),
                         checked = AppSettings.shared.checkForUpdates,
                         onCheckedChange = { AppSettings.shared.checkForUpdates = it },
                     ),
-                    SwitchSettingsItem(
+                    switchSettingsItem(
                         title = stringResource(Res.string.updates_notifications),
-                        checked = AppSettings.shared.updateNotifications,
+                        checked = AppSettings.shared.updateNotifications && notificationsAllowed,
                         onCheckedChange = { enabled ->
                             if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else if (enabled && !notificationsAllowed) {
+                                AppSettings.shared.updateNotifications = true
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                                    ).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                )
                             } else {
                                 AppSettings.shared.updateNotifications = enabled
                             }
+                        },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(Res.string.updates_notification_settings),
+                        onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                            )
                         },
                     ),
                 ),

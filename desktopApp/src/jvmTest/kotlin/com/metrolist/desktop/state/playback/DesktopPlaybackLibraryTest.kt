@@ -109,7 +109,7 @@ class DesktopPlaybackLibraryTest {
             advanceTimeBy(1500)
             library.cancelPlaylistAddition()
             advanceUntilIdle()
-            val stopped = assertIs<PlaylistAdditionStopped>(result?.exceptionOrNull())
+            val stopped = assertIs<PlaylistAdditionStopped>(result.exceptionOrNull())
             assertEquals(3, stopped.completed)
             assertEquals(130, stopped.total)
             assertFalse(stopped.uncertain)
@@ -190,7 +190,7 @@ class DesktopPlaybackLibraryTest {
             additions.clear()
             library.addToPlaylist("LPlocal", songs) { result = it }
             runCurrent()
-            assertTrue(result?.isSuccess == true)
+            assertTrue(result.isSuccess == true)
             assertEquals(songs.map { it.id }, additions)
             library.dismissAddToPlaylist()
             assertTrue(library.showAddToPlaylistSongs.isEmpty())

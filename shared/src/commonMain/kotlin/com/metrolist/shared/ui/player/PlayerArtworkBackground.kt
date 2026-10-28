@@ -720,7 +720,7 @@ private const val LYRICS_BACKGROUND_BLUR_RADIUS_PX = 180f
 private val FullscreenBackdropBlurRadius = 48.dp
 private val FullscreenBottomBlurRadius = 96.dp
 private const val BLURRED_ARTWORK_SCRIM_ALPHA = 0.12f
-internal const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.30f
+internal const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.68f
 internal const val LEGACY_BLUR_FALLBACK_SCRIM_ALPHA = 0.56f
 
 /** Vertical gradient behind the player; [animate] slowly cycles through [colors]. */

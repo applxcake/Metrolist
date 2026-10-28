@@ -10,6 +10,7 @@ import com.metrolist.shared.model.WordTimestamp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MusicVideoLyricsRetimerTest {
@@ -40,6 +41,33 @@ class MusicVideoLyricsRetimerTest {
             agents = emptyMap(),
             lines = lines.toList(),
         )
+
+    @Test
+    fun retimesSingleTimestampAtZeroWithoutTreatingPlainLyricsAsTimed() {
+        val text = "never gonna give you up"
+        val cues = listOf(cue(text, 10000L, 5000L))
+        val timed = MlxParser.parse("[00:00.000]$text")
+        val result = assertNotNull(MusicVideoLyricsRetimer.retimeLyrics(timed, cues))
+        assertEquals(
+            10000L,
+            result.document.lines
+                .single()
+                .time,
+        )
+        assertNull(MusicVideoLyricsRetimer.retimeLyrics(MlxParser.parse(text), cues))
+    }
+
+    @Test
+    fun retimesLineStartingAtZeroWithAnEndTime() {
+        val lyrics = doc(lineEntry(0L, "never gonna give you up", endTime = 5000L))
+        val result = assertNotNull(MusicVideoLyricsRetimer.retimeLyrics(lyrics, listOf(cue("never gonna give you up", 10000L, 5000L))))
+        assertEquals(
+            10000L,
+            result.document.lines
+                .single()
+                .time,
+        )
+    }
 
     @Test
     fun retimeLyrics_wordSyncedAsr_preservesTimestampsAndDeduplicates() {

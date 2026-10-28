@@ -436,3 +436,12 @@ fun roomStateHash(
     }
     return crc xor 0xFFFFFFFFL
 }
+
+internal fun validateRoomResponse(
+    roomCode: String,
+    userId: String,
+    state: RoomState,
+) {
+    require(roomCode.isNotBlank() && userId.isNotBlank() && state.hostId.isNotBlank()) { "Missing room identifiers" }
+    require(state.roomCode == roomCode) { "Room state does not match response" }
+}

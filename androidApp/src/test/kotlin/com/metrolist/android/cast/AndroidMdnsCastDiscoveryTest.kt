@@ -4,6 +4,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Looper
 import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,10 +14,49 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.net.InetAddress
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
 class AndroidMdnsCastDiscoveryTest {
+    @Test
+    fun discoveryFailuresRetryTwiceThenReportAndStoppedSessionsDoNotRetry() {
+        val context = RuntimeEnvironment.getApplication()
+        val nsd = shadowOf(context.getSystemService(NsdManager::class.java))
+        val main = shadowOf(Looper.getMainLooper())
+        val discovery = AndroidMdnsCastDiscovery(context)
+        val errors = mutableListOf<CastError>()
+        discovery.start({}, {}, errors::add)
+        main.idle()
+        repeat(3) { attempt ->
+            nsd
+                .getDiscoveryListeners("_fcast._tcp.")
+                .orEmpty()
+                .single()
+                .onStartDiscoveryFailed("_fcast._tcp.", NsdManager.FAILURE_INTERNAL_ERROR)
+            main.idle()
+            if (attempt < 2) {
+                assertTrue(errors.isEmpty())
+                main.idleFor(Duration.ofSeconds(1))
+            }
+        }
+        assertEquals(listOf(CastError.DISCOVERY_FAILED), errors)
+        discovery.stop()
+        main.idle()
+        discovery.start({}, {}, errors::add)
+        main.idle()
+        nsd
+            .getDiscoveryListeners("_fcast._tcp.")
+            .orEmpty()
+            .single()
+            .onStartDiscoveryFailed("_fcast._tcp.", NsdManager.FAILURE_INTERNAL_ERROR)
+        main.idle()
+        discovery.stop()
+        main.idleFor(Duration.ofSeconds(2))
+        assertTrue(nsd.getDiscoveryListeners("_fcast._tcp.").orEmpty().isEmpty())
+        assertEquals(1, errors.size)
+    }
+
     @Test
     fun backgroundCallbacksAreSerializedAndOldSessionsCannotAffectRestart() {
         val context = RuntimeEnvironment.getApplication()

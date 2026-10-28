@@ -107,11 +107,14 @@ import com.metrolist.shared.generated.resources.import_error_empty_input
 import com.metrolist.shared.generated.resources.import_error_empty_playlist
 import com.metrolist.shared.generated.resources.import_error_file_read_failed
 import com.metrolist.shared.generated.resources.import_error_generic
+import com.metrolist.shared.generated.resources.import_error_incomplete_source
 import com.metrolist.shared.generated.resources.import_error_load_failed
 import com.metrolist.shared.generated.resources.import_error_local_files_require_local_playlist
 import com.metrolist.shared.generated.resources.import_error_no_library_matches
 import com.metrolist.shared.generated.resources.import_error_no_tracks_recognized
 import com.metrolist.shared.generated.resources.import_error_no_tracks_to_import
+import com.metrolist.shared.generated.resources.import_error_resolution_failed
+import com.metrolist.shared.generated.resources.import_error_track_limit
 import com.metrolist.shared.generated.resources.import_error_unsupported_link
 import com.metrolist.shared.generated.resources.import_error_unsupported_playlist_entries
 import com.metrolist.shared.generated.resources.import_error_youtube_dedicated_flow
@@ -215,10 +218,13 @@ private suspend fun resolveImportError(throwable: Throwable?): String {
         ImportErrorKey.InvalidYouTubeUrl -> getString(Res.string.import_error_empty_playlist)
         ImportErrorKey.NoTracksRecognized -> getString(Res.string.import_error_no_tracks_recognized)
         ImportErrorKey.NoTracksToImport -> getString(Res.string.import_error_no_tracks_to_import)
+        ImportErrorKey.ResolutionFailed -> getString(Res.string.import_error_resolution_failed)
+        ImportErrorKey.IncompleteSource -> getString(Res.string.import_error_incomplete_source)
         ImportErrorKey.NoLibraryMatches -> getString(Res.string.import_error_no_library_matches)
         ImportErrorKey.UnsupportedPlaylistEntries -> getString(Res.string.import_error_unsupported_playlist_entries)
         ImportErrorKey.LocalFilesRequireLocalPlaylist -> getString(Res.string.import_error_local_files_require_local_playlist)
         ImportErrorKey.FileReadFailed -> getString(Res.string.import_error_file_read_failed)
+        ImportErrorKey.TooManyTracks -> getString(Res.string.import_error_track_limit, PlaylistImportManager.MAX_PLAYLIST_TRACKS)
         ImportErrorKey.Generic -> getString(Res.string.import_error_generic)
         null -> throwable?.message ?: getString(Res.string.import_error_unsupported_link)
     }
@@ -839,9 +845,8 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         restoreFile = null
                         isRestoring = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestore(file) }
+                            val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestoreAndRestart(file) }
                             result
-                                .onSuccess { DesktopBackupRestoreManager.restart().getOrThrow() }
                                 .onFailure {
                                     isRestoring = false
                                     status = getString(Res.string.restore_failed, it.message ?: "")

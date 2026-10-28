@@ -28,6 +28,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -133,8 +135,10 @@ import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowsAppIdentity
 import com.metrolist.desktop.utils.configureLinuxWebKitRenderer
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
+import com.metrolist.desktop.utils.resolveDesktopSeedColor
 import com.metrolist.desktop.window.ObserveHyprlandRenderVisibility
 import com.metrolist.desktop.window.WindowFrame
+import com.metrolist.desktop.window.restoreWindowPosition
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
 import com.metrolist.shared.BuildConfig
@@ -148,6 +152,8 @@ import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.database_newer_version
+import com.metrolist.shared.generated.resources.desktop_display_unavailable
+import com.metrolist.shared.generated.resources.desktop_platform_unsupported
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playback_error
@@ -180,8 +186,6 @@ import com.metrolist.shared.ui.utils.desktopMouseScrollFactors
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.di.sharedModule
-import com.sun.jna.platform.win32.Advapi32Util
-import com.sun.jna.platform.win32.WinReg
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -248,22 +252,7 @@ private fun WindowScope.AppContent(
 ) {
     MetrolistTheme(
         seedColor =
-            if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
-                val value =
-                    Advapi32Util
-                        .registryGetIntValue(
-                            WinReg.HKEY_CURRENT_USER,
-                            "SOFTWARE\\Microsoft\\Windows\\DWM",
-                            "AccentColor",
-                        ).toLong()
-                val alpha = (value and 0xFF000000)
-                val green = (value and 0xFF).shl(16)
-                val blue = (value and 0xFF00)
-                val red = (value and 0xFF0000).shr(16)
-                Color((alpha or green or blue or red).toInt())
-            } else {
-                UiState.seedColor
-            },
+            resolveDesktopSeedColor(UiState.seedColor),
     ) {
         val colorScheme = MaterialTheme.colorScheme
         val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
@@ -291,6 +280,7 @@ private fun WindowScope.AppContent(
             return@MetrolistTheme
         }
         val rootFocusRequester = remember { FocusRequester() }
+        val contentFocusRequester = remember { FocusRequester() }
         var isRootFocused by remember { mutableStateOf(false) }
         var isPlayerBackgroundFocused by remember { mutableStateOf(false) }
         setSingletonImageLoaderFactory { context ->
@@ -309,7 +299,15 @@ private fun WindowScope.AppContent(
             } catch (_: Exception) {
             }
         }
-        LaunchedEffect(UiState.showFloatingSearch) { if (!UiState.showFloatingSearch) rootFocusRequester.requestFocus() }
+        var searchWasOpen by remember { mutableStateOf(false) }
+        LaunchedEffect(UiState.showFloatingSearch) {
+            if (UiState.showFloatingSearch) {
+                searchWasOpen = true
+            } else if (searchWasOpen) {
+                contentFocusRequester.requestFocus()
+                searchWasOpen = false
+            }
+        }
         LaunchedEffect(isExpandedPlayerVisible) {
             if (!isExpandedPlayerVisible && !UiState.showFloatingSearch) rootFocusRequester.requestFocus()
         }
@@ -344,11 +342,18 @@ private fun WindowScope.AppContent(
                             PointerButton.Forward -> navigator.goForward()
                             else -> Unit
                         }
-                    }.focusRequester(rootFocusRequester)
-                    .onFocusChanged { isRootFocused = it.isFocused }
-                    .focusable()
+                    }.focusRequester(contentFocusRequester)
+                    .focusRestorer(rootFocusRequester)
+                    .focusGroup()
                     .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .focusRequester(rootFocusRequester)
+                    .onFocusChanged { isRootFocused = it.isFocused }
+                    .focusable(),
+            )
             DesktopPageBoundTokenHost(GlobalContext.get().get<DesktopPageBoundTokenRuntime>())
             if (UiState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
@@ -707,7 +712,16 @@ fun main() {
 }
 
 private fun runDesktopApp() {
-    if (!isDesktopPlatformSupported()) exitProcess(1)
+    if (!isDesktopPlatformSupported()) {
+        val message = runBlocking { getString(Res.string.desktop_platform_unsupported) }
+        System.err.println(message)
+        if (!GraphicsEnvironment.isHeadless()) {
+            runCatching {
+                JOptionPane.showMessageDialog(null, message, runBlocking { getString(Res.string.app_name) }, JOptionPane.ERROR_MESSAGE)
+            }
+        }
+        exitProcess(1)
+    }
     val isLinux = OsUtil.isLinux
     if (OsUtil.isWindows) {
         System.setProperty("compose.scrolling.smooth.enabled", "false")
@@ -721,7 +735,10 @@ private fun runDesktopApp() {
     configureLinuxWindowIdentity()
     if (isLinux) {
         configureLinuxWebKitRenderer()
-        WaylandScale.ensureDisplay()
+        if (!WaylandScale.ensureDisplay()) {
+            System.err.println(runBlocking { getString(Res.string.desktop_display_unavailable) })
+            exitProcess(1)
+        }
     }
     System.setProperty("org.bytedeco.javacpp.maxPhysicalBytes", "0")
     System.setProperty("org.bytedeco.javacpp.maxBytes", "0")
@@ -827,7 +844,7 @@ private fun runDesktopApp() {
     )
 
     AuthState.loadSession()
-    if (isLinux) {
+    if (isLinux || OsUtil.isMac) {
         applicationScope.launch(Dispatchers.IO) {
             var retryDelayMs = 1_000L
             while (true) {
@@ -869,7 +886,7 @@ private fun runDesktopApp() {
     val useSystemWindowFrame = Settings.shared.enableSystemWindowFrame
 
     // Initialize system theme detection for auto dark/light mode
-    ThemeUtils
+    ThemeUtils.getCurrentThemeIsDark()
 
     application {
         if (!uiVisible) {
@@ -881,29 +898,48 @@ private fun runDesktopApp() {
         val savedWidth = Settings.shared.savedWidth
         val savedHeight = Settings.shared.savedHeight
 
-        val windowPlacement = WindowPlacement.Floating
+        val windowPlacement =
+            remember {
+                WindowPlacement.entries.firstOrNull { it.name == Settings.shared.desktopWindowPlacement } ?: WindowPlacement.Floating
+            }
+        val savedPosition =
+            remember {
+                restoreWindowPosition(
+                    Settings.shared.desktopWindowPosition,
+                    GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { it.defaultConfiguration.bounds },
+                )
+            }
 
         val windowState =
             rememberWindowState(
                 placement = windowPlacement,
-                position = WindowPosition(Alignment.Center),
-                size = DpSize(savedWidth.dp, savedHeight.dp),
+                position = savedPosition?.let { WindowPosition(it.x.dp, it.y.dp) } ?: WindowPosition(Alignment.Center),
+                size = DpSize(savedWidth.coerceAtLeast(800).dp, savedHeight.coerceAtLeast(500).dp),
             )
 
+        var lastFloatingSize by remember { mutableStateOf(windowState.size) }
+        var lastFloatingPosition by remember { mutableStateOf(windowState.position) }
+        SideEffect {
+            if (windowState.placement == WindowPlacement.Floating) {
+                lastFloatingSize = windowState.size
+                lastFloatingPosition = windowState.position
+            }
+        }
         DisposableEffect(windowState) {
             onDispose {
-                if (windowState.placement == WindowPlacement.Floating) {
-                    Settings.shared.savedWidth =
-                        windowState.size.width.value
-                            .toInt()
-                    Settings.shared.savedHeight =
-                        windowState.size.height.value
-                            .toInt()
+                Settings.shared.savedWidth = lastFloatingSize.width.value.toInt()
+                Settings.shared.savedHeight = lastFloatingSize.height.value.toInt()
+                (lastFloatingPosition as? WindowPosition.Absolute)?.let {
+                    Settings.shared.desktopWindowPosition = "${it.x.value.toInt()},${it.y.value.toInt()}"
                 }
+                Settings.shared.desktopWindowPlacement = windowState.placement.name
             }
         }
 
-        val lastNormalPlacement = remember { mutableStateOf(windowPlacement) }
+        val lastNormalPlacement =
+            remember {
+                mutableStateOf(windowPlacement.takeUnless { it == WindowPlacement.Fullscreen } ?: WindowPlacement.Floating)
+            }
 
         LaunchedEffect(windowState.placement) {
             if (windowState.placement != WindowPlacement.Fullscreen) {
@@ -917,22 +953,7 @@ private fun runDesktopApp() {
         @Suppress("DEPRECATION")
         val logoPainter = painterResource("logo.svg")
         val iconColor =
-            if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
-                val value =
-                    Advapi32Util
-                        .registryGetIntValue(
-                            WinReg.HKEY_CURRENT_USER,
-                            "SOFTWARE\\Microsoft\\Windows\\DWM",
-                            "AccentColor",
-                        ).toLong()
-                val alpha = (value and 0xFF000000)
-                val green = (value and 0xFF).shl(16)
-                val blue = (value and 0xFF00)
-                val red = (value and 0xFF0000).shr(16)
-                Color((alpha or green or blue or red).toInt())
-            } else {
-                UiState.seedColor
-            }
+            resolveDesktopSeedColor(UiState.seedColor)
 
         val dynamicIcon =
             remember(iconColor) {
@@ -1003,6 +1024,7 @@ private fun runDesktopApp() {
             remember {
                 setOf(
                     Screen.Home,
+                    Screen.Search,
                     Screen.Library,
                     Screen.History,
                     Screen.Statistics,

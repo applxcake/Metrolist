@@ -48,8 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -181,7 +181,7 @@ fun HistoryContent(
     val timeZone = TimeZone.currentSystemDefault()
     val day = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(timeZone).date
     val grouped =
-        remember(displayedEntries, sortMode, day, timeZone, bucketLabels, formatMonth, Locale.current) {
+        remember(displayedEntries, sortMode, day, timeZone, bucketLabels, formatMonth, LocalLocale.current) {
             if (sortMode == HistorySortMode.NEWEST || sortMode == HistorySortMode.OLDEST) {
                 groupHistory(displayedEntries, nowMs, bucketLabels, formatMonth, timeZone)
             } else {

@@ -21,6 +21,7 @@ fun SwipeGestureHandler(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     removeOnSwipeLeft: Boolean = false,
+    enableSwipeRight: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -34,6 +35,7 @@ fun SwipeGestureHandler(
         modifier = modifier,
         enabled = enabled && !isGuest,
         removeOnSwipeLeft = removeOnSwipeLeft,
+        enableSwipeRight = enableSwipeRight,
         content = content,
     )
 }

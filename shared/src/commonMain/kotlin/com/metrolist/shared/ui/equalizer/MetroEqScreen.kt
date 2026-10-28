@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +70,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,13 +84,16 @@ import com.metrolist.shared.equalizer.EqualizerProfile
 import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.equalizer.FilterType
 import com.metrolist.shared.equalizer.MAX_AUDIO_BOOST_DB
+import com.metrolist.shared.equalizer.MAX_EQUALIZER_BAND_GAIN_DB
 import com.metrolist.shared.equalizer.MIN_AUDIO_PREAMP_DB
+import com.metrolist.shared.equalizer.MIN_EQUALIZER_BAND_GAIN_DB
 import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.equalizer.searchAutoEqModels
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.adjust_audio_equalizer
 import com.metrolist.shared.generated.resources.audio_boost
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.eq_disabled
@@ -98,11 +103,14 @@ import com.metrolist.shared.generated.resources.equalizer_band_gain
 import com.metrolist.shared.generated.resources.equalizer_create_custom
 import com.metrolist.shared.generated.resources.equalizer_invalid_profile
 import com.metrolist.shared.generated.resources.equalizer_profile_count
+import com.metrolist.shared.generated.resources.equalizer_stream_unavailable
 import com.metrolist.shared.generated.resources.equalizer_usage_warning
 import com.metrolist.shared.generated.resources.import_from_file
 import com.metrolist.shared.generated.resources.import_profile
 import com.metrolist.shared.generated.resources.loudness_value
 import com.metrolist.shared.generated.resources.metroeq_custom_profile
+import com.metrolist.shared.generated.resources.metroeq_delete_profile_confirm
+import com.metrolist.shared.generated.resources.metroeq_discard_changes
 import com.metrolist.shared.generated.resources.metroeq_peak_reduction
 import com.metrolist.shared.generated.resources.metroeq_preset_bass
 import com.metrolist.shared.generated.resources.metroeq_preset_flat
@@ -114,6 +122,7 @@ import com.metrolist.shared.generated.resources.metroeq_presets
 import com.metrolist.shared.generated.resources.metroeq_profile_name
 import com.metrolist.shared.generated.resources.metroeq_profiles
 import com.metrolist.shared.generated.resources.metroeq_save_as
+import com.metrolist.shared.generated.resources.metroeq_switch_profile_confirm
 import com.metrolist.shared.generated.resources.metroeq_unsaved_changes
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.sample_rate_value
@@ -122,6 +131,7 @@ import com.metrolist.shared.generated.resources.saved
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.wizard_multiple_variants
 import com.metrolist.shared.generated.resources.wizard_no_models
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import kotlinx.coroutines.CancellationException
@@ -142,6 +152,7 @@ import kotlin.math.roundToInt
 fun MetroEqScreen(
     rememberProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
     allowAutoEqSearch: Boolean = true,
+    isAudioProcessingAvailable: Boolean = true,
 ) {
     var searchingAutoEq by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<StringResource?>(null) }
@@ -151,20 +162,29 @@ fun MetroEqScreen(
                 runCatching { EqualizerProfiles.importText(fileName, content) }
                     .fold({ null }, { Res.string.equalizer_invalid_profile })
         }
-    AnimatedContent(targetState = searchingAutoEq, modifier = Modifier.fillMaxSize()) { autoEq ->
-        if (autoEq) {
-            AutoEqPage(onBack = { searchingAutoEq = false }, onDismiss = { searchingAutoEq = false })
-        } else {
-            ProfilesPage(
-                error = importError,
-                onImportFile = pickFile,
-                onSearchAutoEq =
-                    if (allowAutoEqSearch) {
-                        { searchingAutoEq = true }
-                    } else {
-                        null
-                    },
+    Column(Modifier.fillMaxSize()) {
+        if (!isAudioProcessingAvailable) {
+            Text(
+                stringResource(Res.string.equalizer_stream_unavailable),
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                color = MaterialTheme.colorScheme.error,
             )
+        }
+        AnimatedContent(targetState = searchingAutoEq, modifier = Modifier.weight(1f)) { autoEq ->
+            if (autoEq) {
+                AutoEqPage(onBack = { searchingAutoEq = false }, onDismiss = { searchingAutoEq = false })
+            } else {
+                ProfilesPage(
+                    error = importError,
+                    onImportFile = pickFile,
+                    onSearchAutoEq =
+                        if (allowAutoEqSearch) {
+                            { searchingAutoEq = true }
+                        } else {
+                            null
+                        },
+                )
+            }
         }
     }
 }
@@ -183,6 +203,57 @@ private fun ProfilesPage(
     val customProfileName = stringResource(Res.string.metroeq_custom_profile)
     var profileName by remember(activeId, currentTitle) { mutableStateOf(currentTitle ?: customProfileName) }
     val focusManager = LocalFocusManager.current
+    var deletingProfile by remember { mutableStateOf<EqualizerProfile?>(null) }
+    var pendingProfileChange by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val hasUnsavedChanges = EqualizerProfiles.hasUnsavedChanges || profileName != (currentTitle ?: customProfileName)
+
+    fun changeProfile(action: () -> Unit) {
+        if (hasUnsavedChanges) pendingProfileChange = action else action()
+    }
+
+    deletingProfile?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { deletingProfile = null },
+            title = { Text(stringResource(Res.string.delete)) },
+            text = { Text(stringResource(Res.string.metroeq_delete_profile_confirm, profile.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    EqualizerProfiles.delete(profile.id)
+                    deletingProfile = null
+                }) {
+                    Text(stringResource(Res.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingProfile = null }) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
+    }
+    pendingProfileChange?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pendingProfileChange = null },
+            title = { Text(stringResource(Res.string.metroeq_unsaved_changes)) },
+            text = { Text(stringResource(Res.string.metroeq_switch_profile_confirm)) },
+            confirmButton = {
+                TextButton(enabled = profileName.isNotBlank(), onClick = {
+                    EqualizerProfiles.saveCurrent(profileName)
+                    pendingProfileChange = null
+                    action()
+                }) { Text(stringResource(Res.string.save)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        pendingProfileChange = null
+                        action()
+                    }) {
+                        Text(stringResource(Res.string.metroeq_discard_changes))
+                    }
+                    TextButton(onClick = { pendingProfileChange = null }) { Text(stringResource(Res.string.cancel)) }
+                }
+            },
+        )
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -219,7 +290,7 @@ private fun ProfilesPage(
                             text = { Text(stringResource(Res.string.eq_disabled)) },
                             onClick = {
                                 selectingProfile = false
-                                EqualizerProfiles.setActive(null)
+                                changeProfile { EqualizerProfiles.setActive(null) }
                             },
                         )
                         Text(
@@ -233,7 +304,7 @@ private fun ProfilesPage(
                                 text = { Text(title) },
                                 onClick = {
                                     selectingProfile = false
-                                    EqualizerProfiles.activatePreset(choice, title)
+                                    changeProfile { EqualizerProfiles.activatePreset(choice, title) }
                                 },
                             )
                         }
@@ -248,7 +319,7 @@ private fun ProfilesPage(
                                     text = { Text(profile.name) },
                                     onClick = {
                                         selectingProfile = false
-                                        EqualizerProfiles.setActive(profile.id)
+                                        changeProfile { EqualizerProfiles.setActive(profile.id) }
                                     },
                                 )
                             }
@@ -265,9 +336,7 @@ private fun ProfilesPage(
                 )
                 Text(
                     stringResource(
-                        if (EqualizerProfiles.hasUnsavedChanges ||
-                            profileName != currentTitle
-                        ) {
+                        if (hasUnsavedChanges) {
                             Res.string.metroeq_unsaved_changes
                         } else {
                             Res.string.saved
@@ -293,7 +362,10 @@ private fun ProfilesPage(
                     enabled = profileName.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(Res.string.metroeq_save_as)) }
-                FilledTonalButton(onClick = { EqualizerProfiles.createCustom(customProfileName) }, modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(
+                    onClick = { changeProfile { EqualizerProfiles.createCustom(customProfileName) } },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(stringResource(Res.string.equalizer_create_custom))
                 }
                 if (onImportFile != null || onSearchAutoEq != null) {
@@ -308,7 +380,7 @@ private fun ProfilesPage(
                                     text = { Text(stringResource(Res.string.eq_wizard)) },
                                     onClick = {
                                         importing = false
-                                        search()
+                                        changeProfile(search)
                                     },
                                 )
                             }
@@ -317,7 +389,7 @@ private fun ProfilesPage(
                                     text = { Text(stringResource(Res.string.import_from_file)) },
                                     onClick = {
                                         importing = false
-                                        import()
+                                        changeProfile(import)
                                     },
                                 )
                             }
@@ -325,7 +397,7 @@ private fun ProfilesPage(
                     }
                 }
                 if (activeProfile != null && profiles.any { it.id == activeId }) {
-                    TextButton(onClick = { EqualizerProfiles.delete(activeProfile.id) }, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { deletingProfile = activeProfile }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(Res.string.delete))
                     }
                 }
@@ -409,7 +481,7 @@ private fun EqualizerGraph(profile: EqualizerProfile?) {
     ) {
         val current = latestProfile ?: return
         if (!editableBand(index)) return
-        val updatedGain = (round(gain * 2) / 2).coerceIn(-12.0, 12.0)
+        val updatedGain = (round(gain * 2) / 2).coerceIn(MIN_EQUALIZER_BAND_GAIN_DB, MAX_EQUALIZER_BAND_GAIN_DB)
         if (current.bands[index].gain == updatedGain) return
         val updated = current.bands.toMutableList()
         updated[index] = updated[index].copy(gain = updatedGain)
@@ -549,11 +621,18 @@ private fun EqualizerGraph(profile: EqualizerProfile?) {
                 }
             }
             if (editableBand(selectedBand)) {
+                val bandLabel = stringResource(Res.string.equalizer_band_gain, band.frequency.toInt().toString(), band.gain.toString())
+                val gainState =
+                    rememberSliderState(
+                        value = band.gain.toFloat(),
+                        trackRange = MIN_EQUALIZER_BAND_GAIN_DB.toFloat()..MAX_EQUALIZER_BAND_GAIN_DB.toFloat(),
+                        steps = ((MAX_EQUALIZER_BAND_GAIN_DB - MIN_EQUALIZER_BAND_GAIN_DB) * 2).toInt() - 1,
+                    )
+                gainState.value = band.gain.toFloat()
                 Slider(
-                    value = band.gain.toFloat().coerceIn(-12f, 12f),
+                    state = gainState,
                     onValueChange = { updateGain(selectedBand, it.toDouble()) },
-                    valueRange = -12f..12f,
-                    steps = 47,
+                    modifier = Modifier.semantics { contentDescription = bandLabel },
                 )
             }
         }
@@ -585,11 +664,23 @@ private fun PreampControl() {
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(stringResource(Res.string.loudness_value, preamp.toInt().toString()), style = MaterialTheme.typography.labelLarge)
+            val boostLabel = stringResource(Res.string.audio_boost)
+            val boostValue = stringResource(Res.string.loudness_value, preamp.toInt().toString())
+            val preampState =
+                rememberSliderState(
+                    value = preamp,
+                    trackRange = MIN_AUDIO_PREAMP_DB.toFloat()..MAX_AUDIO_BOOST_DB.toFloat(),
+                    steps = (MAX_AUDIO_BOOST_DB - MIN_AUDIO_PREAMP_DB).toInt() - 1,
+                )
+            preampState.value = preamp
             Slider(
-                value = preamp,
+                state = preampState,
                 onValueChange = { EqualizerProfiles.setPreamp(it.toDouble()) },
-                valueRange = MIN_AUDIO_PREAMP_DB.toFloat()..MAX_AUDIO_BOOST_DB.toFloat(),
-                steps = (MAX_AUDIO_BOOST_DB - MIN_AUDIO_PREAMP_DB).toInt() - 1,
+                modifier =
+                    Modifier.semantics {
+                        contentDescription = boostLabel
+                        stateDescription = boostValue
+                    },
             )
             Box(Modifier.fillMaxWidth().height(24.dp)) {
                 if (reduction >= 0.5f) {

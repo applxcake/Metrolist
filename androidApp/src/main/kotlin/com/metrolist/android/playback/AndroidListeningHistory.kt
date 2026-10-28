@@ -1,23 +1,28 @@
 package com.metrolist.android.playback
 
-import com.metrolist.android.data.PlayHistoryRepository
+import android.os.SystemClock
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal class AndroidListeningHistory(
     private val player: AndroidPlaybackPlayer,
     private val scope: CoroutineScope,
-    private val historyRepository: PlayHistoryRepository,
+    private val recordPlay: suspend (SongItem, Long) -> Unit,
+    private val nowMs: () -> Long = SystemClock::elapsedRealtime,
+    private val writerScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
+    private var pendingWrite: Job? = null
     private var listeningSongId: String? = null
     private var lastListeningSong: SongItem? = null
     private var listeningPlayStartMs: Long = 0L
@@ -44,7 +49,7 @@ internal class AndroidListeningHistory(
             val song = player.currentSong.value
             listeningSongId = song?.id
             lastListeningSong = song
-            listeningPlayStartMs = System.currentTimeMillis()
+            listeningPlayStartMs = nowMs()
             listeningAccumulatedMs = 0L
             listeningIsPlaying = player.isPlaying.value
         }
@@ -52,60 +57,69 @@ internal class AndroidListeningHistory(
 
     fun start() {
         scope.launch {
-            player.isPlaying.collectLatest { isPlaying ->
-                if (!enabled) return@collectLatest
-                if (isPlaying && !listeningIsPlaying) {
-                    listeningPlayStartMs = System.currentTimeMillis()
-                    listeningIsPlaying = true
-                } else if (!isPlaying && listeningIsPlaying) {
-                    listeningAccumulatedMs += (System.currentTimeMillis() - listeningPlayStartMs).coerceAtLeast(0L)
-                    listeningIsPlaying = false
-                }
-            }
+            observeAndroidScrobbles(player, ::onPlaybackState)
         }
-        scope.launch {
-            player.currentSong.collectLatest { song ->
-                if (!enabled) return@collectLatest
-                val previous = lastListeningSong
-                val previousSongId = listeningSongId
-                val previousPlayTime =
-                    if (previousSongId != null) {
-                        var totalPlayTime = listeningAccumulatedMs
-                        if (listeningIsPlaying) {
-                            totalPlayTime += (System.currentTimeMillis() - listeningPlayStartMs).coerceAtLeast(0L)
-                        }
-                        totalPlayTime
-                    } else {
-                        null
-                    }
-                if (previous != null && previousSongId != null && previousPlayTime != null) {
-                    scope.launch { recordLocalPlayIfQualified(previous, previousPlayTime) }
-                }
-                lastListeningSong = song
-                listeningSongId = song?.id
-                listeningAccumulatedMs = 0L
-                listeningPlayStartMs = System.currentTimeMillis()
-            }
+    }
+
+    internal fun onPlaybackState(
+        song: SongItem?,
+        playing: Boolean,
+        newPlayback: Boolean,
+    ) {
+        if (!enabled) return
+        if (newPlayback || song?.id != listeningSongId) {
+            finishSession()
+            lastListeningSong = song
+            listeningSongId = song?.id
         }
+        if (playing && !listeningIsPlaying) {
+            listeningPlayStartMs = nowMs()
+        } else if (!playing && listeningIsPlaying) {
+            listeningAccumulatedMs += (nowMs() - listeningPlayStartMs).coerceAtLeast(0L)
+        }
+        listeningIsPlaying = playing
+    }
+
+    private fun finishSession() {
+        val song = lastListeningSong
+        val playTime =
+            listeningAccumulatedMs +
+                if (listeningIsPlaying) (nowMs() - listeningPlayStartMs).coerceAtLeast(0L) else 0L
+        lastListeningSong = null
+        listeningSongId = null
+        listeningAccumulatedMs = 0L
+        listeningIsPlaying = false
+        if (song != null && enabled && !Settings.shared.pauseListenHistory && playTime >= Settings.shared.historyDuration * 1000L) {
+            val previousWrite = pendingWrite
+            pendingWrite =
+                writerScope.launch {
+                    previousWrite?.join()
+                    recordLocalPlayIfQualified(song, playTime)
+                }
+        }
+    }
+
+    fun flush(): Job? {
+        finishSession()
+        val write = pendingWrite
+        if (write == null) writerScope.cancel() else write.invokeOnCompletion { writerScope.cancel() }
+        return write
     }
 
     private suspend fun recordLocalPlayIfQualified(
         song: SongItem,
         playTimeMs: Long,
     ) {
-        val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
-        if (!enabled || playTimeMs < minDurationMs || Settings.shared.pauseListenHistory) return
         Logger.i(REPORTING_TAG, "local-history attempt")
         try {
             withContext(Dispatchers.IO) {
-                historyRepository.recordLocalPlay(song, playTimeMs)
+                recordPlay(song, playTimeMs)
             }
             Logger.i(REPORTING_TAG, "local-history outcome=success")
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Logger.w(REPORTING_TAG, "local-history outcome=failure type=${error::class.simpleName}")
-            throw error
         }
     }
 }

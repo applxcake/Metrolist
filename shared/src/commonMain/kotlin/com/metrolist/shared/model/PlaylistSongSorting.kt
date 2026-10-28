@@ -24,6 +24,15 @@ fun List<SongItem>.sortedForPlaylist(
 ): List<SongItem> {
     if (sort == PlaylistSongSort.ORIGINAL) return this
     if (sort == PlaylistSongSort.DATE_ADDED) {
+        if (dateAddedOrder == SortDirection.ASCENDING && all { it.playlistAddedOrder != null }) {
+            return if (direction ==
+                SortDirection.ASCENDING
+            ) {
+                sortedBy { it.playlistAddedOrder }
+            } else {
+                sortedByDescending { it.playlistAddedOrder }
+            }
+        }
         return if (direction == dateAddedOrder) this else asReversed()
     }
 
@@ -175,12 +184,13 @@ fun YTItem.librarySearchKey(): String =
         is SongItem -> "song:$id"
     }
 
-fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String = playlistSetVideoId ?: "$id@$fallbackIndex"
+fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String =
+    playlistSetVideoId ?: playlistLocalMappingId?.let { "local:$it" } ?: "$id@$fallbackIndex"
 
 fun List<SongItem>.playlistLazyItemKeys(): List<String> {
     val occurrences = mutableMapOf<String, Int>()
     return map { song ->
-        val identity = song.playlistSetVideoId ?: song.id
+        val identity = song.playlistSetVideoId ?: song.playlistLocalMappingId?.let { "local:$it" } ?: song.id
         val occurrence = occurrences[identity] ?: 0
         occurrences[identity] = occurrence + 1
         "playlist_song:$identity@$occurrence"

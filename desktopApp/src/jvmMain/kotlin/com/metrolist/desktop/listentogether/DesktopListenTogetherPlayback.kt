@@ -43,6 +43,8 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
 
     override fun playbackInstanceId(): Long? = PlayerState.player.currentPlaybackInstanceId.takeIf { it != 0L }
 
+    override fun currentQueueTitle(): String? = PlayerState.currentQueueTitle()
+
     override fun currentQueueIndex(): Int = PlayerState.queue.currentIndex.value
 
     override suspend fun playQueueFromRemote(
@@ -61,6 +63,8 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
         PlayerState.setQueueTitleFromSync(title)
         DesktopDeviceConnect.manager.remote.localStateChanged(trackChanged = true)
     }
+
+    override fun setQueueTitleFromRemote(title: String?) = PlayerState.setQueueTitleFromSync(title)
 
     override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
         PlayerState.replaceUpcomingQueueFromListenTogether(songs)

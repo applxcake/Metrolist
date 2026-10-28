@@ -109,6 +109,7 @@ data class SharedSettingsHost(
     val currentSeedColor: Long? = null,
     val onSeedColorSelected: (Long) -> Unit = {},
     val playbackSpeedEnabled: Boolean = true,
+    val isAudioProcessingAvailable: Boolean = true,
     val playbackSpeedOverride: Float? = null,
     val playbackSpeedDescription: String? = null,
     val homeSections: List<SettingsHomeSection> = emptyList(),
@@ -192,6 +193,7 @@ data class SettingsPageRegistration(
     val tone: SettingsTone,
     val groups: List<SettingsGroupRegistration>,
     val custom: Boolean = false,
+    val searchTerms: List<String> = emptyList(),
 )
 
 data class SettingsRootGroupRegistration(
@@ -439,8 +441,9 @@ internal class SettingsUiRegistryBuilder {
         subtitle: String,
         icon: ImageVector,
         tone: SettingsTone,
+        searchTerms: List<String> = emptyList(),
     ) {
-        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, emptyList(), custom = true)
+        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, emptyList(), custom = true, searchTerms = searchTerms)
     }
 
     fun rootGroup(

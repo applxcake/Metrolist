@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.shared.generated.resources.Res
@@ -56,7 +57,9 @@ internal fun <T : Any> ProviderLoginDialog(
 ) {
     ProviderLoginWindow(title, onDismissRequest) {
         val webKitAvailable = rememberLinuxWebKitAvailable()
-        if (!webKitAvailable && !OsUtil.isWindows && !OsUtil.isMac) {
+        if (webKitAvailable == null) {
+            WebViewAvailabilityLoading()
+        } else if (!webKitAvailable && !OsUtil.isWindows && !OsUtil.isMac) {
             WebViewUnavailableContent(
                 title = title,
                 onDismissRequest = onDismissRequest,

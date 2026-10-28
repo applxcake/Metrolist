@@ -20,6 +20,27 @@ import kotlin.test.assertTrue
 
 class DesktopPlatformSettingsTest {
     @Test
+    fun providerAiKeysMigrateToAndRemainInTheSecretStore() {
+        val root = createTempDirectory("provider-ai-keys").toFile()
+        try {
+            val file = File(root, "settings.properties")
+            val public = Properties().apply { setProperty("lyricsAiApiKeys", "test-provider-keys") }
+            file.outputStream().use { public.store(it, null) }
+            val secrets = UnavailableSecretStore(File(root, "secrets.properties"), RuntimeException("Test store"))
+            migratePublicSecrets(public, secrets, file)
+            assertEquals("test-provider-keys", secrets.get("lyricsAiApiKeys"))
+            assertFalse(loadPublicProperties(file).containsKey("lyricsAiApiKeys"))
+            val settings = DesktopFileSettings(file, public, secrets)
+            settings.putString("lyricsAiApiKeys", "updated-test-keys")
+            settings.flush()
+            assertEquals("updated-test-keys", secrets.get("lyricsAiApiKeys"))
+            assertFalse(loadPublicProperties(file).containsKey("lyricsAiApiKeys"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun largeAtomicWritesDoNotRequirePayloadSizedDirectBuffers() {
         val root = createTempDirectory("desktop-settings-direct-memory").toFile()
         val output = File(root, "process.log")

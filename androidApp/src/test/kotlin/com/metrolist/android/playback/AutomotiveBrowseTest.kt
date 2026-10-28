@@ -8,6 +8,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.disk.DiskCache
+import com.metrolist.android.R
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.YouTubeRepository
@@ -79,7 +80,7 @@ class AutomotiveBrowseTest {
             @Suppress("DEPRECATION")
             private val labels =
                 object : Resources(baseContext.assets, baseContext.resources.displayMetrics, baseContext.resources.configuration) {
-                    override fun getString(id: Int): String = id.toString()
+                    override fun getString(id: Int): String = if (id == R.string.downloads) "Pobrane" else id.toString()
                 }
 
             override fun getResources(): Resources = labels
@@ -363,7 +364,7 @@ class AutomotiveBrowseTest {
             val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { connected })
             val onlineItem = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 0, 1).single()
             connected = false
-            assertEquals(listOf("song", "episode"), library.resolveSongQueue(onlineItem)!!.songs.map { it.id })
+            assertEquals(null, library.resolveSongQueue(onlineItem))
             val item = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 1, 1).single()
             assertEquals(listOf("song", "episode"), library.resolveSongQueue(item)!!.songs.map { it.id })
             assertEquals(1, library.resolveSongQueue(item)!!.startIndex)
@@ -790,6 +791,149 @@ class AutomotiveBrowseTest {
                     .isEmpty(),
             )
             assertEquals(1, edits)
+        }
+
+    @Test
+    fun canonicalAlbumMembershipIsBrowsableAndVoicePlayableWithoutAMap() =
+        runBlocking {
+            val date = LocalDateTime(2026, 1, 1, 0, 0)
+            database.dao().upsert(AlbumEntity("canonical-album", title = "Canonical album", songCount = 1, duration = 1))
+            database.dao().insert(SongEntity("canonical", "Canonical", albumId = "canonical-album", inLibrary = date))
+            val library = AutomotiveMediaLibrary(context, database, repository, { false })
+            assertEquals(
+                listOf("canonical"),
+                library.children(AutomotiveMediaIds.album("canonical-album"), 0, 20).map {
+                    AutomotiveMediaIds.songId(it.mediaId)
+                },
+            )
+            assertEquals(
+                listOf(
+                    "canonical",
+                ),
+                library.resolveVoiceSearch(VoiceSearchRequest("Canonical album", VoiceSearchFocus.ALBUM)).songs.map {
+                    it.id
+                },
+            )
+        }
+
+    @Test
+    fun songPagesUseDisplayedTitlesAndRebuildTheFullFilteredQueueOnlyOnSelection() =
+        runBlocking {
+            val date = LocalDateTime(2026, 1, 1, 0, 0)
+            database.dao().insert(SongEntity("renamed", "Zzz", customTitle = "Aaa", inLibrary = date))
+            repeat(210) { index -> database.dao().insert(SongEntity("track-$index", "Track %03d".format(index), inLibrary = date)) }
+            Settings.shared.blockedSongIds = "episode,track-0"
+            val library = AutomotiveMediaLibrary(context, database, repository, { false })
+            val first = library.children(AutomotiveMediaIds.SONGS, 0, 2)
+            assertEquals(listOf("renamed", "song"), first.map { AutomotiveMediaIds.songId(it.mediaId) })
+            val second = library.children(AutomotiveMediaIds.SONGS, 1, 2)
+            assertEquals(listOf("track-1", "track-2"), second.map { AutomotiveMediaIds.songId(it.mediaId) })
+            val selected = library.resolveSongQueue(second.last())!!
+            assertEquals(3, selected.startIndex)
+            assertEquals(211, selected.songs.size)
+            assertEquals("track-209", selected.songs.last().id)
+        }
+
+    @Test
+    fun removedFavouriteSelectionCannotStartAnotherSong() =
+        runBlocking {
+            val liked = listOf("first", "removed", "last").map { SongItem(it, it, null, emptyList(), null) }
+            Settings.shared.likedSongsJson = Json.encodeToString(liked)
+            SongLikeState.refreshFromSettings()
+            try {
+                val library = library()
+                val selection = library.children(AutomotiveMediaIds.LIKED, 0, 3)[1]
+                Settings.shared.likedSongsJson = Json.encodeToString(liked.filterNot { it.id == "removed" })
+                SongLikeState.refreshFromSettings()
+                assertEquals(null, library.resolveSongQueue(selection))
+            } finally {
+                Settings.shared.likedSongsJson = "[]"
+                SongLikeState.refreshFromSettings()
+            }
+        }
+
+    @Test
+    fun offlineVoiceMatchesPunctuationCollectionsArtistsAndAlbums() =
+        runBlocking {
+            database.dao().insert(PlaylistEntity("road", "Road Trip!", isLocal = true))
+            database.dao().insert(PlaylistSongMap(playlistId = "road", songId = "song"))
+            val library = AutomotiveMediaLibrary(context, database, repository, { false })
+            for (request in listOf(
+                VoiceSearchRequest("Road Trip", VoiceSearchFocus.PLAYLIST),
+                VoiceSearchRequest("Artist"),
+                VoiceSearchRequest("Album"),
+            )) {
+                assertEquals(listOf("song"), library.resolveVoiceSearch(request).songs.map { it.id })
+            }
+            val downloads = VoiceSearchRequest(context.getString(R.string.downloads), VoiceSearchFocus.PLAYLIST)
+            assertEquals(listOf(KIND_DOWNLOAD), library.resolveVoiceSearch(downloads).songs.map { it.id })
+            database.dao().insert(SongEntity("exact-title", "Artist", inLibrary = LocalDateTime(2026, 1, 1, 0, 0)))
+            assertEquals(listOf("exact-title"), library.resolveVoiceSearch(VoiceSearchRequest("Artist")).songs.map { it.id })
+        }
+
+    @Test
+    fun bookmarkedEntitiesAreListedWithoutIndividuallySavedTracks() =
+        runBlocking {
+            val date = LocalDateTime(2026, 1, 1, 0, 0)
+            database.dao().upsert(AlbumEntity("bookmark", title = "Bookmark", songCount = 0, duration = 0, bookmarkedAt = date))
+            database.dao().upsert(ArtistEntity("bookmark", "Bookmark", bookmarkedAt = date))
+            val library = AutomotiveMediaLibrary(context, database, repository, { false })
+            assertTrue(library.children(AutomotiveMediaIds.ALBUMS, 0, 20).any { it.mediaId == AutomotiveMediaIds.album("bookmark") })
+            assertTrue(library.children(AutomotiveMediaIds.ARTISTS, 0, 20).any { it.mediaId == AutomotiveMediaIds.artist("bookmark") })
+            assertEquals(
+                1,
+                database
+                    .dao()
+                    .albumsByNameAsc()
+                    .first()
+                    .size,
+            )
+            assertEquals(
+                1,
+                database
+                    .dao()
+                    .artistsByNameAsc()
+                    .first()
+                    .size,
+            )
+        }
+
+    @Test
+    fun blockedRemotePageLoadsTheNextPlayablePage() =
+        runBlocking {
+            client.close()
+            var requests = 0
+            client =
+                HttpClient(
+                    MockEngine { request ->
+                        requests++
+                        val continued = (request.body as TextContent).text.contains("continuation")
+                        respond(
+                            if (continued) {
+                                playlistResponse(listOf("playable"), continuationPage = true)
+                            } else {
+                                playlistResponse(listOf("blocked"), continuation = "next")
+                            },
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client))
+            Settings.shared.blockedSongIds = "blocked"
+            val library = library()
+            val page = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 0, 1)
+            assertEquals(listOf("playable"), page.map { AutomotiveMediaIds.songId(it.mediaId) })
+            assertEquals(2, requests)
+            assertEquals(listOf("playable"), library.resolveSongQueue(page.single())!!.songs.map { it.id })
+        }
+
+    @Test
+    fun cachedSearchRechecksBlockingBeforeReturningResults() =
+        runBlocking {
+            val library = AutomotiveMediaLibrary(context, database, repository, { false })
+            assertEquals(listOf("song"), library.searchSongs("Song").map { it.id })
+            Settings.shared.blockedSongIds = "song"
+            assertTrue(library.search("Song", 0, 20).isEmpty())
         }
 
     private fun playlistResponse(

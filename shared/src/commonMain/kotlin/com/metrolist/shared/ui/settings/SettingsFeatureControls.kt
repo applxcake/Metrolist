@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -407,12 +408,12 @@ internal fun ThemeSeedColorSetting(
     val presets =
         remember {
             listOf(
-                Color(0xFF6750A4),
-                Color(0xFF006A6A),
-                Color(0xFF386A20),
-                Color(0xFF8C4A60),
-                Color(0xFF9C4146),
-                Color(0xFF765A00),
+                Color(0xFF6750A4) to Res.string.theme_color_purple,
+                Color(0xFF006A6A) to Res.string.theme_color_teal,
+                Color(0xFF386A20) to Res.string.theme_color_green,
+                Color(0xFF8C4A60) to Res.string.theme_color_rose,
+                Color(0xFF9C4146) to Res.string.theme_color_red,
+                Color(0xFF765A00) to Res.string.theme_color_gold,
             )
         }
     Column(
@@ -422,15 +423,19 @@ internal fun ThemeSeedColorSetting(
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            presets.forEach { color ->
-                val selected = color.toHexRgb() == selectedColor.toHexRgb()
+            presets.forEach { (color, labelResource) ->
+                val label = stringResource(labelResource)
+                val isSelected = color.toHexRgb() == selectedColor.toHexRgb()
                 Surface(
                     modifier =
                         Modifier
                             .size(40.dp)
-                            .border(
-                                width = if (selected) 3.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                            .semantics {
+                                contentDescription = label
+                                selected = isSelected
+                            }.border(
+                                width = if (isSelected) 3.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
                                 shape = CircleShape,
                             ),
                     shape = CircleShape,

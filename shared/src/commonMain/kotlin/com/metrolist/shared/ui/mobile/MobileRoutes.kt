@@ -1,12 +1,12 @@
 package com.metrolist.shared.ui.mobile
 
+import com.metrolist.shared.listentogether.parseListenTogetherInvitation
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.settings.SettingsPageId
-import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 
 internal sealed interface MobileRoute {
@@ -146,23 +146,12 @@ internal fun routeForMobileItem(item: YTItem): MobileRoute? =
 internal fun String.isLikedMusicPlaylistId(): Boolean = this == "LM" || this == "VLLM" || startsWith("LM:")
 
 private val youtubeVideoId = Regex("^[A-Za-z0-9_-]{11}$")
-private val listenTogetherRoomCode = Regex("^[A-Za-z0-9]{8}$")
-
-private fun listenTogetherInvitation(code: String?): MobileDeepLink? =
-    code?.takeIf(listenTogetherRoomCode::matches)?.let {
-        MobileDeepLink.Destination(MobileRoute.ListenTogether(it.uppercase()))
-    }
 
 internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
+    parseListenTogetherInvitation(callback)?.let { return MobileDeepLink.Destination(MobileRoute.ListenTogether(it)) }
     val uri = runCatching { Url(callback.replace("metrolist://", "https://app.metrolist/")) }.getOrNull()
     val path = uri?.encodedPath?.trim('/') ?: callback.removePrefix("metrolist://").substringBefore('?').trim('/')
-    if (!callback.startsWith("metrolist://")) {
-        return if (uri?.protocol == URLProtocol.HTTPS && uri.host.equals("metrolist.cc", ignoreCase = true) && path == "listen") {
-            listenTogetherInvitation(uri.parameters["code"])
-        } else {
-            null
-        }
-    }
+    if (!callback.startsWith("metrolist://")) return null
     return when (path) {
         "home" -> {
             MobileDeepLink.Tab(MobileRoute.Home)
@@ -220,35 +209,44 @@ internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
         }
 
         else -> {
-            fun id(prefix: String) = uri?.parameters?.get("id") ?: path.removePrefix(prefix).substringBefore('/')
+            fun id(
+                prefix: String,
+                parameter: String = "id",
+            ): String? =
+                uri
+                    ?.parameters
+                    ?.get(parameter)
+                    ?.trim()
+                    ?.takeIf(String::isNotBlank)
+                    ?: path
+                        .takeIf { it.startsWith(prefix) }
+                        ?.removePrefix(prefix)
+                        ?.substringBefore('/')
+                        ?.trim()
+                        ?.takeIf(String::isNotBlank)
             when {
-                path.startsWith("listen-together/") -> {
-                    listenTogetherInvitation(path.removePrefix("listen-together/"))
-                }
-
                 path.startsWith("playlist/") || path == "playlist" -> {
-                    id("playlist/").takeIf(String::isNotBlank)?.let { MobileDeepLink.Destination(MobileRoute.Playlist(it, "")) }
+                    id("playlist/")?.let { MobileDeepLink.Destination(MobileRoute.Playlist(it, "")) }
                 }
 
                 path.startsWith("album/") || path == "album" -> {
-                    id("album/").takeIf(String::isNotBlank)?.let { MobileDeepLink.Destination(MobileRoute.Album(it, "")) }
+                    id("album/")?.let { MobileDeepLink.Destination(MobileRoute.Album(it, "")) }
                 }
 
                 path.startsWith("artist/") || path == "artist" -> {
-                    id("artist/").takeIf(String::isNotBlank)?.let { MobileDeepLink.Destination(MobileRoute.Artist(it, "")) }
+                    id("artist/")?.let { MobileDeepLink.Destination(MobileRoute.Artist(it, "")) }
                 }
 
                 path.startsWith("podcast/") || path == "podcast" -> {
-                    id("podcast/").takeIf(String::isNotBlank)?.let { MobileDeepLink.Destination(MobileRoute.Podcast(it, "")) }
+                    id("podcast/")?.let { MobileDeepLink.Destination(MobileRoute.Podcast(it, "")) }
                 }
 
                 path.startsWith("auto-playlist/") || path == "auto-playlist" -> {
-                    val type = uri?.parameters?.get("type") ?: path.removePrefix("auto-playlist/").substringBefore('/')
-                    type.takeIf(String::isNotBlank)?.let { MobileDeepLink.Destination(MobileRoute.SongCollection(it, "")) }
+                    id("auto-playlist/", "type")?.let { MobileDeepLink.Destination(MobileRoute.SongCollection(it, "")) }
                 }
 
                 path.startsWith("browse/") || path == "browse" -> {
-                    id("browse/").takeIf(String::isNotBlank)?.let {
+                    id("browse/")?.let {
                         MobileDeepLink.Destination(MobileRoute.Browse(MobileBrowseDestination(id = it, params = null, title = "")))
                     }
                 }

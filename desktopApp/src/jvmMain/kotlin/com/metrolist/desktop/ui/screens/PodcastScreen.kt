@@ -32,8 +32,9 @@ fun PodcastScreen(colorScheme: ColorScheme) {
             onBackClick = null,
             detailsInDialog = true,
             onChannelClick = { ArtistState.fetchArtistData(it) },
-            onRetry = { PodcastState.selectedPodcastId?.let(PodcastState::fetch) },
-            onPlay = { songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } },
+            onRetry = { PodcastState.selectedPodcastId?.let { PodcastState.fetch(it, addToHistory = false) } },
+            onLoadMore = PodcastState::loadMore,
+            onPlay = PodcastState::playAll,
             onToggleSaved = PodcastState::togglePodcastSaved,
             onPodcastMenuClick = podcastMenu::open,
             onEpisodeClick = { episode ->
@@ -52,7 +53,7 @@ fun PodcastScreen(colorScheme: ColorScheme) {
         if (page != null) {
             PodcastContextMenu(
                 podcast = page.podcast,
-                songs = songs,
+                songs = songs.takeIf { page.continuation == null }.orEmpty(),
                 expanded = podcastMenu.expanded,
                 offset = podcastMenu.offset,
                 onDismiss = podcastMenu::dismiss,

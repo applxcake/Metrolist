@@ -18,8 +18,8 @@ fun redactDiagnosticUrl(url: String): String {
     return "$scheme://$safeHost$safePath${if (query.isNotEmpty()) "?<redacted>" else ""}"
 }
 
-private val URL_PATTERN = Regex("(?i)\\bhttps?://[^\\s\"'<>]+")
-private val URL_PARTS_PATTERN = Regex("(?i)(https?)://(?:[^@/?#]*@)?([^/?#]+)([^?#]*)(\\?[^#]*)?(?:#.*)?")
+private val URL_PATTERN = Regex("(?i)\\b(?:https?|wss?)://[^\\s\"'<>]+")
+private val URL_PARTS_PATTERN = Regex("(?i)(https?|wss?)://(?:[^@/?#]*@)?([^/?#]+)([^?#]*)(\\?[^#]*)?(?:#.*)?")
 private val AUTH_SCHEME_PATTERN = Regex("(?i)\\b(Bearer|Basic|SAPISIDHASH|SAPISID1PHASH|SAPISID3PHASH)\\s+[^\\s,;\"']+")
 private val SECRET_PATTERN =
     Regex(

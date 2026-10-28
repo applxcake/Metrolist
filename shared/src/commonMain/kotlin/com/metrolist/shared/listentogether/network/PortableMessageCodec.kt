@@ -53,10 +53,7 @@ class PortableMessageCodec(
     ): Any? {
         require(msgType in knownMessageTypes) { "Unsupported Listen Together message type: $msgType" }
         require(payloadBytes.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
-        if (payloadBytes.isEmpty()) {
-            require(msgType in payloadlessMessageTypes) { "Listen Together payload required" }
-            return null
-        }
+        if (payloadBytes.isEmpty() && msgType in payloadlessMessageTypes) return null
         val f = ProtoFields(payloadBytes)
         return when (msgType) {
             MessageTypes.CREATE_ROOM -> {
@@ -127,7 +124,11 @@ class PortableMessageCodec(
             }
 
             MessageTypes.ROOM_CREATED -> {
-                RoomCreatedPayload(f.string(1), f.string(2), f.string(3))
+                RoomCreatedPayload(f.string(1), f.string(2), f.string(3)).also {
+                    require(
+                        it.roomCode.isNotBlank() && it.userId.isNotBlank() && it.sessionToken.isNotBlank(),
+                    ) { "Missing room identifiers" }
+                }
             }
 
             MessageTypes.JOIN_REQUEST -> {
@@ -135,7 +136,10 @@ class PortableMessageCodec(
             }
 
             MessageTypes.JOIN_APPROVED -> {
-                JoinApprovedPayload(f.string(1), f.string(2), f.string(3), f.nested(4).orEmpty().room())
+                JoinApprovedPayload(f.string(1), f.string(2), f.string(3), requireNotNull(f.nested(4)).room()).also {
+                    require(it.sessionToken.isNotBlank()) { "Missing room session token" }
+                    validateRoomResponse(it.roomCode, it.userId, it.state)
+                }
             }
 
             MessageTypes.JOIN_REJECTED -> {
@@ -188,7 +192,9 @@ class PortableMessageCodec(
             }
 
             MessageTypes.RECONNECTED -> {
-                ReconnectedPayload(f.string(1), f.string(2), f.nested(3).orEmpty().room(), f.bool(4))
+                ReconnectedPayload(f.string(1), f.string(2), requireNotNull(f.nested(3)).room(), f.bool(4)).also {
+                    validateRoomResponse(it.roomCode, it.userId, it.state)
+                }
             }
 
             MessageTypes.USER_RECONNECTED -> {
@@ -583,7 +589,9 @@ private class ProtoFields(
 
     init {
         val input = Buffer().write(data)
+        var fieldCount = 0
         while (!input.exhausted()) {
+            require(++fieldCount <= 16_384) { "Too many protobuf fields" }
             val tag = input.varint()
             require(tag in 1..0xffffffffL && tag ushr 3 != 0L) { "Invalid protobuf field tag" }
             val wire = (tag and 7).toInt()

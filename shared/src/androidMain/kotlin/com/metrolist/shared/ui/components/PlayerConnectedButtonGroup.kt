@@ -33,9 +33,6 @@ import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.lyrics
-import com.metrolist.shared.generated.resources.menu_repeat
-import com.metrolist.shared.generated.resources.menu_repeat_all
-import com.metrolist.shared.generated.resources.menu_repeat_one
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sleep_timer
@@ -118,17 +115,9 @@ actual fun PlayerConnectedButtonGroup(
             onRepeatClick?.let {
                 PlayerControlAction(
                     icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
-                    contentDescription = stringResource(Res.string.menu_repeat),
+                    contentDescription = repeatContentDescription(repeatMode),
                     onClick = it,
                     checked = repeatMode != RepeatMode.OFF,
-                    trailingText =
-                        if (repeatMode == RepeatMode.ONE) {
-                            stringResource(Res.string.menu_repeat_one)
-                        } else if (repeatMode == RepeatMode.ALL) {
-                            stringResource(Res.string.menu_repeat_all)
-                        } else {
-                            null
-                        },
                 )
             },
             onCastClick?.takeIf { Settings.shared.isPlayerCastButtonVisible }?.let {

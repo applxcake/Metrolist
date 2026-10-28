@@ -17,6 +17,7 @@ class AudioPlayer(
     private val onPlaybackCompleted: (AudioPlayer) -> Unit = {},
     private val onPlaybackFailed: (AudioPlayer, Throwable) -> Unit = { _, _ -> },
     private val onStateChanged: () -> Unit = {},
+    private val rendererFactory: (Int, Int) -> AudioRenderer = ::AudioRenderer,
 ) {
     @Volatile
     private var decoder: AudioDecoder? = null
@@ -210,7 +211,7 @@ class AudioPlayer(
     }
 
     private fun createRenderer(decoder: AudioDecoder): AudioRenderer =
-        AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
+        rendererFactory(decoder.sampleRate, decoder.audioChannels).also {
             synchronized(preparationLock) {
                 it.setVolume(effectiveVolume())
                 it.normalizationGain = normalizationGain
@@ -347,7 +348,7 @@ class AudioPlayer(
                         }
 
                         if (frame.data.isNotEmpty()) {
-                            r.writePcmData(frame.data)
+                            r.writePcmData(frame.data) { frame.seekVersion == seekRequestVersion && !isSeeking }
                             if (silenceSeekVersion != seekRequestVersion || !r.isLongSilence()) {
                                 silenceSinceNs = 0L
                                 silenceSeekVersion = seekRequestVersion
@@ -613,6 +614,7 @@ class AudioPlayer(
                 val fraction = (bufferedBytes.toDouble() / totalSize.toDouble()).coerceIn(0.0, 1.0)
                 return (fraction * dur).toLong().coerceIn(0L, dur)
             }
+            return getCurrentPosition().coerceIn(0L, dur)
         }
         return dur
     }

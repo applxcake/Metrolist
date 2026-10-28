@@ -201,6 +201,8 @@ class MusicPlayer internal constructor(
     private var resourceReloadGeneration = 0L
     private var isResourceReloadSeekPending = false
     private var audioProcessingReady = true
+    private var audioTapInstalled = false
+    private var audioTapGain = MutableStateFlow(1f)
 
     private data class PreparedPlayback(
         val song: SongItem,
@@ -210,6 +212,8 @@ class MusicPlayer internal constructor(
         val asset: AVAsset,
         val queueIndex: Int,
         var audioProcessingReady: Boolean = true,
+        var audioTapInstalled: Boolean = false,
+        val audioTapGain: MutableStateFlow<Float> = MutableStateFlow(1f),
     )
 
     private data class ResourceReloadFallback(
@@ -217,6 +221,8 @@ class MusicPlayer internal constructor(
         val resource: PlaybackResource?,
         val metadataDurationSeconds: Long?,
         val durationMs: Long,
+        val audioTapInstalled: Boolean,
+        val audioTapGain: MutableStateFlow<Float>,
     )
 
     private var resourceReloadFallback: ResourceReloadFallback? = null
@@ -308,7 +314,7 @@ class MusicPlayer internal constructor(
         configureRemoteCommands()
 
         scope.launch {
-            snapshotFlow { Settings.shared.audioNormalization }.distinctUntilChanged().collect {
+            snapshotFlow { Settings.shared.audioNormalization to Settings.shared.loudnessLevel }.distinctUntilChanged().collect {
                 applyPlaybackVolume()
             }
         }
@@ -597,6 +603,8 @@ class MusicPlayer internal constructor(
                             resource = _currentPlaybackResource.value,
                             metadataDurationSeconds = metadataDurationSeconds,
                             durationMs = _duration.value,
+                            audioTapInstalled = audioTapInstalled,
+                            audioTapGain = audioTapGain,
                         )
                 }
             }
@@ -632,12 +640,16 @@ class MusicPlayer internal constructor(
         } else {
             player.replaceCurrentItemWithPlayerItem(playerItem)
         }
+        audioTapInstalled = reusablePrepared?.audioTapInstalled ?: false
+        audioTapGain = reusablePrepared?.audioTapGain ?: MutableStateFlow(1f)
         audioProcessingReady = reusablePrepared?.audioProcessingReady ?: !canUseIosAudioProcessingTap(resource, url)
         if (reusablePrepared == null && !audioProcessingReady) {
-            installIosAudioProcessingTap(asset, playerItem) {
+            installIosAudioProcessingTap(asset, playerItem, audioTapGain) { installed ->
                 scope.launch(Dispatchers.Main.immediate) {
                     if (player.currentItem !== playerItem) return@launch
+                    audioTapInstalled = installed
                     audioProcessingReady = true
+                    applyPlaybackVolume()
                     if (wantsPlayback && !isResourceReloadSeekPending) {
                         configureAudioSession()
                         player.play()
@@ -866,8 +878,15 @@ class MusicPlayer internal constructor(
 
     private fun applyPlaybackVolume(positionMs: Long = _currentPosition.value) {
         val normalizationEnabled = Settings.shared.audioNormalization
-        val currentNormalizationGain = playbackNormalizationGain(_currentPlaybackResource.value?.loudnessDb, normalizationEnabled)
-        val nextNormalizationGain = playbackNormalizationGain(preparedPlayback?.resource?.loudnessDb, normalizationEnabled)
+        val level = Settings.shared.loudnessLevel
+        val resource = _currentPlaybackResource.value
+        val nextResource = preparedPlayback?.resource
+        val currentNormalizationGain =
+            playbackNormalizationGain(resource?.loudnessDb, normalizationEnabled, level, resource?.perceptualLoudnessDb)
+        val nextNormalizationGain =
+            playbackNormalizationGain(nextResource?.loudnessDb, normalizationEnabled, level, nextResource?.perceptualLoudnessDb)
+        audioTapGain.value = currentNormalizationGain.coerceAtLeast(1f)
+        preparedPlayback?.audioTapGain?.value = nextNormalizationGain.coerceAtLeast(1f)
         val progress =
             if (crossfadeStartMs != null && crossfadeEndMs != null) {
                 playbackCrossfadeProgress(crossfadeStartMs!!, crossfadeEndMs!!, positionMs)
@@ -875,22 +894,33 @@ class MusicPlayer internal constructor(
                 0f
             }
         val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
-        player.volume = playbackOutputGain(_volume.value, sleepTimerGain, outgoingGain, currentNormalizationGain)
-        preparedPlayback?.player?.volume = playbackOutputGain(_volume.value, sleepTimerGain, incomingGain, nextNormalizationGain)
+        player.volume =
+            playbackOutputGain(
+                _volume.value,
+                sleepTimerGain,
+                outgoingGain,
+                if (audioTapInstalled) currentNormalizationGain.coerceAtMost(1f) else currentNormalizationGain,
+            )
+        val incomingNormalizationGain =
+            if (preparedPlayback?.audioTapInstalled ==
+                true
+            ) {
+                nextNormalizationGain.coerceAtMost(1f)
+            } else {
+                nextNormalizationGain
+            }
+        preparedPlayback?.player?.volume =
+            playbackOutputGain(
+                _volume.value,
+                sleepTimerGain,
+                incomingGain,
+                incomingNormalizationGain,
+            )
     }
 
     private fun isNextQueueIndex(index: Int): Boolean {
         val currentIndex = queue.currentIndex.value
         return index == currentIndex + 1 || (index == 0 && currentIndex == queue.songs.value.lastIndex)
-    }
-
-    private fun canUseIosAudioProcessingTap(
-        resource: PlaybackResource?,
-        url: String,
-    ): Boolean {
-        if (resource != null) return resource.isDirectFile && !resource.isSabr && !resource.requireBoundedRange
-        val path = url.substringBefore('?').lowercase()
-        return !path.endsWith(".m3u8") && !path.endsWith(".mpd")
     }
 
     internal fun prepareNext(
@@ -935,14 +965,18 @@ class MusicPlayer internal constructor(
             )
         preparedPlayback = prepared
         if (!prepared.audioProcessingReady) {
-            installIosAudioProcessingTap(asset, item) {
+            installIosAudioProcessingTap(asset, item, prepared.audioTapGain) { installed ->
                 scope.launch(Dispatchers.Main.immediate) {
+                    prepared.audioTapInstalled = installed
                     prepared.audioProcessingReady = true
+                    applyPlaybackVolume()
                     if (preparedPlayback === prepared) {
                         updatePreparedPlayback(_currentPosition.value, _duration.value)
                     }
                     if (player.currentItem === item) {
+                        audioTapInstalled = installed
                         audioProcessingReady = true
+                        applyPlaybackVolume()
                         if (wantsPlayback && !isResourceReloadSeekPending) {
                             configureAudioSession()
                             player.play()
@@ -1078,7 +1112,7 @@ class MusicPlayer internal constructor(
                 playbackCrossfadeDurationMs(
                     enabled = Settings.shared.crossfadeEnabled,
                     preserveSameAlbumGapless = Settings.shared.crossfadeGapless,
-                    sameAlbum = _currentSong.value?.album != null && _currentSong.value?.album == prepared.song.album,
+                    sameAlbum = songsShareAlbum(_currentSong.value, prepared.song),
                     configuredDurationMs = (Settings.shared.crossfadeDuration * 1000f).toLong(),
                     outgoingDurationMs = durationMs,
                     incomingDurationMs = knownIncomingDurationMs,
@@ -1162,6 +1196,8 @@ class MusicPlayer internal constructor(
         oldPlayer.replaceCurrentItemWithPlayerItem(null)
         val incomingWasPlaying = crossfadeStartMs != null
         player = prepared.player
+        audioTapInstalled = prepared.audioTapInstalled
+        audioTapGain = prepared.audioTapGain
         preparedPlayback = null
         crossfadeStartMs = null
         crossfadeEndMs = null
@@ -1403,6 +1439,8 @@ class MusicPlayer internal constructor(
         cleanupItemObservers()
         player.replaceCurrentItemWithPlayerItem(fallback.item)
         observePlayerItem(fallback.item)
+        audioTapInstalled = fallback.audioTapInstalled
+        audioTapGain = fallback.audioTapGain
         _currentPlaybackResource.value = fallback.resource
         metadataDurationSeconds = fallback.metadataDurationSeconds
         _duration.value = fallback.durationMs
@@ -1623,7 +1661,8 @@ class MusicPlayer internal constructor(
                 MPMediaItemPropertyArtist to song.artists.joinToString { it.name },
                 MPMediaItemPropertyPlaybackDuration to _duration.value / 1000.0,
                 MPNowPlayingInfoPropertyElapsedPlaybackTime to _currentPosition.value / 1000.0,
-                MPNowPlayingInfoPropertyPlaybackRate to if (_isPlaying.value) _playbackSpeed.value else 0f,
+                MPNowPlayingInfoPropertyPlaybackRate to
+                    if (_isPlaying.value && player.timeControlStatus == AVPlayerTimeControlStatusPlaying) _playbackSpeed.value else 0f,
                 MPNowPlayingInfoPropertyMediaType to 1L,
                 MPNowPlayingInfoPropertyPlaybackQueueIndex to if (queueIndex >= 0) queueIndex else 0,
                 MPNowPlayingInfoPropertyPlaybackQueueCount to queueList.size,

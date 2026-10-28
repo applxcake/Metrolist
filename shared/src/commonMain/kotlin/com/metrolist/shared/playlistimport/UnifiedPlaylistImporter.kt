@@ -15,9 +15,12 @@ enum class ImportErrorKey {
     NoTracksRecognized,
     NoTracksToImport,
     NoLibraryMatches,
+    ResolutionFailed,
+    IncompleteSource,
     UnsupportedPlaylistEntries,
     LocalFilesRequireLocalPlaylist,
     FileReadFailed,
+    TooManyTracks,
     Generic,
 }
 
@@ -62,6 +65,11 @@ sealed interface ImportProgressState {
     data class SavingToLibrary(
         val saved: Int,
         val total: Int,
+    ) : ImportProgressState
+
+    data class Cancelled(
+        val saved: Int,
+        val destinationName: String,
     ) : ImportProgressState
 
     data class Completed(
@@ -249,8 +257,6 @@ object UnifiedPlaylistImporter {
                 return Result.failure(ImportException(ImportErrorKey.NoTracksToImport))
             }
 
-            val resolvedSongs = mutableListOf<SongItem>()
-
             onStateUpdate(
                 ImportProgressState.ResolvingTracks(
                     resolved = 0,
@@ -272,7 +278,7 @@ object UnifiedPlaylistImporter {
                     )
                 }
 
-            resolvedSongs.addAll(matches.map { it.second }.distinctBy(SongItem::id))
+            val resolvedSongs = matches.map { it.second }
 
             val unresolvedTracks = unresolvedTracks(tracks, matches)
 
@@ -320,6 +326,9 @@ object UnifiedPlaylistImporter {
             onStateUpdate(completed)
             Result.success(completed)
         } catch (e: CancellationException) {
+            (e as? PlaylistImportManager.CancelledImportException)?.let {
+                onStateUpdate(ImportProgressState.Cancelled(it.importedSongCount, it.playlist.name))
+            }
             throw e
         } catch (e: Exception) {
             val failure =
@@ -333,7 +342,7 @@ object UnifiedPlaylistImporter {
         }
     }
 
-    internal fun unresolvedTracks(
+    fun unresolvedTracks(
         tracks: List<PlaylistImportManager.CsvTrack>,
         matches: List<Pair<PlaylistImportManager.CsvTrack, SongItem>>,
     ): List<PlaylistImportManager.CsvTrack> {
@@ -349,4 +358,5 @@ object UnifiedPlaylistImporter {
 
 class ImportException(
     val errorKey: ImportErrorKey,
-) : Exception(errorKey.name)
+    cause: Throwable? = null,
+) : Exception(errorKey.name, cause)

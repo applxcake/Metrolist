@@ -32,10 +32,10 @@ import com.metrolist.shared.generated.resources.download_location
 import com.metrolist.shared.generated.resources.downloaded_songs
 import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.enable_song_cache
-import com.metrolist.shared.generated.resources.enable_song_cache_desc
 import com.metrolist.shared.generated.resources.error_title
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.image_cache
+import com.metrolist.shared.generated.resources.ios_song_cache_transfer_description
 import com.metrolist.shared.generated.resources.max_image_cache_size
 import com.metrolist.shared.generated.resources.max_song_cache_size
 import com.metrolist.shared.generated.resources.ok
@@ -243,7 +243,7 @@ fun IosStorageSettingsPage(
         StorageSection(songTitle) {
             StorageSettingRow(
                 stringResource(Res.string.enable_song_cache),
-                stringResource(Res.string.enable_song_cache_desc),
+                stringResource(Res.string.ios_song_cache_transfer_description),
                 isFirst = true,
                 checked = cacheEnabled,
                 onClick = {

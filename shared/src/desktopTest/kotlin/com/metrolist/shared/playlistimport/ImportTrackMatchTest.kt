@@ -8,6 +8,11 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -25,11 +30,11 @@ class ImportTrackMatchTest {
                 HttpClient(
                     MockEngine {
                         searches++
-                        error("Unexpected search")
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
                     },
-                )
+                ) { install(ContentNegotiation) { json() } }
             val track = PlaylistImportManager.CsvTrack("Original Title", "Artist", null)
-            val song = SongItem("video123456", "YouTube Title", null, listOf(ArtistTiny(null, "Artist")), null)
+            val song = SongItem("video123456", track.title, null, listOf(ArtistTiny(null, "Artist")), null)
             try {
                 val firstDb = getDatabaseBuilder(path.toFile()).build()
                 val playlistId =
@@ -87,7 +92,7 @@ class ImportTrackMatchTest {
                             .single()
                             .songId,
                     )
-                    val newSong = song.copy(id = "video234567", title = "New YouTube Title")
+                    val newSong = song.copy(id = "video234567", title = updated[1].title)
                     assertEquals(
                         1,
                         manager

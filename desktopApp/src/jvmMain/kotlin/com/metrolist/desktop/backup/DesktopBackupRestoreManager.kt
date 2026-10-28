@@ -78,9 +78,8 @@ object DesktopBackupRestoreManager {
             ) { "Could not create backup directory" }
             restoreDir.parentFile.mkdirs()
             val snapshot = File(restoreDir.parentFile, "backup-database.tmp")
-            val archive = File(destination.parentFile ?: File("."), ".${destination.name}.tmp")
+            val archive = createPrivateBackupFile(destination.absoluteFile.parentFile.toPath(), ".${destination.name}.").toFile()
             snapshot.delete()
-            archive.delete()
             try {
                 snapshotDatabase(databaseFile, snapshot)
                 ZipOutputStream(archive.outputStream().buffered()).use { zip ->
@@ -94,13 +93,18 @@ object DesktopBackupRestoreManager {
                     )
                     zip.closeEntry()
                     zip.putNextEntry(ZipEntry(BACKUP_SETTINGS_ENTRY))
-                    zip.write(json.encodeToString(PortableSettings.serializer(), Settings.shared.exportBackupSettings()).toByteArray())
+                    zip.write(
+                        json.encodeToString(PortableSettings.serializer(), Settings.shared.exportBackupSettings()).toByteArray().also {
+                            check(
+                                it.size <= BackupArchiveLimits.SETTINGS_BYTES,
+                            ) { runBlocking { getString(Res.string.backup_create_failed) } }
+                        },
+                    )
                     zip.closeEntry()
                     zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
-                    snapshot.inputStream().buffered().use { it.copyTo(zip) }
+                    snapshot.inputStream().buffered().use { it.copyTo(zip, BackupArchiveLimits.DATABASE_BYTES) }
                     zip.closeEntry()
                 }
-                restrictToOwner(archive, directory = false)
                 atomicMove(archive, destination)
             } finally {
                 snapshot.delete()
@@ -108,7 +112,12 @@ object DesktopBackupRestoreManager {
             }
         }
 
-    fun stageRestore(source: File): Result<Unit> =
+    fun stageRestore(source: File): Result<Unit> = stageRestore(source, arm = true)
+
+    private fun stageRestore(
+        source: File,
+        arm: Boolean,
+    ): Result<Unit> =
         runCatching {
             val manifest = preflightManifest(source)
             restoreDir.parentFile?.let { check(it.mkdirs() || it.isDirectory) { "Could not create restore directory" } }
@@ -144,7 +153,9 @@ object DesktopBackupRestoreManager {
                         extractedBytes += destination.outputStream().buffered().use { zip.copyTo(it, limit) }
                         restrictToOwner(destination, directory = false)
                         foundData = true
-                    } else if (entry.name == "$BACKUP_DATABASE_ENTRY-wal" || entry.name == "$BACKUP_DATABASE_ENTRY-shm") {
+                    } else if (entry.name == "$BACKUP_DATABASE_ENTRY-wal") {
+                        zip.discard(0L)
+                    } else if (entry.name == "$BACKUP_DATABASE_ENTRY-shm") {
                         extractedBytes += zip.discard(BackupArchiveLimits.DATABASE_BYTES)
                     } else {
                         extractedBytes += zip.discard(BackupArchiveLimits.UNKNOWN_ENTRY_BYTES)
@@ -197,8 +208,7 @@ object DesktopBackupRestoreManager {
                     }
                 }
             }
-            File(restoreDir, MARKER).writeText("1")
-            restrictToOwner(File(restoreDir, MARKER), directory = false)
+            if (arm) markRestoreReady()
         }.onFailure { restoreDir.deleteRecursively() }
 
     fun applyPendingRestore(settings: Settings): Boolean = applyPendingRestore(settings, ::verifyRestoredDatabaseOpens)
@@ -207,33 +217,50 @@ object DesktopBackupRestoreManager {
         settings: Settings,
         verifyRestored: () -> List<SongItem>,
     ): Boolean {
-        if (!File(restoreDir, MARKER).exists()) return false
+        if (!File(restoreDir, MARKER).exists()) {
+            // The ready marker is removed only after commit or successful rollback.
+            if (databaseFile.exists()) cleanupDatabaseRecoveryFiles()
+            return false
+        }
         val restoredSettings =
             File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)?.let {
                 json.decodeFromString(PortableSettings.serializer(), it.readText())
             }
         val migrateDatabaseLikes =
             shouldMigrateDatabaseLikes(restoredSettings?.entries?.mapTo(mutableSetOf()) { it.key })
-        val previousSettings = settings.exportBackupSettings()
+        val settingsSnapshot = File(restoreDir, "previous-settings.json")
+        val previousSettings =
+            settingsSnapshot.takeIf(File::exists)?.let {
+                json.decodeFromString(PortableSettings.serializer(), it.readText())
+            } ?: settings.exportBackupSettings().also {
+                settingsSnapshot.writeText(json.encodeToString(PortableSettings.serializer(), it))
+                restrictToOwner(settingsSnapshot, directory = false)
+            }
+        val preservedMarker = File(restoreDir, "database-preserved")
         val previousDatabase = File(databaseFile.path + ".restore-backup")
         val previousWal = File(databaseFile.path + ".restore-backup-wal")
         val previousShm = File(databaseFile.path + ".restore-backup-shm")
-        val hadDatabase = databaseFile.exists()
-        val hadWal = File(databaseFile.path + "-wal").exists()
-        val hadShm = File(databaseFile.path + "-shm").exists()
-        var databasePreserved = false
+        val interrupted = previousDatabase.exists()
+        val hadDatabase = interrupted || databaseFile.exists()
+        val hadWal = previousWal.exists() || (!preservedMarker.exists() && File(databaseFile.path + "-wal").exists())
+        val hadShm = previousShm.exists() || (!preservedMarker.exists() && File(databaseFile.path + "-shm").exists())
+        var databasePreserved = interrupted
         var databasePromoted = false
         var databaseLikedSongs = emptyList<SongItem>()
         try {
             File(restoreDir, BACKUP_DATABASE_ENTRY).takeIf(File::exists)?.let { staged ->
                 databaseFile.parentFile.mkdirs()
-                listOf(previousDatabase, previousWal, previousShm).forEach(File::delete)
-                if (hadDatabase) {
+                if (hadDatabase && !databasePreserved) {
                     Files.move(databaseFile.toPath(), previousDatabase.toPath(), StandardCopyOption.REPLACE_EXISTING)
                     databasePreserved = true
                 }
-                moveIfExists(File(databaseFile.path + "-wal"), previousWal)
-                moveIfExists(File(databaseFile.path + "-shm"), previousShm)
+                if (!preservedMarker.exists()) {
+                    if (!previousWal.exists()) moveIfExists(File(databaseFile.path + "-wal"), previousWal)
+                    if (!previousShm.exists()) moveIfExists(File(databaseFile.path + "-shm"), previousShm)
+                    preservedMarker.writeText("1")
+                }
+                Files.deleteIfExists(File(databaseFile.path + "-wal").toPath())
+                Files.deleteIfExists(File(databaseFile.path + "-shm").toPath())
                 val stagedLiveDatabase = File(databaseFile.path + ".restore-staged")
                 Files.deleteIfExists(stagedLiveDatabase.toPath())
                 Files.copy(staged.toPath(), stagedLiveDatabase.toPath(), StandardCopyOption.REPLACE_EXISTING)
@@ -248,24 +275,70 @@ object DesktopBackupRestoreManager {
                 settings.likedSongsJson = json.encodeToString(databaseLikedSongs)
                 settings.likedSongIds = databaseLikedSongs.joinToString(",") { it.id }
             }
-            restoreDir.deleteRecursively()
-            File(databaseFile.path + ".restore-staged").delete()
-            listOf(previousDatabase, previousWal, previousShm).forEach(File::delete)
+            Files.deleteIfExists(File(restoreDir, MARKER).toPath())
+            runCatching {
+                restoreDir.deleteRecursively()
+                cleanupDatabaseRecoveryFiles()
+            }
             return true
         } catch (error: Throwable) {
-            if (databasePromoted || databasePreserved) {
+            val rollback =
                 runCatching {
-                    restoreDatabaseFiles(previousDatabase, previousWal, previousShm, hadDatabase, hadWal, hadShm, databasePromoted)
-                }.onFailure(error::addSuppressed)
+                    if (databasePromoted || databasePreserved) {
+                        restoreDatabaseFiles(previousDatabase, previousWal, previousShm, hadDatabase, hadWal, hadShm, databasePromoted)
+                    }
+                    settings.restoreBackupSettingsSnapshot(previousSettings)
+                }
+            rollback.onFailure(error::addSuppressed)
+            if (rollback.isSuccess) {
+                Files.deleteIfExists(File(restoreDir, MARKER).toPath())
+                runCatching {
+                    restoreDir.deleteRecursively()
+                    cleanupDatabaseRecoveryFiles()
+                }
             }
-            runCatching { settings.restoreBackupSettingsSnapshot(previousSettings) }.onFailure(error::addSuppressed)
-            File(databaseFile.path + ".restore-staged").delete()
-            restoreDir.deleteRecursively()
             throw error
         }
     }
 
-    fun restart(): Result<Unit> =
+    private fun cleanupDatabaseRecoveryFiles() {
+        File(databaseFile.path + ".restore-staged").delete()
+        for (suffix in listOf("", "-wal", "-shm")) File(databaseFile.path + ".restore-backup" + suffix).delete()
+    }
+
+    private fun markRestoreReady() {
+        File(restoreDir, MARKER).writeText("1")
+        restrictToOwner(File(restoreDir, MARKER), directory = false)
+    }
+
+    fun stageRestoreAndRestart(
+        source: File,
+        beforeRestart: () -> Unit = {},
+    ): Result<Unit> = stageRestoreAndRestart(source, beforeRestart, ::restart)
+
+    internal fun stageRestoreAndRestart(
+        source: File,
+        beforeRestart: () -> Unit,
+        restartApp: (() -> Unit) -> Result<Unit>,
+    ): Result<Unit> =
+        stageRestore(source, arm = false).mapCatching {
+            try {
+                restartApp {
+                    beforeRestart()
+                    markRestoreReady()
+                }.getOrThrow()
+            } catch (error: Exception) {
+                try {
+                    Files.deleteIfExists(File(restoreDir, MARKER).toPath())
+                    restoreDir.deleteRecursively()
+                } catch (cleanupError: Exception) {
+                    error.addSuppressed(cleanupError)
+                }
+                throw error
+            }
+        }
+
+    fun restart(beforeExit: () -> Unit = {}): Result<Unit> =
         runCatching {
             val info = ProcessHandle.current().info()
             val command =
@@ -296,8 +369,14 @@ object DesktopBackupRestoreManager {
                             appCommand,
                     )
                 }
-            process.inheritIO().start()
-            exitProcess(0)
+            val helper = process.inheritIO().start()
+            try {
+                beforeExit()
+                exitProcess(0)
+            } catch (error: Throwable) {
+                helper.destroyForcibly()
+                throw error
+            }
         }
 
     private fun preflightManifest(source: File): BackupManifest? =
@@ -441,7 +520,7 @@ object DesktopBackupRestoreManager {
     ) {
         if (promoted || !hadDatabase) Files.deleteIfExists(databaseFile.toPath())
         if (hadDatabase && database.exists()) {
-            Files.move(database.toPath(), databaseFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            Files.copy(database.toPath(), databaseFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
         restoreSidecar(File(databaseFile.path + "-wal"), wal, hadWal, promoted)
         restoreSidecar(File(databaseFile.path + "-shm"), shm, hadShm, promoted)
@@ -455,7 +534,7 @@ object DesktopBackupRestoreManager {
     ) {
         if (backup.exists()) {
             Files.deleteIfExists(current.toPath())
-            Files.move(backup.toPath(), current.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            Files.copy(backup.toPath(), current.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } else if (!existed || promoted) {
             Files.deleteIfExists(current.toPath())
         }

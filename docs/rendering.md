@@ -6,11 +6,23 @@ Use this page when changing artwork, animated covers or system themes. Shared co
 
 Android and iOS share `ArtworkSizingInterceptor`. It chooses source-image resolution from the requested display size so a small thumbnail does not limit fullscreen artwork. Both use Coil's `Scale.FILL` for cropped images. Keep library artwork and container corner radii consistent through `ThumbnailCornerRadius`.
 
+Previous artwork previews are displayed only while replacement artwork is loading. A failed replacement clears the preview and its blurred backdrop.
+
+Speed Dial titles on Android, desktop and iOS have a dark backing across the full label row, in addition to the artwork gradient. The backing follows the text height so white labels remain legible over bright artwork or embedded titles at larger font scales. Keep the title text and tile actions accessible.
+
 `ArtworkBackgroundShader.kt` supplies AGSL/SkSL for liquid, blurred and mirrored artwork and artist headers. Android uses `RuntimeShader` from API 33; desktop and iOS use Skia `RuntimeEffect`. On compilation or drawing failure, disable the renderer for that composition and use the CPU compositor or native blur fallback. On Android 9–11, player artwork backgrounds preblur a reduced-resolution texture off the UI thread because render-effect blur is unavailable.
 
 Renderers cache bounded, reduced-resolution, preblurred textures. Rotation must reuse them rather than blur or read pixels back on every frame. Preserve aspect ratio, edge treatment and separate shader sample temporaries. Keep artist video scrims outside the static artwork shader so video appearance does not change.
 
 Liquid rotation follows playback and visibility. Pause must preserve its angle; crossfades remain independent. Keep connected-button shapes valid during rapid toggles rather than using a spring morph that can produce negative corner sizes.
+
+## Playback progress
+
+Playback samples retain their original precision for lyrics, crossfade timing, reporting, casting and video. The shared mobile player's slider and Android mini-player filter display progress to the nearest physical pixel before writing Compose state. Slider resolution follows its measured width; the modern mini-player uses its ring circumference and the vintage mini-player uses its bar width. Elapsed labels and accessibility descriptions use whole seconds from the original position, independently of the rounded track. Dragging and seek commands retain their original precision.
+
+The shared slider supplies progress through its value provider so position samples do not recompose the surrounding player. Mini-player indicators read progress during drawing and have their own graphics layers. Hidden mini-players stop collecting display progress; reopening or changing display resolution seeds from the current sample. The expanded player's position collection still resumes during sheet expansion, while decorative animation waits for the sheet to settle.
+
+Backend `PlaybackDisplayStateTest` checks pixel error, invalid inputs, seek and resize samples, and the reduction in distinct display values for a five-minute track. This is not a frame-time benchmark: repeat device CPU and `gfxinfo` measurements for the expanded player and both mini-player styles, including pause, seek, rotation, lyrics, video and casting. Animated slider styles, artwork, lyrics and video continue to animate as configured.
 
 ## Animated covers
 
@@ -18,7 +30,7 @@ Android and desktop resolve covers on the device, without Lyprio canvas searches
 
 Android's Canvas style can also play matching YouTube clips or full music videos. Follow the configured source order and try the next source on failure. Resolving a song/video counterpart must not replace the current item's thumbnail until playback actually switches to that item.
 Short YouTube clips use the resolved video stream's duration, and Android bounds prepared clips to the extracted video track duration before seeking.
-Android short clips play from a prepared continuous file, including when persistent Canvas caching is disabled. Keep static artwork visible until the first video frame and remove uncached files when playback releases.
+Android short clips start from the source stream while a continuous loop file is prepared, including when persistent Canvas caching is disabled. The same player switches to the completed file and retains the source as recovery; startup streaming never writes full-video bytes under the compact loop cache key. Keep static artwork visible until the first video frame and remove uncached files when playback releases. Music-video surfaces also retain artwork until their own first-frame callback; knowing the video dimensions does not mean a frame has rendered.
 
 Desktop loops by seeking the existing FFmpeg decoder and reopens it only if seeking fails. Finite HTTP MP4/WebM covers use bounded temporary-file caching; HLS remains URL playback. Invalidate callbacks before releasing native resources on IO, and wait for decoder and bitmap cleanup before another load. FFmpeg scaler buffers need 32-byte-aligned row strides for chroma, luma and BGRA, including tiny portrait frames, to prevent native-memory overwrites.
 
@@ -31,6 +43,8 @@ Desktop player canvases crop portrait frames to fill the artwork slot. Show stat
 `androidApp/.../ui/theme/SystemDynamicColorScheme.kt` handles Material You. Android 12 and 13 use Compose dynamic colors. Android 14+ normally reads resolved platform roles and system accessibility contrast.
 
 Samsung roles can disagree with the selected wallpaper palette. On Samsung Android 14+, pass all five `system_accent{1,2,3}_500` and `system_neutral{1,2}_500` colors to MaterialKolor with `SPEC_2025` and `UiModeManager.contrast`. Regenerating from only the primary seed discards the other palettes. Do not assume a later One UI version fixes the platform roles.
+
+When song artwork colors are off, a saved custom theme color takes precedence over the system palette. Without a custom color, Material You uses the system palette.
 
 Refresh wallpaper colors on configuration changes and contrast through a lifecycle-scoped listener. Custom-seed and artwork themes also follow accessibility contrast. Apply pure-black surfaces after scheme generation.
 

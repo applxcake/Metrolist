@@ -20,6 +20,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,10 +75,15 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,6 +97,7 @@ import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.RepeatMode
@@ -104,6 +111,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
@@ -132,9 +140,8 @@ fun FullscreenPlayerContent(
     onShowPlayerMenu: () -> Unit,
     onOpenCast: () -> Unit,
     isCasting: Boolean,
+    canControlPlayback: Boolean,
 ) {
-    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
-
     var controlsVisible by remember { mutableStateOf(true) }
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
 
@@ -207,6 +214,48 @@ fun FullscreenPlayerContent(
                         contentScale = ContentScale.Crop,
                     )
                 }
+                val isInPipMode = LocalIsInPipMode.current
+
+                // Overlay Controls
+                if (!isInPipMode) {
+                    FullscreenControlsOverlay(
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        duration = duration,
+                        isLiked = isLiked,
+                        uiState = uiState,
+                        showVideoSurface = showVideoSurface,
+                        onTogglePlay = viewModel::togglePlayPause,
+                        onSkipNext = viewModel::next,
+                        onSkipPrevious = viewModel::previous,
+                        onToggleLike = onToggleLike,
+                        onShareSong = onShareSong,
+                        onToggleFullscreen = onToggleFullscreen,
+                        onToggleLyrics = { viewModel.setLyricsVisible(!uiState.isLyricsVisible) },
+                        onToggleQueue = { viewModel.setQueueVisible(!uiState.isQueueVisible) },
+                        onToggleShuffle = viewModel::toggleShuffle,
+                        onToggleRepeat = viewModel::toggleRepeat,
+                        onShowPlayerMenu = onShowPlayerMenu,
+                        onToggleSubtitle = { viewModel.setSubtitleActive(!uiState.isSubtitleActive) },
+                        onOpenCast = onOpenCast,
+                        isCasting = isCasting,
+                        canControlPlayback = canControlPlayback,
+                        visible = controlsVisible,
+                        onVisibilityChange = { controlsVisible = it },
+                        viewModel = viewModel,
+                    )
+                }
+                // Subtitles stay within the video pane.
+                if (uiState.isSubtitleActive && !uiState.isLyricsVisible) {
+                    SubtitleOverlay(
+                        uiState = uiState,
+                        currentPositionFlow = viewModel.currentPosition,
+                        isPlaying = isPlaying,
+                        isCasting = isCasting,
+                        offset = subtitleOffset,
+                        onOffsetChange = { subtitleOffset = it },
+                    )
+                }
             }
 
             // Right: Drawer (Lyrics or Queue)
@@ -248,49 +297,6 @@ fun FullscreenPlayerContent(
                 }
             }
         }
-
-        // Subtitle Overlay (Floating over everything)
-        if (uiState.isSubtitleActive && !uiState.isLyricsVisible) {
-            SubtitleOverlay(
-                uiState = uiState,
-                currentPositionFlow = viewModel.currentPosition,
-                isPlaying = isPlaying,
-                isCasting = isCasting,
-                offset = subtitleOffset,
-                onOffsetChange = { subtitleOffset = it },
-            )
-        }
-
-        val isInPipMode = LocalIsInPipMode.current
-
-        // Overlay Controls
-        if (!isInPipMode) {
-            FullscreenControlsOverlay(
-                currentSong = currentSong,
-                isPlaying = isPlaying,
-                duration = duration,
-                isLiked = isLiked,
-                uiState = uiState,
-                showVideoSurface = showVideoSurface,
-                onTogglePlay = viewModel::togglePlayPause,
-                onSkipNext = viewModel::next,
-                onSkipPrevious = viewModel::previous,
-                onToggleLike = onToggleLike,
-                onShareSong = onShareSong,
-                onToggleFullscreen = onToggleFullscreen,
-                onToggleLyrics = { viewModel.setLyricsVisible(!uiState.isLyricsVisible) },
-                onToggleQueue = { viewModel.setQueueVisible(!uiState.isQueueVisible) },
-                onToggleShuffle = viewModel::toggleShuffle,
-                onToggleRepeat = viewModel::toggleRepeat,
-                onShowPlayerMenu = onShowPlayerMenu,
-                onToggleSubtitle = { viewModel.setSubtitleActive(!uiState.isSubtitleActive) },
-                onOpenCast = onOpenCast,
-                isCasting = isCasting,
-                visible = controlsVisible,
-                onVisibilityChange = { controlsVisible = it },
-                viewModel = viewModel,
-            )
-        }
     }
 }
 
@@ -317,6 +323,7 @@ private fun FullscreenControlsOverlay(
     onToggleSubtitle: () -> Unit,
     onOpenCast: () -> Unit,
     isCasting: Boolean,
+    canControlPlayback: Boolean,
     visible: Boolean,
     onVisibilityChange: (Boolean) -> Unit,
     viewModel: PlayerViewModel,
@@ -334,16 +341,18 @@ private fun FullscreenControlsOverlay(
             onVisibilityChange(false)
         }
     }
-    LaunchedEffect(isTv, visible) {
+    LaunchedEffect(isTv, visible, canControlPlayback) {
         if (isTv) {
             withFrameNanos { }
             runCatching {
-                if (visible) playPauseFocusRequester.requestFocus() else videoFocusRequester.requestFocus()
+                if (visible && canControlPlayback) playPauseFocusRequester.requestFocus() else videoFocusRequester.requestFocus()
             }
         }
     }
 
-    val currentPosition by viewModel.currentPosition.collectWhilePlayerActive()
+    val currentSecond by viewModel.currentPosition.collectPlaybackDisplayState(contentActive && visible) {
+        it.coerceAtLeast(0L) / 1_000L
+    }
 
     val platform = LocalPlayerPlatform.current
 
@@ -441,22 +450,24 @@ private fun FullscreenControlsOverlay(
                 }
 
                 // Middle: Floating Primary Controls
-                Box(
-                    modifier = Modifier.align(Alignment.Center).widthIn(max = 300.dp).fillMaxWidth(),
-                ) {
-                    PlayerPrimaryControls(
-                        isPlaying = isPlaying,
-                        isLoading = isPlaybackLoading && contentActive,
-                        playText = stringResource(Res.string.play),
-                        pauseText = stringResource(Res.string.pause),
-                        onSkipPrevious = onSkipPrevious,
-                        onTogglePlay = onTogglePlay,
-                        onSkipNext = onSkipNext,
-                        buttonHeight = 56.dp,
-                        showLabels = true,
-                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                        playPauseFocusRequester = if (isTv) playPauseFocusRequester else null,
-                    )
+                if (canControlPlayback) {
+                    Box(
+                        modifier = Modifier.align(Alignment.Center).widthIn(max = 300.dp).fillMaxWidth(),
+                    ) {
+                        PlayerPrimaryControls(
+                            isPlaying = isPlaying,
+                            isLoading = isPlaybackLoading && contentActive,
+                            playText = stringResource(Res.string.play),
+                            pauseText = stringResource(Res.string.pause),
+                            onSkipPrevious = onSkipPrevious,
+                            onTogglePlay = onTogglePlay,
+                            onSkipNext = onSkipNext,
+                            buttonHeight = 56.dp,
+                            showLabels = true,
+                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                            playPauseFocusRequester = if (isTv) playPauseFocusRequester else null,
+                        )
+                    }
                 }
 
                 // Bottom Section
@@ -474,7 +485,7 @@ private fun FullscreenControlsOverlay(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(
-                            text = "${formatDuration(currentPosition)} / ${formatDuration(duration)}",
+                            text = "${formatDuration(currentSecond * 1_000L)} / ${formatDuration(duration)}",
                             style = MaterialTheme.typography.labelLarge,
                             color = Color.White.copy(alpha = 0.8f),
                             modifier = Modifier.padding(bottom = 4.dp),
@@ -521,7 +532,7 @@ private fun FullscreenControlsOverlay(
                         duration = duration,
                         isPlaying = isPlaying,
                         textBackgroundColor = Color.White,
-                        canSeek = true,
+                        canSeek = canControlPlayback,
                         isCasting = isCasting,
                         songId = currentSong?.id,
                         showTimers = false,
@@ -549,8 +560,8 @@ private fun FullscreenControlsOverlay(
                                 isLyricsActive = uiState.isLyricsVisible,
                                 isQueueActive = uiState.isQueueVisible,
                                 isShuffled = uiState.isShuffleOn,
-                                onShuffleClick = onToggleShuffle,
-                                onRepeatClick = onToggleRepeat,
+                                onShuffleClick = onToggleShuffle.takeIf { canControlPlayback },
+                                onRepeatClick = onToggleRepeat.takeIf { canControlPlayback },
                                 repeatMode =
                                     when (uiState.repeatMode) {
                                         1 -> RepeatMode.ONE
@@ -559,7 +570,7 @@ private fun FullscreenControlsOverlay(
                                     },
                                 onSubtitleClick = onToggleSubtitle,
                                 isSubtitleActive = uiState.isSubtitleActive,
-                                onCastClick = onOpenCast,
+                                onCastClick = onOpenCast.takeIf { canControlPlayback },
                                 isCasting = isCasting,
                                 touchTarget = 40.dp,
                             )
@@ -598,7 +609,11 @@ private fun SubtitleOverlay(
     offset: IntOffset,
     onOffsetChange: (IntOffset) -> Unit,
 ) {
-    val latestOffset by rememberUpdatedState(offset)
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var subtitleSize by remember { mutableStateOf(IntSize.Zero) }
+    val boundedOffset = clampSubtitleOffset(offset, viewportSize, subtitleSize)
+    val latestOffset by rememberUpdatedState(boundedOffset)
+    val resetLabel = stringResource(Res.string.reset)
     val latestOnOffsetChange by rememberUpdatedState(onOffsetChange)
     val lyrics = uiState.lyrics
     if (!LyricsUtils.hasPlaybackTiming(lyrics)) return
@@ -647,7 +662,8 @@ private fun SubtitleOverlay(
         modifier =
             Modifier
                 .fillMaxSize()
-                .padding(bottom = 64.dp, start = 32.dp, end = 32.dp),
+                .padding(bottom = 64.dp, start = 32.dp, end = 32.dp)
+                .onSizeChanged { viewportSize = it },
         contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(
@@ -656,14 +672,29 @@ private fun SubtitleOverlay(
             exit = fadeOut(),
             modifier =
                 Modifier
-                    .offset { offset }
-                    .pointerInput(Unit) {
+                    .offset { boundedOffset }
+                    .onSizeChanged { subtitleSize = it }
+                    .semantics {
+                        customActions =
+                            listOf(
+                                CustomAccessibilityAction(resetLabel) {
+                                    latestOnOffsetChange(IntOffset.Zero)
+                                    true
+                                },
+                            )
+                    }.pointerInput(Unit) {
+                        detectTapGestures(onDoubleTap = { latestOnOffsetChange(IntOffset.Zero) })
+                    }.pointerInput(viewportSize, subtitleSize) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
                             latestOnOffsetChange(
-                                IntOffset(
-                                    (latestOffset.x + dragAmount.x).roundToInt(),
-                                    (latestOffset.y + dragAmount.y).roundToInt(),
+                                clampSubtitleOffset(
+                                    IntOffset(
+                                        (latestOffset.x + dragAmount.x).roundToInt(),
+                                        (latestOffset.y + dragAmount.y).roundToInt(),
+                                    ),
+                                    viewportSize,
+                                    subtitleSize,
                                 ),
                             )
                         }

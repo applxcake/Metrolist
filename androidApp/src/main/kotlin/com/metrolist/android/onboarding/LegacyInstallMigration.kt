@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 
 class LegacyInstallMigration(
     private val context: Context,
@@ -34,7 +35,7 @@ class LegacyInstallMigration(
         val database = context.getDatabasePath(DATABASE_NAME)
         if (!database.isFile) return false
         return runCatching {
-            SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READONLY) { }.use { db ->
                 val identity =
                     db.rawQuery("SELECT identity_hash FROM room_master_table WHERE id = 42", null).use { cursor ->
                         if (cursor.moveToFirst()) cursor.getString(0) else null
@@ -48,6 +49,42 @@ class LegacyInstallMigration(
         operationMutex.withLock {
             (completedResult ?: runOperation { migrateBlocking() }).also { _operationResult.value = it }
         }
+
+    suspend fun startFresh(): Result<Unit> =
+        operationMutex.withLock {
+            runOperation { startFreshBlocking() }.also { _operationResult.value = it }
+        }
+
+    private fun startFreshBlocking() {
+        check(hasLegacyInstallation()) { "No legacy Metrolist database was found" }
+        val recovery = File(context.filesDir, "legacy-library-recovery/${UUID.randomUUID()}")
+        check(recovery.mkdirs()) { "Could not create library recovery directory" }
+        migrationMarker.writeText(MARKER_STAGING)
+        try {
+            val backups = archiveDatabaseFiles()
+            migrationMarker.writeText(MARKER_ARCHIVED)
+            backups.forEach { (original, backup) ->
+                File(recovery, original.name).outputStream().use { output ->
+                    backup.inputStream().use { it.copyTo(output) }
+                    output.fd.sync()
+                }
+            }
+            val emptyDatabase = getDatabaseBuilder(context).build()
+            try {
+                emptyDatabase.openHelper.writableDatabase
+            } finally {
+                emptyDatabase.close()
+            }
+            migrationMarker.writeText(MARKER_INSTALLED)
+            backups.forEach { it.second.delete() }
+            migrationMarker.delete()
+        } catch (error: Throwable) {
+            restoreBackups(replaceAll = migrationMarker.readText() == MARKER_ARCHIVED)
+            migrationMarker.delete()
+            recovery.deleteRecursively()
+            throw error
+        }
+    }
 
     fun clearResult() {
         _operationResult.value = null
@@ -118,7 +155,7 @@ class LegacyInstallMigration(
         source: File,
         destination: File,
     ) {
-        SQLiteDatabase.openDatabase(source.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
+        SQLiteDatabase.openDatabase(source.path, null, SQLiteDatabase.OPEN_READWRITE) { }.use { database ->
             createFrameworkDatabaseSnapshot(database, source, destination)
         }
         check(destination.isFile && destination.length() > 0L) { "Could not snapshot the legacy database" }
@@ -185,6 +222,7 @@ class LegacyInstallMigration(
                 "3c6be733ec5070e0c77075f266e55cfe",
                 "f9dcf29fe3bf6a19566c256ed40f3ab2",
                 "e7e4f07ce4641e2a1c5ffc29f13c2b44",
+                "7b8f98cc39e22247f55efd73850c79cc",
             )
 
         internal fun isKmpIdentity(identity: String?): Boolean = identity in KMP_IDENTITY_HASHES

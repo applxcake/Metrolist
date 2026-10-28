@@ -31,6 +31,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.sql.DriverManager
 import java.util.Properties
 import java.util.zip.ZipEntry
@@ -48,6 +49,7 @@ class DesktopBackupRestoreManagerTest {
 
     @Before
     fun setUp() {
+        Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
         root = Files.createTempDirectory("metrolist restore 'quoted' ").toFile()
         database = File(root, "data/metrolist.db")
         val sharedMemory = File("/dev/shm").takeIf { it.isDirectory && it.canWrite() }
@@ -58,11 +60,138 @@ class DesktopBackupRestoreManagerTest {
 
     @After
     fun tearDown() {
+        Settings.replaceSharedForTest(null)
         DesktopBackupRestoreManager.databaseFileOverride = null
         DesktopBackupRestoreManager.restoreDirOverride = null
         root.deleteRecursively()
         restore.parentFile?.deleteRecursively()
     }
+
+    @Test
+    fun committedRestoreRecoveryFilesAreNotReusedByTheNextInstall() {
+        database.parentFile.mkdirs()
+        database.writeText("committed database")
+        val previous = File(database.path + ".restore-backup").apply { writeText("obsolete database") }
+        assertFalse(
+            DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { error("already committed") },
+        )
+        assertEquals("committed database", database.readText())
+        assertFalse(previous.exists())
+    }
+
+    @Test
+    fun interruptedRestoreKeepsOriginalDatabaseForRollbackAtEachInstallBoundary() {
+        for (promoted in listOf(false, true)) {
+            val archive = File(root, "interrupted.zip")
+            writeArchive(archive, androidV1Database())
+            DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
+            val original = database.readBytes().toList()
+            Files.move(database.toPath(), File(database.path + ".restore-backup").toPath())
+            if (promoted) {
+                File(database.path + ".restore-backup-wal").writeText("original wal")
+                File(database.path + ".restore-backup-shm").writeText("original shm")
+                File(restore, "database-preserved").writeText("1")
+                database.writeText("interrupted replacement")
+                File(database.path + "-wal").writeText("replacement wal")
+                File(database.path + "-shm").writeText("replacement shm")
+            } else {
+                File(database.path + "-wal").writeText("original wal")
+                File(database.path + "-shm").writeText("original shm")
+            }
+            assertFailsWith<IllegalStateException> {
+                DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) {
+                    assertEquals(original, File(database.path + ".restore-backup").readBytes().toList())
+                    error("verification failed after interrupted install")
+                }
+            }
+            assertEquals(original, database.readBytes().toList())
+            assertEquals("original wal", File(database.path + "-wal").readText())
+            assertEquals("original shm", File(database.path + "-shm").readText())
+            File(database.path + "-wal").delete()
+            File(database.path + "-shm").delete()
+        }
+    }
+
+    @Test
+    fun failedRestartDisarmsRestoreBeforeReturningToTheRunningApp() {
+        val archive = File(root, "restart.zip")
+        writeArchive(archive, androidV1Database())
+        assertTrue(
+            DesktopBackupRestoreManager
+                .stageRestoreAndRestart(archive, beforeRestart = {}, restartApp = {
+                    assertFalse(File(restore, "ready").exists())
+                    Result.failure(IllegalStateException("restart failed"))
+                })
+                .isFailure,
+        )
+        assertFalse(File(restore, "ready").exists())
+        assertFalse(
+            DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { error("restore was disarmed") },
+        )
+    }
+
+    @Test
+    fun backupTemporaryFilesArePrivateBeforeWritingAndDoNotClobberExistingFiles() {
+        val existing = File(root, ".backup.zip.tmp").apply { writeText("unrelated") }
+        val temporary = createPrivateBackupFile(root.toPath(), ".backup.zip.")
+        try {
+            if (Files.getFileStore(temporary).supportsFileAttributeView("posix")) {
+                assertEquals(PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(temporary))
+            }
+            assertEquals("unrelated", existing.readText())
+            assertTrue(temporary != existing.toPath())
+            DesktopBackupRestoreManager.backup(File(root, "backup.zip")).getOrThrow()
+            assertEquals("unrelated", existing.readText())
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
+    }
+
+    @Test
+    fun nonemptyWalIsRejectedBeforeInstallingAnOlderDatabase() {
+        val source = File(root, "wal-source.db")
+        DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("PRAGMA journal_mode=WAL")
+                statement.execute("PRAGMA wal_autocheckpoint=0")
+                statement.execute("CREATE TABLE committed_rows (id INTEGER)")
+                statement.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                statement.execute("INSERT INTO committed_rows VALUES (1)")
+            }
+            val archive = File(root, "wal.zip")
+            ZipOutputStream(archive.outputStream()).use { zip ->
+                listOf(
+                    source to BACKUP_DATABASE_ENTRY,
+                    File(source.path + "-wal") to "$BACKUP_DATABASE_ENTRY-wal",
+                ).forEach { (file, name) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+            assertTrue(DesktopBackupRestoreManager.stageRestore(archive).isFailure)
+            assertFalse(restore.exists())
+            assertFalse(database.exists())
+        }
+    }
+
+    @Test
+    fun oversizedSettingsFailExportWithoutReplacingTheDestination() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+            val db = getDatabaseBuilder(database).build()
+            try {
+                db.dao().insert(SongEntity(id = "song", title = "Title"))
+                Settings.shared.blockedSongIds = "x".repeat(BackupArchiveLimits.SETTINGS_BYTES.toInt() + 1)
+                val archive = File(root, "preserved.zip").apply { writeText("previous backup") }
+                assertTrue(DesktopBackupRestoreManager.backup(archive).isFailure)
+                assertEquals("previous backup", archive.readText())
+                assertFalse(File(archive.parentFile, ".${archive.name}.tmp").exists())
+            } finally {
+                db.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
 
     @Test
     fun importsLegacyAliasSidecarAndRejectsMalformedAliasesBeforeStaging() {

@@ -20,19 +20,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.loading
 import com.valentinilk.shimmer.shimmer
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun CollectionLoadingPlaceholder(modifier: Modifier = Modifier) {
+    val loadingText = stringResource(Res.string.loading)
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animate = lifecycleState == Lifecycle.State.RESUMED
     BoxWithConstraints(
-        modifier.fillMaxSize().clearAndSetSemantics { }.then(if (animate) Modifier.shimmer() else Modifier),
+        modifier
+            .fillMaxSize()
+            .clearAndSetSemantics {
+                contentDescription = loadingText
+                liveRegion = LiveRegionMode.Polite
+            }.then(if (animate) Modifier.shimmer() else Modifier),
         contentAlignment = Alignment.TopCenter,
     ) {
         when {
@@ -72,12 +84,15 @@ fun CollectionLoadingPlaceholder(modifier: Modifier = Modifier) {
 /** Song rows only, under a header that is already known from the item the user opened. */
 @Composable
 fun CollectionSongsLoadingPlaceholder(modifier: Modifier = Modifier) {
+    val loadingText = stringResource(Res.string.loading)
     CollectionSongsPlaceholder(
         modifier
             .fillMaxWidth()
             .padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp)
-            .clearAndSetSemantics { }
-            .loadingShimmer(),
+            .clearAndSetSemantics {
+                contentDescription = loadingText
+                liveRegion = LiveRegionMode.Polite
+            }.loadingShimmer(),
     )
 }
 

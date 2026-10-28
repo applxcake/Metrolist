@@ -4,6 +4,7 @@ import com.metrolist.shared.db.HistoryCursor
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.StoredHistoryPlay
 import com.metrolist.shared.db.StoredHistoryRow
+import com.metrolist.shared.db.deleteHistoryEntries
 import com.metrolist.shared.db.estimateHistoryPlayedAtMs
 import com.metrolist.shared.db.historyAlbumStatistics
 import com.metrolist.shared.db.historyArtistStatistics
@@ -25,6 +26,7 @@ import org.koin.core.context.GlobalContext
 import java.io.File
 import java.nio.file.Files
 import java.sql.DriverManager
+import java.util.Locale
 import java.util.logging.Logger
 
 // The original and its WAL remain recovery copies; only the ownerless queue is purged.
@@ -312,24 +314,22 @@ object HistoryRepository {
     ) {
         if (ids.isEmpty()) return
         initialize()
-        val chunks = ids.toList().chunked(500)
-        if (deleteRemote) {
-            val tokens =
-                chunks
-                    .flatMap { database.dao().historyTokens(it) }
-                    .filterNotNull()
-                    .filter(String::isNotBlank)
-                    .distinct()
-            GlobalYouTubeRepository.instance.removeHistoryItems(tokens)
-        }
-        database.withDatabaseTransaction {
-            chunks.forEach { database.dao().deleteHistoryIds(it) }
-        }
+        database.deleteHistoryEntries(
+            ids,
+            removeRemote =
+                if (deleteRemote) {
+                    { tokens -> GlobalYouTubeRepository.instance.removeHistoryItems(tokens) }
+                } else {
+                    null
+                },
+        )
     }
 
     suspend fun syncFromYouTubeHistory(): Boolean {
         initialize()
-        return database.syncYouTubeHistory { text, index -> estimateHistoryPlayedAtMs(text, index, System.currentTimeMillis()) }
+        return database.syncYouTubeHistory { text, index, language ->
+            estimateHistoryPlayedAtMs(text, index, System.currentTimeMillis(), Locale.forLanguageTag(language))
+        }
     }
 
     @Synchronized fun clearQueuedScrobbles() {

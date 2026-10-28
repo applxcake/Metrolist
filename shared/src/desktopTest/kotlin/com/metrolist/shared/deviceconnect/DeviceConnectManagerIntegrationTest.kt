@@ -32,9 +32,74 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 import com.russhwolf.settings.Settings as KmpSettings
 
 class DeviceConnectManagerIntegrationTest {
+    @Test
+    fun discoveryCannotReplaceALiveAuthenticatedEndpoint() =
+        runBlocking {
+            val left = manager(optedInSettings(), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(optedInSettings(), ::anonymousIdentity, RIGHT_INFO)
+            val link = MemoryLink(leftRemoteHost = "192.168.1.2", rightRemoteHost = "192.168.1.3")
+            try {
+                connect(left, right, link)
+                left.approvePairing(left.awaitPairingRequest(RIGHT_ID, requiresApproval = true).requestId)
+                right.approvePairing(right.awaitPairingRequest(LEFT_ID, requiresApproval = true).requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                val authenticated =
+                    left.state.value.peers
+                        .single { it.id == RIGHT_ID }
+                left.reportDiscoveredDeviceForTest(DiscoveredDevice("spoof", RIGHT_ID, "Spoof", "192.168.1.99", 4567))
+                assertEquals(
+                    authenticated.host,
+                    left.state.value.peers
+                        .single { it.id == RIGHT_ID }
+                        .host,
+                )
+                assertEquals(
+                    authenticated.port,
+                    left.state.value.peers
+                        .single { it.id == RIGHT_ID }
+                        .port,
+                )
+                link.left.close()
+                left.awaitState { !it.isConnectedTo(RIGHT_ID) }
+                assertEquals(
+                    authenticated.host,
+                    left.state.value.peers
+                        .single { it.id == RIGHT_ID }
+                        .host,
+                )
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun pairingApprovalUsesElapsedTimeRatherThanDisplayedEpochDeadline() =
+        runBlocking {
+            val clock = TestTimeSource()
+            val left = DeviceConnectManager(optedInSettings(), ::anonymousIdentity, { LEFT_INFO }, pairingTimeSource = clock)
+            val right = manager(optedInSettings(), ::anonymousIdentity, RIGHT_INFO)
+            try {
+                val link = connect(left, right)
+                val request = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                clock += DEVICE_CONNECT_PAIRING_TIMEOUT_MILLIS.milliseconds
+                // The wall-clock deadline is still in the future, but elapsed time has expired.
+                left.approvePairing(request.requestId)
+                link.awaitClosed()
+                assertFalse(left.isConnectedTo(RIGHT_ID))
+                assertTrue(
+                    left.state.value.pairedDevices
+                        .isEmpty(),
+                )
+            } finally {
+                release(left, right)
+            }
+        }
+
     @Test
     fun revokingOptInDisconnectsPairedPeersWithoutForgettingThem() =
         runBlocking {
@@ -794,7 +859,7 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
-    fun independentSameAccountLoginsNeedOnlyTheReceiversApprovalThenReconnectWithPairSecrets() =
+    fun independentSameAccountLoginsRequireMutualCodeApprovalThenReconnectWithPairSecrets() =
         runBlocking {
             val leftSettings = Settings(MapSettings())
             val rightSettings = Settings(MapSettings())
@@ -804,11 +869,10 @@ class DeviceConnectManagerIntegrationTest {
             val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO)
             try {
                 val link = connect(left, right)
-                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = false)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
                 val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
-                // The shared account already authenticates both sides, so no code is shown or compared.
-                assertTrue(leftRequest.sas.isEmpty())
-                assertTrue(rightRequest.sas.isEmpty())
+                assertTrue(leftRequest.sas.matches(SAS_PATTERN))
+                assertEquals(leftRequest.sas, rightRequest.sas)
                 assertFalse(left.isConnectedTo(RIGHT_ID))
                 assertFalse(right.isConnectedTo(LEFT_ID))
                 assertTrue(link.sentFrames.none { it.type == DcMessageTypes.DEVICE_INFO || it.type == DcMessageTypes.PLAYBACK })
@@ -816,6 +880,8 @@ class DeviceConnectManagerIntegrationTest {
                 assertTrue(DevicePairStore(rightSettings).pairsFor(rightIdentity).isEmpty())
 
                 right.approvePairing(rightRequest.requestId)
+                assertFalse(left.isConnectedTo(RIGHT_ID))
+                left.approvePairing(leftRequest.requestId)
                 left.awaitConnectedAndPaired(RIGHT_ID)
                 right.awaitConnectedAndPaired(LEFT_ID)
             } finally {

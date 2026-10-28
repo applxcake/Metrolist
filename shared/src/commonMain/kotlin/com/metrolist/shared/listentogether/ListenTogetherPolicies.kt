@@ -64,7 +64,8 @@ object ListenTogetherProtocolReducer {
                     position = action.position ?: 0L,
                     isPlaying = false,
                     lastUpdate = updateTime,
-                    queue = if (action.revision > 0L) action.queue.orEmpty() else state.queue,
+                    queue = if (action.replaceQueue || action.revision > 0L) action.queue.orEmpty() else state.queue,
+                    queueTitle = action.queueTitle,
                     revision = revision,
                 )
             }
@@ -72,6 +73,7 @@ object ListenTogetherProtocolReducer {
             PlaybackActions.SYNC_QUEUE -> {
                 state.copy(
                     queue = action.queue.orEmpty(),
+                    queueTitle = action.queueTitle,
                     revision = revision,
                 )
             }

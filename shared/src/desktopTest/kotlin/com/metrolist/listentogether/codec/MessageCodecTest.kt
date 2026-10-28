@@ -29,10 +29,12 @@ import com.metrolist.shared.listentogether.network.RejectSuggestionPayload
 import com.metrolist.shared.listentogether.network.RoomCreatedPayload
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.ServerCapabilities
+import com.metrolist.shared.listentogether.network.ServerRestartingPayload
 import com.metrolist.shared.listentogether.network.SuggestTrackPayload
 import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
 import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
 import com.metrolist.shared.listentogether.network.SuggestionRejectedPayload
+import com.metrolist.shared.listentogether.network.SuggestionSubmittedPayload
 import com.metrolist.shared.listentogether.network.SyncStatePayload
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.TransferHostPayload
@@ -50,6 +52,47 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class MessageCodecTest {
+    @Test
+    fun roomEntryRequiresStateAndMatchingIdentifiersOnBothCodecs() {
+        val missing =
+            Listentogether.JoinApprovedPayload
+                .newBuilder()
+                .setRoomCode("ROOM")
+                .setUserId("guest")
+                .setSessionToken("token")
+        val missingReconnect =
+            Listentogether.ReconnectedPayload
+                .newBuilder()
+                .setRoomCode("ROOM")
+                .setUserId("guest")
+        for (decoder in listOf(codec, portable)) {
+            assertFailsWith<IllegalArgumentException> { decoder.decodePayload(MessageTypes.JOIN_APPROVED, missing.build().toByteArray()) }
+            assertFailsWith<IllegalArgumentException> {
+                decoder.decodePayload(
+                    MessageTypes.RECONNECTED,
+                    missingReconnect.build().toByteArray(),
+                )
+            }
+            val wrongRoom =
+                Listentogether.RoomState
+                    .newBuilder()
+                    .setRoomCode("OTHER")
+                    .setHostId("host")
+                    .build()
+            assertFailsWith<IllegalArgumentException> {
+                decoder.decodePayload(
+                    MessageTypes.JOIN_APPROVED,
+                    missing
+                        .clone()
+                        .setState(wrongRoom)
+                        .build()
+                        .toByteArray(),
+                )
+            }
+            assertEquals(ServerRestartingPayload(0, null), decoder.decodePayload(MessageTypes.SERVER_RESTARTING, byteArrayOf()))
+        }
+    }
+
     private val codec = MessageCodec()
     private val portable = PortableMessageCodec()
 
@@ -162,6 +205,10 @@ class MessageCodecTest {
                 MessageTypes.SUGGESTION_APPROVED to SuggestionApprovedPayload("suggestion", track),
                 MessageTypes.SUGGESTION_REJECTED to SuggestionRejectedPayload("suggestion", "reason"),
                 MessageTypes.SERVER_CAPABILITIES to ServerCapabilities(true, true, "server"),
+                MessageTypes.SERVER_RESTARTING to ServerRestartingPayload(5000L, "maintenance"),
+                MessageTypes.SERVER_RESTARTING to ServerRestartingPayload(0L),
+                MessageTypes.SUGGESTION_SUBMITTED to SuggestionSubmittedPayload("suggestion", track),
+                MessageTypes.SUGGESTION_SUBMITTED to SuggestionSubmittedPayload("", TrackInfo("", "", "", duration = 0L)),
             )
 
         cases.forEach { (messageType, payload) ->
@@ -223,10 +270,12 @@ class MessageCodecTest {
                 .newBuilder()
                 .setRoomCode("ROOM")
                 .setUserId("guest")
+                .setSessionToken("session")
                 .setState(
                     Listentogether.RoomState
                         .newBuilder()
                         .setRoomCode("ROOM")
+                        .setHostId("host")
                         .build(),
                 ).build()
                 .toByteArray()

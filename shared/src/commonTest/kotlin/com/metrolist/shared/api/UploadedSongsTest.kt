@@ -19,6 +19,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -190,6 +191,46 @@ class UploadedSongsTest {
                 assertFailsWith<CancellationException> { YouTubeRepository(tube).getLibraryUploadSongsResult() }
                 Unit
             } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun pollingPublishesLaterUploadsAfterAnEarlierUploadAppears() =
+        runTest {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        val ids = if (requests < 3) listOf("first") else listOf("first", "second")
+                        if (requests == 2) {
+                            respond("{}", HttpStatusCode.Forbidden)
+                        } else {
+                            respond(
+                                """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[${ids.joinToString {
+                                    row(
+                                        it,
+                                    )
+                                }}]}}]}}}""",
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            try {
+                val updates = mutableListOf<List<String>>()
+                val result =
+                    YouTubeRepository(tube).awaitProcessedUpload(emptySet()) { songs ->
+                        updates += songs.map { it.id }
+                    }
+                assertEquals(listOf("first"), updates.first())
+                assertEquals(listOf("first", "second"), updates.last())
+                assertEquals(listOf("first", "second"), result?.map { it.id })
+                assertEquals(12, requests)
+            } finally {
+                tube.close()
                 client.close()
             }
         }

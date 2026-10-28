@@ -1,5 +1,7 @@
 package com.metrolist.shared.tidalimport
 
+import com.metrolist.shared.playlistimport.ImportErrorKey
+import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.PlaylistImportManager.CsvTrack
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -56,7 +58,7 @@ class TidalImportManagerTest {
         }
 
     @Test
-    fun terminalResponsesPreservePartialResultsAndRejectEmptyImports() =
+    fun failedPagesRejectPartialResultsAndEmptyPagesCompleteImports() =
         runBlocking {
             for (type in TidalImportManager.PlaylistType.entries) {
                 for (terminal in listOf("http", "api", "missing", "empty", "oversized")) {
@@ -82,7 +84,7 @@ class TidalImportManagerTest {
                             TidalImportManager { client }.use { manager ->
                                 manager.authenticate("session", "user")
                                 val playlist = TidalImportManager.LoadedPlaylist("playlist", "Playlist", null, 1, type)
-                                if (partial) {
+                                if (partial && terminal == "empty") {
                                     val result =
                                         manager.loadPlaylist(
                                             playlist,
@@ -93,21 +95,13 @@ class TidalImportManagerTest {
                                     assertEquals(2, requests)
                                 } else {
                                     val error =
-                                        assertFailsWith<IllegalStateException> {
+                                        assertFailsWith<ImportException> {
                                             manager.loadPlaylist(playlist, "Favorites") { loaded, total ->
                                                 progress += loaded to total
                                             }
                                         }
-                                    assertEquals(
-                                        if (type == TidalImportManager.PlaylistType.FAVORITES) {
-                                            "No liked tracks found in Tidal"
-                                        } else {
-                                            "No tracks found in this Tidal playlist"
-                                        },
-                                        error.message,
-                                    )
-                                    assertEquals(emptyList(), progress)
-                                    assertEquals(1, requests)
+                                    if (terminal == "empty") assertEquals(ImportErrorKey.NoTracksToImport, error.errorKey)
+                                    assertEquals(if (partial) 2 else 1, requests)
                                 }
                             }
                         }

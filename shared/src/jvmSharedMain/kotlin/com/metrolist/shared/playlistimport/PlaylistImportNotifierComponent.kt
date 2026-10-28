@@ -30,14 +30,18 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.dismiss
+import com.metrolist.shared.generated.resources.import_cancelled_partial
 import com.metrolist.shared.generated.resources.import_error_empty_input
 import com.metrolist.shared.generated.resources.import_error_empty_playlist
 import com.metrolist.shared.generated.resources.import_error_file_read_failed
 import com.metrolist.shared.generated.resources.import_error_generic
+import com.metrolist.shared.generated.resources.import_error_incomplete_source
 import com.metrolist.shared.generated.resources.import_error_local_files_require_local_playlist
 import com.metrolist.shared.generated.resources.import_error_no_library_matches
 import com.metrolist.shared.generated.resources.import_error_no_tracks_recognized
 import com.metrolist.shared.generated.resources.import_error_no_tracks_to_import
+import com.metrolist.shared.generated.resources.import_error_resolution_failed
+import com.metrolist.shared.generated.resources.import_error_track_limit
 import com.metrolist.shared.generated.resources.import_error_unsupported_playlist_entries
 import com.metrolist.shared.generated.resources.import_error_youtube_dedicated_flow
 import com.metrolist.shared.generated.resources.import_status_completed
@@ -46,6 +50,7 @@ import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
 import com.metrolist.shared.generated.resources.import_status_matching_tracks_short
 import com.metrolist.shared.generated.resources.import_status_saving_tracks
+import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -132,7 +137,7 @@ fun PlaylistImportProgressCard(
             text = importInfo.state.statusText(),
             style = MaterialTheme.typography.labelSmall,
             color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
+            maxLines = if (importInfo.state is ImportProgressState.Cancelled) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -147,6 +152,7 @@ private fun ImportProgressState.progressFraction(): Float? =
         is ImportProgressState.SavingToLibrary -> saved.toFloat() / total.coerceAtLeast(1)
 
         is ImportProgressState.Completed,
+        is ImportProgressState.Cancelled,
         is ImportProgressState.Failed,
         -> 1f
 
@@ -170,6 +176,10 @@ private fun ImportProgressState.statusText(): String =
 
         is ImportProgressState.SavingToLibrary -> {
             stringResource(Res.string.import_status_saving_tracks, saved, total)
+        }
+
+        is ImportProgressState.Cancelled -> {
+            stringResource(Res.string.import_cancelled_partial, saved, destinationName)
         }
 
         is ImportProgressState.Completed -> {
@@ -199,6 +209,14 @@ private fun ImportProgressState.statusText(): String =
                         stringResource(Res.string.import_error_no_tracks_to_import)
                     }
 
+                    ImportErrorKey.ResolutionFailed -> {
+                        stringResource(Res.string.import_error_resolution_failed)
+                    }
+
+                    ImportErrorKey.IncompleteSource -> {
+                        stringResource(Res.string.import_error_incomplete_source)
+                    }
+
                     ImportErrorKey.NoLibraryMatches -> {
                         stringResource(Res.string.import_error_no_library_matches)
                     }
@@ -211,6 +229,10 @@ private fun ImportProgressState.statusText(): String =
                         stringResource(
                             Res.string.import_error_local_files_require_local_playlist,
                         )
+                    }
+
+                    ImportErrorKey.TooManyTracks -> {
+                        stringResource(Res.string.import_error_track_limit, PlaylistImportManager.MAX_PLAYLIST_TRACKS)
                     }
 
                     ImportErrorKey.FileReadFailed -> {

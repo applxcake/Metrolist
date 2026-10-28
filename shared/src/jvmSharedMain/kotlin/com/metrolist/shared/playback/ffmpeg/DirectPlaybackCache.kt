@@ -42,7 +42,7 @@ object DirectPlaybackCache {
             size = resource.contentLengthBytes ?: 0L,
         )
 
-    private fun prepareDirectory(directory: File) {
+    fun reconcileDirectory(directory: File) {
         synchronized(initializedDirectories) {
             if (!initializedDirectories.add(directory)) return
             directory.mkdirs()
@@ -94,9 +94,10 @@ object DirectPlaybackCache {
         }
     }
 
-    fun clear() {
+    fun clear(directory: File? = null) {
         val snapshot = synchronized(this) { captures.values.toList().also { captures.clear() } }
         snapshot.forEach(Capture::discard)
+        directory?.let(::reconcileDirectory)
     }
 
     suspend fun awaitCompletion(
@@ -188,7 +189,7 @@ object DirectPlaybackCache {
                     } else {
                         try {
                             if (output == null) {
-                                prepareDirectory(directory)
+                                reconcileDirectory(directory)
                                 file =
                                     file?.takeIf { it.isFile } ?: File.createTempFile("playback-", ".part", directory).also {
                                         file = it

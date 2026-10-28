@@ -51,6 +51,114 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistMutationsTest {
     @Test
+    fun localReorderPersistsTheFinalDragSuccessorWithoutChangingOccurrenceIds() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Duplicates").getOrThrow()
+            database.dao().insert(SongEntity("same", "Song"))
+            repeat(5) { position ->
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "same", position = position))
+            }
+            val ids = database.dao().playlistSongMaps(playlist.id, 0).map { it.id }
+            moveSongInLocalPlaylist(database, playlist.id, ids[0], successorMappingId = ids[4]).getOrThrow()
+            assertEquals(listOf(ids[1], ids[2], ids[3], ids[0], ids[4]), database.dao().playlistSongMaps(playlist.id, 0).map { it.id })
+            moveSongInLocalPlaylist(database, playlist.id, ids[0], successorMappingId = ids[1]).getOrThrow()
+            assertEquals(ids, database.dao().playlistSongMaps(playlist.id, 0).map { it.id })
+        }
+
+    @Test
+    fun localDuplicateOccurrencesReorderAndRemoveByMappingIdentity() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Duplicates").getOrThrow()
+            val repository = authenticatedRepository(MockEngine { error("Local mutations must not use network") })
+            val song = createSongItem("same", "Song", null)
+            repeat(3) { addSongToStoredPlaylist(database, repository, playlist.id, song, allowDuplicate = true).getOrThrow() }
+            val original = database.dao().playlistSongMaps(playlist.id, 0)
+            moveSongInLocalPlaylist(database, playlist.id, original[2].id, original[1].id).getOrThrow()
+            assertEquals(
+                listOf(original[0].id, original[2].id, original[1].id),
+                database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+            )
+            moveSongInLocalPlaylist(database, playlist.id, original[0].id, null).getOrThrow()
+            assertEquals(
+                listOf(original[2].id, original[1].id, original[0].id),
+                database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+            )
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, original[0].id, -1).isFailure)
+            removeSongsFromStoredPlaylist(
+                database,
+                repository,
+                playlist.id,
+                listOf(song.copy(playlistLocalMappingId = original[1].id)),
+            ).getOrThrow()
+            val remaining = database.dao().playlistSongMaps(playlist.id, 0)
+            assertEquals(listOf(original[2].id, original[0].id), remaining.map { it.id })
+            assertEquals(listOf(0, 1), remaining.map { it.position })
+        }
+
+    @Test
+    fun signedOutRemoteRemovalPreservesCachedMembership() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "PLremote", isEditable = true)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("song", "Song"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "song", position = 0, setVideoId = "occurrence"))
+            val repository = YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Signed-out edit must not reach YouTube") })))
+            val before = database.dao().playlistSongMaps(playlist.id, 0)
+            assertTrue(
+                removeSongsFromStoredPlaylist(
+                    database,
+                    repository,
+                    playlist.id,
+                    listOf(createSongItem("song", "Song", "occurrence")),
+                ).isFailure,
+            )
+            assertEquals(before, database.dao().playlistSongMaps(playlist.id, 0))
+        }
+
+    @Test
+    fun failedDescriptionReportsPersistedRenameAsPartialSuccess() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Old", browseId = "PLremote", isEditable = true, description = "Kept")
+            database.dao().insert(playlist)
+            var calls = 0
+            val repository =
+                authenticatedRepository(
+                    MockEngine {
+                        respondJson("{}", if (++calls == 1) HttpStatusCode.OK else HttpStatusCode.Forbidden)
+                    },
+                )
+            val result = updateStoredPlaylist(database, repository, playlist.id, "Old", "Kept", "New", "Changed")
+            val failure = result.exceptionOrNull() as PlaylistPartiallyUpdatedException
+            assertEquals("New", failure.updatedName)
+            val stored = database.dao().findPlaylistEntity(playlist.id)!!
+            assertEquals("New", stored.name)
+            assertEquals("Kept", stored.description)
+        }
+
+    @Test
+    fun localReorderTracksOccurrencesAcrossInterveningMovesAndRejectsMissingMappings() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "LPreorder", name = "Local", isLocal = true)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("same", "Same"))
+            repeat(3) { index ->
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "same", position = index))
+            }
+            val original = database.dao().playlistSongMaps(playlist.id, 0)
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, original[0].id, original[2].id).isSuccess)
+            assertEquals(
+                listOf(original[1].id, original[2].id, original[0].id),
+                database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+            )
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, original[0].id, original[1].id).isSuccess)
+            assertEquals(original.map { it.id }, database.dao().playlistSongMaps(playlist.id, 0).map { it.id })
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, -1, original[0].id).isFailure)
+            database.dao().update(playlist.copy(isLocal = false, browseId = "PLremote"))
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, original[0].id, original[1].id).isFailure)
+            assertEquals(original.map { it.id }, database.dao().playlistSongMaps(playlist.id, 0).map { it.id })
+        }
+
+    @Test
     fun addingToAGappedPlaylistUsesMaxPositionButCountsActualEntries() =
         withDatabase { database ->
             val playlist = PlaylistEntity(id = "LPgap", name = "Local", isLocal = true, remoteSongCount = null)
@@ -976,6 +1084,20 @@ class PlaylistMutationsTest {
             assertTrue(cancelled)
             assertEquals(listOf("/youtubei/v1/browse"), handledPaths)
             assertTrue(database.dao().findPlaylistEntity(playlist.id) != null)
+        }
+
+    @Test
+    fun signedOutDeletionPreservesOwnedRemotePlaylist() =
+        withDatabase { database ->
+            val engine = MockEngine { error("Signed-out deletion must not issue a request") }
+            val playlist = PlaylistEntity(id = "stored-owned-offline", name = "Owned", browseId = "PLowned", isEditable = true)
+            database.dao().insert(playlist)
+            val stored = database.dao().findPlaylistEntity(playlist.id)
+
+            assertTrue(deleteStoredPlaylist(database, YouTubeRepository(InnerTube(HttpClient(engine))), playlist.id).isFailure)
+            assertTrue(engine.requestHistory.isEmpty())
+            assertEquals(stored, database.dao().findPlaylistEntity(playlist.id))
+            assertFalse(LibraryDeletionTracker.isDeleted("playlist:PLowned"))
         }
 
     @Test

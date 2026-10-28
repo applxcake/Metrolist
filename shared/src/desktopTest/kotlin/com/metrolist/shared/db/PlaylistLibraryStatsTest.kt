@@ -44,6 +44,30 @@ class PlaylistLibraryStatsTest {
     }
 
     @Test
+    fun downloadedCollectionChecksAllTracksBeyondTheSqliteBindLimit() =
+        runBlocking {
+            val path = Files.createTempFile("download-many-tracks", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val ids = List(1200) { "song-$it" } + "quote'and\u0000nul"
+                database.withDatabaseTransaction {
+                    database.dao().upsert(PlaylistEntity(id = "local", name = "Local", isLocal = true))
+                    ids.forEachIndexed { index, id ->
+                        database.dao().upsert(SongEntity(id = id, title = id))
+                        database.dao().insert(PlaylistSongMap(playlistId = "local", songId = id, position = index))
+                    }
+                }
+                assertEquals(listOf("playlist:local"), database.dao().downloadedCollectionKeys(ids).first())
+                assertEquals(emptyList(), database.dao().downloadedCollectionKeys(ids.dropLast(1)).first())
+                assertEquals(emptyList(), database.dao().downloadedCollectionKeys(emptyList<String>()).first())
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun batchedPreviewsMatchSinglePlaylistQueriesWithDuplicatesAndMissingArtwork() =
         runBlocking {
             val path = Files.createTempFile("metrolist-batch-previews", ".db")
@@ -171,6 +195,13 @@ class PlaylistLibraryStatsTest {
                         cacheLocation = "internal",
                         kind = KIND_DOWNLOAD,
                     )
+                dao.upsert(PlaylistEntity(id = "copy-one", name = "Copy one", browseId = "PLcopy", remoteSongCount = 1))
+                dao.upsert(PlaylistEntity(id = "copy-two", name = "Copy two", browseId = "PLcopy", remoteSongCount = 1))
+                dao.insert(PlaylistSongMap(playlistId = "copy-one", songId = "a"))
+                dao.insert(PlaylistSongMap(playlistId = "copy-two", songId = "b"))
+                assertEquals(listOf("playlist:PLcopy"), dao.downloadedCollectionKeys(listOf("a")).first())
+                dao.clearPlaylist("copy-one")
+                dao.clearPlaylist("copy-two")
                 assertEquals(emptyList(), dao.downloadedCollectionKeys(listOf("a")).first())
                 assertEquals(setOf("album:album", "playlist:local"), dao.downloadedCollectionKeys(listOf("a", "b")).first().toSet())
                 dao.upsert(download("a"))

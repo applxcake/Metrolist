@@ -41,6 +41,8 @@ internal class IosListenTogetherPlayback(
 
     override fun currentPositionMs(): Long = player.currentPosition.value
 
+    override fun currentQueueTitle(): String? = controller.state.value.queueTitle
+
     override fun currentQueueIndex(): Int = player.currentMediaItemIndex.value
 
     override fun playbackSpeed(): Float = player.playbackSpeed()
@@ -52,6 +54,8 @@ internal class IosListenTogetherPlayback(
         startIndex: Int,
         title: String?,
     ) = controller.playQueueFromListenTogether(songs, startIndex, title)
+
+    override fun setQueueTitleFromRemote(title: String?) = controller.setQueueTitleFromListenTogether(title)
 
     override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) = controller.replaceUpcomingFromListenTogether(songs)
 

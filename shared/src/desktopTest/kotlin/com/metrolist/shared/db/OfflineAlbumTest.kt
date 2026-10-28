@@ -44,6 +44,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class OfflineAlbumTest {
     private lateinit var previousNetworkState: PlaybackNetworkState
@@ -158,10 +159,9 @@ class OfflineAlbumTest {
                 assertEquals(listOf("track-2"), albumPlayback.songs.map { it.id })
                 assertFalse(albumPlayback.hasMore)
                 assertNull(database.loadOfflineAlbum("album"))
-                assertEquals(
-                    listOf("track-2"),
-                    repository.searchFiltered("track", SearchFilter.SONG).items.map { it.id },
-                )
+                val filteredSearch = repository.searchFiltered("track", SearchFilter.SONG)
+                assertEquals(listOf("track-2"), filteredSearch.items.map { it.id })
+                assertTrue(filteredSearch.onlineSearchFailed)
                 assertEquals(
                     listOf("album"),
                     repository.searchFiltered("Album", SearchFilter.ALBUM).items.map { it.id },
@@ -175,14 +175,9 @@ class OfflineAlbumTest {
                     repository.searchFiltered("Playlist", SearchFilter.COMMUNITY_PLAYLIST).items.map { it.id },
                 )
                 assertEquals(listOf("track-2"), repository.getSongsMetadata(listOf("track-1", "track-2")).map { it.id })
-                assertEquals(
-                    listOf("track-2"),
-                    repository
-                        .getSearchSummary("track")
-                        .summaries
-                        .flatMap { it.items }
-                        .map { it.id },
-                )
+                val searchSummary = repository.getSearchSummary("track")
+                assertEquals(listOf("track-2"), searchSummary.summaries.flatMap { it.items }.map { it.id })
+                assertTrue(searchSummary.onlineSearchFailed)
             } finally {
                 client.close()
                 database.close()

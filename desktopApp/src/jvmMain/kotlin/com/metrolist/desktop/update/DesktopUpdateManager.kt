@@ -24,28 +24,28 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 object DesktopUpdateManager {
-    private const val API_BASE = "https://api.github.com/repos/MetrolistGroup/Metrolist"
+    private const val API_BASE = "https://api.github.com/repos/MetrolistGroup/Metrolist-KMP"
     private const val REGISTRY_PATH = "Software\\Metrolist\\Desktop"
     private const val MAX_MANAGER_BYTES = 128L * 1024 * 1024
 
     private val client = sharedOkHttpClient
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun check(): String? =
+    suspend fun check(): Result<String?> =
         withContext(Dispatchers.IO) {
-            if (installationRoot() == null) return@withContext null
             runCatching {
+                val installation = checkNotNull(installationRoot()) { "Metrolist installation was not found" }
                 val release = getRelease("$API_BASE/releases/latest")
                 release
-                    .takeIf { !it.draft && !it.prerelease && isNewerDesktopVersion(it.version, BuildConfig.APP_VERSION) }
+                    .takeIf { !it.draft && !it.prerelease && isNewerDesktopVersion(it.version, installation.version) }
                     ?.version
-            }.getOrNull()
+            }
         }
 
     suspend fun downloadAndLaunch(version: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val root = checkNotNull(installationRoot()) { "Metrolist installation was not found" }
+                val root = checkNotNull(installationRoot()) { "Metrolist installation was not found" }.root
                 val release = getRelease("$API_BASE/releases/tags/v$version")
                 val errorMsg = getString(Res.string.update_not_published_stable)
                 check(release.tagName == "v$version" && !release.draft && !release.prerelease) { errorMsg }
@@ -135,7 +135,7 @@ object DesktopUpdateManager {
         check(MessageDigest.isEqual(digest.digest(), expectedDigest)) { "Manager SHA-256 verification failed" }
     }
 
-    private fun installationRoot(): Path? =
+    private fun installationRoot(): DesktopInstallation? =
         runCatching {
             if (!Advapi32Util.registryKeyExists(WinReg.HKEY_CURRENT_USER, REGISTRY_PATH)) return null
             val root =
@@ -157,7 +157,19 @@ object DesktopUpdateManager {
                 "Metrolist installation metadata is invalid"
             }
             check(Files.isRegularFile(root.resolve("app/Metrolist.exe"))) { "Metrolist installation is incomplete" }
-            root
+            check(
+                isRunningRegisteredDesktop(
+                    root,
+                    ProcessHandle
+                        .current()
+                        .info()
+                        .command()
+                        .orElse(null),
+                ),
+            ) {
+                "The running application is not the registered installation"
+            }
+            DesktopInstallation(root, registeredVersion)
         }.getOrNull()
 }
 
@@ -233,3 +245,13 @@ private data class DesktopVersion(
         }
     }
 }
+
+private data class DesktopInstallation(
+    val root: Path,
+    val version: String,
+)
+
+internal fun isRunningRegisteredDesktop(
+    root: Path,
+    command: String?,
+): Boolean = command != null && runCatching { Files.isSameFile(root.resolve("app/Metrolist.exe"), Path.of(command)) }.getOrDefault(false)

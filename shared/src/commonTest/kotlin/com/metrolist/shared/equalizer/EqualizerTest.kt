@@ -25,6 +25,49 @@ class EqualizerTest {
     fun tearDown() = Settings.replaceSharedForTest(null)
 
     @Test
+    fun importedBandGainsKeepTheirFullRangeWhenSavedAndReloaded() {
+        val imported =
+            EqualizerProfiles.importText(
+                "Imported.txt",
+                "Filter 1: ON PK Fc 100 Hz Gain 24 dB Q 1\nFilter 2: ON PK Fc 1000 Hz Gain -24 dB Q 1",
+            )
+        EqualizerProfiles.saveCurrent("Saved")
+        EqualizerProfiles.setActive(null)
+        EqualizerProfiles.setActive(imported.id)
+        assertEquals(listOf(24.0, -24.0), EqualizerProfiles.activeProfile?.bands?.map { it.gain })
+        assertTrue(EqualizerProfiles.activeProfile!!.bands.all { it.gain in MIN_EQUALIZER_BAND_GAIN_DB..MAX_EQUALIZER_BAND_GAIN_DB })
+    }
+
+    @Test
+    fun repeatedImportPreservesSavedCustomization() {
+        val imported = EqualizerProfile("autoeq:path", "Headphones", listOf(ParametricEqBand(100.0, 3.0)))
+        EqualizerProfiles.add(imported)
+        val current = checkNotNull(EqualizerProfiles.activeProfile)
+        EqualizerProfiles.editCurrent(current.copy(bands = listOf(ParametricEqBand(100.0, 5.0))))
+        val saved = EqualizerProfiles.saveCurrent("Customized")
+        EqualizerProfiles.add(imported)
+        assertEquals(2, EqualizerProfiles.profiles.size)
+        assertEquals(saved, EqualizerProfiles.profiles.first { it.id == saved.id })
+        assertTrue(EqualizerProfiles.activeProfileId != saved.id)
+        assertEquals(imported.bands, EqualizerProfiles.activeProfile?.bands)
+    }
+
+    @Test
+    fun factoryPresetsAreCleanUntilBandsOrPreampChange() {
+        for (preset in EqualizerPreset.entries) {
+            EqualizerProfiles.activatePreset(preset, "Localized name")
+            assertFalse(EqualizerProfiles.hasUnsavedChanges)
+            EqualizerProfiles.setPreamp(-2.0)
+            assertTrue(EqualizerProfiles.hasUnsavedChanges)
+            EqualizerProfiles.setPreamp(0.0)
+            assertFalse(EqualizerProfiles.hasUnsavedChanges)
+            val profile = checkNotNull(EqualizerProfiles.activeProfile)
+            EqualizerProfiles.editCurrent(profile.copy(bands = profile.bands.map { it.copy(gain = it.gain + 1) }))
+            assertTrue(EqualizerProfiles.hasUnsavedChanges)
+        }
+    }
+
+    @Test
     fun parsesAutoEqProfile() {
         val (preamp, bands) =
             parseParametricEq(

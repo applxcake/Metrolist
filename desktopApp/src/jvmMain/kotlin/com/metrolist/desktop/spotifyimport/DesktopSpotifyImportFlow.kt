@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.import_error_track_limit
 import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.spotify_import_alert_title
@@ -37,6 +38,8 @@ import com.metrolist.shared.generated.resources.spotify_import_loading_playlists
 import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
 import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.network.sharedHttpEngine
+import com.metrolist.shared.playlistimport.ImportErrorKey
+import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
@@ -54,6 +57,7 @@ import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifyConfig
 import meow.nyx.spotlib.SpotifyLogger
 import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.util.logging.Logger
 
@@ -218,12 +222,18 @@ internal fun DesktopSpotifyImportFlow(
                     stage = SpotifyImportStage.PICKER
                 } catch (error: Exception) {
                     logger.warning("Failed to load selected playlists: ${error.message}")
+                    val message =
+                        if ((error as? ImportException)?.errorKey == ImportErrorKey.TooManyTracks) {
+                            getString(Res.string.import_error_track_limit, PlaylistImportManager.MAX_PLAYLIST_TRACKS)
+                        } else {
+                            error.message ?: loadPlaylistsFailed
+                        }
                     PlaylistImportStatusManager.fail(
                         statusId,
-                        ImportProgressState.Failed(error.message ?: loadPlaylistsFailed),
+                        ImportProgressState.Failed(message),
                     )
                     stage = if (spotifyManager.isAuthenticated) SpotifyImportStage.PICKER else SpotifyImportStage.LOGIN
-                    errorMessage = error.message ?: loadPlaylistsFailed
+                    errorMessage = message
                 } finally {
                     operationJob = null
                 }

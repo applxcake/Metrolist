@@ -25,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -33,6 +34,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -173,6 +175,119 @@ class DiscordReconnectTest {
             }
         }
 
+    @Test
+    fun normalRemoteCloseReconnectsButLogoutDoesNot() =
+        runTest {
+            withManager(refreshAvailable = true) { server, _ ->
+                val connections = server.connections
+                server.closeRemote(1000)
+                runCurrent()
+                advanceTimeBy(1_000)
+                runCurrent()
+                assertEquals(connections + 1, server.connections)
+                assertEquals(DiscordRpcManager.Status.Connected, DiscordRpcManager.connectionStatus.value)
+                DiscordRpcManager.logout()
+                advanceTimeBy(120_000)
+                runCurrent()
+                assertEquals(connections + 1, server.connections)
+            }
+        }
+
+    @Test
+    fun gatewayRateLimitWaitsSixtySeconds() =
+        runTest {
+            withManager(refreshAvailable = true) { server, _ ->
+                val connections = server.connections
+                server.closeRemote(4008)
+                runCurrent()
+                advanceTimeBy(59_999)
+                runCurrent()
+                assertEquals(connections, server.connections)
+                advanceTimeBy(1)
+                runCurrent()
+                assertEquals(connections + 1, server.connections)
+            }
+        }
+
+    @Test
+    fun invalidGatewayConfigurationStopsAndSurfacesAnError() =
+        runTest {
+            for (code in 4010..4014) {
+                withManager(refreshAvailable = true) { server, _ ->
+                    val connections = server.connections
+                    server.closeRemote(code)
+                    runCurrent()
+                    advanceTimeBy(120_000)
+                    runCurrent()
+                    assertEquals(connections, server.connections)
+                    assertEquals("discord_error_gateway_configuration", DiscordRpcManager.lastError.value?.type)
+                }
+            }
+        }
+
+    @Test
+    fun logoutInvalidatesAQueuedLogin() =
+        runTest {
+            withManager { server, _ ->
+                val connections = server.connections
+                DiscordRpcManager.storeAndConnect("new-token", "new-refresh", 7200)
+                DiscordRpcManager.logout()
+                runCurrent()
+                assertEquals(connections, server.connections)
+                assertNull(DiscordRpcManager.accessTokenFlow.value)
+            }
+        }
+
+    @Test
+    fun lateProfileResponseCannotRestoreLoggedOutUser() =
+        runTest {
+            withManager(refreshAvailable = true) { server, settings ->
+                val gate = CompletableDeferred<Unit>()
+                server.profileGate = gate
+                DiscordRpcManager.storeAndConnect("new-token", "new-refresh", 7200)
+                runCurrent()
+                DiscordRpcManager.logout()
+                gate.complete(Unit)
+                runCurrent()
+                assertNull(DiscordRpcManager.currentUser.value)
+                assertEquals("", settings.discordUsername)
+                assertNull(DiscordRpcManager.accessTokenFlow.value)
+            }
+        }
+
+    @Test
+    fun manualRefreshQueuesAnOtherwiseIdenticalPresence() =
+        runTest {
+            withManager(refreshAvailable = true) { server, _ ->
+                val activity =
+                    DiscordActivity(
+                        name = "Metrolist",
+                        state = "Artist",
+                        details = "Track",
+                        startTimestamp = 0L,
+                        endTimestamp = null,
+                        largeImage = null,
+                        largeText = null,
+                        smallImage = null,
+                        smallText = null,
+                        button1Label = null,
+                        button1Url = null,
+                        button2Label = null,
+                        button2Url = null,
+                    )
+                DiscordRpcManager.setActivity(activity, "song")
+                runCurrent()
+                val sent = server.presenceCount
+                DiscordRpcManager.setActivity(activity, "song")
+                runCurrent()
+                assertEquals(sent, server.presenceCount)
+                assertEquals(DiscordRpcManager.RefreshResult.Queued, DiscordRpcManager.refreshPresence(activity, "song"))
+                advanceTimeBy(5_001)
+                runCurrent()
+                assertEquals(sent + 1, server.presenceCount)
+            }
+        }
+
     private suspend fun TestScope.withManager(
         expired: Boolean = true,
         invalidGrant: Boolean = false,
@@ -216,6 +331,15 @@ class DiscordReconnectTest {
     ) {
         val refreshTokens = mutableListOf<String>()
         val presence = CompletableDeferred<Unit>()
+        var presenceCount = 0
+        var connections = 0
+        var profileGate: CompletableDeferred<Unit>? = null
+        private var activeSession: TestWebSocketSession? = null
+
+        suspend fun closeRemote(code: Int) {
+            activeSession!!.incoming.send(Frame.Close(CloseReason(code.toShort(), "test close")))
+            activeSession!!.incoming.close()
+        }
 
         fun client(dispatcher: CoroutineDispatcher): HttpClient =
             HttpClient(MockEngine) {
@@ -249,6 +373,7 @@ class DiscordReconnectTest {
                                     }
 
                                     "/api/v10/users/@me" -> {
+                                        withContext(NonCancellable) { profileGate?.await() }
                                         respond("""{"id":"user","username":"listener"}""")
                                     }
 
@@ -281,11 +406,13 @@ class DiscordReconnectTest {
 
         fun openGateway(): WebSocketSession {
             val session = TestWebSocketSession(scope.backgroundScope.coroutineContext)
+            activeSession = session
+            connections++
             session.incoming.trySend(Frame.Text("""{"op":10,"d":{"heartbeat_interval":41250}}"""))
             scope.backgroundScope.launch {
                 for (frame in session.outgoing) {
                     if (frame is Frame.Close) {
-                        session.incoming.send(frame)
+                        session.incoming.trySend(frame)
                         session.incoming.close()
                         break
                     }
@@ -314,6 +441,7 @@ class DiscordReconnectTest {
                                     ?.jsonArray
                                     ?.isNotEmpty() == true
                             ) {
+                                presenceCount++
                                 presence.complete(Unit)
                             }
                         }

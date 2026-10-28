@@ -113,8 +113,16 @@ class AuthManager {
         return true
     }
 
-    fun clearAllCredentials(): Result<Unit> {
-        val cookieClearResult = runCatching { clearWebCookies() }
+    suspend fun clearAllCredentials(): Result<Unit> {
+        val cookieClearResult =
+            try {
+                clearWebCookies()
+                Result.success(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
         invalidateYouTubeSession(GlobalInnerTube.instance)
         GlobalYouTubeRepository.instance.lastAccountInfo = null
         return cookieClearResult

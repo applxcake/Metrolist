@@ -23,8 +23,25 @@ class MobileRoutesTest {
             resolveMobileDeepLink("metrolist://browse/FEtest"),
         )
         assertEquals(
-            MobileDeepLink.Destination(MobileRoute.Album("album", "")),
-            resolveMobileDeepLink("metrolist://album/"),
+            MobileDeepLink.Destination(MobileRoute.Album("MPRE123", "")),
+            resolveMobileDeepLink("metrolist://album?id=MPRE123"),
+        )
+    }
+
+    @Test
+    fun destinationLinksRequireAnIdentifier() {
+        listOf("playlist", "album", "artist", "podcast", "browse", "auto-playlist").forEach { destination ->
+            listOf("", "/", "?id=", "/?id=%20%20", "?type=%20").forEach { suffix ->
+                assertNull(resolveMobileDeepLink("metrolist://$destination$suffix"))
+            }
+        }
+        assertEquals(
+            MobileDeepLink.Destination(MobileRoute.Artist("UC123", "")),
+            resolveMobileDeepLink("metrolist://artist/UC123?id=%20"),
+        )
+        assertEquals(
+            MobileDeepLink.Destination(MobileRoute.SongCollection("liked", "")),
+            resolveMobileDeepLink("metrolist://auto-playlist?type=liked"),
         )
     }
 

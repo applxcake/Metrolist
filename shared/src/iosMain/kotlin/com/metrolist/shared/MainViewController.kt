@@ -62,6 +62,7 @@ import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.ui.listentogether.listenTogetherPresentationMessages
 import com.metrolist.shared.ui.mobile.IosLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
+import com.metrolist.shared.ui.mobile.rememberVoiceOverEnabled
 import com.metrolist.shared.ui.onboarding.IosOnboarding
 import com.metrolist.shared.ui.settings.BackupRestorePage
 import com.metrolist.shared.ui.settings.BackupRestoreStatus
@@ -95,9 +96,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okio.FileSystem
+import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
+import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDateFormatterMediumStyle
@@ -106,13 +108,15 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleCountryCode
 import platform.Foundation.NSLocaleIdentifier
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
+import platform.Foundation.NSUserDomainMask
 import platform.Foundation.countryCode
 import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
-import platform.Foundation.languageCode
+import platform.Foundation.localeIdentifier
 import platform.Foundation.preferredLanguages
 import platform.UIKit.UIViewController
 import kotlin.coroutines.resume
@@ -162,7 +166,7 @@ fun MetrolistIOSApp() {
                 audioStorage = downloadManager,
             )
         }
-    IosDiscordPresenceEffect(playbackController.state)
+    IosDiscordPresenceEffect(playbackController.state, player.playbackSpeed)
     val listenTogetherClient = remember(appScope) { createHttpClient() }
     val listenTogetherMessages by rememberUpdatedState(listenTogetherPresentationMessages())
     val listenTogetherManager =
@@ -204,6 +208,7 @@ fun MetrolistIOSApp() {
         }
     val backupManager = remember { IosBackupRestoreManager() }
     var backupStatus by remember { mutableStateOf<BackupRestoreStatus?>(null) }
+    var backupFailure by remember { mutableStateOf<Throwable?>(null) }
     var backupBusy by remember { mutableStateOf(false) }
     var showPlaylistImporter by rememberSaveable { mutableStateOf(false) }
     var storageUsage by remember(databaseGeneration) { mutableStateOf(IosStorageUsage(0L, 0L)) }
@@ -236,9 +241,8 @@ fun MetrolistIOSApp() {
             val preferred =
                 (NSLocale.preferredLanguages.firstOrNull() as? String)
                     ?.takeIf(String::isNotBlank)
-                    ?.let(::NSLocale)
-                    ?: current
-            preferred.languageCode.orEmpty() to current.countryCode.orEmpty()
+                    ?: current.localeIdentifier
+            preferred.replace('_', '-') to current.countryCode.orEmpty()
         }
 
     suspend fun closeDatabaseForRestore() {
@@ -272,6 +276,7 @@ fun MetrolistIOSApp() {
     fun exportBackup() {
         if (backupBusy) return
         backupBusy = true
+        backupFailure = null
         backupStatus = BackupRestoreStatus.BUSY
         scope.launch {
             val destination = NSTemporaryDirectory() + "metrolist-backup-${NSUUID().UUIDString}.zip"
@@ -292,6 +297,7 @@ fun MetrolistIOSApp() {
     fun importBackup() {
         if (backupBusy) return
         backupBusy = true
+        backupFailure = null
         backupStatus = BackupRestoreStatus.BUSY
         IosNativeFiles.pickDocument(presenter, listOf("public.data")) { url ->
             if (url == null) {
@@ -322,10 +328,12 @@ fun MetrolistIOSApp() {
                         MetrolistPlatform.refreshRestoredSettings()
                         appGeneration++
                     }
+                    backupFailure = result.exceptionOrNull()
                     backupStatus = if (result.isSuccess) null else BackupRestoreStatus.RESTORE_FAILED
                 } catch (error: CancellationException) {
                     throw error
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    backupFailure = error
                     if (sessionClosed) runCatching { reopenDatabaseAfterRestore() }
                     backupStatus = BackupRestoreStatus.RESTORE_FAILED
                 } finally {
@@ -379,7 +387,8 @@ fun MetrolistIOSApp() {
                     initialSettingsPage = initialSettingsPage,
                     playbackController = playbackController,
                     listenTogetherManager = listenTogetherManager,
-                    playerServices = IosPlayerPlatformServices,
+                    playerServices = remember(presenter) { IosPlayerPlatformServices(presenter) },
+                    touchExplorationEnabled = rememberVoiceOverEnabled(),
                     resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
                     systemLanguage = systemLocale.first,
                     systemCountry = systemLocale.second,
@@ -422,6 +431,7 @@ fun MetrolistIOSApp() {
                                             onExport = ::exportBackup,
                                             onImport = ::importBackup,
                                             status = backupStatus,
+                                            failure = backupFailure,
                                         )
                                         Button(
                                             onClick = { showPlaylistImporter = true },
@@ -477,7 +487,10 @@ fun MainViewController(): UIViewController {
                 .components { add(ArtworkSizingInterceptor { imageLoader }) }
                 .diskCache {
                     ResizableImageDiskCache(
-                        FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "coil3_disk_cache",
+                        requireNotNull(
+                            NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).firstOrNull() as? String,
+                        ).toPath() /
+                            "coil3_disk_cache",
                         Settings.shared.maxImageCacheSize * 1024L * 1024L,
                     )
                 }.build()

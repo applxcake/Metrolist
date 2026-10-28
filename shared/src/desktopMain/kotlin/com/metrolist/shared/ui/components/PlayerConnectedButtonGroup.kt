@@ -40,6 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.semantics.contentDescription
@@ -60,9 +65,6 @@ import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.lyrics
-import com.metrolist.shared.generated.resources.menu_repeat
-import com.metrolist.shared.generated.resources.menu_repeat_all
-import com.metrolist.shared.generated.resources.menu_repeat_one
 import com.metrolist.shared.generated.resources.open_miniplayer
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.shuffle
@@ -153,15 +155,9 @@ actual fun PlayerConnectedButtonGroup(
                     } else {
                         MetrolistIcons.Outlined.Repeat
                     },
-                    stringResource(Res.string.menu_repeat),
+                    repeatContentDescription(repeatMode),
                     it,
                     repeatMode != RepeatMode.OFF,
-                    trailingText =
-                        when (repeatMode) {
-                            RepeatMode.ONE -> stringResource(Res.string.menu_repeat_one)
-                            RepeatMode.ALL -> stringResource(Res.string.menu_repeat_all)
-                            RepeatMode.OFF -> null
-                        },
                 )
             },
         )
@@ -214,6 +210,7 @@ actual fun PlayerConnectedButtonGroup(
     val hovered by volumeHover.collectIsHoveredAsState()
     val popupHovered by popupHover.collectIsHoveredAsState()
     val dragging by sliderInteraction.collectIsDraggedAsState()
+    var keyboardVolume by remember { mutableStateOf(false) }
     var showVolume by remember { mutableStateOf(false) }
     var previousVolume by remember { mutableStateOf(0.5f) }
     LaunchedEffect(hovered, popupHovered, dragging) {
@@ -288,15 +285,27 @@ actual fun PlayerConnectedButtonGroup(
                                                 if (action ===
                                                     volumeAction
                                                 ) {
-                                                    Modifier.hoverable(volumeHover).onPointerEvent(PointerEventType.Scroll) { event ->
-                                                        val delta =
-                                                            event.changes
-                                                                .firstOrNull()
-                                                                ?.scrollDelta
-                                                                ?.y ?: 0f
-                                                        onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
-                                                        event.changes.forEach { it.consume() }
-                                                    }
+                                                    Modifier
+                                                        .onPreviewKeyEvent { event ->
+                                                            if (event.key in
+                                                                listOf(Key.DirectionUp, Key.DirectionDown, Key.Enter, Key.Spacebar)
+                                                            ) {
+                                                                if (event.type == KeyEventType.KeyDown) keyboardVolume = true
+                                                                true
+                                                            } else {
+                                                                false
+                                                            }
+                                                        }.hoverable(
+                                                            volumeHover,
+                                                        ).onPointerEvent(PointerEventType.Scroll) { event ->
+                                                            val delta =
+                                                                event.changes
+                                                                    .firstOrNull()
+                                                                    ?.scrollDelta
+                                                                    ?.y ?: 0f
+                                                            onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
+                                                            event.changes.forEach { it.consume() }
+                                                        }
                                                 } else {
                                                     Modifier
                                                 },
@@ -318,11 +327,14 @@ actual fun PlayerConnectedButtonGroup(
                                         Icon(action.icon, action.contentDescription, Modifier.size(iconSize))
                                     }
                                 }
-                                if (action === volumeAction && showVolume) {
+                                if (action === volumeAction && (showVolume || keyboardVolume)) {
                                     Popup(
                                         popupPositionProvider = remember { VolumePopupPosition },
-                                        onDismissRequest = { showVolume = false },
-                                        properties = PopupProperties(focusable = false),
+                                        onDismissRequest = {
+                                            showVolume = false
+                                            keyboardVolume = false
+                                        },
+                                        properties = PopupProperties(focusable = keyboardVolume),
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),

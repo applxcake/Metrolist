@@ -1,9 +1,9 @@
-package com.metrolist.android.viewmodels
+package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.model.PodcastPage
 import kotlinx.coroutines.flow.Flow
 
-internal suspend fun collectPodcastPages(
+suspend fun collectPodcastPages(
     pages: Flow<PodcastPage>,
     awaitNextPage: suspend () -> Unit,
     publish: (PodcastPage) -> Unit,

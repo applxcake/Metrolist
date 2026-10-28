@@ -62,7 +62,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -73,6 +83,8 @@ import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.speedDialLayout
 import com.metrolist.shared.constants.thumbnailHeight
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.speed_dial_surprise_action
 import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.model.AlbumItem
@@ -317,7 +329,17 @@ fun SpeedDialGridItem(
                 .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
                 .clip(shape)
                 .focusedItemBorder(shape)
-                .combinedClickable(
+                .onPreviewKeyEvent { event ->
+                    if (enabled && event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)) &&
+                        (onShowSecondaryMenu ?: onShowMenu) != null
+                    ) {
+                        (onShowSecondaryMenu ?: onShowMenu)?.invoke()
+                        true
+                    } else {
+                        false
+                    }
+                }.combinedClickable(
                     enabled = enabled,
                     onClick = {
                         CollectionPreviews.record(item)
@@ -379,8 +401,9 @@ fun SpeedDialGridItem(
             modifier =
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(7.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.75f))
+                    .padding(7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -468,13 +491,30 @@ fun Dice(
         label = "diceAnimation",
     )
 
+    val surpriseLabel = stringResource(Res.string.speed_dial_surprise_action)
+    val loadingLabel = stringResource(Res.string.loading)
+
     Box(
         modifier =
             modifier
                 .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
                 .background(MaterialTheme.colorScheme.secondaryContainer)
                 .focusedItemBorder(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
-                .combinedClickable(
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)) &&
+                        (onShowSecondaryMenu ?: onShowMenu) != null
+                    ) {
+                        (onShowSecondaryMenu ?: onShowMenu)?.invoke()
+                        true
+                    } else {
+                        false
+                    }
+                }.semantics {
+                    contentDescription = surpriseLabel
+                    if (isRolling) stateDescription = loadingLabel
+                }.combinedClickable(
+                    role = Role.Button,
                     onLongClick = { onShowMenu?.invoke() },
                     onClick = onClick@{
                         if (!currentRootActive || isRolling) return@onClick

@@ -59,6 +59,7 @@ import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GenreCard
@@ -241,33 +242,37 @@ fun BrowseContent(
                                             ).padding(top = 15.dp, bottom = 10.dp),
                                 )
                             }
-                            item(key = "section_${sectionIndex}_categories", span = { GridItemSpan(maxLineSpan) }) {
-                                Column(
+                            val categoryRows = section.items.chunked(2)
+                            itemsIndexed(
+                                items = categoryRows,
+                                key = { _, items -> "section_${sectionIndex}_categories_${canonicalHomeItemId(items.first())}" },
+                                span = { _, _ -> GridItemSpan(maxLineSpan) },
+                                contentType = { _, _ -> "category_row" },
+                            ) { row, items ->
+                                Row(
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = if (categoriesOnly) 6.dp else 22.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                        .padding(
+                                            horizontal = if (categoriesOnly) 6.dp else 22.dp,
+                                        ).padding(bottom = 3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    section.items.chunked(2).forEachIndexed { row, items ->
-                                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            items.forEachIndexed { column, item ->
-                                                val lastRow = row == (section.items.size - 1) / 2
-                                                GenreCard(
-                                                    title = item.title,
-                                                    onClick = { onItemClick(item, songs) },
-                                                    shape =
-                                                        RoundedCornerShape(
-                                                            topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
-                                                            topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
-                                                            bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
-                                                            bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
-                                                        ),
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-                                            if (items.size == 1) Spacer(Modifier.weight(1f))
-                                        }
+                                    items.forEachIndexed { column, item ->
+                                        val lastRow = row == categoryRows.lastIndex
+                                        GenreCard(
+                                            title = item.title,
+                                            onClick = { onItemClick(item, songs) },
+                                            shape =
+                                                RoundedCornerShape(
+                                                    topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
+                                                    topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
+                                                    bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
+                                                    bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
+                                                ),
+                                            modifier = Modifier.weight(1f),
+                                        )
                                     }
+                                    if (items.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         } else {

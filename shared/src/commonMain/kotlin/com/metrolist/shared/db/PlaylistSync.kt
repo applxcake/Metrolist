@@ -118,18 +118,18 @@ suspend fun MusicDatabase.cachedRemotePlaylistSections(id: String): Map<String, 
 suspend fun MusicDatabase.loadAndCachePlaylist(
     repository: YouTubeRepository,
     id: String,
-): Map<String, List<YTItem>> = loadAndCachePlaylistPage(repository, id).sections
+    onFirstPage: suspend (PlaylistPage) -> Unit = {},
+): Map<String, List<YTItem>> = loadAndCachePlaylistPage(repository, id, onFirstPage).sections
 
 suspend fun MusicDatabase.loadAndCachePlaylistPage(
     repository: YouTubeRepository,
     id: String,
+    onFirstPage: suspend (PlaylistPage) -> Unit = {},
 ): PlaylistPage {
     val remoteId = dao().findPlaylistEntity(id)?.browseId ?: id
-    val page =
-        repository.completePlaylistPage(
-            repository.getPlaylistPageData(remoteId, applyContentFilters = false),
-            applyContentFilters = false,
-        )
+    val firstPage = repository.getPlaylistPageData(remoteId, applyContentFilters = false)
+    onFirstPage(firstPage)
+    val page = repository.completePlaylistPage(firstPage, applyContentFilters = false)
     val header =
         checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem).let { playlist ->
             playlist.copy(isEditable = playlist.isEditable || dao().findPlaylistEntity(id)?.isEditable == true)

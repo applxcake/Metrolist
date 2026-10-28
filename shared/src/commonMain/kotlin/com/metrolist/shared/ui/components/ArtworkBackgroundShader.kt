@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -194,16 +195,9 @@ internal fun BlurredArtworkBackground(
                 .size(256, 256)
                 .build()
         }
-    val painter = rememberAsyncImagePainter(request)
+    val painter = key(url) { rememberAsyncImagePainter(request) }
     val state by painter.state.collectAsState()
-    var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(state) {
-        (state as? AsyncImagePainter.State.Success)
-            ?.result
-            ?.image
-            ?.toImageBitmap()
-            ?.let { bitmap = it }
-    }
+    val bitmap = remember(state) { (state as? AsyncImagePainter.State.Success)?.result?.image?.toImageBitmap() }
     bitmap?.let {
         BlurredArtworkBackground(
             it,

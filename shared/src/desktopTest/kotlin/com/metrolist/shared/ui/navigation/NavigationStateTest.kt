@@ -13,6 +13,21 @@ import kotlin.test.assertTrue
 
 class NavigationStateTest {
     @Test
+    fun incomingTabSelectionRevealsItsRootEvenWhenSwitchingFromAnotherTab() {
+        val home = NavBackStack<NavKey>(Screen.Home, Screen.Playlist("playlist"))
+        val library = NavBackStack<NavKey>(Screen.Library, Screen.Artist("artist"))
+        val state = NavigationState(Screen.Home, mutableStateOf(Screen.Library), mapOf(Screen.Home to home, Screen.Library to library))
+        val navigator = Navigator(state)
+        navigator.navigateToRoot(Screen.Home)
+        assertEquals(Screen.Home, state.currentRoute)
+        assertEquals(listOf(Screen.Home), home.toList())
+        assertEquals(2, library.size)
+        navigator.navigate(Screen.Playlist("another"))
+        navigator.navigateToRoot(Screen.Home)
+        assertEquals(Screen.Home, state.currentRoute)
+    }
+
+    @Test
     fun restoredTabStacksKeepDeepLinkedDetailsAndBackDestinations() {
         val serializer = NavBackStackSerializer(PolymorphicSerializer(NavKey::class))
         val stacks =

@@ -51,6 +51,19 @@ class DesktopLauncherTest(unittest.TestCase):
         )
         return result.stdout.splitlines()
 
+    def test_webview_uses_x11_and_preserves_explicit_backend(self):
+        self.executable(self.bin / "Metrolist.bin", 'printf "%s\n" "$GDK_BACKEND"')
+        self.environment.update(XCURSOR_THEME="Theme", XCURSOR_SIZE="24")
+        self.assertEqual(["x11"], self.launch())
+        self.environment["GDK_BACKEND"] = "x11,wayland"
+        self.assertEqual(["x11,wayland"], self.launch())
+
+    def test_missing_display_is_not_guessed_from_global_sockets(self):
+        self.executable(self.bin / "Metrolist.bin", 'printf "%s\\n" "${DISPLAY-unset}"')
+        self.environment.update(XCURSOR_THEME="UserTheme", XCURSOR_SIZE="24")
+        del self.environment["DISPLAY"]
+        self.assertEqual(["unset"], self.launch())
+
     def test_preserves_cursor_overrides_and_resolves_xdg_cache(self):
         for command in ("hyprctl", "gsettings"):
             self.executable(self.tools / command, 'echo called >> "$PROBE_LOG"')

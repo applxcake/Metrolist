@@ -18,7 +18,9 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
@@ -62,6 +65,224 @@ class AudioCachePublicationTest {
                     .body(bytes.toResponseBody())
                     .build()
             }.build()
+
+    @Test
+    fun unknownLengthEvictsOnlyWhatTheCompletedFileNeedsAndRejectsOversizeTransfers() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { maxSongCacheSize = 1 })
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            var responseBytes = ByteArray(400 * 1024) { 1 }
+            val streamingClient =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("fixture")
+                            .body(
+                                object : ResponseBody() {
+                                    override fun contentType() = null
+
+                                    override fun contentLength() = -1L
+
+                                    override fun source() = Buffer().write(responseBytes)
+                                },
+                            ).build()
+                    }.build()
+            val manager = AudioCacheManager(context, database, streamingClient)
+            try {
+                for (id in listOf("one", "two", "three")) {
+                    manager.cacheSong(song.copy(id = id), resource.copy(videoId = id, contentLengthBytes = null))
+                }
+                assertFalse(manager.isCached("one"))
+                assertTrue(manager.isCached("two"))
+                assertTrue(manager.isCached("three"))
+                responseBytes = ByteArray(2 * 1024 * 1024)
+                manager.cacheSong(song.copy(id = "too-large"), resource.copy(videoId = "too-large", contentLengthBytes = null))
+                assertTrue(manager.isCached("two"))
+                assertTrue(manager.isCached("three"))
+                assertNull(database.dao().cachedAudio("too-large"))
+                assertFalse(
+                    manager
+                        .cacheDirectory()
+                        .listFiles()
+                        .orEmpty()
+                        .any { it.extension == "tmp" },
+                )
+            } finally {
+                manager.cacheDirectory().deleteRecursively()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun unknownLengthDirectAudioIsCachedWithinTheConfiguredBudget() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { maxSongCacheSize = 1 })
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val manager = AudioCacheManager(context, database, client)
+            try {
+                val old = File(manager.cacheDirectory(), "old.m4a").apply { writeBytes(ByteArray(512 * 1024)) }
+                database.dao().upsert(
+                    CachedAudioEntity(
+                        "old",
+                        "Old",
+                        "Artist",
+                        filePath = old.path,
+                        fileSize = old.length(),
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "INTERNAL",
+                        kind = KIND_CACHE,
+                    ),
+                )
+                manager.cacheSong(song, resource.copy(contentLengthBytes = null))
+                assertTrue(manager.isCached("old"))
+                assertTrue(manager.isCached(song.id))
+                assertArrayEquals(bytes, File(checkNotNull(database.dao().cachedAudio(song.id)).filePath).readBytes())
+                val second = song.copy(id = "second-unknown")
+                manager.cacheSong(second, resource.copy(videoId = second.id, contentLengthBytes = null))
+                assertTrue(manager.isCached(song.id))
+                assertTrue(manager.isCached(second.id))
+                val failingClient = OkHttpClient.Builder().addInterceptor { throw IOException("Transfer failed") }.build()
+                AudioCacheManager(context, database, failingClient).cacheSong(
+                    song.copy(id = "failed-unknown"),
+                    resource.copy(videoId = "failed-unknown", contentLengthBytes = null),
+                )
+                assertTrue(manager.isCached(song.id))
+                assertTrue(manager.isCached(second.id))
+                assertNull(database.dao().cachedAudio("failed-unknown"))
+                Settings.shared.maxSongCacheSize = 0
+                manager.enforceCacheLimit()
+                assertFalse(manager.isCached(song.id))
+                assertEquals(0L, manager.getCacheSizeBytes())
+            } finally {
+                manager.cacheDirectory().deleteRecursively()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun failedOrOversizedUnknownLengthTransferKeepsExistingCache() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { maxSongCacheSize = 1 })
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val failingClient =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        val body =
+                            if (chain
+                                    .request()
+                                    .url.encodedPath
+                                    .endsWith("oversized")
+                            ) {
+                                ByteArray(2 * 1024 * 1024)
+                            } else {
+                                ByteArray(10)
+                            }
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("fixture")
+                            .body(body.toResponseBody())
+                            .build()
+                    }.build()
+            val manager = AudioCacheManager(context, database, failingClient)
+            try {
+                val old = File(manager.cacheDirectory(), "old.m4a").apply { writeBytes(ByteArray(512 * 1024)) }
+                val entry =
+                    CachedAudioEntity(
+                        "old",
+                        "Old",
+                        "Artist",
+                        filePath = old.path,
+                        fileSize = old.length(),
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "INTERNAL",
+                        kind = KIND_CACHE,
+                    )
+                database.dao().upsert(entry)
+                for (suffix in listOf("truncated", "oversized")) {
+                    manager.cacheSong(song, resource.copy(url = "https://media.example.test/$suffix", contentLengthBytes = null))
+                    assertEquals(entry, database.dao().cachedAudio("old"))
+                    assertEquals(512 * 1024L, old.length())
+                    assertNull(database.dao().cachedAudio(song.id))
+                    assertFalse(
+                        manager
+                            .cacheDirectory()
+                            .listFiles()
+                            .orEmpty()
+                            .any { it.name.endsWith(".tmp") },
+                    )
+                }
+            } finally {
+                manager.cacheDirectory().deleteRecursively()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun failedMigrationCleansTemporaryFilesAndStillMovesOtherEntries() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val manager = AudioCacheManager(context, database, client)
+            val sources =
+                listOf("bad-migration", "good-migration").map { id ->
+                    File(context.cacheDir, "$id.source").apply { writeBytes(bytes) }
+                }
+            try {
+                for ((index, source) in sources.withIndex()) {
+                    val id = if (index == 0) "bad-migration" else "good-migration"
+                    database.dao().upsert(
+                        CachedAudioEntity(
+                            id,
+                            "Track",
+                            "Artist",
+                            filePath = source.path,
+                            fileSize = bytes.size.toLong(),
+                            mimeType = "audio/mp4",
+                            cachedAt = index.toLong(),
+                            lastAccessedAt = index.toLong(),
+                            cacheLocation = "INTERNAL",
+                            kind = KIND_DOWNLOAD,
+                        ),
+                    )
+                }
+                database.openHelper.writableDatabase.execSQL(
+                    "CREATE TRIGGER reject_bad BEFORE INSERT ON cached_audio WHEN NEW.songId = 'bad-migration' BEGIN SELECT RAISE(ABORT, 'fixture'); END",
+                )
+                try {
+                    manager.migrateDownloadsToConfiguredLocation()
+                    fail("Migration should report the failed entry")
+                } catch (_: Exception) {
+                    assertEquals(sources[0].path, database.dao().cachedAudio("bad-migration")?.filePath)
+                    assertTrue(sources[0].exists())
+                    assertFalse(sources[1].exists())
+                    assertTrue(File(checkNotNull(database.dao().cachedAudio("good-migration")).filePath).isFile)
+                    assertFalse(File(context.cacheDir, "download-export").listFiles().orEmpty().any { it.name.contains("migrate") })
+                }
+            } finally {
+                sources.forEach(File::delete)
+                manager.downloadDirectory().deleteRecursively()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
 
     @Test
     fun failedPublicationKeepsPreviousCacheAndRemovesUntrackedDownload() =

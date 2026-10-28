@@ -18,6 +18,7 @@ import android.os.Bundle
 import android.util.LruCache
 import android.view.View
 import android.widget.RemoteViews
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.createBitmap
 import coil3.ImageLoader
 import coil3.request.ImageRequest
@@ -513,7 +514,7 @@ class PlaylistWidgetManager(
             }
         val cornerRadius = artworkCornerRadius(size)
         canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), cornerRadius, cornerRadius, background)
-        context.getDrawable(item.fallbackIconRes)?.mutate()?.let { icon ->
+        AppCompatResources.getDrawable(context, item.fallbackIconRes)?.mutate()?.let { icon ->
             icon.setTint(contentColor)
             val iconSize = 128
             val iconOffset = (size - iconSize) / 2

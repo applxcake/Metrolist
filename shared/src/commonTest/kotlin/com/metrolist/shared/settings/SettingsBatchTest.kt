@@ -9,6 +9,44 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsBatchTest {
     @Test
+    fun migratedStartupDoesNotWriteAndObsoleteKeysAreRemovedInOneBatch() {
+        val backing = MapSettings()
+        Settings(backing)
+        var batches = 0
+        var removals = 0
+        val store =
+            object : KmpSettings by backing, BatchSettings {
+                override fun remove(key: String) {
+                    removals++
+                    backing.remove(key)
+                }
+
+                override fun applyBatch(
+                    entries: List<PortableSetting>,
+                    removedKeys: Set<String>,
+                ) {
+                    batches++
+                    backing.applyBatch(entries, removedKeys)
+                }
+            }
+        Settings(store)
+        assertEquals(0, batches)
+        assertEquals(0, removals)
+        backing.putBoolean("keepScreenOn", true)
+        backing.putString("listenTogetherPairedRoomCode", "ROOM1234")
+        backing.putBoolean("deviceConnectRequireApproval", false)
+        val migrated = Settings(store)
+        assertEquals(KeepScreenOnMode.PLAYER_AND_LYRICS, migrated.keepScreenOnMode)
+        assertEquals(1, batches)
+        assertEquals(0, removals)
+        assertFalse(backing.hasKey("keepScreenOn"))
+        assertFalse(backing.hasKey("listenTogetherPairedRoomCode"))
+        assertFalse(backing.hasKey("deviceConnectRequireApproval"))
+        Settings(store)
+        assertEquals(1, batches)
+    }
+
+    @Test
     fun importAndRollbackUseOneBatchIncludingDeletionsAndMigrations() {
         val backing = MapSettings()
         var batches = 0

@@ -12,6 +12,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.w3c.dom.Element
+import org.w3c.dom.Node
 import java.util.Locale
 import java.util.zip.ZipFile
 import javax.xml.parsers.DocumentBuilderFactory
@@ -72,12 +73,23 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
         val output = outputDirectory.get().asFile
         output.deleteRecursively()
         val transformer = TransformerFactory.newInstance().newTransformer()
+
+        fun escapeAndroidText(node: Node) {
+            if (node.nodeType == Node.TEXT_NODE || node.nodeType == Node.CDATA_SECTION_NODE) {
+                node.nodeValue = node.nodeValue.replace("'", "\\u0027")
+            }
+            for (index in 0 until node.childNodes.length) {
+                escapeAndroidText(node.childNodes.item(index))
+            }
+        }
         catalogs.forEach { (qualifier, root) ->
             val document = builder.newDocument()
             val resources = document.importNode(root, false)
             document.appendChild(resources)
             entries(root).filter { key(it) in required }.forEach {
-                resources.appendChild(document.importNode(it, true))
+                val entry = document.importNode(it, true)
+                escapeAndroidText(entry)
+                resources.appendChild(entry)
             }
             val destination = File(output, "$qualifier/strings.xml")
             destination.parentFile.mkdirs()
@@ -267,7 +279,7 @@ android {
 
     sourceSets {
         getByName("benchmark") {
-            kotlin.srcDir("src/release/kotlin")
+            kotlin.directories += "src/release/kotlin"
             manifest.srcFile("src/benchmark/AndroidManifest.xml")
         }
     }
@@ -416,9 +428,9 @@ dependencies {
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.ktor.client.content.negotiation)
     testImplementation(libs.ktor.serialization.json)
-    testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation(libs.robolectric)
     testImplementation(libs.multiplatform.settings.test)
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
+    testImplementation(libs.kotlinx.coroutines.test)
 
     coreLibraryDesugaring(libs.desugaring)
 }

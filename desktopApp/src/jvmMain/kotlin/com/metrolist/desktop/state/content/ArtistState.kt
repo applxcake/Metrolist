@@ -15,6 +15,8 @@ import com.metrolist.desktop.state.playback.DiscordRpcState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.ArtistSource
@@ -26,8 +28,12 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.viewmodels.ArtistTracksLoader
+import com.metrolist.shared.viewmodels.ArtistViewModel.ArtistUiState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,9 +42,23 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.compose.resources.getString
 
 object ArtistState {
     private var artistLoadJob: Job? = null
+    private var artistTracksJob: Job? = null
+    private var artistTracksLoader: ArtistTracksLoader? = null
+    var artistTracksState by mutableStateOf(ArtistUiState())
+        private set
+
+    fun loadItemMetadata(items: List<YTItem>) {
+        artistTracksLoader?.loadItemMetadata(items)
+    }
+
+    fun loadSection(title: String) {
+        artistTracksLoader?.loadSection(title)
+    }
+
     private var artistMetadataLoadJob: Job? = null
     private var artistArtworkLoadJob: Job? = null
     private var artistArtworkRequestKey: String? = null
@@ -135,6 +155,10 @@ object ArtistState {
         artistGenres = emptyList()
         artistLastFmListeners = null
         lastFmImageUrl = null
+        val metadataToReload = if (artistChanged) emptySet() else artistTracksLoader?.reset().orEmpty()
+        artistTracksJob?.cancel()
+        artistTracksLoader = null
+        artistTracksState = ArtistUiState()
         artistLoadJob?.cancel()
         artistMetadataLoadJob?.cancel()
         artistArtworkLoadJob?.cancel()
@@ -148,6 +172,33 @@ object ArtistState {
                     unfilteredArtistData = result.sections
                     artistData = markedBlockedHeader(BlockedContent.filterItemSections(unfilteredArtistData))
                     artistSectionBrowseIds = result.sectionBrowseIds
+                    val tracksState =
+                        MutableStateFlow(
+                            ArtistUiState(
+                                unfilteredSections = result.sections,
+                                sections = artistData,
+                                sectionBrowseIds = result.sectionBrowseIds,
+                            ),
+                        )
+                    val tracksJob = Job(AppState.scope.coroutineContext[Job]).also { artistTracksJob = it }
+                    val tracksScope = CoroutineScope(AppState.scope.coroutineContext + tracksJob)
+                    artistTracksLoader =
+                        ArtistTracksLoader(id, tracksScope, tracksState).also { loader ->
+                            loader.loadItemMetadata(
+                                result.sections.values
+                                    .flatten()
+                                    .filter { it.id in metadataToReload },
+                            )
+                        }
+                    tracksScope.launch {
+                        tracksState.collect { state ->
+                            if (selectedArtistId == id) {
+                                artistTracksState = state
+                                unfilteredArtistData = state.unfilteredSections
+                                applyBlockedContentFilter()
+                            }
+                        }
+                    }
                     val header = (artistData["header"]?.firstOrNull() as? ArtistItem)
                     artistIsSubscribed = header?.isSubscribed ?: false
 
@@ -328,7 +379,10 @@ object ArtistState {
         val artist = artistData["header"]?.firstOrNull() as? ArtistItem ?: return
         val page = ArtistPageResult(artistData.toMap(), artistSectionBrowseIds.toMap())
         AppState.scope.launch {
-            val songs = GlobalYouTubeRepository.instance.getArtistSongs(artist.id, page)
+            val songs =
+                GlobalYouTubeRepository.instance.getArtistSongs(artist.id, page) {
+                    AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
+                }
             val queue = if (shuffle) songs.shuffled() else songs
             queue.firstOrNull()?.let {
                 if (!shuffle && PlayerState.shuffleEnabled) PlayerState.toggleShuffle()

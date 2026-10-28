@@ -18,6 +18,7 @@ import com.metrolist.shared.deviceconnect.DcSyncState
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cast_connection_failed
+import com.metrolist.shared.generated.resources.cast_discovery_failed
 import com.metrolist.shared.generated.resources.cast_no_media
 import com.metrolist.shared.generated.resources.cast_playback_failed
 import com.metrolist.shared.generated.resources.cast_unsupported_stream
@@ -84,6 +85,7 @@ internal fun protocolName(protocol: CastProtocol): String =
 internal val CastError.stringResource: StringResource
     get() =
         when (this) {
+            CastError.DISCOVERY_FAILED -> Res.string.cast_discovery_failed
             CastError.NO_MEDIA -> Res.string.cast_no_media
             CastError.UNSUPPORTED_STREAM -> Res.string.cast_unsupported_stream
             CastError.CONNECTION_FAILED -> Res.string.cast_connection_failed

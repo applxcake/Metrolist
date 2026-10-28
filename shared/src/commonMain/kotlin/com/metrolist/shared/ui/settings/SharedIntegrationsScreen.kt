@@ -66,8 +66,10 @@ import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordErrorInfo
 import com.metrolist.shared.discord.DiscordPlaybackUpdate
+import com.metrolist.shared.discord.DiscordPresence
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordUser
+import com.metrolist.shared.discord.discordPlaybackTimestamps
 import com.metrolist.shared.discord.discordSettingsVisible
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.*
@@ -115,6 +117,7 @@ data class IntegrationPlaybackState(
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val isPlaying: Boolean = false,
+    val playbackSpeed: Float = 1f,
 )
 
 private enum class ScrobbleLoginProvider {
@@ -139,7 +142,8 @@ fun SharedIntegrationsScreen(
     var accountRevision by remember { mutableIntStateOf(0) }
     var loginProvider by remember { mutableStateOf<ScrobbleLoginProvider?>(null) }
 
-    LaunchedEffect(currentUser) {
+    LaunchedEffect(currentUser, accessToken) {
+        if (accessToken.isNullOrBlank()) return@LaunchedEffect
         currentUser?.let { user ->
             Settings.shared.discordUsername = user.username
             Settings.shared.discordName = user.name
@@ -213,7 +217,7 @@ private fun buildIntegrationsRegistry(
     val settings = Settings.shared
     val builder = SettingsUiRegistryBuilder()
     val discordUsername = currentUser?.username?.ifBlank { null } ?: settings.discordUsername
-    val discordLoggedIn = !accessToken.isNullOrBlank() || discordUsername.isNotBlank()
+    val discordLoggedIn = !accessToken.isNullOrBlank()
     val lastFmAccount = ScrobbleSessions.current(ScrobbleProvider.LAST_FM)
     val listenBrainzAccount = ScrobbleSessions.current(ScrobbleProvider.LISTEN_BRAINZ)
     val discordStatus =
@@ -241,7 +245,7 @@ private fun buildIntegrationsRegistry(
             SettingsChoice("3", stringResource(Res.string.discord_activity_watching)),
             SettingsChoice("5", stringResource(Res.string.discord_activity_competing)),
         )
-    val refreshSuccess = stringResource(Res.string.discord_refresh_success)
+    val refreshSuccess = stringResource(Res.string.discord_refresh_queued)
     val refreshRateLimited = stringResource(Res.string.discord_refresh_rate_limited)
     val refreshError = stringResource(Res.string.discord_refresh_error)
 
@@ -295,6 +299,7 @@ private fun buildIntegrationsRegistry(
             switch(
                 id = "discordEnabled",
                 title = stringResource(Res.string.discord_enable_rich_presence),
+                description = stringResource(Res.string.discord_presence_status_warning),
                 checked = settings.enableDiscordIntegration,
                 enabled = discordLoggedIn,
             ) {
@@ -353,7 +358,7 @@ private fun buildIntegrationsRegistry(
                     }
                 host.onMessage(
                     when (result) {
-                        DiscordRpcManager.RefreshResult.Success -> refreshSuccess
+                        DiscordRpcManager.RefreshResult.Queued -> refreshSuccess
 
                         DiscordRpcManager.RefreshResult.RateLimited -> refreshRateLimited
 
@@ -677,6 +682,7 @@ internal fun buildDiscordActivity(
     val song = playback.song
     val artist = song.artists.joinToString { it.name }.ifBlank { unknownArtist }
     val duration = playback.durationMs.takeIf { it > 0 } ?: song.duration?.times(1000L).orEmptyDuration()
+    val timestamps = discordPlaybackTimestamps(now, playback.positionMs, duration, playback.playbackSpeed, playback.isPlaying)
     return DiscordActivityBuilder.build(
         song = song,
         artistName = artist,
@@ -688,8 +694,8 @@ internal fun buildDiscordActivity(
                 null
             },
         songTitle = song.title,
-        startTimestamp = if (playback.isPlaying) now - playback.positionMs else 0,
-        endTimestamp = if (playback.isPlaying && duration > 0) now + (duration - playback.positionMs).coerceAtLeast(0) else null,
+        startTimestamp = timestamps.start,
+        endTimestamp = timestamps.end,
         advancedMode = settings.discordAdvancedMode,
         activityType = settings.discordActivityType.toIntOrNull() ?: 2,
         activityName = settings.discordActivityName,
@@ -742,6 +748,7 @@ private fun discordErrorMessage(type: String): String =
         when (type) {
             "discord_error_denied" -> Res.string.discord_error_denied
             "discord_error_connection_failed" -> Res.string.discord_error_connection_failed
+            "discord_error_gateway_configuration" -> Res.string.discord_error_gateway_configuration
             "discord_error_no_browser" -> Res.string.discord_error_no_browser
             "discord_error_token_exchange_failed" -> Res.string.discord_error_token_exchange_failed
             "discord_error_token_refresh_failed" -> Res.string.discord_error_token_refresh_failed
@@ -807,11 +814,17 @@ private fun DiscordPresencePreview(
                 }
             }
         }
-        listOfNotNull(
-            activity.button1Label?.let { label -> activity.button1Url?.let { label to it } },
-            activity.button2Label?.let { label -> activity.button2Url?.let { label to it } },
-        ).forEach { (label, url) ->
+        val configuredButtons =
+            listOfNotNull(
+                activity.button1Label?.let { label -> activity.button1Url?.let { label to it } },
+                activity.button2Label?.let { label -> activity.button2Url?.let { label to it } },
+            ).filter { (label, url) -> label.isNotEmpty() && url.isNotEmpty() }
+        val buttons = DiscordPresence.validatedButtons(configuredButtons)
+        buttons.forEach { (label, url) ->
             Button(onClick = { onOpenUrl(url) }, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) { Text(label) }
+        }
+        if (buttons != configuredButtons) {
+            Text(stringResource(Res.string.discord_preview_buttons_adjusted), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

@@ -16,6 +16,7 @@ import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.playback.playbackCrossfadeProgress
+import com.metrolist.shared.playback.songsShareAlbum
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongMetadataState
@@ -128,10 +129,7 @@ internal class AndroidQueueTransitions(
                         ?: return@collect
                 val current = player.currentSong.value
                 val isGapless =
-                    Settings.shared.crossfadeGapless &&
-                        current?.album != null &&
-                        next.album != null &&
-                        current.album == next.album
+                    Settings.shared.crossfadeGapless && songsShareAlbum(current, next)
                 val crossfadeDurationMs =
                     playbackCrossfadeDurationMs(
                         enabled = Settings.shared.crossfadeEnabled,

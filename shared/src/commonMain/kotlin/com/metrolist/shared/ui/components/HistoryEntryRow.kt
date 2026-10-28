@@ -161,8 +161,8 @@ fun HistoryEntryRow(
                 Box {
                     IconButton(onClick = { menuExpanded = true }, shapes = IconButtonDefaults.shapes()) {
                         Icon(
-                            MetrolistIcons.Outlined.Edit,
-                            contentDescription = editText,
+                            MetrolistIcons.Outlined.MoreVert,
+                            contentDescription = stringResource(Res.string.more_options),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

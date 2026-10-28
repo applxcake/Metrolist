@@ -288,7 +288,7 @@ internal class GoogleCastSession(
         withContext(Dispatchers.IO) {
             sendMediaCommand("SEEK") {
                 put("currentTime", positionMs / 1000.0)
-                put("resumeState", "PLAYBACK_START")
+                put("resumeState", if (state.value.isPlaying) "PLAYBACK_START" else "PLAYBACK_PAUSE")
             }
         }
 

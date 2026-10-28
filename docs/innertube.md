@@ -19,22 +19,32 @@ App callers use `YouTubeRepository` under `shared/src/commonMain/kotlin/com/metr
 
 - `getPlaylistPages` and `playlistPages` are cold flows without prefetch. `first()` must not request a continuation. Retain the last successful cursor to resume through `playlistPages(cursor).drop(1)`.
 - Each playlist emission contains a page delta. Preserve duplicate occurrences using `(id, playlistSetVideoId)`, not song ID alone. Album deltas need the existing cumulative/final decoration helpers.
-- `getPodcastPages` emits episode deltas deduplicated by episode ID. Supply saved membership when needed; it does not fetch that membership itself. Request errors, account changes and cancellation must propagate.
+- `getPodcastPages` emits episode deltas deduplicated by episode ID. Supply saved membership when needed; it does not fetch that membership itself. Request errors, account changes and cancellation must propagate. Android and desktop publish the first page immediately and use `collectPodcastPages` to wait for visible-list demand before requesting each continuation. Whole-podcast actions still load all episodes. `getPodcast` retains collected episodes and a non-null continuation after a pagination failure; shared mobile shows Retry and passes that partial page back as `initialPage` to resume the failed continuation.
 - Pass `loadAllPages = false` to `getBrowsePageData` or `getHomeSectionsContinuation` for interactive shelf loading. Their defaults remain `true`. Fetch shelf continuations with the originating login policy and retain retryable cursors.
 - Home Listen Again expansion uses the source section's browse ID and parameters. On mobile, a shelf populated from local listening history opens its local items without a browse request.
 - `PlaylistPage.isOffline` marks an incomplete local snapshot. Never replace full stored membership, remote counts or account likes with it. Liked-song sync disables offline fallback. Stored playlists replace membership only after a successful complete load.
 - Authenticated browse and next responses reconcile explicit song votes. A disliked vote with a parsed song row stores its metadata for the Privacy list. The `VLLM` liked-song refresh does not enumerate previously disliked songs; a fresh install discovers only dislikes exposed by responses it browses.
 - A playlist queue finishes its continuations before adding recommendations. Android playlist Shuffle completes the playlist before starting the queue, including when launched from a playlist card, so it picks from every song; a failed continuation leaves it unstarted so it can be retried. Respect Auto load more, including in-flight results. Listen Together guest requests and Device Connect replacements still require complete wire snapshots.
 
+Desktop publishes the first page of an uncached playlist while completing it in the background. Full-playlist playback, shuffle and download actions wait for completion; the cache is replaced only after all pages succeed. Android completes paginated playlists before presenting a global sort.
+
 `addPlaylistToPlaylist` copies a complete unchanged selection only when the source has no duplicates or destination overlap. If acknowledgement fails, refresh destination membership before a per-song fallback so an applied copy is not repeated.
 
 Content language and country follow user settings or the system locale. Country choices must be ISO countries, not locale macroregions. The selective JSON decoder must preserve continuations, menu tokens, occurrence IDs and unknown fields, and syntax-check skipped data. Use its existing decoder fallback for unsupported syntax.
+
+Playlist imports disable offline search fallback and report exhausted search failures separately from unmatched songs. Metadata matching compares title and artist, rejects conflicting durations, and prefers the source album; unresolved tracks remain available for review. Local playlist writes are atomic. Spotify link imports fail when continuation loading cannot establish a complete source playlist.
 
 ## Uploads and playback
 
 Upload library loading uses authenticated `FEmusic_library_privately_owned_tracks`, independent of the general browse-login preference. Load every upload continuation before treating the result as complete. HTTP failures or account changes must not become successful empty lists.
 
 Preserve upload flags and entity IDs through parsing, storage, queues and retries. Uploaded tracks require account-authenticated audio extraction and must never fall back to a catalogue song or music video. A successful transfer acknowledgement does not mean YouTube has finished processing the upload; `awaitProcessedUpload` polls the listing until the new track appears. Once a file has been processed, uploading the same file again finalizes with HTTP 409, reported as `UploadFailure.ALREADY_UPLOADED`. Deleting an upload sends the row's `musicDeletePrivatelyOwnedEntityCommand` entity ID to `music/delete_privately_owned_entity`. Offline fixtures cannot establish visibility or CDN playback for a real account; see [test-fixtures.md](test-fixtures.md#uploaded-song-response-shapes).
+
+Artist Play all and Shuffle use shelf previews only when no full-songs endpoint exists. Failed or incomplete full-song requests leave playback unchanged; artist screens report the failure.
+
+Search preserves local fallback results while marking failed online requests, and failed continuations retain their cursor for an explicit retry. Library refresh publishes items before optional playlist count enrichment; count lookups are cached per session and source count for five minutes.
+
+Search summary parsing maps singular API item categories to plural section identifiers, including `Episode` to `Episodes`. Shared search UI resolves these identifiers through localized resources on Android, desktop and iOS.
 
 Artist radio uses the header's `startRadioButton` endpoint, including its playlist ID, parameters and optional seed video. Do not invent radio playlist IDs from channel IDs. iOS requests audio even for items that also have video, because its controller does not render video.
 

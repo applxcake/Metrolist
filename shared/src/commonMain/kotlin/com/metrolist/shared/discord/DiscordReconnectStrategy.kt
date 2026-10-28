@@ -55,7 +55,7 @@ object DiscordReconnectStrategy {
                     ReconnectAction.RefreshAndReIdentify
                 }
 
-                4014 -> {
+                4010, 4011, 4012, 4013, 4014 -> {
                     ReconnectAction.SurfaceFatal
                 }
 

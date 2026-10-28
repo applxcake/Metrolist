@@ -61,8 +61,11 @@ interface SongDao {
     fun songsByCreateDateAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY title")
-    fun songsByNameAsc(): Flow<List<Song>>
+    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY COALESCE(customTitle, title), id LIMIT :limit OFFSET :offset")
+    fun songsByNameAsc(
+        limit: Int = Int.MAX_VALUE,
+        offset: Int = 0,
+    ): Flow<List<Song>>
 
     @Transaction
     @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY totalPlayTime")
@@ -90,7 +93,7 @@ interface SongDao {
     fun likedSongsByCreateDateAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE liked ORDER BY title")
+    @Query("SELECT * FROM song WHERE liked ORDER BY COALESCE(customTitle, title), id")
     fun likedSongsByNameAsc(): Flow<List<Song>>
 
     @Transaction
@@ -153,7 +156,7 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY title",
+        "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY COALESCE(customTitle, title), song.id",
     )
     fun artistSongsByNameAsc(artistId: String): Flow<List<Song>>
 
@@ -253,6 +256,31 @@ interface SongDao {
     suspend fun getSongsByIds(songIds: List<String>): List<Song> =
         songIds.distinct().chunked(SQLITE_MAX_BIND_PARAMETERS).flatMap { getSongsByIdsChunk(it) }
 
+    @Query("SELECT * FROM song WHERE id IN (:ids)")
+    suspend fun songEntitiesByIds(ids: List<String>): List<SongEntity>
+
+    @Query("SELECT * FROM artist WHERE id IN (:ids)")
+    suspend fun artistEntitiesByIds(ids: List<String>): List<ArtistEntity>
+
+    @Query("SELECT * FROM album WHERE id IN (:ids)")
+    suspend fun albumEntitiesByIds(ids: List<String>): List<AlbumEntity>
+
+    // Callers must merge existing metadata within the same transaction before these batch writes.
+    @Upsert
+    suspend fun upsertSongEntities(songs: List<SongEntity>)
+
+    @Upsert
+    suspend fun upsertArtistEntities(artists: List<ArtistEntity>)
+
+    @Upsert
+    suspend fun upsertAlbumEntities(albums: List<AlbumEntity>)
+
+    @Upsert
+    suspend fun upsertSongArtists(maps: List<SongArtistMap>)
+
+    @Upsert
+    suspend fun upsertAlbumArtists(maps: List<AlbumArtistMap>)
+
     @Transaction
     @Query("SELECT * FROM song_artist_map WHERE songId = :songId")
     suspend fun songArtistMap(songId: String): List<SongArtistMap>
@@ -271,9 +299,9 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(1) FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = artist.id AND song.inLibrary IS NOT NULL) AS songCount FROM artist WHERE songCount > 0 ORDER BY name",
+        "SELECT *, (SELECT COUNT(1) FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = artist.id AND song.inLibrary IS NOT NULL) AS songCount FROM artist WHERE songCount > 0 OR (:includeBookmarked AND bookmarkedAt IS NOT NULL) ORDER BY name",
     )
-    fun artistsByNameAsc(): Flow<List<Artist>>
+    fun artistsByNameAsc(includeBookmarked: Boolean = false): Flow<List<Artist>>
 
     @Transaction
     @Query(
@@ -358,9 +386,9 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT * FROM album WHERE EXISTS(SELECT * FROM song WHERE song.albumId = album.id AND song.inLibrary IS NOT NULL) ORDER BY title",
+        "SELECT * FROM album WHERE EXISTS(SELECT * FROM song WHERE song.albumId = album.id AND song.inLibrary IS NOT NULL) OR (:includeBookmarked AND bookmarkedAt IS NOT NULL) ORDER BY title",
     )
-    fun albumsByNameAsc(): Flow<List<Album>>
+    fun albumsByNameAsc(includeBookmarked: Boolean = false): Flow<List<Album>>
 
     @Transaction
     @Query(
@@ -440,25 +468,31 @@ interface SongDao {
     @Transaction
     @Query(
         """
-        SELECT DISTINCT song.id
-        FROM song
-        LEFT JOIN song_artist_map sam ON sam.songId = song.id
-        LEFT JOIN artist a ON a.id = sam.artistId
+        SELECT song.* FROM song
         WHERE song.inLibrary IS NOT NULL
           AND (
               song.title LIKE '%' || :query || '%'
               OR song.customTitle LIKE '%' || :query || '%'
               OR song.customArtist LIKE '%' || :query || '%'
               OR song.albumName LIKE '%' || :query || '%'
-              OR a.name LIKE '%' || :query || '%'
+              OR EXISTS (
+                  SELECT 1 FROM song_artist_map sam JOIN artist a ON a.id = sam.artistId
+                  WHERE sam.songId = song.id AND a.name LIKE '%' || :query || '%'
+              )
           )
-        LIMIT :limit
+        ORDER BY
+            CASE WHEN :descending = 0 THEN COALESCE(song.customTitle, song.title) END COLLATE NOCASE ASC,
+            CASE WHEN :descending = 1 THEN COALESCE(song.customTitle, song.title) END COLLATE NOCASE DESC,
+            song.id
+        LIMIT :limit OFFSET :offset
         """,
     )
-    suspend fun contentMatchedSongIds(
+    suspend fun contentMatchedSongs(
         query: String,
         limit: Int,
-    ): List<String>
+        offset: Int,
+        descending: Boolean,
+    ): List<Song>
 
     // ==================== DOWNLOADED/UPLOADED SONGS ====================
 
@@ -481,7 +515,7 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT * FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY title",
+        "SELECT * FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY COALESCE(customTitle, title), id",
     )
     fun downloadedSongsByNameAsc(): Flow<List<Song>>
 
@@ -511,7 +545,7 @@ interface SongDao {
     )
 
     @Transaction
-    @Query("SELECT * FROM song WHERE isUploaded = 1 ORDER BY title")
+    @Query("SELECT * FROM song WHERE isUploaded = 1 ORDER BY COALESCE(customTitle, title), id")
     fun uploadedSongsByNameAsc(): Flow<List<Song>>
 
     // ==================== PODCAST QUERIES ====================

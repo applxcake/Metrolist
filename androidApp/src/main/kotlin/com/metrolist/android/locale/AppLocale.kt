@@ -11,6 +11,7 @@ import androidx.core.content.edit
 import com.metrolist.android.BuildConfig
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.canonicalAppLanguageTag
+import com.metrolist.shared.utils.SystemLocale
 import java.util.Locale
 
 object AppLocale {
@@ -43,6 +44,7 @@ object AppLocale {
         context: Context,
         value: String?,
     ) {
+        SystemLocale.current = systemLocale(context)
         val normalized = normalize(value)
         context
             .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -61,6 +63,7 @@ object AppLocale {
 
     @SuppressLint("AppBundleLocaleChanges")
     fun wrap(context: Context): Context {
+        SystemLocale.current = systemLocale(context)
         val saved = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(LANGUAGE, SYSTEM)
         val locale = resolveSelectedLocale(saved, BuildConfig.BUNDLED_LANGUAGE_TAGS) ?: return context
         Locale.setDefault(locale)

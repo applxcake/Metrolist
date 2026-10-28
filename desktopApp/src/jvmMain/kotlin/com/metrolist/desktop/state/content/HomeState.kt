@@ -120,7 +120,7 @@ object HomeState {
 
     fun loadMoreSections() = homeViewModel.loadMoreSections()
 
-    fun refresh() = fetchHomeData(selectedChip?.params)
+    fun refresh() = homeViewModel.refresh {}
 
     fun toggleChip(chip: Chip?) {
         homeViewModel.toggleChip(chip)
@@ -155,11 +155,19 @@ internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.Home
     val discovery =
         mergeAndDeduplicateHomeSections(data.orEmpty() + discoverySections, userPlaylistIds)
             .filter { it.isDesktopHomeDiscoverySection(userPlaylistIds) }
+            .map { section -> section.copy(items = section.items.filterNot { it.id.startsWith("FEmusic_library") }) }
+            .filter { it.items.isNotEmpty() }
 
     fun items(prefix: String): List<YTItem> = discovery.filter { it.browseId?.startsWith(prefix) == true }.flatMap(HomeSection::items)
 
     return copy(
         data = discovery,
+        discoverySections = discovery,
+        chips = chips.filterNot { it.browseId?.startsWith("FEmusic_library") == true },
+        selectedChip = selectedChip?.takeUnless { it.browseId?.startsWith("FEmusic_library") == true },
+        speedDialItems = speedDialItems.filterNot { it.id.startsWith("FEmusic_library") && it.id !in speedDialPinnedIds },
+        quickPicks = items("FEmusic_quickpicks").filterIsInstance<SongItem>().distinctBy(SongItem::id),
+        forgottenFavorites = items("FEmusic_forgotten_favorites").filterIsInstance<SongItem>().distinctBy(SongItem::id),
         trending = items("FEmusic_charts").filterIsInstance<SongItem>().distinctBy(SongItem::id),
         albumCharts = items("FEmusic_charts").filterIsInstance<AlbumItem>().distinctBy(AlbumItem::id),
         newReleases =

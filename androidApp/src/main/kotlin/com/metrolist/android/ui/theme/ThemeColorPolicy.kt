@@ -9,8 +9,9 @@ internal fun resolveThemeColorPolicy(
     materialYouEnabled: Boolean,
     songArtworkColorsEnabled: Boolean,
     supportsSystemDynamicColors: Boolean,
+    hasCustomThemeColor: Boolean,
 ): ThemeColorPolicy =
     ThemeColorPolicy(
-        useSystemDynamicColors = materialYouEnabled && !songArtworkColorsEnabled && supportsSystemDynamicColors,
+        useSystemDynamicColors = materialYouEnabled && !songArtworkColorsEnabled && supportsSystemDynamicColors && !hasCustomThemeColor,
         useSongArtworkColors = materialYouEnabled && songArtworkColorsEnabled,
     )

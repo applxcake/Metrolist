@@ -15,6 +15,8 @@ import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.repository.isLocalLyricsProvider
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -34,6 +36,48 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsPersistenceTest {
+    @Test
+    fun videoLyricsUseSavedEditsAndOfflineCacheUntilExplicitRefresh() =
+        runBlocking {
+            val path = Files.createTempFile("video-lyrics-cache", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("No network expected") })
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            var requests = 0
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        requests++
+                        return null
+                    }
+                }
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                for (provider in listOf(LOCAL_LYRICS_PROVIDER, "YouTube")) {
+                    val lyrics = MlxBuilder().meta(provider).line(1000, "Saved lyrics").build()
+                    database.dao().saveLyrics(LyricsEntity("video", lyrics, provider))
+                    assertEquals(LyricsWithProvider(lyrics, provider), repository.getVideoSpecificLyrics("video", "Song", "Artist", null))
+                    assertEquals(0, requests)
+                }
+                assertNull(repository.getVideoSpecificLyrics("video", "Song", "Artist", null, skipCache = true))
+                assertTrue(requests > 0)
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun partialLyricsAreReturnedWithoutCachingAndCompletedLyricsAreRefetched() =
         runBlocking {

@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.db.daos.SpeedDialDao
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
@@ -8,8 +9,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 
-// Reserve the 27th tile for Surprise.
-internal const val SPEED_DIAL_ITEM_LIMIT = 26
+internal const val SPEED_DIAL_ITEM_LIMIT = SpeedDialDao.MAX_PINNED_ITEMS
 
 fun shouldShowSpeedDialSurprise(
     mediaItemCount: Int,

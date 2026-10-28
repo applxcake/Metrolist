@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 
 class PersistedPlaybackStateTest {
     @Test
-    fun restoreWithoutRememberingShuffleReturnsCanonicalOrderAndOccurrence() {
+    fun restoreWithoutRememberingShuffleKeepsCurrentOccurrenceAndOrdersUpcomingSongs() {
         val first = song("same", "first")
         val second = song("same", "second")
         val snapshot =
@@ -22,7 +22,8 @@ class PersistedPlaybackStateTest {
         val restored = snapshot.forRestore(rememberShuffle = false)
 
         assertFalse(restored.isShuffled)
-        assertEquals(listOf("first", "second", "other"), restored.displayedItems.map { it.title })
+        assertEquals(listOf("second", "first", "other"), restored.displayedItems.map { it.title })
+        assertEquals(0, restored.currentIndex)
         assertEquals("second", restored.displayedItems[restored.currentIndex].title)
     }
 

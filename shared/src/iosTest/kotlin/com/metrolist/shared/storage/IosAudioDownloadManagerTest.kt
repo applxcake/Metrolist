@@ -25,9 +25,13 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import platform.Foundation.NSFileHandle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
+import platform.Foundation.closeFile
+import platform.Foundation.fileHandleForWritingAtPath
+import platform.Foundation.truncateFileAtOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -35,6 +39,39 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class IosAudioDownloadManagerTest {
+    @Test
+    fun smallUnknownLengthTransfersKeepBothCachedSongs() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { maxSongCacheSize = 1 })
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            try {
+                manager.storageUsage()
+                for (id in listOf("first-unknown", "second-unknown")) {
+                    val song = SongItem(id, "test", null, emptyList(), null)
+                    val resource = PlaybackResource(id, "https://media.example.test/audio", emptyMap(), null, null)
+                    manager.saveAudio(song, resource, KIND_CACHE) { _, path ->
+                        assertTrue(NSFileManager.defaultManager.createFileAtPath(path, contents = null, attributes = null))
+                        val file = checkNotNull(NSFileHandle.fileHandleForWritingAtPath(path))
+                        file.truncateFileAtOffset(4096u)
+                        file.closeFile()
+                        "audio/mp4" to 4096L
+                    }
+                }
+                for (id in listOf("first-unknown", "second-unknown")) {
+                    val entry = checkNotNull(database.dao().cachedAudio(id))
+                    assertTrue(NSFileManager.defaultManager.fileExistsAtPath(entry.filePath))
+                    assertEquals(4096L, entry.fileSize)
+                }
+            } finally {
+                manager.clearCache()
+                manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun networkTransferDoesNotBlockPlaybackAndClearPreventsRepublishing() =
         runTest {
@@ -75,6 +112,48 @@ class IosAudioDownloadManagerTest {
                     database.close()
                     Settings.replaceSharedForTest(null)
                 }
+            }
+        }
+
+    @Test
+    fun failedUnknownLengthCacheTransferKeepsExistingCachedSongs() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.maxSongCacheSize = 1
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            val path = "${NSTemporaryDirectory()}${NSUUID().UUIDString}"
+            try {
+                manager.storageUsage()
+                assertTrue(NSFileManager.defaultManager.createFileAtPath(path, contents = null, attributes = null))
+                val cached =
+                    CachedAudioEntity(
+                        songId = "cached",
+                        title = "test",
+                        artist = "test",
+                        filePath = path,
+                        fileSize = 0L,
+                        cachedAt = 1L,
+                        lastAccessedAt = 1L,
+                        cacheLocation = "IOS_APPLICATION_SUPPORT",
+                        kind = KIND_CACHE,
+                    )
+                database.dao().upsert(cached)
+                val song = SongItem("unknown-length", "test", null, emptyList(), null)
+                val resource = PlaybackResource(song.id, "https://media.example.test/audio", emptyMap(), null, null)
+                assertTrue(
+                    runCatching {
+                        manager.saveAudio(song, resource, KIND_CACHE) { _, _ -> error("Transfer failed") }
+                    }.isFailure,
+                )
+                assertEquals(cached, database.dao().cachedAudio(cached.songId))
+                assertTrue(NSFileManager.defaultManager.fileExistsAtPath(path))
+            } finally {
+                NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+                manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
             }
         }
 

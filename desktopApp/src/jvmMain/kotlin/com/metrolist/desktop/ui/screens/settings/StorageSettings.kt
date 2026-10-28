@@ -38,6 +38,7 @@ import com.metrolist.shared.generated.resources.clear_song_cache
 import com.metrolist.shared.generated.resources.clear_song_cache_dialog
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.disable
+import com.metrolist.shared.generated.resources.download_folder_unavailable
 import com.metrolist.shared.generated.resources.download_location
 import com.metrolist.shared.generated.resources.downloaded_songs
 import com.metrolist.shared.generated.resources.downloads
@@ -71,6 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -109,7 +111,7 @@ fun StorageSettingsScreen(
     var maxSongMb by remember { mutableStateOf<Long?>(null) }
     var maxImageMb by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
     var confirmation by remember { mutableStateOf<StorageConfirmation?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var failureMessage by remember { mutableStateOf<StringResource?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sliderRevision by remember { mutableIntStateOf(0) }
     val songLimits = remember { listOf(0L, 128L, 256L, 512L, 1024L, 2048L, 4096L, 8192L, -1L) }
@@ -141,7 +143,10 @@ fun StorageSettingsScreen(
         maxSongMb = snapshot.second
     }
 
-    fun perform(action: suspend () -> Unit) {
+    fun perform(
+        errorMessage: StringResource = Res.string.error_unknown,
+        action: suspend () -> Unit,
+    ) {
         if (busy) return
         busy = true
         scope.launch {
@@ -151,7 +156,7 @@ fun StorageSettingsScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                failed = true
+                failureMessage = errorMessage
             } finally {
                 busy = false
             }
@@ -165,7 +170,7 @@ fun StorageSettingsScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                failed = true
+                failureMessage = Res.string.error_unknown
             }
         }
     }
@@ -178,7 +183,7 @@ fun StorageSettingsScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                failed = true
+                failureMessage = Res.string.error_unknown
             }
         }
     }
@@ -235,7 +240,6 @@ fun StorageSettingsScreen(
         StorageContent(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             StorageSummary(
                 usedBytes = usage?.let { it.downloads + it.songs + it.images } ?: 0L,
-                totalBytes = usage?.capacity ?: 0L,
                 loading = usage == null,
             )
             StorageSection {
@@ -251,7 +255,7 @@ fun StorageSettingsScreen(
                     MetrolistIcons.Outlined.MusicNote,
                     songTitle,
                     sizeLabel(usage?.songs),
-                    storageUsageFraction(usage?.songs ?: 0L, maxSongMb?.takeIf { it >= 0 }?.times(1024 * 1024) ?: (usage?.capacity ?: 0L)),
+                    storageUsageFraction(usage?.songs ?: 0L, maxSongMb?.takeIf { it >= 0 }?.times(1024 * 1024) ?: 0L),
                     onClick = onNavigateToCache,
                 )
                 StorageUsageRow(
@@ -280,13 +284,17 @@ fun StorageSettingsScreen(
                         }
                     if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                         chooser.selectedFile?.let { directory ->
-                            perform { withContext(Dispatchers.IO) { Settings.shared.customDownloadPath = directory.absolutePath } }
+                            perform(
+                                Res.string.download_folder_unavailable,
+                            ) { withContext(Dispatchers.IO) { DownloadManager.changeDownloadDirectory(directory) } }
                         }
                     }
                 })
                 if (Settings.shared.customDownloadPath.isNotBlank()) {
                     StorageSettingRow(stringResource(Res.string.reset), enabled = !busy, onClick = {
-                        perform { Settings.shared.customDownloadPath = "" }
+                        perform(
+                            Res.string.download_folder_unavailable,
+                        ) { withContext(Dispatchers.IO) { DownloadManager.changeDownloadDirectory(null) } }
                     })
                 }
                 val clear = stringResource(Res.string.clear_all_downloads)
@@ -334,7 +342,7 @@ fun StorageSettingsScreen(
                 val clear = stringResource(Res.string.clear_image_cache)
                 val message = stringResource(Res.string.clear_image_cache_dialog)
                 StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
-                    confirmation = StorageConfirmation(clear, message) { withContext(Dispatchers.IO) { imageCache.clear() } }
+                    confirmation = StorageConfirmation(clear, message) { withContext(Dispatchers.IO) { DesktopImageLoader.clearCache() } }
                 })
             }
             DesktopStorageSection(stringResource(Res.string.music_video_cache), listOf("music video", "mv", "video", "cache", "resolver")) {
@@ -362,17 +370,17 @@ fun StorageSettingsScreen(
                 },
                 onConfirm = {
                     confirmation = null
-                    perform(prompt.action)
+                    perform(action = prompt.action)
                 },
                 confirmLabel = prompt.confirmLabel ?: stringResource(Res.string.clear),
             )
         }
-        if (failed) {
+        failureMessage?.let { message ->
             StorageConfirmationDialog(
                 stringResource(Res.string.error_title),
-                stringResource(Res.string.error_unknown),
-                onDismiss = { failed = false },
-                onConfirm = { failed = false },
+                stringResource(message),
+                onDismiss = { failureMessage = null },
+                onConfirm = { failureMessage = null },
                 confirmLabel = stringResource(Res.string.ok),
             )
         }

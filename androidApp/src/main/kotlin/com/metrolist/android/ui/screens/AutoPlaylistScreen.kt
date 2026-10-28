@@ -284,10 +284,18 @@ fun AutoPlaylistScreen(
     var collectionEntries by remember { mutableStateOf<List<CachedAudioEntity>>(emptyList()) }
     var collectionQuery by remember { mutableStateOf("") }
     var collectionDirection by remember(currentType) {
-        mutableStateOf(if (currentType == "downloaded") Settings.shared.downloadedCollectionSortDirection else SortDirection.DESCENDING)
+        mutableStateOf(
+            if (currentType ==
+                "downloaded"
+            ) {
+                Settings.shared.downloadedCollectionSortDirection
+            } else {
+                Settings.shared.cachedCollectionSortDirection
+            },
+        )
     }
     var collectionSort by remember(currentType) {
-        mutableStateOf(if (currentType == "downloaded") Settings.shared.downloadedCollectionSort else CollectionSort.NEWEST)
+        mutableStateOf(if (currentType == "downloaded") Settings.shared.downloadedCollectionSort else Settings.shared.cachedCollectionSort)
     }
     val countIds =
         remember(currentType, collectionSort, collectionEntries) {
@@ -381,7 +389,10 @@ fun AutoPlaylistScreen(
                 }
             }
         }
-    val selectedSongs = displayedSongs.filter { selection.isSelected(it.id) }
+    val selectedSongs =
+        remember(displayedSongs, selection.selectedIds) {
+            if (selection.selectedIds.isEmpty()) emptyList() else displayedSongs.filter { selection.isSelected(it.id) }
+        }
     val displayedSongIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
 
     LaunchedEffect(songs) {
@@ -415,8 +426,9 @@ fun AutoPlaylistScreen(
                         if (currentType == "uploaded") {
                             val knownIds = songs.mapTo(mutableSetOf()) { it.id }
                             scope.launch {
-                                val processed = GlobalYouTubeRepository.instance.awaitProcessedUpload(knownIds)
-                                if (processed != null && currentType == "uploaded") songs = processed
+                                GlobalYouTubeRepository.instance.awaitProcessedUpload(knownIds) { processed ->
+                                    if (currentType == "uploaded") songs = processed
+                                }
                             }
                         }
                     } else {
@@ -802,12 +814,19 @@ fun AutoPlaylistScreen(
                                             if (currentType == "downloaded") {
                                                 Settings.shared.downloadedCollectionSort = it
                                                 Settings.shared.downloadedCollectionSortDirection = it.defaultDirection
+                                            } else {
+                                                Settings.shared.cachedCollectionSort = it
+                                                Settings.shared.cachedCollectionSortDirection = it.defaultDirection
                                             }
                                         },
                                         sortDirection = collectionDirection,
                                         onSortDirectionChange = {
                                             collectionDirection = it
-                                            if (currentType == "downloaded") Settings.shared.downloadedCollectionSortDirection = it
+                                            if (currentType == "downloaded") {
+                                                Settings.shared.downloadedCollectionSortDirection = it
+                                            } else {
+                                                Settings.shared.cachedCollectionSortDirection = it
+                                            }
                                         },
                                         modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
                                         showSearch = false,

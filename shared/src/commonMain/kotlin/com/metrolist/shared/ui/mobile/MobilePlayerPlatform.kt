@@ -55,6 +55,7 @@ internal class MobilePlayerPlatform(
     private val onRemoveDownloads: (List<String>) -> Unit,
     private val onAddToPlaylist: (List<SongItem>) -> Unit,
     private val listenTogether: ListenTogetherManager,
+    private val touchExplorationEnabled: Boolean,
 ) : PlayerPlatform {
     override val supportsPictureInPicture = false
     override val supportsVideoPlayback = false
@@ -71,7 +72,7 @@ internal class MobilePlayerPlatform(
     override fun isDeviceConnectActive() = false
 
     @Composable
-    override fun isTouchExplorationEnabled() = false
+    override fun isTouchExplorationEnabled() = touchExplorationEnabled
 
     @Composable
     override fun artworkCrossfade(currentSongId: String?) = PlayerArtworkCrossfade()

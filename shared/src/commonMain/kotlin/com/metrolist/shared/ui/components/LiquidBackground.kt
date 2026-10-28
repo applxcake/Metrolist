@@ -85,24 +85,27 @@ fun LiquidBackground(
         mutableStateOf(artworkUrl?.let { liquidArtCache[it] })
     }
     var previousArt by remember(artworkUrl) {
-        mutableStateOf(if (activeArt == null) lastRenderedArt else null)
+        mutableStateOf(if (!artworkUrl.isNullOrBlank() && activeArt == null) lastRenderedArt else null)
     }
     val crossfadeAlpha =
         remember(artworkUrl) {
             Animatable(if (activeArt != null && previousArt != null) 0f else 1f)
         }
 
-    LaunchedEffect(painterState) {
+    LaunchedEffect(artworkUrl, painterState) {
         val state = painterState
-        if (state is AsyncImagePainter.State.Success) {
+        if (artworkUrl.isNullOrBlank() || state is AsyncImagePainter.State.Error) {
+            activeArt = null
+            previousArt = null
+            lastRenderedArt = null
+            crossfadeAlpha.snapTo(1f)
+        } else if (state is AsyncImagePainter.State.Success && state.result.request.data == artworkUrl) {
             val newPainter = state.painter
             val bitmapImage = state.result.image as? BitmapImage
             val pixelW = bitmapImage?.width?.toFloat()
             val pixelH = bitmapImage?.height?.toFloat()
             val newArt = LayerArt(newPainter, pixelW, pixelH, state.result.image)
-            if (artworkUrl != null) {
-                cacheLiquidArt(artworkUrl, newArt)
-            }
+            cacheLiquidArt(artworkUrl, newArt)
             lastRenderedArt = newArt
 
             val prev = activeArt ?: previousArt
@@ -143,7 +146,14 @@ fun LiquidBackground(
                 .clipToBounds(),
     ) {
         val hasActive = activeArt != null
-        val currentActive = activeArt ?: previousArt ?: lastRenderedArt
+        val currentActive =
+            if (artworkUrl.isNullOrBlank() ||
+                painterState is AsyncImagePainter.State.Error
+            ) {
+                null
+            } else {
+                activeArt ?: previousArt
+            }
         val currentPrev = if (hasActive) previousArt else null
 
         if (currentActive != null) {

@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -82,13 +83,16 @@ fun RequestTvFocus(
 fun Modifier.tvVerticalScrollFocus(
     scrollState: ScrollState,
     shape: Shape = RoundedCornerShape(12.dp),
-    scrollStepPx: Float = 180f,
+    scrollStep: Dp = 180.dp,
 ): Modifier {
     if (!LocalIsTv.current) return this
     val scope = rememberCoroutineScope()
+    var isFocused by remember { mutableStateOf(false) }
+    val scrollStepPx = with(LocalDensity.current) { scrollStep.toPx() }
     return tvFocusHighlight(shape = shape)
+        .onFocusChanged { isFocused = it.isFocused }
         .onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (!isFocused || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val delta =
                 when (event.key) {
                     Key.DirectionDown -> scrollStepPx
@@ -106,13 +110,16 @@ fun Modifier.tvVerticalScrollFocus(
 fun Modifier.tvHorizontalScrollFocus(
     scrollState: ScrollState,
     shape: Shape = RoundedCornerShape(12.dp),
-    scrollStepPx: Float = 180f,
+    scrollStep: Dp = 180.dp,
 ): Modifier {
     if (!LocalIsTv.current) return this
     val scope = rememberCoroutineScope()
+    var isFocused by remember { mutableStateOf(false) }
+    val scrollStepPx = with(LocalDensity.current) { scrollStep.toPx() }
     return tvFocusHighlight(shape = shape)
+        .onFocusChanged { isFocused = it.isFocused }
         .onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (!isFocused || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val delta =
                 when (event.key) {
                     Key.DirectionRight -> scrollStepPx

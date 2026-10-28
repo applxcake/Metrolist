@@ -337,14 +337,14 @@ fun AlbumScreen(
                             searchAvailable = false,
                             sortAvailable = true,
                             isFavorite = isFavorite,
-                            onPlayAll = {
-                                if (songs.isNotEmpty()) {
-                                    playQueue(songs, 0)
+                            onPlayAll = { queue ->
+                                if (queue.isNotEmpty()) {
+                                    playQueue(queue, 0)
                                 }
                             },
-                            onShuffle = {
-                                if (songs.isNotEmpty()) {
-                                    playerConnection?.shuffleQueue(songs, info.title, finite = true, playlistPage = albumPage?.playlistPage)
+                            onShuffle = { queue ->
+                                if (queue.isNotEmpty()) {
+                                    playerConnection?.shuffleQueue(queue, info.title, finite = true, playlistPage = albumPage?.playlistPage)
                                 }
                             },
                             onFavorite = { viewModel.toggleFavorite(info, songs) },
@@ -361,13 +361,13 @@ fun AlbumScreen(
                                     }
                                 }
                             },
-                            onTrackClick = { song, index ->
+                            onTrackClick = { song, queue, index ->
                                 if (selection.active) {
                                     selection.toggle(song.id)
                                 } else if (song.id == currentSong?.id) {
                                     playerConnection?.togglePlayPause()
                                 } else {
-                                    playQueue(songs, index)
+                                    playQueue(queue, index)
                                 }
                             },
                             onTrackMenuClick = { selectedMenuSong = it },

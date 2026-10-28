@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.enter_fullscreen
 import com.metrolist.shared.generated.resources.enter_pip
 import com.metrolist.shared.ui.LocalIsInPipMode
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
@@ -63,6 +65,7 @@ private const val MUSIC_VIDEO_TAG = "MusicVideo"
 @Composable
 fun MusicVideoSurface(
     player: Player?,
+    artworkUrl: String?,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 12.dp,
     fillContainer: Boolean = false,
@@ -78,7 +81,7 @@ fun MusicVideoSurface(
     val effectivePlayer = player.takeIf { isSurfaceActive }
 
     var hasFrame by remember(effectivePlayer) {
-        mutableStateOf(effectivePlayer?.videoSize?.let { it.width > 0 && it.height > 0 } ?: false)
+        mutableStateOf(false)
     }
     var videoAspectRatio by remember(effectivePlayer) { mutableStateOf(effectivePlayer?.videoSize?.aspectRatioOrNull()) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
@@ -95,7 +98,7 @@ fun MusicVideoSurface(
         } else {
             AspectRatioFrameLayout.RESIZE_MODE_FIT
         }
-    val isVideoReady = hasFrame || (effectivePlayer?.videoSize?.let { it.width > 0 && it.height > 0 } == true)
+    val isVideoReady = hasFrame
     val videoAlpha by animateFloatAsState(
         targetValue = if (isVideoReady) 1f else 0f,
         animationSpec = tween(durationMillis = 150),
@@ -135,9 +138,6 @@ fun MusicVideoSurface(
                         isPip,
                     )
                     videoAspectRatio = videoSize.aspectRatioOrNull()
-                    if (videoSize.width > 0 && videoSize.height > 0) {
-                        hasFrame = true
-                    }
                 }
 
                 override fun onMediaItemTransition(
@@ -165,6 +165,7 @@ fun MusicVideoSurface(
                         effectivePlayer?.currentPosition ?: 0L,
                         isPip,
                     )
+                    hasFrame = false
                     currentOnPlayerError?.invoke(error)
                 }
             }
@@ -190,6 +191,7 @@ fun MusicVideoSurface(
                             event,
                             isPip,
                         )
+                        hasFrame = false
                         playerView?.player = null
                     }
 
@@ -235,6 +237,14 @@ fun MusicVideoSurface(
                 ).then(if (shape != null) Modifier.clip(shape) else Modifier)
                 .background(Color.Black),
     ) {
+        if (videoAlpha < 1f) {
+            AsyncImage(
+                url = artworkUrl,
+                contentDescription = null,
+                contentScale = if (fillContainer) ContentScale.Crop else ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         AndroidView(
             factory = { context ->
                 LayoutInflater

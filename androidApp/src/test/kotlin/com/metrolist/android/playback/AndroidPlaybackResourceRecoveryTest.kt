@@ -11,6 +11,7 @@ import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -78,6 +79,48 @@ class AndroidPlaybackResourceRecoveryTest {
         }
 
     @Test
+    fun failedLocalFileIsReplacedByRemoteStreamEvenForSameUrlRetry() =
+        runBlocking {
+            val resolver = RecordingResolver()
+            val result =
+                recover(resolver, resource = current.copy(url = "content://downloads/song"), action = PlaybackRecoveryAction.RETRY_SAME_URL)
+            assertSame(resolver.fresh, result.resource)
+            assertEquals(budget.consumeRequest(), result.budget)
+            assertEquals(listOf("refresh"), resolver.calls)
+        }
+
+    @Test
+    fun genuineLocalSongKeepsItsResourceForRendererRetry() =
+        runBlocking {
+            val resolver = RecordingResolver()
+            val localResource = current.copy(url = "content://media/audio/song")
+            val result =
+                recover(
+                    resolver,
+                    resource = localResource,
+                    action = PlaybackRecoveryAction.REBUILD_RENDERER,
+                    sourceSong = song.copy(isLocal = true),
+                )
+            assertSame(localResource, result.resource)
+            assertEquals(budget, result.budget)
+            assertEquals(emptyList<String>(), resolver.calls)
+        }
+
+    @Test
+    fun unsuccessfulRemoteRecoveryDoesNotRetainTheFailedDownload() =
+        runBlocking {
+            val failure = IOException("network unavailable")
+            val result =
+                recover(
+                    RecordingResolver(failure),
+                    resource = current.copy(url = "file:/downloads/song"),
+                )
+            assertNull(result.resource)
+            assertEquals(failure.message, result.failure?.message)
+            assertEquals(budget.consumeRequest(), result.budget)
+        }
+
+    @Test
     fun cancellationPropagatesWithoutReturningARecoveryResource() {
         val failure = CancellationException("network changed")
         val thrown =
@@ -92,8 +135,9 @@ class AndroidPlaybackResourceRecoveryTest {
         resource: PlaybackResource? = current,
         retryNetworkResource: Boolean = true,
         action: PlaybackRecoveryAction = PlaybackRecoveryAction.INVALIDATE_NETWORK,
+        sourceSong: SongItem = song,
     ): RecoveryResourceResult =
-        recoverPlaybackResource(resolver, retryNetworkResource, now, action, resource, song.id, ContentHints(), song, budget)
+        recoverPlaybackResource(resolver, retryNetworkResource, now, action, resource, sourceSong.id, ContentHints(), sourceSong, budget)
 
     private inner class RecordingResolver(
         private val failure: Exception? = null,
@@ -110,6 +154,17 @@ class AndroidPlaybackResourceRecoveryTest {
 
         override suspend fun invalidateNetworkScope(state: PlaybackNetworkState) {
             calls += "invalidate"
+        }
+
+        override suspend fun resolveRemote(
+            videoId: String,
+            hints: ContentHints,
+            audioQuality: AudioQuality,
+            sourceSong: SongItem?,
+            refresh: Boolean,
+        ): PlaybackResource {
+            assertEquals(true, refresh)
+            return refresh(videoId, hints, audioQuality, sourceSong)
         }
 
         override suspend fun refresh(

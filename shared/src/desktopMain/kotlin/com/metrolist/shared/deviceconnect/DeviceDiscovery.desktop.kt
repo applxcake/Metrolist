@@ -7,10 +7,14 @@
 
 package com.metrolist.shared.deviceconnect
 
+import java.net.Inet6Address
+import java.net.NetworkInterface
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.jmdns.JmDNS
 import javax.jmdns.ServiceEvent
 import javax.jmdns.ServiceInfo
@@ -21,9 +25,11 @@ actual class DeviceDiscoveryController actual constructor(
     context: Any,
     onError: (message: String, throwable: Throwable?) -> Unit,
     onClosed: () -> Unit,
+    onFailure: () -> Unit,
 ) {
     private val reportError = onError
     private val reportClosed = onClosed
+    private val reportFailure = onFailure
     private val serviceInstanceId = UUID.randomUUID().toString().take(8)
     private var localDeviceId = ""
     private val instances = CopyOnWriteArrayList<JmDNS>()
@@ -38,12 +44,15 @@ actual class DeviceDiscoveryController actual constructor(
     private var discovering = false
 
     init {
-        deviceConnectLanIpv4Addresses().forEach { address ->
+        deviceConnectLanAddresses().forEach { address ->
             runCatching { JmDNS.create(address, "Metrolist") }
                 .onSuccess { instances += it }
                 .onFailure { reportError("mDNS unavailable on ${address.hostAddress}: ${it.message}", it) }
         }
-        if (instances.isEmpty()) reportError("mDNS unavailable: no active LAN interface.", null)
+        if (instances.isEmpty()) {
+            reportError("mDNS unavailable: no active LAN interface.", null)
+            reportFailure()
+        }
     }
 
     actual fun registerService(
@@ -59,7 +68,10 @@ actual class DeviceDiscoveryController actual constructor(
                 jmDns.registerService(
                     ServiceInfo.create(serviceType(), "metrolist-$deviceId-$serviceInstanceId", port, 0, 0, properties),
                 )
-            }.onFailure { reportError("mDNS register failed: ${it.message}", it) }
+            }.onFailure {
+                reportError("mDNS register failed: ${it.message}", it)
+                reportFailure()
+            }
         }
     }
 
@@ -115,7 +127,20 @@ actual class DeviceDiscoveryController actual constructor(
                             selectDeviceConnectHost(
                                 info.inet4Addresses.map { it.hostAddress },
                                 jmDns.inetAddress.hostAddress,
-                            ) ?: selectDeviceConnectHost(info.inetAddresses.mapNotNull { it.hostAddress })
+                            ) ?: selectDeviceConnectHost(
+                                info.inetAddresses.mapNotNull { address ->
+                                    if (address is Inet6Address && address.isLinkLocalAddress) {
+                                        val local = jmDns.inetAddress
+                                        val scopeId =
+                                            (local as? Inet6Address)?.scopeId?.takeIf { it > 0 }
+                                                ?: NetworkInterface.getByInetAddress(local)?.index?.takeIf { it > 0 }
+                                                ?: return@mapNotNull null
+                                        address.hostAddress?.substringBefore('%')?.let { "$it%$scopeId" }
+                                    } else {
+                                        address.hostAddress
+                                    }
+                                },
+                            )
                                 ?: return
                         val deviceId = info.getPropertyString(DEVICE_CONNECT_DEVICE_ID_TXT_KEY).orEmpty()
                         if (
@@ -153,6 +178,7 @@ actual class DeviceDiscoveryController actual constructor(
                 .onFailure {
                     synchronized(discoveryLock) { listeners.remove(jmDns, listener) }
                     reportError("mDNS discovery failed: ${it.message}", it)
+                    reportFailure()
                 }
         }
     }
@@ -207,27 +233,41 @@ internal fun desktopDiscoveryReplacement(
     remaining: Collection<DiscoveredDevice>,
 ): DiscoveredDevice? = remaining.firstOrNull { it.deviceId == removed.deviceId }
 
-internal fun runDesktopDiscoveryWorkers(actions: Collection<() -> Unit>) {
+internal fun runDesktopDiscoveryWorkers(
+    actions: Collection<() -> Unit>,
+    timeoutMillis: Long = 5_000,
+) {
+    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
     val failures = ConcurrentLinkedQueue<Throwable>()
     actions
         .map { action ->
             thread(name = "DeviceConnect-mDNS-unregister", isDaemon = true) {
                 runCatching(action).exceptionOrNull()?.let(failures::add)
             }
-        }.forEach { it.joinUninterruptibly() }
+        }.forEach {
+            if (!it.joinUntil(deadline)) {
+                failures.add(TimeoutException("mDNS operation did not finish within ${timeoutMillis}ms"))
+            }
+        }
     val first = failures.poll() ?: return
     failures.forEach(first::addSuppressed)
     throw first
 }
 
-private fun Thread.joinUninterruptibly() {
+private fun Thread.joinUntil(deadlineNanos: Long): Boolean {
     var interrupted = false
-    while (isAlive) {
-        try {
-            join()
-        } catch (_: InterruptedException) {
-            interrupted = true
+    try {
+        while (isAlive) {
+            val remaining = deadlineNanos - System.nanoTime()
+            if (remaining <= 0) return false
+            try {
+                TimeUnit.NANOSECONDS.timedJoin(this, remaining)
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
         }
+        return true
+    } finally {
+        if (interrupted) Thread.currentThread().interrupt()
     }
-    if (interrupted) Thread.currentThread().interrupt()
 }

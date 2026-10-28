@@ -29,6 +29,8 @@ object ShazamSignatureGenerator {
     private class State {
         private val samplesRing = IntArray(FFT_SIZE)
         private var samplesPos = 0
+        private val fftReal = DoubleArray(FFT_SIZE)
+        private val fftImaginary = DoubleArray(FFT_SIZE)
         private val fftOutputs = Array(RING_BUF_SIZE) { DoubleArray(FFT_OUTPUT_SIZE) }
         private var fftPos = 0
         private val spreadFfts = Array(RING_BUF_SIZE) { DoubleArray(FFT_OUTPUT_SIZE) }
@@ -55,14 +57,18 @@ object ShazamSignatureGenerator {
         }
 
         private fun doFft() {
-            val windowed = DoubleArray(FFT_SIZE) { index -> samplesRing[(samplesPos + index) % FFT_SIZE].toDouble() * hanning[index] }
-            computeRfft(windowed).copyInto(fftOutputs[fftPos])
+            for (index in 0 until FFT_SIZE) {
+                fftReal[index] = samplesRing[(samplesPos + index) % FFT_SIZE].toDouble() * hanning[index]
+            }
+            fftImaginary.fill(0.0)
+            computeRfft(fftReal, fftImaginary, fftOutputs[fftPos])
             fftPos = (fftPos + 1) % RING_BUF_SIZE
         }
 
         private fun doPeakSpreadingAndRecognition() {
             val lastFftIdx = (fftPos - 1 + RING_BUF_SIZE) % RING_BUF_SIZE
-            val spread = fftOutputs[lastFftIdx].copyOf()
+            val spread = spreadFfts[spreadPos]
+            fftOutputs[lastFftIdx].copyInto(spread)
             for (pos in 0 until FFT_OUTPUT_SIZE - 2) spread[pos] = maxOf(spread[pos], spread[pos + 1], spread[pos + 2])
             for (pos in 0 until FFT_OUTPUT_SIZE) {
                 var maxValue = spread[pos]
@@ -72,7 +78,6 @@ object ShazamSignatureGenerator {
                     spreadFfts[idx][pos] = maxValue
                 }
             }
-            spread.copyInto(spreadFfts[spreadPos])
             spreadPos = (spreadPos + 1) % RING_BUF_SIZE
             spreadNumWritten++
             if (spreadNumWritten < 47) return
@@ -220,10 +225,12 @@ object ShazamSignatureGenerator {
         return crc xor 0xffffffffL
     }
 
-    private fun computeRfft(windowed: DoubleArray): DoubleArray {
-        val n = windowed.size
-        val re = windowed.copyOf()
-        val im = DoubleArray(n)
+    private fun computeRfft(
+        re: DoubleArray,
+        im: DoubleArray,
+        output: DoubleArray,
+    ) {
+        val n = re.size
         var j = 0
         for (i in 1 until n) {
             var bit = n ushr 1
@@ -270,6 +277,8 @@ object ShazamSignatureGenerator {
             }
             len = len shl 1
         }
-        return DoubleArray(FFT_OUTPUT_SIZE) { index -> max((re[index] * re[index] + im[index] * im[index]) / (1 shl 17), 1e-10) }
+        for (index in output.indices) {
+            output[index] = max((re[index] * re[index] + im[index] * im[index]) / (1 shl 17), 1e-10)
+        }
     }
 }

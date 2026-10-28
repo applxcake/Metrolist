@@ -1307,13 +1307,14 @@ class PlayerViewModel(
                                     artist = artist,
                                     duration = duration,
                                     album = album,
+                                    skipCache = skipCache,
                                 ) ?: lyricsRepository.getLyrics(
                                     videoId = songId,
                                     title = title,
                                     artist = artist,
                                     duration = duration,
                                     album = album,
-                                    skipCache = true,
+                                    skipCache = skipCache,
                                     isVideoContext = true,
                                     preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong.musicVideoType, title),
                                 )
@@ -1374,7 +1375,7 @@ class PlayerViewModel(
                             )
                     }
 
-                    retimeLyricsIfVideoModeActive(songId, forceAiTranslation, requestId)
+                    retimeLyricsIfVideoModeActive(songId, forceAiTranslation, requestId, skipCache)
                 } finally {
                     if (isCurrentLyricsRequest(songId, requestId)) {
                         if (!loaded) lyricsRequestKey = null
@@ -1393,6 +1394,7 @@ class PlayerViewModel(
         songId: String,
         forceAiTranslation: Boolean = _uiState.value.manualAiTranslationEnabled,
         requestId: Long = lyricsRequestId,
+        skipCache: Boolean = false,
     ) {
         if (!isCurrentLyricsRequest(songId, requestId)) return
         val currentSong = _uiState.value.currentSong ?: return
@@ -1479,6 +1481,7 @@ class PlayerViewModel(
                         artist = currentSong.artists.joinToString { it.name },
                         duration = currentSong.duration,
                         album = currentSong.album,
+                        skipCache = skipCache,
                     )
                 val videoLyricsDoc =
                     videoLyrics?.let { result ->

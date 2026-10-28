@@ -52,6 +52,28 @@ class HomeSectionCategorizationTest {
     }
 
     @Test
+    fun hiddenShelvesSurviveTranslationAndRemainAvailableInSettings() {
+        val original = HomeSection("Made for you: mixes, favourites", listOf(song("one")), browseId = "recommendations", params = "mixes")
+        val state = HomeUiState(speedDialItems = listOf(song("dial")), sections = listOf(original))
+        val text = dummyText()
+        val all = HomeShelfBuilder.build(state, text, 400.dp)
+        all.forEach { Settings.shared.toggleHomeSectionVisibility(it.visibilityKey, false) }
+        val translated = state.copy(sections = listOf(original.copy(title = "Dla ciebie")))
+        val translatedText = text.copy(speedDial = "Szybkie wybieranie")
+        assertTrue(HomeShelfBuilder.build(translated, translatedText, 400.dp).isEmpty())
+        assertEquals(2, HomeShelfBuilder.build(translated, translatedText, 400.dp, includeHidden = true).size)
+    }
+
+    @Test
+    fun legacyTitleVisibilityAlsoHidesGenericVersionsOfBuiltInShelves() {
+        val text = dummyText()
+        Settings.shared.homeSectionVisibility = "${text.quickPicks}:false"
+        val state = HomeUiState(sections = listOf(HomeSection(text.quickPicks, listOf(song("one")), browseId = "other-picks")))
+        assertTrue(HomeShelfBuilder.build(state, text, 400.dp).isEmpty())
+        assertTrue(HomeShelfBuilder.build(state, text, 400.dp).isEmpty())
+    }
+
+    @Test
     fun hiddenBuiltInShelvesDoNotConsumeItemsOrTitles() {
         val text = dummyText()
         Settings.shared.homeSectionVisibility = "${text.keepListening}:false"
@@ -302,6 +324,26 @@ class HomeSectionCategorizationTest {
         assertEquals(1, shelves.size)
         assertEquals(listOf("recent", "UCartist", "album"), shelves.single().items.map { it.id })
         assertEquals(2, shelves.single().rows)
+    }
+
+    @Test
+    fun mixedSpecializedShelvesKeepTheirRemainingItemTypes() {
+        val text = dummyText()
+        val track = song("song")
+        val record = album("album")
+        val cases =
+            listOf(
+                Triple(text.quickPicks, "FEmusic_quickpicks", HomeUiState(quickPicks = listOf(track))),
+                Triple(text.forgottenFavorites, "FEmusic_forgotten_favorites", HomeUiState(forgottenFavorites = listOf(track))),
+                Triple(text.charts, "FEmusic_charts", HomeUiState(trending = listOf(track))),
+                Triple(text.newReleases, "FEmusic_new_releases", HomeUiState(newReleases = listOf(record))),
+            )
+        cases.forEach { (title, browseId, state) ->
+            val source = HomeSection(title, listOf(track, record), browseId = browseId)
+            val shelves = HomeShelfBuilder.build(state.copy(sections = uncategorizedHomeSections(listOf(source))), text, 400.dp)
+            assertEquals(1, shelves.size)
+            assertEquals(setOf(track, record), shelves.single().items.toSet())
+        }
     }
 
     @Test

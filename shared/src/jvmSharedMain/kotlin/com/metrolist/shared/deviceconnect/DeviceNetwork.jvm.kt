@@ -9,7 +9,12 @@ internal actual fun getLocalIpV4Addresses(): List<String> = deviceConnectLanIpv4
 internal fun isDeviceConnectLanIpv4(address: Inet4Address): Boolean =
     !address.isLoopbackAddress && !address.isLinkLocalAddress && address.isSiteLocalAddress
 
-internal fun deviceConnectLanIpv4Addresses(): List<Inet4Address> =
+internal fun deviceConnectLanIpv4Addresses(): List<Inet4Address> = deviceConnectLanAddresses().filterIsInstance<Inet4Address>()
+
+internal fun isDeviceConnectLanAddress(address: InetAddress): Boolean =
+    !address.isLoopbackAddress && !address.isMulticastAddress && isDeviceConnectLanHost(address.hostAddress.orEmpty())
+
+internal fun deviceConnectLanAddresses(): List<InetAddress> =
     runCatching {
         NetworkInterface
             .getNetworkInterfaces()
@@ -23,8 +28,7 @@ internal fun deviceConnectLanIpv4Addresses(): List<Inet4Address> =
                         isDeviceConnectLanInterfaceName(it.name)
                 }.getOrDefault(false)
             }.flatMap { it.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>()
-            .filter(::isDeviceConnectLanIpv4)
+            .filter(::isDeviceConnectLanAddress)
             .distinct()
             .sortedBy { it.hostAddress }
     }.getOrDefault(emptyList())

@@ -70,7 +70,13 @@ actual class LocalDeviceServer {
                     }
                 }
             }
-        val server = embeddedServer(CIO, config) { connector { this.port = port } }
+        val server =
+            embeddedServer(CIO, config) {
+                connector {
+                    host = "::"
+                    this.port = port
+                }
+            }
         try {
             server.start(wait = false)
             val actualPort =

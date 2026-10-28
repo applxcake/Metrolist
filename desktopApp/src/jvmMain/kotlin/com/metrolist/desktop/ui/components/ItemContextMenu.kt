@@ -109,6 +109,7 @@ import com.metrolist.shared.generated.resources.delete_downloaded_audio
 import com.metrolist.shared.generated.resources.delete_playlist
 import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.downloading_percent
+import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.export_collection
 import com.metrolist.shared.generated.resources.export_format_csv
 import com.metrolist.shared.generated.resources.export_format_csv_description
@@ -186,6 +187,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import com.metrolist.shared.db.entities.toSongItem as localSongItem
@@ -808,7 +810,13 @@ private fun withMediaSongs(
         return
     }
     AppState.scope.launch {
-        loadMediaSongs(item, existingSongs).takeIf { it.isNotEmpty() }?.let(action)
+        try {
+            loadMediaSongs(item, existingSongs).takeIf { it.isNotEmpty() }?.let(action)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            AppState.snackbarHostState.showSnackbar(getString(Res.string.error_unknown))
+        }
     }
 }
 
@@ -864,19 +872,13 @@ private suspend fun loadMediaSongs(
                         }
                     }.orEmpty()
             } else {
-                try {
-                    BlockedContent.filterSongs(
-                        GlobalContext
-                            .get()
-                            .get<MusicDatabase>()
-                            .loadAndCachePlaylist(GlobalYouTubeRepository.instance, item.id)
-                            .playlistSongs(),
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    emptyList()
-                }
+                BlockedContent.filterSongs(
+                    GlobalContext
+                        .get()
+                        .get<MusicDatabase>()
+                        .loadAndCachePlaylist(GlobalYouTubeRepository.instance, item.id)
+                        .playlistSongs(),
+                )
             }
         } else {
             loadMediaItemSongs(item)

@@ -1,10 +1,95 @@
 package com.metrolist.desktop.utils
 
+import java.io.File
+import java.nio.file.Files
+import kotlin.system.measureTimeMillis
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WaylandScaleTest {
+    @Test
+    fun stalledStartupProbeExhaustsBudgetAndSkipsLaterCommands() {
+        if (!File("/bin/sh").canExecute()) return
+        val directory = Files.createTempDirectory("scale-budget").toFile()
+        val marker = File(directory, "must-not-execute")
+        try {
+            val elapsed =
+                measureTimeMillis {
+                    WaylandScale.withProbeBudget(100L) {
+                        assertNull(WaylandScale.runCommand("sh", "-c", "exec sleep 30"))
+                        assertNull(WaylandScale.runCommand("touch", marker.absolutePath))
+                    }
+                }
+            assertFalse(marker.exists())
+            assertTrue(elapsed < 2_000L, "Startup probes exceeded their total budget: $elapsed ms")
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun displayRecoveryUsesOnlyVerifiedSessionData() {
+        val directory = Files.createTempDirectory("session-display").toFile()
+        try {
+            directory.resolve("X11").mkdir()
+            directory.resolve("X11/X0").writeText("")
+            assertNull(WaylandScale.resolveSessionDisplay(directory) { error("no session display") })
+            directory.resolve("x11-display").writeText(":1\n")
+            assertEquals(":1", WaylandScale.resolveSessionDisplay(directory) { it == ":1" })
+            assertNull(WaylandScale.resolveSessionDisplay(directory) { false })
+            directory.resolve("x11-display").writeText("remote:0")
+            assertNull(WaylandScale.resolveSessionDisplay(directory) { error("invalid session display") })
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun gnomeMonitorsUseActiveModeScaleGeometryAndRotation() {
+        val output =
+            """
+            (uint32 7, [
+              (('eDP-1', 'ACME', 'Panel', '1'), [('small', 1280, 800, 60.0, 1.0, [1.0], {}),
+                ('native', 2880, 1800, 60.0, 2.0, [1.0, 1.5, 2.0], {'is-current': <true>})], {}),
+              (('DP-1', 'ACME', 'Display', '2'), [('native', 3840, 2160, 60.0, 2.0, [1.0, 2.0], {'is-current': <true>})], {})],
+              [(0, 0, 1.5, uint32 0, true, [('eDP-1', 'ACME', 'Panel', '1')], {}),
+               (-1080, -100, 2.0, uint32 1, false, [('DP-1', 'ACME', 'Display', '2')], {})],
+              {'layout-mode': <uint32 1>})
+            """.trimIndent()
+        assertEquals(
+            listOf(WaylandScale.Monitor(0, 0, 1920, 1200, 1.5f), WaylandScale.Monitor(-1080, -100, 1080, 1920, 2f)),
+            WaylandScale.parseGnomeMonitors(output),
+        )
+        assertEquals(2160, WaylandScale.parseGnomeMonitors(output.replace("'layout-mode': <uint32 1>", "'layout-mode': <uint32 2>"))[1].w)
+        assertEquals(emptyList(), WaylandScale.parseGnomeMonitors("GDBus.Error: unavailable"))
+    }
+
+    @Test
+    fun scaleFollowsLargestWindowIntersectionIncludingNegativeCoordinates() {
+        val left = WaylandScale.Monitor(-1920, 0, 1920, 1080, 1f)
+        val right = WaylandScale.Monitor(0, 0, 1920, 1080, 2f)
+        val monitors = listOf(left, right)
+        assertEquals(right, WaylandScale.monitorForWindow(monitors, -100, 0, 800, 600))
+        assertEquals(left, WaylandScale.monitorForWindow(monitors, -700, 0, 800, 600))
+        assertNull(WaylandScale.monitorForWindow(monitors, 0, -1000, 800, 600))
+    }
+
+    @Test
+    fun hyprlandStartupProbesBeforeTheWatcherPopulatesItsCache() {
+        assertEquals(
+            1.5f,
+            WaylandScale.detectScaleFromHyprland {
+                """[{"x":0,"y":0,"width":2880,"height":1800,"scale":1.5}]"""
+            },
+        )
+        assertNull(WaylandScale.detectScaleFromHyprland { "[]" })
+        assertNull(WaylandScale.detectScaleFromHyprland { "invalid" })
+        assertNull(WaylandScale.detectScaleFromHyprland { null })
+    }
+
     @Test
     fun gnomeProbeReadsActiveLogicalMonitorScale() {
         val output =

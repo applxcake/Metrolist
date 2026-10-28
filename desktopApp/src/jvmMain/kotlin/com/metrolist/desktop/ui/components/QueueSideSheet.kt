@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.state.playback.SuggestedSongKeys
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.shared.generated.resources.Res
@@ -56,9 +57,6 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/** Related songs are not queue entries, so they use negative keys that never collide with queue entry keys. */
-private fun relatedEntryKey(index: Int): Long = -(index + 1L)
-
 @Composable
 internal fun DesktopQueueContent(
     onDismiss: () -> Unit,
@@ -69,6 +67,8 @@ internal fun DesktopQueueContent(
     val downloadStates by DownloadManager.downloadStates.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val relatedSongs = PlayerState.relatedSongs
+    val suggestionKeys = remember { SuggestedSongKeys() }
+    val keyedSuggestions = remember(relatedSongs) { suggestionKeys.update(relatedSongs) }
     val isQueueLocked = Settings.shared.isQueueLocked
     var selectedEntryKeys by remember { mutableStateOf(setOf<Long>()) }
     var menuSong by remember { mutableStateOf<Pair<Long, SongItem>?>(null) }
@@ -77,8 +77,9 @@ internal fun DesktopQueueContent(
     var showSleepDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(queueState.entries) {
-        selectedEntryKeys = selectedEntryKeys.intersect(queueState.entries.mapTo(mutableSetOf()) { it.key })
+    LaunchedEffect(queueState.entries, keyedSuggestions.keys) {
+        val available = queueState.entries.mapTo(mutableSetOf()) { it.key } + keyedSuggestions.keys
+        selectedEntryKeys = selectedEntryKeys.intersect(available)
     }
 
     val videoId = PlayerState.currentTrack?.id
@@ -132,15 +133,15 @@ internal fun DesktopQueueContent(
                 ).toQueueTrack(entry.key, index, isActive = index == queueState.currentIndex, isSuggested = false)
         }
     val suggestedTracks =
-        relatedSongs.mapIndexed { index, song ->
-            SongMetadataState.apply(song).toQueueTrack(relatedEntryKey(index), -1, isActive = false, isSuggested = true)
+        keyedSuggestions.map { (key, song) ->
+            SongMetadataState.apply(song).toQueueTrack(key, -1, isActive = false, isSuggested = true)
         }
     val queueSongs = queueState.entries.map { it.song }
     val totalDuration = queueSongs.sumOf { it.duration ?: 0L }.takeIf { queueSongs.all { song -> song.duration != null } }
 
     fun songFor(entryKey: Long): SongItem? =
         if (entryKey < 0) {
-            relatedSongs.getOrNull((-entryKey - 1).toInt())
+            keyedSuggestions[entryKey]
         } else {
             queueState.entries.firstOrNull { it.key == entryKey }?.song
         }

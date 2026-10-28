@@ -22,6 +22,7 @@ import com.metrolist.shared.ui.settings.IosAppearanceProvider
 import com.metrolist.shared.ui.settings.buildMobileDiscordPlaybackUpdate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -36,9 +37,13 @@ import platform.UIKit.UIApplicationState
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Composable
-internal fun IosDiscordPresenceEffect(playback: StateFlow<PlaybackUiState>) {
+internal fun IosDiscordPresenceEffect(
+    playback: StateFlow<PlaybackUiState>,
+    playbackSpeed: StateFlow<Float>,
+) {
     IosAppearanceProvider {
         val latestPlayback = rememberUpdatedState(playback)
+        val latestSpeed = rememberUpdatedState(playbackSpeed)
         val unknownArtist = rememberUpdatedState(stringResource(Res.string.unknown_artist))
         val unknownAlbum = rememberUpdatedState(stringResource(Res.string.discord_unknown_album))
         val button1 = rememberUpdatedState(stringResource(Res.string.discord_button1_text_default))
@@ -70,15 +75,16 @@ internal fun IosDiscordPresenceEffect(playback: StateFlow<PlaybackUiState>) {
                             if (!enabled && !settingsVisible) {
                                 flowOf(DiscordPlaybackUpdate(false, null, null))
                             } else {
-                                snapshotFlow { latestPlayback.value }
-                                    .flatMapLatest { it }
-                                    .map { state ->
+                                snapshotFlow { latestPlayback.value to latestSpeed.value }
+                                    .flatMapLatest { (states, speeds) -> combine(states, speeds) { state, speed -> state to speed } }
+                                    .map { (state, speed) ->
                                         state.currentSong?.let { song ->
                                             IntegrationPlaybackState(
                                                 song = song,
                                                 positionMs = state.positionMs / 1_000L * 1_000L,
                                                 durationMs = state.durationMs,
                                                 isPlaying = state.isPlaying,
+                                                playbackSpeed = speed,
                                             )
                                         }
                                     }.distinctUntilChanged()

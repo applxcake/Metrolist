@@ -522,7 +522,6 @@ object LastFM {
         }
 
     data class ScrapedArtistPage(
-        val bio: String? = null,
         val tags: List<String> = emptyList(),
         val listeners: String? = null,
         val scrobbles: String? = null,
@@ -574,25 +573,6 @@ object LastFM {
                 return ScrapedArtistPage()
             }
 
-            // Bio from truncate-4-lines section
-            val bio =
-                html
-                    .let { page ->
-                        Regex("""truncate-4-lines[^>]*>(.*?)</(?:p|div)""", RegexOption.DOT_MATCHES_ALL)
-                            .find(page)
-                            ?.groupValues
-                            ?.get(1)
-                    }?.let { raw ->
-                        raw
-                            .replace(Regex("<[^>]+>"), "")
-                            .replace(Regex("\\s*read more\\s*$", RegexOption.IGNORE_CASE), "")
-                            .replace(Regex("\\s*…\\s*$"), "")
-                            .replace("&amp;", "&")
-                            .replace("&#x27;", "'")
-                            .replace("&quot;", "\"")
-                            .trim()
-                            .ifBlank { null }
-                    }
             // Listeners and scrobbles from header-metadata-tnew items
             val metadataItems =
                 Regex(
@@ -622,7 +602,6 @@ object LastFM {
                     ?.replace(Regex("""\d+s/"""), "300x300/")
 
             ScrapedArtistPage(
-                bio = bio,
                 tags = tags,
                 listeners = listeners,
                 scrobbles = scrobbles,

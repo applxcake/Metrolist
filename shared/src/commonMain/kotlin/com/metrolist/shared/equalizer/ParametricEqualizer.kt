@@ -107,11 +107,31 @@ class ParametricEqualizer(
         count: Int = samples.size,
         outputGainDb: Double = 0.0,
     ) {
+        if (coefficients.isEmpty() && preampGain == 1.0 && outputGainDb == 0.0) {
+            var frameStart = 0
+            var lastGain = 1.0
+            while (frameStart < count) {
+                val frameEnd = minOf(frameStart + channelCount, count)
+                var peak = 0
+                for (i in frameStart until frameEnd) peak = maxOf(peak, abs(samples[i].toInt()))
+                val gain = limiterGain(peak / 32768.0, 1.0)
+                lastGain = gain
+                // Unity gain leaves the original PCM untouched, but still advances peak history.
+                if (gain != 1.0) {
+                    for (i in frameStart until frameEnd) samples[i] = (samples[i] * gain).roundToInt().toShort()
+                }
+                frameStart = frameEnd
+            }
+            gainReductionDb = -20.0 * log10(lastGain)
+            return
+        }
         if (processingBuffer.size < count) processingBuffer = DoubleArray(count)
         val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
+        var channel = 0
         for (i in 0 until count) {
-            val processed = process(samples[i] / 32768.0, i % channelCount)
+            val processed = process(samples[i] / 32768.0, channel)
             processingBuffer[i] = processed
+            if (++channel == channelCount) channel = 0
         }
         limitFrames(count, outputGain)
         for (i in 0 until count) {
@@ -126,11 +146,31 @@ class ParametricEqualizer(
         count: Int = samples.size,
         outputGainDb: Double = 0.0,
     ) {
+        if (coefficients.isEmpty() && preampGain == 1.0 && outputGainDb == 0.0) {
+            var frameStart = 0
+            var lastGain = 1.0
+            while (frameStart < count) {
+                val frameEnd = minOf(frameStart + channelCount, count)
+                var peak = 0.0
+                for (i in frameStart until frameEnd) peak = maxOf(peak, abs(samples[i].toDouble()))
+                val gain = limiterGain(peak, 1.0)
+                lastGain = gain
+                // Keep the original float clamp for non-finite frames, including NaN peaks.
+                if (gain != 1.0 || !(peak <= 1.0)) {
+                    for (i in frameStart until frameEnd) samples[i] = (samples[i] * gain).coerceIn(-1.0, 1.0).toFloat()
+                }
+                frameStart = frameEnd
+            }
+            gainReductionDb = -20.0 * log10(lastGain)
+            return
+        }
         if (processingBuffer.size < count) processingBuffer = DoubleArray(count)
         val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
+        var channel = 0
         for (i in 0 until count) {
-            val processed = process(samples[i].toDouble(), i % channelCount)
+            val processed = process(samples[i].toDouble(), channel)
             processingBuffer[i] = processed
+            if (++channel == channelCount) channel = 0
         }
         limitFrames(count, outputGain)
         for (i in 0 until count) {
@@ -149,21 +189,29 @@ class ParametricEqualizer(
             val frameEnd = minOf(frameStart + channelCount, count)
             var peak = 0.0
             for (i in frameStart until frameEnd) peak = maxOf(peak, abs(processingBuffer[i]))
-            if (peak >= peakEnvelope) {
-                peakEnvelope = peak
-                peakHoldFrames = peakHoldDuration
-            } else if (peakHoldFrames > 0) {
-                peakHoldFrames--
-            } else {
-                peakEnvelope = peak + (peakEnvelope - peak) * releaseDecay
-            }
-            // Hold the detected peak across waveform cycles instead of reshaping each sample.
-            val gain = if (peakEnvelope > 0.0) minOf(outputGain, LIMITER_CEILING / peakEnvelope) else outputGain
+            val gain = limiterGain(peak, outputGain)
             lastGain = gain
             for (i in frameStart until frameEnd) processingBuffer[i] *= gain
             frameStart = frameEnd
         }
         gainReductionDb = -20.0 * log10(lastGain / outputGain)
+    }
+
+    private fun limiterGain(
+        peak: Double,
+        outputGain: Double,
+    ): Double {
+        if (peak >= peakEnvelope) {
+            peakEnvelope = peak
+            peakHoldFrames = peakHoldDuration
+        } else if (peakHoldFrames > 0) {
+            peakHoldFrames--
+        } else {
+            peakEnvelope = peak + (peakEnvelope - peak) * releaseDecay
+        }
+        // Hold the detected peak across waveform cycles instead of reshaping each sample.
+        if (outputGain == 1.0 && peakEnvelope <= LIMITER_CEILING) return 1.0
+        return if (peakEnvelope > 0.0) minOf(outputGain, LIMITER_CEILING / peakEnvelope) else outputGain
     }
 
     fun reset() {

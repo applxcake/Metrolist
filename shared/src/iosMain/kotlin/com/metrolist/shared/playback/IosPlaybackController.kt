@@ -195,6 +195,8 @@ internal class IosPlaybackController(
             PlaybackUiState(song, isPlaying, position, duration, queue)
         }.combine(player.bufferedPosition) { state, buffered ->
             state.copy(bufferedPositionMs = buffered)
+        }.combine(player.currentPlaybackResource) { state, resource ->
+            state.copy(isAudioProcessingAvailable = canUseIosAudioProcessingTap(resource, resource?.url.orEmpty()))
         }
     private val pendingPlayback = MutableStateFlow<PendingPlayback?>(null)
     private val activeSong: SongItem?
@@ -848,15 +850,30 @@ internal class IosPlaybackController(
     override fun playNext(songs: List<SongItem>) {
         if (guestLocked) return
         editQueue { playNext(songs, Settings.shared.preventDuplicateTracksInQueue) }
+        selectIdleQueue()
     }
 
     override fun addToQueue(songs: List<SongItem>) {
         if (guestLocked) return
         editQueue { addToQueue(songs, Settings.shared.preventDuplicateTracksInQueue) }
+        selectIdleQueue()
+    }
+
+    private fun selectIdleQueue() {
+        if (pendingPlayback.value != null || player.currentSong.value != null) return
+        val queue = player.songQueue.value
+        val first = queue.firstOrNull() ?: return
+        requestPlayback(first, queue, 0, startPlaying = false)
     }
 
     internal fun addToQueueFromListenTogether(song: SongItem) {
         if (canApplyListenTogetherPlayback) editQueue { addToQueue(listOf(song), false) }
+    }
+
+    internal fun setQueueTitleFromListenTogether(title: String?) {
+        if (!canApplyListenTogetherPlayback) return
+        queueTitle.value = title
+        savePlaybackState()
     }
 
     internal fun replaceUpcomingFromListenTogether(songs: List<SongItem>) {

@@ -109,11 +109,6 @@ internal fun isDeviceConnectMessageAllowedBeforeIdentity(
     peerIdentityVerified: Boolean,
 ): Boolean = !isDeviceConnectPairingMessage(type) || peerIdentityVerified
 
-internal fun isDeviceConnectPairingDeadlineReached(
-    expiresAtEpochMs: Long,
-    nowEpochMs: Long,
-): Boolean = expiresAtEpochMs > 0 && nowEpochMs >= expiresAtEpochMs
-
 /** A link is scoped to the immutable account snapshot captured when it was opened. */
 internal fun isCurrentDeviceConnectIdentity(
     expected: AccountIdentitySnapshot,

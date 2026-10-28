@@ -54,22 +54,35 @@ interface HistoryDao {
     )
     suspend fun historyArtistCredits(songIds: List<String>): List<HistoryArtistCredit>
 
-    @Query("SELECT DISTINCT e.songId, h.artists, h.artistNamesJson FROM history_snapshot h JOIN event e ON e.id = h.eventId")
-    suspend fun historySnapshotCredits(): List<HistorySnapshotCredit>
+    @Query(
+        "SELECT DISTINCT e.songId, h.artists, h.artistNamesJson FROM history_snapshot h JOIN event e ON e.id = h.eventId WHERE e.timestamp BETWEEN :sinceMs AND :untilMs",
+    )
+    suspend fun historySnapshotCredits(
+        sinceMs: Long,
+        untilMs: Long,
+    ): List<HistorySnapshotCredit>
 
     @Query(
-        "SELECT m.songId, a.id, a.name, a.thumbnailUrl FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.artistId IN (:ids)",
+        "SELECT m.songId, a.id, a.name, a.thumbnailUrl FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.artistId IN (:ids) AND EXISTS (SELECT 1 FROM event e WHERE e.songId = m.songId AND e.timestamp BETWEEN :sinceMs AND :untilMs)",
     )
-    suspend fun historyBlockedArtistCredits(ids: List<String>): List<HistoryArtistCredit>
+    suspend fun historyBlockedArtistCredits(
+        ids: List<String>,
+        sinceMs: Long,
+        untilMs: Long,
+    ): List<HistoryArtistCredit>
 
     @Query(
         """
-        SELECT songId, COALESCE((SELECT GROUP_CONCAT(name, ', ') FROM (
-            SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position
-        )), '') AS artists FROM event e WHERE NOT EXISTS (SELECT 1 FROM history_snapshot h WHERE h.eventId = e.id) GROUP BY songId
+        SELECT DISTINCT e.songId, a.name AS artists FROM event e
+        JOIN song_artist_map m ON m.songId = e.songId JOIN artist a ON a.id = m.artistId
+        WHERE e.timestamp BETWEEN :sinceMs AND :untilMs
+        AND NOT EXISTS (SELECT 1 FROM history_snapshot h WHERE h.eventId = e.id)
         """,
     )
-    suspend fun historyCatalogNames(): List<HistoryCatalogNames>
+    suspend fun historyCatalogNames(
+        sinceMs: Long,
+        untilMs: Long,
+    ): List<HistoryCatalogNames>
 
     // ==================== EVENT & HISTORY QUERIES ====================
 
@@ -159,9 +172,10 @@ interface HistoryDao {
     ): HistoryProvenance?
 
     @Query(
-        "SELECT COALESCE(h.remoteFeedbackToken, e.remoteFeedbackToken) FROM event e LEFT JOIN history_snapshot h ON h.eventId = e.id WHERE e.id IN (:ids)",
+        "SELECT COALESCE(h.remoteFeedbackToken, e.remoteFeedbackToken) FROM event e LEFT JOIN history_snapshot h ON h.eventId = e.id " +
+            "WHERE e.id IN (:ids) AND COALESCE(h.remoteFeedbackToken, e.remoteFeedbackToken) IS NOT NULL",
     )
-    suspend fun historyTokens(ids: List<Long>): List<String?>
+    suspend fun historyTokens(ids: List<Long>): List<String>
 
     @Query("SELECT id FROM event WHERE remoteFeedbackToken = :token LIMIT 1")
     suspend fun eventIdForToken(token: String): Long?

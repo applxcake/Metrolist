@@ -1,6 +1,7 @@
 package com.metrolist.shared.db
 
 import com.metrolist.shared.api.YouTubeHistoryEntry
+import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.HistorySnapshot
 import com.metrolist.shared.db.entities.SongAlbumMap
 import com.metrolist.shared.model.AlbumItem
@@ -11,16 +12,47 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class HistoryQueryTest {
+    @Test
+    fun deletesLargeSelectionsAndInvalidatesHistoryObservers() =
+        databaseTest { db ->
+            val song = SongItem("delete-song", "Delete", null, emptyList(), null)
+            val ids = mutableSetOf<Long>()
+            db.withDatabaseTransaction {
+                repeat(1_201) { index ->
+                    ids += requireNotNull(db.recordHistoryPlay(song, index.toLong(), token = "token-$index"))
+                }
+            }
+            val remaining = requireNotNull(db.recordHistoryPlay(song, 5_000L))
+            coroutineScope {
+                val observed =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        withTimeout(5_000L) { db.dao().eventCount().first { it == 1 } }
+                    }
+                var tokens = emptyList<String>()
+                db.deleteHistoryEntries(ids) { tokens = it }
+                assertEquals(1_201, tokens.size)
+                assertEquals(1, observed.await())
+            }
+            assertEquals(listOf(remaining), db.recentVisibleHistory(10).map { it.id })
+        }
+
     private fun databaseTest(block: suspend (MusicDatabase) -> Unit) =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -33,6 +65,80 @@ class HistoryQueryTest {
                 directory.toFile().deleteRecursively()
                 Settings.replaceSharedForTest(null)
             }
+        }
+
+    @Test
+    fun albumTitlesAndArtistNamesDoNotReplaceCatalogIdentity() =
+        databaseTest { db ->
+            val first = SongItem("one", "One", null, listOf(ArtistTiny("UCfirst", "Same name")), AlbumTiny(null, "Greatest Hits"))
+            val second = first.copy(id = "two", artists = listOf(ArtistTiny("UCsecond", "Same name")))
+            db.recordHistoryPlay(first, 1000, playTimeMs = 10)
+            db.recordHistoryPlay(second, 2000, playTimeMs = 20)
+            val snapshot = db.mobileHistoryStatisticsSnapshot(0, Long.MAX_VALUE)
+            assertEquals(listOf(1, 1), snapshot.albums.map { it.playCount })
+            assertTrue(snapshot.albums.all { it.id == null })
+            for (useIds in listOf(false, true)) {
+                assertEquals(
+                    setOf("UCfirst", "UCsecond"),
+                    db
+                        .historyStatisticsSnapshot(0, Long.MAX_VALUE, useIds)
+                        .artists
+                        .map { it.id }
+                        .toSet(),
+                )
+            }
+            db.updateHistoryEntry(db.history().first { it.songId == "one" }.id, "One", "Historical name", "Greatest Hits")
+            assertNull(
+                db
+                    .mobileHistoryStatisticsSnapshot(0, Long.MAX_VALUE)
+                    .artists
+                    .first { it.name == "Historical name" }
+                    .id,
+            )
+        }
+
+    @Test
+    fun nameOnlyCreditsShareAHistoryIdentityWithoutABrowseId() =
+        databaseTest { db ->
+            val song = SongItem("one", "One", null, listOf(ArtistTiny(null, "Historical artist")), null)
+            db.recordHistoryPlay(song, 1000, playTimeMs = 10)
+            db.recordHistoryPlay(song.copy(id = "two"), 2000, playTimeMs = 10)
+            val artist = db.mobileHistoryStatisticsSnapshot(0, Long.MAX_VALUE).artists.single()
+            assertEquals(2, artist.playCount)
+            assertNull(artist.id)
+        }
+
+    @Test
+    fun legacyCatalogBlocksMatchIndividualCreditsAndOnlyReadTheRequestedRange() =
+        databaseTest { db ->
+            val song = SongItem("legacy", "Legacy", null, listOf(ArtistTiny("a", "A"), ArtistTiny("b", "B")), null)
+            db.dao().upsertHistorySong(song)
+            db.dao().insert(
+                Event(songId = song.id, timestamp = Instant.fromEpochMilliseconds(1000).toLocalDateTime(TimeZone.UTC), playTime = 10),
+            )
+            db.recordHistoryPlay(song.copy(id = "old"), 1, playTimeMs = 10)
+            db.recordHistoryPlay(song.copy(id = "new"), 2000, playTimeMs = 10)
+            assertEquals(
+                setOf("A", "B"),
+                db
+                    .dao()
+                    .historyCatalogNames(1000, 1000)
+                    .map { it.artists }
+                    .toSet(),
+            )
+            assertTrue(db.dao().historyCatalogNames(1001, 2000).isEmpty())
+            assertEquals(listOf("new"), db.dao().historySnapshotCredits(1000, 2000).map { it.songId })
+            assertEquals(
+                setOf("legacy", "new"),
+                db
+                    .dao()
+                    .historyBlockedArtistCredits(listOf("b"), 1000, 2000)
+                    .map { it.songId }
+                    .toSet(),
+            )
+            BlockedContent.blockArtist("different-id", "B")
+            assertTrue(db.recentVisibleHistory(10, sinceMs = 1000, untilMs = 1000).isEmpty())
+            assertEquals(HistoryTotals(0, 0), db.historyStatisticsTotals(1000, 1000))
         }
 
     @Test
@@ -231,7 +337,7 @@ class HistoryQueryTest {
             assertNull(index.find("catalog-token"))
             assertFalse(db.applyYouTubeHistoryEntry(incoming, start, index))
             assertTrue(db.applyYouTubeHistoryEntry(incoming, start + 86_400_000, index))
-            assertFalse(db.applyYouTubeHistoryEntry(incoming.copy(feedbackToken = "other"), start + 86_400_000, index))
-            assertEquals(1, db.dao().eventCount().first())
+            assertTrue(db.applyYouTubeHistoryEntry(incoming.copy(feedbackToken = "other"), start + 86_400_000, index))
+            assertEquals(2, db.dao().eventCount().first())
         }
 }

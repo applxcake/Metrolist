@@ -7,6 +7,7 @@ import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
 import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastProtocol
 import com.metrolist.shared.cast.MdnsCastDiscovery
 import java.util.ArrayDeque
@@ -25,6 +26,7 @@ class AndroidMdnsCastDiscovery(
     private val pendingResolutions = ArrayDeque<Pair<NsdServiceInfo, CastProtocol>>()
     private var onDeviceFound: ((CastDevice) -> Unit)? = null
     private var onDeviceLost: ((String) -> Unit)? = null
+    private var onError: ((CastError) -> Unit)? = null
     private var resolving = false
     private var running = false
     private var generation = 0L
@@ -32,11 +34,13 @@ class AndroidMdnsCastDiscovery(
     override fun start(
         onDeviceFound: (CastDevice) -> Unit,
         onDeviceLost: (String) -> Unit,
+        onError: (CastError) -> Unit,
     ) {
         handler.post {
             if (running) return@post
             running = true
             generation++
+            this.onError = onError
             this.onDeviceFound = onDeviceFound
             this.onDeviceLost = onDeviceLost
             runCatching { multicastLock.acquire() }
@@ -48,6 +52,7 @@ class AndroidMdnsCastDiscovery(
     private fun discover(
         serviceType: String,
         protocol: CastProtocol,
+        attempt: Int = 0,
     ) {
         val discoveryGeneration = generation
         val listener =
@@ -74,7 +79,19 @@ class AndroidMdnsCastDiscovery(
                 override fun onStartDiscoveryFailed(
                     serviceType: String,
                     errorCode: Int,
-                ) = Unit
+                ) {
+                    handler.post {
+                        if (!running || generation != discoveryGeneration || !listeners.remove(this)) return@post
+                        runCatching { nsdManager.stopServiceDiscovery(this) }
+                        if (attempt < 2) {
+                            handler.postDelayed({
+                                if (running && generation == discoveryGeneration) discover(serviceType, protocol, attempt + 1)
+                            }, 1_000L)
+                        } else {
+                            onError?.invoke(CastError.DISCOVERY_FAILED)
+                        }
+                    }
+                }
 
                 override fun onStopDiscoveryFailed(
                     serviceType: String,
@@ -82,7 +99,11 @@ class AndroidMdnsCastDiscovery(
                 ) = Unit
             }
         listeners += listener
-        nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+        try {
+            nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (_: RuntimeException) {
+            listener.onStartDiscoveryFailed(serviceType, NsdManager.FAILURE_INTERNAL_ERROR)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -142,6 +163,7 @@ class AndroidMdnsCastDiscovery(
             listeners.clear()
             pendingResolutions.clear()
             resolving = false
+            onError = null
             onDeviceFound = null
             onDeviceLost = null
             if (multicastLock.isHeld) multicastLock.release()

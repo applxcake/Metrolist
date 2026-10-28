@@ -161,12 +161,12 @@ internal fun MobileAlbumScreen(
                 songs = page.songs,
                 text = albumContentText(),
                 isFavorite = isFavorite,
-                onPlayAll = {
-                    if (page.songs.isNotEmpty()) playbackController.play(page.songs.first(), page.songs)
+                onPlayAll = { queue ->
+                    queue.firstOrNull()?.let { playbackController.play(it, queue) }
                 },
-                onShuffle = {
-                    if (page.songs.isNotEmpty()) {
-                        val shuffled = page.songs.shuffled()
+                onShuffle = { queue ->
+                    if (queue.isNotEmpty()) {
+                        val shuffled = queue.shuffled()
                         playbackController.play(shuffled.first(), shuffled)
                     }
                 },
@@ -178,11 +178,11 @@ internal fun MobileAlbumScreen(
                 },
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
-                onTrackClick = { song, index ->
+                onTrackClick = { song, queue, index ->
                     if (selection.active) {
                         selection.toggle(song.id)
                     } else {
-                        playbackController.playQueue(page.songs, index)
+                        playbackController.playQueue(queue, index)
                     }
                 },
                 onTrackLongClick = { song -> selection.begin(song.id) },
@@ -274,11 +274,11 @@ internal fun MobileArtistScreen(
     }
 
     when {
-        isLoading -> {
+        isLoading && artistPage == null -> {
             LoadingScreen(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars))
         }
 
-        loadError != null || artistPage == null -> {
+        artistPage == null -> {
             Column(
                 modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -313,7 +313,7 @@ internal fun MobileArtistScreen(
 
             fun playArtistSongs(shuffle: Boolean) {
                 scope.launch {
-                    val songs = GlobalYouTubeRepository.instance.getArtistSongs(artistId, page)
+                    val songs = GlobalYouTubeRepository.instance.getArtistSongs(artistId, page) { loadError = errorText }
                     val queue = if (shuffle) songs.shuffled() else songs
                     queue.firstOrNull()?.let {
                         if (!shuffle && playbackController.state.value.isShuffled) playbackController.toggleShuffle()
@@ -328,8 +328,8 @@ internal fun MobileArtistScreen(
                 artist = artist,
                 sections = page.sections,
                 sectionBrowseIds = page.sectionBrowseIds,
-                isLoading = false,
-                errorMessage = null,
+                isLoading = isLoading,
+                errorMessage = loadError,
                 onRefresh = { reloadKey++ },
                 onItemClick = onItemClick,
                 onItemLongClick = onSongMenu,
@@ -688,9 +688,9 @@ internal fun MobilePodcastScreen(
         isLoading = true
         loadFailed = false
         try {
-            val loaded = GlobalYouTubeRepository.instance.getPodcast(podcastId)
+            val loaded = GlobalYouTubeRepository.instance.getPodcast(podcastId, page?.takeIf { it.continuation != null })
             page = loaded
-            loadFailed = loaded == null
+            loadFailed = loaded == null || loaded.continuation != null
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {

@@ -20,12 +20,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.android.LocalPlayerExpanded
 import com.metrolist.shared.ui.LocalIsTv
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 internal val LocalTvAppHasFocus = staticCompositionLocalOf<() -> Boolean> { { false } }
+
+internal val LocalTvNavigationFocusFallback = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 @Composable
 internal fun TvNavigationFocus(
     requestInitialFocus: Boolean,
+    hasFocusableContent: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     if (!LocalIsTv.current) {
@@ -35,16 +40,25 @@ internal fun TvNavigationFocus(
     val focusRequester = remember { FocusRequester() }
     var initialFocusRequested by remember { mutableStateOf(false) }
     val appHasFocus = LocalTvAppHasFocus.current()
+    val fallback = LocalTvNavigationFocusFallback.current
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = lifecycleState == Lifecycle.State.RESUMED && !LocalPlayerExpanded.current
     LaunchedEffect(active, requestInitialFocus, appHasFocus, windowFocused) {
         if (active && windowFocused && (!appHasFocus || (requestInitialFocus && !initialFocusRequested))) {
-            // Loading and navigation transitions may not have placed a focus target yet.
-            do {
-                withFrameNanos { }
-            } while (!focusRequester.requestFocus())
+            val focused =
+                hasFocusableContent && withTimeoutOrNull(1.seconds) {
+                    // Allow loading and navigation transitions to place a focus target.
+                    do {
+                        withFrameNanos { }
+                    } while (!runCatching { focusRequester.requestFocus() }.getOrDefault(false))
+                    true
+                } == true
             initialFocusRequested = true
+            if (!focused) {
+                withFrameNanos { }
+                fallback()
+            }
         }
     }
     Box(

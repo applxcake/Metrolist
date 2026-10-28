@@ -327,7 +327,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 switch(
                     id = "playVideosInMiniPlayer",
                     title = stringResource(Res.string.appearance_play_videos_in_mini_player),
-                    description = stringResource(Res.string.appearance_play_videos_in_mini_player_desc),
+                    description =
+                        stringResource(
+                            if (settings.musicVideoPlaybackEnabled) {
+                                Res.string.appearance_play_videos_in_mini_player_desc
+                            } else {
+                                Res.string.mini_player_video_prerequisite
+                            },
+                        ),
+                    enabled = settings.musicVideoPlaybackEnabled,
                     checked = settings.playVideosInMiniPlayer,
                 ) { settings.playVideosInMiniPlayer = it }
                 slider(
@@ -520,7 +528,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) { settings.swapPlayerControls = it }
             }
         }
-        if (host.platform == SettingsPlatform.ANDROID) {
+        if (host.platform != SettingsPlatform.DESKTOP) {
             group("gestures", stringResource(Res.string.song_gestures)) {
                 switch(
                     id = "swipeToSong",
@@ -528,12 +536,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     description = stringResource(Res.string.appearance_swipe_song_gesture_description),
                     checked = settings.swipeToSong,
                 ) { settings.swipeToSong = it }
-                switch(
-                    id = "swipeToRemoveSong",
-                    title = stringResource(Res.string.appearance_swipe_song_gesture_playlists),
-                    description = stringResource(Res.string.appearance_swipe_song_gesture_playlists_description),
-                    checked = settings.swipeToRemoveSong,
-                ) { settings.swipeToRemoveSong = it }
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    switch(
+                        id = "swipeToRemoveSong",
+                        title = stringResource(Res.string.appearance_swipe_song_gesture_playlists),
+                        description = stringResource(Res.string.appearance_swipe_song_gesture_playlists_description),
+                        checked = settings.swipeToRemoveSong,
+                    ) { settings.swipeToRemoveSong = it }
+                }
             }
         }
         if (host.platform != SettingsPlatform.DESKTOP) {
@@ -559,14 +569,28 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             if (host.fontPrimaryActions.isNotEmpty()) {
                 group("fonts", stringResource(Res.string.fonts)) {
                     host.fontPrimaryActions.forEach { item ->
-                        action(item.id, item.title, item.description, enabled = item.enabled, onClick = item.onClick)
+                        action(
+                            item.id,
+                            item.title,
+                            item.description,
+                            confirmationMessage = item.confirmationMessage,
+                            enabled = item.enabled,
+                            onClick = item.onClick,
+                        )
                     }
                 }
             }
             if (host.fontDownloadActions.isNotEmpty()) {
                 group("downloads", stringResource(Res.string.app_font_downloads)) {
                     host.fontDownloadActions.forEach { item ->
-                        action(item.id, item.title, item.description, enabled = item.enabled, onClick = item.onClick)
+                        action(
+                            item.id,
+                            item.title,
+                            item.description,
+                            confirmationMessage = item.confirmationMessage,
+                            enabled = item.enabled,
+                            onClick = item.onClick,
+                        )
                     }
                 }
             }
@@ -619,21 +643,21 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             tone = SettingsTone.ROSE,
         ) {
             group("layout", stringResource(Res.string.layout)) {
-                switch(
-                    id = "showPlayerCastButton",
-                    title = stringResource(Res.string.show_player_cast_button),
-                    checked = settings.showPlayerCastButton,
-                    enabled = settings.castEnabled,
-                ) { settings.showPlayerCastButton = it }
                 if (host.platform != SettingsPlatform.IOS) {
+                    switch(
+                        id = "showPlayerCastButton",
+                        title = stringResource(Res.string.show_player_cast_button),
+                        checked = settings.showPlayerCastButton,
+                        enabled = settings.castEnabled,
+                    ) { settings.showPlayerCastButton = it }
                     videoPlaybackSettings(host)
+                    switch(
+                        id = "showPlayerVideoButton",
+                        title = stringResource(Res.string.show_player_video_button),
+                        checked = settings.showPlayerVideoButton,
+                        enabled = settings.musicVideoPlaybackEnabled,
+                    ) { settings.showPlayerVideoButton = it }
                 }
-                switch(
-                    id = "showPlayerVideoButton",
-                    title = stringResource(Res.string.show_player_video_button),
-                    checked = settings.showPlayerVideoButton,
-                    enabled = settings.musicVideoPlaybackEnabled,
-                ) { settings.showPlayerVideoButton = it }
 
                 choice(
                     id = "playerThumbnailStyle",

@@ -2,6 +2,8 @@ package com.metrolist.shared.tidalimport
 
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.playlistimport.ImportErrorKey
+import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import io.ktor.client.HttpClient
@@ -58,12 +60,12 @@ class TidalImportManager internal constructor(
                         header("x-tidal-session-id", sid)
                     }
                 }
-            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
-            if (!response.status.isSuccess()) break
+            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: throw ImportException(ImportErrorKey.Generic)
+            if (!response.status.isSuccess()) throw ImportException(ImportErrorKey.Generic)
 
             val root = json.parseToJsonElement(body).jsonObject
-            if (root.containsKey("errorCode")) break
-            val items = root["items"]?.jsonArray ?: break
+            if (root.containsKey("errorCode")) throw ImportException(ImportErrorKey.Generic)
+            val items = root["items"]?.jsonArray ?: throw ImportException(ImportErrorKey.Generic)
             if (items.isEmpty()) break
             for (item in items) {
                 val obj = item.jsonObject
@@ -121,12 +123,12 @@ class TidalImportManager internal constructor(
                         header("x-tidal-session-id", sid)
                     }
                 }
-            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
-            if (!response.status.isSuccess()) break
+            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: throw ImportException(ImportErrorKey.Generic)
+            if (!response.status.isSuccess()) throw ImportException(ImportErrorKey.Generic)
 
             val root = json.parseToJsonElement(body).jsonObject
-            if (root.containsKey("errorCode")) break
-            val items = root["items"]?.jsonArray ?: break
+            if (root.containsKey("errorCode")) throw ImportException(ImportErrorKey.Generic)
+            val items = root["items"]?.jsonArray ?: throw ImportException(ImportErrorKey.Generic)
             if (items.isEmpty()) break
             for (item in items) {
                 val obj = item.jsonObject
@@ -144,9 +146,7 @@ class TidalImportManager internal constructor(
             offset += limit
         }
 
-        check(tracks.isNotEmpty()) {
-            if (favorites) "No liked tracks found in Tidal" else "No tracks found in this Tidal playlist"
-        }
+        if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksToImport)
         return ImportedPlaylistData(title = playlistName, tracks = tracks, source = "Tidal")
     }
 

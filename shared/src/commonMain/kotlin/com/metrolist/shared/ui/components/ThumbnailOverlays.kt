@@ -22,10 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 internal const val OVERLAY_SCRIM_ALPHA = 0.6f
 
@@ -150,11 +154,11 @@ private fun OverlayPlayBadge(
                 .size(36.dp)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = OVERLAY_SCRIM_ALPHA))
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
     ) {
         Icon(
             MetrolistIcons.Rounded.PlayArrow,
-            contentDescription = null,
+            contentDescription = if (onClick != null) stringResource(Res.string.play) else null,
             tint = Color.White,
             modifier = Modifier.size(iconSize),
         )

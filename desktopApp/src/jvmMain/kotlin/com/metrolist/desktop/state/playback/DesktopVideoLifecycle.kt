@@ -136,6 +136,7 @@ internal class DesktopVideoLifecycle(
     private data class OriginalAudioPlayback(
         val songId: String,
         val resource: PlaybackResource,
+        val positionMap: CounterpartPositionMap?,
     )
 
     private var originalAudioPlayback: OriginalAudioPlayback? = null
@@ -219,64 +220,71 @@ internal class DesktopVideoLifecycle(
                             instanceId,
                             player.currentPlaybackInstanceId,
                         )
-                if (!current()) return@launch
-                var resource: PlaybackResource? = null
-                if (song.isVideoSong) {
-                    resource = fetchSource(song, true)
-                } else if (song.isPodcast) {
-                    // Podcast episodes expose video on their own id; there is no counterpart to resolve.
-                    resource = fetchSource(song, true)
-                } else {
-                    val resolved = musicVideoResolver.resolveMusicVideo(song)
-                    if (resolved is MusicVideoResult.Found) {
-                        if (!current() || status().canonicalMedia()) return@launch
-                        withContext(Dispatchers.Main) {
-                            if (!current()) return@withContext
-                            mvVideoId = resolved.videoId
-                            mvPositionMap = resolved.positionMap
-                            if (UiState.showVideoViewer || UiState.showVideoFullscreen ||
-                                isVideoActive
-                            ) {
-                                retimeLyrics()
+                try {
+                    if (!current()) return@launch
+                    var resource: PlaybackResource? = null
+                    if (song.isVideoSong) {
+                        resource = fetchSource(song, true)
+                    } else if (song.isPodcast) {
+                        // Podcast episodes expose video on their own id; there is no counterpart to resolve.
+                        resource = fetchSource(song, true)
+                    } else {
+                        val resolved = musicVideoResolver.resolveMusicVideo(song)
+                        if (resolved is MusicVideoResult.Found) {
+                            if (!current() || status().canonicalMedia()) return@launch
+                            withContext(Dispatchers.Main) {
+                                if (!current()) return@withContext
+                                mvVideoId = resolved.videoId
+                                mvPositionMap = resolved.positionMap
+                                if (UiState.showVideoViewer || UiState.showVideoFullscreen ||
+                                    isVideoActive
+                                ) {
+                                    retimeLyrics()
+                                }
                             }
+                            if (!current()) return@launch
+                            resource = fetchSource(song, true)
                         }
                         if (!current()) return@launch
-                        resource = fetchSource(song, true)
+                        if (resource == null || !resource.hasVideo) resource = fetchSource(song, true)
                     }
                     if (!current()) return@launch
-                    if (resource == null || !resource.hasVideo) resource = fetchSource(song, true)
-                }
-                if (!current()) return@launch
-                if (resource != null && resource.hasVideo) {
-                    val mediaId = resource.musicVideoId ?: resource.videoId
-                    if (status().canonicalMedia() && mediaId != song.id) return@launch
-                    val wasAvailable = isVideoAvailable
-                    val oldUrl = videoPlaybackResource?.videoUrl
-                    val wantsVideo = UiState.showVideoViewer || UiState.showVideoFullscreen
-                    videoPlaybackResource = resource
-                    val ready =
-                        if (wantsVideo) {
-                            switchToVideoAudio(song, resource).also { switched ->
-                                // A successful counterpart handoff replaces the audio decoder instance.
-                                if (switched) instanceId = player.currentPlaybackInstanceId
+                    if (resource != null && resource.hasVideo) {
+                        val mediaId = resource.musicVideoId ?: resource.videoId
+                        if (status().canonicalMedia() && mediaId != song.id) return@launch
+                        val wasAvailable = isVideoAvailable
+                        val oldUrl = videoPlaybackResource?.videoUrl
+                        val wantsVideo = UiState.showVideoViewer || UiState.showVideoFullscreen
+                        videoPlaybackResource = resource
+                        val ready =
+                            if (wantsVideo) {
+                                switchToVideoAudio(song, resource).also { switched ->
+                                    // A successful counterpart handoff replaces the audio decoder instance.
+                                    if (switched) instanceId = player.currentPlaybackInstanceId
+                                }
+                            } else {
+                                if (!shouldSwitchToCounterpartAudio(song.id, resource)) player.attachPlaybackResource(resource)
+                                true
                             }
-                        } else {
-                            if (!shouldSwitchToCounterpartAudio(song.id, resource)) player.attachPlaybackResource(resource)
-                            true
-                        }
-                    if (ready && current()) {
-                        withContext(Dispatchers.Main) {
-                            if (!current()) return@withContext
-                            isVideoAvailable = true
-                            if (song.isVideoSong || UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
-                                retimeLyrics()
-                                if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
-                                    startVideo(force = (!wasAvailable || resource.videoUrl != oldUrl) && !isPlayingResource(resource))
+                        if (ready && current()) {
+                            withContext(Dispatchers.Main) {
+                                if (!current()) return@withContext
+                                isVideoAvailable = true
+                                if (song.isVideoSong || UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
+                                    retimeLyrics()
+                                    if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
+                                        startVideo(force = (!wasAvailable || resource.videoUrl != oldUrl) && !isPlayingResource(resource))
+                                    }
                                 }
                             }
                         }
+                    } else {
+                        withContext(Dispatchers.Main) { if (current()) onUnavailable() }
                     }
-                } else {
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Logger.w("PlayerState", "Video resource resolution failed", error)
                     withContext(Dispatchers.Main) { if (current()) onUnavailable() }
                 }
             }
@@ -314,7 +322,7 @@ internal class DesktopVideoLifecycle(
         }
         val original =
             originalAudioPlayback?.takeIf { it.songId == song.id }
-                ?: originalAudioResource(song.id, originalResource)?.let { OriginalAudioPlayback(song.id, it) }
+                ?: originalAudioResource(song.id, originalResource)?.let { OriginalAudioPlayback(song.id, it, mvPositionMap) }
                 ?: return false
         val playbackSong = player.currentSong.value?.takeIf { it.id == song.id } ?: return false
         val playbackInstanceId = player.currentPlaybackInstanceId
@@ -336,6 +344,16 @@ internal class DesktopVideoLifecycle(
             if (!UiState.showVideoViewer && !UiState.showVideoFullscreen) restoreOriginalAudioSource()
         }
         return switched
+    }
+
+    fun originalSongPosition(positionMs: Long): Long {
+        val song = player.currentSong.value ?: return positionMs
+        val resource = player.currentPlaybackResource.value ?: return positionMs
+        return if (shouldSwitchToCounterpartAudio(song.id, resource)) {
+            counterpartPlaybackPosition(positionMs, mvPositionMap ?: originalAudioPlayback?.positionMap, switchToVideo = false)
+        } else {
+            positionMs
+        }
     }
 
     fun restoreOriginalAudioSource() {
@@ -395,7 +413,7 @@ internal class DesktopVideoLifecycle(
                     ) {
                         return@withContext
                     }
-                    originalAudioPlayback = OriginalAudioPlayback(song.id, original)
+                    originalAudioPlayback = OriginalAudioPlayback(song.id, original, resolvedVideo?.positionMap)
                     resolvedVideo?.takeIf { it.videoId == resource.musicVideoId }?.let {
                         mvVideoId = it.videoId
                         mvPositionMap = it.positionMap

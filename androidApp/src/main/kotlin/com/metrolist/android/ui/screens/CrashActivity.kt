@@ -70,6 +70,7 @@ import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.CrashLogUploader
 import com.metrolist.android.utils.CrashPaste
+import com.metrolist.android.utils.redactCrashLog
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.crash_description
@@ -382,13 +383,13 @@ internal fun crashLogWithPaste(
     pasteUrlLine: String,
 ): String =
     if (paste == null) {
-        crashLog
+        redactCrashLog(crashLog)
     } else {
         buildString {
             appendLine(pasteIdLine)
             appendLine(pasteUrlLine)
             appendLine()
-            append(crashLog)
+            append(redactCrashLog(crashLog))
         }
     }
 

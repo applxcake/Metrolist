@@ -37,7 +37,7 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
     }
 
     val window = window // access the AWT window from WindowScope
-    var scale by remember { mutableStateOf(WaylandScale.getWindowScale(window.x, window.y)) }
+    var scale by remember { mutableStateOf(WaylandScale.getWindowScale(window.x, window.y, window.width, window.height)) }
 
     var visible by remember { mutableStateOf(window.isVisible && (window !is Frame || window.extendedState and Frame.ICONIFIED == 0)) }
 
@@ -55,7 +55,7 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
                 override fun componentMoved(e: ComponentEvent) {
                     WaylandScale.requestMonitorRefresh()
                     // Instantly check scale when moved
-                    val newScale = WaylandScale.getWindowScale(window.x, window.y)
+                    val newScale = WaylandScale.getWindowScale(window.x, window.y, window.width, window.height)
                     if (newScale != scale) {
                         scale = newScale
                     }
@@ -87,7 +87,7 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
     LaunchedEffect(window, visible) {
         if (!visible) return@LaunchedEffect
         while (true) {
-            val newScale = WaylandScale.getWindowScale(window.x, window.y)
+            val newScale = WaylandScale.getWindowScale(window.x, window.y, window.width, window.height)
             if (newScale != scale) {
                 scale = newScale
             }

@@ -4,7 +4,7 @@
 
 ## Tester releases
 
-`tester-release.yml` runs when a push to `main` changes `gradle.properties`. It can also be dispatched manually to retry an existing version, and the requested version must equal the current `appVersion`.
+`tester-release.yml` runs when a push to `main` changes `gradle.properties`. It can also be dispatched manually to retry an existing version, and the requested version must equal the current `appVersion`. Manual retries must run at the commit that changed `appVersion`; after newer commits land, re-run the original Actions run to retain its source revision.
 
 - It publishes only when `appVersion` has a suffix and moves forward. Use `MAJOR.MINOR.PATCH-suffix`, for example `14.0.0-rc2`. It skips plain `MAJOR.MINOR.PATCH` versions.
 - "Forward" compares major, minor and patch numerically. Within the same base version, `-aN` and `-bN` order by channel then number. Any other changed suffix counts as a new build, since custom labels have no ordering. `scripts/test_tester_release_version.py` extracts `is_forward_version` from the workflow and tests it; update both together.
@@ -22,7 +22,7 @@ Required configuration: `OPENROUTER_API_KEY`, `PIXELDRAIN_API_KEY`, `DISCORD_TES
 - The tag must be exactly `vMAJOR.MINOR.PATCH` and must equal `appVersion`, so bump to a suffix-free version before tagging.
 - Android release builds require signing credentials, Last.fm and Lyprio secrets, and verify the APK signature with `apksigner`.
 - Windows also builds the pinned MetrolistManager installer and validates the portable payload with it.
-- The workflow collects assets and `SHA256SUMS` in a draft release, then publishes it. Re-running against a published release never changes it. That run succeeds only if every expected asset is already present.
+- The workflow includes the unsigned iOS `Metrolist.ipa` alongside the Android and desktop packages, and collects assets and `SHA256SUMS` in a draft release, then publishes it. Re-running against a published release never changes it. That run succeeds only if every expected asset is already present.
 - The workflow finalizes Sentry releases and deletes intermediate artifacts.
 
 ## Release notes and store metadata

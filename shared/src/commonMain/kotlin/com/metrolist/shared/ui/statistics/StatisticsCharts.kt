@@ -51,13 +51,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -70,22 +70,38 @@ import com.metrolist.shared.generated.resources.statistics_chart_less
 import com.metrolist.shared.generated.resources.statistics_chart_listens
 import com.metrolist.shared.generated.resources.statistics_chart_more
 import com.metrolist.shared.generated.resources.statistics_chart_range
+import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.isDesktop
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ActivityHeatmap(dailyStats: Map<String, Int>) {
-    val formatter = remember(Locale.current) { StatisticsFormatter() }
+internal fun ActivityHeatmap(
+    dailyStats: Map<String, Int>,
+    period: StatisticsPeriod,
+) {
+    val formatter = remember(LocalLocale.current) { StatisticsFormatter() }
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    val weeks = remember(today, dailyStats) { listeningActivityWeeks(today, dailyStats) }
+    val firstDate =
+        when (period) {
+            StatisticsPeriod.WEEK -> today.minus(1, DateTimeUnit.WEEK)
+            StatisticsPeriod.MONTH -> today.minus(1, DateTimeUnit.MONTH)
+            StatisticsPeriod.THREE_MONTHS -> today.minus(3, DateTimeUnit.MONTH)
+            StatisticsPeriod.SIX_MONTHS -> today.minus(6, DateTimeUnit.MONTH)
+            StatisticsPeriod.YEAR -> today.minus(1, DateTimeUnit.YEAR)
+            StatisticsPeriod.ALL -> null
+        }
+    val weeks = remember(today, dailyStats, firstDate) { listeningActivityWeeks(today, dailyStats, firstDate) }
     val days = remember(weeks) { weeks.flatten().filterNotNull() }
     val buckets = remember(days) { listeningCountBuckets(days.maxOf { it.count }) }
-    var selectedDate by remember(today, dailyStats) { mutableStateOf(today) }
+    var selectedDate by remember(today, dailyStats, firstDate) { mutableStateOf(today) }
     val selectedDay = days.first { it.date == selectedDate }
     val scroll = rememberScrollState()
     val labelHeight =
@@ -95,7 +111,8 @@ internal fun ActivityHeatmap(dailyStats: Map<String, Int>) {
         }
     val monthHeaderHeight = labelHeight + 8.dp
     val minimumCellSize = 28.dp.coerceAtLeast(labelHeight + 4.dp)
-    val weekdayLabels = weeks.first().filterNotNull().map { formatter.weekday(it.date) }
+    val monday = today.minus(today.dayOfWeek.ordinal, DateTimeUnit.DAY)
+    val weekdayLabels = (0..6).map { formatter.weekday(monday.plus(it, DateTimeUnit.DAY)) }
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelMedium
     val weekdayWidth =
@@ -107,7 +124,7 @@ internal fun ActivityHeatmap(dailyStats: Map<String, Int>) {
             weeks.mapIndexedNotNull { index, week ->
                 val day =
                     week.filterNotNull().firstOrNull { it.date.day == 1 }
-                        ?: week.firstOrNull()?.takeIf { index == 0 }
+                        ?: week.filterNotNull().firstOrNull()?.takeIf { index == 0 }
                 day?.let { index to it.date }
             }
         }
@@ -116,11 +133,11 @@ internal fun ActivityHeatmap(dailyStats: Map<String, Int>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChartDetail(formatter.date(selectedDate), selectedDay.count, formatter)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Round down once so fifteen individually rounded cells never overflow a fitted grid.
-            val fittedCellSize = with(LocalDensity.current) { ((maxWidth - weekdayWidth - 8.dp).toPx() / 15).toInt().toDp() }
+            // Round down once so individually rounded cells never overflow a fitted grid.
+            val fittedCellSize = with(LocalDensity.current) { ((maxWidth - weekdayWidth - 8.dp).toPx() / weeks.size).toInt().toDp() }
             val cellSize = fittedCellSize.coerceIn(minimumCellSize, minimumCellSize.coerceAtLeast(32.dp))
             Row(
-                Modifier.width((cellSize * 15 + weekdayWidth + 8.dp).coerceAtMost(maxWidth)).align(Alignment.Center),
+                Modifier.width((cellSize * weeks.size + weekdayWidth + 8.dp).coerceAtMost(maxWidth)).align(Alignment.Center),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column {
@@ -235,7 +252,7 @@ private fun activityColor(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
-    val formatter = remember(Locale.current) { StatisticsFormatter() }
+    val formatter = remember(LocalLocale.current) { StatisticsFormatter() }
     val counts = remember(hourlyStats) { (0..23).map { hourlyStats[it]?.coerceAtLeast(0) ?: 0 } }
     val ticks = remember(counts) { listeningCountTicks(counts.max()) }
     var selectedHour by remember(hourlyStats) { mutableIntStateOf(counts.indices.maxBy { counts[it] }) }

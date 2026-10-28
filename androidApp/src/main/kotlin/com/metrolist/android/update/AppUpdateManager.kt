@@ -1,6 +1,7 @@
 package com.metrolist.android.update
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -210,6 +211,8 @@ object AppUpdateManager {
             }
         }
 
+    // Keep the physical free-space reserve without reclaiming other apps' caches for an update.
+    @SuppressLint("UsableSpace")
     suspend fun download(
         context: Context,
         release: GitHubRelease,

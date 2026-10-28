@@ -41,6 +41,7 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
 fun IntegrationsOverlay(colorScheme: ColorScheme) {
     var discordSession by remember { mutableStateOf<DiscordAuthSession?>(null) }
     var showDeviceConnect by remember { mutableStateOf(false) }
+    val playbackSpeed by PlayerState.player.playbackSpeed.collectAsState()
     val playbackDuration by PlayerState.playbackDuration.collectAsState()
 
     Dialog(
@@ -79,6 +80,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                                         artistArtworkUrl = song.artists.firstOrNull()?.thumbnail,
                                         durationMs = playbackDuration,
                                         isPlaying = PlayerState.isPlaying,
+                                        playbackSpeed = playbackSpeed,
                                     )
                                 },
                             onStartDiscordLogin = { discordSession = it },

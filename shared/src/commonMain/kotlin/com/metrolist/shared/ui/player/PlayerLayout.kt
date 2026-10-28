@@ -336,35 +336,35 @@ internal fun TabletPlayerContent(
                     Box(Modifier.widthIn(max = 760.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             if (currentSong?.displayThumbnail != null || showVideoSurface) {
-                                if (showVideoSurface) {
-                                    platform.MusicVideoSurface(
-                                        modifier = Modifier.requiredSize(artworkSize),
-                                        cornerRadius = LandscapePlayerArtworkCornerRadius,
-                                        showControls = true,
-                                        useSurfaceView = false,
-                                        onFullscreenClick = viewModel::toggleFullscreen,
-                                        onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
-                                    )
-                                } else {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier =
-                                            Modifier
-                                                .requiredSize(artworkSize)
-                                                .artworkSwipe(
-                                                    enabled = artworkSwipeEnabled,
-                                                    sensitivity = artworkSwipeSensitivity,
-                                                    onPrevious = viewModel::previous,
-                                                    onNext = viewModel::next,
-                                                ).artworkSeekGestures(
-                                                    seekEnabled = !isListenTogetherGuest,
-                                                    stepMs = artworkSeekStepMs,
-                                                    onTap = null,
-                                                    tapLabel = null,
-                                                    progressive = Settings.shared.seekExtraSeconds,
-                                                    onSeek = onArtworkSeek,
-                                                ),
-                                    ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier =
+                                        Modifier
+                                            .requiredSize(artworkSize)
+                                            .artworkSwipe(
+                                                enabled = artworkSwipeEnabled,
+                                                sensitivity = artworkSwipeSensitivity,
+                                                onPrevious = viewModel::previous,
+                                                onNext = viewModel::next,
+                                            ).artworkSeekGestures(
+                                                seekEnabled = !isListenTogetherGuest,
+                                                stepMs = artworkSeekStepMs,
+                                                onTap = null,
+                                                tapLabel = null,
+                                                progressive = Settings.shared.seekExtraSeconds,
+                                                onSeek = onArtworkSeek,
+                                            ),
+                                ) {
+                                    if (showVideoSurface) {
+                                        platform.MusicVideoSurface(
+                                            modifier = Modifier.requiredSize(artworkSize),
+                                            cornerRadius = LandscapePlayerArtworkCornerRadius,
+                                            showControls = true,
+                                            useSurfaceView = false,
+                                            onFullscreenClick = viewModel::toggleFullscreen,
+                                            onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
+                                        )
+                                    } else {
                                         CrossfadeArtwork(
                                             animate = LocalPlayerContentActive.current,
                                             currentUrl = requireNotNull(currentSong?.displayThumbnail),
@@ -380,11 +380,11 @@ internal fun TabletPlayerContent(
                                         artworkOverlay(
                                             Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
                                         )
-                                        SeekFeedbackOverlay(
-                                            feedback = seekFeedback,
-                                            visible = seekFeedbackVisible,
-                                        )
                                     }
+                                    SeekFeedbackOverlay(
+                                        feedback = seekFeedback,
+                                        visible = seekFeedbackVisible,
+                                    )
                                 }
                             }
 
@@ -993,35 +993,35 @@ internal fun LandscapePlayerContent(
                                 isCasting = castState.isConnected,
                             )
                         } else if (showVideoSurface || currentSong?.displayThumbnail != null) {
-                            if (showVideoSurface) {
-                                platform.MusicVideoSurface(
-                                    modifier = Modifier.requiredSize(artworkSize),
-                                    cornerRadius = LandscapePlayerArtworkCornerRadius,
-                                    showControls = true,
-                                    useSurfaceView = false,
-                                    onFullscreenClick = viewModel::toggleFullscreen,
-                                    onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
-                                )
-                            } else {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier =
-                                        Modifier
-                                            .requiredSize(artworkSize)
-                                            .artworkSwipe(
-                                                enabled = artworkSwipeEnabled,
-                                                sensitivity = artworkSwipeSensitivity,
-                                                onPrevious = viewModel::previous,
-                                                onNext = viewModel::next,
-                                            ).artworkSeekGestures(
-                                                seekEnabled = !isListenTogetherGuest,
-                                                stepMs = artworkSeekStepMs,
-                                                onTap = null,
-                                                tapLabel = null,
-                                                progressive = Settings.shared.seekExtraSeconds,
-                                                onSeek = onArtworkSeek,
-                                            ),
-                                ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier =
+                                    Modifier
+                                        .requiredSize(artworkSize)
+                                        .artworkSwipe(
+                                            enabled = artworkSwipeEnabled,
+                                            sensitivity = artworkSwipeSensitivity,
+                                            onPrevious = viewModel::previous,
+                                            onNext = viewModel::next,
+                                        ).artworkSeekGestures(
+                                            seekEnabled = !isListenTogetherGuest,
+                                            stepMs = artworkSeekStepMs,
+                                            onTap = null,
+                                            tapLabel = null,
+                                            progressive = Settings.shared.seekExtraSeconds,
+                                            onSeek = onArtworkSeek,
+                                        ),
+                            ) {
+                                if (showVideoSurface) {
+                                    platform.MusicVideoSurface(
+                                        modifier = Modifier.requiredSize(artworkSize),
+                                        cornerRadius = LandscapePlayerArtworkCornerRadius,
+                                        showControls = true,
+                                        useSurfaceView = false,
+                                        onFullscreenClick = viewModel::toggleFullscreen,
+                                        onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
+                                    )
+                                } else {
                                     CrossfadeArtwork(
                                         animate = LocalPlayerContentActive.current,
                                         currentUrl = requireNotNull(currentSong?.displayThumbnail),
@@ -1037,11 +1037,11 @@ internal fun LandscapePlayerContent(
                                     artworkOverlay(
                                         Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius)),
                                     )
-                                    SeekFeedbackOverlay(
-                                        feedback = seekFeedback,
-                                        visible = seekFeedbackVisible,
-                                    )
                                 }
+                                SeekFeedbackOverlay(
+                                    feedback = seekFeedback,
+                                    visible = seekFeedbackVisible,
+                                )
                             }
                         }
                     }

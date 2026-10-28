@@ -8,6 +8,7 @@ package com.metrolist.android.ui.theme
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
+import androidx.core.graphics.scale
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -62,7 +63,7 @@ object PlayerColorExtractor {
             val scale = sqrt(10_000.0 / (bitmap.width.toDouble() * bitmap.height)).coerceAtMost(1.0)
             val source =
                 if (scale < 1.0) {
-                    Bitmap.createScaledBitmap(bitmap, ceil(bitmap.width * scale).toInt(), ceil(bitmap.height * scale).toInt(), false)
+                    bitmap.scale(ceil(bitmap.width * scale).toInt(), ceil(bitmap.height * scale).toInt(), false)
                 } else {
                     bitmap
                 }

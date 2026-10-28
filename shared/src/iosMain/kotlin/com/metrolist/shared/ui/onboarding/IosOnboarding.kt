@@ -47,7 +47,7 @@ import com.metrolist.shared.generated.resources.onboarding_sentry_diagnostics
 import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
 import com.metrolist.shared.generated.resources.onboarding_sentry_private
 import com.metrolist.shared.generated.resources.onboarding_settings_hint
-import com.metrolist.shared.generated.resources.onboarding_welcome_description
+import com.metrolist.shared.generated.resources.onboarding_welcome_privacy_description
 import com.metrolist.shared.generated.resources.privacy_policy
 import com.metrolist.shared.generated.resources.restore_from_backup
 import com.metrolist.shared.generated.resources.side_menu_welcome
@@ -79,7 +79,7 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                     description =
                         stringResource(
                             when (page) {
-                                OnboardingPage.WELCOME -> Res.string.onboarding_welcome_description
+                                OnboardingPage.WELCOME -> Res.string.onboarding_welcome_privacy_description
                                 OnboardingPage.CRASH_REPORTS -> Res.string.onboarding_crash_reports_description
                                 else -> Res.string.onboarding_finish_description
                             },

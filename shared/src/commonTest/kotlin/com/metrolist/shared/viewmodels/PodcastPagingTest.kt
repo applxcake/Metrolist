@@ -1,4 +1,4 @@
-package com.metrolist.android.viewmodels
+package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.PodcastPage
@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class PodcastPagingTest {
     @Test

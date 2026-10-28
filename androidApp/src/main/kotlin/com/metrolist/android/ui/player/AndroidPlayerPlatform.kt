@@ -108,7 +108,15 @@ class AndroidPlayerPlatform(
     @Composable
     override fun isTouchExplorationEnabled(): Boolean {
         val context = LocalContext.current
-        return remember(context) { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
+        val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+        var enabled by remember(manager) { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+        DisposableEffect(manager) {
+            val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled = it }
+            manager?.addTouchExplorationStateChangeListener(listener)
+            enabled = manager?.isTouchExplorationEnabled == true
+            onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+        }
+        return enabled
     }
 
     @Composable
@@ -209,8 +217,10 @@ class AndroidPlayerPlatform(
         onPiPClick: (() -> Unit)?,
     ) {
         val isConnected by playerConnection.isConnected.collectAsState()
+        val song by playerConnection.currentSong.collectAsState()
         MusicVideoSurface(
             player = if (isConnected) playerConnection.videoPlayer else null,
+            artworkUrl = song?.thumbnail,
             modifier = modifier,
             cornerRadius = cornerRadius,
             useSurfaceView = useSurfaceView,

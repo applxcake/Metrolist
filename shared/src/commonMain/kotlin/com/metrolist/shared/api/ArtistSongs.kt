@@ -26,10 +26,9 @@ internal suspend fun loadArtistSongs(
         page.sectionBrowseIds[section]
             ?.let { (id, params) ->
                 id?.let { loadItems(it, params) }
-            }.orEmpty()
+            } ?: page.sections[section].orEmpty()
     val songs =
         loaded
-            .ifEmpty { page.sections[section].orEmpty() }
             .filterIsInstance<SongItem>()
             .filterNot { it.isVideoSong || it.isPodcast }
             .distinctBy { it.id }

@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.milliseconds
 object AmazonMusicPlaylistImporter {
     private const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
-    private val amazonHosts =
+    val marketplaceHosts =
         setOf(
             "music.amazon.com",
             "music.amazon.co.uk",
@@ -111,7 +111,7 @@ object AmazonMusicPlaylistImporter {
         val url = runCatching { Url(absolute) }.getOrNull() ?: return null
 
         val host = url.host.lowercase()
-        if (url.protocol.name != "https" || url.port != 443 || host !in amazonHosts) return null
+        if (url.protocol.name != "https" || url.port != 443 || host !in marketplaceHosts) return null
         if (!url.user.isNullOrEmpty() || !url.password.isNullOrEmpty() || url.fragment.isNotEmpty()) return null
 
         val route =

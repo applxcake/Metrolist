@@ -4,6 +4,8 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFileAttributeView
+import java.nio.file.attribute.PosixFilePermissions
 
 internal fun windowsWebViewDataDirectory(
     localAppData: String?,
@@ -65,6 +67,8 @@ internal fun prepareAppOwnedDirectory(
     }
 
     Files.createDirectories(rootPath)
+    val permissions = PosixFilePermissions.fromString("rwx------")
+    val posix = Files.getFileAttributeView(rootPath, PosixFileAttributeView::class.java) != null
     var current: Path = rootPath
     for (segment in rootPath.relativize(directoryPath)) {
         current = current.resolve(segment)
@@ -72,7 +76,11 @@ internal fun prepareAppOwnedDirectory(
         if (Files.exists(current, LinkOption.NOFOLLOW_LINKS)) {
             check(Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) { "The WebView profile path is not a directory." }
         } else {
-            Files.createDirectory(current)
+            if (posix) Files.createDirectory(current, PosixFilePermissions.asFileAttribute(permissions)) else Files.createDirectory(current)
+        }
+        if (posix) {
+            Files.setPosixFilePermissions(current, permissions)
+            check(Files.getPosixFilePermissions(current, LinkOption.NOFOLLOW_LINKS) == permissions)
         }
     }
     check(Files.isWritable(directoryPath)) {

@@ -1,8 +1,6 @@
 package com.metrolist.android
 
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.SavedStateHandle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -11,30 +9,22 @@ import org.junit.Test
 
 class NavigationRestorationViewModelTest {
     @Test
-    fun navigationSaveKeySurvivesActivityRecreationButNotProcessRecreation() {
-        val retainedOwner =
-            object : ViewModelStoreOwner {
-                override val viewModelStore = ViewModelStore()
-            }
-        val restartedOwner =
-            object : ViewModelStoreOwner {
-                override val viewModelStore = ViewModelStore()
-            }
-        val original = ViewModelProvider(retainedOwner)[NavigationRestorationViewModel::class.java]
-        val recreatedActivity = ViewModelProvider(retainedOwner)[NavigationRestorationViewModel::class.java]
-        val restartedProcess = ViewModelProvider(restartedOwner)[NavigationRestorationViewModel::class.java]
-
-        assertEquals(original.saveKey, recreatedActivity.saveKey)
-        assertNotEquals(original.saveKey, restartedProcess.saveKey)
+    fun navigationSaveKeyAndStartupFilterSurviveProcessRecreation() {
+        val savedState = SavedStateHandle()
+        val original = NavigationRestorationViewModel(savedState)
         assertTrue(original.shouldResetLibraryFilter("ALBUMS"))
-        assertFalse(recreatedActivity.shouldResetLibraryFilter("ALBUMS"))
-        assertTrue(restartedProcess.shouldResetLibraryFilter("ALBUMS"))
+        val restoredState = SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) })
+        val restartedProcess = NavigationRestorationViewModel(restoredState)
+        assertEquals(original.saveKey, restartedProcess.saveKey)
+        assertFalse(restartedProcess.shouldResetLibraryFilter("ALBUMS"))
+        val freshLaunch = NavigationRestorationViewModel(SavedStateHandle())
+        assertNotEquals(original.saveKey, freshLaunch.saveKey)
+        assertTrue(freshLaunch.shouldResetLibraryFilter("ALBUMS"))
     }
 
     @Test
     fun homeStartupKeepsTheSavedLibraryFilter() {
-        val state = NavigationRestorationViewModel()
-
+        val state = NavigationRestorationViewModel(SavedStateHandle())
         assertFalse(state.shouldResetLibraryFilter("HOME"))
         assertFalse(state.shouldResetLibraryFilter("ALBUMS"))
     }

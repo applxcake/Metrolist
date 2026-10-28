@@ -68,6 +68,8 @@ object LibraryContentState {
         private set
     var userPlaylists by mutableStateOf<List<UserPlaylist>>(emptyList())
         private set
+    var libraryError by mutableStateOf<String?>(null)
+        private set
     var isLibraryLoading by mutableStateOf(true)
         private set
     var contentMatchedSongs by mutableStateOf<List<SongItem>>(emptyList())
@@ -84,6 +86,7 @@ object LibraryContentState {
                 unfilteredLibraryItems = state.items
                 librarySections = mapOf("Library" to BlockedContent.filterItems(unfilteredLibraryItems))
                 isLibraryLoading = state.isLoading || state.isRefreshing
+                libraryError = state.error
             }
         }
         AppState.scope.launch {
@@ -99,6 +102,12 @@ object LibraryContentState {
             libraryViewModel.contentMatchedSongs.collect { contentMatchedSongs = it }
         }
     }
+
+    val contentSearchHasMore = libraryViewModel.contentSearchHasMore
+
+    fun loadMoreContentMatches() = libraryViewModel.loadMoreContentMatches()
+
+    fun setSearchDescending(descending: Boolean) = libraryViewModel.setSearchDescending(descending)
 
     fun updateLibrarySearchQuery(query: String) {
         libraryViewModel.setSearchQuery(query)

@@ -19,6 +19,11 @@ class LibraryViewModel(
     val uiState = sharedViewModel.uiState
     val presentation = sharedViewModel.presentation
     val contentMatchedSongs = sharedViewModel.contentMatchedSongs
+    val contentSearchHasMore = sharedViewModel.contentSearchHasMore
+
+    fun loadMoreContentMatches() = sharedViewModel.loadMoreContentMatches()
+
+    fun setSearchDescending(descending: Boolean) = sharedViewModel.setSearchDescending(descending)
 
     fun setSearchQuery(query: String) = sharedViewModel.setSearchQuery(query)
 

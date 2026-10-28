@@ -27,6 +27,7 @@ object WaylandScale {
     private val TRUSTED_EXECUTABLE_DIRECTORIES = listOf("/usr/bin", "/bin", "/usr/local/bin")
     private val LOG_FILE: File = File(XdgUtils.getXdgCacheHome(), "metrolist/wayland_scale.log")
     private var applied = false
+    private val probeBudget = ThreadLocal<ProbeBudget>()
     private val monitorCache = AtomicReference<List<Monitor>>(emptyList())
     private val fallbackScale = AtomicReference<Float?>(null)
     private var watcherThread: Thread? = null
@@ -76,9 +77,11 @@ object WaylandScale {
             System.setProperty("GDK_SCALE", "1")
         }
 
-        applyCursorTheme()
-
-        val scale = forceScale ?: detectScale()
+        val scale =
+            withProbeBudget {
+                applyCursorTheme()
+                forceScale ?: detectScale()
+            }
         if (scale != null && scale in 0.1f..10.0f) {
             System.setProperty("sun.java2d.uiScale", if (forceScale == null) "1" else scale.toString())
             fallbackScale.set(scale)
@@ -108,12 +111,18 @@ object WaylandScale {
             return true
         }
 
-        val detectedDisplay = findDisplay() ?: ":0"
+        if (System.getProperty("metrolist.useWakefield") == "true" || System.getenv("METROLIST_USE_WAKEFIELD") == "1") return true
+        val detectedDisplay =
+            resolveSessionDisplay(
+                runtimeDirectory = System.getenv("XDG_RUNTIME_DIR")?.takeIf(String::isNotBlank)?.let(::File),
+                canConnect = { runCommand("xdpyinfo", "-display", it) != null },
+            ) ?: return false
         try {
             val libc = Native.load("c", LibC::class.java) as LibC
-            libc.setenv("DISPLAY", detectedDisplay, 1)
+            if (libc.setenv("DISPLAY", detectedDisplay, 1) != 0) return false
         } catch (e: Throwable) {
             log("Failed to set native DISPLAY: ${e.message}")
+            return false
         }
         System.setProperty("DISPLAY", detectedDisplay)
         updateJavaEnv("DISPLAY", detectedDisplay)
@@ -121,44 +130,29 @@ object WaylandScale {
         return true
     }
 
-    private fun findDisplay(): String {
-        val x11Dir = File("/tmp/.X11-unix")
-        if (x11Dir.isDirectory) {
-            val sockets =
-                x11Dir
-                    .listFiles()
-                    ?.filter { it.name.startsWith("X") }
-                    ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
-                    ?.sorted()
-            if (!sockets.isNullOrEmpty()) {
-                return ":${sockets.first()}"
-            }
-        }
+    internal fun resolveSessionDisplay(
+        runtimeDirectory: File?,
+        canConnect: (String) -> Boolean,
+    ): String? {
+        // A session-provided display is authoritative; global X sockets may belong to another login.
+        val display =
+            runtimeDirectory
+                ?.resolve("x11-display")
+                ?.takeIf(File::isFile)
+                ?.let { runCatching { it.readText().trim() }.getOrNull() } ?: return null
+        return display.takeIf { Regex(":\\d+(?:\\.\\d+)?").matches(it) && canConnect(it) }
+    }
 
-        val xdgRuntime = System.getenv("XDG_RUNTIME_DIR")
-        if (!xdgRuntime.isNullOrBlank()) {
-            val xdgX11Dir = File(xdgRuntime, "X11")
-            if (xdgX11Dir.isDirectory) {
-                val sockets =
-                    xdgX11Dir
-                        .listFiles()
-                        ?.filter { it.name.startsWith("X") }
-                        ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
-                        ?.sorted()
-                if (!sockets.isNullOrEmpty()) {
-                    return ":${sockets.first()}"
-                }
-            }
-            val x11DisplayFile = File(xdgRuntime, "x11-display")
-            if (x11DisplayFile.isFile) {
-                val text = runCatching { x11DisplayFile.readText().trim() }.getOrNull()
-                if (!text.isNullOrBlank()) {
-                    return text
-                }
-            }
+    internal fun <T> withProbeBudget(
+        timeoutMillis: Long = 2_000L,
+        block: () -> T,
+    ): T {
+        probeBudget.set(ProbeBudget(timeoutMillis))
+        return try {
+            block()
+        } finally {
+            probeBudget.remove()
         }
-
-        return ":0"
     }
 
     private fun updateJavaEnv(
@@ -199,6 +193,8 @@ object WaylandScale {
     fun getWindowScale(
         windowX: Int,
         windowY: Int,
+        windowWidth: Int,
+        windowHeight: Int,
     ): Float? {
         if (Settings.shared.disableWaylandScaleFix) return null
 
@@ -209,14 +205,24 @@ object WaylandScale {
 
         if (!isWayland()) return null
 
-        val monitors = monitorCache.get()
-        monitors
-            .find { m ->
-                windowX >= m.x && windowX < m.x + m.w && windowY >= m.y && windowY < m.y + m.h
-            }?.let { return it.scale }
-
-        return fallbackScale.get()
+        return monitorForWindow(monitorCache.get(), windowX, windowY, windowWidth, windowHeight)?.scale ?: fallbackScale.get()
     }
+
+    internal fun monitorForWindow(
+        monitors: List<Monitor>,
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+    ): Monitor? =
+        monitors
+            .map { monitor ->
+                val overlapWidth = (minOf(x.toLong() + width, monitor.x.toLong() + monitor.w) - maxOf(x, monitor.x)).coerceAtLeast(0)
+                val overlapHeight = (minOf(y.toLong() + height, monitor.y.toLong() + monitor.h) - maxOf(y, monitor.y)).coerceAtLeast(0)
+                monitor to overlapWidth * overlapHeight
+            }.filter { it.second > 0 }
+            .maxByOrNull { it.second }
+            ?.first
 
     private fun startMonitorWatcher() {
         if (watcherThread != null) return
@@ -244,6 +250,10 @@ object WaylandScale {
 
     fun refreshMonitorCache() {
         val desktop = System.getenv("XDG_CURRENT_DESKTOP")?.lowercase() ?: ""
+        if (desktop.contains("gnome")) {
+            queryGnomeState()?.let { updateMonitorCache(parseGnomeMonitors(it)) }
+            return
+        }
         if (desktop.contains("kde") || desktop.contains("plasma")) {
             updateMonitorCache(parseKScreenMonitors(runCommand("kscreen-doctor", "-o").orEmpty()))
             return
@@ -395,7 +405,7 @@ object WaylandScale {
         }
 
         if (desktop.contains("hyprland")) {
-            monitorCache.get().maxOfOrNull { it.scale }?.let { return it }
+            detectScaleFromHyprland()?.let { return it }
         } else if (desktop.contains("kde") || desktop.contains("plasma")) {
             detectScaleFromKScreen()?.let { return it }
         } else if (desktop.contains("sway")) {
@@ -406,6 +416,12 @@ object WaylandScale {
         detectScaleFromWlrRandr()?.let { return it }
 
         return null
+    }
+
+    internal fun detectScaleFromHyprland(query: () -> String? = { runCommand("hyprctl", "monitors", "-j") }): Float? {
+        val monitors = query()?.let { runCatching { parseJsonMonitors(it, sway = false) }.getOrNull() } ?: return null
+        updateMonitorCache(monitors)
+        return monitors.maxOfOrNull { it.scale }
     }
 
     private fun detectScaleFromGsettings(): Float? =
@@ -440,10 +456,14 @@ object WaylandScale {
         }
 
     internal fun detectScaleFromGnome(
+        query: (String, List<String>) -> String? = { command, arguments -> runCommand(command, *arguments.toTypedArray()) },
+    ): Float? = queryGnomeState(query)?.let(::parseGnomeScale)
+
+    private fun queryGnomeState(
         query: (String, List<String>) -> String? = { command, arguments ->
             runCommand(command, *arguments.toTypedArray())
         },
-    ): Float? =
+    ): String? =
         query(
             "gdbus",
             listOf(
@@ -456,7 +476,7 @@ object WaylandScale {
                 "--method",
                 "org.gnome.Mutter.DisplayConfig.GetCurrentState",
             ),
-        )?.let(::parseGnomeScale)
+        )
 
     internal fun parseGnomeScale(output: String): Float? {
         // GetCurrentState stores the active scale in each logical monitor tuple, not in a 'scale' property.
@@ -471,10 +491,44 @@ object WaylandScale {
         return scales.firstOrNull { it.second }?.first ?: scales.singleOrNull()?.first
     }
 
-    private fun runCommand(
+    internal fun parseGnomeMonitors(output: String): List<Monitor> {
+        val physicalHeader = Regex("""\(\s*\(\s*'([^']+)'\s*,\s*'[^']*'\s*,\s*'[^']*'\s*,\s*'[^']*'\s*\)\s*,\s*\[""")
+        val mode = Regex("""\(\s*'[^']+'\s*,\s*(\d+),\s*(\d+),\s*[\d.]+,\s*[\d.]+,\s*\[[^]]*],\s*\{([^}]*)}""")
+        val headers = physicalHeader.findAll(output).toList()
+        val dimensions =
+            headers
+                .mapIndexedNotNull { index, header ->
+                    val block = output.substring(header.range.last + 1, headers.getOrNull(index + 1)?.range?.first ?: output.length)
+                    val current =
+                        mode.findAll(block).firstOrNull { Regex("""'is-current':\s*<true>""").containsMatchIn(it.groupValues[3]) }
+                            ?: return@mapIndexedNotNull null
+                    val width = current.groupValues[1].toIntOrNull() ?: return@mapIndexedNotNull null
+                    val height = current.groupValues[2].toIntOrNull() ?: return@mapIndexedNotNull null
+                    header.groupValues[1] to (width to height)
+                }.toMap()
+        val logical = Regex("""\(\s*(-?\d+),\s*(-?\d+),\s*([\d.]+),\s*(?:uint32\s+)?(\d+),\s*(?:true|false),\s*\[\s*\(\s*'([^']+)'""")
+        val physicalLayout = Regex("""'layout-mode':\s*<(?:uint32\s+)?2>""").containsMatchIn(output)
+        return logical
+            .findAll(output)
+            .mapNotNull { match ->
+                val x = match.groupValues[1].toIntOrNull() ?: return@mapNotNull null
+                val y = match.groupValues[2].toIntOrNull() ?: return@mapNotNull null
+                val scale = match.groupValues[3].toFloatOrNull()?.takeIf { it in 0.1f..10f } ?: return@mapNotNull null
+                val transform = match.groupValues[4].toIntOrNull() ?: return@mapNotNull null
+                val (width, height) = dimensions[match.groupValues[5]] ?: return@mapNotNull null
+                val divisor = if (physicalLayout) 1f else scale
+                val w = ((if (transform % 2 == 0) width else height) / divisor).roundToInt()
+                val h = ((if (transform % 2 == 0) height else width) / divisor).roundToInt()
+                Monitor(x, y, w, h, scale).takeIf { w > 0 && h > 0 }
+            }.toList()
+    }
+
+    internal fun runCommand(
         command: String,
         vararg arguments: String,
     ): String? {
+        val budget = probeBudget.get() ?: ProbeBudget()
+        if (budget.remainingNanos() == 0L) return null
         val executable =
             TRUSTED_EXECUTABLE_DIRECTORIES
                 .asSequence()
@@ -501,7 +555,7 @@ object WaylandScale {
                     start()
                 }
 
-            if (!process.waitFor(2, TimeUnit.SECONDS)) {
+            if (!process.waitFor(budget.remainingNanos(), TimeUnit.NANOSECONDS)) {
                 process.destroyForcibly()
                 readerThread.join(100)
                 null
@@ -527,4 +581,12 @@ object WaylandScale {
         } catch (_: Exception) {
         }
     }
+}
+
+private class ProbeBudget(
+    timeoutMillis: Long = 2_000L,
+) {
+    private val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
+
+    fun remainingNanos(): Long = (deadline - System.nanoTime()).coerceAtLeast(0L)
 }

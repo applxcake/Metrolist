@@ -84,6 +84,13 @@ class PlaylistSectionsTest {
     }
 
     @Test
+    fun localMappingIdentityPreservesDuplicatesWithoutRemoteIdentifiers() {
+        val first = SongItem("same", "Song", null, emptyList(), null, playlistLocalMappingId = 1)
+        val second = first.copy(playlistLocalMappingId = 2)
+        assertEquals(listOf(first, second), mapOf("songs" to listOf(first, second)).playlistSongs())
+    }
+
+    @Test
     fun completesMoreThanFiftyPages() =
         runBlocking {
             var requests = 0

@@ -10,7 +10,7 @@ Every process initializes the Compose resource reader with its application conte
 
 `App.infrastructureReady` permits construction of platform/session objects after Koin, locale, migration checks and notification channels are ready. `App.startup.await()` also waits for liked-song loading, saved account restoration and database-dependent setup. Modern controllers, browse requests, queue restoration, downloads, widgets and activity content must wait for that completion.
 
-Backup restore finishes before infrastructure and database readers initialize. Keep legacy migration recovery and SQLite identity checks synchronous until an alternative preserves Android's service-binding requirements. An onboarding flag cannot detect a database replaced by a legacy install.
+Backup restore finishes before infrastructure and database readers initialize. While a restore is pending, the activity replaces the splash with a restore indicator that does not read settings or the database. Keep legacy migration recovery and SQLite identity checks synchronous until an alternative preserves Android's service-binding requirements. An onboarding flag cannot detect a database replaced by a legacy install.
 
 Account-restoration requests may apply visitor data only if their original credentials and visitor data are unchanged. Login, logout or another update invalidates the result; cancellation stops restoration.
 
@@ -26,9 +26,11 @@ Outside the trusted and Android Auto groups, controllers with a verified package
 
 ## Optional work and maintenance
 
-Reading the Listen Together guest-lock state must not create its network client. Create its full manager for room screens, invitations or persisted sessions. Restore Spotify only when an import needs it. Keep file/font validation and large decoding work off the main thread.
+Reading the Listen Together guest-lock state must not create its network client. Create its full manager for room screens, invitations or persisted sessions. Restore Spotify only when an import needs it. Keep file/font validation and large decoding work off the main thread. Download queues restore on IO independently of activity startup; queue mutations and service draining wait for that restoration.
 
 Successful storage reconciliation is reused for a day and tracked-playlist reconciliation for an hour. Offline or failed checks do not advance their timestamps; storage changes and backup restore invalidate them. These are launch-triggered checks. Per-playback file validation still detects missing media between checks.
+
+Recognition widget status is observed in the application scope after database initialization, so in-app sessions refresh installed widgets too. Widget microphone taps pass through the recognition launch activity to recheck permission before starting the microphone foreground service. Identified songs are published before optional playback lookup; history is saved before the recognition service ends, and playback enrichment continues in the application scope. A failed history write leaves the match visible with a warning.
 
 ## Verification
 

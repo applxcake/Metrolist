@@ -41,9 +41,11 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -97,6 +99,42 @@ import kotlin.time.TestTimeSource
 import com.russhwolf.settings.Settings as KmpSettings
 
 class IosPlaybackControllerTest {
+    @Test
+    fun idleQueueInsertionsSelectTheFirstSongWithoutStartingPlayback() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            for (playNext in listOf(false, true)) {
+                val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+                val player = MusicPlayer()
+                val controllerScope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        controllerScope,
+                        persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                    )
+                try {
+                    val first = song("first")
+                    if (playNext) controller.playNext(listOf(first)) else controller.addToQueue(listOf(first))
+                    runCurrent()
+                    assertEquals(
+                        first.id,
+                        controller.state.value.currentSong
+                            ?.id,
+                    )
+                    assertEquals(0, controller.state.value.currentQueueIndex)
+                    assertFalse(player.isPlaying.value)
+                } finally {
+                    controllerScope.cancel()
+                    player.release()
+                    database.close()
+                }
+            }
+        }
+
     private fun TestScope.persistedState(settings: Settings): QueuePlaybackState {
         runCurrent()
         return decodeQueuePlaybackState(settings.persistentPlaybackState, settings.persistentPlaybackPosition)
@@ -1361,7 +1399,7 @@ class IosPlaybackControllerTest {
                     player.syncQueue(replacement, 2)
                     val snapshot = player.queueSnapshot()
                     assertEquals(persistentShuffle, snapshot.isShuffled)
-                    assertEquals(if (persistentShuffle) 0 else 2, snapshot.currentIndex)
+                    assertEquals(2, snapshot.currentIndex)
                     assertSame(snapshot.displayedItems[snapshot.currentIndex], replacement[2])
                     assertEquals(replacement, snapshot.originalItems)
                     assertEquals(replacement.toSet(), snapshot.displayedItems.toSet())
@@ -1460,12 +1498,13 @@ class IosPlaybackControllerTest {
             expected.playNext(batch, preventDuplicates)
             val removedIndex = expected.items.value.indexOf(songs[0])
             val removal = assertNotNull(controller.removeQueueItems(setOf(removedIndex)))
-            assertEquals(expected.removeAt(setOf(removedIndex)), removal)
+            val expectedRemoval = assertNotNull(expected.removeAt(setOf(removedIndex)))
+            assertEquals(expectedRemoval, removal)
             val tailIndex = expected.items.value.indexOf(tail)
             controller.moveQueueItem(tailIndex, 0)
             expected.move(tailIndex, 0)
             controller.restoreQueueItems(listOf(removal))
-            expected.restore(removal)
+            expected.restore(expectedRemoval)
             runCurrent()
             assertEquals(expected.items.value, controller.state.value.queue)
             assertEquals(expected.currentIndex.value, controller.state.value.currentQueueIndex)
@@ -1476,9 +1515,13 @@ class IosPlaybackControllerTest {
             runCurrent()
             assertFalse(controller.state.value.isLoading)
             assertEquals(expected.snapshot(), player.queueSnapshot())
-            if (shuffled) controller.toggleShuffle()
+            if (shuffled) {
+                controller.toggleShuffle()
+                expected.toggleShuffle()
+            }
             runCurrent()
-            assertEquals(expected.snapshot().originalItems, player.songQueue.value)
+            // Unshuffling keeps the played prefix, so compare with the model's own unshuffle.
+            assertEquals(expected.items.value, player.songQueue.value)
             assertEquals(expectedBatch, player.songQueue.value.filter { it.id in setOf("x", "y") })
             assertEquals(songs[1], player.currentSong.value)
 
@@ -1622,7 +1665,9 @@ class IosPlaybackControllerTest {
                 val savedQueue = player.queueSnapshot()
                 assertEquals(songs, savedQueue.originalItems)
                 assertTrue(savedQueue.isShuffled)
-                assertNotEquals(savedQueue.displayedItems, savedQueue.originalItems)
+                assertEquals(songs.take(2), savedQueue.displayedItems.take(2))
+                assertEquals(songs.drop(2).toSet(), savedQueue.displayedItems.drop(2).toSet())
+                assertEquals(1, savedQueue.currentIndex)
                 advanceTimeBy(300L.milliseconds)
                 runCurrent()
                 val persisted = persistedState(settings)

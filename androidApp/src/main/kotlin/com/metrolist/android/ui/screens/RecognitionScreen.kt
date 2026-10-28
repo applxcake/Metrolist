@@ -3,9 +3,11 @@
 package com.metrolist.android.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -54,6 +56,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -70,6 +73,7 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
@@ -80,11 +84,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -118,6 +124,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -126,6 +134,7 @@ import coil3.compose.AsyncImage
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.recognition.MusicRecognitionService
+import com.metrolist.android.recognition.RecognitionWidgetService
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.RecognitionHistory
@@ -153,10 +162,15 @@ import com.metrolist.shared.generated.resources.recognition
 import com.metrolist.shared.generated.resources.recognition_error
 import com.metrolist.shared.generated.resources.recognition_history
 import com.metrolist.shared.generated.resources.recognition_history_earlier
+import com.metrolist.shared.generated.resources.recognition_history_save_failed
 import com.metrolist.shared.generated.resources.recognition_listening_hint
 import com.metrolist.shared.generated.resources.recognition_match_found
+import com.metrolist.shared.generated.resources.recognition_microphone_permission_description
+import com.metrolist.shared.generated.resources.recognition_microphone_permission_not_granted
 import com.metrolist.shared.generated.resources.recognition_no_match_message
+import com.metrolist.shared.generated.resources.recognize
 import com.metrolist.shared.generated.resources.search_recognized_songs
+import com.metrolist.shared.generated.resources.shortcut_open_settings
 import com.metrolist.shared.generated.resources.tap_to_recognize
 import com.metrolist.shared.generated.resources.this_week
 import com.metrolist.shared.generated.resources.today
@@ -180,7 +194,6 @@ import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.jetbrains.compose.resources.StringResource
@@ -194,6 +207,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.time.Clock
+import android.provider.Settings as AndroidSettings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -212,20 +226,65 @@ fun RecognitionScreen(
         }
     val status by MusicRecognitionService.status.collectAsState()
     var hasPermission by remember { mutableStateOf(MusicRecognitionService.hasRecordPermission(context)) }
+    var showPermissionDialog by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            hasPermission = MusicRecognitionService.hasRecordPermission(context)
+            if (hasPermission) showPermissionDialog = false
+        }
+    }
     val addToPlaylist = LocalPlaylistAdder.current
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             hasPermission = granted
-            if (granted) scope.launch { MusicRecognitionService.recognize(context) }
+            showPermissionDialog = !granted
+            if (granted) {
+                context.startForegroundService(
+                    Intent(context, RecognitionWidgetService::class.java).setAction(RecognitionWidgetService.ACTION_START),
+                )
+            }
         }
 
     fun startRecognition() {
         if (!hasMicrophone) return
         if (hasPermission) {
-            scope.launch { MusicRecognitionService.recognize(context) }
+            context.startForegroundService(
+                Intent(context, RecognitionWidgetService::class.java).setAction(RecognitionWidgetService.ACTION_START),
+            )
         } else {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    if (showPermissionDialog) {
+        val canRequestAgain =
+            activity?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.RECORD_AUDIO) } == true
+        AlertDialog(
+            onDismissRequest = { showPermissionDialog = false },
+            title = { Text(stringResource(Res.string.recognition_microphone_permission_not_granted)) },
+            text = { Text(stringResource(Res.string.recognition_microphone_permission_description)) },
+            confirmButton = {
+                Button(onClick = {
+                    showPermissionDialog = false
+                    if (canRequestAgain) {
+                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    } else {
+                        context.startActivity(
+                            Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
+                        )
+                    }
+                }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(if (canRequestAgain) Res.string.try_again else Res.string.shortcut_open_settings))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPermissionDialog = false }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -322,7 +381,7 @@ fun RecognitionScreen(
                     }
 
                     is RecognitionStatus.NoMatch -> {
-                        RecognitionNoMatchContent(onTryAgain = ::startRecognition)
+                        RecognitionNoMatchContent(message = current.message, onTryAgain = ::startRecognition)
                     }
 
                     is RecognitionStatus.Error -> {
@@ -334,33 +393,12 @@ fun RecognitionScreen(
                     }
 
                     is RecognitionStatus.Success -> {
-                        var resolvedVideoId by remember(current.result.trackId) {
-                            mutableStateOf(current.result.youtubeVideoId)
-                        }
-                        LaunchedEffect(current.result.trackId) {
-                            if (resolvedVideoId.isNullOrBlank()) {
-                                val resolved = MusicRecognitionService.resolveYoutubeVideoId(current.result)
-                                if (!resolved.isNullOrBlank()) {
-                                    resolvedVideoId = resolved
-                                    val trackId = current.result.trackId.ifBlank { "${current.result.title}:${current.result.artist}" }
-                                    withContext(Dispatchers.IO) {
-                                        database.dao().updateRecognitionHistoryVideoId(trackId, resolved)
-                                    }
-                                }
-                            }
-                        }
-                        val effectiveResult =
-                            remember(current.result, resolvedVideoId) {
-                                if (resolvedVideoId != null && current.result.youtubeVideoId == null) {
-                                    current.result.copy(youtubeVideoId = resolvedVideoId)
-                                } else {
-                                    current.result
-                                }
-                            }
+                        val effectiveResult = current.result
                         val song = effectiveResult.toSongItem()
                         val isLiked = song != null && SongLikeState.isLiked(song.id)
                         RecognitionSuccessState(
                             result = effectiveResult,
+                            historySaved = current.historySaved,
                             song = song,
                             isLiked = isLiked,
                             onPlay = { song?.let { playerConnection?.playSong(it, "") } },
@@ -420,7 +458,7 @@ fun RecognitionHistoryContent(
         SearchBarDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
-    var nowMs by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
+    var nowMs by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -675,6 +713,7 @@ private fun RecognitionHero(
     onCapture: () -> Unit,
 ) {
     if (kind == HeroKind.None) return
+    val captureLabel = stringResource(if (isListening) Res.string.cancel else Res.string.recognize)
     val motionActive = recognitionMotionActive()
     val audioLevel by MusicRecognitionService.audioLevel.collectAsState()
     val smoothLevel by animateFloatAsState(
@@ -808,7 +847,10 @@ private fun RecognitionHero(
                             }.background(MaterialTheme.colorScheme.primary)
                             .then(
                                 if (kind == HeroKind.Capture) {
-                                    Modifier.tvFocusHighlight(CircleShape).clickable(onClick = onCapture)
+                                    Modifier
+                                        .tvFocusHighlight(CircleShape)
+                                        .semantics { contentDescription = captureLabel }
+                                        .clickable(role = Role.Button, onClickLabel = captureLabel, onClick = onCapture)
                                 } else {
                                     Modifier
                                 },
@@ -1025,6 +1067,7 @@ private fun formatElapsed(seconds: Int): String = "${seconds / 60}:${(seconds % 
 @Composable
 private fun RecognitionSuccessState(
     result: RecognitionResult,
+    historySaved: Boolean,
     song: SongItem?,
     isLiked: Boolean,
     onRetry: () -> Unit,
@@ -1103,6 +1146,15 @@ private fun RecognitionSuccessState(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+
+        if (!historySaved) {
+            Text(
+                text = stringResource(Res.string.recognition_history_save_failed),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp),
             )
         }
 
@@ -1423,10 +1475,13 @@ private fun RecognitionMessageContent(
 }
 
 @Composable
-private fun RecognitionNoMatchContent(onTryAgain: () -> Unit) {
+private fun RecognitionNoMatchContent(
+    message: String,
+    onTryAgain: () -> Unit,
+) {
     RecognitionMessageContent(
         title = stringResource(Res.string.no_match_found),
-        message = stringResource(Res.string.recognition_no_match_message),
+        message = message.ifBlank { stringResource(Res.string.recognition_no_match_message) },
         onRetry = onTryAgain,
     )
 }

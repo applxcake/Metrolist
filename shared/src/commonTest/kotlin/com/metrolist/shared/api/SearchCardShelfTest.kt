@@ -21,6 +21,28 @@ import kotlin.test.assertTrue
 
 class SearchCardShelfTest {
     @Test
+    fun keepsUnlabeledBrowseResults() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            """{"contents":{"sectionListRenderer":{"contents":[{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Browse page"}]},"navigationEndpoint":{"browseEndpoint":{"browseId":"FEmusic_test"}}}}]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                val result = YouTubeSearchOperations(InnerTube(client)).getSearchSummary("query", false)!!
+                assertEquals(listOf("FEmusic_test"), result.summaries.flatMap { it.items }.map { it.id })
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+            }
+        }
+
+    @Test
     fun preservesTopResultBadgesBeforeFilteringBothSearchApis() =
         runBlocking {
             val client =
@@ -39,6 +61,13 @@ class SearchCardShelfTest {
             Settings.replaceSharedForTest(settings)
             try {
                 val operations = YouTubeSearchOperations(InnerTube(client))
+                assertTrue(
+                    operations
+                        .getSearchSummary("sample", false)!!
+                        .summaries
+                        .single()
+                        .isTopResult,
+                )
                 val songs =
                     listOf(
                         operations.search("sample", false)!!.single(),

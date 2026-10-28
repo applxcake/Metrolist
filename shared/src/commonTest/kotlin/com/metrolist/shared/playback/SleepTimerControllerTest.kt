@@ -16,6 +16,23 @@ import kotlin.test.assertTrue
 class SleepTimerControllerTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
+    fun lateSongFadeStartsAtFullGainAndUsesRemainingDuration() =
+        runTest {
+            val player = FakeSleepTimerPlayer(durationMs = 120_000, currentPositionMs = 105_000)
+            val controller = SleepTimerController(backgroundScope, player)
+            controller.stopAfterCurrentSong(fadeOut = true)
+            runCurrent()
+            assertEquals(1f, player.gain)
+            player.playbackProgress.value = 112_500L to 120_000L
+            runCurrent()
+            assertEquals(0.5f, player.gain)
+            player.playbackProgress.value = 120_000L to 120_000L
+            runCurrent()
+            assertEquals(0f, player.gain)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
     fun unobservedTimerWaitsUntilFadeAndPausedTrackDoesNotRepeatGainWrites() =
         runTest {
             val player = FakeSleepTimerPlayer(durationMs = 120_000, currentPositionMs = 30_000)
@@ -91,7 +108,7 @@ class SleepTimerControllerTest {
         assertTrue(player.pauseAtEndOfMediaItems)
         assertEquals(30_000L, controller.state.value.remainingMs)
         assertTrue(controller.state.value.stopAfterCurrentSong)
-        assertEquals(0.5f, player.gain)
+        assertEquals(1f, player.gain)
     }
 
     @Test

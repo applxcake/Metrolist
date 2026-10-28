@@ -18,8 +18,12 @@ internal fun canvasPlaybackSources(
     cacheKey: String?,
     clips: List<YouTubeCanvasClip>,
     cachedAvailable: Boolean,
+    preparingClips: Boolean = false,
 ): Pair<CanvasPlaybackSource, CanvasPlaybackSource?> {
-    if (!CanvasCache.isCachedUrl(url) && !isPreparedCanvasUrl(url)) return CanvasPlaybackSource(url, cacheKey, clips) to null
+    if (!CanvasCache.isCachedUrl(url) && !isPreparedCanvasUrl(url)) {
+        // Streaming startup must not publish full-video bytes under the compact loop's cache key.
+        return CanvasPlaybackSource(url, cacheKey.takeUnless { preparingClips }, clips) to null
+    }
     val originalUrl =
         resource
             ?.let {

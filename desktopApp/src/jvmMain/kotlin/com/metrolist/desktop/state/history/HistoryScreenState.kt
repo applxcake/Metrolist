@@ -18,10 +18,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class HistoryScreenState {
+class HistoryScreenState(
+    private val readRecentHistory: suspend (Int) -> List<HistoryEntry> = { HistoryRepository.getRecentHistory(it) },
+    private val syncHistory: suspend () -> Boolean = { HistoryRepository.syncFromYouTubeHistory() },
+) {
     var entries by mutableStateOf(emptyList<HistoryEntry>())
     var uiEntries by mutableStateOf(emptyList<HistoryEntryUi>())
     var displayedEntries by mutableStateOf(emptyList<HistoryEntryUi>())
@@ -30,6 +34,8 @@ class HistoryScreenState {
     private var pageJob: Job? = null
     private val pageSize = 100
     private var uiSource: List<HistoryEntry>? = null
+    var loadFailed by mutableStateOf(false)
+        private set
     var isLoading by mutableStateOf(true)
     var refreshKey by mutableStateOf(0)
     var isDeleting by mutableStateOf(false)
@@ -45,15 +51,24 @@ class HistoryScreenState {
         loadJob =
             scope.launch {
                 isLoading = true
-                val local = withContext(Dispatchers.IO) { HistoryRepository.getRecentHistory(pageSize) }
-                entries = local
-                hasMore = local.size == pageSize
-                selectedIds = selectedIds.intersect(local.mapTo(mutableSetOf()) { it.id })
-                isLoading = false
+                loadFailed = false
+                try {
+                    val local = withContext(Dispatchers.IO) { readRecentHistory(pageSize) }
+                    entries = local
+                    hasMore = local.size == pageSize
+                    selectedIds = selectedIds.intersect(local.mapTo(mutableSetOf()) { it.id })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    loadFailed = true
+                    return@launch
+                } finally {
+                    if (currentCoroutineContext().isActive) isLoading = false
+                }
                 val synced =
                     try {
-                        if (!withContext(Dispatchers.IO) { HistoryRepository.syncFromYouTubeHistory() }) return@launch
-                        withContext(Dispatchers.IO) { HistoryRepository.getRecentHistory(pageSize) }
+                        if (!withContext(Dispatchers.IO) { syncHistory() }) return@launch
+                        withContext(Dispatchers.IO) { readRecentHistory(pageSize) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -125,7 +140,7 @@ class HistoryScreenState {
 
     private suspend fun refillEmptyPage() {
         if (entries.isNotEmpty() || !hasMore) return
-        entries = withContext(Dispatchers.IO) { HistoryRepository.getRecentHistory(pageSize) }
+        entries = withContext(Dispatchers.IO) { readRecentHistory(pageSize) }
         hasMore = entries.size == pageSize
     }
 

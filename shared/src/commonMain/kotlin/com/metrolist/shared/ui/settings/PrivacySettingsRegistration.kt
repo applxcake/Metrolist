@@ -44,7 +44,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
     val settings = Settings.shared
     val historyChoices =
         listOf(5f, 10f, 15f, 30f, 60f).map { seconds ->
-            SettingsChoice(seconds.toInt().toString(), "${seconds.toInt()} s")
+            SettingsChoice(seconds.toInt().toString(), stringResource(Res.string.settings_seconds_value, seconds.toInt()))
         }
     page(
         id = SettingsPageId.PRIVACY,
@@ -66,7 +66,15 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             switch(
                 id = "queueOfflineHistory",
                 title = stringResource(Res.string.queue_youtube_history_when_offline),
-                description = stringResource(Res.string.queue_youtube_history_when_offline_desc),
+                description =
+                    stringResource(
+                        if (settings.pauseListenHistory) {
+                            Res.string.queue_youtube_history_paused_desc
+                        } else {
+                            Res.string.queue_youtube_history_when_offline_desc
+                        },
+                    ),
+                enabled = !settings.pauseListenHistory,
                 checked = settings.queueYouTubeHistoryWhenOffline,
             ) { settings.queueYouTubeHistoryWhenOffline = it }
             if (!settings.pauseListenHistory) {
@@ -74,7 +82,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                     id = "historyDuration",
                     title = stringResource(Res.string.history_duration),
                     description = stringResource(Res.string.history_duration_desc),
-                    valueLabel = "${settings.historyDuration.roundToInt()} s",
+                    valueLabel = stringResource(Res.string.settings_seconds_value, settings.historyDuration.roundToInt()),
                     choices = historyChoices,
                     selectedChoiceId = settings.historyDuration.roundToInt().toString(),
                 ) { settings.historyDuration = it.toFloat() }
@@ -91,11 +99,29 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                     onClick = clearSearchHistory,
                 )
             }
-            if (host.platform == SettingsPlatform.ANDROID) {
+            if (host.platform != SettingsPlatform.DESKTOP) {
                 switch(
                     id = "blockScreenshots",
-                    title = stringResource(Res.string.block_screenshots),
-                    description = stringResource(Res.string.block_screenshots_desc),
+                    title =
+                        stringResource(
+                            if (host.platform ==
+                                SettingsPlatform.IOS
+                            ) {
+                                Res.string.ios_screen_privacy
+                            } else {
+                                Res.string.block_screenshots
+                            },
+                        ),
+                    description =
+                        stringResource(
+                            if (host.platform ==
+                                SettingsPlatform.IOS
+                            ) {
+                                Res.string.ios_screen_privacy_description
+                            } else {
+                                Res.string.block_screenshots_desc
+                            },
+                        ),
                     checked = settings.blockScreenshots,
                 ) { settings.blockScreenshots = it }
             }

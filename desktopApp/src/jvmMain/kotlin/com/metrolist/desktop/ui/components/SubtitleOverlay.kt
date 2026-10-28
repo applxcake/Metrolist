@@ -50,7 +50,7 @@ fun SubtitleOverlay(
     val latestOffset by rememberUpdatedState(offset)
     val latestOnOffsetChange by rememberUpdatedState(onOffsetChange)
     val lyrics = LyricsState.currentLyricsEntries
-    if (lyrics.isEmpty()) return
+    if (!LyricsUtils.hasPlaybackTiming(lyrics)) return
 
     val lyricsOffsetMs = LyricsState.currentLyricsOffsetMs
     val lyricsPosition = lyricsPositionForOffset(currentPosition, lyricsOffsetMs)

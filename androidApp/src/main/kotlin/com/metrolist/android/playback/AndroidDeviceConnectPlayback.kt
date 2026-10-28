@@ -158,7 +158,7 @@ internal class AndroidDeviceConnectPlayback(
                             videoRequested = wantVideo,
                             resolvedResourceHasVideo = player.currentPlaybackResource.value?.hasVideo == true,
                         )
-                    video.onQueuePlaybackStarted(song, hasVideo, updateVisibility = false)
+                    video.onQueuePlaybackStarted(song, hasVideo)
                 } else {
                     if (abs(player.getRealtimePositionMs() - targetPosition()) > 150L) player.seekTo(targetPosition())
                     if (desired.playing) player.resume() else player.pause()

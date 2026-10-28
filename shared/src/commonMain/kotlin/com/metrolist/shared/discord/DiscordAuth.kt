@@ -30,6 +30,7 @@ data class PkcePair(
     val challenge: String,
 )
 
+@Serializable
 data class DiscordAuthSession(
     val authorizeUrl: String,
     val redirectUri: String,

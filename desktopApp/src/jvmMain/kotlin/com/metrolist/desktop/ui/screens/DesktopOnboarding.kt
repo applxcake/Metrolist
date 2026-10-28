@@ -68,7 +68,6 @@ import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.onboarding_backup_picker_error
 import com.metrolist.shared.generated.resources.onboarding_backup_picker_title
-import com.metrolist.shared.generated.resources.onboarding_backup_restart_failed
 import com.metrolist.shared.generated.resources.onboarding_backup_restore_failed
 import com.metrolist.shared.generated.resources.onboarding_begin_setup
 import com.metrolist.shared.generated.resources.onboarding_crash_reports_description
@@ -82,7 +81,7 @@ import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
 import com.metrolist.shared.generated.resources.onboarding_sentry_private
 import com.metrolist.shared.generated.resources.onboarding_settings_hint
 import com.metrolist.shared.generated.resources.onboarding_step_of
-import com.metrolist.shared.generated.resources.onboarding_welcome_description
+import com.metrolist.shared.generated.resources.onboarding_welcome_privacy_description
 import com.metrolist.shared.generated.resources.privacy_policy
 import com.metrolist.shared.generated.resources.restore_from_backup
 import com.metrolist.shared.generated.resources.settings_localization
@@ -161,16 +160,16 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                         return@launch
                     } ?: return@launch
 
-                withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestore(selected.file) }
-                    .onSuccess {
+                withContext(Dispatchers.IO) {
+                    DesktopBackupRestoreManager.stageRestoreAndRestart(selected.file) {
                         Settings.shared.desktopOnboardingComplete = true
                         Settings.shared.desktopPendingOnboardingSentryConsent = sendCrashReports.toString()
-                        DesktopBackupRestoreManager.restart().exceptionOrNull()?.let {
-                            error = getString(Res.string.onboarding_backup_restart_failed, it.message ?: "")
-                        }
-                    }.onFailure {
-                        error = getString(Res.string.onboarding_backup_restore_failed, it.message ?: "")
                     }
+                }.onFailure {
+                    Settings.shared.desktopOnboardingComplete = false
+                    Settings.shared.desktopPendingOnboardingSentryConsent = ""
+                    error = getString(Res.string.onboarding_backup_restore_failed, it.message ?: "")
+                }
             } finally {
                 isWorking = false
             }
@@ -192,7 +191,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
             description =
                 when (page) {
                     OnboardingPage.WELCOME -> {
-                        stringResource(Res.string.onboarding_welcome_description)
+                        stringResource(Res.string.onboarding_welcome_privacy_description)
                     }
 
                     OnboardingPage.CRASH_REPORTS -> {
@@ -210,10 +209,6 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     OnboardingPage.FINISH -> {
                         stringResource(Res.string.onboarding_finish_description)
                     }
-
-                    else -> {
-                        error("Unsupported desktop onboarding page")
-                    }
                 },
             icon =
                 when (page) {
@@ -222,7 +217,6 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     OnboardingPage.LANGUAGE_LYRICS -> MetrolistIcons.Outlined.Language
                     OnboardingPage.PLAYBACK -> MetrolistIcons.Outlined.PlayArrow
                     OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
-                    else -> error("Unsupported desktop onboarding page")
                 },
             step = pageIndex + 1,
             stepCount = pages.size,
@@ -232,7 +226,6 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.yes)
                     OnboardingPage.LANGUAGE_LYRICS, OnboardingPage.PLAYBACK -> stringResource(Res.string.continue_action)
                     OnboardingPage.FINISH -> stringResource(Res.string.finish)
-                    else -> error("Unsupported desktop onboarding page")
                 },
             secondaryLabel = if (page == OnboardingPage.CRASH_REPORTS) stringResource(Res.string.no) else null,
             isWorking = isWorking,

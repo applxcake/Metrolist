@@ -31,7 +31,7 @@ val viewModelsModule =
     module {
         singleOf(::PlayHistoryRepository)
 
-        viewModelOf(::StatsViewModel)
+        viewModel { StatsViewModel(get<PlayHistoryRepository>()) }
 
         // List of viewmodels
         // There's two HomeViewModels for some reason :|

@@ -59,6 +59,7 @@ internal class YouTubeSearchOperations(
                 val response =
                     innerTube
                         .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
+                        .also { check(it.status.isSuccess()) { "Search failed with HTTP ${it.status.value}" } }
                         .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
                 BlockedContent.filterItems(parseSearchResponse(response))
             } catch (e: CancellationException) {
@@ -77,6 +78,7 @@ internal class YouTubeSearchOperations(
                 val response =
                     innerTube
                         .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
+                        .also { check(it.status.isSuccess()) { "Search failed with HTTP ${it.status.value}" } }
                         .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
                 // Keyed by title so the API shelves and the inferred categories don't produce
                 // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
@@ -241,7 +243,7 @@ internal class YouTubeSearchOperations(
                 if (unlabeledItems.isNotEmpty()) {
                     groupItemsByType(unlabeledItems).forEach { mergeSummary(blockSnapshot, summaries, it.title, it.items) }
                 }
-                val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast")
+                val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast", "Episode")
                 val categoryTitles =
                     mapOf(
                         "Song" to "Songs",
@@ -250,6 +252,7 @@ internal class YouTubeSearchOperations(
                         "Artist" to "Artists",
                         "Playlist" to "Playlists",
                         "Podcast" to "Podcasts",
+                        "Episode" to "Episodes",
                     )
                 for (type in categoryOrder) {
                     val items = categoryItems.remove(type)
@@ -261,7 +264,11 @@ internal class YouTubeSearchOperations(
                     mergeSummary(blockSnapshot, summaries, label, items)
                 }
 
-                SearchSummaryPage(summaries.map { (title, items) -> SearchSummary(title, items.toList()) })
+                SearchSummaryPage(
+                    summaries.map { (title, items) ->
+                        SearchSummary(title, items.toList(), isTopResult = title.isEmpty() && topItems.isNotEmpty())
+                    },
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -337,7 +344,7 @@ internal class YouTubeSearchOperations(
                 "Playlists",
                 "Podcasts",
                 "Episodes",
-                "Other",
+                "Browse",
             )
         return sectionOrder.mapNotNull { sectionName ->
             grouped[sectionName]?.takeIf { it.isNotEmpty() }?.let { groupItems ->
@@ -346,7 +353,7 @@ internal class YouTubeSearchOperations(
         }
     }
 
-    suspend fun getSearchSuggestions(query: String): SearchSuggestions =
+    suspend fun getSearchSuggestions(query: String): SearchSuggestions? =
         try {
             val response =
                 innerTube
@@ -390,7 +397,7 @@ internal class YouTubeSearchOperations(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            SearchSuggestions(queries = emptyList(), recommendedItems = emptyList())
+            null
         }
 
     suspend fun getSearchHistory(): List<YouTubeSearchHistoryEntry>? {
@@ -451,12 +458,15 @@ internal class YouTubeSearchOperations(
     }
 
     suspend fun clearSearchHistory(initialFeedbackTokens: List<String>) {
+        if (!innerTube.hasSapCookieAuth()) return
         var tokens = initialFeedbackTokens.filter(String::isNotBlank).distinct()
         val removedTokens = mutableSetOf<String>()
         var staleReads = 0
         repeat(MAX_SEARCH_HISTORY_CLEAR_PAGES) {
             if (tokens.isEmpty()) {
-                tokens = getSearchHistory()?.mapNotNull(YouTubeSearchHistoryEntry::feedbackToken).orEmpty()
+                tokens =
+                    checkNotNull(getSearchHistory()) { "Could not load search history" }
+                        .mapNotNull(YouTubeSearchHistoryEntry::feedbackToken)
                 if (tokens.isEmpty()) return
             }
             val pending = tokens.filterNot(removedTokens::contains)
@@ -479,9 +489,10 @@ internal class YouTubeSearchOperations(
         filter: SearchFilter,
         continuation: String?,
         recordSearchHistory: Boolean,
+        throwOnFailure: Boolean = false,
     ): SearchResultPage? =
         withContext(responseDecodeDispatcher) {
-            searchFilteredOnCaller(query, filter, continuation, recordSearchHistory)
+            searchFilteredOnCaller(query, filter, continuation, recordSearchHistory, throwOnFailure)
         }
 
     private suspend fun searchFilteredOnCaller(
@@ -489,6 +500,7 @@ internal class YouTubeSearchOperations(
         filter: SearchFilter,
         continuation: String?,
         recordSearchHistory: Boolean,
+        throwOnFailure: Boolean = false,
     ): SearchResultPage? =
         try {
             val response =
@@ -498,7 +510,8 @@ internal class YouTubeSearchOperations(
                             YouTubeClient.WEB_REMIX,
                             continuation = continuation,
                             setLogin = recordSearchHistory,
-                        ).bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
+                        ).also { check(it.status.isSuccess()) { "Search failed with HTTP ${it.status.value}" } }
+                        .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
                 } else {
                     innerTube
                         .search(
@@ -506,7 +519,8 @@ internal class YouTubeSearchOperations(
                             query = query,
                             params = filter.value,
                             setLogin = recordSearchHistory,
-                        ).bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
+                        ).also { check(it.status.isSuccess()) { "Search failed with HTTP ${it.status.value}" } }
+                        .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
                 }
 
             val items = mutableListOf<YTItem>()
@@ -637,7 +651,8 @@ internal class YouTubeSearchOperations(
             )
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (throwOnFailure) throw error
             null
         }
 }

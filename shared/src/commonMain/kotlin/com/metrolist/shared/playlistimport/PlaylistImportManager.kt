@@ -35,6 +35,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
+import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -51,7 +52,8 @@ class PlaylistImportManager(
         onProgress: (resolved: Int, total: Int, currentTrack: CsvTrack?) -> Unit = { _, _, _ -> },
     ): List<Pair<CsvTrack, SongItem>> =
         coroutineScope {
-            val importTracks = tracks.take(MAX_PLAYLIST_TRACKS)
+            if (tracks.size > MAX_PLAYLIST_TRACKS) throw ImportException(ImportErrorKey.TooManyTracks)
+            val importTracks = tracks
             val playlist = (destination as? Destination.EXISTING)?.playlist
             val cached =
                 if (playlist != null && provider != null) {
@@ -75,7 +77,11 @@ class PlaylistImportManager(
             importTracks
                 .map { track ->
                     async {
-                        val song = cached[track.matchKey()] ?: semaphore.withPermit { resolveTrack(track) }
+                        val cachedSong =
+                            cached[track.matchKey()]?.takeIf {
+                                track.isResolvedLocalReference || track.videoId == it.id || bestTrackMatch(track, listOf(it)) != null
+                            }
+                        val song = cachedSong ?: semaphore.withPermit { resolveTrack(track) }
                         progressMutex.withLock {
                             completed++
                             onProgress(completed, importTracks.size, track)
@@ -94,23 +100,8 @@ class PlaylistImportManager(
         sourceYouTubePlaylistId: String? = null,
         onProgress: (imported: Int, total: Int, currentSong: SongItem?) -> Unit = { _, _, _ -> },
     ): Result<ImportResult> {
-        val songs = matches.map { it.second }.distinctBy(SongItem::id)
-        val existing = destination as? Destination.EXISTING
-        val existingIds = existing?.let { database.dao().playlistSongMaps(it.playlist.id, 0).mapTo(mutableSetOf()) { map -> map.songId } }
-        val newSongs =
-            if (existingIds == null ||
-                !existing.playlist.isEditable
-            ) {
-                songs
-            } else {
-                songs.filterNot { it.id in existingIds }
-            }
-        val result =
-            if (songs.isNotEmpty() && newSongs.isEmpty() && existing?.playlist?.isEditable == true && name.isNotBlank()) {
-                Result.success(ImportResult(existing.playlist, 0))
-            } else {
-                importVerbose(name, newSongs, destination, sourceYouTubePlaylistId, onProgress)
-            }
+        val songs = matches.map { it.second }
+        val result = importVerbose(name, songs, destination, sourceYouTubePlaylistId, onProgress)
         val playlist = result.getOrNull()?.playlist ?: (result.exceptionOrNull() as? IncompleteImportException)?.playlist
         if (provider != null && playlist != null) {
             val importedIds = database.dao().playlistSongMaps(playlist.id, 0).mapTo(mutableSetOf()) { it.songId }
@@ -138,7 +129,7 @@ class PlaylistImportManager(
             val items = sections.values.flatten()
             val title =
                 items.filterIsInstance<PlaylistItem>().firstOrNull()?.title ?: fallbackTitle ?: getString(Res.string.imported_playlist)
-            val songs = sections.playlistSongOccurrences().distinctBy { it.id }
+            val songs = sections.playlistSongOccurrences()
             check(songs.isNotEmpty()) { "The playlist has no importable songs" }
             Result.success(title to songs.take(MAX_PLAYLIST_TRACKS))
         } catch (error: CancellationException) {
@@ -161,6 +152,7 @@ class PlaylistImportManager(
         sourceYouTubePlaylistId: String? = null,
         onProgress: (imported: Int, total: Int, currentSong: SongItem?) -> Unit = { _, _, _ -> },
     ): Result<ImportResult> {
+        val importSongs = if (destination == Destination.Favorites) songs.distinctBy { it.id } else songs
         var createdRemotePlaylistId: String? = null
         var importedSongCount = 0
         var resumablePlaylist: PlaylistEntity? = null
@@ -171,11 +163,10 @@ class PlaylistImportManager(
                 throw ImportException(ImportErrorKey.Generic)
             }
             val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-            val uniqueSongs = songs.distinctBy { it.id }
             val remoteDestination =
                 destination == Destination.NewSynced ||
                     (destination is Destination.EXISTING && !destination.playlist.isLocal)
-            if (remoteDestination && uniqueSongs.any(SongItem::isLocal)) {
+            if (remoteDestination && importSongs.any(SongItem::isLocal)) {
                 throw ImportException(ImportErrorKey.LocalFilesRequireLocalPlaylist)
             }
 
@@ -188,7 +179,7 @@ class PlaylistImportManager(
                     )
                 resumablePlaylist = playlist
                 val songsToLike =
-                    uniqueSongs.filter {
+                    importSongs.filter {
                         database
                             .dao()
                             .getSongById(it.id)
@@ -207,7 +198,7 @@ class PlaylistImportManager(
                             importedSongCount++
                             persistedLikes += song
                         }
-                        onProgress(importedSongCount, uniqueSongs.size, song)
+                        onProgress(importedSongCount, importSongs.size, song)
                     }
 
                     val remoteSongs = songsToLike.filterNot(SongItem::isLocal)
@@ -230,7 +221,7 @@ class PlaylistImportManager(
                 }
             }
 
-            val firstThumbnail = uniqueSongs.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail
+            val firstThumbnail = importSongs.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail
             val playlist =
                 when (destination) {
                     Destination.NewLocal -> {
@@ -241,7 +232,7 @@ class PlaylistImportManager(
                             createdAt = now,
                             lastUpdateTime = now,
                             thumbnailUrl = firstThumbnail,
-                            remoteSongCount = uniqueSongs.size,
+                            remoteSongCount = importSongs.size,
                         )
                     }
 
@@ -258,7 +249,7 @@ class PlaylistImportManager(
                             isAutoSync = true,
                             isLocal = false,
                             thumbnailUrl = firstThumbnail,
-                            remoteSongCount = uniqueSongs.size,
+                            remoteSongCount = importSongs.size,
                         )
                     }
 
@@ -271,16 +262,20 @@ class PlaylistImportManager(
                     }
                 }
             val remoteId = playlist.browseId?.removePrefix("VL")?.takeUnless { playlist.isLocal }
-            resumablePlaylist = playlist.takeIf { remoteId != null }
-            val remoteSongIds =
+            resumablePlaylist = playlist.takeIf { remoteId != null || destination is Destination.EXISTING }
+            val remoteCounts =
                 if (shouldLoadRemotePlaylistSongs(remoteId, createdRemotePlaylistId)) {
-                    repository.playlistSongIds(requireNotNull(remoteId)).toMutableSet()
+                    remoteSongCounts(requireNotNull(remoteId)).toMutableMap()
                 } else {
-                    mutableSetOf()
+                    mutableMapOf()
                 }
+            val requestedCounts = mutableMapOf<String, Int>()
+
+            fun nextOccurrence(song: SongItem): Int = (requestedCounts.getOrElse(song.id) { 0 } + 1).also { requestedCounts[song.id] = it }
             if (remoteId == null) {
                 val batchSize = 250
-                uniqueSongs.chunked(batchSize).forEachIndexed { batchIndex, chunk ->
+                importSongs.chunked(batchSize).forEachIndexed { batchIndex, chunk ->
+                    var committedCount = 0
                     database.useWriterConnection { connection ->
                         connection.immediateTransaction {
                             if (batchIndex == 0) {
@@ -288,20 +283,22 @@ class PlaylistImportManager(
                             }
                             var nextPosition = database.dao().nextPlaylistPosition(playlist.id)
                             chunk.forEach { song ->
-                                if (persistSong(playlist, song, nextPosition)) {
-                                    importedSongCount++
+                                if (persistSong(playlist, song, nextPosition, nextOccurrence(song))) {
+                                    committedCount++
                                     nextPosition++
                                 }
-                                onProgress(importedSongCount, uniqueSongs.size, song)
                             }
                         }
                     }
+                    importedSongCount += committedCount
+                    resumablePlaylist = playlist
+                    onProgress(importedSongCount, importSongs.size, chunk.lastOrNull())
                 }
             } else {
                 database.dao().upsert(playlist)
-                val selectedIds = uniqueSongs.map { it.id }
-                if (sourceYouTubePlaylistId != null && selectedIds.none { it in remoteSongIds }) {
-                    // Copy only an unchanged, complete selection with no duplicate occurrences.
+                val selectedIds = importSongs.map { it.id }
+                if (sourceYouTubePlaylistId != null && selectedIds.none { it in remoteCounts }) {
+                    // Copy only an unchanged, complete selection.
                     val sourceSongs = mutableListOf<SongItem>()
                     try {
                         repository.getPlaylistPages(sourceYouTubePlaylistId, applyContentFilters = false).collect { page ->
@@ -315,27 +312,28 @@ class PlaylistImportManager(
                     if (sourceSongs.map { it.id } == selectedIds) {
                         val copied = repository.addPlaylistToPlaylist(remoteId, sourceYouTubePlaylistId)
                         if (copied.isSuccess) {
-                            remoteSongIds.addAll(selectedIds)
+                            remoteCounts.putAll(selectedIds.groupingBy { it }.eachCount())
                         } else {
                             // A lost response may have applied the copy. Reconcile before per-song fallback.
-                            remoteSongIds.clear()
-                            remoteSongIds.addAll(repository.playlistSongIds(remoteId))
+                            remoteCounts.clear()
+                            remoteCounts.putAll(remoteSongCounts(remoteId))
                         }
                     }
                 }
                 var failedSongCount = 0
                 var firstFailure: Throwable? = null
-                uniqueSongs.forEachIndexed { index, song ->
-                    if (database.dao().checkInPlaylist(playlist.id, song.id) == 0) {
-                        if (remoteSongIds.add(song.id)) {
-                            val addResult = addRemoteSong(remoteId, song.id)
+                importSongs.forEach { song ->
+                    val occurrence = nextOccurrence(song)
+                    if (database.dao().checkInPlaylist(playlist.id, song.id) < occurrence) {
+                        if (remoteCounts.getOrElse(song.id) { 0 } < occurrence) {
+                            val addResult = addRemoteSong(remoteId, song.id, occurrence)
                             if (addResult.isFailure) {
-                                remoteSongIds.remove(song.id)
                                 failedSongCount++
                                 if (firstFailure == null) firstFailure = addResult.exceptionOrNull()
-                                onProgress(importedSongCount, uniqueSongs.size, song)
-                                return@forEachIndexed
+                                onProgress(importedSongCount, importSongs.size, song)
+                                return@forEach
                             }
+                            remoteCounts[song.id] = occurrence
                         }
                         val persisted =
                             database.useWriterConnection { connection ->
@@ -344,12 +342,13 @@ class PlaylistImportManager(
                                         playlist,
                                         song,
                                         database.dao().nextPlaylistPosition(playlist.id),
+                                        occurrence,
                                     )
                                 }
                             }
                         if (persisted) importedSongCount++
                     }
-                    onProgress(importedSongCount, uniqueSongs.size, song)
+                    onProgress(importedSongCount, importSongs.size, song)
                 }
                 if (failedSongCount > 0) {
                     return Result.failure(
@@ -364,6 +363,8 @@ class PlaylistImportManager(
             }
             Result.success(ImportResult(playlist, importedSongCount))
         } catch (error: CancellationException) {
+            val partial = resumablePlaylist
+            if (partial != null) throw CancelledImportException(partial, importedSongCount, error)
             throw error
         } catch (error: Exception) {
             val partial = resumablePlaylist
@@ -372,7 +373,7 @@ class PlaylistImportManager(
                     IncompleteImportException(
                         playlist = partial,
                         importedSongCount = importedSongCount,
-                        failedSongCount = (songs.distinctBy { it.id }.size - importedSongCount).coerceAtLeast(1),
+                        failedSongCount = (importSongs.size - importedSongCount).coerceAtLeast(1),
                         cause = error,
                     )
                 } else {
@@ -403,38 +404,52 @@ class PlaylistImportManager(
         repeat(RESOLVE_RETRIES) { attempt ->
             try {
                 return track.videoId?.let { repository.getSongMetadata(it) }
-                    ?: repository
-                        .searchFiltered(searchQuery, SearchFilter.SONG)
-                        .items
-                        .filterIsInstance<SongItem>()
-                        .firstOrNull()
+                    ?: bestTrackMatch(
+                        track,
+                        repository
+                            .searchFiltered(
+                                searchQuery,
+                                SearchFilter.SONG,
+                                allowOfflineFallback = false,
+                            ).items
+                            .filterIsInstance<SongItem>(),
+                    )
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
-                if (!shouldRetryTrackResolution(attempt)) return null
+            } catch (error: Exception) {
+                if (!shouldRetryTrackResolution(attempt)) throw ImportException(ImportErrorKey.ResolutionFailed, error)
                 delay((RESOLVE_RETRY_DELAY_MILLIS * (attempt + 1)).milliseconds)
             }
         }
         return null
     }
 
+    private suspend fun remoteSongCounts(playlistId: String): Map<String, Int> {
+        val counts = mutableMapOf<String, Int>()
+        repository.getPlaylistPages(playlistId, applyContentFilters = false).collect { page ->
+            page.sections.playlistSongOccurrences().forEach { song -> counts[song.id] = counts.getOrElse(song.id) { 0 } + 1 }
+        }
+        return counts
+    }
+
     private suspend fun addRemoteSong(
         playlistId: String,
         songId: String,
+        occurrence: Int,
     ): Result<Unit> {
         var failure: Result<Unit> = repository.addToPlaylist(playlistId, songId)
         repeat(REMOTE_ADD_RETRIES) { attempt ->
             if (failure.isSuccess) return failure
-            val remoteSongIds =
+            val remoteCounts =
                 try {
-                    Result.success(repository.playlistSongIds(playlistId))
+                    Result.success(remoteSongCounts(playlistId))
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
                     Result.failure(error)
                 }
-            if (remoteSongIds.getOrNull()?.contains(songId) == true) return Result.success(Unit)
-            if (!shouldRetryRemoteAdd(attempt, remoteSongIds.isSuccess)) return failure
+            if ((remoteCounts.getOrNull()?.get(songId) ?: 0) >= occurrence) return Result.success(Unit)
+            if (!shouldRetryRemoteAdd(attempt, remoteCounts.isSuccess)) return failure
             delay((REMOTE_ADD_RETRY_DELAY_MILLIS * (attempt + 1)).milliseconds)
             failure = repository.addToPlaylist(playlistId, songId)
         }
@@ -445,9 +460,10 @@ class PlaylistImportManager(
         playlist: PlaylistEntity,
         song: SongItem,
         nextPosition: Int,
+        occurrence: Int,
     ): Boolean {
         val dao = database.dao()
-        if (dao.checkInPlaylist(playlist.id, song.id) > 0) return false
+        if (dao.checkInPlaylist(playlist.id, song.id) >= occurrence) return false
         if (dao.getSongById(song.id) == null) {
             dao.upsert(song.toEntity())
             song.artists.forEachIndexed { artistIndex, artist ->
@@ -520,6 +536,12 @@ class PlaylistImportManager(
         val importedSongCount: Int,
     )
 
+    class CancelledImportException(
+        val playlist: PlaylistEntity,
+        val importedSongCount: Int,
+        override val cause: CancellationException,
+    ) : CancellationException("Playlist import cancelled")
+
     class IncompleteImportException(
         val playlist: PlaylistEntity,
         val importedSongCount: Int,
@@ -534,6 +556,7 @@ class PlaylistImportManager(
         val directReference: String? = null,
         val isResolvedLocalReference: Boolean = false,
         val album: String = "",
+        val durationSeconds: Long? = null,
     )
 
     companion object {
@@ -571,6 +594,36 @@ class PlaylistImportManager(
             if (value.length >= 3 && value[0].isLetter() && value[1] == ':' && value[2] in setOf('\\', '/')) return true
             val scheme = uriScheme(value)
             return scheme == null || scheme.equals("file", ignoreCase = true)
+        }
+
+        internal fun bestTrackMatch(
+            track: CsvTrack,
+            candidates: List<SongItem>,
+        ): SongItem? {
+            fun normalized(value: String): String = value.lowercase().filter(Char::isLetterOrDigit)
+            val title = normalized(track.title)
+            if (title.isEmpty()) return null
+            val artist = normalized(track.artist)
+            val album = normalized(track.album)
+            return candidates
+                .filter { song ->
+                    normalized(song.title) == title &&
+                        (
+                            artist.isEmpty() || normalized(song.artists.joinToString { it.name }) == artist ||
+                                track.artist.split(',').all { sourceArtist ->
+                                    song.artists.any { normalized(it.name) == normalized(sourceArtist) }
+                                }
+                        ) &&
+                        (
+                            track.durationSeconds == null || song.duration == null ||
+                                abs(track.durationSeconds - song.duration) <= 5
+                        )
+                }.sortedWith(
+                    compareByDescending<SongItem> { album.isNotEmpty() && normalized(it.album?.name.orEmpty()) == album }
+                        .thenBy { song ->
+                            track.durationSeconds?.let { duration -> song.duration?.let { abs(duration - it) } } ?: Long.MAX_VALUE
+                        },
+                ).firstOrNull()
         }
 
         internal fun resolutionSearchQuery(track: CsvTrack): String? {

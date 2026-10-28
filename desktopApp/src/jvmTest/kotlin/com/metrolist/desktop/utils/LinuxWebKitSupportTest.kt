@@ -5,13 +5,45 @@ import com.sun.jna.Platform
 import org.junit.Assume.assumeNoException
 import org.junit.Assume.assumeTrue
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LinuxWebKitSupportTest {
+    @Test
+    fun installCommandsMatchTheHostDistribution() {
+        assertEquals("sudo pacman -S webkit2gtk-4.1", linuxWebKitInstallCommand("ID=arch"))
+        assertEquals("sudo dnf install webkit2gtk4.1", linuxWebKitInstallCommand("ID_LIKE=\"rhel fedora\""))
+        assertEquals("sudo zypper install libwebkit2gtk-4_1-0", linuxWebKitInstallCommand("ID=opensuse"))
+        assertEquals("sudo apt install libwebkit2gtk-4.1-0", linuxWebKitInstallCommand("ID=ubuntu"))
+        assertEquals(null, linuxWebKitInstallCommand("ID=unknown"))
+        assertEquals(null, linuxWebKitInstallCommand(null))
+    }
+
+    @Test
+    fun stalledLdconfigIsTerminatedWithoutWaitingForOutputEof() {
+        assumeTrue(Platform.isLinux())
+        val process = ProcessBuilder("sh", "-c", "printf 'partial output'; exec sleep 10").start()
+        assertNull(readLdconfigCache(timeoutMillis = 50) { process })
+        assertTrue(process.waitFor(2, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun successfulLdconfigOutputIsReadBeforeCheckingLibraries() {
+        assumeTrue(Platform.isLinux())
+        assertEquals(
+            "$LINUX_WEBKIT_SONAME\n$LINUX_JAVASCRIPTCORE_SONAME",
+            readLdconfigCache {
+                ProcessBuilder("sh", "-c", "printf '%s\\n%s' '$LINUX_WEBKIT_SONAME' '$LINUX_JAVASCRIPTCORE_SONAME'").start()
+            },
+        )
+        assertNull(readLdconfigCache { ProcessBuilder("sh", "-c", "exit 1").start() })
+    }
+
     @Test
     fun linuxUsesSharedMemoryUnlessTheEnvironmentAlreadySpecifiesTransport() {
         val variable = "WEBKIT_DMABUF_RENDERER_FORCE_SHM"

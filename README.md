@@ -4,14 +4,14 @@
       <h1>Metrolist [KMP]</h1>
       <h3>A Material Design YouTube Music client for Android, iOS and desktop</h3>
       <div style="display: flex; gap: 1rem;">
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases">
-          <img src="https://img.shields.io/github/v/release/MetrolistGroup/Metrolist?style=for-the-badge&labelColor=0d1117" alt="Latest release" />
+        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases">
+          <img src="https://img.shields.io/github/v/release/MetrolistGroup/Metrolist-KMP?style=for-the-badge&labelColor=0d1117" alt="Latest release" />
         </a>
         <a href="https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE">
           <img src="https://img.shields.io/github/license/MetrolistGroup/metrolist?style=for-the-badge&labelColor=0d1117" alt="License" />
         </a>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases">
-          <img src="https://img.shields.io/github/downloads/MetrolistGroup/Metrolist/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" />
+        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases">
+          <img src="https://img.shields.io/github/downloads/MetrolistGroup/Metrolist-KMP/total?style=for-the-badge&labelColor=0d1117" alt="Downloads" />
         </a>
       </div>
   </div>
@@ -69,12 +69,12 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 - Discord Rich Presence and scrobbling through Last.fm and ListenBrainz
 - No ads
 - Listen Together for shared playback online
-- Casting to Google Cast, F-Cast and SONOS devices, and over DLNA
+- Casting to Google Cast, F-Cast and SONOS devices, and over DLNA (Android and desktop)
 - Backup and playlist imports from 30+ clients and 6 services
 - Music recognition through Shazam
 - Lyrics with translation and romanization
 - Translations in over 15 languages
-- Video playback
+- Video playback (Android and desktop)
 - Content filters for AI-generated content, explicit-only playback and SFW-only playback
 - Canvas from Apple Music, Spotify and YouTube Music
 - Player, thumbnail, miniplayer and background styles
@@ -89,7 +89,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
 <h1><a id="download-now"></a>Download now</h1>
 
 <p>
-  <a href="https://metrolist.cc">Choose a download for your device</a>
+  <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">Choose a KMP release for your device</a>
 </p>
 
 <table>
@@ -98,12 +98,12 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <h2>Windows</h2>
       <p>Windows 10+ · x64</p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-Windows-64.exe">
+        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">
           <img alt="Download the Windows installer (.exe)" src="assets/badges/platform/windows-installer.svg">
         </a>
       </p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-Windows-64.zip">
+        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest/download/Metrolist-Desktop-windows.zip">
           <img alt="Download the portable Windows package (.zip)" src="assets/badges/platform/windows-portable.svg">
         </a>
       </p>
@@ -111,13 +111,14 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
     <td align="center" valign="top" width="33%">
       <h2>macOS</h2>
       <p>macOS 15+ · pick your chip</p>
+      <p><sub>Unsigned app: see <a href="docs/desktop.md#macos-first-launch">first-launch steps</a>.</sub></p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-macOS-arm.dmg">
+        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">
           <img alt="Download Metrolist for macOS on Apple silicon (.dmg)" src="assets/badges/platform/macos-apple-silicon.svg">
         </a>
       </p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-macos-intel.dmg">
+        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">
           <img alt="Download Metrolist for macOS on Intel (.dmg)" src="assets/badges/platform/macos-intel.svg">
         </a>
       </p>
@@ -126,7 +127,7 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <h2>iOS</h2>
       <p>iPhone &amp; iPad · iOS 17+</p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-iOS.ipa">
+        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest/download/Metrolist.ipa">
           <img alt="Download the iOS IPA package" src="assets/badges/platform/ios-ipa.svg">
         </a>
       </p>
@@ -138,28 +139,24 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <h2>Android</h2>
       <p>Android 9+</p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist.apk">
+        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest/download/Metrolist-KMP.apk">
           <img alt="Download the stable Android APK" src="assets/badges/platform/android-stable.svg">
         </a>
       </p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases/download/nightly/Metrolist.apk">
-          <img alt="Download the nightly Android APK with Cast" src="assets/badges/platform/android-nightly.svg">
-        </a>
+        <a href="docs/releasing.md#tester-releases">Tester builds and distribution</a>
       </p>
     </td>
     <td align="center" valign="top" width="33%">
       <h2>Linux</h2>
       <p>x86_64 · AppImage or packages</p>
       <p>
-        <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest/download/Metrolist-Linux-64.appimage">
+        <a href="https://github.com/MetrolistGroup/Metrolist-KMP/releases/latest">
           <img alt="Download the x86_64 Linux AppImage" src="assets/badges/platform/linux-appimage.svg">
         </a>
       </p>
       <p>
-        <a href="https://flathub.org/apps/com.metrolist.desktop">
-          <img alt="Get the Flatpak package from Flathub" src="assets/badges/platform/linux-flatpak.svg">
-        </a>
+        <a href="docs/desktop.md#flatpak">Build and install Flatpak locally</a>
       </p>
       <p>
         <a href="https://aur.archlinux.org/packages/metrolist-bin">
@@ -174,12 +171,13 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
     </td>
     <td align="center" valign="top" width="33%">
       <h2>Android stores</h2>
-      <p>Install through an app client or catalog</p>
+      <p>Use Obtainium for KMP releases.</p>
       <p>
-        <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MetrolistGroup/Metrolist/">
-          <img alt="Add the Metrolist repository to Obtainium" src="assets/badges/platform/store-obtainium.svg">
+        <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MetrolistGroup/Metrolist-KMP/">
+          <img alt="Add the Metrolist KMP repository to Obtainium" src="assets/badges/platform/store-obtainium.svg">
         </a>
       </p>
+      <p><sub>These catalogs list the separate Android app (<code>com.metrolist.music</code>), not KMP (<code>com.metrolist.music.kmp</code>).</sub></p>
       <p>
         <a href="https://apt.izzysoft.de/fdroid/index/apk/com.metrolist.music">
           <img alt="Find Metrolist in the IzzyOnDroid F-Droid repository" src="assets/badges/platform/store-izzyondroid.svg">

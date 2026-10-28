@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Message
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -63,9 +62,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import com.metrolist.android.ui.isTrustedLoginUrl
+import com.metrolist.android.ui.openExternalLoginUrl
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.authentication_data_extraction_failed
 import com.metrolist.shared.generated.resources.back
@@ -102,6 +104,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
 private enum class LoginStage {
@@ -144,6 +147,7 @@ internal suspend fun awaitLoginAuthData(
 internal enum class LoginNavigationAction {
     LOAD_IN_CURRENT_WEBVIEW,
     LOAD_IN_MAIN_WEBVIEW,
+    OPEN_IN_BROWSER,
     BLOCK,
 }
 
@@ -157,8 +161,12 @@ internal fun loginNavigationAction(
             LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
         }
 
-        scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true) -> {
+        scheme.equals("https", ignoreCase = true) && isTrustedLoginUrl(url, "https://music.youtube.com") -> {
             if (isPopup) LoginNavigationAction.LOAD_IN_MAIN_WEBVIEW else LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
+        }
+
+        scheme.equals("https", ignoreCase = true) -> {
+            LoginNavigationAction.OPEN_IN_BROWSER
         }
 
         else -> {
@@ -166,6 +174,8 @@ internal fun loginNavigationAction(
         }
     }
 
+// Google sign-in requires JavaScript; navigation is restricted and file/content access and mixed content are disabled.
+@SuppressLint("SetJavaScriptEnabled")
 private fun WebSettings.configureForLogin(userAgent: String) {
     javaScriptEnabled = true
     domStorageEnabled = true
@@ -187,7 +197,7 @@ private fun WebView.disposeLoginWebView() {
     destroy()
 }
 
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+@SuppressLint("JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoginScreen(
@@ -353,6 +363,12 @@ fun LoginScreen(
                 true
             }
 
+            LoginNavigationAction.OPEN_IN_BROWSER -> {
+                openExternalLoginUrl(context, url)
+                disposePopup(parent, popup)
+                true
+            }
+
             LoginNavigationAction.BLOCK -> {
                 disposePopup(parent, popup)
                 true
@@ -480,8 +496,7 @@ fun LoginScreen(
                                         error: WebResourceError,
                                     ) {
                                         super.onReceivedError(view, request, error)
-                                        Log.e(
-                                            "LoginScreen",
+                                        Timber.tag("LoginScreen").e(
                                             "WebView error: ${error.description} (${error.errorCode}) for ${request?.url?.host}",
                                         )
                                         if (request?.isForMainFrame != true) return
@@ -497,8 +512,11 @@ fun LoginScreen(
                                         return handleNavigation(request.url)
                                     }
 
-                                    private fun handleNavigation(uri: Uri): Boolean =
-                                        loginNavigationAction(uri.toString(), uri.scheme, isPopup = false) == LoginNavigationAction.BLOCK
+                                    private fun handleNavigation(uri: Uri): Boolean {
+                                        val action = loginNavigationAction(uri.toString(), uri.scheme, isPopup = false)
+                                        if (action == LoginNavigationAction.OPEN_IN_BROWSER) openExternalLoginUrl(context, uri.toString())
+                                        return action != LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
+                                    }
                                 }
                             settings.configureForLogin(WebSettings.getDefaultUserAgent(webViewContext))
                             webChromeClient =
@@ -668,7 +686,7 @@ fun LoginScreen(
                             Button(
                                 onClick = {
                                     val account = selectedAccount ?: return@Button
-                                    if (account.isSelected) {
+                                    if (account.isSelected || account.selectionDataSyncId("") != null) {
                                         loginStage = LoginStage.Completing
                                         coroutineScope.launch {
                                             val authData =
@@ -677,10 +695,14 @@ fun LoginScreen(
                                                     loginStage = LoginStage.Authenticating
                                                     return@launch
                                                 }
-                                            finalizeLogin(authData)
+                                            val identity = account.selectionDataSyncId(authData.dataSyncId)
+                                            if (identity != null) finalizeLogin(authData.copy(dataSyncId = identity))
                                         }
-                                    } else {
+                                    } else if (!account.signinUrl.isNullOrBlank()) {
                                         navigateToSignInUrl(account.signinUrl)
+                                    } else {
+                                        errorMessage = loginError
+                                        loginStage = LoginStage.Authenticating
                                     }
                                 },
                                 shapes = ButtonDefaults.shapes(),

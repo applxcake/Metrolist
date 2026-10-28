@@ -75,7 +75,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.LocalIsTv
-import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -238,7 +237,7 @@ internal fun SearchResultRow(
     onResultSelected: (SettingsPageId, String?) -> Unit,
 ) {
     val title = result.item?.title ?: result.page.title
-    val supportingText = result.item?.let { result.context ?: result.page.title } ?: result.page.subtitle
+    val supportingText = result.context ?: if (result.item != null) result.page.title else result.page.subtitle
     Surface(
         onClick = { onResultSelected(result.page.id, result.item?.id) },
         modifier = Modifier.fillMaxWidth(),
@@ -262,15 +261,11 @@ internal fun SearchResultRow(
                 Text(
                     highlightSearchMatches(title, query),
                     style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    modifier = Modifier.singleLineMarquee(),
                 )
                 Text(
                     highlightSearchMatches(supportingText, query),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.singleLineMarquee(),
                 )
                 if (result.item != null && supportingText != result.page.title) {
                     Text(
@@ -320,47 +315,58 @@ internal fun rememberSettingsSearchResults(
     query: String,
 ): List<SettingsSearchResult> {
     val normalized = query.trim().lowercase()
-    return remember(registry, normalized) {
-        if (normalized.isBlank()) {
-            emptyList()
-        } else {
-            registry.pages
-                .flatMap { page ->
-                    buildList {
-                        if (page.title.lowercase().contains(normalized) || page.subtitle.lowercase().contains(normalized)) {
-                            add(SettingsSearchResult(page, null))
-                        }
-                        if (!page.custom) {
-                            page.groups.forEach { group ->
-                                group.items.forEach { item ->
-                                    if (
-                                        page.id == SettingsPageId.HIDDEN_LIBRARY_ITEMS ||
-                                        page.id == SettingsPageId.BLOCKED_SONGS ||
-                                        page.id == SettingsPageId.BLOCKED_ARTISTS
-                                    ) {
-                                        return@forEach
-                                    }
-                                    val titleMatches = item.title.lowercase().contains(normalized)
-                                    val descriptionMatches =
-                                        item.description
-                                            .orEmpty()
-                                            .lowercase()
-                                            .contains(normalized)
-                                    val groupMatches = group.title.lowercase().contains(normalized)
-                                    if (titleMatches || descriptionMatches || groupMatches) {
-                                        val context =
-                                            when {
-                                                descriptionMatches -> item.description
-                                                groupMatches -> group.title
-                                                else -> item.description
-                                            }
-                                        add(SettingsSearchResult(page, item, context))
-                                    }
+    return remember(registry, normalized) { settingsSearchResults(registry, normalized) }
+}
+
+internal fun settingsSearchResults(
+    registry: SettingsUiRegistry,
+    normalized: String,
+): List<SettingsSearchResult> =
+    if (normalized.isBlank()) {
+        emptyList()
+    } else {
+        registry.pages
+            .flatMap { page ->
+                buildList {
+                    val matchingTerm = page.searchTerms.firstOrNull { it.contains(normalized, ignoreCase = true) }
+                    if (page.title.lowercase().contains(normalized) || page.subtitle.lowercase().contains(normalized) ||
+                        matchingTerm != null
+                    ) {
+                        add(SettingsSearchResult(page, null, matchingTerm))
+                    }
+                    if (!page.custom) {
+                        page.groups.forEach { group ->
+                            group.items.forEach { item ->
+                                if (
+                                    page.id == SettingsPageId.HIDDEN_LIBRARY_ITEMS ||
+                                    page.id == SettingsPageId.BLOCKED_SONGS ||
+                                    page.id == SettingsPageId.BLOCKED_ARTISTS
+                                ) {
+                                    return@forEach
+                                }
+                                val titleMatches = item.title.lowercase().contains(normalized)
+                                val descriptionMatches =
+                                    item.description
+                                        .orEmpty()
+                                        .lowercase()
+                                        .contains(normalized)
+                                val groupMatches = group.title.lowercase().contains(normalized)
+                                val matchingValue =
+                                    (item.choices.map { it.label } + listOfNotNull(item.valueLabel))
+                                        .firstOrNull { it.contains(normalized, ignoreCase = true) }
+                                if (titleMatches || descriptionMatches || groupMatches || matchingValue != null) {
+                                    val context =
+                                        when {
+                                            matchingValue != null -> matchingValue
+                                            descriptionMatches -> item.description
+                                            groupMatches -> group.title
+                                            else -> item.description
+                                        }
+                                    add(SettingsSearchResult(page, item, context))
                                 }
                             }
                         }
                     }
-                }.distinctBy { it.page.id to it.item?.id }
-        }
+                }
+            }.distinctBy { it.page.id to it.item?.id }
     }
-}

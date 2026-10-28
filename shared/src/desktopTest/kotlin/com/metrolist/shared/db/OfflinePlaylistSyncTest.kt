@@ -69,6 +69,7 @@ class OfflinePlaylistSyncTest {
                 for (connected in listOf(false, true)) {
                     PlaybackNetworkStateStore.publish(previousNetwork.copy(connected = connected))
                     assertTrue(repository.getPlaylistPageData("PLtest").isOffline)
+                    assertTrue(repository.getPlaylistResult("PLtest", allowOfflineFallback = false).isFailure)
                     val result = database.loadAndCachePlaylist(repository, "PLtest")
 
                     assertEquals(listOf(songs.first().id), result.playlistSongs().map { it.id })

@@ -32,6 +32,7 @@ data class SongItem(
     val isLocal: Boolean = false,
     val uploadEntityId: String? = null,
     val playlistSetVideoId: String? = null,
+    val playlistAddedOrder: Int? = null,
     val podcastId: String? = null,
     val year: Int? = null,
     val trackNumber: Int? = null,
@@ -47,6 +48,7 @@ data class SongItem(
     val explicitness: Boolean? = null,
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
+    val playlistLocalMappingId: Int? = null,
 ) : YTItem()
 
 val SongItem.artworkExplicitness: Boolean?
@@ -79,6 +81,15 @@ data class AlbumItem(
     override val libraryUpdatedAt: Long? = null,
     val isDownloaded: Boolean = false,
 ) : YTItem()
+
+fun albumTotalDuration(
+    album: AlbumItem,
+    songs: List<SongItem>,
+): Long? =
+    album.duration?.takeIf { it > 0 } ?: songs
+        .takeIf { album.songCount != null && it.size == album.songCount && it.isNotEmpty() }
+        ?.takeIf { it.all { song -> song.duration != null && song.duration > 0 } }
+        ?.sumOf { requireNotNull(it.duration) }
 
 @Serializable
 data class ArtistItem(
@@ -166,7 +177,7 @@ data class EpisodeItem(
     override val libraryUpdatedAt: Long? = null,
 ) : YTItem()
 
-internal fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =
+fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =
     when (this) {
         is SongItem -> isLocal || id in cachedSongIds
         is EpisodeItem -> id in cachedSongIds
@@ -296,11 +307,13 @@ data class BrowsePageData(
 data class SearchSummary(
     val title: String,
     val items: List<YTItem>,
+    val isTopResult: Boolean = false,
 )
 
 @Serializable
 data class SearchSummaryPage(
     val summaries: List<SearchSummary>,
+    val onlineSearchFailed: Boolean = false,
 )
 
 @Serializable
@@ -339,6 +352,7 @@ fun List<YTItem>.filterEpisodeSearchResults(filter: SearchFilter): List<YTItem> 
 data class SearchResultPage(
     val items: List<YTItem>,
     val continuation: String? = null,
+    val onlineSearchFailed: Boolean = false,
 )
 
 @Serializable

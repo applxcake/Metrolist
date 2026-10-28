@@ -31,7 +31,9 @@ internal suspend fun recoverPlaybackResource(
     sourceSong: SongItem,
     budget: PlaybackRecoveryBudget,
 ): RecoveryResourceResult {
-    if (action == PlaybackRecoveryAction.RETRY_SAME_URL || action == PlaybackRecoveryAction.REBUILD_RENDERER) {
+    val localSong = sourceSong.isLocal || videoId.startsWith("local_")
+    val failedLocalResource = !localSong && currentResource?.url?.let { it.startsWith("content://") || it.startsWith("file:") } == true
+    if (!failedLocalResource && (action == PlaybackRecoveryAction.RETRY_SAME_URL || action == PlaybackRecoveryAction.REBUILD_RENDERER)) {
         return RecoveryResourceResult(currentResource, budget)
     }
     if (budget.requestsRemaining <= 0) return RecoveryResourceResult(null, budget)
@@ -44,7 +46,7 @@ internal suspend fun recoverPlaybackResource(
     }
 
     if (
-        action == PlaybackRecoveryAction.INVALIDATE_NETWORK && retryNetworkResource &&
+        !failedLocalResource && action == PlaybackRecoveryAction.INVALIDATE_NETWORK && retryNetworkResource &&
         currentResource?.expiresAt?.let { it > now } == true
     ) {
         return RecoveryResourceResult(currentResource, budget)
@@ -54,14 +56,18 @@ internal suspend fun recoverPlaybackResource(
     return try {
         val resource =
             withContext(Dispatchers.IO) {
-                streamResolver.refresh(videoId, hints, AudioQuality.AUTO, sourceSong = sourceSong)
+                if (localSong) {
+                    streamResolver.refresh(videoId, hints, AudioQuality.AUTO, sourceSong = sourceSong)
+                } else {
+                    streamResolver.resolveRemote(videoId, hints, AudioQuality.AUTO, sourceSong = sourceSong, refresh = true)
+                }
             }
         RecoveryResourceResult(resource, nextBudget)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         RecoveryResourceResult(
-            PlaybackRecoveryPolicy.retainCurrentResourceAfterFailedRefresh(action, currentResource),
+            PlaybackRecoveryPolicy.retainCurrentResourceAfterFailedRefresh(action, currentResource.takeUnless { failedLocalResource }),
             nextBudget,
             e,
         )

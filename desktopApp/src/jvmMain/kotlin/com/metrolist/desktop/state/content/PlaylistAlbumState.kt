@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.DesktopNavigation
-import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
@@ -23,7 +22,10 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playlist.PlaylistChanges
+import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
+import com.metrolist.shared.playlist.addSongToStoredPlaylist
 import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.moveSongInLocalPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.playlist.removeStoredPlaylistCover
 import com.metrolist.shared.playlist.setStoredPlaylistBookmarked
@@ -66,6 +68,8 @@ object PlaylistAlbumState {
         private set
     var isPlaylistBookmarked by mutableStateOf(false)
         private set
+    var playlistHasMore by mutableStateOf(false)
+        private set
     var isPlaylistLoading by mutableStateOf(false)
     var playlistLoadError by mutableStateOf<Exception?>(null)
         private set
@@ -79,6 +83,8 @@ object PlaylistAlbumState {
     var selectedAlbumId by mutableStateOf<String?>(null)
     var albumPageData by mutableStateOf<AlbumPage?>(null)
     private var unfilteredAlbumPageData: AlbumPage? = null
+    var albumLoadFailed by mutableStateOf(false)
+        private set
     var isAlbumLoading by mutableStateOf(false)
     var selectedAlbumIdSetter: String? = null
 
@@ -114,6 +120,7 @@ object PlaylistAlbumState {
         }
         selectedPlaylistId = id
         playlistLoadError = null
+        playlistHasMore = unfilteredPlaylistData.isEmpty() || playlistHasMore
         selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         selectedAlbumId = null
@@ -148,9 +155,12 @@ object PlaylistAlbumState {
                             )
                         val songItems =
                             localSongs.map {
-                                it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId)
+                                it.toSongItem().copy(
+                                    playlistLocalMappingId = if (headerItem.isLocal) it.map.id else null,
+                                )
                             }
                         if (selectedPlaylistId == id) {
+                            playlistHasMore = !hasCompleteStoredPlaylist(localPlaylist.playlist, songItems.size)
                             playlistTrackCount = songItems.size
                             isPlaylistBookmarked = localPlaylist.playlist.bookmarkedAt != null
                             unfilteredPlaylistData = mapOf("header" to listOf(headerItem), "songs" to songItems)
@@ -162,7 +172,18 @@ object PlaylistAlbumState {
                     val targetFetchId = localPlaylist?.playlist?.browseId ?: id
                     val unfilteredResult =
                         withContext(Dispatchers.IO) {
-                            database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, targetFetchId)
+                            database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, targetFetchId) { firstPage ->
+                                withContext(Dispatchers.Main) {
+                                    if (selectedPlaylistId == id) {
+                                        if (playlistHasMore || unfilteredPlaylistData.playlistSongs().isEmpty()) {
+                                            playlistHasMore = firstPage.hasMore
+                                            playlistTrackCount = firstPage.songs.size
+                                            unfilteredPlaylistData = firstPage.sections
+                                            playlistData = unfilteredPlaylistData.withoutBlockedContent()
+                                        }
+                                    }
+                                }
+                            }
                         }
                     val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
                     val storedCustom =
@@ -204,6 +225,7 @@ object PlaylistAlbumState {
                             }.getOrDefault(false)
                         }
                     if (selectedPlaylistId == id) {
+                        playlistHasMore = false
                         playlistTrackCount = unfilteredResult.playlistSongs().size
                         isPlaylistBookmarked = isBookmarked
                         unfilteredPlaylistData =
@@ -224,6 +246,16 @@ object PlaylistAlbumState {
             }
     }
 
+    fun withCompletePlaylist(action: (List<SongItem>) -> Unit) {
+        val id = selectedPlaylistId ?: return
+        AppState.scope.launch {
+            val complete = awaitCompletePlaylist(playlistLoadJob) { playlistHasMore }
+            if (selectedPlaylistId == id && complete) {
+                action(playlistData.playlistSongs())
+            }
+        }
+    }
+
     private var bookmarkJob: Job? = null
 
     fun toggleSelectedPlaylistBookmark() {
@@ -231,7 +263,7 @@ object PlaylistAlbumState {
         val id = selectedPlaylistId ?: return
         val playlist = playlistData["header"]?.firstOrNull() as? PlaylistItem ?: return
         val bookmarked = !isPlaylistBookmarked
-        val songCount = playlistTrackCount
+        val songCount = playlistTrackCount.takeUnless { playlistHasMore }
         bookmarkJob =
             AppState.scope.launch {
                 val result =
@@ -261,6 +293,7 @@ object PlaylistAlbumState {
         selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         selectedPlaylistId = null
+        albumLoadFailed = false
         isAlbumLoading = true
         albumLoadJob?.cancel()
         albumLoadJob =
@@ -271,12 +304,16 @@ object PlaylistAlbumState {
                             GlobalYouTubeRepository.instance.getAlbum(id)
                         }
                     if (selectedAlbumId == id) {
+                        albumLoadFailed = result == null
                         unfilteredAlbumPageData = result
                         albumPageData = result?.let(BlockedContent::filterAlbumPage)
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
+                    if (selectedAlbumId == id) albumLoadFailed = true
                 } finally {
-                    if (selectedAlbumId == id) isAlbumLoading = false
+                    if (selectedAlbumId == id && currentCoroutineContext().isActive) isAlbumLoading = false
                 }
             }
     }
@@ -311,7 +348,7 @@ object PlaylistAlbumState {
                         description = normalizedDescription,
                     )
                 }
-            if (result.isSuccess) {
+            if (result.isSuccess || result.exceptionOrNull() is PlaylistPartiallyUpdatedException) {
                 val thumbnail = pendingPlaylistThumbnail
                 fetchPlaylistData(id, thumbnail, addToHistory = false)
                 LibraryContentState.fetchLibraryData()
@@ -400,9 +437,12 @@ object PlaylistAlbumState {
 
     fun removeSong(song: SongItem) = removeSongs(listOf(song))
 
-    fun removeSongs(songs: List<SongItem>) {
-        val playlistId = selectedPlaylistId ?: return
-        if (songs.isEmpty()) return
+    fun removeSongs(
+        songs: List<SongItem>,
+        onResult: (Result<Unit>) -> Unit = {},
+    ) {
+        val playlistId = selectedPlaylistId ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        if (songs.isEmpty()) return onResult(Result.success(Unit))
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
@@ -420,6 +460,8 @@ object PlaylistAlbumState {
                 playlistTrackCount = (playlistTrackCount - removedCount).coerceAtLeast(0)
                 playlistData = unfilteredPlaylistData.withoutBlockedContent()
             }
+            onResult(result)
+            if (result.isFailure) AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
         }
     }
 
@@ -430,7 +472,11 @@ object PlaylistAlbumState {
         val songs = playlistData.playlistSongs()
         val from =
             songs.indexOfFirst {
-                if (song.playlistSetVideoId != null) it.playlistSetVideoId == song.playlistSetVideoId else it.id == song.id
+                when {
+                    song.playlistLocalMappingId != null -> it.playlistLocalMappingId == song.playlistLocalMappingId
+                    song.playlistSetVideoId != null -> it.playlistSetVideoId == song.playlistSetVideoId
+                    else -> it.id == song.id
+                }
             }
         if (from < 0) return
         val to = (from + offset).coerceIn(0, songs.lastIndex)
@@ -443,6 +489,7 @@ object PlaylistAlbumState {
         to: Int,
     ) {
         val playlistId = selectedPlaylistId ?: return
+        if (playlistHasMore) return
         val songs = playlistData.playlistSongs()
         if (from == to) return
         val song = songs.getOrNull(from) ?: return
@@ -460,11 +507,20 @@ object PlaylistAlbumState {
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.movePlaylistSong(
-                        pending.playlistId,
-                        pending.move.setVideoId,
-                        pending.move.successorSetVideoId,
-                    )
+                    if (pending.move.localMappingId != null) {
+                        moveSongInLocalPlaylist(
+                            database,
+                            pending.playlistId,
+                            pending.move.localMappingId,
+                            pending.move.successorLocalMappingId,
+                        )
+                    } else {
+                        GlobalYouTubeRepository.instance.movePlaylistSong(
+                            pending.playlistId,
+                            checkNotNull(pending.move.setVideoId),
+                            pending.move.successorSetVideoId,
+                        )
+                    }
                 }
             if (selectedPlaylistId != pending.playlistId) return@launch
             if (result.isFailure) {
@@ -481,6 +537,7 @@ object PlaylistAlbumState {
 
     fun addSong(
         song: SongItem,
+        allowDuplicate: Boolean,
         onResult: (Result<Unit>) -> Unit,
     ) {
         val playlistId =
@@ -488,10 +545,21 @@ object PlaylistAlbumState {
                 ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
         AppState.scope.launch {
             val result =
-                withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+                try {
+                    withContext(Dispatchers.IO) {
+                        val entity = database.dao().findPlaylistEntity(playlistId)
+                        if (entity != null || playlistId.startsWith("LP")) {
+                            addSongToStoredPlaylist(database, GlobalYouTubeRepository.instance, playlistId, song, allowDuplicate)
+                        } else {
+                            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id, allowDuplicate = allowDuplicate)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
                 }
-            if (result.isSuccess) {
+            if (result.isSuccess && selectedPlaylistId == playlistId) {
                 fetchPlaylistData(playlistId, pendingPlaylistThumbnail, addToHistory = false)
             }
             onResult(result)

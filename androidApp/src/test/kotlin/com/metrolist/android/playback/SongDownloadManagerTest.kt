@@ -1,37 +1,185 @@
 package com.metrolist.android.playback
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.res.Resources
 import androidx.room.Room
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import com.russhwolf.settings.Settings as KmpSettings
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
 class SongDownloadManagerTest {
     @Test
-    fun cancellationDuringFileLookupReleasesTaskSoServiceRestartCanDrain() =
+    fun queueRestorationRunsOffCallerThreadAndEarlyCancellationWaitsForIt() =
         runBlocking {
+            val context = RuntimeEnvironment.getApplication()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val entered = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val readThread = AtomicReference<Thread>()
+            val backing = MapSettings()
+            val store =
+                object : KmpSettings by backing {
+                    override fun getString(
+                        key: String,
+                        defaultValue: String,
+                    ): String {
+                        if (key == "downloadQueueJson") {
+                            readThread.set(Thread.currentThread())
+                            entered.countDown()
+                            check(release.await(10, TimeUnit.SECONDS))
+                        }
+                        return backing.getString(key, defaultValue)
+                    }
+                }
+            val settings = Settings(store)
+            backing.putString(
+                "downloadQueueJson",
+                Json.encodeToString(
+                    listOf(
+                        DownloadRequest(SongItem("saved", "Saved", null, emptyList(), null), enqueuedAt = 1),
+                    ),
+                ),
+            )
+            Settings.replaceSharedForTest(settings)
+            var manager: SongDownloadManager? = null
+            try {
+                val downloads = SongDownloadManager(context, AudioCacheManager(context, database))
+                manager = downloads
+                assertTrue(entered.await(10, TimeUnit.SECONDS))
+                assertFalse(Thread.currentThread() === readThread.get())
+                val cancel = downloads.cancelAll()
+                assertFalse(cancel.isCompleted)
+                release.countDown()
+                cancel.join()
+                downloads.flushQueue()
+                assertEquals(
+                    "saved",
+                    downloads
+                        .queuedRequests()
+                        .single()
+                        .song.id,
+                )
+                assertEquals(DownloadQueueState.CANCELLED, downloads.queuedRequests().single().state)
+                assertFalse(downloads.hasRunnableDownloads())
+            } finally {
+                release.countDown()
+                manager?.flushQueue()
+                Settings.replaceSharedForTest(null)
+                database.close()
+            }
+        }
+
+    @Test
+    fun cancelDuringPublicationRemovesTheCommittedDownloadBeforeReleasingTheTask() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val context = notificationContext()
+            val song = SongItem("cancel-publish", "Track", null, listOf(ArtistTiny(null, "Artist")), null)
+            lateinit var downloads: SongDownloadManager
+            var cancelAtCommit = true
+            val database =
+                Room
+                    .inMemoryDatabaseBuilder(context, MusicDatabase::class.java)
+                    .setQueryCallback({ sql, _ ->
+                        if (cancelAtCommit && sql.startsWith("INSERT") && sql.contains("cached_audio")) {
+                            cancelAtCommit = false
+                            runBlocking { downloads.cancel(song).join() }
+                        }
+                    }, { it.run() })
+                    .build()
+            val bytes = ByteArray(4096)
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("fixture")
+                            .body(bytes.toResponseBody())
+                            .build()
+                    }.build()
+            val cache = AudioCacheManager(context, database, client)
+            Settings.shared.downloadQueueJson = Json.encodeToString(listOf(DownloadRequest(song, enqueuedAt = 1)))
+            downloads = SongDownloadManager(context, cache)
+            try {
+                val resource =
+                    PlaybackResource(
+                        song.id,
+                        "https://audio.example/test",
+                        emptyMap(),
+                        null,
+                        null,
+                        contentLengthBytes = bytes.size.toLong(),
+                        mimeType = "audio/mp4",
+                        requireBoundedRange = false,
+                    )
+                assertTrue(downloads.processNext { _, _ -> resource })
+                assertEquals(DownloadQueueState.CANCELLED, downloads.queuedRequests().single().state)
+                assertNull(database.dao().cachedAudio(song.id))
+                assertFalse(cache.isDownloaded(song.id))
+                assertTrue(
+                    cache
+                        .downloadDirectory()
+                        .listFiles()
+                        .orEmpty()
+                        .isEmpty(),
+                )
+            } finally {
+                downloads.flushQueue()
+                cache.downloadDirectory().deleteRecursively()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun deniedServiceStartPausesDurableWorkAndKeepsResumeNotificationAfterForegroundRemoval() =
+        runBlocking {
+            val application = RuntimeEnvironment.getApplication()
+            shadowOf(application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
             val context =
-                object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+                object : ContextWrapper(application) {
                     @Suppress("DEPRECATION")
                     private val labels =
                         object : Resources(baseContext.assets, baseContext.resources.displayMetrics, baseContext.resources.configuration) {
@@ -41,10 +189,53 @@ class SongDownloadManagerTest {
                                 id: Int,
                                 vararg formatArgs: Any,
                             ): String = id.toString()
+
+                            override fun getQuantityString(
+                                id: Int,
+                                quantity: Int,
+                                vararg formatArgs: Any,
+                            ): String = id.toString()
                         }
 
                     override fun getResources(): Resources = labels
+
+                    override fun startForegroundService(service: Intent): ComponentName? =
+                        throw IllegalStateException("Background start denied")
                 }
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val manager = SongDownloadManager(context, AudioCacheManager(context, database))
+            startKoin { modules(module { single { manager } }) }
+            try {
+                val song = SongItem("pending", "Pending", null, emptyList(), null)
+                assertFalse(manager.download(song))
+                manager.flushQueue()
+                assertEquals(DownloadQueueState.PAUSED, manager.queuedRequests().single().state)
+                assertFalse(manager.hasRunnableDownloads())
+                assertEquals(
+                    DownloadQueueState.PAUSED,
+                    Json.decodeFromString<List<DownloadRequest>>(Settings.shared.downloadQueueJson).single().state,
+                )
+                val notifications = context.getSystemService(NotificationManager::class.java)
+                notifications.cancel(SongDownloadManager.NOTIFICATION_ID)
+                val paused = shadowOf(notifications).getNotification(SongDownloadManager.PAUSED_NOTIFICATION_ID)
+                assertNotNull(paused)
+                assertEquals(SongDownloadManager.ACTION_RESUME_ALL, shadowOf(paused.actions.first().actionIntent).savedIntent.action)
+                manager.cancelAll().join()
+                manager.flushQueue()
+                assertNull(shadowOf(notifications).getNotification(SongDownloadManager.PAUSED_NOTIFICATION_ID))
+            } finally {
+                manager.flushQueue()
+                stopKoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun cancellationDuringFileLookupReleasesTaskSoServiceRestartCanDrain() =
+        runBlocking {
+            val context = notificationContext()
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val entered = CountDownLatch(1)
             val release = CountDownLatch(1)
@@ -93,5 +284,27 @@ class SongDownloadManagerTest {
                 file.delete()
                 Settings.replaceSharedForTest(null)
             }
+        }
+
+    private fun notificationContext() =
+        object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+            @Suppress("DEPRECATION")
+            private val labels =
+                object : Resources(baseContext.assets, baseContext.resources.displayMetrics, baseContext.resources.configuration) {
+                    override fun getString(id: Int): String = id.toString()
+
+                    override fun getQuantityString(
+                        id: Int,
+                        quantity: Int,
+                        vararg formatArgs: Any,
+                    ): String = id.toString()
+
+                    override fun getString(
+                        id: Int,
+                        vararg formatArgs: Any,
+                    ): String = id.toString()
+                }
+
+            override fun getResources(): Resources = labels
         }
 }

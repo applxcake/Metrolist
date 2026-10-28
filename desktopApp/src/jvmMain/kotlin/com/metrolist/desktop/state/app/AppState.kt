@@ -41,9 +41,24 @@ object AppState {
     }
 
     fun checkForUpdates() {
-        if (!OsUtil.isWindows) return
+        if (!OsUtil.isWindows || UiState.isCheckingForUpdates) return
         scope.launch {
-            UiState.availableUpdate = DesktopUpdateManager.check()
+            UiState.isCheckingForUpdates = true
+            UiState.updateCheckFailed = false
+            try {
+                DesktopUpdateManager.check().fold(
+                    onSuccess = {
+                        UiState.availableUpdate = it
+                        UiState.hasCheckedForUpdates = true
+                    },
+                    onFailure = {
+                        UiState.updateCheckFailed = true
+                        AppLogger.warning("Updates", "Update check failed", it)
+                    },
+                )
+            } finally {
+                UiState.isCheckingForUpdates = false
+            }
         }
     }
 
@@ -85,7 +100,10 @@ object AppState {
             val fallbackError = getString(Res.string.could_not_download_update_manager)
             DesktopUpdateManager.downloadAndLaunch(version).fold(
                 onSuccess = { UiState.updateManagerStarted = true },
-                onFailure = { UiState.updateDownloadError = it.message ?: fallbackError },
+                onFailure = {
+                    AppLogger.warning("Updates", "Update manager download failed", it)
+                    UiState.updateDownloadError = fallbackError
+                },
             )
             UiState.isDownloadingUpdate = false
         }

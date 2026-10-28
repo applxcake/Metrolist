@@ -388,7 +388,7 @@ kotlin {
         getByName("desktopMain") {
             dependsOn(jvmSharedMain)
             dependencies {
-                implementation(compose.desktop.currentOs)
+                implementation(libs.compose.desktop)
                 implementation(files(desktopIcu4j))
                 implementation(libs.room.runtime)
                 implementation(libs.sqlite.jdbc)

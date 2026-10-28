@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,10 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -69,10 +74,16 @@ import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMAXBUTTON
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMINBUTTON
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.exit_fullscreen
+import com.metrolist.shared.generated.resources.menu_minimize
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
+import com.metrolist.shared.generated.resources.window_maximize
+import com.metrolist.shared.generated.resources.window_restore
 import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
@@ -420,6 +431,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     val pauseTooltip by rememberUpdatedState(stringResource(Res.string.pause))
     val nextTooltip by rememberUpdatedState(stringResource(Res.string.next))
 
+    val mediaControls by PlayerState.mediaControls.collectAsState()
     var taskbarReady by remember { mutableStateOf(false) }
     val nativeMutex = remember { Mutex() }
 
@@ -435,9 +447,9 @@ fun FrameWindowScope.WindowsWindowFrame(
                     Pointer.nativeValue(procedure.windowHandle.pointer),
                     buttons =
                         listOf(
-                            ThumbnailToolbarButton(id = 0, tooltip = previousTooltip, icon = previousIcon),
-                            ThumbnailToolbarButton(id = 1, tooltip = playTooltip, icon = playIcon),
-                            ThumbnailToolbarButton(id = 2, tooltip = nextTooltip, icon = nextIcon),
+                            ThumbnailToolbarButton(id = 0, tooltip = previousTooltip, icon = previousIcon, enabled = false),
+                            ThumbnailToolbarButton(id = 1, tooltip = playTooltip, icon = playIcon, enabled = false),
+                            ThumbnailToolbarButton(id = 2, tooltip = nextTooltip, icon = nextIcon, enabled = false),
                         ),
                     onClick = { buttonId ->
                         when (buttonId) {
@@ -468,6 +480,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     LaunchedEffect(
         PlayerState.isPlaying,
         PlayerState.isPlaybackLoading,
+        mediaControls,
         taskbarReady,
         previousTooltip,
         playTooltip,
@@ -476,9 +489,6 @@ fun FrameWindowScope.WindowsWindowFrame(
     ) {
         if (!taskbarReady) return@LaunchedEffect
         val paused = !PlayerState.isPlaying || PlayerState.isPlaybackLoading
-        val isTherePrevious = PlayerState.queue.getPrevious() != null || !PlayerState.isListenTogetherGuest()
-        val isThereNext = PlayerState.queue.getNext() != null || !PlayerState.isListenTogetherGuest()
-        val canPlay = !PlayerState.isPlaybackLoading || !PlayerState.isListenTogetherGuest()
 
         withContext(Dispatchers.IO) {
             nativeMutex.withLock {
@@ -489,19 +499,19 @@ fun FrameWindowScope.WindowsWindowFrame(
                             id = 0,
                             tooltip = previousTooltip,
                             icon = previousIcon,
-                            enabled = isTherePrevious,
+                            enabled = mediaControls.previous,
                         ),
                         ThumbnailToolbarButton(
                             id = 1,
                             tooltip = if (paused) playTooltip else pauseTooltip,
                             icon = if (paused) playIcon else pauseIcon,
-                            enabled = canPlay,
+                            enabled = mediaControls.playPause,
                         ),
                         ThumbnailToolbarButton(
                             id = 2,
                             tooltip = nextTooltip,
                             icon = nextIcon,
-                            enabled = isThereNext,
+                            enabled = mediaControls.next,
                         ),
                     ),
                 )
@@ -806,14 +816,27 @@ fun CaptionButton(
     interaction: MutableInteractionSource = remember { MutableInteractionSource() },
     darkTheme: Boolean = isSystemInDarkTheme(),
 ) {
+    val label =
+        stringResource(
+            when (icon) {
+                CaptionButtonIcon.ArrowLeft -> Res.string.back
+                CaptionButtonIcon.Minimize -> Res.string.menu_minimize
+                CaptionButtonIcon.Maximize -> Res.string.window_maximize
+                CaptionButtonIcon.Restore -> Res.string.window_restore
+                CaptionButtonIcon.Close -> Res.string.close
+                CaptionButtonIcon.ExitFullscreen -> Res.string.exit_fullscreen
+            },
+        )
     var hovering by remember { mutableStateOf(false) }
     var pressing by remember { mutableStateOf(false) }
     Box(
         modifier =
             modifier
                 .size(46.dp, 32.dp)
+                .semantics { contentDescription = label }
                 .clickable(
                     onClick = onClick,
+                    role = Role.Button,
                     interactionSource = interaction,
                     indication = null,
                 ).pointerInput(Unit) {
@@ -873,7 +896,7 @@ fun CaptionButton(
                         textAlign = TextAlign.Center,
                         fontSize = if (slightlyBigger) 12.sp else 10.sp,
                     ),
-                modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center),
+                modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center).clearAndSetSemantics {},
             )
         } else {
             Icon(

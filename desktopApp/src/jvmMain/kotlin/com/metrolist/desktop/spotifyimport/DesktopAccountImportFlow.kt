@@ -18,7 +18,9 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.import_error_generic
 import com.metrolist.shared.generated.resources.import_error_load_failed
+import com.metrolist.shared.generated.resources.import_error_no_tracks_to_import
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.spotify_import_alert_title
 import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
@@ -30,6 +32,8 @@ import com.metrolist.shared.generated.resources.spotify_import_imported_none
 import com.metrolist.shared.generated.resources.spotify_import_imported_partial
 import com.metrolist.shared.generated.resources.spotify_import_imported_songs
 import com.metrolist.shared.generated.resources.spotify_imported_song
+import com.metrolist.shared.playlistimport.ImportErrorKey
+import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
@@ -150,10 +154,17 @@ internal fun DesktopAccountImportFlow(
                     logger.warning("$authenticationFailureLog: ${error.message}")
                     PlaylistImportStatusManager.fail(
                         statusId,
-                        ImportProgressState.Failed(error.message ?: signInFailed),
+                        ImportProgressState.Failed(
+                            if (error is ImportException) {
+                                resolveAccountImportError(error)
+                            } else {
+                                error.message
+                                    ?: signInFailed
+                            },
+                        ),
                     )
                     stage = DesktopAccountImportStage.LOGIN
-                    errorMessage = error.message ?: signInFailed
+                    errorMessage = if (error is ImportException) resolveAccountImportError(error) else error.message ?: signInFailed
                 } finally {
                     operationJob = null
                 }
@@ -199,10 +210,10 @@ internal fun DesktopAccountImportFlow(
                     logger.warning("$playlistFailureLog: ${error.message}")
                     PlaylistImportStatusManager.fail(
                         statusId,
-                        ImportProgressState.Failed(error.message ?: getString(Res.string.import_error_load_failed, "")),
+                        ImportProgressState.Failed(resolveAccountImportError(error)),
                     )
                     stage = DesktopAccountImportStage.PICKER
-                    errorMessage = error.message ?: getString(Res.string.import_error_load_failed, "")
+                    errorMessage = resolveAccountImportError(error)
                 } finally {
                     operationJob = null
                 }
@@ -297,3 +308,10 @@ private enum class DesktopAccountImportStage {
     PREVIEW,
     DESTINATION,
 }
+
+private suspend fun resolveAccountImportError(error: Exception): String =
+    when ((error as? ImportException)?.errorKey) {
+        ImportErrorKey.NoTracksToImport -> getString(Res.string.import_error_no_tracks_to_import)
+        null -> error.message ?: getString(Res.string.import_error_load_failed, "")
+        else -> getString(Res.string.import_error_generic)
+    }

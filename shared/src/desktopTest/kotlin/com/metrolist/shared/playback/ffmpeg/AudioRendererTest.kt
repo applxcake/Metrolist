@@ -3,7 +3,7 @@ package com.metrolist.shared.playback.ffmpeg
 import com.metrolist.shared.equalizer.AudioSpectrumMeter
 import com.metrolist.shared.equalizer.EqualizerProfile
 import com.metrolist.shared.equalizer.ParametricEqualizer
-import com.metrolist.shared.playback.assumeAudioOutputAvailable
+import com.metrolist.shared.playback.testAudioRenderer
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import java.io.ByteArrayOutputStream
@@ -14,6 +14,7 @@ import java.nio.ByteOrder
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.Control
@@ -131,6 +132,58 @@ class AudioRendererTest {
             writer.join(1_000)
             assertFalse(writer.isAlive)
             assertTrue(audioLine.writtenBytes().isEmpty())
+        } finally {
+            renderer.close()
+            writer.join(5_000)
+        }
+    }
+
+    @Test
+    fun muteAndFailedHardwareGainUsePcmAttenuation() {
+        for (fails in listOf(false, true)) {
+            val control =
+                object : FloatControl(FloatControl.Type.MASTER_GAIN, -20f, 0f, 0.1f, 1, 0f, "dB") {
+                    override fun setValue(value: Float) {
+                        if (fails) error("Mixer rejected gain")
+                        super.setValue(value)
+                    }
+                }
+            val line = TestSourceDataLine(control).apply { availableBytes = Int.MAX_VALUE }
+            val renderer = AudioRenderer(48_000, 1, line.line)
+            try {
+                renderer.setVolume(0f)
+                renderer.writePcmData(byteArrayOf(0xE8.toByte(), 0x03))
+                assertContentEquals(byteArrayOf(0, 0), line.writtenBytes())
+                if (fails) {
+                    renderer.setVolume(0.5f)
+                    renderer.writePcmData(byteArrayOf(0xE8.toByte(), 0x03))
+                    assertEquals(500.toShort(), ByteBuffer.wrap(line.writes.last()).order(ByteOrder.LITTLE_ENDIAN).short)
+                }
+            } finally {
+                renderer.close()
+            }
+        }
+    }
+
+    @Test
+    fun frameInvalidatedWhileWaitingForOutputCannotEnterNewGeneration() {
+        val line = TestSourceDataLine()
+        val renderer = AudioRenderer(48_000, 1, line.line)
+        val current = AtomicBoolean(true)
+        val writer = thread(isDaemon = true) { renderer.writePcmData(byteArrayOf(1, 2)) { current.get() } }
+        try {
+            assertTrue(line.outputBlocked.await(5, TimeUnit.SECONDS))
+            current.set(false)
+            renderer.flush()
+            line.availableBytes = 4096
+            writer.join(5_000)
+            assertFalse(writer.isAlive)
+            assertTrue(line.writtenBytes().isEmpty())
+            // A dequeued old frame arriving after flush must also be rejected.
+            renderer.writePcmData(byteArrayOf(3, 4)) { current.get() }
+            assertTrue(line.writtenBytes().isEmpty())
+            renderer.writePcmData(byteArrayOf(5, 6))
+            assertContentEquals(byteArrayOf(5, 6), line.writtenBytes())
         } finally {
             renderer.close()
             writer.join(5_000)
@@ -334,8 +387,7 @@ class AudioRendererTest {
 
     @Test
     fun clockReadsDoNotWaitForBlockingDeviceWrites() {
-        assumeAudioOutputAvailable()
-        val renderer = AudioRenderer(sampleRate = 48_000, channelCount = 2)
+        val renderer = testAudioRenderer(48_000, 2)
         val writing = CountDownLatch(1)
         val clockRead = CountDownLatch(1)
         val writer =
@@ -360,8 +412,7 @@ class AudioRendererTest {
 
     @Test
     fun controlsDoNotWaitForBlockingDeviceWrites() {
-        assumeAudioOutputAvailable()
-        val renderer = AudioRenderer(sampleRate = 48_000, channelCount = 2)
+        val renderer = testAudioRenderer(48_000, 2)
         val writing = CountDownLatch(1)
         val paused = CountDownLatch(1)
         val writer =

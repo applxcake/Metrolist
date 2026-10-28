@@ -52,7 +52,7 @@ actual fun AsyncImage(
 
     Box(modifier = (if (shape != null) modifier.clip(shape) else modifier).then(sizeResolver)) {
         if (!url.isNullOrBlank() && !showImage) {
-            if (previewUrl != null && previewUrl != url) {
+            if (previewUrl != null && previewUrl != url && state !is AsyncImagePainter.State.Error) {
                 AsyncImage(previewUrl, Modifier.fillMaxSize(), contentScale = contentScale, alignment = alignment)
             } else {
                 ImageLoadingPlaceholder(

@@ -130,6 +130,8 @@ class DefaultStreamResolver(
         stateMutex.withLock {
             failedProfiles.keys.removeAll { it.videoId == videoId }
             resourceCache.keys.removeAll { it.videoId == videoId }
+            (normalFlights.filterKeys { it.videoId == videoId }.values + refreshFlights.filterKeys { it.videoId == videoId }.values)
+                .forEach { it.deferred.cancel(CancellationException("Playback resolution invalidated")) }
             normalFlights.keys.removeAll { it.videoId == videoId }
             refreshFlights.keys.removeAll { it.videoId == videoId }
             videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
@@ -218,6 +220,8 @@ class DefaultStreamResolver(
             }
         stateMutex.withLock {
             resourceCache.keys.removeAll { it.videoId == videoId }
+            (normalFlights.filterKeys { it.videoId == videoId }.values + refreshFlights.filterKeys { it.videoId == videoId }.values)
+                .forEach { it.deferred.cancel(CancellationException("Playback resolution invalidated")) }
             normalFlights.keys.removeAll { it.videoId == videoId }
             refreshFlights.keys.removeAll { it.videoId == videoId }
             videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
@@ -427,8 +431,8 @@ class DefaultStreamResolver(
                 if (flightMap[key] === flight) {
                     flightMap.remove(key)
                 }
+                flight.deferred.complete(resource)
             }
-            flight.deferred.complete(resource)
         } catch (e: CancellationException) {
             flight.deferred.cancel(e)
         } catch (e: StreamResolveException) {

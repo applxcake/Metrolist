@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.screens
 import androidx.compose.ui.unit.Dp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
@@ -17,15 +18,19 @@ object HomeShelfBuilder {
         state: HomeUiState,
         text: HomeContentText,
         pageWidth: Dp,
+        includeHidden: Boolean = false,
     ): List<HomeShelf> {
-        val sectionVisibility = Settings.shared.getHomeSectionVisibilityMap()
+        fun isVisible(
+            key: String,
+            title: String,
+        ) = includeHidden || Settings.shared.shouldShowHomeSection(key, title)
         return buildList {
             val seenItemKeys = mutableSetOf<String>()
             val seenShelfTitles = mutableSetOf<String>()
 
             val userPlaylistIds = state.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
             // Speed Dial
-            if (sectionVisibility[text.speedDial] != false) {
+            if (isVisible("speed_dial", text.speedDial)) {
                 val uniqueSpeedDial =
                     state.speedDialItems
                         .distinctBy(::canonicalHomeItemId)
@@ -54,7 +59,7 @@ object HomeShelfBuilder {
             }
 
             // Keep Listening / Listen Again
-            if (sectionVisibility[text.keepListening] != false) {
+            if (isVisible("keep_listening", text.keepListening)) {
                 val listenAgainSection =
                     state.data?.firstOrNull { section ->
                         section.browseId?.startsWith("FEmusic_listen_again") == true && section.items.any { it is SongItem }
@@ -83,7 +88,7 @@ object HomeShelfBuilder {
             }
 
             // Quick Picks (Grid)
-            if (sectionVisibility[text.quickPicks] != false) {
+            if (isVisible("quick_picks", text.quickPicks)) {
                 val uniqueQuickPicks =
                     state.quickPicks
                         .distinctBy(::canonicalHomeItemId)
@@ -104,7 +109,7 @@ object HomeShelfBuilder {
             }
 
             // Forgotten Favorites
-            if (sectionVisibility[text.forgottenFavorites] != false) {
+            if (isVisible("forgotten_favorites", text.forgottenFavorites)) {
                 val uniqueForgottenFavorites =
                     state.forgottenFavorites
                         .distinctBy(::canonicalHomeItemId)
@@ -125,7 +130,7 @@ object HomeShelfBuilder {
             }
 
             // New Releases
-            if (sectionVisibility[text.newReleases] != false) {
+            if (isVisible("new_releases", text.newReleases)) {
                 val uniqueNewReleases =
                     state.newReleases
                         .distinctBy(::canonicalHomeItemId)
@@ -145,7 +150,7 @@ object HomeShelfBuilder {
             }
 
             // Trending / Charts
-            if (sectionVisibility[text.charts] != false) {
+            if (isVisible("trending", text.charts)) {
                 val uniqueTrending =
                     state.trending
                         .distinctBy(::canonicalHomeItemId)
@@ -164,7 +169,7 @@ object HomeShelfBuilder {
             }
 
             // Album Charts
-            if (sectionVisibility[text.albumCharts] != false) {
+            if (isVisible("album_charts", text.albumCharts)) {
                 val uniqueAlbumCharts =
                     state.albumCharts
                         .distinctBy(::canonicalHomeItemId)
@@ -184,7 +189,13 @@ object HomeShelfBuilder {
 
             // Similar To
             state.similarRecommendations.forEachIndexed { index, recommendation ->
-                if (sectionVisibility["${text.similarTo} ${recommendation.artist.title}"] == false) return@forEachIndexed
+                if (!isVisible(
+                        "similar_${recommendation.artist.id}",
+                        "${text.similarTo} ${recommendation.artist.title}",
+                    )
+                ) {
+                    return@forEachIndexed
+                }
                 val uniqueSimilar =
                     recommendation.items
                         .distinctBy(::canonicalHomeItemId)
@@ -194,6 +205,7 @@ object HomeShelfBuilder {
                     add(
                         HomeShelf(
                             key = "similar_${recommendation.artist.id}_$index",
+                            visibilityKey = "similar_${recommendation.artist.id}",
                             title = title,
                             items = uniqueSimilar,
                             style = HomeShelfStyle.SIMILAR_TO,
@@ -210,7 +222,7 @@ object HomeShelfBuilder {
             }
 
             // Community Playlists
-            if (sectionVisibility[text.editorialPlaylists] != false) {
+            if (isVisible("community_playlists", text.editorialPlaylists)) {
                 val uniqueCommunity =
                     state.communityPlaylist
                         .distinctBy(::canonicalHomeItemId)
@@ -230,7 +242,7 @@ object HomeShelfBuilder {
             }
 
             // Recap Playlists
-            if (sectionVisibility[text.recapPlaylists] != false) {
+            if (isVisible("recap_playlists", text.recapPlaylists)) {
                 val uniqueRecap =
                     state.recapPlaylists
                         .distinctBy(::canonicalHomeItemId)
@@ -249,7 +261,7 @@ object HomeShelfBuilder {
             }
 
             // Podcasts
-            if (sectionVisibility[text.podcastsForYou] != false) {
+            if (isVisible("podcasts", text.podcastsForYou)) {
                 val uniquePodcasts =
                     state.podcasts
                         .distinctBy(::canonicalHomeItemId)
@@ -270,15 +282,22 @@ object HomeShelfBuilder {
             }
 
             state.sections
-                .filter { it.hasTitle && (sectionVisibility[it.title] != false) }
+                .filter { it.hasTitle && isVisible(it.visibilityKey, it.title) }
                 .forEachIndexed { index, section ->
                     val sectionTitleKey = section.title.trim().lowercase()
-                    if (seenShelfTitles.add(sectionTitleKey)) {
+                    run {
                         val uniqueItems =
                             section.items
                                 .distinctBy(::canonicalHomeItemId)
                                 .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
                         if (uniqueItems.isNotEmpty()) {
+                            val existingIndex = indexOfFirst { it.title.trim().lowercase() == sectionTitleKey }
+                            if (existingIndex >= 0) {
+                                val existing = get(existingIndex)
+                                set(existingIndex, existing.copy(items = existing.items + uniqueItems))
+                                return@run
+                            }
+                            seenShelfTitles.add(sectionTitleKey)
                             val isShuffleShelf =
                                 section.title.equals(text.quickPicks, true) || section.title.equals(text.forgottenFavorites, true)
                             val isSimilar =
@@ -287,6 +306,7 @@ object HomeShelfBuilder {
                             add(
                                 HomeShelf(
                                     key = "section_${section.browseId ?: section.title}_$index",
+                                    visibilityKey = section.visibilityKey,
                                     title = section.title,
                                     items = uniqueItems,
                                     style =
@@ -371,7 +391,7 @@ object HomeShelfBuilder {
                 }
             }
         }.filterRenderable(pageWidth)
-            .filter { sectionVisibility[it.title] != false }
+            .filter { isVisible(it.visibilityKey, it.title) }
     }
 }
 
@@ -419,3 +439,6 @@ class HomeShelfCache {
         shelves = emptyList()
     }
 }
+
+private val HomeSection.visibilityKey: String
+    get() = "section:${browseId ?: headerBrowseId ?: title}:${params.orEmpty()}"

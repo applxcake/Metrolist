@@ -66,6 +66,37 @@ class HomePageParsingTest {
                 assertEquals("Original creator", resolved[0].author)
                 assertEquals(known, resolved[1])
                 assertEquals(listOf("VLPLmissing"), requested)
+                val published = mutableListOf<PlaylistItem>()
+                assertEquals(resolved, repository.resolveMissingPlaylistCounts(listOf(missing, known)) { published += it })
+                assertEquals(listOf(resolved.first()), published)
+                assertEquals(listOf("VLPLmissing"), requested)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun unresolvedPlaylistCountIsCachedUntilSourceCountChanges() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond(
+                            """{"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Shared"},
+                        "secondSubtitle":{"runs":[{"text":"1.2K songs"}]}}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                val playlist = PlaylistItem("VLPLmissing", "Shared", null)
+                repeat(2) { assertEquals(listOf(playlist), repository.resolveMissingPlaylistCounts(listOf(playlist))) }
+                assertEquals(1, requests)
+                repository.resolveMissingPlaylistCounts(listOf(playlist.copy(songCount = "2K songs")))
+                assertEquals(2, requests)
             } finally {
                 client.close()
             }

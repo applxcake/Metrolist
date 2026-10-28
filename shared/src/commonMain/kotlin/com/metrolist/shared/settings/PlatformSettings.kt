@@ -58,3 +58,8 @@ internal fun KmpSettings.applyBatch(
         }
     }
 }
+
+internal fun KmpSettings.removeExisting(vararg keys: String) {
+    val existing = keys.filterTo(mutableSetOf(), ::hasKey)
+    if (existing.isNotEmpty()) applyBatch(emptyList(), existing)
+}

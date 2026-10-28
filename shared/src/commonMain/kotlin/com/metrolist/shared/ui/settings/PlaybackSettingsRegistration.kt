@@ -23,6 +23,7 @@ import com.metrolist.shared.utils.formatPlaybackPitch
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.utils.playbackPitchToSemitones
 import com.metrolist.shared.utils.semitonesToPlaybackPitch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -94,6 +95,14 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.loudnessLevel = LoudnessLevel.valueOf(it)
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
+            if (SettingsPageId.EQUALIZER in host.availablePages) {
+                navigation(
+                    "equalizer",
+                    stringResource(Res.string.metroeq),
+                    SettingsPageId.EQUALIZER,
+                    description = stringResource(Res.string.adjust_audio_equalizer),
+                )
+            }
             switch(
                 id = "skipSilence",
                 title = stringResource(Res.string.skip_silence),
@@ -136,7 +145,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 value = settings.seekDurationSeconds.toFloat(),
                 range = 5f..30f,
                 steps = 4,
-                valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
+                valueFormatter = { pluralStringResource(Res.plurals.seconds, it.roundToInt(), it.roundToInt()) },
             ) { settings.seekDurationSeconds = it.roundToInt() }
             if (host.platform != SettingsPlatform.DESKTOP) {
                 switch(
@@ -220,12 +229,17 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
             slider(
                 id = "crossfadeDuration",
                 title = stringResource(Res.string.crossfade_duration),
-                valueLabel = stringResource(Res.string.settings_seconds_value, settings.crossfadeDuration.roundToInt()),
+                valueLabel =
+                    pluralStringResource(
+                        Res.plurals.seconds,
+                        settings.crossfadeDuration.roundToInt(),
+                        settings.crossfadeDuration.roundToInt(),
+                    ),
                 value = settings.crossfadeDuration,
                 range = 1f..15f,
                 steps = 13,
                 enabled = settings.crossfadeEnabled,
-                valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
+                valueFormatter = { pluralStringResource(Res.plurals.seconds, it.roundToInt(), it.roundToInt()) },
             ) {
                 settings.crossfadeDuration = it.roundToInt().toFloat()
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)

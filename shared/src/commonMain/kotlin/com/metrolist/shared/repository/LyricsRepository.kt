@@ -22,7 +22,9 @@ import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.model.lyricsProviderLabel
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.utils.getSystemLanguage
+import com.metrolist.shared.utils.systemCountryCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -494,10 +496,21 @@ class LyricsRepository(
         artist: String,
         duration: Long?,
         album: String? = null,
+        skipCache: Boolean = false,
     ): LyricsWithProviderModel? {
+        if (!skipCache) {
+            databaseDao
+                ?.cachedLyrics(videoId)
+                ?.takeIf {
+                    it.provider != LyricsEntity.LYRICS_NOT_FOUND && it.lyrics.isNotBlank() &&
+                        (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
+                }?.let { return LyricsWithProviderModel(it.lyrics, it.provider) }
+        }
+        val enabled = LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders)
         var bestResult: LyricsWithProviderModel? = null
         var bestTimingKind = LyricsTimingKind.UNSYNCED
         for (provider in VIDEO_SPECIFIC_LYRICS_PROVIDERS) {
+            if (provider in LyricsProvider.userConfigurable && provider !in enabled) continue
             currentCoroutineContext().ensureActive()
             val results = fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = true)
             for (result in results.lyrics) {
@@ -1021,7 +1034,14 @@ class LyricsRepository(
                 .hashCode()
                 .toString(),
             Settings.shared.lyricsDeepLFormality,
-        ).joinToString("|")
+        ).joinToString("|").let { key ->
+            if (Settings.shared.lyricsAiProvider.startsWith("DeepL", ignoreCase = true)) {
+                val country = Settings.shared.contentCountry.takeUnless { it == GlobalYouTube.SYSTEM } ?: systemCountryCode()
+                "$key|$country"
+            } else {
+                key
+            }
+        }
 
     private fun isAlignedCachedResult(
         result: LyricsAiResult,

@@ -125,6 +125,39 @@ class MobileWorkflowsTest {
         }
 
     @Test
+    fun playlistCreationUsesSelectedDestinationAndRetainsFailureForRetry() =
+        runTest {
+            val playlist = PlaylistEntity(id = "stored", name = "Mine", browseId = "PLremote")
+            val destinations = mutableListOf<Pair<String, Boolean>>()
+            var fail = true
+            val workflow =
+                MobilePlaylistWorkflow(
+                    scope = backgroundScope,
+                    canCreateRemote = { true },
+                    create = { name, local ->
+                        destinations += name to local
+                        if (fail) Result.failure(IllegalStateException()) else Result.success(playlist)
+                    },
+                    add = { _, _, _ -> Result.success(Unit) },
+                )
+            workflow.showCreate()
+            assertFalse(workflow.createLocally)
+            workflow.name = " Mine "
+            workflow.createPlaylist()
+            runCurrent()
+            assertTrue(workflow.failed)
+            assertTrue(workflow.creating)
+            assertEquals(" Mine ", workflow.name)
+            workflow.createLocally = true
+            fail = false
+            workflow.createPlaylist()
+            runCurrent()
+            assertEquals(listOf("Mine" to false, "Mine" to true), destinations)
+            assertFalse(workflow.creating)
+            assertFalse(workflow.busy)
+        }
+
+    @Test
     fun playlistDuplicateFailureAndRetryStayWithSelectedSong() =
         runTest {
             val playlist = PlaylistEntity(id = "LPtest", name = "Mine")
@@ -133,7 +166,7 @@ class MobileWorkflowsTest {
             val workflow =
                 MobilePlaylistWorkflow(
                     backgroundScope,
-                    create = { Result.success(playlist) },
+                    create = { _, _ -> Result.success(playlist) },
                     add = { _, _, allowDuplicate ->
                         attempts += allowDuplicate
                         if (!allowDuplicate) {
@@ -168,7 +201,7 @@ class MobileWorkflowsTest {
             val second = first.copy(id = "second")
             val saved = mutableListOf<SongItem>()
             val workflow =
-                MobilePlaylistWorkflow(backgroundScope, { Result.success(playlist) }) { _, song, _ ->
+                MobilePlaylistWorkflow(backgroundScope, { _, _ -> Result.success(playlist) }) { _, song, _ ->
                     saved += song
                     Result.success(Unit)
                 }
@@ -190,7 +223,7 @@ class MobileWorkflowsTest {
             val saved = mutableListOf<String>()
             var fail = true
             val workflow =
-                MobilePlaylistWorkflow(backgroundScope, { Result.success(playlist) }) { _, song, _ ->
+                MobilePlaylistWorkflow(backgroundScope, { _, _ -> Result.success(playlist) }) { _, song, _ ->
                     if (song.id == "second" && fail) {
                         Result.failure(IllegalStateException())
                     } else {
@@ -220,7 +253,7 @@ class MobileWorkflowsTest {
             val song = SongItem("song", "Song", null, emptyList(), null)
             val saved = mutableListOf<SongItem>()
             val workflow =
-                MobilePlaylistWorkflow(backgroundScope, { Result.success(playlist) }) { _, target, allowDuplicate ->
+                MobilePlaylistWorkflow(backgroundScope, { _, _ -> Result.success(playlist) }) { _, target, allowDuplicate ->
                     if (target in saved && !allowDuplicate) {
                         Result.failure(PlaylistSongAlreadyPresentException())
                     } else {
@@ -228,7 +261,7 @@ class MobileWorkflowsTest {
                         Result.success(Unit)
                     }
                 }
-            workflow.select(listOf(song, song))
+            workflow.select(listOf(song, song, song))
             workflow.addTo(playlist)
             runCurrent()
             assertEquals(listOf(song), saved)
@@ -236,7 +269,13 @@ class MobileWorkflowsTest {
             workflow.addTo(playlist, allowDuplicate = true)
             runCurrent()
             assertEquals(listOf(song, song), saved)
-            assertEquals(PlaylistAddCompletion("Queue", 2), workflow.completion)
+            assertEquals(playlist, workflow.duplicate)
+            assertEquals(listOf(song), workflow.songs)
+            assertNull(workflow.completion)
+            workflow.addTo(playlist, allowDuplicate = true)
+            runCurrent()
+            assertEquals(listOf(song, song, song), saved)
+            assertEquals(PlaylistAddCompletion("Queue", 3), workflow.completion)
             assertTrue(workflow.songs.isEmpty())
         }
 }

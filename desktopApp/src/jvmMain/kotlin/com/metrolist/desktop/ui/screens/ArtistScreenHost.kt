@@ -1,6 +1,9 @@
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -12,11 +15,14 @@ import com.metrolist.desktop.state.content.BrowseState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.content.PodcastState
+import com.metrolist.desktop.state.content.artistShelfQueue
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.AnimatedCover
 import com.metrolist.desktop.ui.components.ArtistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
@@ -30,22 +36,17 @@ import com.metrolist.shared.model.forArtistScreenMenu
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.ArtistScreen
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ArtistScreenHost() {
     val navigator = LocalNavigator.current
     val artist = ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem
-    val songs =
-        remember(ArtistState.artistData) {
-            ArtistState.artistData.values
-                .flatten()
-                .filterIsInstance<SongItem>()
-                .distinctBy { it.id }
-        }
     val artistMenu = rememberCursorContextMenuState()
     val songMenu = rememberCursorContextMenuState()
     val albumMenu = rememberCursorContextMenuState()
@@ -104,13 +105,27 @@ fun ArtistScreenHost() {
         currentSongId = PlayerState.currentTrack?.id,
         isPlaying = PlayerState.isPlaying,
         sections = ArtistState.artistData,
+        onItemsVisible = ArtistState::loadItemMetadata,
+        loadableSections = ArtistState.artistTracksState.loadableSections,
+        sectionContinuation = { title ->
+            LaunchedEffect(title, ArtistState.artistTracksState.sectionContinuations[title]) {
+                if (title !in ArtistState.artistTracksState.failedSections) ArtistState.loadSection(title)
+            }
+            if (title in ArtistState.artistTracksState.failedSections) {
+                TextButton(onClick = { ArtistState.loadSection(title) }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.retry))
+                }
+            } else {
+                ContainedLoadingIndicator()
+            }
+        },
         sectionBrowseIds = ArtistState.artistSectionBrowseIds,
         isLoading = ArtistState.isArtistLoading,
         errorMessage = null,
         onRefresh = {
             ArtistState.selectedArtistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
         },
-        onItemClick = { openArtistItem(it, songs) },
+        onItemClick = { openArtistItem(it) },
         onItemLongClick = {
             when (it) {
                 is SongItem -> {
@@ -194,12 +209,9 @@ fun ArtistScreenHost() {
     )
 }
 
-private fun openArtistItem(
-    item: YTItem,
-    songs: List<SongItem>,
-) {
+private fun openArtistItem(item: YTItem) {
     when (item) {
-        is SongItem -> PlayerState.playTrack(item, songs)
+        is SongItem -> PlayerState.playTrack(item, artistShelfQueue(item, ArtistState.artistData))
         is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
         is ArtistItem -> ArtistState.fetchArtistData(item.id)
         is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)

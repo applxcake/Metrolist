@@ -133,6 +133,31 @@ class PlaylistEditSessionTest {
         }
 
     @Test
+    fun failedRemoteReorderReturnsFailureWithTheRequestedOccurrence() =
+        runBlocking {
+            var requestBody: String? = null
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        requestBody = (request.body as TextContent).text
+                        respond("{}", HttpStatusCode.BadRequest, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=original" }
+            try {
+                val result = YouTubeRepository(tube).movePlaylistSong("PLplaylist", "second-occurrence", "successor")
+                assertTrue(result.isFailure)
+                val body = Json.parseToJsonElement(checkNotNull(requestBody)).jsonObject
+                val action = body["actions"]!!.jsonArray.single().jsonObject
+                assertEquals("second-occurrence", action["setVideoId"]?.jsonPrimitive?.content)
+                assertEquals("successor", action["movedSetVideoIdSuccessor"]?.jsonPrimitive?.content)
+            } finally {
+                tube.close()
+                client.close()
+            }
+        }
+
+    @Test
     fun successfulResponseFromAnOldAccountIsRejected(): Unit =
         runBlocking {
             lateinit var tube: InnerTube

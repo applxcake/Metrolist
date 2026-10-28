@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -143,15 +144,36 @@ fun AnimatedCoverVideo(
     val active = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val session = remember(url, headers, playbackResource, cacheKey, dataSourceFactory, clips, active) { ArtworkVideoSession() }
     var hasRenderedFrame by remember(session) { mutableStateOf(false) }
-    var videoAspectRatio by remember(session) { mutableStateOf(1f) }
+    var videoAspectRatio by remember(session) { mutableFloatStateOf(1f) }
 
     LaunchedEffect(session) {
         if (!active) return@LaunchedEffect
+        val prepareShortClips =
+            playbackResource != null && Settings.shared.youtubeCanvasMode == YouTubeCanvasMode.SHORT_CLIPS &&
+                !CanvasCache.isCachedUrl(url)
+        session.prepare(
+            context,
+            url,
+            headers,
+            playbackResource,
+            cacheKey,
+            clips,
+            dataSourceFactory,
+            preparingClips = prepareShortClips,
+            onReady = {
+                hasRenderedFrame = true
+                currentOnReadyChanged.value?.invoke(true)
+            },
+            onAspectRatio = { videoAspectRatio = it },
+            onError = {
+                hasRenderedFrame = false
+                currentOnReadyChanged.value?.invoke(false)
+                currentOnError.value?.invoke()
+            },
+        )
         var temporaryFile: File? = null
         try {
-            if (playbackResource != null && Settings.shared.youtubeCanvasMode == YouTubeCanvasMode.SHORT_CLIPS &&
-                !CanvasCache.isCachedUrl(url)
-            ) {
+            if (prepareShortClips) {
                 try {
                     withContext(Dispatchers.IO) {
                         val sources = CopyOnWriteArrayList<SeekableMediaSource>()
@@ -192,27 +214,13 @@ fun AnimatedCoverVideo(
                     YtLogger.e(TAG, "Canvas clip preparation failed; using source stream", error)
                 }
             }
-            session.prepare(
-                context,
-                temporaryFile?.let { Uri.fromFile(it).toString() } ?: url,
-                headers,
-                playbackResource,
-                cacheKey,
-                clips,
-                dataSourceFactory,
-                temporaryFile,
-                onReady = {
-                    hasRenderedFrame = true
-                    currentOnReadyChanged.value?.invoke(true)
-                },
-                onAspectRatio = { videoAspectRatio = it },
-                onError = {
+            temporaryFile?.let { file ->
+                session.usePreparedClips(file) {
                     hasRenderedFrame = false
                     currentOnReadyChanged.value?.invoke(false)
-                    currentOnError.value?.invoke()
-                },
-            )
-            temporaryFile = null
+                }
+                temporaryFile = null
+            }
         } finally {
             temporaryFile?.delete()
         }
@@ -294,6 +302,7 @@ private class ArtworkVideoSession {
     private var playing = false
     private var released = false
     private var temporaryFile: File? = null
+    private var replaceSource: ((String) -> Unit)? = null
 
     // Main-thread callbacks must not revive a disposed composition.
     @Volatile
@@ -307,7 +316,7 @@ private class ArtworkVideoSession {
         cacheKey: String?,
         clips: List<YouTubeCanvasClip>,
         dataSourceFactory: DataSource.Factory?,
-        ownedFile: File?,
+        preparingClips: Boolean,
         onReady: () -> Unit,
         onAspectRatio: (Float) -> Unit,
         onError: () -> Unit,
@@ -317,10 +326,8 @@ private class ArtworkVideoSession {
         }
         handler.post {
             if (disposed || released) {
-                ownedFile?.delete()
                 return@post
             }
-            temporaryFile = ownedFile
             try {
                 val factory =
                     DefaultMediaSourceFactory(context).setDataSourceFactory(
@@ -377,6 +384,7 @@ private class ArtworkVideoSession {
                         cacheKey,
                         clips,
                         cachedAvailable = !CanvasCache.isCachedUrl(url) || CanvasCache.get(context).find(url) != null,
+                        preparingClips = preparingClips,
                     )
                 var fallback = sources.second
                 val clockPlaying = MutableStateFlow(videoPlayer.playWhenReady)
@@ -426,6 +434,16 @@ private class ArtworkVideoSession {
                                     seekTo = videoPlayer::seekTo,
                                 )
                             }
+                    }
+                }
+                replaceSource = { preparedUrl ->
+                    fallback = sources.first
+                    try {
+                        val prepared = canvasPlaybackSources(preparedUrl, playbackResource, null, clips, cachedAvailable = true).first
+                        prepareSource(prepared)
+                    } catch (error: Exception) {
+                        YtLogger.e(TAG, "Prepared Canvas handoff failed", error)
+                        fail()
                     }
                 }
                 videoPlayer.addListener(
@@ -480,6 +498,22 @@ private class ArtworkVideoSession {
         }
     }
 
+    fun usePreparedClips(
+        file: File,
+        onPreparing: () -> Unit,
+    ) {
+        handler.post {
+            val replace = replaceSource
+            if (disposed || released || failed || replace == null) {
+                file.delete()
+                return@post
+            }
+            temporaryFile = file
+            mainHandler.post { if (!disposed) onPreparing() }
+            replace(Uri.fromFile(file).toString())
+        }
+    }
+
     fun onFrameRendered() {
         renderedFrames.incrementAndGet()
     }
@@ -526,6 +560,7 @@ private class ArtworkVideoSession {
     }
 
     private fun releasePlayer() {
+        replaceSource = null
         scope.cancel()
         player?.release()
         player = null

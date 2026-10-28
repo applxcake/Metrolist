@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.PowerManager
 import com.metrolist.android.BuildConfig
 import com.metrolist.shared.listentogether.ListenTogetherManager
+import com.metrolist.shared.utils.redactDiagnosticText
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -123,5 +124,5 @@ internal fun buildListenTogetherDebugReport(
         logs.forEach { entry ->
             appendLine("${entry.timestamp} - ${entry.level.name}: ${entry.message}")
         }
-    }
+    }.let(::redactDiagnosticText)
 }

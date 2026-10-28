@@ -57,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -192,9 +193,10 @@ fun LibraryScreen(
     val libraryGridState = rememberLazyGridState()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsStateWithLifecycle()
+    val contentSearchHasMore by viewModel.contentSearchHasMore.collectAsStateWithLifecycle()
     val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
 
-    var lastScrollToTopEvent by rememberSaveable { mutableStateOf(-1L) }
+    var lastScrollToTopEvent by rememberSaveable { mutableLongStateOf(-1L) }
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collect { event ->
             if (event != lastScrollToTopEvent) {
@@ -462,6 +464,8 @@ fun LibraryScreen(
                     autoPlaylists = autoPlaylists,
                     hiddenItemKeys = hiddenItemKeys,
                     isLoading = uiState.isLoading,
+                    error = uiState.error,
+                    onRetry = { viewModel.refresh() },
                     isGridView = isGridView,
                     selectedFilter = selectedFilter,
                     manualOrder = manualOrder,
@@ -515,6 +519,9 @@ fun LibraryScreen(
                     },
                     onSearchToggle = { isSearchOpen = !isSearchOpen },
                     contentMatchedSongs = contentMatchedSongs,
+                    contentSearchHasMore = contentSearchHasMore,
+                    onLoadMoreContentMatches = viewModel::loadMoreContentMatches,
+                    onSearchDescendingChange = viewModel::setSearchDescending,
                     itemContainer = { hiddenItem, item, onClick, itemContent ->
                         LibraryItemContainer(
                             isGridView = isGridView,
@@ -728,7 +735,7 @@ fun LibraryScreen(
     Box(
         modifier = Modifier.fillMaxSize().nestedScroll(fabNestedScrollConnection),
     ) {
-        if (isLandscape) {
+        if (LocalIsTv.current) {
             Box(Modifier.fillMaxSize()) { content() }
         } else {
             var userRefreshing by remember { mutableStateOf(false) }

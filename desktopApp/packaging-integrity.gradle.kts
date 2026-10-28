@@ -10,6 +10,7 @@ import java.io.File
 import java.io.OutputStream
 import java.net.URLClassLoader
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -57,7 +58,7 @@ abstract class PatchDmgVolumeIconTask : DefaultTask() {
 
         val icon = iconFile.get().asFile
         val dmgDir = dmgDirectory.get().asFile
-        if (!icon.isFile || !dmgDir.isDirectory) return
+        check(icon.isFile && dmgDir.isDirectory) { "DMG icon or package directory is missing" }
 
         dmgDir
             .walkTopDown()
@@ -67,73 +68,58 @@ abstract class PatchDmgVolumeIconTask : DefaultTask() {
             }
     }
 
+    private fun runTool(vararg command: String) {
+        val exit = ProcessBuilder(*command).inheritIO().start().waitFor()
+        check(exit == 0) { "${command.first()} failed with exit code $exit while patching the DMG icon" }
+    }
+
     private fun patchDmg(
         dmgFile: File,
         iconFile: File,
     ) {
-        val rwDmg = File(dmgFile.parentFile, "${dmgFile.nameWithoutExtension}-patch-rw.dmg")
-        if (rwDmg.exists()) rwDmg.delete()
-
-        val convertToRw =
-            ProcessBuilder("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
-                .redirectErrorStream(true)
-                .start()
-        if (convertToRw.waitFor() != 0) return
-
-        val mountDir = Files.createTempDirectory("metrolist-dmg-mount").toFile()
-        val attach =
-            ProcessBuilder("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
-                .redirectErrorStream(true)
-                .start()
-        if (attach.waitFor() != 0) {
-            rwDmg.delete()
-            mountDir.delete()
-            return
-        }
-
+        val workDir = Files.createTempDirectory(dmgFile.parentFile.toPath(), "metrolist-dmg-").toFile()
+        val rwDmg = File(workDir, "writable.dmg")
+        val patchedDmg = File(workDir, "patched.dmg")
+        val mountDir = File(workDir, "mount").apply { mkdir() }
+        var mounted = false
         try {
-            val volumeIcon = File(mountDir, ".VolumeIcon.icns")
-            volumeIcon.setWritable(true)
-            iconFile.copyTo(volumeIcon, overwrite = true)
-            val setFileBin = if (File("/usr/bin/SetFile").exists()) "/usr/bin/SetFile" else "SetFile"
-            ProcessBuilder(setFileBin, "-c", "icnC", volumeIcon.absolutePath).start().waitFor()
-            ProcessBuilder(setFileBin, "-a", "C", mountDir.absolutePath).start().waitFor()
-            volumeIcon.setWritable(false)
+            runTool("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
+            // A failed attach may still leave a mount behind; retain it unless detach succeeds.
+            mounted = true
+            runTool("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
+            try {
+                val volumeIcon = File(mountDir, ".VolumeIcon.icns")
+                volumeIcon.setWritable(true)
+                iconFile.copyTo(volumeIcon, overwrite = true)
+                val setFileBin = if (File("/usr/bin/SetFile").exists()) "/usr/bin/SetFile" else "SetFile"
+                runTool(setFileBin, "-c", "icnC", volumeIcon.absolutePath)
+                runTool(setFileBin, "-a", "C", mountDir.absolutePath)
+                volumeIcon.setWritable(false)
+            } finally {
+                for (attempt in 1..5) {
+                    val exit = ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force").inheritIO().start().waitFor()
+                    if (exit == 0) {
+                        mounted = false
+                        break
+                    }
+                    if (attempt < 5) Thread.sleep(1000)
+                }
+                check(!mounted) { "Could not detach DMG at ${mountDir.absolutePath}" }
+            }
+            runTool("hdiutil", "convert", rwDmg.absolutePath, "-format", "ULMO", "-o", patchedDmg.absolutePath)
+            val script =
+                """
+                import Cocoa
+                guard let image = NSImage(contentsOfFile: CommandLine.arguments[1]),
+                      NSWorkspace.shared.setIcon(image, forFile: CommandLine.arguments[2]) else {
+                    exit(1)
+                }
+                """.trimIndent()
+            runTool("swift", "-e", script, iconFile.absolutePath, patchedDmg.absolutePath)
+            Files.move(patchedDmg.toPath(), dmgFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } finally {
-            for (attempt in 1..5) {
-                val detach = ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force").start()
-                if (detach.waitFor() == 0) break
-                Thread.sleep(1000)
-            }
-            mountDir.delete()
-        }
-
-        val convertToRo =
-            ProcessBuilder(
-                "hdiutil",
-                "convert",
-                rwDmg.absolutePath,
-                "-format",
-                "ULMO",
-                "-o",
-                dmgFile.absolutePath,
-                "-ov",
-            ).redirectErrorStream(true).start()
-        convertToRo.waitFor()
-        rwDmg.delete()
-
-        val script =
-            """
-            import Cocoa
-            if let image = NSImage(contentsOfFile: "${iconFile.absolutePath}") {
-                NSWorkspace.shared.setIcon(image, forFile: "${dmgFile.absolutePath}")
-            }
-            """.trimIndent()
-        runCatching {
-            ProcessBuilder("swift", "-e", script)
-                .redirectErrorStream(true)
-                .start()
-                .waitFor()
+            // Never recursively delete a mount whose detach failed.
+            if (!mounted) workDir.deleteRecursively()
         }
     }
 }

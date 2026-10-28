@@ -9,10 +9,12 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -36,6 +38,16 @@ class DeviceDiscoveryDesktopTest {
         assertFalse(isDeviceConnectLanIpv4(ipv4("172.15.0.1")))
         assertFalse(isDeviceConnectLanIpv4(ipv4("172.32.0.1")))
         assertFalse(isDeviceConnectLanIpv4(ipv4("192.0.2.1")))
+    }
+
+    @Test
+    fun discoveryAcceptsLanIpv6ButRejectsPublicAndLoopbackAddresses() {
+        listOf("fd00::1", "fe80::1234%1", "192.168.1.4").forEach {
+            assertTrue(isDeviceConnectLanAddress(InetAddress.getByName(it)), it)
+        }
+        listOf("::1", "2001:db8::1", "ff02::fb", "127.0.0.1").forEach {
+            assertFalse(isDeviceConnectLanAddress(InetAddress.getByName(it)), it)
+        }
     }
 
     @Test
@@ -75,6 +87,23 @@ class DeviceDiscoveryDesktopTest {
 
         assertEquals(3, attempts.get())
         assertEquals(setOf("first", "second"), (listOf(error) + error.suppressed).map { it.message }.toSet())
+    }
+
+    @Test
+    fun stalledWorkerDoesNotBlockShutdownIndefinitely() {
+        val release = CountDownLatch(1)
+        try {
+            assertFailsWith<TimeoutException> {
+                runDesktopDiscoveryWorkers(
+                    listOf({
+                        release.await()
+                    }),
+                    timeoutMillis = 20,
+                )
+            }
+        } finally {
+            release.countDown()
+        }
     }
 
     private fun ipv4(value: String): Inet4Address = InetAddress.getByName(value) as Inet4Address

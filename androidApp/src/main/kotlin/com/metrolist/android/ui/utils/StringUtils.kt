@@ -10,4 +10,3 @@ import java.text.DecimalFormat
 fun numberFormatter(n: Int) =
     DecimalFormat("#,###")
         .format(n)
-        .replace(",", ".")

@@ -7,6 +7,19 @@ import kotlin.test.assertEquals
 
 class PlaylistSongSortingTest {
     @Test
+    fun dateAddedUsesOccurrenceInsertionOrderAfterManualReordering() {
+        val first = SongItem("repeat", "Track", null, emptyList(), null, playlistAddedOrder = 1)
+        val second = first.copy(id = "second", playlistAddedOrder = 2)
+        val repeated = first.copy(playlistAddedOrder = 3)
+        val reordered = listOf(repeated, second, first)
+        assertEquals(listOf(first, second, repeated), reordered.sortedForPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING))
+        assertEquals(reordered, reordered.sortedForPlaylist(PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING))
+        assertEquals(reordered, reordered.sortedForPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING))
+        val likes = listOf(second, repeated, first)
+        assertEquals(likes, likes.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING))
+    }
+
+    @Test
     fun searchUsesEditedMetadataWithoutChangingPlaylistOccurrences() {
         val original = SongItem("edited-song", "dnd", null, listOf(ArtistTiny("artist", "Original artist")), null)
         val edited = original.copy(customTitle = "crime", customArtist = "Edited artist", playlistSetVideoId = "first")

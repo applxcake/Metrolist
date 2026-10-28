@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.ContinuationInterceptor
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -43,6 +45,72 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsRepositoryTest {
+    @BeforeTest
+    fun setUpSettings() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun clearSettings() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun videoSpecificLyricsRespectDisabledConfigurableProviders() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val calls = mutableListOf<LyricsProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        return null
+                    }
+                }
+            val client = HttpClient(MockEngine { error("No network expected") })
+            try {
+                Settings.shared.lyricsEnabledProviders = "NONE"
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                repository.getVideoSpecificLyrics("video", "Song", "Artist", null)
+                assertFalse(LyricsProvider.ZEMER in calls)
+                assertTrue(calls.containsAll(listOf(LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE, LyricsProvider.SIMPMUSIC)))
+                calls.clear()
+                Settings.shared.lyricsEnabledProviders = "ZEMER"
+                repository.getVideoSpecificLyrics("video", "Song", "Artist", null)
+                assertTrue(LyricsProvider.ZEMER in calls)
+            } finally {
+                client.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun deepLCacheChangesWhenTheContentRegionChanges() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        try {
+            Settings.shared.lyricsAiProvider = "DeepL"
+            Settings.shared.contentCountry = "GB"
+            HttpClient(MockEngine { error("No network expected") }).use { client ->
+                val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                val british = repository.buildTranslationConfigKey()
+                Settings.shared.contentCountry = "US"
+                assertTrue(british != repository.buildTranslationConfigKey())
+                Settings.shared.contentCountry = "GB"
+                assertEquals(british, repository.buildTranslationConfigKey())
+            }
+        } finally {
+            Settings.replaceSharedForTest(null)
+        }
+    }
+
     @Test
     fun detectorAndTranslationFailuresRetainOriginalLyricsAndRomanization() =
         runBlocking {

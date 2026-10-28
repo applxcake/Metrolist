@@ -11,6 +11,53 @@ import kotlin.test.assertTrue
 
 class HomeCacheSerializationTest {
     @Test
+    fun uncachedChipClearsPreviousShelvesAndContinuation() {
+        val chip = Chip(title = "Focus", params = "focus")
+        val previous =
+            HomeViewModel.HomeUiState(
+                quickPicks = listOf(SongItem("song", "Song", null, emptyList(), null)),
+                chips = listOf(chip),
+                continuation = "previous-page",
+                error = "previous-error",
+            )
+        val loading = previous.loadingChip(chip)
+        assertEquals(chip, loading.selectedChip)
+        assertEquals(previous.chips, loading.chips)
+        assertTrue(loading.isLoading && loading.isContentLoading)
+        assertTrue(loading.loadedHomeSongs().isEmpty())
+        assertEquals(null, loading.continuation)
+        assertEquals(null, loading.error)
+        assertTrue(loading.asOfflineSnapshot().loadedHomeSongs().isEmpty())
+    }
+
+    @Test
+    fun startupSnapshotRetainsGenericShelvesAfterSpecializedSections() {
+        val song = SongItem("song", "Song", null, emptyList(), null)
+        val specialized = (0..7).map { HomeSection("Chart $it", listOf(song), browseId = "FEmusic_charts_$it") }
+        val generic = HomeSection("Recommendation", listOf(song), browseId = "recommendation")
+        for (savedSections in listOf(emptyList(), listOf(generic))) {
+            val snapshot = HomeViewModel.HomeUiState(data = specialized + generic, sections = savedSections).startupSnapshot()
+            val restored =
+                homeCacheJson
+                    .decodeFromString<HomeViewModel.HomeUiState>(
+                        homeCacheJson.encodeToString(snapshot),
+                    ).startupSnapshot()
+            assertEquals(specialized, restored.data)
+            assertEquals(listOf(generic), restored.sections)
+        }
+    }
+
+    @Test
+    fun albumChartsAndRawShelvesCountAsHomeContent() {
+        val album = AlbumItem("chart-album", "Album", null, emptyList())
+        val section = HomeSection("Chart", listOf(album))
+        assertFalse(HomeViewModel.HomeUiState(albumCharts = listOf(album)).hasNoHomeContent())
+        assertFalse(HomeViewModel.HomeUiState(data = listOf(section)).hasNoHomeContent())
+        assertFalse(HomeViewModel.HomeUiState(discoverySections = listOf(section)).hasNoHomeContent())
+        assertTrue(HomeViewModel.HomeUiState(data = listOf(section.copy(items = emptyList()))).hasNoHomeContent())
+    }
+
+    @Test
     fun startupSnapshotBoundsContinuedShelvesWithoutMutatingLiveContentOrPins() {
         val songs = (0 until 100).map { SongItem("song-$it", "Song $it", null, emptyList(), null) }
         val sections = (0 until 100).map { HomeSection(title = "Section $it", items = songs) }
@@ -93,12 +140,37 @@ class HomeCacheSerializationTest {
     }
 
     @Test
-    fun cachedHomeContentIsUsedOnlyForItsContentLocale() {
-        val state = HomeViewModel.HomeUiState(contentLocaleSignature = "fr:FR")
+    fun uncachedChipStartsEmptyAndKeepsPreviousContentAvailableForRestore() {
+        val chip = Chip("Energy", "energy")
+        val track = SongItem("old", "Old", null, emptyList(), null)
+        val previous =
+            HomeViewModel.HomeUiState(
+                chips = listOf(chip),
+                quickPicks = listOf(track),
+                speedDialItems = listOf(track),
+                sections = listOf(HomeSection("Old shelf", listOf(track))),
+                continuation = "old-next",
+            )
+        val pending = pendingHomeChipContent(previous, chip)
+        assertEquals(chip, pending.selectedChip)
+        assertEquals(previous.chips, pending.chips)
+        assertTrue(pending.isContentLoading)
+        assertTrue(pending.loadedHomeSongs().isEmpty())
+        assertTrue(pending.sections.isEmpty())
+        assertEquals(null, pending.continuation)
+        assertTrue(pending.copy(isContentLoading = false, error = "offline").loadedHomeSongs().isEmpty())
+        assertEquals(previous, homeContentForAllSelection(pending, previous))
+    }
 
-        assertEquals(state, cachedHomeStateForLocale(state, "fr:FR"))
-        assertEquals(null, cachedHomeStateForLocale(state, "de:DE"))
-        assertEquals(null, cachedHomeStateForLocale(HomeViewModel.HomeUiState(), "fr:FR"))
+    @Test
+    fun cachedHomeContentRequiresMatchingLocaleAndSession() {
+        val state = HomeViewModel.HomeUiState(contentLocaleSignature = "fr:FR", sessionKey = "session-one")
+
+        assertEquals(state, cachedHomeStateForSession(state, "fr:FR", "session-one"))
+        assertEquals(null, cachedHomeStateForSession(state, "fr:FR", "session-two"))
+        assertEquals(null, cachedHomeStateForSession(state.copy(sessionKey = null), "fr:FR", "session-one"))
+        assertEquals(null, cachedHomeStateForSession(state, "de:DE", "session-one"))
+        assertEquals(null, cachedHomeStateForSession(HomeViewModel.HomeUiState(), "fr:FR", "session-one"))
     }
 
     @Test

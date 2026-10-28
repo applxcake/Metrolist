@@ -15,7 +15,7 @@ git submodule update --init --recursive
 
 `metroproto` supplies the shared protocol definitions; coordinate schema changes in its upstream repository. `opusDecoder` needs its `libopus` submodule for native builds.
 
-Install the Android SDK required by `androidApp/build.gradle.kts`, accept its licenses and set `sdk.dir` in the untracked `local.properties`. `./scripts/deps.sh` can provision Temurin 25 and an Android SDK. With SDK command-line tools available, `buildOpusJni` installs its pinned NDK and CMake when missing.
+Install the Android SDK required by `androidApp/build.gradle.kts`, accept its licenses and set `sdk.dir` in the untracked `local.properties`. `./scripts/deps.sh` can provision Temurin 25 and an Android SDK on Linux and macOS. On Windows, install both manually; the script rejects Windows before installing anything. With SDK command-line tools available, `buildOpusJni` installs its pinned NDK and CMake when missing.
 
 ## Build and run
 
@@ -47,13 +47,15 @@ Use macOS with Xcode, its command-line tools and an installed iOS Simulator runt
 ./scripts/build_ios.sh --sim --run
 ```
 
-The script builds the shared Kotlin framework through the Xcode project and copies the simulator app to `dist/Metrolist.app`. Open `iosApp/iosApp.xcodeproj` to debug the Swift host or configure signing for device development.
+The script builds the shared Kotlin framework through the Xcode project and copies the simulator app to `dist/Metrolist.app`. Open `iosApp/iosApp.xcodeproj` to debug the Swift host or configure signing for device development. Both direct Xcode builds and the wrapper derive bundle version metadata from `appVersion` through `scripts/ios_version.sh`; the wrapper fails if Xcode is unavailable.
 
 ```bash
 ./scripts/build_ios.sh --ipa
 ```
 
 This produces `dist/Metrolist.ipa` without signing. It needs signing or a suitable sideloading tool before device installation. Linux can compile shared iOS sources, but it cannot build or run the Xcode app.
+
+iOS screen privacy covers app content while the app is inactive and during screen recording or mirroring, including when a login token is revealed. It cannot prevent ordinary screenshots; the iOS setting describes this limit.
 
 ## Find the code for a change
 
@@ -80,11 +82,17 @@ Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belo
 - Run the affected platform's [checks](checks.md). Format changed Kotlin with `ktlint --format` or the module's `ktlintFormat` task, then review the result.
 - Use Conventional Commits and descriptive `<type>/<short-kebab-case-description>` branch names. Do not bump `appVersion` in a feature or fix; it triggers releases.
 
-When changing persistence, preserve duplicate queue occurrences and revision-bound checkpoints. Commit the full queue before its checkpoint so interrupted writes cannot combine different queues. Backup restore must roll back to the exact prior settings, and exports must reject destinations pointing at the live database or its SQLite sidecars. Keep migrations compatible with existing installs.
+When changing persistence, preserve duplicate queue occurrences and revision-bound checkpoints. Queue Undo belongs to the queue session that produced it; in-memory snapshots preserve that identity, while replacement queues and persisted restores invalidate old Undo actions. Desktop checkpoints map counterpart video positions back to the queued audio timeline. Commit the full queue before its checkpoint so interrupted writes cannot combine different queues. Backup restore must roll back to the exact prior settings, and exports must reject destinations pointing at the live database or its SQLite sidecars. Keep migrations compatible with existing installs. Local playlist Date Added sorting uses the membership row ID as its insertion sequence; manual position updates must preserve that ID. After a failed Android legacy migration, onboarding can create an empty library while preserving the original database and SQLite sidecars under the app's private `files/legacy-library-recovery/` directory; backup restore remains available after setup. Restores reject nonempty `song.db-wal` entries: checkpoint the source database before archiving it. On iOS, restore journals the prior settings and database before installation and recovers an interrupted restore before initializing app services.
+
+Debug and release builds use the same TLS-only Android network security configuration.
 
 Android authentication and session secrets use an Android Keystore key. If that key is permanently invalidated, secure settings replaces it and treats values that can no longer be decrypted as absent; ordinary settings and secrets written with the replacement key remain available.
 
 Sentry reports keep exception messages, request methods, URL hosts and paths, breadcrumbs and extras so failures can be diagnosed. Every platform passes them through `redactDiagnosticText`/`redactDiagnosticUrl` in `beforeSend` and `beforeBreadcrumb`, which removes credentials, tokens, cookies, query strings, long opaque path segments and IP addresses. Playback reports attach the last 200 playback events, scrubbed the same way. Android and desktop report a playback failure only after recovery is exhausted or a track cannot start. iOS releases are named `com.metrolist.ios@<appVersion>`, because sideloaded builds are re-signed with random bundle IDs, and release workflows upload the archive's dSYMs.
+
+Android account imports from Deezer, Tidal and Amazon Music select one playlist or liked-songs collection at a time, preserving its destination. Import batches exceeding `PlaylistImportManager.MAX_PLAYLIST_TRACKS` fail explicitly instead of silently truncating resolution; Spotify preparation applies the same limit and reports skipped playlists.
+
+Custom settings pages register localized action labels in `SettingsPageRegistration.searchTerms`, so search can route those actions to their containing page.
 
 ## Troubleshooting
 

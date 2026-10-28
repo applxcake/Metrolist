@@ -1,5 +1,6 @@
 package com.metrolist.android.recognition
 
+import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.recognition_failed
 import com.metrolist.shared.generated.resources.recognition_notification_no_match
@@ -8,8 +9,11 @@ import com.metrolist.shared.generated.resources.recognition_too_many_requests
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.recognition.RecognitionResult
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.utils.parseYouTubeUrl
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -20,12 +24,15 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.jetbrains.compose.resources.getString
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -70,6 +77,8 @@ object ShazamRecognitionClient {
                     val result = performRecognition(signature, sampleDurationMs)
                     cache.put(signature, result, System.currentTimeMillis())
                     return@withContext Result.success(result)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     if (attempt == 2 || e is NoRecognitionMatchException) {
                         return@withContext Result.failure(e)
@@ -117,27 +126,20 @@ object ShazamRecognitionClient {
                 .header("Content-Language", "${resolvedHl}_$resolvedGl")
                 .post(body.toRequestBody(mediaType))
                 .build()
-        client.newCall(request).execute().use { response ->
-            val responseText = response.body.string()
-            if (!response.isSuccessful) {
-                if (response.code == 404) {
-                    throw NoRecognitionMatchException(getString(Res.string.recognition_notification_no_match))
-                }
-                when (response.code) {
-                    429 -> throw RecognitionUserException(getString(Res.string.recognition_too_many_requests))
-
-                    in 500..599 -> throw RecognitionUserException(getString(Res.string.recognition_service_temporarily_unavailable))
-
-                    // Technical detail: only goes to the logs, the UI shows a generic message.
-                    else -> throw IllegalStateException("Shazam request failed with HTTP ${response.code}")
-                }
+        val (code, responseText) = client.newCall(request).readCancellable()
+        if (code !in 200..299) {
+            when (code) {
+                404 -> throw NoRecognitionMatchException(getString(Res.string.recognition_notification_no_match))
+                429 -> throw RecognitionUserException(getString(Res.string.recognition_too_many_requests))
+                in 500..599 -> throw RecognitionUserException(getString(Res.string.recognition_service_temporarily_unavailable))
+                else -> throw IllegalStateException("Shazam request failed with HTTP $code")
             }
-            return parseResult(responseText)
-                ?: throw NoRecognitionMatchException(getString(Res.string.recognition_notification_no_match))
         }
+        return parseResult(responseText)
+            ?: throw NoRecognitionMatchException(getString(Res.string.recognition_notification_no_match))
     }
 
-    private fun parseResult(responseText: String): RecognitionResult? {
+    internal fun parseResult(responseText: String): RecognitionResult? {
         val root = json.parseToJsonElement(responseText).jsonObject
         val track = root["track"]?.jsonObject ?: return null
         val sections = track["sections"]?.jsonArray.orEmpty().map { it.jsonObject }
@@ -171,7 +173,7 @@ object ShazamRecognitionClient {
                 ?.jsonPrimitive
                 ?.contentOrNull
                 ?.let { uri ->
-                    uri.substringAfter("v=", "").takeIf { it.length == 11 } ?: uri.substringAfterLast('/').takeIf { it.length == 11 }
+                    (parseYouTubeUrl(uri) as? YouTubeUrlParser.ParsedUrl.Video)?.id
                 }
         val spotifyUrl =
             track["hub"]
@@ -253,3 +255,14 @@ internal class NoRecognitionMatchException(
 internal class RecognitionUserException(
     message: String,
 ) : IllegalStateException(message)
+
+internal suspend fun Call.readCancellable(): Pair<Int, String> =
+    suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { cancel() }
+        try {
+            val result = execute().use { it.code to it.body.string() }
+            continuation.resume(result)
+        } catch (error: Exception) {
+            continuation.resumeWithException(error)
+        }
+    }

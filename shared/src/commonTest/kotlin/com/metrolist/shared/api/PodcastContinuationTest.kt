@@ -1,21 +1,48 @@
 package com.metrolist.shared.api
 
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.models.response.BrowseResponse
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.PodcastPage
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PodcastContinuationTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test
@@ -64,6 +91,61 @@ class PodcastContinuationTest {
                 PodcastPage(PodcastItem("podcast", "Podcast", null), listOf(EpisodeItem("first", "First", null)), continuation = "next")
             val page = YouTubePodcastParser.loadContinuations(initial, emptyList()) { error("offline") }
             assertEquals(initial, page)
+        }
+
+    @Test
+    fun retryResumesTheFailedContinuationWithoutLosingOrDuplicatingEpisodes() =
+        runBlocking {
+            val initial =
+                PodcastPage(PodcastItem("podcast", "Podcast", null), listOf(EpisodeItem("first", "First", null)), continuation = "next")
+            val partial =
+                YouTubePodcastParser.loadContinuations(initial, emptyList()) { token ->
+                    if (token == "next") response("second", "failed") else error("offline")
+                }
+            assertEquals("failed", partial.continuation)
+            assertEquals(listOf("first", "second"), partial.episodes.map { it.id })
+            val requested = mutableListOf<String>()
+            val complete =
+                YouTubePodcastParser.loadContinuations(partial, emptyList()) { token ->
+                    requested += token
+                    if (token == "failed") response("second", "last") else response("third", null)
+                }
+            assertEquals(listOf("failed", "last"), requested)
+            assertEquals(listOf("first", "second", "third"), complete.episodes.map { it.id })
+            assertNull(complete.continuation)
+        }
+
+    @Test
+    fun repositoryKeepsTheFailedCursorAndResumesWithoutReloadingTheFirstPage() =
+        runBlocking {
+            val initial =
+                PodcastPage(PodcastItem("podcast", "Podcast", null), listOf(EpisodeItem("first", "First", null)), continuation = "failed")
+            var fail = true
+            val engine =
+                MockEngine {
+                    if (fail) {
+                        respond("{}", HttpStatusCode.Forbidden)
+                    } else {
+                        respond(
+                            json.encodeToString(BrowseResponse.serializer(), response("second", null)),
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    }
+                }
+            HttpClient(engine) {
+                install(ContentNegotiation) { json(json) }
+            }.use { client ->
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                val partial = assertNotNull(repository.getPodcast("podcast", initial))
+                assertEquals(initial, partial)
+                fail = false
+                val complete = assertNotNull(repository.getPodcast("podcast", partial))
+                assertEquals(listOf("first", "second"), complete.episodes.map { it.id })
+                assertNull(complete.continuation)
+                val bodies = engine.requestHistory.map { json.parseToJsonElement((it.body as TextContent).text).jsonObject }
+                assertTrue(bodies.none { it["browseId"]?.jsonPrimitive?.content == "podcast" })
+                assertEquals(listOf("failed", "failed"), bodies.mapNotNull { it["continuation"]?.jsonPrimitive?.content })
+            }
         }
 
     @Test

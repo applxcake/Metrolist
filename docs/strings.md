@@ -12,9 +12,13 @@ Hinglish uses `values-b+hi+Latn` with the tag `hi-Latn`, so Compose selects Hind
 
 `:shared:prepareComposeResourceAliases` copies the catalog for Compose. It generates Indonesian `values-id` from `values-in` and Hebrew `values-he` from `values-iw`. Compose matches locale qualifiers literally. Desktop, iOS and newer Android versions use the modern codes, while older Android versions use the legacy codes. Both aliases use the same source translations. Edit and import only the original catalog directories.
 
+Onboarding notification copy describes playback and downloads. The Android and desktop Playback step describes the TV and speaker playback switch. Global search's empty-state copy names YouTube Music; it is separate from library search. Search section headings use plural category labels, including the localized episode filter label; individual episode labels remain singular.
+
 ## Escapes
 
 Compose desktop renders Android-only escapes literally. Use a plain `'` instead of `\'`, and a single `%` where Android would want `%%`. `scripts/check_compose_resource_escapes.py` checks the full catalog in CI. The pre-commit hook uses its `--staged` mode to check changed XML from the Git index, including malformed XML, without reading unstaged changes. The import script handles a small set of percent-format keys through `CROSS_PLATFORM_PERCENT_RESOURCES`.
+
+The Android catalog generator converts plain apostrophes to `\u0027` in text, including plural items and nested markup, so AAPT can compile them without changing the shared catalog.
 
 ## Importing official translations
 

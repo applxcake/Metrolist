@@ -8,6 +8,8 @@ package com.metrolist.desktop.input
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
@@ -26,6 +28,7 @@ import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
 import java.awt.event.MouseEvent
+import java.beans.PropertyChangeListener
 import javax.swing.text.JTextComponent
 import java.awt.event.KeyEvent as AwtKeyEvent
 
@@ -65,8 +68,11 @@ fun DesktopShortcutLayer(
             cancelLyricsSelection = LyricsState.cancelSelection.takeUnless { isComposeModalActive() },
         )
     }
-    DisposableEffect(isPlaybackBackgroundFocused, onRefresh, toggleWindowFullscreen) {
-        val dispatcher = installGlobalShortcutDispatcher(isPlaybackBackgroundFocused, onRefresh, toggleWindowFullscreen)
+    val backgroundFocused by rememberUpdatedState(isPlaybackBackgroundFocused)
+    val refresh by rememberUpdatedState(onRefresh)
+    val toggleFullscreen by rememberUpdatedState(toggleWindowFullscreen)
+    DisposableEffect(Unit) {
+        val dispatcher = installGlobalShortcutDispatcher({ backgroundFocused() }, { refresh() }, { toggleFullscreen() })
         onDispose { dispatcher.close() }
     }
 
@@ -81,9 +87,13 @@ private fun installGlobalShortcutDispatcher(
     toggleWindowFullscreen: () -> Unit,
 ): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+    val pressed = ShortcutPressTracker()
+    val focusListener = PropertyChangeListener { pressed.clear() }
     val dispatcher =
         KeyEventDispatcher { event ->
-            handleAwtKeyEvent(event, isPlaybackBackgroundFocused(), onRefresh, toggleWindowFullscreen)
+            pressed.dispatch(event) {
+                handleAwtKeyEvent(event, isPlaybackBackgroundFocused(), onRefresh, toggleWindowFullscreen)
+            }
         }
     val toolkit = Toolkit.getDefaultToolkit()
     val backButton = backMouseButton(toolkit.javaClass.name)
@@ -103,12 +113,14 @@ private fun installGlobalShortcutDispatcher(
             fun close() = pop()
         }
 
+    keyboardFocusManager.addPropertyChangeListener("activeWindow", focusListener)
     keyboardFocusManager.addKeyEventDispatcher(dispatcher)
     toolkit.systemEventQueue.push(mouseEventQueue)
 
     return AutoCloseable {
         mouseEventQueue.close()
         keyboardFocusManager.removeKeyEventDispatcher(dispatcher)
+        keyboardFocusManager.removePropertyChangeListener("activeWindow", focusListener)
     }
 }
 
@@ -160,10 +172,11 @@ private fun handleAwtKeyEvent(
         shift = event.isShiftDown,
         keyCode = event.keyCode,
         suppressUnmodified = editableInputActive || modalActive,
+        modalActive = modalActive,
         onRefresh = onRefresh,
         toggleWindowFullscreen = toggleWindowFullscreen,
         pairingApprovalPending = pairingApprovalPending,
-        allowVolumeArrowShortcuts = isPlaybackBackgroundFocused,
+        isPlaybackBackgroundFocused = isPlaybackBackgroundFocused,
         alt = event.isAltDown,
         cancelLyricsSelection = LyricsState.cancelSelection.takeUnless { modalActive },
     )
@@ -183,12 +196,28 @@ internal fun handleShortcut(
     onRefresh: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
     pairingApprovalPending: Boolean = false,
-    allowVolumeArrowShortcuts: Boolean = false,
+    isPlaybackBackgroundFocused: Boolean = false,
     alt: Boolean = false,
     cancelLyricsSelection: (() -> Unit)? = null,
+    modalActive: Boolean = isComposeModalActive(),
 ): Boolean {
     if (pairingApprovalPending) return false
     val primary = isPrimaryModifier(ctrl, meta)
+    if (modalActive && !keyCodeMatches(keyCode, Key.Escape, AwtKeyEvent.VK_ESCAPE)) {
+        if (primary && UiState.showFloatingSearch &&
+            (keyCodeMatches(keyCode, Key.K, AwtKeyEvent.VK_K) || keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F))
+        ) {
+            UiState.showFloatingSearch = false
+            return true
+        }
+        if (primary && UiState.showShortcutsDialog &&
+            (keyCodeMatches(keyCode, Key.Grave, AwtKeyEvent.VK_BACK_QUOTE) || keyCode == AwtKeyEvent.VK_DEAD_GRAVE)
+        ) {
+            UiState.showShortcutsDialog = false
+            return true
+        }
+        return false
+    }
 
     if (primary && keyCodeMatches(keyCode, Key.K, AwtKeyEvent.VK_K)) {
         triggerSearchShortcut()
@@ -197,6 +226,11 @@ internal fun handleShortcut(
 
     if (primary && keyCodeMatches(keyCode, Key.F, AwtKeyEvent.VK_F)) {
         triggerSearchShortcut()
+        return true
+    }
+
+    if (primary && !alt && !shift && keyCodeMatches(keyCode, Key.Slash, AwtKeyEvent.VK_SLASH)) {
+        UiState.showShortcutsDialog = true
         return true
     }
 
@@ -287,12 +321,30 @@ internal fun handleShortcut(
 
     if (suppressUnmodified) return false
 
+    // Leave native menu accelerators alone; only these modified playback commands are global.
+    if (primary && !shift && !alt) {
+        when {
+            keyCodeMatches(keyCode, Key.DirectionRight, AwtKeyEvent.VK_RIGHT) -> {
+                PlayerState.skipNext()
+                return true
+            }
+
+            keyCodeMatches(keyCode, Key.DirectionLeft, AwtKeyEvent.VK_LEFT) -> {
+                PlayerState.skipPrevious()
+                return true
+            }
+        }
+    }
+    val shiftedPlus =
+        shift && (keyCodeMatches(keyCode, Key.Equals, AwtKeyEvent.VK_EQUALS) || keyCodeMatches(keyCode, Key.Plus, AwtKeyEvent.VK_ADD))
+    if (ctrl || meta || alt || (shift && !shiftedPlus)) return false
+
     // AWT dispatch precedes Compose focus navigation. Leave arrows to focused controls,
     // including at list boundaries; +/- remain available for volume outside text inputs.
     val isVolumeArrow =
         keyCodeMatches(keyCode, Key.DirectionUp, AwtKeyEvent.VK_UP) ||
             keyCodeMatches(keyCode, Key.DirectionDown, AwtKeyEvent.VK_DOWN)
-    if (isVolumeArrow && (!allowVolumeArrowShortcuts || ctrl || meta || shift || alt)) return false
+    if (isVolumeArrow && (!isPlaybackBackgroundFocused || ctrl || meta || shift || alt)) return false
 
     return when {
         !ctrl && !meta && !shift && keyCodeMatches(keyCode, Key.D, AwtKeyEvent.VK_D) -> {
@@ -306,25 +358,18 @@ internal fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.Spacebar, AwtKeyEvent.VK_SPACE) -> {
+            if (!isPlaybackBackgroundFocused) return false
             PlayerState.togglePlay()
             true
         }
 
         keyCodeMatches(keyCode, Key.DirectionRight, AwtKeyEvent.VK_RIGHT) -> {
-            if (ctrl || meta) {
-                PlayerState.skipNext()
-            } else {
-                PlayerState.seekRelative(Settings.shared.seekDurationSeconds * 1000L)
-            }
+            PlayerState.seekRelative(Settings.shared.seekDurationSeconds * 1000L)
             true
         }
 
         keyCodeMatches(keyCode, Key.DirectionLeft, AwtKeyEvent.VK_LEFT) -> {
-            if (ctrl || meta) {
-                PlayerState.skipPrevious()
-            } else {
-                PlayerState.seekRelative(-Settings.shared.seekDurationSeconds * 1000L)
-            }
+            PlayerState.seekRelative(-Settings.shared.seekDurationSeconds * 1000L)
             true
         }
 
@@ -681,3 +726,36 @@ private fun keyCodeMatches(
         is Int -> keyCode == awtKeyCode
         else -> false
     }
+
+internal class ShortcutPressTracker {
+    private val handled = mutableSetOf<Int>()
+
+    fun clear() = handled.clear()
+
+    fun dispatch(
+        event: AwtKeyEvent,
+        action: () -> Boolean,
+    ): Boolean {
+        if (event.id == AwtKeyEvent.KEY_RELEASED) {
+            handled.remove(event.keyCode)
+            return false
+        }
+        if (event.id != AwtKeyEvent.KEY_PRESSED) return false
+        if (event.keyCode in handled) return true
+        val consumed = action()
+        val repeatable =
+            event.keyCode in
+                setOf(
+                    AwtKeyEvent.VK_LEFT,
+                    AwtKeyEvent.VK_RIGHT,
+                    AwtKeyEvent.VK_UP,
+                    AwtKeyEvent.VK_DOWN,
+                    AwtKeyEvent.VK_EQUALS,
+                    AwtKeyEvent.VK_ADD,
+                    AwtKeyEvent.VK_MINUS,
+                    AwtKeyEvent.VK_SUBTRACT,
+                )
+        if (consumed && !repeatable) handled.add(event.keyCode)
+        return consumed
+    }
+}

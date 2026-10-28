@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.theme
 
+import android.annotation.SuppressLint
 import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
@@ -47,6 +48,7 @@ internal fun systemDynamicColorScheme(
     val suffix = if (darkTheme) "dark" else "light"
 
     // Looked up by name so one missing role degrades to the Compose value instead of breaking the theme.
+    @SuppressLint("DiscouragedApi") // OEMs can omit system color roles; resolve each name before using the Compose fallback.
     fun role(
         name: String,
         fallback: Color,

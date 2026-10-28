@@ -45,7 +45,6 @@ import com.metrolist.shared.generated.resources.menu_add_to_playlist
 import com.metrolist.shared.generated.resources.menu_add_to_queue
 import com.metrolist.shared.generated.resources.menu_application_logs
 import com.metrolist.shared.generated.resources.menu_back
-import com.metrolist.shared.generated.resources.menu_close_window
 import com.metrolist.shared.generated.resources.menu_controls
 import com.metrolist.shared.generated.resources.menu_copy
 import com.metrolist.shared.generated.resources.menu_copy_link
@@ -112,11 +111,14 @@ import com.metrolist.shared.generated.resources.menu_zoom
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.statistics
+import com.metrolist.shared.generated.resources.tray_quit_metrolist
 import com.metrolist.shared.generated.resources.user
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.Navigator
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.screenForNavigationId
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.launch
@@ -239,7 +241,8 @@ fun FrameWindowScope.DesktopMenuBar(
                 text = stringResource(Res.string.menu_new_playlist),
                 icon = menuIcon(newPlaylistPainter),
                 onClick = {
-                    navigateToMainTab(1, navigator)
+                    UiState.createPlaylistRequested = true
+                    navigateToMainTab(NavigationId.LIBRARY, navigator)
                 },
                 shortcut = KeyShortcut(Key.N, meta = true),
             )
@@ -264,9 +267,9 @@ fun FrameWindowScope.DesktopMenuBar(
             )
             Separator()
             Item(
-                text = stringResource(Res.string.menu_close_window),
+                text = stringResource(Res.string.tray_quit_metrolist),
                 onClick = onCloseWindow,
-                shortcut = KeyShortcut(Key.W, meta = true),
+                shortcut = KeyShortcut(Key.Q, meta = true),
             )
         }
 
@@ -275,33 +278,33 @@ fun FrameWindowScope.DesktopMenuBar(
             Item(
                 text = stringResource(Res.string.menu_undo),
                 onClick = {},
-                shortcut = KeyShortcut(Key.Z, meta = true),
+                enabled = false,
             )
             Item(
                 text = stringResource(Res.string.menu_redo),
                 onClick = {},
-                shortcut = KeyShortcut(Key.Z, meta = true, shift = true),
+                enabled = false,
             )
             Separator()
             Item(
                 text = stringResource(Res.string.menu_cut),
                 onClick = {},
-                shortcut = KeyShortcut(Key.X, meta = true),
+                enabled = false,
             )
             Item(
                 text = stringResource(Res.string.menu_copy),
                 onClick = {},
-                shortcut = KeyShortcut(Key.C, meta = true),
+                enabled = false,
             )
             Item(
                 text = stringResource(Res.string.menu_paste),
                 onClick = {},
-                shortcut = KeyShortcut(Key.V, meta = true),
+                enabled = false,
             )
             Item(
                 text = stringResource(Res.string.menu_select_all),
                 onClick = {},
-                shortcut = KeyShortcut(Key.A, meta = true),
+                enabled = false,
             )
         }
 
@@ -449,22 +452,22 @@ fun FrameWindowScope.DesktopMenuBar(
             Item(
                 text = stringResource(Res.string.home),
                 icon = menuIcon(homePainter),
-                onClick = { navigateToMainTab(0, navigator) },
+                onClick = { navigateToMainTab(NavigationId.HOME, navigator) },
             )
             Item(
                 text = stringResource(Res.string.menu_library),
                 icon = menuIcon(libraryPainter),
-                onClick = { navigateToMainTab(1, navigator) },
+                onClick = { navigateToMainTab(NavigationId.LIBRARY, navigator) },
             )
             Item(
                 text = stringResource(Res.string.menu_history),
                 icon = menuIcon(historyPainter),
-                onClick = { navigateToMainTab(2, navigator) },
+                onClick = { navigateToMainTab(NavigationId.HISTORY, navigator) },
             )
             Item(
                 text = stringResource(Res.string.statistics),
                 icon = menuIcon(statsPainter),
-                onClick = { navigateToMainTab(3, navigator) },
+                onClick = { navigateToMainTab(NavigationId.STATISTICS, navigator) },
             )
             Separator()
             Item(
@@ -496,10 +499,7 @@ fun FrameWindowScope.DesktopMenuBar(
             Item(
                 text = stringResource(Res.string.menu_stop),
                 icon = menuIcon(stopPainter),
-                onClick = {
-                    if (PlayerState.isPlaying) PlayerState.togglePlay()
-                    PlayerState.seekToPosition(0L)
-                },
+                onClick = { PlayerState.stop() },
                 shortcut = KeyShortcut(Key.Period, meta = true),
                 enabled = isTrackActive && !isListenTogetherGuest,
             )
@@ -644,7 +644,7 @@ fun FrameWindowScope.DesktopMenuBar(
                     text = accountDisplayName,
                     icon = menuIcon(personPainter),
                     onClick = {
-                        navigateToMainTab(1, navigator)
+                        navigateToMainTab(NavigationId.LIBRARY, navigator)
                     },
                 )
                 if (accountSubtitle.isNotBlank() && accountSubtitle != accountDisplayName) {
@@ -746,13 +746,8 @@ fun FrameWindowScope.DesktopMenuBar(
 }
 
 private fun navigateToMainTab(
-    tabIndex: Int,
+    navId: String,
     navigator: Navigator,
 ) {
-    val navId =
-        LibraryState.sidebarNavItems
-            .filter { it.visible }
-            .getOrNull(tabIndex)
-            ?.id ?: return
     screenForNavigationId(navId)?.let(navigator::navigate)
 }

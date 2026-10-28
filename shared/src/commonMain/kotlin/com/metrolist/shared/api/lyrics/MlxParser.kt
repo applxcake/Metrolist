@@ -168,9 +168,10 @@ object MlxParser {
         val romanizedLines =
             if (!romanSection.isNullOrEmpty()) {
                 val romanLines = parseLyricsSection(romanSection, agents)
-                val romanMap = romanLines.associateBy { it.time }
+                val romanMap = romanLines.groupBy { it.time }.mapValues { (_, lines) -> ArrayDeque(lines) }
                 linesWithSongParts.mapIndexed { index, mainEntry ->
-                    val matchingRoman = romanMap[mainEntry.time] ?: romanLines.getOrNull(index)
+                    val matchingRoman =
+                        romanMap[mainEntry.time]?.removeFirstOrNull() ?: romanLines.getOrNull(index).takeIf { mainEntry.time !in romanMap }
                     if (matchingRoman != null) {
                         mainEntry.copy(
                             romanizedText = matchingRoman.text.takeIf { it.isNotBlank() },
@@ -187,9 +188,11 @@ object MlxParser {
         val finalLines =
             if (!translatedSection.isNullOrEmpty()) {
                 val translatedLines = parseLyricsSection(translatedSection, agents)
-                val translatedMap = translatedLines.associateBy { it.time }
+                val translatedMap = translatedLines.groupBy { it.time }.mapValues { (_, lines) -> ArrayDeque(lines) }
                 romanizedLines.mapIndexed { index, mainEntry ->
-                    val matchingTranslation = translatedMap[mainEntry.time] ?: translatedLines.getOrNull(index)
+                    val matchingTranslation =
+                        translatedMap[mainEntry.time]?.removeFirstOrNull()
+                            ?: translatedLines.getOrNull(index).takeIf { mainEntry.time !in translatedMap }
                     mainEntry.copy(translatedText = matchingTranslation?.text?.takeIf { it.isNotBlank() })
                 }
             } else {
@@ -334,6 +337,7 @@ object MlxParser {
         var currentSongPart: String? = null
         var lastAgent: String? = null
         var precedingLines = emptyList<Int>()
+        var hasLineTimestamps = false
 
         for (rawLine in lines) {
             val trimmed = rawLine.trim()
@@ -382,6 +386,7 @@ object MlxParser {
                 while (contentStart < trimmed.length && trimmed[contentStart].isWhitespace()) contentStart++
             }
             val headerMatch = headers.firstOrNull()
+            if (headerMatch != null) hasLineTimestamps = true
             val startMs = headerMatch?.groupValues?.get(1)?.let(::tsToMs) ?: 0L
             val endMs =
                 headerMatch
@@ -447,7 +452,7 @@ object MlxParser {
         }
 
         val sorted = result.sortedBy { it.time }
-        val isDocSynced = sorted.any { it.time > 0L }
+        val isDocSynced = hasLineTimestamps || sorted.any { it.time > 0L }
         val completed = sorted.toMutableList()
         var nextGreaterTime: Long? = null
         var lastTime: Long? = null

@@ -16,6 +16,7 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.webkit.WebView
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.metrolist.android.backup.BackupRestoreManager
@@ -30,6 +31,7 @@ import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
+import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
@@ -41,6 +43,7 @@ import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgetReceiver
+import com.metrolist.android.widget.RecognizerWidgets
 import com.metrolist.android.widget.TurntableWidgetReceiver
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
@@ -60,6 +63,7 @@ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -234,20 +238,11 @@ class App :
                 NotificationManager.IMPORTANCE_DEFAULT,
             )
 
-        val importChannel =
-            NotificationChannel(
-                AndroidPlaylistImportNotifier.CHANNEL_ID,
-                getString(R.string.import_notification_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply {
-                description = getString(R.string.import_notification_channel_desc)
-            }
-
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(channel)
         nm.createNotificationChannel(downloadChannel)
         nm.createNotificationChannel(downloadCompletionChannel)
-        nm.createNotificationChannel(importChannel)
+        AndroidPlaylistImportNotifier.ensureChannel(this)
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
     }
@@ -273,7 +268,7 @@ class App :
         val preferences = getSharedPreferences("metrolist_security_migrations", MODE_PRIVATE)
         if (!preferences.getBoolean("telemetry_consent_v1", false)) {
             Settings.shared.sentryEnabled = false
-            preferences.edit().putBoolean("telemetry_consent_v1", true).apply()
+            preferences.edit { putBoolean("telemetry_consent_v1", true) }
         }
     }
 
@@ -289,7 +284,7 @@ class App :
             )
         ) {
             Settings.shared.promptContinuePlayback = true
-            preferences.edit().putBoolean("tv_continue_playback_default_v1", true).apply()
+            preferences.edit { putBoolean("tv_continue_playback_default_v1", true) }
         }
     }
 
@@ -321,6 +316,11 @@ class App :
     }
 
     private fun startDatabaseDependentServices() {
+        get<CoroutineScope>().launch {
+            MusicRecognitionService.status.collectLatest {
+                RecognizerWidgets.update(this@App)
+            }
+        }
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         get<CoroutineScope>().launch {
             val settings = Settings.shared
@@ -347,7 +347,9 @@ class App :
                 if (Settings.shared.autoDownloadOnLike) get<SongDownloadManager>().download(song)
             }
         }
-        if (get<SongDownloadManager>().hasRunnableDownloads()) DownloadService.start(this)
+        get<CoroutineScope>().launch(Dispatchers.IO) {
+            if (get<SongDownloadManager>().hasRunnableDownloads()) DownloadService.start(this@App)
+        }
     }
 
     override fun newImageLoader(context: Context): ImageLoader = createAppImageLoader(context)

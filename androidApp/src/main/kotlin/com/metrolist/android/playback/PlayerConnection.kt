@@ -600,6 +600,7 @@ class PlayerConnection(
     fun playSong(
         song: SongItem,
         url: String,
+        startPositionMs: Long = 0L,
     ) {
         cancelPlaylistRequest()
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
@@ -612,21 +613,23 @@ class PlayerConnection(
                     songs = listOf(song),
                     index = 0,
                     finite = true,
+                    positionMs = startPositionMs,
                 ),
             )
         ) {
             return
         }
-        playSongInternal(song, url)
+        playSongInternal(song, url, startPositionMs)
     }
 
     private fun playSongInternal(
         song: SongItem,
         url: String,
+        startPositionMs: Long = 0L,
     ) {
-        if (deferUntilConnected { playSongInternal(song, url) }) return
+        if (deferUntilConnected { playSongInternal(song, url, startPositionMs) }) return
         if (url.isBlank()) {
-            musicService?.playQueue(listOf(song), finite = true)
+            musicService?.playQueue(listOf(song), finite = true, startPositionMs = startPositionMs)
         } else {
             musicService?.player?.play(song, url)
         }
@@ -1404,6 +1407,11 @@ class PlayerConnection(
         title: String?,
     ) {
         playQueueInternal(songs, startIndex, title, finite = true)
+    }
+
+    fun setQueueTitleFromRemote(title: String?) {
+        if (deferUntilConnected { setQueueTitleFromRemote(title) }) return
+        musicService?.setQueueTitleFromRemote(title)
     }
 
     fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {

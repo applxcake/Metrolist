@@ -194,6 +194,20 @@ object DownloadManager {
     private val enrichmentSemaphore = Semaphore(6)
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private val enrichmentJobs = ConcurrentHashMap<String, Job>()
+    private val lyricsEnricher by lazy {
+        DownloadLyricsEnricher(
+            scope,
+            cachedIds = { ids ->
+                database
+                    ?.dao()
+                    ?.cachedLyricsIds(ids)
+                    ?.toSet()
+                    .orEmpty()
+            },
+            fetch = ::cacheDownloadLyrics,
+            isDownloaded = ::isDownloaded,
+        )
+    }
     private val metadataLock = Any()
     private val metadataStore by lazy { DownloadMetadataStore(downloadMetadataFile) }
 
@@ -213,15 +227,20 @@ object DownloadManager {
 
     fun getDefaultDownloadDir(): File = File(XdgUtils.getXdgDataHome(), "metrolist/downloads").also { it.mkdirs() }
 
-    fun getDownloadDir(): File {
-        val customPath = Settings.shared.customDownloadPath
-        if (customPath.isNotBlank()) {
-            val customDir = File(customPath)
-            if (customDir.exists() || customDir.mkdirs()) {
-                return customDir
-            }
+    fun getDownloadDir(): File =
+        Settings.shared.customDownloadPath
+            .takeIf(String::isNotBlank)
+            ?.let(::File) ?: getDefaultDownloadDir()
+
+    private val directories by lazy {
+        DownloadDirectories(getDefaultDownloadDir(), File(downloadMetadataFile.parentFile, "download-directories.json"))
+    }
+
+    fun changeDownloadDirectory(directory: File?) {
+        synchronized(metadataLock) {
+            directories.rememberChange(getDownloadDir(), directory ?: getDefaultDownloadDir())
+            Settings.shared.customDownloadPath = directory?.canonicalPath.orEmpty()
         }
-        return getDefaultDownloadDir()
     }
 
     private val downloadBaseDir: File
@@ -247,6 +266,8 @@ object DownloadManager {
                 }.associate { it.songId to DownloadState.DOWNLOADED }
         scope.launch {
             database?.let { restoreDownloadedSongs(it, loaded.filter { entry -> isDownloaded(entry.songId) }) }
+            // Missing rows persist pending work across restarts; confirmed misses already have a row.
+            lyricsEnricher.restore(_downloadedFiles.value.filter { isDownloaded(it.songId) }.map { it.toSongItem() })
         }
     }
 
@@ -319,18 +340,23 @@ object DownloadManager {
         return result.toString().trimEnd('.', ' ')
     }
 
-    fun safePersistedFile(path: String): File? =
-        runCatching {
-            val file = File(path).canonicalFile
-            if (!file.exists()) return null
-            val base = downloadBaseDir.canonicalFile.toPath()
-            val defaultBase = getDefaultDownloadDir().canonicalFile.toPath()
-            if (file.toPath().startsWith(base) || file.toPath().startsWith(defaultBase)) {
-                file
-            } else {
-                null
-            }
-        }.getOrNull()
+    fun safePersistedFile(path: String): File? = directories.safeFile(path, getDownloadDir())
+
+    private suspend fun cacheDownloadLyrics(song: SongItem) {
+        try {
+            val lyricsRepo = KoinPlatform.getKoinOrNull()?.getOrNull<LyricsRepository>() ?: return
+            val preferred =
+                LyricsProvider.preferredProvidersForFetch(
+                    LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+                    LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+                )
+            lyricsRepo.prefetchDownloadLyrics(song, preferred)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.error("DownloadManager", "Lyrics remain pending for ${song.id}", e)
+        }
+    }
 
     private fun mimeToExtension(
         mime: String?,
@@ -671,7 +697,7 @@ object DownloadManager {
                             transcodeSemaphore.withPermit {
                                 AudioDownloadTranscoder.transcodeToM4a(sourceFile, destination, song) { progress ->
                                     coroutineContext.ensureActive()
-                                    updateProgress(song.id, 0.7f + progress * 0.3f)
+                                    updateProgress(song.id, 0.7f + progress * 0.29f)
                                 }
                             }
                             audioPath = destination.absolutePath
@@ -709,7 +735,7 @@ object DownloadManager {
                             updateProgress(song.id, 1f)
                         }
 
-                        // Enrich thumbnail & lyrics in background without slowing down the download queue
+                        // Artwork and lyrics enrich the published audio independently.
                         val targetSongId = song.id
                         val targetSongThumbnail = song.thumbnail
 
@@ -750,24 +776,6 @@ object DownloadManager {
                                         }
                                     }
                                     if (enrichmentJobs[targetSongId] !== coroutineContext[Job]) return@launch
-
-                                    // 2. Fetch & cache lyrics into SQLite asynchronously
-                                    try {
-                                        val lyricsRepo =
-                                            KoinPlatform
-                                                .getKoinOrNull()
-                                                ?.getOrNull<LyricsRepository>()
-                                        val preferred =
-                                            LyricsProvider.preferredProvidersForFetch(
-                                                LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
-                                                LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
-                                            )
-                                        lyricsRepo?.prefetchDownloadLyrics(song, preferred)
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (_: Exception) {
-                                        return@launch
-                                    }
                                 } finally {
                                     downloadedThumbPath?.let { safePersistedFile(it)?.delete() }
                                     enrichmentJobs.remove(targetSongId, coroutineContext[Job])
@@ -785,6 +793,7 @@ object DownloadManager {
                         updateState(song.id, DownloadState.DOWNLOADED)
                         _sessionCompletedCount.update { it + 1 }
                     }
+                    lyricsEnricher.enqueue(song)
                 } catch (e: CancellationException) {
                     audioPath?.let { safePersistedFile(it)?.delete() }
                     thumbnailPath?.let { safePersistedFile(it)?.delete() }
@@ -830,6 +839,7 @@ object DownloadManager {
             _downloadedFiles.value = metadataStore.load().filter { isValidSongId(it.songId) }
             cancelDownloadJobs(ids, activeJobs)
             cancelDownloadJobs(ids, enrichmentJobs)
+            lyricsEnricher.cancel(ids)
             val failed = _downloadedFiles.value.filter { it.songId in ids && !deleteStoredFiles(it) }.mapTo(mutableSetOf()) { it.songId }
             val removed = ids - failed
             mutateMetadata { files -> files.removeAll { it.songId in removed } }

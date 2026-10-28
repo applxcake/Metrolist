@@ -13,6 +13,7 @@ import com.metrolist.desktop.listentogether.DesktopListenTogetherPlayback
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.listen_together_became_host
 import com.metrolist.shared.generated.resources.listen_together_blocked_by_host
 import com.metrolist.shared.generated.resources.listen_together_log_host_changed
 import com.metrolist.shared.generated.resources.listen_together_log_join_rejected
@@ -25,6 +26,11 @@ import com.metrolist.shared.generated.resources.listen_together_log_suggestion_r
 import com.metrolist.shared.generated.resources.listen_together_log_user_joined
 import com.metrolist.shared.generated.resources.listen_together_log_user_left
 import com.metrolist.shared.generated.resources.listen_together_log_waiting_for_buffers
+import com.metrolist.shared.generated.resources.listen_together_queue_too_large
+import com.metrolist.shared.generated.resources.listen_together_suggestion_approved
+import com.metrolist.shared.generated.resources.listen_together_suggestion_rejected
+import com.metrolist.shared.generated.resources.listen_together_suggestion_submitted
+import com.metrolist.shared.generated.resources.listen_together_track_load_failed
 import com.metrolist.shared.generated.resources.scrobble_connection_failed
 import com.metrolist.shared.listentogether.ListenTogetherLogLevel
 import com.metrolist.shared.listentogether.ListenTogetherLogger
@@ -75,6 +81,12 @@ object ListenTogetherState {
         presentationTextMap[ListenTogetherText.USER_JOINED] = getString(Res.string.listen_together_log_user_joined)
         presentationTextMap[ListenTogetherText.USER_LEFT] = getString(Res.string.listen_together_log_user_left)
         presentationTextMap[ListenTogetherText.RECONNECTED] = getString(Res.string.listen_together_log_reconnected_to_room)
+        presentationTextMap[ListenTogetherText.SUGGESTION_SUBMITTED] = getString(Res.string.listen_together_suggestion_submitted)
+        presentationTextMap[ListenTogetherText.SUGGESTION_APPROVED] = getString(Res.string.listen_together_suggestion_approved)
+        presentationTextMap[ListenTogetherText.SUGGESTION_REJECTED] = getString(Res.string.listen_together_suggestion_rejected)
+        presentationTextMap[ListenTogetherText.QUEUE_TOO_LARGE] = getString(Res.string.listen_together_queue_too_large)
+        presentationTextMap[ListenTogetherText.TRACK_LOAD_FAILED] = getString(Res.string.listen_together_track_load_failed)
+        presentationTextMap[ListenTogetherText.BECAME_HOST] = getString(Res.string.listen_together_became_host)
         presentationTextMap[ListenTogetherText.SUGGESTION_RECEIVED] = getString(Res.string.listen_together_log_suggestion_received)
     }
 

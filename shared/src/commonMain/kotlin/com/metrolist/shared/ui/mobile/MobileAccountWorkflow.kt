@@ -28,7 +28,7 @@ internal class MobileAccountWorkflow(
 
     suspend fun restoreSession() = authManager.restoreSession()
 
-    fun logout() = authManager.clearAllCredentials()
+    suspend fun logout() = authManager.clearAllCredentials()
 
     fun startDiscordLogin(session: DiscordAuthSession) {
         generation++

@@ -4,7 +4,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.media3.datasource.DataSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.inspector.MediaExtractorCompat
@@ -38,7 +38,7 @@ internal suspend fun prepareCanvasClips(
     var muxer: MediaMuxer? = null
     var keepOutput = false
     try {
-        extractor.setDataSource(Uri.parse(uri), 0L)
+        extractor.setDataSource(uri.toUri(), 0L)
         val track =
             (0 until extractor.trackCount).first {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") ==

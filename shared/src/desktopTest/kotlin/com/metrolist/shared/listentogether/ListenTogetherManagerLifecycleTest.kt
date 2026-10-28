@@ -31,6 +31,7 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.Frame
+import io.ktor.websocket.close
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -62,6 +63,67 @@ import io.ktor.server.cio.CIO as ServerCIO
 import io.ktor.server.websocket.WebSockets as ServerWebSockets
 
 class ListenTogetherManagerLifecycleTest {
+    @Test
+    fun deliveredJoinReconnectsAndCanBeCancelledWithoutWaitingForApproval() =
+        runBlocking {
+            val codec = MessageCodec()
+            val joins = AtomicInteger(0)
+            val server =
+                embeddedServer(ServerCIO, host = "127.0.0.1", port = 0, watchPaths = emptyList()) {
+                    install(ServerWebSockets)
+                    routing {
+                        webSocket("/ws") {
+                            for (frame in incoming) {
+                                if (frame !is Frame.Binary) continue
+                                val (type, _) = codec.decode(frame.data)
+                                when (type) {
+                                    MessageTypes.CLIENT_CAPABILITIES -> {
+                                        send(
+                                            Frame.Binary(
+                                                true,
+                                                codec.encode(MessageTypes.SERVER_CAPABILITIES, ServerCapabilities(true, false, "test")),
+                                            ),
+                                        )
+                                    }
+
+                                    MessageTypes.JOIN_ROOM -> {
+                                        if (joins.incrementAndGet() == 1) {
+                                            close()
+                                            break
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.start(wait = false)
+            val port =
+                server.engine
+                    .resolvedConnectors()
+                    .single()
+                    .port
+            val client = loopbackClient(port)
+            val caller = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val manager = handoffManager(caller, client, sessionPersistenceEnabled = false, reconnectDelayMillis = 10L)
+            try {
+                manager.setServerUrl("wss://127.0.0.1:$port/ws")
+                assertTrue(manager.joinRoom("ROOM1234", "Guest"))
+                withTimeout(5_000L.milliseconds) { while (joins.get() < 2 || !manager.joinRequestSubmitted.value) delay(10L.milliseconds) }
+                assertTrue(manager.joinRequestPending.value)
+                manager.cancelJoinRequest()
+                assertFalse(manager.joinRequestPending.value)
+                assertFalse(manager.hasPendingRoomRequest)
+                assertTrue(manager.joinRoom("OTHER123"))
+                withTimeout(5_000L.milliseconds) { while (joins.get() < 3) delay(10L.milliseconds) }
+                assertEquals("OTHER123", manager.pendingRoomCode)
+            } finally {
+                manager.close()
+                client.close()
+                caller.cancel()
+                server.stop(0L, 1_000L)
+            }
+        }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun disconnectedObserversDoNotSchedulePolling() =
@@ -798,6 +860,12 @@ class ListenTogetherManagerLifecycleTest {
                 assertFalse(manager.hasActiveOrPendingRoom)
                 assertEquals(0, requests.get())
                 manager.setUsername("Listener")
+                manager.setGuestRoomStateForTesting()
+                assertFalse(manager.joinRoom(invitedCode))
+                assertTrue(manager.isInRoom.value)
+                assertEquals(0, requests.get())
+                manager.leaveRoomAndWait()
+                assertFalse(manager.isInRoom.value)
                 assertTrue(manager.joinRoom(requireNotNull(route.initialRoomCode)))
                 assertEquals(JoinRoomPayload("ROOM1234", "Listener"), withTimeout(5_000L.milliseconds) { firstRequest.await() })
                 assertTrue(manager.hasPendingRoomRequest)
@@ -1009,6 +1077,8 @@ class ListenTogetherManagerLifecycleTest {
 
         @Volatile var instanceId = 1L
 
+        override fun currentQueueTitle(): String? = null
+
         override fun currentQueueIndex(): Int? = queueIndex.takeIf { it in queue.value.indices }
 
         override fun playbackInstanceId(): Long = instanceId
@@ -1018,6 +1088,8 @@ class ListenTogetherManagerLifecycleTest {
             startIndex: Int,
             title: String?,
         ) = Unit
+
+        override fun setQueueTitleFromRemote(title: String?) = Unit
 
         override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
             queue.value = songs

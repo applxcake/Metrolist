@@ -45,6 +45,9 @@ class AudioRenderer private constructor(
     private val masterGainControl: FloatControl?
 
     @Volatile
+    private var hardwareVolumeApplied = false
+
+    @Volatile
     private var volume = 1.0f
 
     @Volatile
@@ -96,11 +99,14 @@ class AudioRenderer private constructor(
             }
     }
 
-    fun writePcmData(data: ByteArray?) {
+    fun writePcmData(
+        data: ByteArray?,
+        isCurrent: () -> Boolean = { true },
+    ) {
         if (data == null || data.isEmpty()) return
         val (output, generation, outputSpeed) =
             synchronized(safeLock) {
-                if (!line.isOpen) return
+                if (!line.isOpen || !isCurrent()) return
                 val current = configuration()
                 equalizer.update(current.profile)
                 val boostDb = current.preampDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
@@ -123,7 +129,7 @@ class AudioRenderer private constructor(
                 Triple(chunks, outputGeneration, playbackSpeed)
             }
         for (chunk in output) {
-            if (!writeOutput(chunk, generation, outputSpeed)) return
+            if (!writeOutput(chunk, generation, outputSpeed, isCurrent)) return
         }
     }
 
@@ -131,8 +137,9 @@ class AudioRenderer private constructor(
         data: ByteArray,
         generation: Long,
         outputSpeed: Float,
+        isCurrent: () -> Boolean = { true },
     ): Boolean {
-        val currentVol = if (masterGainControl == null) volume else 1f
+        val currentVol = if (volume == 0f || !hardwareVolumeApplied) volume else 1f
         val boost = normalizationGain
         val processedData =
             if (currentVol != 1f || boost > 1f) {
@@ -152,7 +159,7 @@ class AudioRenderer private constructor(
                             return false
                         }
                     }
-                    if (generation != outputGeneration || !line.isOpen) return false
+                    if (generation != outputGeneration || !line.isOpen || !isCurrent()) return false
                     val writableBytes =
                         minOf(processedData.size - offset, line.available()) / audioFormat.frameSize * audioFormat.frameSize
                     if (writableBytes == 0) {
@@ -354,6 +361,7 @@ class AudioRenderer private constructor(
     fun setVolume(volume: Float) {
         val clampedVol = volume.coerceIn(0.0f, 1.0f)
         this.volume = clampedVol
+        hardwareVolumeApplied = false
         masterGainControl?.let { control ->
             try {
                 if (clampedVol <= 0.0001f) {
@@ -362,8 +370,9 @@ class AudioRenderer private constructor(
                     val dB = (20.0f * log10(clampedVol)).coerceIn(control.minimum, control.maximum)
                     control.value = dB
                 }
+                hardwareVolumeApplied = true
             } catch (_: Exception) {
-                // Ignore control failure and fallback
+                runCatching { control.value = 0f.coerceIn(control.minimum, control.maximum) }
             }
         }
     }

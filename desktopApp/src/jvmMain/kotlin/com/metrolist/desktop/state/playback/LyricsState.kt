@@ -284,6 +284,7 @@ object LyricsState {
                     }
                 } finally {
                     if (PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId) {
+                        if (currentLyrics.isNullOrBlank()) lyricsRequestKey = null
                         isLyricsLoading = false
                     }
                 }

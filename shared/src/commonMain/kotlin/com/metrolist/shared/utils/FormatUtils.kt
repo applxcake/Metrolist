@@ -68,7 +68,10 @@ private fun Double.formatFixed(digits: Int): String {
     }
 }
 
-private val MONTHLY_LISTENERS_NUMBER_REGEX = Regex("^[0-9]+(?:[\\s.,][0-9]+)*")
+private val MONTHLY_LISTENERS_NUMBER_REGEX = Regex("^\\p{Nd}+(?:[\\s\\p{Zs}.,٬٫]\\p{Nd}+)*")
+
+private val MONTHLY_LISTENERS_UNIT_REGEX =
+    Regex("^(?:[kmbt]|mln|mio|mil|mrd|тыс|млн|млрд|трлн|ألف|مليون|مليار)(?:\\.)?(?![\\p{L}\\p{M}])|^[万萬亿億兆]", RegexOption.IGNORE_CASE)
 
 private data class MonthlyListenersValue(
     val text: String,
@@ -88,10 +91,8 @@ private fun parseMonthlyListeners(raw: String?): MonthlyListenersValue? {
     if (!numberMatch.value.any(Char::isDigit)) return null
     val numberEnd = numberMatch.range.last + 1
     val rest = text.substring(numberEnd)
-    val letterIndex = rest.indexOfFirst { it.isLetter() }
-    if (letterIndex < 0) return MonthlyListenersValue(numberMatch.value.trim())
-    val unitEnd = letterIndex + rest.substring(letterIndex).takeWhile { it.isLetter() }.length
-    return MonthlyListenersValue(text.substring(0, numberEnd + unitEnd).trim())
+    val unit = MONTHLY_LISTENERS_UNIT_REGEX.find(rest.trimStart())?.value
+    return MonthlyListenersValue(numberMatch.value + if (unit != null) rest.takeWhile(Char::isWhitespace) + unit else "")
 }
 
 private fun Double.format(digits: Int): String {

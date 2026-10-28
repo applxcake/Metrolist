@@ -180,7 +180,7 @@ object DeezerPlaylistImporter {
         }
 
         if (tracks.isEmpty()) {
-            return Result.failure(IllegalStateException("No tracks found in this Deezer playlist"))
+            return Result.failure(ImportException(ImportErrorKey.NoTracksToImport))
         }
 
         return Result.success(

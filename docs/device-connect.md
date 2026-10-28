@@ -4,9 +4,12 @@ Device Connect uses its own authenticated, encrypted JSON protocol under `shared
 
 Device Connect is currently experimental and off by default on Android and desktop. Unlock Devtools, turn on **Device Connect** there, then enable it in Integrations (or the player device picker). The old `deviceConnectEnabled` preference alone does not grant access. Turning the Devtools switch off, or disabling Devtools, closes discovery, listeners, sessions and remote control without deleting paired devices or changing the normal enable preference. Re-enabling the experimental switch restores the prior normal enable preference when local-network permission is available. iOS does not expose Device Connect; its cryptography is not implemented.
 
+A failed listener start is shown beside the enable setting with a retry action. Discovery failures are shown beside Rescan, separately from an empty device list. The enable preference retains the user's intent after a network failure.
+Failed discovery registration or browsing is retried even before the first pairing, with exponential backoff from 30 seconds to 10 minutes. Disabling Device Connect stops retries.
+
 ## Trust and playback ownership
 
-Pairing is mutual and non-transitive. Controllers A and C may both control B without trusting each other. Every new pair still needs approval.
+Pairing is mutual and non-transitive. Controllers A and C may both control B without trusting each other. Every new pair still needs approval. Code-capable peers compare the same code and approve on both devices, including when signed in to the same account; the public account fingerprint is only a discovery filter. Pairing acceptance uses a monotonic five-minute deadline, independently of wall-clock corrections.
 
 Before transferring playback to another target, release existing controllers. They retain paused queues and must connect directly to the new target. Do not relay trust through a controller. Release messages apply only to their matching session.
 
@@ -22,9 +25,13 @@ Capable peers may use scalar `UPDATE` messages referencing an accepted `queueRev
 
 Legacy peers receive full state on track or scrobble-session changes and one-second progress updates. Capable peers use immediate changes and less frequent clock corrections. Clocks honor speed, stop while paused/buffering and stay within track duration. Keep the scrobble session available for transfer.
 
+Android media-session bulk move, remove and replace requests are rejected while following another device because the protocol cannot apply those edits atomically; single-item move and remove commands remain available.
+
 Queue replacement still requires a complete snapshot. First-page-only replacement needs negotiated continuation ownership, cancellation and acknowledgement support before it can be introduced.
 
 ## Transport and account identity
+
+Incoming unauthenticated connections are limited to two per source and four total, leaving capacity for outgoing and authenticated peers. Discovery retains alternate endpoints and prioritizes authenticated endpoints until a connection attempt fails; advertisements do not replace a live session endpoint. Desktop discovery shutdown waits are bounded and report stalled operations.
 
 Each peer has a bounded outgoing queue. Replace only adjacent redundant clock samples; preserve state, seek and command ordering. Assign encrypted sequence numbers and send chunks under the send mutex. Disconnect a stalled or overloaded peer instead of blocking playback. Local queue acceptance is not proof of remote delivery, so retain transfer timeouts and disconnect recovery.
 

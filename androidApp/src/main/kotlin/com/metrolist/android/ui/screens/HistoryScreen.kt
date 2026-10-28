@@ -22,12 +22,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.DeleteHistoryDialog
 import com.metrolist.shared.ui.screens.EditHistoryDialog
 import com.metrolist.shared.ui.screens.HistoryContent
+import com.metrolist.shared.utils.formatHistoryMonth
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun HistoryScreen(
@@ -71,7 +68,7 @@ fun HistoryScreen(
         onDeleteSelected = { ids, alsoRemote ->
             viewModel.deleteEntries(ids.mapTo(mutableSetOf(), String::toLong), deleteRemote = alsoRemote)
         },
-        formatMonth = ::formatHistoryMonth,
+        formatMonth = { formatHistoryMonth(it) },
         onNavigateBack = onNavigateBack,
         showInlineEntryMenu = false,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
@@ -124,8 +121,3 @@ fun HistoryScreen(
         )
     }
 }
-
-private fun formatHistoryMonth(playedAt: Long): String =
-    DateTimeFormatter
-        .ofPattern("MMMM yyyy", Locale.getDefault())
-        .format(Instant.ofEpochMilli(playedAt).atZone(ZoneId.systemDefault()))

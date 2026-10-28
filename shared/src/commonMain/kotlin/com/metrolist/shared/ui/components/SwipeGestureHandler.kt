@@ -35,6 +35,7 @@ fun SwipeGestureHandler(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     removeOnSwipeLeft: Boolean = false,
+    enableSwipeRight: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     if (!enabled) {
@@ -110,7 +111,7 @@ fun SwipeGestureHandler(
             modifier = modifier.clipToBounds(),
             swipeThreshold = 64.dp,
             backgroundUntilSwipeThreshold = MaterialTheme.colorScheme.surfaceContainerHigh,
-            startActions = listOf(startAction),
+            startActions = if (enableSwipeRight) listOf(startAction) else emptyList(),
             endActions = listOf(endAction),
         ) {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) { content() }

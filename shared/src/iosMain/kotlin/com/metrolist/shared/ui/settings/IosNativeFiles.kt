@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.ui.uikit.LocalUIViewController
+import com.metrolist.shared.backup.requireBackupSize
 import com.metrolist.shared.settings.IOS_FILE_COPY_CHUNK_BYTES
 import com.metrolist.shared.settings.nextIosFileCopyChunkSize
 import com.metrolist.shared.ui.theme.IosFontManager
@@ -15,6 +16,7 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import platform.CoreGraphics.CGRectMake
@@ -111,7 +113,8 @@ internal object IosNativeFiles {
         withSecurityScopedAccess(url) {
             val sourcePath = requireNotNull(url.path)
             val sourceSize = fileSize(sourcePath)
-            require(sourceSize in 1..maximumBytes)
+            requireBackupSize(sourceSize, maximumBytes)
+            require(sourceSize > 0)
             val destinationPath = NSTemporaryDirectory() + "metrolist-import-${NSUUID().UUIDString}"
             try {
                 check(NSFileManager.defaultManager.createFileAtPath(destinationPath, contents = null, attributes = null)) {
@@ -161,6 +164,29 @@ internal object IosNativeFiles {
         if (written) shareFile(presenter, path)
     }
 
+    fun shareText(
+        presenter: UIViewController,
+        text: String,
+    ) {
+        val activity = UIActivityViewController(listOf(text), applicationActivities = null)
+        anchorShareSheet(activity, presenter)
+        presenter.presentViewController(activity, animated = true, completion = null)
+    }
+
+    private fun anchorShareSheet(
+        activity: UIActivityViewController,
+        presenter: UIViewController,
+    ) {
+        activity.popoverPresentationController?.let { popover ->
+            popover.sourceView = presenter.view
+            popover.sourceRect =
+                presenter.view.bounds.useContents {
+                    CGRectMake(origin.x + size.width / 2, origin.y + size.height / 2, 1.0, 1.0)
+                }
+            popover.permittedArrowDirections = 0uL
+        }
+    }
+
     fun shareFile(
         presenter: UIViewController,
         path: String,
@@ -168,10 +194,7 @@ internal object IosNativeFiles {
     ) {
         val fileUrl = NSURL.fileURLWithPath(path)
         val activity = UIActivityViewController(listOf(fileUrl), applicationActivities = null)
-        activity.popoverPresentationController?.let { popover ->
-            popover.sourceView = presenter.view
-            popover.sourceRect = CGRectMake(0.0, 0.0, 1.0, 1.0)
-        }
+        anchorShareSheet(activity, presenter)
         activity.completionWithItemsHandler = { _, completed, _, _ ->
             onFinished(completed)
             NSFileManager.defaultManager.removeItemAtPath(path, error = null)

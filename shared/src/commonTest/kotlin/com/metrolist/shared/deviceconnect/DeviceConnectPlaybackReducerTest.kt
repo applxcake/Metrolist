@@ -75,8 +75,8 @@ class DeviceConnectPlaybackReducerTest {
             )
             assertTrue(validDcPlayback(change.playback))
             val unshuffled = reduceDcPlayback(change.playback, DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = false))!!
-            assertEquals(listOf(replacement, duplicate, duplicate), unshuffled.playback.queue.displayedItems)
-            assertEquals(0, unshuffled.playback.queue.currentIndex)
+            assertEquals(listOf(duplicate, replacement, duplicate), unshuffled.playback.queue.displayedItems)
+            assertEquals(1, unshuffled.playback.queue.currentIndex)
         }
     }
 

@@ -55,7 +55,9 @@
         </intent>
     </queries>
 
+    <!-- PiP is explicitly user-entered and replaces the player layout, so automatic entry and a persistent source rect do not apply. -->
     <application
+        tools:ignore="PictureInPictureIssue"
         android:name="com.metrolist.android.App"
         android:banner="@mipmap/tv_banner"
         android:icon="@mipmap/ic_launcher"
@@ -66,15 +68,17 @@
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
         android:networkSecurityConfig="@xml/network_security_config"
-        tools:targetApi="n"
+        tools:targetApi="tiramisu"
         android:theme="@style/Theme.Metrolist.Starting">
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
+        <!-- Media clients need exported artwork URIs; the provider checks callers and serves only approved artwork. -->
         <provider
             android:name="com.metrolist.android.playback.MediaArtworkProvider"
             android:authorities="${applicationId}.media-artwork"
-            android:exported="true" />
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -123,6 +127,13 @@
                 <data android:pathPrefix="/listen" />
             </intent-filter>
 
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="metrolist" android:host="listen-together" />
+            </intent-filter>
+
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
@@ -136,6 +147,7 @@
                 <data android:host="music.youtube.com" />
                 <data android:pathPrefix="/v/" />
                 <data android:pathPrefix="/embed/" />
+                <data android:pathPrefix="/live/" />
                 <data android:pathPrefix="/watch" />
                 <data android:pathPrefix="/channel/" />
                 <data android:pathPrefix="/user/" />

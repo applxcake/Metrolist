@@ -222,7 +222,7 @@ fun LyricsView(
     LaunchedEffect(isSelectionMode) { if (isSelectionMode) focusRequester.requestFocus() }
     if (!isDesktop) NavigationBackHandler(enabled = isSelectionMode, onBack = selection::clear)
     val currentSongKey = songId?.toString()
-    val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
+    val isLrcSynced = remember(lyrics) { LyricsUtils.hasPlaybackTiming(lyrics) }
     var isAutoScrollEnabled by rememberSaveable(currentSongKey) { mutableStateOf(Settings.shared.lyricsAutoScroll) }
     var pendingSeekLineIndex by remember(currentSongKey, lyrics) { mutableStateOf<Int?>(null) }
     var isFirstPass by remember(songId, lyrics, timingOffsetMs) { mutableStateOf(true) }
@@ -875,32 +875,26 @@ fun LyricsView(
                                 contentPadding = PaddingValues(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP),
                             ) {
                                 itemsIndexed(lyrics, key = { index, _ -> index }) { index, entry ->
-                                    Text(
-                                        text = entry.text,
-                                        color = textColor,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .then(
-                                                    if (onShareSelection != null && entry.text.isNotBlank()) {
-                                                        Modifier
-                                                            .combinedClickable(
-                                                                onClick = { if (isSelectionMode) selection.toggle(index) },
-                                                                onLongClick = { selection.select(index) },
-                                                            ).semantics { selected = index in selectedIndices }
-                                                    } else {
-                                                        Modifier
-                                                    },
-                                                ).background(
-                                                    if (index in
-                                                        selectedIndices
-                                                    ) {
-                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                                    } else {
-                                                        Color.Transparent
-                                                    },
-                                                ),
-                                        textAlign = providerTextAlign,
+                                    val canShare = onShareSelection != null && entry.text.isNotBlank()
+                                    InlineLyricsLine(
+                                        entry = entry,
+                                        isActive = true,
+                                        signedDistance = 0,
+                                        distance = 0,
+                                        currentPosition = { 0L },
+                                        adjustedEndTimeMs = null,
+                                        isAutoScrollEnabled = false,
+                                        isLrcSynced = false,
+                                        onSeek = { selection.toggle(index) },
+                                        onLongClick = if (canShare) ({ selection.select(index) }) else null,
+                                        isInteractive = canShare,
+                                        isSelected = index in selectedIndices,
+                                        isSelectionMode = isSelectionMode,
+                                        alignment = providerTextAlign,
+                                        textSizeMultiplier = textSizeMultiplier,
+                                        textColor = textColor,
+                                        textMeasurer = textMeasurer,
+                                        isPlaying = false,
                                     )
                                 }
                                 if (!provider.isNullOrEmpty() || validSongwriters.isNotEmpty()) {
@@ -1093,7 +1087,8 @@ fun LyricsView(
                                                 val adjustedEndTimeMs =
                                                     lineEndTimesByIndex.getOrNull(idx)?.takeIf { it >= 0L }
                                                 val isInteractive =
-                                                    isSelectionMode || Settings.shared.lyricsClickToSeek || onShareSelection != null
+                                                    (!isSelectionMode && Settings.shared.lyricsClickToSeek) ||
+                                                        (entry.text.isNotBlank() && (isSelectionMode || onShareSelection != null))
 
                                                 val seekLine =
                                                     remember(
@@ -1104,6 +1099,7 @@ fun LyricsView(
                                                         timingOffsetMs,
                                                         onSeek,
                                                         onToggleSelection,
+                                                        onShareSelection,
                                                     ) {
                                                         {
                                                             if (isSelectionMode) {
@@ -1120,6 +1116,8 @@ fun LyricsView(
                                                                         timingOffsetMs,
                                                                     ),
                                                                 )
+                                                            } else if (onShareSelection != null) {
+                                                                selection.select(idx)
                                                             }
                                                         }
                                                     }

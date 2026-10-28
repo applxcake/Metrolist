@@ -23,14 +23,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.backup.BackupValidationException
+import com.metrolist.shared.backup.BackupValidationFailure
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.backup_create_failed
 import com.metrolist.shared.generated.resources.backup_create_success
+import com.metrolist.shared.generated.resources.backup_invalid_data
 import com.metrolist.shared.generated.resources.backup_restore_busy
 import com.metrolist.shared.generated.resources.backup_restore_export_desc
 import com.metrolist.shared.generated.resources.backup_restore_import_desc
 import com.metrolist.shared.generated.resources.backup_sensitive_message
 import com.metrolist.shared.generated.resources.backup_sensitive_title
+import com.metrolist.shared.generated.resources.backup_too_large
+import com.metrolist.shared.generated.resources.backup_unsupported_database
+import com.metrolist.shared.generated.resources.backup_unsupported_format
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.create_backup
 import com.metrolist.shared.generated.resources.create_backup_countdown
@@ -56,6 +62,7 @@ fun BackupRestorePage(
     onImport: () -> Unit,
     modifier: Modifier = Modifier,
     status: BackupRestoreStatus? = null,
+    failure: Throwable? = null,
 ) {
     var showBackupWarning by remember { mutableStateOf(false) }
     var showRestoreWarning by remember { mutableStateOf(false) }
@@ -90,10 +97,29 @@ fun BackupRestorePage(
         status?.let {
             val message =
                 when (it) {
-                    BackupRestoreStatus.BUSY -> stringResource(Res.string.backup_restore_busy)
-                    BackupRestoreStatus.BACKUP_CREATED -> stringResource(Res.string.backup_create_success)
-                    BackupRestoreStatus.BACKUP_FAILED -> stringResource(Res.string.backup_create_failed)
-                    BackupRestoreStatus.RESTORE_FAILED -> stringResource(Res.string.restore_failed)
+                    BackupRestoreStatus.BUSY -> {
+                        stringResource(Res.string.backup_restore_busy)
+                    }
+
+                    BackupRestoreStatus.BACKUP_CREATED -> {
+                        stringResource(Res.string.backup_create_success)
+                    }
+
+                    BackupRestoreStatus.BACKUP_FAILED -> {
+                        stringResource(Res.string.backup_create_failed)
+                    }
+
+                    BackupRestoreStatus.RESTORE_FAILED -> {
+                        stringResource(
+                            when ((failure as? BackupValidationException)?.reason) {
+                                BackupValidationFailure.UNSUPPORTED_FORMAT -> Res.string.backup_unsupported_format
+                                BackupValidationFailure.UNSUPPORTED_DATABASE -> Res.string.backup_unsupported_database
+                                BackupValidationFailure.TOO_LARGE -> Res.string.backup_too_large
+                                BackupValidationFailure.INVALID_DATA -> Res.string.backup_invalid_data
+                                null -> Res.string.restore_failed
+                            },
+                        )
+                    }
                 }
             Text(
                 message,

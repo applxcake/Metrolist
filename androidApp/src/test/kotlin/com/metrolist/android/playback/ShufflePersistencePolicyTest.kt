@@ -112,13 +112,13 @@ class ShufflePersistencePolicyTest {
             persisted.restoredPlaybackState(rememberShuffleAndRepeat = false) { it.id == blocked.id }
         assertEquals(45_000L, restoredState.currentPosition)
         assertFalse(restored.isShuffled)
-        assertEquals(listOf("seed", "duplicate", "generated", "duplicate"), restored.displayedItems.map(SongItem::id))
+        assertEquals(listOf(duplicate, seed, duplicate, generated), restored.displayedItems)
         assertEquals(
-            listOf(QUEUE_SOURCE_ADDED_MANUALLY, QUEUE_SOURCE_ADDED_MANUALLY, QUEUE_SOURCE_AUTO_MIX, QUEUE_SOURCE_ADDED_MANUALLY),
+            listOf(QUEUE_SOURCE_ADDED_MANUALLY, QUEUE_SOURCE_ADDED_MANUALLY, QUEUE_SOURCE_ADDED_MANUALLY, QUEUE_SOURCE_AUTO_MIX),
             restored.displayedItems.map(SongItem::queueSourceTitle),
         )
         assertEquals(listOf(0, 1, 2, 3), restored.originalIndices)
-        assertEquals(3, restored.currentIndex)
+        assertEquals(0, restored.currentIndex)
 
         val (_, legacy) =
             persisted.copy(queueSnapshot = null).restoredPlaybackState(rememberShuffleAndRepeat = false) { false }

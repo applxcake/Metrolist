@@ -6,6 +6,20 @@ import kotlin.test.assertTrue
 
 class DeviceConnectDiscoveryRetryTest {
     @Test
+    fun startupFailureRetriesWithoutPeersAndStopsAfterRecovery() {
+        val retry = DeviceConnectDiscoveryRetry()
+        var now = 0L
+        assertFalse(retry.shouldRestart(now, emptySet(), discoveryFailed = true))
+        for (interval in listOf(30_000L, 60_000L, 120_000L, 240_000L, 480_000L, 600_000L, 600_000L)) {
+            now += interval
+            assertFalse(retry.shouldRestart(now - 1, emptySet(), discoveryFailed = true))
+            assertTrue(retry.shouldRestart(now, emptySet(), discoveryFailed = true))
+        }
+        assertFalse(retry.shouldRestart(now, emptySet()))
+        assertFalse(retry.shouldRestart(now + 600_000L, emptySet()))
+    }
+
+    @Test
     fun missingPeersBackOffAndTransitionsResetTheDelay() {
         val retry = DeviceConnectDiscoveryRetry()
         val missing = setOf("peer")

@@ -218,7 +218,7 @@ kotlin {
                 implementation(project(":shared")) {
                     exclude(group = "org.xerial", module = "sqlite-jdbc")
                 }
-                implementation(compose.desktop.currentOs)
+                implementation(libs.compose.desktop)
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
                 }
@@ -405,7 +405,7 @@ tasks.withType<JavaExec>().configureEach {
         environment("LC_NUMERIC", "C")
         environment(
             "GDK_BACKEND",
-            providers.environmentVariable("GDK_BACKEND").orNull ?: "wayland",
+            providers.environmentVariable("GDK_BACKEND").orNull ?: "x11",
         )
         environment("_JAVA_AWT_WM_NONREPARENTING", "1")
         // Use OpenGL rendering by default, but allow user override (e.g. SOFTWARE)
@@ -492,45 +492,7 @@ tasks.withType<JavaExec>().configureEach {
                         ?.toString()
                 }
 
-        fun detectDisplay(): String {
-            val envDisplay = System.getenv("DISPLAY")?.trim()
-            if (!envDisplay.isNullOrEmpty()) return envDisplay
-
-            val x11Dir = File("/tmp/.X11-unix")
-            if (x11Dir.isDirectory) {
-                val socket =
-                    x11Dir
-                        .listFiles()
-                        ?.filter { it.name.startsWith("X") }
-                        ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
-                        ?.minOrNull()
-                if (socket != null) return ":$socket"
-            }
-            val runtimeDir = System.getenv("XDG_RUNTIME_DIR")?.let(::File)
-            if (runtimeDir?.isDirectory == true) {
-                val runtimeX11Dir = File(runtimeDir, "X11")
-                if (runtimeX11Dir.isDirectory) {
-                    val socket =
-                        runtimeX11Dir
-                            .listFiles()
-                            ?.filter { it.name.startsWith("X") }
-                            ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
-                            ?.minOrNull()
-                    if (socket != null) return ":$socket"
-                }
-                val x11DisplayFile = File(runtimeDir, "x11-display")
-                if (x11DisplayFile.isFile) {
-                    val text = runCatching { x11DisplayFile.readText().trim() }.getOrNull()
-                    if (!text.isNullOrBlank()) return text
-                }
-            }
-            return ":0"
-        }
-
         doFirst {
-            val display = detectDisplay()
-            environment("DISPLAY", display)
-            systemProperty("DISPLAY", display)
             systemProperty("java.awt.headless", "false")
             detectTerminalLocale()?.let { locale ->
                 systemProperty("user.language", locale.language)

@@ -6,20 +6,40 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import com.metrolist.android.locale.AppLocale
@@ -38,13 +58,17 @@ import com.metrolist.shared.ui.theme.appearanceDensity
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-internal class NavigationRestorationViewModel : ViewModel() {
-    val saveKey: String = UUID.randomUUID().toString()
-    private var contentStarted = false
+internal class NavigationRestorationViewModel(
+    private val savedState: SavedStateHandle,
+) : ViewModel() {
+    val saveKey: String =
+        savedState.get<String>("navigationSaveKey") ?: UUID.randomUUID().toString().also {
+            savedState["navigationSaveKey"] = it
+        }
 
     fun shouldResetLibraryFilter(defaultOpenTab: String): Boolean {
-        val freshStart = !contentStarted
-        contentStarted = true
+        val freshStart = savedState.get<Boolean>("contentStarted") != true
+        savedState["contentStarted"] = true
         return freshStart && defaultOpenTabRoot(defaultOpenTab) == "LIBRARY"
     }
 }
@@ -52,6 +76,8 @@ internal class NavigationRestorationViewModel : ViewModel() {
 class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_SEARCH = "com.metrolist.music.action.SEARCH"
+        const val ACTION_PLAYLIST_IMPORT = "com.metrolist.music.action.PLAYLIST_IMPORT"
+        const val EXTRA_IMPORT_RESULT_MESSAGE = "import_result_message"
         const val ACTION_DOWNLOADS = "com.metrolist.music.action.DOWNLOADS"
         const val ACTION_LISTEN_TOGETHER = "com.metrolist.music.action.LISTEN_TOGETHER"
         const val ACTION_LIBRARY = "com.metrolist.music.action.LIBRARY"
@@ -75,9 +101,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val app = application as App
         val waitingForRestore = app.restoringBackup
-        installSplashScreen().setKeepOnScreenCondition { !app.startup.isReady }
+        installSplashScreen().setKeepOnScreenCondition { !waitingForRestore && !app.startup.isReady }
         super.onCreate(savedInstanceState)
-        incomingIntentState.value = intent
+        @Suppress("DEPRECATION")
+        val pendingIntent =
+            if (savedInstanceState?.containsKey("incomingIntent") == true) {
+                savedInstanceState.getParcelable<Intent>("incomingIntent")
+            } else {
+                intent
+            }
+        incomingIntentState.value = pendingIntent
+        setIntent(pendingIntent ?: Intent(this, MainActivity::class.java))
         isInPipModeState.value = isInPictureInPictureMode
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -86,6 +120,23 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        if (waitingForRestore) {
+            // The app theme reads settings, which must remain unopened until restore completes.
+            setContent {
+                MaterialTheme {
+                    Surface(Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                        ) {
+                            CircularProgressIndicator()
+                            Text(stringResource(R.string.restore_in_progress))
+                        }
+                    }
+                }
+            }
+        }
         lifecycleScope.launch {
             app.startup.await()
             if (waitingForRestore) {
@@ -93,6 +144,7 @@ class MainActivity : ComponentActivity() {
                 recreate()
                 return@launch
             }
+            consumeDiscordCallback(intent)
             app.restoreDeviceConnectIfEnabled()
             showContent()
         }
@@ -105,14 +157,30 @@ class MainActivity : ComponentActivity() {
         setContent {
             val systemDensity = LocalDensity.current
             val windowSize = LocalWindowInfo.current.containerDpSize
+            val safeInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+            val direction = LocalLayoutDirection.current
+            val contentWidth =
+                windowSize.width.value -
+                    (safeInsets.getLeft(systemDensity, direction) + safeInsets.getRight(systemDensity, direction)) / systemDensity.density
             val density =
                 appearanceDensity(
                     systemDensity = systemDensity,
                     smallestDimensionDp = minOf(windowSize.width, windowSize.height).value,
                     enableLandscapeScaling = Settings.shared.enableLandscapeScaling,
                     userDensityScale = Settings.shared.densityScaleFactor,
+                    availableWidthDp = contentWidth,
                 )
+            val systemViewConfiguration = LocalViewConfiguration.current
+            val touchTargetScale = (systemDensity.density / density.density).coerceAtLeast(1f)
+            val viewConfiguration =
+                remember(systemViewConfiguration, touchTargetScale) {
+                    object : ViewConfiguration by systemViewConfiguration {
+                        override val minimumTouchTargetSize = systemViewConfiguration.minimumTouchTargetSize * touchTargetScale
+                    }
+                }
             CompositionLocalProvider(
+                LocalViewConfiguration provides viewConfiguration,
+                LocalMinimumInteractiveComponentSize provides LocalMinimumInteractiveComponentSize.current * touchTargetScale,
                 LocalIsInPipMode provides isInPipModeState.value,
                 LocalDensity provides density,
             ) {
@@ -126,9 +194,7 @@ class MainActivity : ComponentActivity() {
                         onIncomingIntentConsumed = { consumed ->
                             if (incomingIntentState.value === consumed) {
                                 incomingIntentState.value = null
-                                if (consumed.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
-                                    setIntent(Intent(this, MainActivity::class.java))
-                                }
+                                setIntent(Intent(this, MainActivity::class.java))
                             }
                         },
                     )
@@ -165,12 +231,25 @@ class MainActivity : ComponentActivity() {
         isInPipModeState.value = isInPictureInPictureMode
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putParcelable("incomingIntent", incomingIntentState.value)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         incomingIntentState.value = intent
-        if (DiscordLoginFlow.isActive && intent.data?.scheme == "metrolist-auth" && intent.data?.host == "discord") {
-            DiscordLoginFlow.callbackIntent.value = intent
+        lifecycleScope.launch {
+            (application as App).startup.await()
+            consumeDiscordCallback(intent)
+        }
+    }
+
+    private fun consumeDiscordCallback(callback: Intent) {
+        if (DiscordLoginFlow.handleCallback(callback) && intent === callback) {
+            incomingIntentState.value = null
+            setIntent(Intent(this, MainActivity::class.java))
         }
     }
 }

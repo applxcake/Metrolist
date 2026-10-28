@@ -22,6 +22,33 @@ import java.util.concurrent.TimeUnit
 
 class DesktopStartupTasksTest {
     @Test
+    fun visitorSaveReturnsToCallerAfterSignInWhileFetchWasSuspended() =
+        runBlocking {
+            val response = CompletableDeferred<String>()
+            val started = CompletableDeferred<Unit>()
+            val callerThread = Thread.currentThread()
+            var signedIn = false
+            var guestSaved = false
+            val job =
+                launchVisitorDataFetch(
+                    shouldFetch = true,
+                    fetch = {
+                        started.complete(Unit)
+                        response.await()
+                    },
+                    save = {
+                        assertEquals(callerThread, Thread.currentThread())
+                        if (!signedIn) guestSaved = true
+                    },
+                )!!
+            started.await()
+            signedIn = true
+            response.complete("visitor")
+            job.join()
+            assertFalse(guestSaved)
+        }
+
+    @Test
     fun terminationWatchdogIsIndependentOfBlockingCleanup() {
         val cleanupStarted = CountDownLatch(1)
         val releaseCleanup = CountDownLatch(1)

@@ -12,6 +12,7 @@ import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.AudioPlayerFailureSource
+import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
@@ -61,6 +62,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class MusicPlayer(
     private val playbackCacheCapture: (PlaybackResource) -> DirectPlaybackCache.Capture? = { null },
     private val mediaHttpClient: OkHttpClient = directMediaHttpClient,
+    private val rendererFactory: (Int, Int) -> AudioRenderer = ::AudioRenderer,
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val playbackReporters = linkedSetOf<YouTubePlaybackReporter>()
@@ -1137,6 +1139,19 @@ class MusicPlayer(
     val nextPlayerPosition: Long
         get() = synchronized(playerLock) { nextPlayer?.getCurrentPosition() ?: 0L }
 
+    fun startPreloadedNext(token: PlaybackPreloadToken): Boolean =
+        synchronized(playerLock) {
+            val next = nextPlayer ?: return false
+            if (next.hasFailed || token.generation != nextGeneration || token.playerInstanceId != nextPlaybackInstanceId ||
+                currentPlaybackInstanceId != nextExpectedCurrentInstanceId || primaryVideoId != nextExpectedCurrentVideoId
+            ) {
+                return false
+            }
+            nextStartsPaused = false
+            if (audioPlayer.wantsPlayback) next.resume()
+            true
+        }
+
     fun swapToNext(
         token: PlaybackPreloadToken,
         resource: PlaybackResource? = null,
@@ -1396,6 +1411,7 @@ class MusicPlayer(
 
     private fun createAudioPlayer(): AudioPlayer =
         AudioPlayer(
+            rendererFactory = rendererFactory,
             onStateChanged = {
                 sampleChanges.trySend(Unit)
                 _playbackStateChanges.update { it + 1L }

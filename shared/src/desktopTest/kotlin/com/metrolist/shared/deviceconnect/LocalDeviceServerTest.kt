@@ -32,6 +32,30 @@ class LocalDeviceServerTest {
     }
 
     @Test
+    fun acceptsConnectionsOverIpv4AndIpv6() =
+        runBlocking {
+            val server = LocalDeviceServer()
+            val client = createDeviceConnectHttpClient()
+            val port =
+                server.start(0, onFailure = {}) { channel ->
+                    channel.incoming.firstOrNull()?.let { channel.send(it) }
+                }
+            try {
+                withTimeout(5_000.milliseconds) {
+                    for (host in listOf("127.0.0.1", "::1")) {
+                        client.webSocket(host = host, port = port, path = "/connect") {
+                            send("echo")
+                            assertEquals("echo", assertIs<Frame.Text>(incoming.receive()).readText())
+                        }
+                    }
+                }
+            } finally {
+                client.close()
+                server.stop()
+            }
+        }
+
+    @Test
     fun startsOnAnEphemeralPortAndReleasesIt() {
         val server = LocalDeviceServer()
         val port = server.start(0, onFailure = {}) {}

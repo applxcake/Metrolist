@@ -11,6 +11,7 @@ interface MdnsCastDiscovery : Closeable {
     fun start(
         onDeviceFound: (CastDevice) -> Unit,
         onDeviceLost: (String) -> Unit,
+        onError: (CastError) -> Unit = {},
     )
 
     fun stop()

@@ -281,8 +281,8 @@ class PlaybackStatePersistenceTest {
         val restored = persistence.restore()!!
 
         assertFalse(restored.queue.isShuffled)
-        assertEquals(listOf("first", "second", "first"), restored.queue.displayedItems.map { it.id })
-        assertEquals(2, restored.queue.currentIndex)
+        assertEquals(listOf("first", "first", "second"), restored.queue.displayedItems.map { it.id })
+        assertEquals(0, restored.queue.currentIndex)
         assertEquals(RepeatMode.OFF, restored.repeatMode)
         assertEquals(1234L, restored.positionMs)
     }

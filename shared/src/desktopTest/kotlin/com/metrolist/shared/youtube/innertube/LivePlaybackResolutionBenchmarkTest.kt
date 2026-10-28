@@ -279,6 +279,7 @@ class LivePlaybackResolutionBenchmarkTest {
     }
 }
 
+@OptIn(ExperimentalSabrApi::class)
 internal fun verifyDecodableAudio(
     httpClient: HttpClient,
     resource: PlaybackResource,

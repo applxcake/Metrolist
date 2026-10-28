@@ -35,16 +35,21 @@ import com.metrolist.shared.constants.ArtistNameAliasesJsonKey
 import com.metrolist.shared.constants.AudioBoostDbKey
 import com.metrolist.shared.constants.AudioTrackPlaybackParamsKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
+import com.metrolist.shared.constants.CachedCollectionSortDirectionKey
+import com.metrolist.shared.constants.CachedCollectionSortKey
 import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.CastEnabledKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DensityScaleKey
+import com.metrolist.shared.constants.DesktopWindowPlacementKey
+import com.metrolist.shared.constants.DesktopWindowPositionKey
 import com.metrolist.shared.constants.DeviceConnectExperimentalEnabledKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
+import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
 import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
 import com.metrolist.shared.constants.DownloadedCollectionSortKey
@@ -133,6 +138,7 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -168,11 +174,13 @@ class Settings(
         if (!settings.hasKey("keepScreenOnMode") && settings.getBoolean("keepScreenOn", false)) {
             settings.putInt("keepScreenOnMode", KeepScreenOnMode.PLAYER_AND_LYRICS.ordinal)
         }
-        settings.remove("keepScreenOn")
-        settings.remove("listenTogetherPairedRoomCode")
-        settings.remove("listenTogetherAutoJoinPairedRoom")
-        settings.remove("deviceConnectRequireApproval")
-        settings.remove("deviceConnectLastUsedDeviceId")
+        settings.removeExisting(
+            "keepScreenOn",
+            "listenTogetherPairedRoomCode",
+            "listenTogetherAutoJoinPairedRoom",
+            "deviceConnectRequireApproval",
+            "deviceConnectLastUsedDeviceId",
+        )
     }
 
     fun migrateLegacyV13AccountSettings() {
@@ -480,6 +488,7 @@ class Settings(
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")
+    var discordPendingAuthSession by preference(DiscordPendingAuthSessionKey, "")
     var discordAccessToken by preference("")
     var discordRefreshToken by preference("")
     var discordExpiresAt by preference(0L)
@@ -599,6 +608,8 @@ class Settings(
     var playlistSongSortDirection by preference(SortDirection.ASCENDING)
     var likedSongSort by preference(LikedSongSortKey, PlaylistSongSort.DATE_ADDED)
     var likedSongSortDirection by preference(LikedSongSortDirectionKey, SortDirection.DESCENDING)
+    var cachedCollectionSort by preference(CachedCollectionSortKey, CollectionSort.NEWEST)
+    var cachedCollectionSortDirection by preference(CachedCollectionSortDirectionKey, SortDirection.DESCENDING)
     var downloadedCollectionSort by preference(DownloadedCollectionSortKey, CollectionSort.NEWEST)
     var downloadedCollectionSortDirection by preference(DownloadedCollectionSortDirectionKey, SortDirection.DESCENDING)
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
@@ -686,6 +697,8 @@ class Settings(
             NavItem(NavigationId.LISTEN_TOGETHER),
         ).joinToString(",") { "${it.id}:${it.visible}" },
     )
+    var desktopWindowPosition by preference(DesktopWindowPositionKey, "")
+    var desktopWindowPlacement by preference(DesktopWindowPlacementKey, "")
     var savedWidth by preference(1080)
     var savedHeight by preference(720)
 
@@ -924,6 +937,9 @@ class Settings(
             }
             if (entry.key == ArtistNameAliasesJsonKey) ArtistNameAliases.deserialize(entry.value)
             require(entry.isValidValue()) { "Invalid backup setting value for ${entry.key}" }
+            if (entry.key == "maxImageCacheSize") {
+                require(entry.value.toInt() >= 0) { "Invalid backup setting value for ${entry.key}" }
+            }
         }
     }
 
@@ -1013,20 +1029,34 @@ class Settings(
         )
 
     internal fun getHomeSectionVisibilityMap(): Map<String, Boolean> =
-        homeSectionVisibility.split(",").filter { it.contains(":") }.associate { entry ->
-            val parts = entry.split(":", limit = 2)
-            parts[0] to (parts.getOrNull(1) == "true")
+        if (homeSectionVisibility.trimStart().startsWith("{")) {
+            runCatching { Json.decodeFromString<Map<String, Boolean>>(homeSectionVisibility) }.getOrDefault(emptyMap())
+        } else {
+            // Legacy titles can contain commas and colons; only a boolean terminates an entry.
+            Regex("(?:^|,)(.*?):(true|false)(?=,|$)")
+                .findAll(homeSectionVisibility)
+                .associate { it.groupValues[1] to (it.groupValues[2] == "true") }
         }
 
-    fun shouldShowHomeSection(sectionTitle: String): Boolean = getHomeSectionVisibilityMap()[sectionTitle] ?: true
+    fun shouldShowHomeSection(
+        sectionKey: String,
+        legacyTitle: String = sectionKey,
+    ): Boolean {
+        val current = getHomeSectionVisibilityMap()
+        current[sectionKey]?.let { return it }
+        val legacy = current[legacyTitle] ?: return true
+        if (sectionKey != legacyTitle) {
+            // Retain the title alias until every matching legacy shelf has acquired its stable key.
+            homeSectionVisibility = Json.encodeToString(current + (sectionKey to legacy))
+        }
+        return legacy
+    }
 
     fun toggleHomeSectionVisibility(
         sectionTitle: String,
         visible: Boolean,
     ) {
-        val current = getHomeSectionVisibilityMap().toMutableMap()
-        current[sectionTitle] = visible
-        homeSectionVisibility = current.entries.joinToString(",") { "${it.key}:${it.value}" }
+        homeSectionVisibility = Json.encodeToString(getHomeSectionVisibilityMap() + (sectionTitle to visible))
     }
 
     fun getBlockedSongIdSet(): Set<String> =
@@ -1064,7 +1094,13 @@ class Settings(
     companion object {
         private val backupCredentialKeys =
             secureSettingsKeys -
-                setOf("listenTogetherPairedRoomCode", "deviceConnectPairedDevices", "spotifySession", LyricsOpenRouterOAuthSessionKey)
+                setOf(
+                    "listenTogetherPairedRoomCode",
+                    "deviceConnectPairedDevices",
+                    "spotifySession",
+                    LyricsOpenRouterOAuthSessionKey,
+                    DiscordPendingAuthSessionKey,
+                )
         private val nonPortableKeys =
             secureSettingsKeys +
                 setOf(

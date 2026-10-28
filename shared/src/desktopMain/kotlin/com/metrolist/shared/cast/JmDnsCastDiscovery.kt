@@ -17,6 +17,7 @@ class JmDnsCastDiscovery(
     override fun start(
         onDeviceFound: (CastDevice) -> Unit,
         onDeviceLost: (String) -> Unit,
+        onError: (CastError) -> Unit,
     ) {
         synchronized(lock) {
             if (running) return

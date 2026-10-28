@@ -37,6 +37,7 @@ data class PlaybackUiState(
     val castState: CastState = CastState(),
     val castDevices: List<CastDevice> = emptyList(),
     val bufferedPositionMs: Long = 0L,
+    val isAudioProcessingAvailable: Boolean = true,
 ) {
     fun canSkipNext(allowSuggestions: Boolean = true): Boolean =
         currentQueueIndex in queue.indices &&

@@ -294,6 +294,22 @@ class DeviceConnectManagerShutdownTest {
         }
 
     @Test
+    fun discoveryFailureIsVisibleAndClearedOnShutdown() =
+        runBlocking {
+            val manager = testManager(optedInSettings())
+            try {
+                manager.enable(null)
+                assertTrue(manager.state.value.serverRunning)
+                assertTrue(manager.state.value.discoveryFailed)
+                manager.disable()
+                withTimeout(5.seconds) { manager.state.first { !it.serverRunning } }
+                assertFalse(manager.state.value.discoveryFailed)
+            } finally {
+                manager.release()
+            }
+        }
+
+    @Test
     fun bindFailureDoesNotPublishRunningState() =
         runBlocking {
             val settings = optedInSettings()
@@ -310,6 +326,11 @@ class DeviceConnectManagerShutdownTest {
                     assertTrue(settings.deviceConnectEnabled)
                     assertFalse(manager.state.value.enabled)
                     assertFalse(manager.state.value.serverRunning)
+                    assertTrue(manager.state.value.serverFailed)
+                    occupied.close()
+                    manager.enable(Unit)
+                    assertTrue(manager.state.value.serverRunning)
+                    assertFalse(manager.state.value.serverFailed)
                 } finally {
                     manager.release()
                 }

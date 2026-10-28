@@ -95,7 +95,9 @@ object EqualizerProfiles {
         get() {
             val current = configuration
             val profile = current.profile ?: return current.preampDb != 0.0
-            return profiles.none { it == profile.copy(outputGainDb = current.preampDb) }
+            val preset = EqualizerPreset.entries.firstOrNull { it.profileId == profile.id }
+            val baseline = preset?.let { presetProfile(it, profile.name) } ?: profiles.firstOrNull { it.id == profile.id }
+            return baseline != profile.copy(outputGainDb = current.preampDb)
         }
 
     fun setActive(profileId: String?) {
@@ -116,6 +118,11 @@ object EqualizerProfiles {
 
     /** Imports and new named profiles are saved immediately; live edits use [editCurrent]. */
     fun add(profile: EqualizerProfile) {
+        val imported = if (profiles.any { it.id == profile.id }) profile.copy(id = "${profile.id}:${Uuid.random()}") else profile
+        saveAndActivate(imported)
+    }
+
+    private fun saveAndActivate(profile: EqualizerProfile) {
         val stamped =
             profile.copy(
                 addedTimestamp = Clock.System.now().toEpochMilliseconds(),
@@ -139,16 +146,20 @@ object EqualizerProfiles {
         preset: EqualizerPreset,
         name: String,
     ) {
-        activate(
-            EqualizerProfile(
-                id = preset.profileId,
-                name = name,
-                bands = customFrequencies.zip(preset.gains) { frequency, gain -> ParametricEqBand(frequency, gain, q = 1.0) },
-                source = "preset",
-                outputGainDb = 0.0,
-            ),
-        )
+        activate(presetProfile(preset, name))
     }
+
+    private fun presetProfile(
+        preset: EqualizerPreset,
+        name: String,
+    ): EqualizerProfile =
+        EqualizerProfile(
+            id = preset.profileId,
+            name = name,
+            bands = customFrequencies.zip(preset.gains) { frequency, gain -> ParametricEqBand(frequency, gain, q = 1.0) },
+            source = "preset",
+            outputGainDb = 0.0,
+        )
 
     fun editCurrent(profile: EqualizerProfile) {
         require(profile.id == activeProfileId)
@@ -176,7 +187,7 @@ object EqualizerProfiles {
                 name = name.trim(),
                 outputGainDb = current.preampDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB),
             )
-        add(saved)
+        saveAndActivate(saved)
         return checkNotNull(activeProfile)
     }
 
@@ -296,8 +307,14 @@ fun parseParametricEq(content: String): Pair<Double, List<ParametricEqBand>>? {
         bands.isNotEmpty() &&
             bands.size <= MAX_BANDS &&
             preamp in -50.0..50.0 &&
-            bands.all { it.frequency in 1.0..100_000.0 && it.gain in -30.0..30.0 && it.q > 0.0 && it.q <= 20.0 }
+            bands.all {
+                it.frequency in 1.0..100_000.0 && it.gain in MIN_EQUALIZER_BAND_GAIN_DB..MAX_EQUALIZER_BAND_GAIN_DB && it.q > 0.0 &&
+                    it.q <= 20.0
+            }
     return if (valid) preamp to bands else null
 }
 
 private const val MAX_BANDS = 20
+
+const val MIN_EQUALIZER_BAND_GAIN_DB = -30.0
+const val MAX_EQUALIZER_BAND_GAIN_DB = 30.0

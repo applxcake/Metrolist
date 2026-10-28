@@ -8,6 +8,7 @@ import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.cached_playlist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
@@ -111,6 +112,7 @@ import com.metrolist.shared.generated.resources.tracks
 import com.metrolist.shared.generated.resources.uploaded_playlist_name
 import com.metrolist.shared.generated.resources.use_search_text
 import com.metrolist.shared.generated.resources.use_suggestion
+import com.metrolist.shared.generated.resources.verified_artists
 import com.metrolist.shared.generated.resources.voice_search
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistSongSort
@@ -317,6 +319,8 @@ fun searchContentText() =
         filterPlaylists = stringResource(Res.string.playlists),
         filterVideos = stringResource(Res.string.filter_videos),
         filterPodcasts = stringResource(Res.string.podcasts),
+        browse = stringResource(Res.string.browse),
+        verifiedArtists = stringResource(Res.string.verified_artists),
         filterEpisodes = stringResource(Res.string.filter_episodes),
         filterFeaturedPlaylists = stringResource(Res.string.filter_featured_playlists),
         filterCommunityPlaylists = stringResource(Res.string.filter_community_playlists),

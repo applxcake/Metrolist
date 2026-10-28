@@ -33,6 +33,7 @@ internal class MobilePlaylistEditor(
     private val scope: CoroutineScope,
     private val rename: suspend (String, String) -> Result<Unit>,
     private val delete: suspend (String) -> Result<Unit>,
+    private val canEditRemote: () -> Boolean = { false },
 ) {
     var playlist by mutableStateOf<PlaylistItem?>(null)
         private set
@@ -48,7 +49,7 @@ internal class MobilePlaylistEditor(
         playlist: PlaylistItem,
         deleting: Boolean,
     ) {
-        if (busy || !playlist.isLocal) return
+        if (busy || (!playlist.isLocal && (!playlist.isEditable || !canEditRemote()))) return
         this.playlist = playlist
         this.deleting = deleting
         name = playlist.title
@@ -61,6 +62,10 @@ internal class MobilePlaylistEditor(
 
     fun confirm() {
         val selected = playlist ?: return
+        if (!selected.isLocal && !canEditRemote()) {
+            failed = true
+            return
+        }
         val requestedName = name.trim()
         if (busy || (!deleting && requestedName.isEmpty())) return
         val deleteRequested = deleting

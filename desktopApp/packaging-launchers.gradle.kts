@@ -161,22 +161,6 @@ tasks.register("patchLinuxLauncher") {
         launcher.writeText(
             "#!/bin/sh\n" +
                 $$"""
-# ── Display detection ────────────────────────────────────────────────────────
-if [ -z "$DISPLAY" ]; then
-    for sock in /tmp/.X11-unix/X* "$XDG_RUNTIME_DIR"/X11/X* "$XDG_RUNTIME_DIR"/x11-display; do
-        if [ -e "$sock" ]; then
-            num="${sock##*X}"
-            if [ -n "$num" ] && [ "$num" -eq "$num" ] 2>/dev/null; then
-                export DISPLAY=":$num"
-                break
-            fi
-        fi
-    done
-    if [ -z "$DISPLAY" ]; then
-        export DISPLAY=":0"
-    fi
-fi
-
 # ── Cursor / rendering env vars ──────────────────────────────────────────────
 # Skiko caches these at JNI_OnLoad, so they MUST be set before the JVM starts.
 
@@ -186,8 +170,8 @@ export SKIKO_RENDER_API="${SKIKO_RENDER_API:-OPENGL}"
 # Wayland support in Skiko
 export SKIKO_WAYLAND="${SKIKO_WAYLAND:-1}"
 
-# Use Wayland backend for GTK/GDK components
-export GDK_BACKEND="${GDK_BACKEND:-wayland}"
+# Embedded GTK login windows are X11 children of AWT windows
+export GDK_BACKEND="${GDK_BACKEND:-x11}"
 
 # Prevent AWT from reparenting (needed for some tiling WMs)
 export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"

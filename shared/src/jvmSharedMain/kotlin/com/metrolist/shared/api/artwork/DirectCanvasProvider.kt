@@ -2,6 +2,7 @@ package com.metrolist.shared.api.artwork
 
 import com.metrolist.shared.network.readTextLimited
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.SystemLocale
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -42,10 +43,10 @@ class DirectCanvasProvider(
     client: HttpClient,
     private val session: () -> String = { Settings.shared.spotifySession },
     private val country: () -> String = {
-        Settings.shared.contentCountry.takeUnless { it == "SYSTEM" } ?: Locale.getDefault().country
+        Settings.shared.contentCountry.takeUnless { it == "SYSTEM" } ?: SystemLocale.current.country
     },
     private val language: () -> String = {
-        Settings.shared.contentLanguage.takeUnless { it == "SYSTEM" } ?: Locale.getDefault().toLanguageTag()
+        Settings.shared.contentLanguage.takeUnless { it == "SYSTEM" } ?: SystemLocale.current.toLanguageTag()
     },
     private val now: () -> Long = System::currentTimeMillis,
     private val saveSession: (String) -> Unit = { Settings.shared.spotifySession = it },

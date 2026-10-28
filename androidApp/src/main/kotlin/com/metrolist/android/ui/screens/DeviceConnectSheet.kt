@@ -77,6 +77,8 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_beta
 import com.metrolist.shared.generated.resources.device_connect_devices
+import com.metrolist.shared.generated.resources.device_connect_discovery_failed
+import com.metrolist.shared.generated.resources.device_connect_edit_name
 import com.metrolist.shared.generated.resources.device_connect_enable
 import com.metrolist.shared.generated.resources.device_connect_forget
 import com.metrolist.shared.generated.resources.device_connect_forget_message
@@ -89,10 +91,12 @@ import com.metrolist.shared.generated.resources.device_connect_offline
 import com.metrolist.shared.generated.resources.device_connect_pair
 import com.metrolist.shared.generated.resources.device_connect_permission_needed
 import com.metrolist.shared.generated.resources.device_connect_rescan
+import com.metrolist.shared.generated.resources.device_connect_server_failed
 import com.metrolist.shared.generated.resources.device_connect_signed_out_pairing
 import com.metrolist.shared.generated.resources.device_connect_summary
 import com.metrolist.shared.generated.resources.device_connect_this_device_label
 import com.metrolist.shared.generated.resources.device_connect_title
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
@@ -274,6 +278,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                             description = { Text(stringResource(Res.string.device_connect_this_device_label)) },
                             leadingContent = { DeviceConnectDeviceTypeIcon(state.localDeviceType) },
                             trailingContent = { Icon(MetrolistIcons.Outlined.Edit, contentDescription = null) },
+                            onClickLabel = stringResource(Res.string.device_connect_edit_name),
                             onClick = { editingName = true },
                         ),
                     ),
@@ -302,6 +307,15 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
             }
 
             Spacer(Modifier.height(8.dp))
+            if (state.serverFailed) {
+                Text(stringResource(Res.string.device_connect_server_failed), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { scope.launch { manager.enable(context.applicationContext) } }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.retry))
+                }
+            }
+            if (state.discoveryFailed) {
+                Text(stringResource(Res.string.device_connect_discovery_failed), color = MaterialTheme.colorScheme.error)
+            }
             DeviceConnectPlaybackStatus(playbackState)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -319,7 +333,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 }
             }
 
-            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty()) {
+            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty() && !state.serverFailed && !state.discoveryFailed) {
                 Text(
                     stringResource(Res.string.device_connect_no_devices),
                     modifier = Modifier.padding(vertical = 16.dp),

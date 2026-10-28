@@ -91,12 +91,13 @@ import com.metrolist.shared.generated.resources.statistics_listening_habits
 import com.metrolist.shared.generated.resources.statistics_no_data
 import com.metrolist.shared.generated.resources.statistics_overview
 import com.metrolist.shared.generated.resources.statistics_period_summary
+import com.metrolist.shared.generated.resources.statistics_plays
+import com.metrolist.shared.generated.resources.statistics_plays_label
 import com.metrolist.shared.generated.resources.statistics_refresh
 import com.metrolist.shared.generated.resources.statistics_time
 import com.metrolist.shared.generated.resources.statistics_top_albums
 import com.metrolist.shared.generated.resources.statistics_top_artists
 import com.metrolist.shared.generated.resources.statistics_top_tracks
-import com.metrolist.shared.generated.resources.statistics_tracks
 import com.metrolist.shared.generated.resources.tracks
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -133,6 +134,7 @@ data class StatisticsItem(
     val subtitle: String,
     val thumbnailUrl: String?,
     val circularArtwork: Boolean = false,
+    val isClickable: Boolean = true,
 )
 
 data class StatisticsUiState(
@@ -147,6 +149,8 @@ data class StatisticsUiState(
     val albums: List<StatisticsItem> = emptyList(),
     val artists: List<StatisticsItem> = emptyList(),
     val isLoading: Boolean = false,
+    val hasLoaded: Boolean = !isLoading,
+    val errorMessage: String? = null,
 )
 
 @Composable
@@ -161,17 +165,18 @@ fun StatisticsScreen(
     modifier: Modifier = Modifier,
     showHeader: Boolean = true,
     bottomContentPadding: Dp = 0.dp,
+    onArtistVisible: (suspend (StatisticsItem) -> Unit)? = null,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Surface(modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-            if (showHeader) {
+            if (showHeader || onRefresh != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (onNavigateBack != null) {
+                    if (showHeader && onNavigateBack != null) {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -179,12 +184,16 @@ fun StatisticsScreen(
                             )
                         }
                     }
-                    Text(
-                        stringResource(Res.string.statistics),
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    if (showHeader) {
+                        Text(
+                            stringResource(Res.string.statistics),
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
                     if (onRefresh != null) {
                         IconButton(onClick = onRefresh, enabled = !state.isLoading, shapes = IconButtonDefaults.shapes()) {
                             Icon(
@@ -196,9 +205,12 @@ fun StatisticsScreen(
                 }
             }
 
+            state.errorMessage?.let { message ->
+                Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+            }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val useSplitLayout = maxWidth >= 900.dp
-                if (state.isLoading) {
+                if (state.isLoading && !state.hasLoaded) {
                     LoadingScreen(Modifier.background(MaterialTheme.colorScheme.surface))
                 } else if (useSplitLayout) {
                     Row(Modifier.fillMaxSize()) {
@@ -210,6 +222,7 @@ fun StatisticsScreen(
                             onItemClick = onItemClick,
                             onPlayItem = onPlayItem,
                             onSongMenu = onSongMenu,
+                            onArtistVisible = onArtistVisible,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                             bottomContentPadding = bottomContentPadding,
                         )
@@ -239,6 +252,7 @@ fun StatisticsScreen(
                                 onItemClick = onItemClick,
                                 onPlayItem = onPlayItem,
                                 onSongMenu = onSongMenu,
+                                onArtistVisible = onArtistVisible,
                                 modifier = Modifier.weight(1f),
                                 bottomContentPadding = bottomContentPadding,
                             )
@@ -268,7 +282,7 @@ private fun OverviewPane(
         }
         item {
             StatisticsCard(stringResource(Res.string.statistics_activity)) {
-                ActivityHeatmap(state.dailyStats)
+                ActivityHeatmap(state.dailyStats, state.period)
             }
         }
         item {
@@ -288,6 +302,7 @@ private fun DetailedPane(
     onSongMenu: ((StatisticsItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 0.dp,
+    onArtistVisible: (suspend (StatisticsItem) -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier,
@@ -302,7 +317,7 @@ private fun DetailedPane(
                 stringResource(
                     Res.string.statistics_period_summary,
                     periodLabel(state.period),
-                    trackCount(state.totalTracks),
+                    playCount(state.totalTracks),
                     statisticsDuration(state.totalTimeMs),
                 ),
                 modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
@@ -311,13 +326,13 @@ private fun DetailedPane(
             )
         }
         item {
-            StatisticsCarousel(trackCount(state.totalTracks), state.tracks, onItemClick, onPlayItem, onSongMenu)
+            StatisticsCarousel(playCount(state.totalTracks), state.tracks, onItemClick, onPlayItem, onSongMenu)
         }
         item {
             StatisticsCarousel(albumCount(state.albumCount), state.albums, onItemClick, onPlayItem)
         }
         item {
-            StatisticsCarousel(artistCount(state.artistCount), state.artists, onItemClick, onPlayItem)
+            StatisticsCarousel(artistCount(state.artistCount), state.artists, onItemClick, onPlayItem, onItemVisible = onArtistVisible)
         }
     }
 }
@@ -376,7 +391,7 @@ private fun SummaryGrid(state: StatisticsUiState) {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SummaryCard(stringResource(Res.string.tracks), animatedTracks.toString(), Modifier.weight(1f))
+            SummaryCard(stringResource(Res.string.statistics_plays_label), animatedTracks.toString(), Modifier.weight(1f))
             SummaryCard(stringResource(Res.string.statistics_time), statisticsDuration(animatedTimeMs), Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -410,7 +425,7 @@ fun StatisticsDetailScreen(
     detail: StatisticsDetail,
     items: List<StatisticsItem>,
     onNavigateBack: () -> Unit,
-    onItemClick: (StatisticsItem) -> Unit = {},
+    onItemClick: ((StatisticsItem) -> Unit)? = null,
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
     onSongMenu: ((StatisticsItem) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -461,9 +476,14 @@ fun StatisticsDetailScreen(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .combinedClickable(
-                            onClick = { onItemClick(item) },
-                            onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null,
+                        .then(
+                            (onItemClick ?: onPlayItem.takeIf { isTrack })?.let { click ->
+                                Modifier.combinedClickable(
+                                    enabled = item.isClickable,
+                                    onClick = { click(item) },
+                                    onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null,
+                                )
+                            } ?: Modifier,
                         ).onSecondaryClick(if (isTrack) onSongMenu?.let { { it(item) } } else null),
                 ) {
                     Box(
@@ -540,7 +560,7 @@ private fun statisticsDuration(milliseconds: Long): String {
 }
 
 @Composable
-private fun trackCount(count: Int): String = pluralStringResource(Res.plurals.statistics_tracks, count, count)
+private fun playCount(count: Int): String = pluralStringResource(Res.plurals.statistics_plays, count, count)
 
 @Composable
 private fun albumCount(count: Int): String = pluralStringResource(Res.plurals.n_album, count, count)
@@ -555,6 +575,7 @@ private fun StatisticsCarousel(
     onItemClick: (StatisticsItem) -> Unit,
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
     onSongMenu: ((StatisticsItem) -> Unit)? = null,
+    onItemVisible: (suspend (StatisticsItem) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -583,12 +604,13 @@ private fun StatisticsCarousel(
                 horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
             ) {
                 items(items, key = { it.id }) { item ->
+                    LaunchedEffect(item.id) { onItemVisible?.invoke(item) }
                     val thumbnailSize = currentGridThumbnailHeight()
                     val isTrack = item.id.startsWith("track:")
                     Column(
                         Modifier
                             .width(thumbnailSize)
-                            .combinedClickable(role = Role.Button, onClick = {
+                            .combinedClickable(enabled = item.isClickable, role = Role.Button, onClick = {
                                 onItemClick(item)
                             }, onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null)
                             .onSecondaryClick(if (isTrack) onSongMenu?.let { { it(item) } } else null),

@@ -40,13 +40,16 @@ object PendingScrobbleStore {
     suspend fun enqueue(scrobble: PendingScrobble) =
         mutex.withLock {
             val entries = read().filterNot { it.id == scrobble.id } + scrobble
-            write(entries.takeLast(MAX_PENDING))
+            write(entries)
         }
 
-    suspend fun upsert(scrobble: PendingScrobble) =
+    suspend fun upsert(scrobble: PendingScrobble) = upsert(listOf(scrobble))
+
+    suspend fun upsert(scrobbles: List<PendingScrobble>) =
         mutex.withLock {
-            val entries = read().filterNot { it.id == scrobble.id } + scrobble
-            write(entries.takeLast(MAX_PENDING))
+            if (scrobbles.isEmpty()) return@withLock
+            val ids = scrobbles.mapTo(mutableSetOf()) { it.id }
+            write(read().filterNot { it.id in ids } + scrobbles)
         }
 
     suspend fun remove(id: String) =
@@ -81,6 +84,5 @@ object PendingScrobbleStore {
         revision.update { it + 1L }
     }
 
-    private const val MAX_PENDING = 200
     private const val MAX_QUARANTINE_LENGTH = 1_000_000
 }

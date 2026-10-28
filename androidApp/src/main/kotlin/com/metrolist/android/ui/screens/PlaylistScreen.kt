@@ -91,6 +91,7 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.utils.readPlaylistCover
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.db.isHistoryPlaylistId
@@ -121,6 +122,7 @@ import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playlist_cover_update_failed
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_update_failed
+import com.metrolist.shared.generated.resources.playlist_update_partially_failed
 import com.metrolist.shared.generated.resources.queued_songs
 import com.metrolist.shared.generated.resources.remove_custom_image
 import com.metrolist.shared.generated.resources.remove_from_library
@@ -141,6 +143,7 @@ import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.preparePlaylistPresentation
 import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -207,6 +210,7 @@ fun PlaylistScreen(
     val operationState by viewModel.operationState
     val playerConnection = LocalPlayerConnection.current
     val coverUpdateFailedText = stringResource(Res.string.playlist_cover_update_failed)
+    val partialUpdateText = stringResource(Res.string.playlist_update_partially_failed)
     val updateFailedText = stringResource(Res.string.playlist_update_failed)
     val deleteFailedText = stringResource(Res.string.delete_failed)
     val errorOccurredText = stringResource(Res.string.error_occurred)
@@ -337,7 +341,7 @@ fun PlaylistScreen(
         isCoverUploading = true
         coroutineScope.launch(Dispatchers.IO) {
             try {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use(::readPlaylistCover) }.getOrNull()
                 withContext(Dispatchers.Main) {
                     if (bytes == null) {
                         Toast.makeText(context, coverUpdateFailedText, Toast.LENGTH_SHORT).show()
@@ -381,7 +385,11 @@ fun PlaylistScreen(
                     Toast
                         .makeText(
                             context,
-                            if (it is PlaylistRemovalFailedException) errorOccurredText else updateFailedText,
+                            when (it) {
+                                is PlaylistPartiallyUpdatedException -> partialUpdateText
+                                is PlaylistRemovalFailedException -> errorOccurredText
+                                else -> updateFailedText
+                            },
                             Toast.LENGTH_SHORT,
                         ).show()
                 }
@@ -540,6 +548,10 @@ fun PlaylistScreen(
         )
     }
 
+    val expandAddSong by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
+    }
+
     Scaffold(
         modifier = Modifier.imePadding().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
@@ -550,7 +562,7 @@ fun PlaylistScreen(
                     onClick = { showAddSongSheet = true },
                     icon = { Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(Res.string.add_a_song)) },
                     text = { Text(stringResource(Res.string.add_a_song)) },
-                    expanded = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0,
+                    expanded = expandAddSong,
                     modifier = Modifier.padding(bottom = miniPlayerInset),
                 )
             }
@@ -781,6 +793,7 @@ fun PlaylistScreen(
                             enabled =
                                 playerConnection != null && !reorderMode && !selection.active && (canRemove || Settings.shared.swipeToSong),
                             removeOnSwipeLeft = canRemove,
+                            enableSwipeRight = Settings.shared.swipeToSong,
                             content = content,
                         )
                     },

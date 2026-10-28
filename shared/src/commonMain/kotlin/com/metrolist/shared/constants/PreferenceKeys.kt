@@ -5,6 +5,10 @@
 
 package com.metrolist.shared.constants
 
+val DiscordPendingAuthSessionKey = "discordPendingAuthSession"
+val DesktopWindowPositionKey = "desktopWindowPosition"
+val DesktopWindowPlacementKey = "desktopWindowPlacement"
+
 val CastEnabledKey = "castEnabled"
 val ShowPlayerCastButtonKey = "showPlayerCastButton"
 val ShowPlayerVideoButtonKey = "showPlayerVideoButton"
@@ -148,6 +152,8 @@ val LibraryGridColumnsKey = "library_grid_columns"
 val LibraryPinchColumnsKey = "library_pinch_columns"
 val LikedSongSortKey = "likedSongSort"
 val LikedSongSortDirectionKey = "likedSongSortDirection"
+val CachedCollectionSortKey = "cachedCollectionSort"
+val CachedCollectionSortDirectionKey = "cachedCollectionSortDirection"
 val DownloadedCollectionSortKey = "downloadedCollectionSort"
 val DownloadedCollectionSortDirectionKey = "downloadedCollectionSortDirection"
 

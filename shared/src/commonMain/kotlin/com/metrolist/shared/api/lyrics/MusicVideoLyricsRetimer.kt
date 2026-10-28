@@ -125,6 +125,7 @@ object MusicVideoLyricsRetimer {
 
     private fun tokenizeLyrics(lines: List<LyricsEntry>): List<LyricToken> {
         val tokens = mutableListOf<LyricToken>()
+        val hasTiming = lines.any { it.time > 0L || (it.endTime ?: 0L) > 0L }
         lines.forEachIndexed { lineIdx, entry ->
             val words = entry.words
             val lineStartTokenCount = tokens.size
@@ -193,7 +194,7 @@ object MusicVideoLyricsRetimer {
                         }
                     }
                 }
-            } else if (entry.time > 0L && entry.text.isNotBlank()) {
+            } else if (entry.time >= 0L && hasTiming && entry.text.isNotBlank()) {
                 val trimmed = entry.text.trim()
                 val isParenthetical = trimmed.startsWith("(") && trimmed.endsWith(")")
                 if (!isParenthetical) {

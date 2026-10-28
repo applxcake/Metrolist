@@ -3,6 +3,7 @@ package com.metrolist.shared.settings
 import com.metrolist.shared.utils.OsUtil
 import org.junit.Assume.assumeTrue
 import java.io.File
+import java.nio.file.Files
 import java.util.Properties
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -20,6 +21,27 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CredentialPersistenceTest {
+    @Test
+    fun startupDeadlineKeepsTimedOutLinuxCredentialsPendingForRecovery() {
+        val directory = Files.createTempDirectory("metrolist-startup-deadline").toFile()
+        try {
+            val store =
+                withStartupCredentialDeadline(timeoutMs = 0L) {
+                    LinuxSecretServiceStore(
+                        File(directory, "secrets.properties"),
+                        secretToolPath = "/bin/sh",
+                        runCommand = { _, _ -> runCredentialCommand(listOf("/bin/sh", "-c", "exit 0")) },
+                        servicePresent = { error("timeout must preserve recovery without another blocking probe") },
+                    )
+                }
+            assertTrue(store.isPending)
+            assertTrue(store.recover())
+            assertFalse(store.isPending)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun missingSecretToolKeepsOwnerOnlyFallbackAvailable() {
         val directory = createTempDirectory("metrolist-missing-secret-tool").toFile()
@@ -106,7 +128,7 @@ class CredentialPersistenceTest {
             assertTrue(store.isPending)
             backing.putString("visitorData", "while-locked")
             assertTrue(File(directory, "secrets.properties").readText().contains("visitorData=while-locked"))
-            assertEquals(true, backing.recoverLinuxSecrets(settings::finishPendingSecretMigrations))
+            assertEquals(true, backing.recoverSecrets(settings::finishPendingSecretMigrations))
             assertEquals("while-locked", backing.getStringOrNull("visitorData"))
             assertFalse(File(directory, "secrets.properties").exists())
             assertFailsWith<IllegalStateException> { backing.putString("visitorData", "anonymous") }
@@ -115,7 +137,7 @@ class CredentialPersistenceTest {
             assertEquals("recovered", settings.innerTubeCookie)
             assertEquals("legacy", settings.lastFmSession)
             assertEquals("recovered", backing.getStringOrNull("innerTubeCookie"))
-            assertNull(backing.recoverLinuxSecrets())
+            assertNull(backing.recoverSecrets())
         } finally {
             directory.deleteRecursively()
         }

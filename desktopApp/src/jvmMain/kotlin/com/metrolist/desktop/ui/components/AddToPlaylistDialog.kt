@@ -179,7 +179,6 @@ fun AddToPlaylistDialog() {
                                             },
                                     ) {
                                         ListItem(
-                                            headlineContent = { Text(playlist.title) },
                                             supportingContent =
                                                 if (containsSong) {
                                                     { Text(stringResource(Res.string.already_in_playlist_name, playlist.title)) }
@@ -196,7 +195,7 @@ fun AddToPlaylistDialog() {
                                                     }
                                                 },
                                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                        )
+                                        ) { Text(playlist.title) }
                                     }
                                 }
                             }

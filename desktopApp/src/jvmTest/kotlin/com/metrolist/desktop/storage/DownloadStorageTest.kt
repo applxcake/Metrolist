@@ -14,9 +14,12 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.PropertiesSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
 import java.util.Properties
@@ -26,9 +29,66 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DownloadStorageTest {
+    @Test
+    fun offlineLyricsWaitForPersistenceAndFailedFetchesRemainRetryable() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+            val path = Files.createTempFile("download-lyrics", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(CIO)
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var fail = true
+            var calls = 0
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        calls++
+                        if (fail) throw IOException("Offline")
+                        entered.complete(Unit)
+                        release.await()
+                        return LyricsWithProvider("[00:01.00]Saved words for offline listening", "LrcLib")
+                    }
+                }
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                val song = SongItem("download", "Song", null, emptyList(), null, duration = 123)
+                assertNull(repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
+                assertNull(database.dao().cachedLyrics(song.id))
+                assertTrue(database.dao().cachedLyricsIds(listOf(song.id, "missing")).isEmpty())
+                fail = false
+                val pending = async { repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)) }
+                entered.await()
+                assertFalse(pending.isCompleted)
+                assertNull(database.dao().cachedLyrics(song.id))
+                release.complete(Unit)
+                assertNotNull(pending.await())
+                assertNotNull(database.dao().cachedLyrics(song.id))
+                assertEquals(listOf(song.id), database.dao().cachedLyricsIds(listOf(song.id, "missing")))
+                fail = true
+                assertNotNull(repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
+                assertEquals(2, calls)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun downloadLyricsUseMillisecondsAndPreserveUnknownDuration() =
         runBlocking {

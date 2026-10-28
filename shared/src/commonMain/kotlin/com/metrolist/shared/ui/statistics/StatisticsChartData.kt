@@ -39,15 +39,23 @@ internal data class StatisticsDay(
     val count: Int,
 )
 
-/** Fifteen Monday-first weeks, with future slots absent rather than represented as zero listens. */
+/** Up to fifteen Monday-first weeks, omitting dates outside the queried period. */
 internal fun listeningActivityWeeks(
     today: LocalDate,
     counts: Map<String, Int>,
+    firstDate: LocalDate? = null,
 ): List<List<StatisticsDay?>> {
     val start = today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY)
     return (0 until 15 * 7)
         .map { offset ->
             val date = start.plus(offset, DateTimeUnit.DAY)
-            if (date <= today) StatisticsDay(date, counts[date.toString()]?.coerceAtLeast(0) ?: 0) else null
+            if (date <= today &&
+                (firstDate == null || date >= firstDate)
+            ) {
+                StatisticsDay(date, counts[date.toString()]?.coerceAtLeast(0) ?: 0)
+            } else {
+                null
+            }
         }.chunked(7)
+        .dropWhile { week -> week.all { it == null } }
 }

@@ -58,7 +58,6 @@ import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongListItem
-import com.metrolist.shared.ui.components.consumeReorderHandleTouches
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
@@ -644,7 +643,7 @@ private fun LazyItemScope.PlaylistSongItem(
                 Modifier
                     .longPressDraggableHandle(
                         onDragStarted = { _ -> onReorderDragStarted() },
-                    ).consumeReorderHandleTouches()
+                    )
             container {
                 SongListItem(
                     song = song,
@@ -662,16 +661,11 @@ private fun LazyItemScope.PlaylistSongItem(
                     clickableMetadata = false,
                     longClickEnabled = false,
                     leadingContent = {
-                        if (LocalIsTv.current) {
-                            ReorderMenu(onMoveUp = onMoveUp, onMoveDown = onMoveDown)
-                        } else {
-                            Icon(
-                                imageVector = MetrolistIcons.Outlined.DragIndicator,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp).then(dragHandleModifier),
-                            )
-                        }
+                        ReorderMenu(
+                            onMoveUp = onMoveUp,
+                            onMoveDown = onMoveDown,
+                            dragHandleModifier = if (LocalIsTv.current) Modifier else dragHandleModifier,
+                        )
                     },
                 )
             }

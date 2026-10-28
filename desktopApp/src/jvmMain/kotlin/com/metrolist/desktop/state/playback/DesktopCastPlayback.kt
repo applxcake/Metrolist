@@ -4,6 +4,7 @@ import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastMedia
 import com.metrolist.shared.cast.CastProtocol
+import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.cast.JvmCastManager
 import com.metrolist.shared.cast.isPlayableOn
 import com.metrolist.shared.model.RepeatMode
@@ -35,11 +36,15 @@ internal class DesktopCastPlayback(
     private val scope: CoroutineScope,
     private val player: MusicPlayer,
     private val queue: MusicQueue,
-    private val video: DesktopVideoLifecycle,
+    private val stopVideo: () -> Unit,
     private val manager: JvmCastManager,
     /** A null protocol fetches for local playback. */
     private val fetch: suspend (SongItem, CastProtocol?) -> PlaybackResource?,
 ) {
+    private var handledDisconnectGeneration: Long? = null
+
+    fun shouldResumeAfterDisconnect(state: CastState): Boolean = state.mediaGeneration != handledDisconnectGeneration
+
     fun castTo(
         device: CastDevice,
         current: () -> DesktopCastHandoffState,
@@ -61,6 +66,7 @@ internal class DesktopCastPlayback(
             }
             val latest = current().forHandoff(initial) ?: return@launch
             if (latest.playing) player.pause()
+            handledDisconnectGeneration = manager.state.value.mediaGeneration
             val connected =
                 manager.cast(
                     device,
@@ -68,17 +74,19 @@ internal class DesktopCastPlayback(
                     latest.positionMs,
                     latest.playing,
                     latest.volume,
+                    shouldCommit = { current().forHandoff(initial) != null },
                 )
             if (connected) {
-                video.stopVideo()
-            } else if (latest.playing) {
-                player.resume()
+                stopVideo()
+            } else {
+                resumeLocal({ current().forHandoff(initial)?.song }, latest.positionMs, latest.playing)
             }
         }
     }
 
     fun disconnect(currentSong: () -> SongItem?) {
         val remote = manager.state.value
+        handledDisconnectGeneration = remote.mediaGeneration
         scope.launch {
             manager.disconnect()
             resumeLocal(currentSong, remote.positionMs, remote.isPlaying)
@@ -103,7 +111,7 @@ internal class DesktopCastPlayback(
         }
     }
 
-    /** Returns only a successfully replaced remote media decision; caller commits queue state after it. */
+    /** Returns the next queue decision after remote replacement or a disconnect for local fallback. */
     suspend fun advance(
         song: SongItem?,
         repeatMode: RepeatMode,
@@ -120,21 +128,22 @@ internal class DesktopCastPlayback(
         val next = decision.song ?: return null
         if (!decision.action.replacesCastMedia()) return null
         val resource = withContext(Dispatchers.IO) { fetch(next, remote.device?.protocol) }
+        val active = manager.state.value
+        if (!active.isConnected || !active.hasEnded || active.mediaGeneration != remote.mediaGeneration) return null
         if (resource == null) {
             manager.showError(CastError.UNSUPPORTED_STREAM)
-            return null
-        }
-        val active = manager.state.value
-        if (!active.isConnected || !active.hasEnded || active.mediaGeneration != remote.mediaGeneration ||
-            !manager.replaceMedia(
+        } else if (manager.replaceMedia(
                 CastMedia(next, next.previewThumbnailUrl, resource, next.duration?.times(1_000L) ?: 0L),
                 0L,
                 active.isPlaying || active.hasEnded,
                 active.volume,
             )
         ) {
-            return null
+            return decision
         }
+        if (manager.state.value.mediaGeneration != remote.mediaGeneration) return null
+        handledDisconnectGeneration = remote.mediaGeneration
+        manager.disconnect()
         return decision
     }
 }

@@ -34,6 +34,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal enum class PlaylistImportPreparationType {
     IMPORT_DATA,
+    ACCOUNT_PLAYLISTS,
     SPOTIFY_PLAYLISTS,
     SPOTIFY_TRACKS,
     APPLE_PLAYLISTS,
@@ -385,8 +386,16 @@ class AndroidPlaylistImportService : Service() {
                 } catch (error: ImportTimeoutException) {
                     failRequest(request, error)
                 } catch (error: CancellationException) {
-                    PlaylistImportStatusManager.clear(request.statusId)
-                    AndroidPlaylistImportNotifier.cancelProgress(this@AndroidPlaylistImportService)
+                    PlaylistImportStatusManager.finishCancellation(request.statusId, error)
+                    val cancelled =
+                        PlaylistImportStatusManager.activeImport.value
+                            ?.takeIf { it.id == request.statusId }
+                            ?.state
+                    if (cancelled is ImportProgressState.Cancelled) {
+                        AndroidPlaylistImportNotifier.showCancelled(this@AndroidPlaylistImportService, cancelled)
+                    } else {
+                        AndroidPlaylistImportNotifier.cancelProgress(this@AndroidPlaylistImportService)
+                    }
                     AndroidPlaylistImportTransfer.complete(
                         request,
                         Result.failure(error),

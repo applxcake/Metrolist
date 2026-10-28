@@ -42,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.metrolist.android.ui.isTrustedLoginUrl
+import com.metrolist.android.ui.openExternalLoginUrl
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.retry
@@ -177,7 +179,11 @@ internal fun <Credentials> ProviderLoginShell(
                                     override fun shouldOverrideUrlLoading(
                                         view: WebView,
                                         request: WebResourceRequest,
-                                    ): Boolean = request.isForMainFrame && request.url.scheme !in setOf("http", "https")
+                                    ): Boolean {
+                                        if (!request.isForMainFrame || isTrustedLoginUrl(request.url.toString(), loginUrl)) return false
+                                        openExternalLoginUrl(view.context, request.url.toString())
+                                        return true
+                                    }
                                 }
                             settings.apply {
                                 javaScriptEnabled = true

@@ -8,6 +8,27 @@ import kotlin.test.assertTrue
 
 class MlxParserTest {
     @Test
+    fun duplicateTimestampsMatchAuxiliaryLinesByOccurrence() {
+        val document =
+            MlxParser.parse(
+                """
+                [meta]
+                [lyrics]
+                [00:01.000]First
+                [00:01.000]Second
+                [romanlyrics]
+                [00:01.000]Roman first
+                [00:01.000]Roman second
+                [translatedlyrics]
+                [00:01.000]Translation first
+                [00:01.000]Translation second
+                """.trimIndent(),
+            )
+        assertEquals(listOf("Roman first", "Roman second"), document.lines.map { it.romanizedText })
+        assertEquals(listOf("Translation first", "Translation second"), document.lines.map { it.translatedText })
+    }
+
+    @Test
     fun jsonDocumentLimitMatchesDownloadLimit() {
         val mlx = """{"version":2,"lines":[{"startMs":1000,"endMs":2000,"text":"Line"}]}""".padEnd(8 * 1024 * 1024)
 

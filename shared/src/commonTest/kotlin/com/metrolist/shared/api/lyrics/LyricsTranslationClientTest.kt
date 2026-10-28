@@ -1,13 +1,18 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -22,6 +27,53 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsTranslationClientTest {
+    @Test
+    fun bothDeepLProvidersSendTheSelectedRegionalVariant() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { contentCountry = "GB" })
+            val targets = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        targets +=
+                            Json
+                                .parseToJsonElement((request.body as TextContent).text)
+                                .jsonObject
+                                .getValue("target_lang")
+                                .jsonPrimitive.content
+                        respond("""{"translations":[{"text":"Translated"}]}""", HttpStatusCode.OK, JSON_HEADERS)
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                for (provider in listOf("DeepL", "DeepL (keyless)")) {
+                    LyricsTranslationClient(client)
+                        .translateLyricsLines(
+                            lines = listOf("Text"),
+                            provider = provider,
+                            targetLanguage = "en",
+                            mode = "Literal",
+                            apiKey = "",
+                            baseUrl = "",
+                            model = "",
+                            deepLApiKey = "test-key",
+                        ).getOrThrow()
+                }
+                assertEquals(listOf("EN-GB", "en-GB"), targets)
+            } finally {
+                client.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun deepLRegionsFollowSelectionAndCountry() {
+        assertEquals("en-GB", resolveDeepLTargetLanguage("en", "GB"))
+        assertEquals("pt-PT", resolveDeepLTargetLanguage("pt", "PT"))
+        assertEquals("pt-BR", resolveDeepLTargetLanguage("pt", "BR"))
+        assertEquals("en-GB", resolveDeepLTargetLanguage("en-GB", "US"))
+        assertEquals("en", resolveDeepLTargetLanguage("en", "PL"))
+    }
+
     @Test
     fun keylessDeepLUsesAnonymousOneshotEndpoint() =
         runBlocking {
