@@ -25,6 +25,8 @@ import coil3.request.crossfade
 import coil3.toBitmap
 import com.metrolist.android.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class MetrolistWidgetManager(
@@ -32,6 +34,8 @@ class MetrolistWidgetManager(
     private val playlistWidgetManager: PlaylistWidgetManager,
     private val imageLoader: ImageLoader,
 ) {
+    // Keep cache writes and widget publication in request order across IO suspensions.
+    private val updateMutex = Mutex()
     private var cachedArtworkUri: String? = null
     private var cachedAlbumArt: Bitmap? = null
     private var cachedCircularAlbumArt: Bitmap? = null
@@ -56,33 +60,39 @@ class MetrolistWidgetManager(
         isLiked: Boolean,
         duration: Long = 0,
         currentPosition: Long = 0,
-    ) {
-        lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
-        val appWidgetManager = AppWidgetManager.getInstance(context)
-        val albumArt = getCachedAlbumArt(artworkUri)
-        val circularAlbumArt = cachedCircularAlbumArt
+    ) = updateMutex.withLock {
+        withContext(Dispatchers.IO) {
+            lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val musicWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java))
+            val turntableWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java))
+            if (musicWidgetIds.isNotEmpty() || turntableWidgetIds.isNotEmpty()) {
+                val albumArt = getCachedAlbumArt(artworkUri)
+                musicWidgetIds.forEach { widgetId ->
+                    val options = appWidgetManager.getAppWidgetOptions(widgetId)
+                    appWidgetManager.updateAppWidget(
+                        widgetId,
+                        createRemoteViewsForSize(options, title, artist, albumArt, isPlaying, isLiked, duration, currentPosition),
+                    )
+                }
 
-        val musicWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java))
-        musicWidgetIds.forEach { widgetId ->
-            val options = appWidgetManager.getAppWidgetOptions(widgetId)
-            appWidgetManager.updateAppWidget(
-                widgetId,
-                createRemoteViewsForSize(options, title, artist, albumArt, isPlaying, isLiked, duration, currentPosition),
-            )
+                if (turntableWidgetIds.isNotEmpty()) {
+                    val turntableViews = createTurntableRemoteViews(getCachedCircularAlbumArt(albumArt), isPlaying, isLiked)
+                    turntableWidgetIds.forEach { appWidgetManager.updateAppWidget(it, turntableViews) }
+                }
+            }
+
+            playlistWidgetManager.updateWidgets(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
         }
-
-        val turntableWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java))
-        if (turntableWidgetIds.isNotEmpty()) {
-            val turntableViews = createTurntableRemoteViews(circularAlbumArt, isPlaying, isLiked)
-            turntableWidgetIds.forEach { appWidgetManager.updateAppWidget(it, turntableViews) }
-        }
-
-        playlistWidgetManager.updateWidgets(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
     }
 
-    suspend fun updateIdleMusicWidgets(appWidgetIds: IntArray) {
-        updateMusicWidgets(appWidgetIds, idleWidgetState())
-    }
+    suspend fun updateIdleMusicWidgets(appWidgetIds: IntArray) =
+        updateMutex.withLock {
+            if (appWidgetIds.isEmpty()) return@withLock
+            withContext(Dispatchers.IO) {
+                updateMusicWidgets(appWidgetIds, idleWidgetState())
+            }
+        }
 
     private suspend fun updateMusicWidgets(
         appWidgetIds: IntArray,
@@ -107,17 +117,21 @@ class MetrolistWidgetManager(
         }
     }
 
-    suspend fun updateIdleTurntableWidgets(appWidgetIds: IntArray) {
-        updateTurntableWidgets(appWidgetIds, idleWidgetState())
-    }
+    suspend fun updateIdleTurntableWidgets(appWidgetIds: IntArray) =
+        updateMutex.withLock {
+            if (appWidgetIds.isEmpty()) return@withLock
+            withContext(Dispatchers.IO) {
+                updateTurntableWidgets(appWidgetIds, idleWidgetState())
+            }
+        }
 
     private suspend fun updateTurntableWidgets(
         appWidgetIds: IntArray,
         state: WidgetState,
     ) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
-        getCachedAlbumArt(state.artworkUri)
-        val views = createTurntableRemoteViews(cachedCircularAlbumArt, state.isPlaying, state.isLiked)
+        val albumArt = getCachedAlbumArt(state.artworkUri)
+        val views = createTurntableRemoteViews(getCachedCircularAlbumArt(albumArt), state.isPlaying, state.isLiked)
         appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, views) }
     }
 
@@ -317,9 +331,12 @@ class MetrolistWidgetManager(
         val albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
         cachedArtworkUri = artworkUri
         cachedAlbumArt = albumArt
-        cachedCircularAlbumArt = albumArt?.let { getCookieBitmap(it) }
+        cachedCircularAlbumArt = null
         return albumArt
     }
+
+    private fun getCachedCircularAlbumArt(albumArt: Bitmap?): Bitmap? =
+        cachedCircularAlbumArt ?: albumArt?.let(::getCookieBitmap)?.also { cachedCircularAlbumArt = it }
 
     private suspend fun loadAlbumArt(
         artworkUri: String,

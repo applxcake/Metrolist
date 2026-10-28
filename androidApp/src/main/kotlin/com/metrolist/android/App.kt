@@ -250,6 +250,7 @@ class App :
 
     // The legacy app kept EQ profiles in their own preferences file; it is left in place so a downgrade keeps them.
     private fun migrateLegacyEqualizerProfiles() {
+        if (Settings.shared.equalizerProfilesJson.isNotEmpty()) return
         val legacy = getSharedPreferences("nanosonic_eq_profiles", MODE_PRIVATE)
         EqualizerProfiles.migrateLegacy(legacy.getString("eq_profiles", null), legacy.getString("active_profile_id", null))
     }

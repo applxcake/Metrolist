@@ -466,20 +466,25 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             contract = ActivityResultContracts.OpenDocument(),
         ) { uri ->
             if (uri != null) {
-                val fullFileName = context.getDisplayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/')
-                val baseName =
-                    fullFileName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
-                        ?: importedPlaylistText
-                reportPreparationStartFailure(
-                    AndroidPlaylistImportTransfer.prepareForeground(
-                        context = context,
-                        playlistTitle = baseName,
-                        source = fileSource,
-                        type = PlaylistImportPreparationType.IMPORT_DATA,
-                    ) {
-                        readPlaylistFile(context, uri, fullFileName.orEmpty(), baseName, fileSource).getOrThrow()
-                    },
-                )
+                scope.launch {
+                    val fullFileName =
+                        withContext(Dispatchers.IO) {
+                            context.getDisplayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/')
+                        }
+                    val baseName =
+                        fullFileName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                            ?: importedPlaylistText
+                    reportPreparationStartFailure(
+                        AndroidPlaylistImportTransfer.prepareForeground(
+                            context = context,
+                            playlistTitle = baseName,
+                            source = fileSource,
+                            type = PlaylistImportPreparationType.IMPORT_DATA,
+                        ) {
+                            readPlaylistFile(context, uri, fullFileName.orEmpty(), baseName, fileSource).getOrThrow()
+                        },
+                    )
+                }
             }
         }
 
