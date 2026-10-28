@@ -9,7 +9,7 @@
     <plurals name="n_selected">
         <item quantity="other">%1$d dipilih</item>
     </plurals>
-    <string name="history">Sejarah</string>
+    <string name="history">Sejarah pendengaran</string>
     <string name="mood_and_genres">Mood dan Genres</string>
     <string name="account">Akaun</string>
     <string name="quick_picks">Pilihan Segera</string>
@@ -1024,4 +1024,9 @@
     <string name="upload_empty_file">Fail yang dipilih kosong atau saiznya tidak tersedia.</string>
     <string name="upload_too_large">Fail yang dimuat naik ke YouTube Music mestilah lebih kecil daripada 300 MB.</string>
     <string name="upload_http_error">Muat naik gagal (%1$d).</string>
+    <string name="download_paused">Dijeda</string>
+    <string name="downloads_empty">Tiada muat turun sedang dijalankan</string>
+    <string name="downloads_empty_hint">Lagu yang anda simpan untuk didengari di luar talian akan dipaparkan di sini semasa ia dimuat turun.</string>
+    <string name="edit_playlist_cover">Edit kulit senarai main</string>
+    <string name="edit_playlist_cover_note">Akaun anda mesti dipautkan ke nombor telefon dan disahkan di YouTube Music untuk menukar kulit senarai main</string>
 </resources>
