@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.settings
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -43,7 +44,6 @@ import com.metrolist.shared.generated.resources.song_cache
 import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.IosAudioDownloadManager
-import com.metrolist.shared.storage.IosStorageUsage
 import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -82,7 +82,7 @@ fun IosStorageSettingsPage(
     val context = LocalPlatformContext.current
     val imageLoader = remember { SingletonImageLoader.get(context) }
     val imageCache = remember { imageLoader.diskCache as ResizableImageDiskCache }
-    var usage by remember { mutableStateOf<IosStorageUsage?>(null) }
+    val usage by manager.storageUsageUpdates.collectAsState()
     var imageBytes by remember { mutableLongStateOf(0L) }
     var capacity by remember { mutableLongStateOf(0L) }
     var maxCacheMb by remember { mutableIntStateOf(Settings.shared.maxSongCacheSize) }
@@ -96,8 +96,7 @@ fun IosStorageSettingsPage(
     val cacheLimits = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, -1) }
     val imageLimits = remember { cacheLimits.dropLast(1) }
 
-    suspend fun refreshUsage() {
-        val audio = manager.storageUsage()
+    suspend fun refreshImageUsage() {
         val (images, diskCapacity) =
             withContext(Dispatchers.IO) {
                 imageCache.size to
@@ -107,7 +106,6 @@ fun IosStorageSettingsPage(
                             ?.get(NSFileSystemSize) as? NSNumber
                     )?.longLongValue
             }
-        usage = audio
         imageBytes = images
         capacity = diskCapacity ?: 0L
     }
@@ -118,7 +116,7 @@ fun IosStorageSettingsPage(
         scope.launch {
             try {
                 action()
-                refreshUsage()
+                refreshImageUsage()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -130,9 +128,16 @@ fun IosStorageSettingsPage(
     }
 
     LaunchedEffect(manager) {
+        try {
+            manager.storageUsage()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        }
         while (true) {
             try {
-                refreshUsage()
+                refreshImageUsage()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

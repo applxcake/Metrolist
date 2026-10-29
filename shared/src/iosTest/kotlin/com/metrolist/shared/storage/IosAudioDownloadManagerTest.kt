@@ -20,6 +20,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -39,6 +40,94 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class IosAudioDownloadManagerTest {
+    @Test
+    fun storageUsageUpdatesAfterPublicationReplacementRemovalAndEviction() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { maxSongCacheSize = 1 })
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            try {
+                val initial = manager.storageUsage()
+                val song = SongItem("storage-usage", "test", null, emptyList(), null)
+                val resource = PlaybackResource(song.id, "https://media.example.test/audio", emptyMap(), null, null)
+                manager.saveAudio(song, resource, KIND_CACHE) { _, path ->
+                    writeAudioFile(path, 4096L)
+                    "audio/mp4" to 4096L
+                }
+                awaitUsage(manager, initial.copy(cacheBytes = initial.cacheBytes + 4096L))
+                manager.saveAudio(song, resource, KIND_DOWNLOAD) { _, path ->
+                    writeAudioFile(path, 8192L)
+                    "audio/mp4" to 8192L
+                }
+                awaitUsage(manager, initial.copy(downloadBytes = initial.downloadBytes + 8192L))
+                assertTrue(manager.removeDownload(song.id))
+                awaitUsage(manager, initial)
+                manager.saveAudio(song, resource, KIND_CACHE) { _, path ->
+                    writeAudioFile(path, 4096L)
+                    "audio/mp4" to 4096L
+                }
+                awaitUsage(manager, initial.copy(cacheBytes = initial.cacheBytes + 4096L))
+                Settings.shared.maxSongCacheSize = 0
+                manager.enforceCacheLimit()
+                awaitUsage(manager, initial)
+            } finally {
+                manager.clearDownloads()
+                manager.clearCache()
+                manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun storageUsageCountsActivePartialsOnDemandAndRefreshesAfterFailureOrCancellation() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            var transfer: Deferred<Unit>? = null
+            try {
+                val initial = manager.storageUsage()
+                for (cancel in listOf(false, true)) {
+                    val started = CompletableDeferred<Unit>()
+                    val release = CompletableDeferred<Unit>()
+                    val song = SongItem("partial-usage", "test", null, emptyList(), null)
+                    val resource = PlaybackResource(song.id, "https://media.example.test/audio", emptyMap(), null, null)
+                    transfer =
+                        async(Dispatchers.Default) {
+                            runCatching {
+                                manager.saveAudio(song, resource, KIND_CACHE) { _, path ->
+                                    writeAudioFile(path, 4096L)
+                                    started.complete(Unit)
+                                    release.await()
+                                    error("Transfer failed")
+                                }
+                            }
+                            Unit
+                        }
+                    started.await()
+                    assertEquals(initial.copy(cacheBytes = initial.cacheBytes + 4096L), manager.storageUsage())
+                    if (cancel) {
+                        transfer.cancelAndJoin()
+                    } else {
+                        release.complete(Unit)
+                        transfer.await()
+                    }
+                    awaitUsage(manager, initial)
+                    assertNull(database.dao().cachedAudio(song.id))
+                }
+            } finally {
+                withContext(NonCancellable) {
+                    transfer?.cancelAndJoin()
+                    manager.close()
+                    backgroundScope.coroutineContext.job.cancelAndJoin()
+                    database.close()
+                    Settings.replaceSharedForTest(null)
+                }
+            }
+        }
+
     @Test
     fun smallUnknownLengthTransfersKeepBothCachedSongs() =
         runTest {
@@ -238,4 +327,26 @@ class IosAudioDownloadManagerTest {
                 Settings.replaceSharedForTest(null)
             }
         }
+
+    private fun writeAudioFile(
+        path: String,
+        size: Long,
+    ) {
+        assertTrue(NSFileManager.defaultManager.createFileAtPath(path, contents = null, attributes = null))
+        val file = checkNotNull(NSFileHandle.fileHandleForWritingAtPath(path))
+        try {
+            file.truncateFileAtOffset(size.toULong())
+        } finally {
+            file.closeFile()
+        }
+    }
+
+    private suspend fun awaitUsage(
+        manager: IosAudioDownloadManager,
+        expected: IosStorageUsage,
+    ) {
+        withContext(Dispatchers.Default) {
+            withTimeout(3000) { manager.storageUsageUpdates.first { it == expected } }
+        }
+    }
 }

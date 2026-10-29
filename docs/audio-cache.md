@@ -64,6 +64,8 @@ On iOS, hold per-song locks across a transfer, but use the global storage mutex 
 
 iOS moves the app container on every update or reinstall, so stored absolute audio paths go stale while the files survive. Storage reconciliation rebases each entry onto the current directory by file name before validating it; otherwise it would drop every row and then sweep the surviving files as unknown.
 
+iOS counts audio storage after startup reconciliation and when storage settings opens. Transfer completion, failure or cancellation and file deletions request a coalesced refresh; idle playback does not rescan the audio directories. Counts use the files on disk, including retained partials and failed deletions, rather than database sizes. Active transfers are reflected at the next refresh or when they finish. Reopening storage settings also picks up external file changes. The visible page still refreshes Coil's image-cache size separately.
+
 ## Format-specific constraints
 
 SABR uses a separate download because its seekable spool is not a complete reusable muxed file. iOS uses an AVPlayer HTTPS asset with a separate cache transfer rather than AVAssetResourceLoader interception.

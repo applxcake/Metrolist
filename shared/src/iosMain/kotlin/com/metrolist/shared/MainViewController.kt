@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,7 +59,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.storage.IosAudioDownloadManager
-import com.metrolist.shared.storage.IosStorageUsage
 import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.ui.listentogether.listenTogetherPresentationMessages
 import com.metrolist.shared.ui.mobile.IosLoginScreen
@@ -92,7 +92,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -212,7 +211,7 @@ fun MetrolistIOSApp() {
     var backupFailure by remember { mutableStateOf<Throwable?>(null) }
     var backupBusy by remember { mutableStateOf(false) }
     var showPlaylistImporter by rememberSaveable { mutableStateOf(false) }
-    var storageUsage by remember(databaseGeneration) { mutableStateOf(IosStorageUsage(0L, 0L)) }
+    val storageUsage by downloadManager.storageUsageUpdates.collectAsState()
     val cleanupSession by rememberUpdatedState {
         if (!sessionClosed) {
             listenTogetherManager.close()
@@ -227,13 +226,6 @@ fun MetrolistIOSApp() {
     }
     LaunchedEffect(downloadManager, databaseGeneration) {
         if (databaseGeneration > 0) downloadManager.resumeAll()
-    }
-    LaunchedEffect(downloadManager, showMobileApp) {
-        if (!showMobileApp) return@LaunchedEffect
-        while (true) {
-            storageUsage = runCatching { downloadManager.storageUsage() }.getOrDefault(storageUsage)
-            delay(10_000)
-        }
     }
     val localeChoices = remember { iosContentLocaleChoices() }
     val systemLocale =
@@ -400,7 +392,7 @@ fun MetrolistIOSApp() {
                     contentLanguageChoices = localeChoices.first,
                     contentCountryChoices = localeChoices.second,
                     appLanguageChoices = localeChoices.first,
-                    storageTotalBytes = storageUsage.totalBytes,
+                    storageTotalBytes = storageUsage?.totalBytes ?: 0L,
                     // App scope keeps queue and file changes running if the UI scope that asked for them goes away.
                     onRemoveDownloads = { ids -> appScope.async { ids.count { downloadManager.removeDownload(it) } }.await() },
                     onDownloadSongs = { songs -> appScope.async { downloadManager.downloadAll(songs) }.await() },

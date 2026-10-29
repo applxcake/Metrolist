@@ -43,9 +43,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -89,6 +92,9 @@ class IosAudioDownloadManager(
     internal val storageMutex = Mutex()
     private val songStorageLocks = List(32) { Mutex() }
     private val activeTemporaryPaths = mutableSetOf<String>()
+    private val storageUsageRefreshes = Channel<Unit>(Channel.CONFLATED)
+    private val mutableStorageUsage = MutableStateFlow<IosStorageUsage?>(null)
+    val storageUsageUpdates = mutableStorageUsage.asStateFlow()
     private var cacheGeneration = 0L
     private val json =
         Json {
@@ -141,6 +147,17 @@ class IosAudioDownloadManager(
                     persistQueueLocked()
                     ready.complete(Unit)
                     startProcessorLocked()
+                }
+                managerScope.launch {
+                    for (request in storageUsageRefreshes) {
+                        try {
+                            storageUsage()
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Logger.w("IosAudioDownloadManager", "Could not refresh audio storage usage", error)
+                        }
+                    }
                 }
                 managerScope.launch {
                     SongLikeState.newLikes.collect { song ->
@@ -411,14 +428,22 @@ class IosAudioDownloadManager(
     suspend fun storageUsage(): IosStorageUsage {
         ready.await()
         return withContext(Dispatchers.Default) {
-            IosStorageUsage(
-                cacheBytes = directorySize(cacheDirectory),
-                downloadBytes = directorySize(downloadsDirectory),
-            )
+            storageMutex.withLock { refreshStorageUsageLocked() }
         }
     }
 
-    suspend fun reconcileStorage() =
+    private fun refreshStorageUsageLocked(): IosStorageUsage =
+        IosStorageUsage(
+            cacheBytes = directorySize(cacheDirectory),
+            downloadBytes = directorySize(downloadsDirectory),
+        ).also { mutableStorageUsage.value = it }
+
+    private fun invalidateStorageUsage() {
+        // Startup reconciliation publishes the initial census after its cleanup finishes.
+        if (mutableStorageUsage.value != null) storageUsageRefreshes.trySend(Unit)
+    }
+
+    suspend fun reconcileStorage(): Unit =
         withContext(Dispatchers.Default) {
             storageMutex.withLock {
                 ensureDirectories()
@@ -446,6 +471,7 @@ class IosAudioDownloadManager(
                         ?.forEach(::deleteManagedFile)
                 }
                 evictCacheLocked()
+                refreshStorageUsageLocked()
             }
         }
 
@@ -924,12 +950,16 @@ class IosAudioDownloadManager(
         }
 
     private fun deleteManagedFile(path: String): Boolean {
-        if (!fileManager.fileExistsAtPath(path)) return true
-        val removed =
-            (isManagedPath(path, downloadsDirectory) || isManagedPath(path, cacheDirectory)) &&
-                fileManager.removeItemAtPath(path, error = null)
-        if (!removed) Logger.w("IosAudioDownloadManager", "Could not remove managed audio file")
-        return removed
+        try {
+            if (!fileManager.fileExistsAtPath(path)) return true
+            val removed =
+                (isManagedPath(path, downloadsDirectory) || isManagedPath(path, cacheDirectory)) &&
+                    fileManager.removeItemAtPath(path, error = null)
+            if (!removed) Logger.w("IosAudioDownloadManager", "Could not remove managed audio file")
+            return removed
+        } finally {
+            invalidateStorageUsage()
+        }
     }
 
     private fun removePartialFiles(directory: String) {
@@ -937,7 +967,7 @@ class IosAudioDownloadManager(
             .contentsOfDirectoryAtPath(directory, error = null)
             ?.filterIsInstance<String>()
             ?.filter { it.endsWith(".part") && "$directory/$it" !in activeTemporaryPaths }
-            ?.forEach { fileManager.removeItemAtPath("$directory/$it", error = null) }
+            ?.forEach { deleteManagedFile("$directory/$it") }
     }
 
     private fun removeDirectoryFiles(
