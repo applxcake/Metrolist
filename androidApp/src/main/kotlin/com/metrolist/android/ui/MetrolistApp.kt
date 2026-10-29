@@ -325,6 +325,7 @@ import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.utils.BlockScreenshots
+import com.metrolist.shared.utils.extractListenTogetherRoomCode
 import com.metrolist.shared.utils.parseYouTubeStartPositionMs
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -1968,6 +1969,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
 
 private fun incomingUrlDestination(rawUri: String): IncomingDestination? {
     parseListenTogetherInvitation(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
+    extractListenTogetherRoomCode(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
     when (val parsed = parseYouTubeUrl(rawUri)) {
         is YouTubeUrlParser.ParsedUrl.Video -> {
             return IncomingDestination.PlayVideo(parsed.id, null, parseYouTubeStartPositionMs(rawUri))
@@ -2013,6 +2015,8 @@ fun Intent.widgetTargetDestination(): IncomingDestination? {
         else -> null
     }
 }
+
+fun String.sanitizeRoomCode(): String = filter { it.isLetterOrDigit() }.uppercase().take(8)
 
 fun resolveAndPersistStartupScreen(): Screen {
     val default =

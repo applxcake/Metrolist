@@ -7,6 +7,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.settings.SettingsPageId
+import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 
 internal sealed interface MobileRoute {
@@ -146,13 +147,51 @@ internal fun routeForMobileItem(item: YTItem): MobileRoute? =
 internal fun String.isLikedMusicPlaylistId(): Boolean = this == "LM" || this == "VLLM" || startsWith("LM:")
 
 private val youtubeVideoId = Regex("^[A-Za-z0-9_-]{11}$")
+private val listenTogetherRoomCode = Regex("^[A-Za-z0-9]{8}$")
+private val partyCodePattern = Regex("^[A-Za-z0-9_-]{1,64}$")
+
+private fun listenTogetherInvitation(code: String?): MobileDeepLink? =
+    code?.takeIf(listenTogetherRoomCode::matches)?.let {
+        MobileDeepLink.Destination(MobileRoute.ListenTogether(it.uppercase()))
+    }
+
+private fun partyInvitation(code: String?): MobileDeepLink? =
+    code?.takeIf(partyCodePattern::matches)?.let {
+        MobileDeepLink.Destination(MobileRoute.ListenTogether(it.uppercase()))
+    }
 
 internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
     parseListenTogetherInvitation(callback)?.let { return MobileDeepLink.Destination(MobileRoute.ListenTogether(it)) }
     val uri = runCatching { Url(callback.replace("metrolist://", "https://app.metrolist/")) }.getOrNull()
     val path = uri?.encodedPath?.trim('/') ?: callback.removePrefix("metrolist://").substringBefore('?').trim('/')
-    if (!callback.startsWith("metrolist://")) return null
+    if (!callback.startsWith("metrolist://")) {
+        val host = uri?.host?.lowercase()?.removeSuffix(".")
+        val isMetrolistHost =
+            (uri?.protocol == URLProtocol.HTTPS && (host == "metrolist.cc" || host?.endsWith(".metrolist.cc") == true)) ||
+                host == "localhost" ||
+                host == "127.0.0.1"
+        return if (isMetrolistHost) {
+            when (path) {
+                "listen" -> listenTogetherInvitation(uri.parameters["code"])
+                "party" -> partyInvitation(uri.parameters["r"] ?: uri.parameters["code"])
+                "watch" -> uri.parameters["v"]?.takeIf(String::isNotBlank)?.let { MobileDeepLink.Video(it) }
+                else -> null
+            }
+        } else {
+            null
+        }
+    }
     return when (path) {
+        "watch" -> {
+            val videoId = uri?.parameters?.get("v") ?: path.removePrefix("watch/").substringBefore('/')
+            videoId.takeIf(String::isNotBlank)?.let { MobileDeepLink.Video(it) }
+        }
+
+        "party" -> {
+            val code = uri?.parameters?.get("r") ?: uri?.parameters?.get("code") ?: path.removePrefix("party/").substringBefore('/')
+            partyInvitation(code)
+        }
+
         "home" -> {
             MobileDeepLink.Tab(MobileRoute.Home)
         }
@@ -225,6 +264,20 @@ internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
                         ?.trim()
                         ?.takeIf(String::isNotBlank)
             when {
+                path.startsWith("party/") || path == "party" -> {
+                    val code = uri?.parameters?.get("r") ?: uri?.parameters?.get("code") ?: path.removePrefix("party/").substringBefore('/')
+                    partyInvitation(code)
+                }
+
+                path.startsWith("watch/") || path == "watch" -> {
+                    val videoId = uri?.parameters?.get("v") ?: path.removePrefix("watch/").substringBefore('/')
+                    videoId.takeIf(String::isNotBlank)?.let { MobileDeepLink.Video(it) }
+                }
+
+                path.startsWith("listen-together/") -> {
+                    listenTogetherInvitation(path.removePrefix("listen-together/"))
+                }
+
                 path.startsWith("playlist/") || path == "playlist" -> {
                     id("playlist/")?.let { MobileDeepLink.Destination(MobileRoute.Playlist(it, "")) }
                 }

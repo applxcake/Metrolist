@@ -190,6 +190,7 @@ internal fun TabletPlayerContent(
     onShowPlayerMenu: () -> Unit,
     onIsLyricsVisibleChange: (Boolean) -> Unit,
     onShareSong: () -> Unit,
+    onAltShareSong: (() -> Unit)? = null,
     onToggleLike: () -> Unit,
     isListenTogetherGuest: Boolean,
     artworkSwipeEnabled: Boolean,
@@ -794,6 +795,7 @@ internal fun LandscapePlayerContent(
     onShowPlayerMenu: () -> Unit,
     onIsLyricsVisibleChange: (Boolean) -> Unit,
     onShareSong: () -> Unit,
+    onAltShareSong: (() -> Unit)? = null,
     onToggleLike: () -> Unit,
     isListenTogetherGuest: Boolean,
     artworkSwipeEnabled: Boolean,
@@ -1164,6 +1166,7 @@ internal fun LandscapePlayerContent(
                                 uiState = uiState,
                                 isLiked = isLiked,
                                 onShareSong = onShareSong,
+                                onAltShareSong = onAltShareSong,
                                 onToggleLike = onToggleLike,
                                 onShowLyricsMenu = onShowLyricsMenu,
                             )
@@ -1445,6 +1448,7 @@ private fun PlayerActionButtons(
     onShareSong: () -> Unit,
     onToggleLike: () -> Unit,
     onShowLyricsMenu: () -> Unit,
+    onAltShareSong: (() -> Unit)? = null,
 ) {
     val hapticManager = rememberHapticManager()
 
@@ -1473,6 +1477,10 @@ private fun PlayerActionButtons(
                 onShareClick = {
                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     onShareSong()
+                },
+                onAltShareClick = {
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    (onAltShareSong ?: onShareSong).invoke()
                 },
                 groupHeight = 40.dp,
                 buttonWidth = 48.dp,
@@ -1518,6 +1526,7 @@ internal fun PlayerActionRow(
     onLikeClick: () -> Unit,
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onAltShareClick: (() -> Unit)? = null,
 ) {
     if (isLyricsVisible) {
         val expandDescription = stringResource(Res.string.expand)
@@ -1610,6 +1619,7 @@ internal fun PlayerActionRow(
             isLiked = isLiked,
             onLikeClick = onLikeClick,
             onShareClick = onShareClick,
+            onAltShareClick = onAltShareClick,
             groupHeight = 40.dp,
             buttonWidth = 48.dp,
             iconSize = 20.dp,

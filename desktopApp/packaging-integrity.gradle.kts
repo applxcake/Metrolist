@@ -40,6 +40,135 @@ val sqliteNativePath =
         else -> "Linux/${if (isArm64) "aarch64" else "x86_64"}"
     }
 
+/**
+ * Replaces the drag-drop background image inside a macOS DMG and repositions the app and
+ * Applications-folder icons to match the new artwork.
+ *
+ * The background TIFF (660 × 400 px) lives at
+ * desktopApp/src/desktopMain/resources/installer_background.tiff and is macOS-only; it is
+ * intentionally excluded from the runtime JAR and other platform packages.
+ *
+ * Window bounds {400, 100, 1060, 528} = 660 × 400 content area below title bar, matching the image exactly.
+ * Icon positions match the left and right blob centres in the artwork.
+ */
+abstract class PatchDmgBackgroundTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val backgroundFile: RegularFileProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dmgDirectory: DirectoryProperty
+
+    @TaskAction
+    fun patch() {
+        val os =
+            org.gradle.internal.os.OperatingSystem
+                .current()
+        if (!os.isMacOsX) return
+
+        val background = backgroundFile.get().asFile
+        val dmgDir = dmgDirectory.get().asFile
+        check(background.isFile && dmgDir.isDirectory) { "Background image or DMG directory is missing" }
+
+        dmgDir
+            .walkTopDown()
+            .filter { it.isFile && it.extension.equals("dmg", ignoreCase = true) }
+            .forEach { dmgFile ->
+                patchDmg(dmgFile, background)
+            }
+    }
+
+    private fun runTool(vararg command: String) {
+        val exit = ProcessBuilder(*command).inheritIO().start().waitFor()
+        check(exit == 0) { "${command.first()} failed with exit code $exit while patching the DMG background" }
+    }
+
+    private fun patchDmg(
+        dmgFile: File,
+        backgroundImage: File,
+    ) {
+        val workDir =
+            Files
+                .createTempDirectory(dmgFile.parentFile.toPath(), "metrolist-bg-")
+                .toFile()
+        val rwDmg = File(workDir, "writable.dmg")
+        val patchedDmg = File(workDir, "patched.dmg")
+        val mountDir = File(workDir, "mount").apply { mkdir() }
+        var mounted = false
+        try {
+            runTool("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
+            mounted = true
+            runTool("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
+            try {
+                val bgDir = File(mountDir, ".background").apply { mkdirs() }
+                val bgTiff = File(bgDir, "background.tiff")
+                bgTiff.setWritable(true)
+                if (backgroundImage.extension.equals("tiff", ignoreCase = true) ||
+                    backgroundImage.extension.equals("tif", ignoreCase = true)
+                ) {
+                    backgroundImage.copyTo(bgTiff, overwrite = true)
+                } else {
+                    // sips is always present on macOS and handles PNG → TIFF conversion.
+                    runTool("sips", "-s", "format", "tiff", backgroundImage.absolutePath, "--out", bgTiff.absolutePath)
+                }
+
+                val mountPath = mountDir.absolutePath
+                val bgTiffPath = bgTiff.absolutePath
+                // Update the Finder window layout: background, bounds, and icon positions.
+                val appleScript =
+                    """
+                    tell application "Finder"
+                      set targetDisk to disk of (POSIX file "$mountPath" as alias)
+                      open targetDisk
+                      set theWindow to container window of targetDisk
+                      set current view of theWindow to icon view
+                      try
+                        set toolbar visible of theWindow to false
+                      end try
+                      try
+                        set statusbar visible of theWindow to false
+                      end try
+                      -- Window sized to 660 × 428 so content area below the ~28pt title bar is 660 × 400.
+                      set the bounds of theWindow to {400, 100, 1060, 528}
+                      set theViewOptions to the icon view options of theWindow
+                      set arrangement of theViewOptions to not arranged
+                      set icon size of theViewOptions to 128
+                      set background picture of theViewOptions to POSIX file "$bgTiffPath"
+                      -- Positions match the artwork blob centres (left app, right Applications).
+                      set position of item "Metrolist.app" of targetDisk to {163, 200}
+                      set position of item "Applications" of targetDisk to {497, 189}
+                      update targetDisk without registering applications
+                      delay 5
+                      close theWindow
+                    end tell
+                    """.trimIndent()
+
+                val scriptFile = File(workDir, "setup-bg.scpt").apply { writeText(appleScript) }
+                runTool("osascript", scriptFile.absolutePath)
+            } finally {
+                for (attempt in 1..5) {
+                    val exit =
+                        ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force")
+                            .inheritIO()
+                            .start()
+                            .waitFor()
+                    if (exit == 0) {
+                        mounted = false
+                        break
+                    }
+                    if (attempt < 5) Thread.sleep(1000)
+                }
+                check(!mounted) { "Could not detach DMG at ${mountDir.absolutePath}" }
+            }
+            runTool("hdiutil", "convert", rwDmg.absolutePath, "-format", "ULMO", "-o", patchedDmg.absolutePath)
+            Files.move(patchedDmg.toPath(), dmgFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            if (!mounted) workDir.deleteRecursively()
+        }
+    }
+}
+
 abstract class PatchDmgVolumeIconTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -125,22 +254,35 @@ abstract class PatchDmgVolumeIconTask : DefaultTask() {
 }
 
 if (platform == "mac") {
+    val patchPackageDmgBackground =
+        tasks.register<PatchDmgBackgroundTask>("patchPackageDmgBackground") {
+            backgroundFile.set(layout.projectDirectory.file("src/desktopMain/resources/installer_background.tiff"))
+            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main/dmg"))
+        }
     val patchPackageDmgVolumeIcon =
         tasks.register<PatchDmgVolumeIconTask>("patchPackageDmgVolumeIcon") {
             iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
             dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main/dmg"))
+            // Run after the background patch so both operate on the same pass.
+            mustRunAfter(patchPackageDmgBackground)
         }
     tasks.matching { it.name == "packageDmg" }.configureEach {
-        finalizedBy(patchPackageDmgVolumeIcon)
+        finalizedBy(patchPackageDmgBackground, patchPackageDmgVolumeIcon)
     }
 
+    val patchPackageReleaseDmgBackground =
+        tasks.register<PatchDmgBackgroundTask>("patchPackageReleaseDmgBackground") {
+            backgroundFile.set(layout.projectDirectory.file("src/desktopMain/resources/installer_background.tiff"))
+            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
+        }
     val patchPackageReleaseDmgVolumeIcon =
         tasks.register<PatchDmgVolumeIconTask>("patchPackageReleaseDmgVolumeIcon") {
             iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
             dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
+            mustRunAfter(patchPackageReleaseDmgBackground)
         }
     tasks.matching { it.name == "packageReleaseDmg" }.configureEach {
-        finalizedBy(patchPackageReleaseDmgVolumeIcon)
+        finalizedBy(patchPackageReleaseDmgBackground, patchPackageReleaseDmgVolumeIcon)
     }
 }
 

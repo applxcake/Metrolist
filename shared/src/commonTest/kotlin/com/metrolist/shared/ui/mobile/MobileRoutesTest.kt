@@ -70,6 +70,19 @@ class MobileRoutesTest {
     }
 
     @Test
+    fun partyLinksKeepTheirRoomCode() {
+        val partyExpected = MobileDeepLink.Destination(MobileRoute.ListenTogether("LISTENTOGETHERID"))
+        assertEquals(partyExpected, resolveMobileDeepLink("metrolist://party?r=listentogetherid"))
+        assertEquals(partyExpected, resolveMobileDeepLink("https://metrolist.cc/party?r=listentogetherid"))
+        assertEquals(partyExpected, resolveMobileDeepLink("http://localhost:8080/party?r=listentogetherid"))
+
+        val watchExpected = MobileDeepLink.Video("123456789")
+        assertEquals(watchExpected, resolveMobileDeepLink("metrolist://watch?v=123456789"))
+        assertEquals(watchExpected, resolveMobileDeepLink("https://metrolist.cc/watch?v=123456789"))
+        assertEquals(watchExpected, resolveMobileDeepLink("http://localhost:8080/watch?v=123456789"))
+    }
+
+    @Test
     fun malformedOrUntrustedInvitationsAreIgnored() {
         listOf(
             "metrolist://listen-together/SHORT",

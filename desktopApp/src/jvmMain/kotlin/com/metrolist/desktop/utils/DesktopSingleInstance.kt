@@ -14,6 +14,7 @@ import java.nio.file.StandardWatchEventKinds.ENTRY_CREATE
 import java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY
 import java.nio.file.WatchService
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 internal class SingleInstanceLock(
@@ -29,7 +30,10 @@ internal class SingleInstanceLock(
     private val released = AtomicBoolean(true)
 
     @Synchronized
-    fun acquire(onRestoreRequest: () -> Unit): Boolean {
+    fun acquire(
+        payload: String? = null,
+        onRestoreRequest: (String?) -> Unit,
+    ): Boolean {
         Files.createDirectories(directory)
         val candidateChannel =
             FileChannel.open(
@@ -45,7 +49,7 @@ internal class SingleInstanceLock(
             }
         if (candidateLock == null) {
             candidateChannel.close()
-            signalRestoreRequest()
+            signalRestoreRequest(payload)
             return false
         }
 
@@ -57,17 +61,18 @@ internal class SingleInstanceLock(
         return true
     }
 
-    private fun signalRestoreRequest() {
+    private fun signalRestoreRequest(payload: String?) {
+        val content = payload?.trim()?.takeIf { it.isNotEmpty() } ?: System.nanoTime().toString()
         Files.writeString(
             restoreRequestFile,
-            System.nanoTime().toString(),
+            content,
             StandardOpenOption.CREATE,
             StandardOpenOption.TRUNCATE_EXISTING,
             StandardOpenOption.WRITE,
         )
     }
 
-    private fun startRestoreWatcher(onRestoreRequest: () -> Unit) {
+    private fun startRestoreWatcher(onRestoreRequest: (String?) -> Unit) {
         val watcher = FileSystems.getDefault().newWatchService()
         val highSensitivity =
             runCatching {
@@ -88,8 +93,10 @@ internal class SingleInstanceLock(
                         val key = watcher.take()
                         val restoreRequested = key.pollEvents().any { event -> event.context() == restoreRequestFile.fileName }
                         if (!key.reset()) break
-                        if (restoreRequested && Files.deleteIfExists(restoreRequestFile)) {
-                            runCatching(onRestoreRequest)
+                        if (restoreRequested && Files.exists(restoreRequestFile)) {
+                            val payload = runCatching { Files.readString(restoreRequestFile).trim() }.getOrNull()
+                            Files.deleteIfExists(restoreRequestFile)
+                            runCatching { onRestoreRequest(payload) }
                         }
                     }
                 } catch (_: ClosedWatchServiceException) {
@@ -121,15 +128,23 @@ object DesktopSingleInstance {
             identifier = "metrolist",
         )
     private val pendingRestore = AtomicBoolean(false)
+    private val pendingPayload = AtomicReference<String?>(null)
 
     @Volatile
-    private var restoreHandler: (() -> Unit)? = null
+    private var restoreHandler: ((String?) -> Unit)? = null
 
-    fun acquire(): Boolean {
+    fun acquire(args: Array<String> = emptyArray()): Boolean {
+        val payload = args.firstOrNull { it.isNotBlank() }
         val acquired =
-            lock.acquire {
+            lock.acquire(payload) { receivedPayload ->
                 EventQueue.invokeLater {
-                    restoreHandler?.invoke() ?: pendingRestore.set(true)
+                    val handler = restoreHandler
+                    if (handler != null) {
+                        handler.invoke(receivedPayload)
+                    } else {
+                        pendingPayload.set(receivedPayload)
+                        pendingRestore.set(true)
+                    }
                 }
             }
         if (acquired) {
@@ -140,13 +155,22 @@ object DesktopSingleInstance {
         return acquired
     }
 
-    fun setRestoreHandler(handler: () -> Unit) {
+    fun setRestoreHandler(handler: (String?) -> Unit) {
         restoreHandler = handler
-        if (pendingRestore.getAndSet(false)) EventQueue.invokeLater(handler)
+        if (pendingRestore.getAndSet(false)) {
+            val payload = pendingPayload.getAndSet(null)
+            EventQueue.invokeLater { handler(payload) }
+        }
+    }
+
+    fun setRestoreHandler(handler: () -> Unit) {
+        setRestoreHandler { _ -> handler() }
     }
 
     fun release() {
         restoreHandler = null
+        pendingPayload.set(null)
+        pendingRestore.set(false)
         lock.release()
     }
 }

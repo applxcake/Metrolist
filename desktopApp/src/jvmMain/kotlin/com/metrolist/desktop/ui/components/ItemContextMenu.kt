@@ -182,6 +182,7 @@ import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.CollectionExportFormat
+import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -190,6 +191,8 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
+import java.awt.EventQueue
+import java.awt.event.InputEvent
 import com.metrolist.shared.db.entities.toSongItem as localSongItem
 
 @Composable
@@ -318,7 +321,7 @@ fun AlbumContextMenu(
                     playback.play(shuffled.first(), shuffled)
                 }
             },
-            onShare = { AppState.copyToClipboard("https://music.youtube.com/playlist?list=${album.playlistId ?: album.id}") },
+            onShare = { AppState.copyToClipboard(ShareUrls.playlist(album.playlistId ?: album.id, isShiftDown())) },
             onPlayNext = { withMediaSongs(album, songs, playback::playNext) },
             onAddToQueue = { withMediaSongs(album, songs, playback::addToQueue) },
             onAddToPlaylist = { withMediaSongs(album, songs) { PlayerState.showAddToPlaylistSongs = it } },
@@ -362,7 +365,7 @@ fun ArtistContextMenu(
                     playback.play(shuffled.first(), shuffled, songsOnly = true)
                 }
             },
-            onShare = { AppState.copyToClipboard("https://music.youtube.com/channel/${artist.id}") },
+            onShare = { AppState.copyToClipboard(ShareUrls.artist(artist.id, isShiftDown())) },
             onPlayNext = { withMediaSongs(artist, emptyList(), playback::playNext) },
             onAddToQueue = { withMediaSongs(artist, emptyList(), playback::addToQueue) },
             onTogglePin = {
@@ -454,7 +457,7 @@ fun PlaylistContextMenu(
                 if (isLocal) {
                     null
                 } else {
-                    { AppState.copyToClipboard("https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}") }
+                    { AppState.copyToClipboard(ShareUrls.playlist(playlist.id.removePrefix("VL"), isShiftDown())) }
                 },
             onPlayNext = { withMediaSongs(playlist, actionSongs, playback::playNext) },
             onAddToQueue = { withMediaSongs(playlist, actionSongs, playback::addToQueue) },
@@ -724,8 +727,10 @@ private fun showAddToPlaylist(song: SongItem) {
 }
 
 private fun shareSong(song: SongItem) {
-    AppState.copyToClipboard("https://music.youtube.com/watch?v=${song.id}")
+    AppState.copyToClipboard(ShareUrls.song(song.id, isShiftDown()))
 }
+
+private fun isShiftDown(): Boolean = (EventQueue.getCurrentEvent() as? InputEvent)?.isShiftDown == true
 
 private fun suggestToHost(song: SongItem) {
     ListenTogetherState.suggestTrack(song)

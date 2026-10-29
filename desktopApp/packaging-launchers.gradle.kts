@@ -48,12 +48,13 @@ tasks.register("createAppImageLocal") {
 [Desktop Entry]
 Type=Application
 Name=Metrolist
-Exec=bin/Metrolist
+Exec=bin/Metrolist %u
 Icon=Metrolist
 StartupWMClass=Metrolist
 Comment=Metrolist music client
 Categories=AudioVideo;Player;
 Terminal=false
+MimeType=x-scheme-handler/metrolist;
             """.trimIndent(),
         )
 

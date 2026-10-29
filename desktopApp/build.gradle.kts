@@ -747,6 +747,17 @@ compose.desktop {
                             <string>_fcast._tcp</string>
                             <string>_googlecast._tcp</string>
                         </array>
+                        <key>CFBundleURLTypes</key>
+                        <array>
+                            <dict>
+                                <key>CFBundleURLName</key>
+                                <string>Metrolist URL</string>
+                                <key>CFBundleURLSchemes</key>
+                                <array>
+                                    <string>metrolist</string>
+                                </array>
+                            </dict>
+                        </array>
                         """.trimIndent()
                 }
                 iconFile.set(project.file("src/desktopMain/resources/logo.icns"))

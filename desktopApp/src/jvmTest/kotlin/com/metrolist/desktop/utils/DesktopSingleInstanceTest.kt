@@ -27,6 +27,32 @@ class DesktopSingleInstanceTest {
     }
 
     @Test
+    fun secondInstanceSignalsOwnerWithPayload() {
+        val directory = Files.createTempDirectory("metrolist-single-instance-")
+        val payloadLatch = CountDownLatch(1)
+        var receivedPayload: String? = null
+        val owner = SingleInstanceLock(directory, "test")
+        val contender = SingleInstanceLock(directory, "test")
+
+        try {
+            assertTrue(
+                owner.acquire { payload ->
+                    receivedPayload = payload
+                    payloadLatch.countDown()
+                },
+            )
+            val testUrl = "https://music.youtube.com/watch?v=dQw4w9WgXcQ"
+            assertFalse(contender.acquire(testUrl) {})
+            assertTrue(payloadLatch.await(5, TimeUnit.SECONDS))
+            kotlin.test.assertEquals(testUrl, receivedPayload)
+        } finally {
+            contender.release()
+            owner.release()
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun releasedLockCanBeAcquiredByAnotherInstance() {
         val directory = Files.createTempDirectory("metrolist-single-instance-")
         val first = SingleInstanceLock(directory, "test")
