@@ -939,7 +939,7 @@ internal fun InlineLyricsLine(
                     }.padding(start = startPadding, end = endPadding),
             horizontalAlignment = hAlign,
         ) {
-            val bgMargin = 10.dp
+            val bgMargin = 16.dp
             val bgBeforeMain =
                 remember(mainWords, bgWords) {
                     val mainStart = mainWords?.firstOrNull()?.startTime
@@ -1045,7 +1045,7 @@ internal fun InlineLyricsLine(
                                 Modifier
                                     .padding(
                                         top = if (bgBeforeMain) 0.dp else bgMargin,
-                                        bottom = if (bgBeforeMain) bgMargin else 0.dp,
+                                        bottom = if (bgBeforeMain) (if (romanBgText.isNotBlank()) 4.dp else bgMargin) else 0.dp,
                                     ).graphicsLayer {
                                         alpha = (0.8f * lineLook.visibility).coerceAtLeast(0.65f)
                                         clip = false
@@ -1174,7 +1174,10 @@ internal fun InlineLyricsLine(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 4.dp)
+                                    .padding(
+                                        top = 4.dp,
+                                        bottom = if (bgBeforeMain) bgMargin else 0.dp,
+                                    )
                                     .graphicsLayer {
                                         alpha = (0.8f * lineLook.visibility).coerceAtLeast(0.65f)
                                         clip = false
