@@ -8,10 +8,12 @@ import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -26,10 +28,14 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
+import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import javax.sound.sampled.SourceDataLine
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -846,6 +852,69 @@ class MusicPlayerRestoreTest {
                 assertEquals(1.2589254f, pcmGain(boostedPlayer), 0.000001f)
                 assertEquals(0.4f, boostedPlayer.getVolume(), 0.000001f)
             } finally {
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+
+    @Test
+    fun pendingPodcastDoesNotCheckpointTheClosingTracksPosition() =
+        runBlocking {
+            val file = Files.createTempFile("metrolist-pending-podcast", ".wav")
+            val closing = CountDownLatch(1)
+            val finishClose = CountDownLatch(1)
+            val output = TestPlaybackLine(automatic = false)
+            val line =
+                Proxy.newProxyInstance(SourceDataLine::class.java.classLoader, arrayOf(SourceDataLine::class.java)) { _, method, args ->
+                    if (method.name == "close") {
+                        closing.countDown()
+                        check(finishClose.await(5, TimeUnit.SECONDS))
+                    }
+                    method.invoke(output.line, *(args ?: emptyArray()))
+                } as SourceDataLine
+            lateinit var renderer: AudioRenderer
+            val player = MusicPlayer(rendererFactory = { rate, channels -> AudioRenderer(rate, channels, line).also { renderer = it } })
+            val podcast =
+                SongItem("podcast", "Podcast", null, emptyList(), null, musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")
+            val savedPositions = mutableMapOf(podcast.id to 60_000L)
+            val progress =
+                PodcastPlaybackProgress(
+                    writerScope = this,
+                    save = { song, position, _, _ -> savedPositions[song.id] = position },
+                    onError = { throw it },
+                )
+            val observer =
+                launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+                    player.currentSong.first { it == podcast }
+                    progress.update(
+                        player.currentSong.value,
+                        player.currentPlaybackPositionMs(),
+                        player.duration.value,
+                        player.isPlaying.value,
+                    )
+                }
+            try {
+                Files.write(file, silentWav())
+                val song = SongItem("outgoing", "Outgoing", null, emptyList(), null)
+                assertTrue(player.playPaused(song, resource(song.id, file.toString())))
+                renderer.resetPosition(120_000L)
+                assertEquals(120_000L, player.currentPlaybackPositionMs())
+                player.setPlaybackSpeed(1f)
+                withTimeout(5_000L) { while (player.currentPosition.value != 120_000L) delay(10) }
+
+                player.beginPendingPlayback(podcast)
+                assertTrue(closing.await(5, TimeUnit.SECONDS))
+                assertEquals(120_000L, renderer.getPlayedPositionMs(), "The old renderer has not finished closing")
+                assertEquals(0L, player.currentPlaybackInstanceId)
+                assertEquals(0L, player.currentPlaybackPositionMs())
+
+                observer.join()
+                progress.update(player.currentSong.value, player.currentPlaybackPositionMs(), player.duration.value, player.isPlaying.value)
+                progress.flush()?.join()
+                assertEquals(60_000L, savedPositions[podcast.id], "Unresolved playback must preserve the saved resume point")
+            } finally {
+                observer.cancel()
+                finishClose.countDown()
                 player.release()
                 Files.deleteIfExists(file)
             }

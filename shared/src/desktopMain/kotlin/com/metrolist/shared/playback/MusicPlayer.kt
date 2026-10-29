@@ -728,7 +728,6 @@ class MusicPlayer(
         controllerClock = null
         cancelNext()
         var stoppedPlayback: Pair<Long, Long>? = null
-        val stoppedPlayer: AudioPlayer
         var pendingTransitionId = 0L
         synchronized(playerLock) {
             pendingTransitionId = pendingTransitionCounter.incrementAndGet()
@@ -737,18 +736,17 @@ class MusicPlayer(
             primaryVideoId = null
             currentPlaybackInstanceId = 0L
             recoveryReportingFloor = null
-            stoppedPlayer = audioPlayer
             _currentPlaybackResource.value = null
             activeAudioIsLocal = false
+            audioPlayer.closeAsync()
+            _loadError.value = null
+            _loadFailure.value = null
+            _currentPosition.value = 0L
+            _bufferedPosition.value = 0L
+            _duration.value = replacementSong?.duration?.times(1000L) ?: 0L
+            _isPlaying.value = false
+            _currentSong.value = replacementSong
         }
-        stoppedPlayer.closeAsync()
-        _currentSong.value = replacementSong
-        _loadError.value = null
-        _loadFailure.value = null
-        _currentPosition.value = 0L
-        _bufferedPosition.value = 0L
-        _duration.value = replacementSong?.duration?.times(1000L) ?: 0L
-        _isPlaying.value = false
         stoppedPlayback?.let { (instanceId, positionMs) ->
             playbackReporter.onPlaybackStopped(instanceId, positionMs)
         }
@@ -1341,7 +1339,11 @@ class MusicPlayer(
         }
     }
 
-    fun currentPlaybackPositionMs(): Long = controllerClock?.positionMs() ?: audioPlayer.getCurrentPosition()
+    fun currentPlaybackPositionMs(): Long =
+        synchronized(playerLock) {
+            controllerClock?.positionMs()
+                ?: if (currentPlaybackInstanceId == 0L) _currentPosition.value else audioPlayer.getCurrentPosition()
+        }
 
     private fun reportPrepareFailure(
         videoId: String,

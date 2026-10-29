@@ -552,7 +552,7 @@ interface SongDao {
     suspend fun updatePlaybackPosition(
         songId: String,
         position: Long?,
-    )
+    ): Int
 
     @Transaction
     @Query("SELECT * FROM song WHERE isUploaded = 1 ORDER BY COALESCE(customTitle, title), id")

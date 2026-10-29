@@ -120,4 +120,31 @@ class QueueCheckpointPersistenceTest {
         runCatching { failedWriter.persist(old.copy(queueTitle = "new")) }
         assertEquals(snapshot, decodeQueuePlaybackState(stored, stale).queue)
     }
+
+    @Test
+    fun clearsStaleStateOnceAndRetriesAnInterruptedClear() {
+        val writes = mutableListOf<String>()
+        var fail = true
+        val writer =
+            QueueCheckpointPersistence(
+                { writes += "queue:$it" },
+                {
+                    if (fail) {
+                        fail = false
+                        error("Storage unavailable")
+                    }
+                    writes += "position:$it"
+                },
+            )
+        runCatching { writer.persist(null) }
+        writer.persist(null)
+        repeat(10) { writer.persist(null) }
+        assertEquals(listOf("queue:", "queue:", "position:"), writes)
+        val queue = MusicQueue().apply { setQueue(listOf(song)) }.snapshot()
+        writer.persist(QueuePlaybackState(queue, 1234L))
+        writes.clear()
+        writer.persist(null)
+        writer.persist(null)
+        assertEquals(listOf("queue:", "position:"), writes)
+    }
 }

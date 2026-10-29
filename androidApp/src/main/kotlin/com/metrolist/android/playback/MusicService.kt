@@ -17,6 +17,8 @@ import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -97,6 +99,7 @@ import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
+import com.metrolist.shared.playback.observePlaybackCheckpoints
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
@@ -154,7 +157,6 @@ import com.metrolist.shared.generated.resources.Res as SharedRes
 import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
 import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
 
-private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
 private const val QUEUE_RESOLVE_RETRY_DELAY_MS = 350L
 
 internal suspend fun observeAndroidScrobbles(
@@ -273,7 +275,9 @@ class MusicService :
     private val podcastProgress by lazy {
         PodcastPlaybackProgress(
             writerScope = podcastWriterScope,
-            save = { song, position, duration -> PodcastLibrary.updatePlaybackPosition(database, song, position, duration) },
+            save = { song, position, duration, metadata ->
+                PodcastLibrary.updatePlaybackPosition(database, song, position, duration, metadata)
+            },
             onError = { Timber.e(it, "Failed to persist podcast progress") },
         )
     }
@@ -1737,13 +1741,45 @@ class MusicService :
     private fun updatePodcastProgress() {
         podcastProgress.update(
             player.currentSong.value,
-            player.currentPosition.value,
+            player.getRealtimePositionMs(),
             player.duration.value,
             player.isPlaying.value,
         )
     }
 
+    private fun flushPodcastProgress(): Job? {
+        updatePodcastProgress()
+        return podcastProgress.flush()
+    }
+
     private fun startPlaybackPersistence() {
+        player.addPlayerListener(
+            object : Player.Listener {
+                override fun onPositionDiscontinuity(
+                    oldPosition: Player.PositionInfo,
+                    newPosition: Player.PositionInfo,
+                    reason: Int,
+                ) {
+                    if (reason != Player.DISCONTINUITY_REASON_SEEK && reason != Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) return
+                    updatePodcastProgress()
+                    podcastProgress.flush(force = true)
+                    savePlaybackState()
+                }
+            },
+        )
+        serviceScope.launch {
+            ProcessLifecycleOwner
+                .get()
+                .lifecycle.currentStateFlow
+                .map { it.isAtLeast(Lifecycle.State.STARTED) }
+                .distinctUntilChanged()
+                .collect { foreground ->
+                    if (!foreground) {
+                        flushPodcastProgress()
+                        saveFinalPlaybackState()
+                    }
+                }
+        }
         serviceScope.launch(Dispatchers.IO) {
             for (request in playbackPersistenceRequests) {
                 try {
@@ -1754,12 +1790,8 @@ class MusicService :
             }
         }
         serviceScope.launch {
-            player.isPlaying.collectLatest { isPlaying ->
+            observePlaybackCheckpoints(player.isPlaying, snapshotFlow { Settings.shared.persistentQueue }) {
                 savePlaybackState()
-                while (isPlaying) {
-                    delay(PLAYBACK_PERSISTENCE_INTERVAL_MS.milliseconds)
-                    savePlaybackState()
-                }
             }
         }
         serviceScope.launch {
@@ -1843,6 +1875,8 @@ class MusicService :
     }
 
     private suspend fun handlePlaybackCompletion(completedPlaybackInstanceId: Long? = null) {
+        flushPodcastProgress()
+        savePlaybackState()
         if (sleepTimerController.isStopAfterCurrentSong) {
             sleepTimerController.onEndOfMediaItem()
         } else {
@@ -2128,6 +2162,7 @@ class MusicService :
         super.onTaskRemoved(rootIntent)
         if (!::player.isInitialized) return
         val checkpoint = saveFinalPlaybackState()
+        flushPodcastProgress()
         if (Settings.shared.stopMusicOnTaskClear) {
             serviceScope.launch {
                 checkpoint?.join()

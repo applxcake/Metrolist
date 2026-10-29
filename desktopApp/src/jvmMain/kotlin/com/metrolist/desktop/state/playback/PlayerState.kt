@@ -83,6 +83,7 @@ import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.hasSameStructure
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
+import com.metrolist.shared.playback.observePlaybackCheckpoints
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
 import com.metrolist.shared.playback.songsShareAlbum
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
@@ -92,6 +93,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.Logger
@@ -451,7 +453,6 @@ object PlayerState {
     @Volatile
     private var completedCachePlaybackInstanceId = 0L
     private var automaticCacheAllowedForCurrentTrack = true
-    private const val PERSISTENCE_INTERVAL_MS = 5000L
     private var restoringPersistedPlayback = true
     private var initialRecommendationsGeneration: Long? = null
     private val enrichedAlbums = linkedMapOf<String, AlbumTiny>()
@@ -463,6 +464,14 @@ object PlayerState {
         PlaybackStateWriteQueue(scope, persist = { write ->
             playbackStatePersistence.persist(write.snapshot, write.positionMs, write.repeatMode, write.force)
         })
+    private val podcastProgress =
+        PodcastPlaybackProgress(
+            scope,
+            save = { song, position, duration, metadata ->
+                PodcastLibrary.updatePlaybackPosition(database, song, position, duration, metadata)
+            },
+            onError = { Logger.e("PlayerState", "Failed to persist podcast progress", it) },
+        )
     private val deviceConnect get() = DesktopDeviceConnect.manager.remote
 
     @Volatile
@@ -609,6 +618,7 @@ object PlayerState {
         allowAutomaticCache: Boolean = true,
         resumePosition: Pair<String, Long>? = null,
     ): Long {
+        flushPodcastProgress()
         pendingResumePosition = resumePosition
         val generation = ++playbackTransitionGeneration
         radio.cancelPrefetch()
@@ -1608,19 +1618,18 @@ object PlayerState {
             }
         }
         scope.launch {
-            var lastSavedEpisodeSecond = -1L
-            player.currentPosition
-                .map { it / 1000L }
-                .distinctUntilChanged()
-                .collectLatest { second ->
-                    DiscordRpcState.updateDiscordRpc()
-                    val episode = currentTrack
-                    if (episode?.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" && second / 5L != lastSavedEpisodeSecond / 5L) {
-                        lastSavedEpisodeSecond = second
-                        val duration = player.duration.value
-                        PodcastLibrary.updatePlaybackPosition(database, episode, player.currentPosition.value, duration)
-                    }
-                }
+            player.currentPosition.map { it / 1000L }.distinctUntilChanged().collect {
+                DiscordRpcState.updateDiscordRpc()
+                updatePodcastProgress()
+            }
+        }
+        scope.launch {
+            combine(player.currentSong, player.isPlaying) { _, _ -> Unit }.collect { updatePodcastProgress() }
+        }
+        scope.launch {
+            snapshotFlow { UiState.isWindowFocused }.distinctUntilChanged().collect { focused ->
+                if (!focused) persistPlaybackState()
+            }
         }
         scope.launch {
             combine(player.isPlaying, player.currentSong) { playing, song ->
@@ -1704,6 +1713,7 @@ object PlayerState {
         scope.launch {
             player.onEOFPlaybackInstance.collect { completedPlaybackInstanceId ->
                 if (!transitions.acceptsEof(completedPlaybackInstanceId)) return@collect
+                flushPodcastProgress()
                 completedCachePlaybackInstanceId = completedPlaybackInstanceId
                 if (deviceConnect.isActive) {
                     if (sleepTimerStopAfterCurrentSong) {
@@ -1722,9 +1732,6 @@ object PlayerState {
                 }
                 if (transitions.onEof(completedPlaybackInstanceId)) return@collect
 
-                currentTrack?.takeIf { it.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" }?.let {
-                    PodcastLibrary.updatePlaybackPosition(database, it, player.currentPosition.value, player.duration.value)
-                }
                 skipNext(fromEOF = true)
             }
         }
@@ -1771,11 +1778,8 @@ object PlayerState {
             }
         }
         scope.launch {
-            player.isPlaying.collectLatest { playing ->
-                while (playing) {
-                    delay(PERSISTENCE_INTERVAL_MS.milliseconds)
-                    persistPlaybackState()
-                }
+            observePlaybackCheckpoints(player.isPlaying, snapshotFlow { Settings.shared.persistentQueue }) {
+                persistPlaybackState(flushPodcast = false)
             }
         }
         scope.launch {
@@ -1795,14 +1799,29 @@ object PlayerState {
         }
     }
 
-    private fun persistPlaybackState() {
+    private fun updatePodcastProgress() {
+        podcastProgress.update(
+            player.currentSong.value,
+            video.originalSongPosition(player.currentPlaybackPositionMs()),
+            player.duration.value,
+            player.isPlaying.value,
+        )
+    }
+
+    private fun flushPodcastProgress(): Job? {
+        updatePodcastProgress()
+        return podcastProgress.flush()
+    }
+
+    private fun persistPlaybackState(flushPodcast: Boolean = true) {
         if (restoringPersistedPlayback) return
+        if (flushPodcast) flushPodcastProgress()
         playbackStateWrites.submit(
             PlaybackStateWrite(
                 queue.snapshots.value,
                 (
                     pendingResumePosition?.second
-                        ?: video.originalSongPosition(player.currentPosition.value)
+                        ?: video.originalSongPosition(player.currentPlaybackPositionMs())
                 ),
                 repeatMode,
             ),
@@ -1810,10 +1829,11 @@ object PlayerState {
     }
 
     private suspend fun flushPlaybackState() {
+        flushPodcastProgress()?.join()
         playbackStateWrites.flush(
             PlaybackStateWrite(
                 queue.snapshots.value,
-                (pendingResumePosition?.second ?: video.originalSongPosition(player.currentPosition.value)),
+                (pendingResumePosition?.second ?: video.originalSongPosition(player.currentPlaybackPositionMs())),
                 repeatMode,
                 force = true,
             ),
@@ -2781,7 +2801,7 @@ object PlayerState {
             scope.launch {
                 val currentPos = player.currentPosition.value
                 if (currentPos > 3000) {
-                    player.seekTo(0)
+                    seekToPositionInternal(0)
                 } else {
                     val prev = queue.getPrevious()
                     if (prev != null) {
@@ -2791,7 +2811,7 @@ object PlayerState {
                             onTrackPlaybackStarted(prev, resource, generation)
                         }
                     } else {
-                        player.seekTo(0)
+                        seekToPositionInternal(0)
                     }
                 }
             }
@@ -3183,6 +3203,7 @@ object PlayerState {
         isPlaybackLoading = false
         cancelCrossfadeForManualAction()
         if (castManager.state.value.isConnected) scope.launch { castManager.stop() }
+        flushPodcastProgress()
         pendingResumePosition = null
         player.stop()
         stopVideo()
@@ -3275,6 +3296,7 @@ object PlayerState {
         player.seekTo(targetMs)
         video.seekTo(targetMs)
         persistPlaybackState()
+        podcastProgress.flush(force = true)
     }
 
     fun seekTo(fraction: Float) {

@@ -35,15 +35,19 @@ internal class QueueCheckpointPersistence(
     private val json = Json { ignoreUnknownKeys = true }
     private var lastState: QueuePlaybackState? = null
     private var lastPosition: QueuePositionCheckpoint? = null
+    private var cleared = false
 
     fun persist(state: QueuePlaybackState?) {
         if (state == null) {
+            if (cleared) return
             writeQueue("")
             writePosition("")
             lastState = null
             lastPosition = null
+            cleared = true
             return
         }
+        cleared = false
         val previous = lastState
         val unchanged =
             previous != null && previous.queue.hasSameStructure(state.queue) &&

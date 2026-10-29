@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -70,6 +71,7 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationWillTerminateNotification
 import platform.UIKit.UIBackgroundTaskIdentifier
 import platform.UIKit.UIBackgroundTaskInvalid
 import kotlin.time.Clock
@@ -357,10 +359,18 @@ internal class IosPlaybackController(
                         }
                     }
                 }
+            val terminationObserver =
+                center.addObserverForName(UIApplicationWillTerminateNotification, null, NSOperationQueue.mainQueue) {
+                    val checkpoint = savePlaybackState()
+                    runBlocking {
+                        runCatching { checkpoint.await() }
+                    }
+                }
             try {
                 awaitCancellation()
             } finally {
                 center.removeObserver(observer)
+                center.removeObserver(terminationObserver)
             }
         }
         scope.launch {
@@ -409,22 +419,20 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
-            player.isPlaying.collectLatest { isPlaying ->
-                val checkpoint = savePlaybackState()
-                if (!isPlaying) {
-                    try {
-                        checkpoint.await()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        // The writer logs persistence failures; later events may retry.
-                    }
-                }
-                while (isPlaying) {
-                    delay(5_000.milliseconds)
-                    savePlaybackState()
+            observePlaybackCheckpoints(player.isPlaying, snapshotFlow { Settings.shared.persistentQueue }) {
+                try {
+                    savePlaybackState().await()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // The writer logs persistence failures; later events may retry.
                 }
             }
+        }
+        scope.launch {
+            combine(player.isPlaying, player.currentPosition) { playing, position -> position.takeUnless { playing } }
+                .distinctUntilChanged()
+                .collect { position -> if (position != null) savePlaybackState() }
         }
         scope.launch {
             combine(
@@ -625,6 +633,7 @@ internal class IosPlaybackController(
         scope.launch {
             player.onEOF.collect { endedPlaybackInstanceId ->
                 if (!player.consumePendingEof(endedPlaybackInstanceId)) return@collect
+                savePlaybackState()
                 if (guestLocked) return@collect
                 if (sleepTimerController.isStopAfterCurrentSong) {
                     sleepTimerController.onEndOfMediaItem()

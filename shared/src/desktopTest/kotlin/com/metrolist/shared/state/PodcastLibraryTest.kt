@@ -1,5 +1,6 @@
 package com.metrolist.shared.state
 
+import androidx.room.useWriterConnection
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.entities.Event
@@ -81,6 +82,43 @@ class PodcastLibraryTest {
                         .isComplete(),
                 )
                 assertEquals(10_000L, PodcastLibrary.episodePosition(database, song.id))
+            } finally {
+                database.close()
+                path.parent.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
+    fun steadyCheckpointsOnlyUpdatePositionAndRecreateMissingEpisodes() =
+        runBlocking {
+            val path = Files.createTempDirectory("podcast-position-only").resolve("music.db")
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val song = SongItem("episode", "Episode", null, emptyList(), null, musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")
+                PodcastLibrary.updatePlaybackPosition(database, song, 1_000, 100_000)
+                val initial = database.dao().getSongById(song.id)!!.song
+                database.useWriterConnection { connection ->
+                    connection.usePrepared(
+                        "CREATE TRIGGER reject_metadata_update BEFORE UPDATE OF title ON song BEGIN SELECT RAISE(ABORT, 'metadata rewrite'); END",
+                    ) { it.step() }
+                    connection.usePrepared(
+                        "CREATE TRIGGER reject_insert BEFORE INSERT ON song BEGIN SELECT RAISE(ABORT, 'entity insert'); END",
+                    ) { it.step() }
+                }
+                PodcastLibrary.updatePlaybackPosition(database, song, 30_000, 100_000, updateMetadata = false)
+                assertEquals(initial.copy(playbackPosition = 30_000), database.dao().getSongById(song.id)!!.song)
+                database.useWriterConnection { connection ->
+                    connection.usePrepared("DROP TRIGGER reject_metadata_update") { it.step() }
+                    connection.usePrepared("DROP TRIGGER reject_insert") { it.step() }
+                    connection.usePrepared("DELETE FROM song WHERE id = 'episode'") { it.step() }
+                }
+                PodcastLibrary.updatePlaybackPosition(database, song, 60_000, 100_000, updateMetadata = false)
+                assertEquals(60_000L, PodcastLibrary.episodePosition(database, song.id))
+                PodcastLibrary.updatePlaybackPosition(database, song.copy(title = "Updated"), 70_000, 200_000)
+                val updated = database.dao().getSongById(song.id)!!.song
+                assertEquals("Updated", updated.title)
+                assertEquals(200, updated.duration)
+                assertEquals(70_000L, updated.playbackPosition)
             } finally {
                 database.close()
                 path.parent.toFile().deleteRecursively()

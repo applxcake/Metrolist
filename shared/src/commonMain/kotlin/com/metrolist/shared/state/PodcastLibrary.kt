@@ -149,28 +149,32 @@ object PodcastLibrary {
         song: SongItem,
         positionMs: Long,
         durationMs: Long = song.duration?.times(1000L) ?: 0L,
-    ) = database.withDatabaseTransaction {
-        val existing = database.dao().getSongById(song.id)?.song
-        database.dao().upsert(
-            existing?.copy(
-                title = song.title,
-                duration = durationMs.takeIf { it > 0L }?.div(1000L)?.toInt() ?: existing.duration,
-                thumbnailUrl = song.thumbnail ?: existing.thumbnailUrl,
-                albumId = song.podcastId ?: song.album?.id ?: existing.albumId,
-                albumName = song.album?.name ?: existing.albumName,
-                isEpisode = true,
-                playbackPosition = positionMs,
-            ) ?: SongEntity(
-                id = song.id,
-                title = song.title,
-                duration = durationMs.takeIf { it > 0L }?.div(1000L)?.toInt() ?: -1,
-                thumbnailUrl = song.thumbnail,
-                albumId = song.podcastId ?: song.album?.id,
-                albumName = song.album?.name,
-                isEpisode = true,
-                playbackPosition = positionMs,
-            ),
-        )
+        updateMetadata: Boolean = true,
+    ) {
+        if (!updateMetadata && database.dao().updatePlaybackPosition(song.id, positionMs) > 0) return
+        database.withDatabaseTransaction {
+            val existing = database.dao().getSongById(song.id)?.song
+            database.dao().upsert(
+                existing?.copy(
+                    title = song.title,
+                    duration = durationMs.takeIf { it > 0L }?.div(1000L)?.toInt() ?: existing.duration,
+                    thumbnailUrl = song.thumbnail ?: existing.thumbnailUrl,
+                    albumId = song.podcastId ?: song.album?.id ?: existing.albumId,
+                    albumName = song.album?.name ?: existing.albumName,
+                    isEpisode = true,
+                    playbackPosition = positionMs,
+                ) ?: SongEntity(
+                    id = song.id,
+                    title = song.title,
+                    duration = durationMs.takeIf { it > 0L }?.div(1000L)?.toInt() ?: -1,
+                    thumbnailUrl = song.thumbnail,
+                    albumId = song.podcastId ?: song.album?.id,
+                    albumName = song.album?.name,
+                    isEpisode = true,
+                    playbackPosition = positionMs,
+                ),
+            )
+        }
     }
 
     private suspend fun upsertEpisode(
