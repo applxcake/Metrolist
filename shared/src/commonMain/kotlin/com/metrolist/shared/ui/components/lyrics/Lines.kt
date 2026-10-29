@@ -1177,8 +1177,7 @@ internal fun InlineLyricsLine(
                                     .padding(
                                         top = 4.dp,
                                         bottom = if (bgBeforeMain) bgMargin else 0.dp,
-                                    )
-                                    .graphicsLayer {
+                                    ).graphicsLayer {
                                         alpha = (0.8f * lineLook.visibility).coerceAtLeast(0.65f)
                                         clip = false
                                     },
