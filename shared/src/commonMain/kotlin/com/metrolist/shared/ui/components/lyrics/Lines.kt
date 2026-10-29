@@ -571,7 +571,7 @@ private class ActiveLinePrep(
                 }
             val displayText = mainText.orEmpty()
             val mainStyle = lyricStyle.forDisplayedText(displayText)
-            val secondaryStyle = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.72f)
+            val secondaryStyle = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.64f)
             val showSyllableRomanization =
                 isWordAnimationEnabled &&
                     romanized != null &&
@@ -842,16 +842,16 @@ internal fun InlineLyricsLine(
     val bgStyle =
         remember(mainStyle, lyricsTextSize, lyricsLineSpacing) {
             mainStyle.copy(
-                fontSize = (lyricsTextSize * 0.7f).sp,
-                lineHeight = (lyricsTextSize * 0.7f * lyricsLineSpacing).sp,
+                fontSize = (lyricsTextSize * 0.62f).sp,
+                lineHeight = (lyricsTextSize * 0.62f * lyricsLineSpacing).sp,
             )
         }
 
     val romanBgStyle =
         remember(bgStyle, lyricsTextSize, lyricsLineSpacing) {
             bgStyle.copy(
-                fontSize = (lyricsTextSize * 0.7f * 0.7f).sp,
-                lineHeight = (lyricsTextSize * 0.7f * 0.7f * lyricsLineSpacing).sp,
+                fontSize = (lyricsTextSize * 0.48f).sp,
+                lineHeight = (lyricsTextSize * 0.48f * lyricsLineSpacing).sp,
             )
         }
 
