@@ -793,7 +793,8 @@ private fun PreampControl() {
     var reduction by remember { mutableFloatStateOf(AudioSpectrumMeter.gainReductionDb) }
     LaunchedEffect(Unit) {
         while (true) {
-            reduction = AudioSpectrumMeter.gainReductionDb
+            // Peak hold with a 3 dB/s release keeps the label from flickering between frames.
+            reduction = maxOf(AudioSpectrumMeter.gainReductionDb, reduction - 0.1f)
             delay(33)
         }
     }
