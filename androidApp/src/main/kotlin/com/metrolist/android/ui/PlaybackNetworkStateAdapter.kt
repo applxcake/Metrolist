@@ -3,15 +3,7 @@ package com.metrolist.android.ui
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 
-/**
- * Single compile-time seam for the optional shared PlaybackNetworkState API.
- *
- * Expected shared calls when that API is available:
- * `PlaybackNetworkState.setValidated(true)` for VALIDATED and
- * `PlaybackNetworkState.setValidated(false)` for OFFLINE/UNVALIDATED. Keep
- * this adapter limited to that capability bit; never forward SSID, BSSID,
- * transport names, or network identifiers.
- */
+/** Publishes connectivity and cellular usage without forwarding raw network identifiers. */
 object PlaybackNetworkStateAdapter {
     @Volatile
     var latest: PlaybackNetworkState = PlaybackNetworkState(scope = "", connected = true)
@@ -20,8 +12,9 @@ object PlaybackNetworkStateAdapter {
     fun publish(
         scope: String,
         connected: Boolean,
+        isCellular: Boolean = false,
     ) {
-        latest = PlaybackNetworkState(scope = scope, connected = connected)
+        latest = PlaybackNetworkState(scope = scope, connected = connected, isCellular = isCellular)
         PlaybackNetworkStateStore.publish(latest)
     }
 }

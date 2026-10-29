@@ -37,6 +37,7 @@ class GlobalPlaybackNetworkMonitor(
                         network,
                         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
                         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
                     )
                 ) {
                     publish()
@@ -130,6 +131,7 @@ class GlobalPlaybackNetworkMonitor(
                         network,
                         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
                         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
                     )
                 }
             }
@@ -152,7 +154,7 @@ class GlobalPlaybackNetworkMonitor(
                             .joinToString("") { byte -> "%02x".format(byte) }
                     "network-$digest"
                 }
-            PlaybackNetworkStateAdapter.publish(scope, state.connected)
+            PlaybackNetworkStateAdapter.publish(scope, state.connected, state.isCellular)
         }
 }
 
@@ -161,6 +163,8 @@ internal class DefaultPlaybackNetworkState<T> {
         private set
     private var internet = false
     private var blocked = false
+    var isCellular = false
+        private set
     val connected: Boolean get() = network != null && internet && !blocked
 
     fun available(value: T) {
@@ -168,15 +172,18 @@ internal class DefaultPlaybackNetworkState<T> {
         network = value
         internet = false
         blocked = false
+        isCellular = false
     }
 
     fun capabilities(
         value: T,
         hasInternet: Boolean,
         isValidated: Boolean,
+        isCellular: Boolean = false,
     ): Boolean {
         if (network != value) return false
         internet = hasInternet && isValidated
+        this.isCellular = isCellular
         return true
     }
 
@@ -194,6 +201,7 @@ internal class DefaultPlaybackNetworkState<T> {
         network = null
         internet = false
         blocked = false
+        isCellular = false
         return true
     }
 }

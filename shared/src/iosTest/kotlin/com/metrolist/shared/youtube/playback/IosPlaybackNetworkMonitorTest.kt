@@ -18,10 +18,12 @@ class IosPlaybackNetworkMonitorTest {
                 monitor.stop()
             }
             val scopes = mutableSetOf<String>()
-            monitor.onPathChanged(true)
+            monitor.onPathChanged(true, isCellular = true)
             assertTrue(PlaybackNetworkStateStore.current.connected)
+            assertTrue(PlaybackNetworkStateStore.current.isCellular)
             scopes += PlaybackNetworkStateStore.current.scope
             monitor.onPathChanged(true)
+            assertFalse(PlaybackNetworkStateStore.current.isCellular)
             scopes += PlaybackNetworkStateStore.current.scope
             monitor.onPathChanged(false)
             assertFalse(PlaybackNetworkStateStore.current.connected)

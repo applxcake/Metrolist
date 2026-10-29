@@ -2,6 +2,8 @@ package com.metrolist.shared.api.artwork
 
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackNetworkState
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -48,6 +50,48 @@ class AnimatedArtworkServiceTest {
                 } finally {
                     service.dispose()
                     client.close()
+                }
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun mobileDataBlocksCachedAnimationsButKeepsStaticArtistImages() =
+        runBlocking {
+            withFreshSettings {
+                val originalNetwork = PlaybackNetworkStateStore.current
+                val client = HttpClient(MockEngine { error("Cached artwork should not require a request") })
+                val dispatcher = StandardTestDispatcher()
+                seedArtworkCaches()
+                Settings.shared.enableAppleMusicArtistVideos = true
+                Settings.shared.disableAnimatedArtworkOnMobileData = true
+                val now = Clock.System.now().toEpochMilliseconds() / 1000
+                val cachedVideo = "https://video-ssl.itunes.apple.com/cached-artist.mp4"
+                Settings.shared.appleMusicArtistCacheJson =
+                    """{
+                        "us||cached artist|true|false|MEDIUM_720":{"imageUrl":"$CACHED_ARTIST_IMAGE_URL","cachedAt":$now},
+                        "us||cached artist|true|true|MEDIUM_720":{"imageUrl":"$CACHED_ARTIST_IMAGE_URL","videoUrl":"$cachedVideo","cachedAt":$now}
+                    }"""
+                val service = AnimatedArtworkService(client, dispatcher)
+                try {
+                    dispatcher.scheduler.runCurrent()
+                    PlaybackNetworkStateStore.publish(PlaybackNetworkState("mobile", isCellular = true))
+                    assertNull(service.fetchAnimatedCover("Sharks", "Imagine Dragons"))
+                    val staticArtist = service.fetchArtistArtwork("Cached Artist") as ArtistArtworkFetchResult.Found
+                    assertEquals(CACHED_ARTIST_IMAGE_URL, staticArtist.artwork.imageUrl)
+                    assertNull(staticArtist.artwork.videoUrl)
+                    Settings.shared.enableAppleMusicArtistImages = false
+                    assertEquals(ArtistArtworkFetchResult.Unavailable, service.fetchArtistArtwork("Cached Artist"))
+                    Settings.shared.enableAppleMusicArtistImages = true
+
+                    PlaybackNetworkStateStore.publish(PlaybackNetworkState("wifi"))
+                    assertEquals(SINGLE_MP4, service.fetchAnimatedCover("Sharks", "Imagine Dragons")?.url)
+                    val animatedArtist = service.fetchArtistArtwork("Cached Artist") as ArtistArtworkFetchResult.Found
+                    assertEquals(cachedVideo, animatedArtist.artwork.videoUrl)
+                } finally {
+                    service.dispose()
+                    client.close()
+                    PlaybackNetworkStateStore.publish(originalNetwork)
                 }
             }
         }

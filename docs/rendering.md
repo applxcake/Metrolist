@@ -42,6 +42,8 @@ Verify these layouts on a device or emulator, including scrolling, return to the
 
 Android and desktop resolve covers on the device, without Lyprio canvas searches. `DirectCanvasProvider` uses only the device's saved Spotify import session. `AnimatedArtworkService` searches Apple's public catalog without an Apple account. Requests and responses are bounded, media URLs must use trusted HTTPS hosts, and content locale follows user settings or the system. Static artwork remains available on API or video failure.
 
+Android and iOS offer an opt-in **Disable animated artwork on mobile data** switch in Artwork settings. It stops Canvas and animated-cover lookups, preloading and playback on cellular connections, including cached animations and Android artist videos. Static artwork and explicitly selected music-video playback remain available. Switching back to Wi-Fi or turning off the restriction restores animations without changing their source or quality settings. Android reports cellular transport from the default network's capabilities; iOS uses the active Network framework path's cellular interface flag.
+
 `AnimatedArtworkService` loads its cover and artist URL caches in one background job. Fetches and cache clearing wait for that job, so initialization cannot restore entries after a clear; generation checks continue to reject stale fetch results and saves.
 
 Android's Canvas style can also play matching YouTube clips or full music videos. Follow the configured source order and try the next source on failure. Resolving a song/video counterpart must not replace the current item's thumbnail until playback actually switches to that item.

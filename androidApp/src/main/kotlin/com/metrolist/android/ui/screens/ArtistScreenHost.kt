@@ -59,6 +59,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.screens.ArtistScreen
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
@@ -92,6 +93,8 @@ fun ArtistScreenHost(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val uiState by viewModel.shared.uiState.collectAsState()
+    val playbackNetwork by PlaybackNetworkStateStore.state.collectAsState()
+    val artworkAllowedOnNetwork = Settings.shared.isAnimatedArtworkAllowedOnNetwork(playbackNetwork)
     val info = uiState.artistInfo
     val sections = uiState.sections
     val sectionBrowseIds = uiState.sectionBrowseIds
@@ -280,7 +283,7 @@ fun ArtistScreenHost(
         description = displayArtist?.description?.takeIf(String::isNotBlank),
         headerVideoLayer =
             uiState.appleMusicVideoUrl
-                ?.takeIf { Settings.shared.enableAppleMusicArtistVideos }
+                ?.takeIf { Settings.shared.enableAppleMusicArtistVideos && artworkAllowedOnNetwork }
                 ?.let { url -> { modifier -> AnimatedCoverVideo(url = url, modifier = modifier) } },
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
         overlay = {

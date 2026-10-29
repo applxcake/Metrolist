@@ -46,6 +46,26 @@ class GlobalPlaybackNetworkMonitorTest {
     }
 
     @Test
+    fun cellularUsageFollowsDefaultNetworkCapabilitiesAndIgnoresStaleCallbacks() {
+        val state = DefaultPlaybackNetworkState<String>()
+        state.available("mobile")
+        state.capabilities("mobile", true, true, isCellular = true)
+        assertTrue(state.isCellular)
+        state.blocked("mobile", true)
+        assertTrue(state.isCellular)
+        state.available("wifi")
+        assertFalse(state.isCellular)
+        state.capabilities("wifi", true, true)
+        assertFalse(state.capabilities("mobile", true, true, isCellular = true))
+        assertFalse(state.lost("mobile"))
+        assertFalse(state.isCellular)
+        state.capabilities("wifi", true, true, isCellular = true)
+        assertTrue(state.isCellular)
+        state.lost("wifi")
+        assertFalse(state.isCellular)
+    }
+
+    @Test
     fun onlySystemServerDeathIsTolerated() {
         withLiveSystem { throw RuntimeException(DeadSystemException()) }
         assertTrue(runCatching { withLiveSystem { throw IllegalStateException() } }.exceptionOrNull() is IllegalStateException)

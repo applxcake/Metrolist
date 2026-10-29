@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.api.artistSectionsWithLatestRelease
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
@@ -14,6 +15,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +23,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,6 +67,14 @@ class ArtistViewModel(
                 applyBlockedContentFilter()
             }
         }
+        combine(
+            PlaybackNetworkStateStore.state,
+            snapshotFlow { Settings.shared.disableAnimatedArtworkOnMobileData },
+        ) { network, _ -> Settings.shared.isAnimatedArtworkAllowedOnNetwork(network) }
+            .distinctUntilChanged()
+            .drop(1)
+            .onEach { refreshAppleMusicArtwork() }
+            .launchIn(scope)
         loadArtist()
     }
 
@@ -139,6 +153,7 @@ class ArtistViewModel(
                 artistName,
                 Settings.shared.enableAppleMusicArtistImages,
                 Settings.shared.enableAppleMusicArtistVideos,
+                Settings.shared.isAnimatedArtworkAllowedOnNetwork(),
                 Settings.shared.appleMusicArtistVideoResolution,
                 Settings.shared.lastResolvedContentCountry,
                 Settings.shared.lastResolvedContentLanguage,

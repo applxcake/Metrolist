@@ -2,6 +2,7 @@ package com.metrolist.shared.youtube.playback
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSUUID
+import platform.Network.nw_interface_type_cellular
 import platform.Network.nw_path_get_status
 import platform.Network.nw_path_monitor_cancel
 import platform.Network.nw_path_monitor_create
@@ -10,6 +11,7 @@ import platform.Network.nw_path_monitor_set_update_handler
 import platform.Network.nw_path_monitor_start
 import platform.Network.nw_path_monitor_t
 import platform.Network.nw_path_status_satisfied
+import platform.Network.nw_path_uses_interface_type
 import platform.darwin.dispatch_get_main_queue
 
 @OptIn(ExperimentalForeignApi::class)
@@ -24,7 +26,10 @@ internal class IosPlaybackNetworkMonitor {
         monitor = active
         nw_path_monitor_set_update_handler(active) { path ->
             if (monitor == active && path != null) {
-                onPathChanged(nw_path_get_status(path) == nw_path_status_satisfied)
+                onPathChanged(
+                    connected = nw_path_get_status(path) == nw_path_status_satisfied,
+                    isCellular = nw_path_uses_interface_type(path, nw_interface_type_cellular),
+                )
             }
         }
         nw_path_monitor_set_queue(active, dispatch_get_main_queue())
@@ -38,8 +43,11 @@ internal class IosPlaybackNetworkMonitor {
         nw_path_monitor_cancel(active)
     }
 
-    internal fun onPathChanged(connected: Boolean) {
+    internal fun onPathChanged(
+        connected: Boolean,
+        isCellular: Boolean = false,
+    ) {
         // Rotate an app-owned scope on path updates without reading network identifiers.
-        PlaybackNetworkStateStore.publish(PlaybackNetworkState("ios-$instanceId-${++generation}", connected))
+        PlaybackNetworkStateStore.publish(PlaybackNetworkState("ios-$instanceId-${++generation}", connected, isCellular))
     }
 }

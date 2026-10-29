@@ -762,6 +762,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     description = stringResource(Res.string.enable_animated_covers_desc),
                     checked = settings.enableAnimatedCovers,
                 ) { settings.enableAnimatedCovers = it }
+                if (host.platform != SettingsPlatform.DESKTOP) {
+                    switch(
+                        id = "disableAnimatedArtworkOnMobileData",
+                        title = stringResource(Res.string.disable_animated_artwork_on_mobile_data),
+                        description = stringResource(Res.string.disable_animated_artwork_on_mobile_data_desc),
+                        checked = settings.disableAnimatedArtworkOnMobileData,
+                    ) { settings.disableAnimatedArtworkOnMobileData = it }
+                }
                 choice(
                     id = "animatedCoverResolution",
                     title = stringResource(Res.string.animated_cover_resolution),

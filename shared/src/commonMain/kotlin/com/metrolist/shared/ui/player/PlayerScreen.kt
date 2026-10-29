@@ -205,6 +205,7 @@ import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.PlayerViewModel
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -574,7 +575,9 @@ fun PlayerScreen(
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
-    val canvasLayers = remember(currentSong?.id) { CanvasLayers() }
+    val playbackNetwork by PlaybackNetworkStateStore.state.collectAsState()
+    val artworkAllowedOnNetwork = Settings.shared.isAnimatedArtworkAllowedOnNetwork(playbackNetwork)
+    val canvasLayers = remember(currentSong?.id, artworkAllowedOnNetwork) { CanvasLayers() }
     LaunchedEffect(
         playerThumbnailStyle,
         Settings.shared.enableAnimatedCovers,
@@ -591,17 +594,18 @@ fun PlayerScreen(
             currentSong,
             platform,
             canvasLayers.failed,
+            artworkAllowedOnNetwork,
             Settings.shared.isPlayerCanvasEnabled,
             Settings.shared.enableAnimatedCovers,
             Settings.shared.canvasContentOrder,
             Settings.shared.canvasEnabledSources,
             Settings.shared.musicVideoPlaybackEnabled,
             Settings.shared.animatedCoverResolution,
-        ) { canvasLayers.select(currentSong, platform) }
+        ) { if (artworkAllowedOnNetwork) canvasLayers.select(currentSong, platform) else null }
     // Spotify and YouTube canvases are full-screen backdrops; only Apple Music covers play inside the artwork square.
     val canRenderCanvasThumbnail =
         Settings.shared.isPlayerCanvasEnabled && currentCanvasLayer != null && currentCanvasLayer.source != CanvasContentSource.APPLE_MUSIC
-    val renderAnimatedCover = canvasLayers.shouldRender(currentCanvasLayer, playerContentState)
+    val renderAnimatedCover = artworkAllowedOnNetwork && canvasLayers.shouldRender(currentCanvasLayer, playerContentState)
     val artworkOverlay: @Composable (Modifier) -> Unit = { artworkModifier ->
         if (renderAnimatedCover && !uiState.isLyricsVisible && currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC) {
             canvasLayers.Render(
@@ -809,7 +813,7 @@ fun PlayerScreen(
             val crossfadeNextArtworkUrl = artworkCrossfade.nextArtworkUrl
             val artworkCrossfadeProgress = artworkCrossfade.progressProvider
 
-            val canvasVisible = contentActive && !showVideoSurface && !uiState.isLyricsVisible
+            val canvasVisible = artworkAllowedOnNetwork && contentActive && !showVideoSurface && !uiState.isLyricsVisible
             DisposableEffect(viewModel, canvasVisible) {
                 viewModel.setCanvasVisible(canvasVisible)
                 onDispose { viewModel.setCanvasVisible(false) }
