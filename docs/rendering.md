@@ -10,6 +10,8 @@ Previous artwork previews are displayed only while replacement artwork is loadin
 
 Expanded player titles stay on one line and continuously marquee when they exceed the available width, including while playback is paused. Hidden players stop the marquee.
 
+Mobile player artwork follows horizontal swipes and springs back on release or cancellation.
+
 Android media-session and Android Auto artwork use stable content URIs. Metadata queries do not inspect the disk cache; the artwork provider resolves the original URL and cached size variants on IO when a client opens the URI. Cache misses fetch only approved HTTPS URLs, with a temporary descriptor when image disk caching is disabled.
 
 Speed Dial titles on Android, desktop and iOS have a dark backing across the full label row, in addition to the artwork gradient. The backing follows the text height so white labels remain legible over bright artwork or embedded titles at larger font scales. Keep the title text and tile actions accessible.

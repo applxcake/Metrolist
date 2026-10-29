@@ -17,6 +17,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -214,31 +215,56 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
+@Composable
 internal fun Modifier.artworkSwipe(
     enabled: Boolean,
     sensitivity: Float,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-): Modifier =
-    if (!enabled) {
-        this
-    } else {
-        pointerInput(sensitivity) {
-            var totalDrag = 0f
+): Modifier {
+    if (!enabled) return this
+    val currentOnPrevious by rememberUpdatedState(onPrevious)
+    val currentOnNext by rememberUpdatedState(onNext)
+    var totalDrag by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val offset =
+        animateFloatAsState(
+            targetValue = totalDrag,
+            animationSpec =
+                if (dragging) {
+                    snap()
+                } else {
+                    spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    )
+                },
+            label = "artworkSwipe",
+        )
+    return graphicsLayer { translationX = offset.value }
+        .pointerInput(sensitivity) {
             detectHorizontalDragGestures(
-                onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+                onDragStart = { dragging = true },
+                onHorizontalDrag = { change, dragAmount ->
+                    change.consume()
+                    totalDrag += dragAmount
+                },
                 onDragEnd = {
                     val threshold = artworkSwipeThresholdPx(size.width.toFloat(), sensitivity)
                     when {
-                        totalDrag >= threshold -> onPrevious()
-                        totalDrag <= -threshold -> onNext()
+                        totalDrag >= threshold -> currentOnPrevious()
+                        totalDrag <= -threshold -> currentOnNext()
                     }
+                    dragging = false
                     totalDrag = 0f
                 },
-                onDragCancel = { totalDrag = 0f },
+                onDragCancel = {
+                    dragging = false
+                    totalDrag = 0f
+                },
             )
         }
-    }
+}
 
 @Composable
 internal fun Modifier.artworkSeekGestures(
