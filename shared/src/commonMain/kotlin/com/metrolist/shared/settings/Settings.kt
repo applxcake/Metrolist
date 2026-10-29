@@ -39,6 +39,7 @@ import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.CastEnabledKey
+import com.metrolist.shared.constants.CustomShareDomainKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.DeviceConnectExperimentalEnabledKey
@@ -220,6 +221,7 @@ class Settings(
     var aiSlopBlocklistUpdatedAt by preference(AiSlopBlocklistUpdatedAtKey, 0L)
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
+    var customShareDomain by preference(CustomShareDomainKey, "")
 
     // --- Appearance & Theme ---
     var materialYouEnabled by preference(true)

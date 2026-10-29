@@ -103,6 +103,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -233,6 +235,7 @@ import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.ShareUrls
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -1332,7 +1335,48 @@ private fun ListenTogetherRoomScreen(
         onNavigateBack = onNavigateBack,
         title = stringResource(Res.string.listen_together_room),
         actions = {
-            IconButton(onClick = { manager.roomLink()?.let { onCopyText(copyLinkLabel, it) } }, shapes = IconButtonDefaults.shapes()) {
+            var isShiftPressed by remember { mutableStateOf(false) }
+            val shareParty = {
+                val link = manager.roomLink(useParty = true) ?: ShareUrls.party(roomState.roomCode, true)
+                onCopyText(copyLinkLabel, link)
+            }
+            val shareNormal = {
+                val link = manager.roomLink(useParty = false) ?: ShareUrls.party(roomState.roomCode, false)
+                onCopyText(copyLinkLabel, link)
+            }
+            IconButton(
+                onClick = {
+                    if (isShiftPressed) {
+                        shareParty()
+                    } else {
+                        shareNormal()
+                    }
+                },
+                shapes = IconButtonDefaults.shapes(),
+                modifier =
+                    Modifier
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    isShiftPressed = event.keyboardModifiers.isShiftPressed
+                                }
+                            }
+                        }.pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = {
+                                    if (isShiftPressed) {
+                                        shareParty()
+                                    } else {
+                                        shareNormal()
+                                    }
+                                },
+                                onLongPress = {
+                                    shareParty()
+                                },
+                            )
+                        },
+            ) {
                 Icon(MetrolistIcons.Outlined.Share, contentDescription = copyLinkLabel)
             }
         },

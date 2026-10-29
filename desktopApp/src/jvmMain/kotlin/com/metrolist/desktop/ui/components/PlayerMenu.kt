@@ -128,8 +128,11 @@ import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.artistLinksText
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import java.awt.EventQueue
+import java.awt.event.InputEvent
 
 @Composable
 fun LyricsActionsMenuCard(
@@ -665,7 +668,9 @@ fun PlayerMenuPanel(
                 },
                 currentTrack?.let { track ->
                     PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                        AppState.shareLink("https://music.youtube.com/watch?v=${track.id}", track.title)
+                        val isShift = (EventQueue.getCurrentEvent() as? InputEvent)?.isShiftDown == true
+                        val url = ShareUrls.song(track.id, useMetrolistDomain = isShift)
+                        AppState.shareLink(url, track.title)
                         onDismiss()
                     }
                 },

@@ -128,6 +128,7 @@ fun FullscreenPlayerContent(
     onNavigateToArtist: (String) -> Unit,
     onToggleLike: () -> Unit,
     onShareSong: () -> Unit,
+    onAltShareSong: (() -> Unit)? = null,
     onToggleFullscreen: () -> Unit,
     onShowPlayerMenu: () -> Unit,
     onOpenCast: () -> Unit,
@@ -308,6 +309,7 @@ private fun FullscreenControlsOverlay(
     onSkipPrevious: () -> Unit,
     onToggleLike: () -> Unit,
     onShareSong: () -> Unit,
+    onAltShareSong: (() -> Unit)? = null,
     onToggleFullscreen: () -> Unit,
     onToggleLyrics: () -> Unit,
     onToggleQueue: () -> Unit,
@@ -539,6 +541,7 @@ private fun FullscreenControlsOverlay(
                                 isLiked = isLiked,
                                 onLikeClick = onToggleLike,
                                 onShareClick = onShareSong,
+                                onAltShareClick = onAltShareSong,
                                 groupHeight = 40.dp,
                                 iconSize = 20.dp,
                             )

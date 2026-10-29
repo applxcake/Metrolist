@@ -313,6 +313,7 @@ import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.utils.BlockScreenshots
+import com.metrolist.shared.utils.extractListenTogetherRoomCode
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -1906,8 +1907,9 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
             }
 
             null -> {
-                if (rawUri.startsWith("metrolist://listen-together/")) {
-                    return IncomingDestination.ListenTogether(rawUri.removePrefix("metrolist://listen-together/").sanitizeRoomCode())
+                val roomCode = extractListenTogetherRoomCode(rawUri)
+                if (roomCode != null) {
+                    return IncomingDestination.ListenTogether(roomCode.sanitizeRoomCode())
                 }
             }
         }
@@ -1938,7 +1940,7 @@ fun Intent.widgetTargetDestination(): IncomingDestination? {
     }
 }
 
-fun String.sanitizeRoomCode(): String = filter { it.isLetterOrDigit() }.uppercase().take(6)
+fun String.sanitizeRoomCode(): String = filter { it.isLetterOrDigit() }.uppercase().take(8)
 
 fun resolveAndPersistStartupScreen(): Screen {
     val default =

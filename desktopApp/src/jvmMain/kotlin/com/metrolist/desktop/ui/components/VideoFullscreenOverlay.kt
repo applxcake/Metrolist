@@ -109,6 +109,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.CursorDropdownMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -683,7 +684,11 @@ private fun FullscreenVideoControls(
                                         },
                                         onShareClick = {
                                             onUserInteract()
-                                            AppState.shareLink("https://music.youtube.com/watch?v=${track.id}", track.title)
+                                            AppState.shareLink(ShareUrls.song(track.id, false), track.title)
+                                        },
+                                        onAltShareClick = {
+                                            onUserInteract()
+                                            AppState.shareLink(ShareUrls.song(track.id, true), track.title)
                                         },
                                         onMoreClick = {
                                             onUserInteract()

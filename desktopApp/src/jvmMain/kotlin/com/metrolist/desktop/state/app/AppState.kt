@@ -60,8 +60,8 @@ object AppState {
         link: String,
         title: String,
     ) {
+        copyToClipboard(link)
         if (OsUtil.isLinux) {
-            copyToClipboard(link)
             return
         }
         scope.launch {

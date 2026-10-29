@@ -1140,17 +1140,26 @@ class PlayerViewModel(
         _uiState.value = _uiState.value.copy(isSubtitleActive = active)
     }
 
-    fun shareSong() {
+    fun shareSong(useMetrolistDomain: Boolean = false) {
         val song = _uiState.value.currentSong ?: return
-        shareSong(song.id)
+        shareSong(song.id, useMetrolistDomain)
     }
 
-    fun shareSong(song: SongItem) {
-        shareSong(song.id)
+    fun shareSong(
+        song: SongItem,
+        useMetrolistDomain: Boolean = false,
+    ) {
+        shareSong(song.id, useMetrolistDomain)
     }
 
-    private fun shareSong(songId: String) {
-        platform.shareText("https://music.youtube.com/watch?v=$songId")
+    private fun shareSong(
+        songId: String,
+        useMetrolistDomain: Boolean = false,
+    ) {
+        val url =
+            com.metrolist.shared.utils.ShareUrls
+                .song(songId, useMetrolistDomain)
+        platform.shareText(url)
     }
 
     fun toggleShuffle() {

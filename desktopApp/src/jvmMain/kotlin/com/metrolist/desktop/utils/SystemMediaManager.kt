@@ -149,8 +149,7 @@ object SystemMediaManager {
             }
 
             is MediaControlEvent.OpenUri -> {
-                val video = parseYouTubeUrl(event.uri) as? YouTubeUrlParser.ParsedUrl.Video
-                if (video != null && !guest) PlayerState.playFromId(video.id)
+                if (!guest) DesktopUrlHandler.handleUrl(event.uri)
             }
 
             MediaControlEvent.Raise -> {

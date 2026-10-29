@@ -82,9 +82,12 @@ import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionSta
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import java.awt.EventQueue
+import java.awt.event.InputEvent
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -236,8 +239,9 @@ fun PlayerCoreContent(
                     onLikeClick = { currentTrack?.let { PlayerState.toggleLike(it) } },
                     onShareClick = {
                         currentTrack?.let { track ->
-                            AppState
-                                .copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                            val isShift = (EventQueue.getCurrentEvent() as? InputEvent)?.isShiftDown == true
+                            val url = ShareUrls.song(track.id, useMetrolistDomain = isShift)
+                            AppState.copyToClipboard(url)
                         }
                     },
                     groupHeight = 40.dp,

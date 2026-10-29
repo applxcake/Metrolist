@@ -124,6 +124,7 @@ import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DesktopSingleInstance
+import com.metrolist.desktop.utils.DesktopUrlHandler
 import com.metrolist.desktop.utils.NativeMemoryTrimmer
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
@@ -674,11 +675,15 @@ private fun installGracefulShutdownSignals() {
 }
 
 fun main() {
+    main(emptyArray())
+}
+
+fun main(args: Array<String>) {
     NativeMemoryTrimmer.limitArenasByReexec()
     // CDS is written at normal JVM exit; the cache directory need not exist at startup.
     runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
     try {
-        runDesktopApp()
+        runDesktopApp(args)
     } catch (error: Throwable) {
         System.err.println(AppLogger.sanitize(error.stackTraceToString()))
         val versionError = generateSequence(error) { it.cause }.filterIsInstance<DesktopDatabaseVersionException>().firstOrNull()
@@ -706,7 +711,7 @@ fun main() {
     }
 }
 
-private fun runDesktopApp() {
+private fun runDesktopApp(args: Array<String>) {
     if (!isDesktopPlatformSupported()) exitProcess(1)
     val isLinux = OsUtil.isLinux
     if (OsUtil.isWindows) {
@@ -725,10 +730,14 @@ private fun runDesktopApp() {
     }
     System.setProperty("org.bytedeco.javacpp.maxPhysicalBytes", "0")
     System.setProperty("org.bytedeco.javacpp.maxBytes", "0")
-    if (!DesktopSingleInstance.acquire()) return
+    if (!DesktopSingleInstance.acquire(args)) return
     if (!startupRuntimeAvailable()) {
         DesktopSingleInstance.release()
         exitProcess(1)
+    }
+    DesktopUrlHandler.install()
+    args.firstOrNull { DesktopUrlHandler.canHandle(it) }?.let { url ->
+        DesktopUrlHandler.handleUrl(url)
     }
     installGracefulShutdownSignals()
     DesktopBackupRestoreManager
@@ -1207,7 +1216,13 @@ private fun runDesktopApp() {
                 ComposeTrayManager.initialize(windowState, window) {
                     shutdownApp { exitProcess(0) }
                 }
-                DesktopSingleInstance.setRestoreHandler(ComposeTrayManager::showWindow)
+                DesktopSingleInstance.setRestoreHandler { payload ->
+                    ComposeTrayManager.showWindow()
+                    if (DesktopUrlHandler.canHandle(payload)) {
+                        DesktopUrlHandler.handleUrl(payload)
+                    }
+                }
+                DesktopUrlHandler.onUiReady()
             }
 
             LaunchedEffect(UiState.restartRequested) {

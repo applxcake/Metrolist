@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -311,10 +315,12 @@ fun PlayerLikeShareButtons(
     iconSize: Dp = 18.dp,
     onMoreClick: (() -> Unit)? = null,
     isMoreActive: Boolean = false,
+    onAltShareClick: (() -> Unit)? = null,
 ) {
     var isCopied by remember { mutableStateOf(false) }
     var copyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val coroutineScope = rememberCoroutineScope()
+    var isShiftPressed by remember { mutableStateOf(false) }
 
     val shareInteractionSource = remember { MutableInteractionSource() }
     val likeInteractionSource = remember { MutableInteractionSource() }
@@ -324,8 +330,7 @@ fun PlayerLikeShareButtons(
     val likeDesc = stringResource(Res.string.action_like)
     val moreDesc = stringResource(Res.string.more_options)
 
-    val handleShareClick = {
-        onShareClick()
+    val triggerCopied = {
         isCopied = true
         copyJob?.cancel()
         copyJob =
@@ -333,6 +338,24 @@ fun PlayerLikeShareButtons(
                 delay(800.milliseconds)
                 isCopied = false
             }
+    }
+
+    val handleShareClick = {
+        if (isShiftPressed && onAltShareClick != null) {
+            onAltShareClick()
+        } else {
+            onShareClick()
+        }
+        triggerCopied()
+    }
+
+    val handleAltShareClick = {
+        if (onAltShareClick != null) {
+            onAltShareClick()
+        } else {
+            onShareClick()
+        }
+        triggerCopied()
     }
 
     val buttonColors =
@@ -376,7 +399,21 @@ fun PlayerLikeShareButtons(
                         modifier =
                             Modifier
                                 .size(width = buttonWidth, height = groupHeight)
-                                .tvFocusHighlight(ButtonGroupDefaults.connectedLeadingButtonShape, scale = 1f)
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            isShiftPressed = event.keyboardModifiers.isShiftPressed
+                                        }
+                                    }
+                                }.pointerInput(onAltShareClick) {
+                                    if (onAltShareClick != null) {
+                                        detectTapGestures(
+                                            onTap = { handleShareClick() },
+                                            onLongPress = { handleAltShareClick() },
+                                        )
+                                    }
+                                }.tvFocusHighlight(ButtonGroupDefaults.connectedLeadingButtonShape, scale = 1f)
                                 .clearAndSetSemantics {
                                     contentDescription = if (isCopied) linkCopiedDesc else shareDesc
                                     role = Role.Button
@@ -403,7 +440,11 @@ fun PlayerLikeShareButtons(
                         },
                         text = { Text(if (isCopied) stringResource(Res.string.copied) else stringResource(Res.string.share)) },
                         onClick = {
-                            handleShareClick()
+                            if (isShiftPressed && onAltShareClick != null) {
+                                handleAltShareClick()
+                            } else {
+                                handleShareClick()
+                            }
                             menuState.dismiss()
                         },
                     )

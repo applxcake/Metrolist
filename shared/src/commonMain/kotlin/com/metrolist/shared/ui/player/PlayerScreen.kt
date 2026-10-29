@@ -969,6 +969,7 @@ fun PlayerScreen(
                                 onNavigateToArtist = onNavigateToArtist,
                                 onToggleLike = viewModel::toggleLike,
                                 onShareSong = viewModel::shareSong,
+                                onAltShareSong = { viewModel.shareSong(true) },
                                 onToggleFullscreen = viewModel::toggleFullscreen,
                                 onShowPlayerMenu = { showPlayerMenu = true },
                                 onOpenCast = openCastDialog,
@@ -1005,6 +1006,7 @@ fun PlayerScreen(
                                     onShowPlayerMenu = { showPlayerMenu = true },
                                     onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                                     onShareSong = { viewModel.shareSong() },
+                                    onAltShareSong = { viewModel.shareSong(true) },
                                     onToggleLike = viewModel::toggleLike,
                                     isListenTogetherGuest = isListenTogetherGuest,
                                     artworkSwipeEnabled = artworkSwipeEnabled,
@@ -1052,6 +1054,7 @@ fun PlayerScreen(
                                     onShowPlayerMenu = { showPlayerMenu = true },
                                     onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                                     onShareSong = { viewModel.shareSong() },
+                                    onAltShareSong = { viewModel.shareSong(true) },
                                     onToggleLike = viewModel::toggleLike,
                                     isListenTogetherGuest = isListenTogetherGuest,
                                     artworkSwipeEnabled = artworkSwipeEnabled,
@@ -1765,7 +1768,12 @@ fun PlayerScreen(
                                                 onShareClick = {
                                                     Logger.d("Haptics", "Trigger PlayerScreen share click")
                                                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                    viewModel.shareSong()
+                                                    viewModel.shareSong(false)
+                                                },
+                                                onAltShareClick = {
+                                                    Logger.d("Haptics", "Trigger PlayerScreen alt share click")
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    viewModel.shareSong(true)
                                                 },
                                             )
                                         }
