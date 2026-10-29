@@ -28,13 +28,13 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.quantize.QuantizerCelebi
-import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.materialkolor.rememberDynamicColorScheme as rememberMaterialKolorColorScheme
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
@@ -117,7 +117,7 @@ fun rememberDynamicColorScheme(
             ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
         }
 
-    return rememberDynamicColorScheme(
+    return rememberMaterialKolorColorScheme(
         seedColor = seedColor,
         isDark = isDark,
         style = paletteStyle,
