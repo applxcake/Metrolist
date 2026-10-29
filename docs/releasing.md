@@ -4,7 +4,7 @@
 
 ## Tester releases
 
-`tester-release.yml` runs when a push to `main` changes `gradle.properties`. It can also be dispatched manually to retry an existing version, and the requested version must equal the current `appVersion`. Manual retries must run at the commit that changed `appVersion`; after newer commits land, re-run the original Actions run to retain its source revision.
+`tester-release.yml` runs when a push to `main` changes `gradle.properties`. It can also be dispatched manually on `main` to retry an existing version, and the requested version must equal the current `appVersion`. Manual retries rebuild all packages from the selected `main` revision, including any release fixes made after the version bump; build metadata and the changelog record that revision. Re-run the original Actions run only when retaining its original source revision.
 
 - It publishes only when `appVersion` has a suffix and moves forward. Use `MAJOR.MINOR.PATCH-suffix`, for example `14.0.0-rc2`. It skips plain `MAJOR.MINOR.PATCH` versions.
 - "Forward" compares major, minor and patch numerically. Within the same base version, `-aN` and `-bN` order by channel then number. Any other changed suffix counts as a new build, since custom labels have no ordering. `scripts/test_tester_release_version.py` extracts `is_forward_version` from the workflow and tests it; update both together.

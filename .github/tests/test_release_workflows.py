@@ -49,16 +49,18 @@ class ReleaseWorkflowsTest(unittest.TestCase):
                 else:
                     self.assertIn('Missing release asset: release-assets/Metrolist.ipa', result.stderr)
 
-    def test_manual_retry_rejects_newer_source_but_original_push_still_works(self):
+    def test_manual_retry_accepts_release_fixes_but_requires_main_and_matching_version(self):
         script = step_script('tester-release.yml', 'Resolve release range')
         version_commit = 'a' * 40
         newer_commit = 'b' * 40
-        for event, revision, expected in (
-            ('workflow_dispatch', version_commit, True),
-            ('workflow_dispatch', newer_commit, False),
-            ('push', version_commit, True),
+        for event, revision, ref, requested, error in (
+            ('workflow_dispatch', version_commit, 'refs/heads/main', '14.0.0-b2', None),
+            ('workflow_dispatch', newer_commit, 'refs/heads/main', '14.0.0-b2', None),
+            ('workflow_dispatch', newer_commit, 'refs/heads/main', '14.0.0-b1', 'does not match appVersion'),
+            ('workflow_dispatch', newer_commit, 'refs/heads/fix/release', '14.0.0-b2', 'only run from the main branch'),
+            ('push', version_commit, 'refs/heads/main', '', None),
         ):
-            with self.subTest(event=event, revision=revision), tempfile.TemporaryDirectory() as directory:
+            with self.subTest(event=event, revision=revision, ref=ref, requested=requested), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 (root / 'gradle.properties').write_text('appVersion=14.0.0-b2\n')
                 git = root / 'git'
@@ -76,16 +78,17 @@ class ReleaseWorkflowsTest(unittest.TestCase):
                 git.chmod(0o755)
                 result = subprocess.run(['bash', '-c', script], cwd=root, capture_output=True, text=True, env={
                     **os.environ, 'PATH': f'{root}:{os.environ["PATH"]}',
-                    'GITHUB_REF': 'refs/heads/main', 'GITHUB_SHA': revision,
-                    'EVENT_NAME': event, 'REQUESTED_VERSION': '14.0.0-b2',
+                    'GITHUB_REF': ref, 'GITHUB_SHA': revision,
+                    'EVENT_NAME': event, 'REQUESTED_VERSION': requested,
                     'BEFORE_SHA': 'd' * 40, 'GITHUB_OUTPUT': str(root / 'output'),
                     'GITHUB_STEP_SUMMARY': str(root / 'summary'),
                 })
-                self.assertEqual(result.returncode == 0, expected, result.stderr)
-                if expected:
+                self.assertEqual(result.returncode == 0, error is None, result.stderr)
+                if error is None:
                     self.assertIn('should-release=true', (root / 'output').read_text())
+                    self.assertIn(f'..{revision[:8]}', (root / 'summary').read_text())
                 else:
-                    self.assertIn('Retry source differs', result.stderr)
+                    self.assertIn(error, result.stderr)
                     self.assertFalse((root / 'output').exists())
 
 

@@ -152,10 +152,6 @@ jobs:
           fi
 
           version_commit="$(git log -G '^appVersion=' --format='%H' -1 "$GITHUB_SHA" -- gradle.properties)"
-          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$GITHUB_SHA" != "$version_commit" ]]; then
-            echo "Retry source differs from the appVersion commit; re-run the original release workflow instead" >&2
-            exit 1
-          fi
           base_sha="$(find_previous_release_base "$version" "${version_commit}^")"
           if [[ -z "$base_sha" ]]; then
             base_sha="$(git rev-list --max-parents=0 "$GITHUB_SHA")"
