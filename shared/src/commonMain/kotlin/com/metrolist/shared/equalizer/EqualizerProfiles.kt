@@ -26,6 +26,10 @@ data class ParametricEqBand(
     val enabled: Boolean = true,
 )
 
+// Zero-gain peaking and shelf filters have identical numerator and denominator coefficients.
+internal fun ParametricEqBand.isIdentity(): Boolean =
+    !enabled || (gain == 0.0 && (filterType == FilterType.PK || filterType == FilterType.LSC || filterType == FilterType.HSC))
+
 /** Field names mirror the legacy app's `SavedEQProfile` so its stored JSON decodes as-is. */
 @Serializable
 data class EqualizerProfile(
@@ -44,7 +48,10 @@ class InvalidEqualizerProfileException : IllegalArgumentException()
 data class EqualizerConfiguration(
     val profile: EqualizerProfile?,
     val preampDb: Double,
-)
+) {
+    val isIdentity: Boolean
+        get() = preampDb == 0.0 && (profile == null || (profile.preamp == 0.0 && profile.bands.all { it.isIdentity() }))
+}
 
 enum class EqualizerPreset(
     val gains: List<Double>,

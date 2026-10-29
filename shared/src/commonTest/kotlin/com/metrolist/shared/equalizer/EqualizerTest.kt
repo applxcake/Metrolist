@@ -683,6 +683,21 @@ class EqualizerTest {
     }
 
     @Test
+    fun meterTracksActiveConsumersUntilTheLastOneLeaves() {
+        assertFalse(AudioSpectrumMeter.hasConsumers.value)
+        AudioSpectrumMeter.addConsumer()
+        AudioSpectrumMeter.addConsumer()
+        try {
+            assertTrue(AudioSpectrumMeter.hasConsumers.value)
+            AudioSpectrumMeter.removeConsumer()
+            assertTrue(AudioSpectrumMeter.hasConsumers.value)
+        } finally {
+            AudioSpectrumMeter.removeConsumer()
+        }
+        assertFalse(AudioSpectrumMeter.hasConsumers.value)
+    }
+
+    @Test
     fun disabledEqualizerPassesAudioThrough() {
         val eq = ParametricEqualizer(48_000, 2)
         assertFalse(eq.update(null))

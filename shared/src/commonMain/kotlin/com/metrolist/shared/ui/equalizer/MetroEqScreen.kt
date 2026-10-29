@@ -49,6 +49,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -205,6 +206,10 @@ private fun ProfilesPage(
     onImportFile: (() -> Unit)?,
     onSearchAutoEq: (() -> Unit)?,
 ) {
+    DisposableEffect(Unit) {
+        AudioSpectrumMeter.addConsumer()
+        onDispose { AudioSpectrumMeter.removeConsumer() }
+    }
     val profiles = EqualizerProfiles.profiles
     val activeProfile = EqualizerProfiles.activeProfile
     val activeId = activeProfile?.id

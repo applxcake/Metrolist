@@ -21,6 +21,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.BaseDataSource
@@ -47,6 +48,8 @@ import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
+import com.metrolist.shared.equalizer.AudioSpectrumMeter
+import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
@@ -95,6 +98,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -553,8 +557,14 @@ class ExoPlaybackPlayer(
 
     init {
         scope.launch {
-            snapshotFlow { Settings.shared.audioNormalization to Settings.shared.loudnessLevel }
-                .collectLatest { applyAudioPreferences() }
+            snapshotFlow {
+                Triple(
+                    EqualizerProfiles.configuration,
+                    Settings.shared.skipSilence to Settings.shared.crossfadeEnabled,
+                    Settings.shared.audioNormalization to Settings.shared.loudnessLevel,
+                )
+            }.combine(AudioSpectrumMeter.hasConsumers) { _, _ -> Unit }
+                .collect { applyAudioPreferences() }
         }
         attachPlayerListeners(exo)
         Timber.tag(MUSIC_VIDEO_TAG).d("ExoPlayer created player=%s", playerId())
@@ -682,6 +692,7 @@ class ExoPlaybackPlayer(
         activeVideoSource?.closePlaybackSource()
         activeVideoSource = null
         currentResource = null
+        updateOffloadPreferences(exo)
         currentSongValue = null
         queueTrackChangePending = false
         currentInstance = 0L
@@ -766,8 +777,8 @@ class ExoPlaybackPlayer(
             _playbackSpeed.value = normalizedSpeed
             _playbackPitch.value = normalizedPitch
             parameters = PlaybackParameters(normalizedSpeed, normalizedPitch)
-            exo.playbackParameters = parameters
-            nextPlayer?.playbackParameters = parameters
+            setPlaybackParameters(exo, parameters)
+            nextPlayer?.let { setPlaybackParameters(it, parameters) }
         }
     }
 
@@ -777,8 +788,8 @@ class ExoPlaybackPlayer(
             if (_playbackSpeed.value == normalizedSpeed) return
             _playbackSpeed.value = normalizedSpeed
             val parameters = PlaybackParameters(normalizedSpeed, _playbackPitch.value)
-            exo.playbackParameters = parameters
-            nextPlayer?.playbackParameters = parameters
+            setPlaybackParameters(exo, parameters)
+            nextPlayer?.let { setPlaybackParameters(it, parameters) }
         }
     }
 
@@ -788,8 +799,8 @@ class ExoPlaybackPlayer(
             if (_playbackPitch.value == normalizedPitch) return
             _playbackPitch.value = normalizedPitch
             val parameters = PlaybackParameters(_playbackSpeed.value, normalizedPitch)
-            exo.playbackParameters = parameters
-            nextPlayer?.playbackParameters = parameters
+            setPlaybackParameters(exo, parameters)
+            nextPlayer?.let { setPlaybackParameters(it, parameters) }
         }
     }
 
@@ -979,6 +990,8 @@ class ExoPlaybackPlayer(
     override fun setPreferredDevice(device: Any?) {
         preferredAudioDevice = device as? AudioDeviceInfo
         exo.setPreferredAudioDevice(preferredAudioDevice)
+        nextPlayer?.setPreferredAudioDevice(preferredAudioDevice)
+        applyAudioPreferences()
     }
 
     override fun getAudioSessionId() = exo.audioSessionId
@@ -1204,7 +1217,7 @@ class ExoPlaybackPlayer(
                     },
                 )
                 candidate.volume = 0f
-                candidate.playbackParameters = currentTempoPitch()
+                setPlaybackParameters(candidate, currentTempoPitch())
                 candidate.setPreferredAudioDevice(preferredAudioDevice)
                 setVideoTrackEnabled(
                     candidate,
@@ -1329,7 +1342,7 @@ class ExoPlaybackPlayer(
                         }
                     }
                 playbackReporters += reporter
-                candidate.playbackParameters = currentTempoPitch()
+                setPlaybackParameters(candidate, currentTempoPitch())
                 candidate.setPreferredAudioDevice(preferredAudioDevice)
                 nextPlayer = candidate
                 nextAudioSource = candidateAudioSource
@@ -1337,6 +1350,7 @@ class ExoPlaybackPlayer(
                 setVideoTrackEnabled(candidate, false)
                 (candidateVideoSource as? SabrInputStream)?.suspendProducer()
                 nextResource = resource
+                updateOffloadPreferences(candidate)
                 nextToken = token
                 nextExpectedCurrentInstanceId = expectedCurrentPlaybackInstanceId
                 nextExpectedCurrentVideoId = expectedCurrentVideoId
@@ -1392,6 +1406,60 @@ class ExoPlaybackPlayer(
         applyPlaybackGains()
     }
 
+    private fun setPlaybackParameters(
+        player: ExoPlayer,
+        parameters: PlaybackParameters,
+    ) {
+        if (parameters.speed == 1f && parameters.pitch == 1f) {
+            player.playbackParameters = parameters
+            updateOffloadPreferences(player, parameters)
+        } else {
+            updateOffloadPreferences(player, parameters)
+            player.playbackParameters = parameters
+        }
+    }
+
+    private fun updateOffloadPreferences(
+        player: ExoPlayer,
+        parameters: PlaybackParameters = player.playbackParameters,
+    ) {
+        val resource =
+            if (player === exo) {
+                currentResource
+            } else if (player === nextPlayer) {
+                nextResource
+            } else {
+                null
+            }
+        val normalizationGain = normalizationProcessors[player]?.normalizationGain
+        val canOffload =
+            normalizationGain != null &&
+                AudioOffloadEligibility(
+                    equalizer = EqualizerProfiles.configuration,
+                    normalizationGain = normalizationGain,
+                    skipSilence = Settings.shared.skipSilence,
+                    speed = parameters.speed,
+                    pitch = parameters.pitch,
+                    crossfade = Settings.shared.crossfadeEnabled,
+                    meterActive = AudioSpectrumMeter.hasConsumers.value,
+                    audioResourceAvailable = resource != null,
+                ).canOffload
+        val mode =
+            if (canOffload) AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED else AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+        val current = player.trackSelectionParameters.audioOffloadPreferences
+        if (current.audioOffloadMode == mode && (!canOffload || current.isGaplessSupportRequired)) return
+        player.trackSelectionParameters =
+            player.trackSelectionParameters
+                .buildUpon()
+                .setAudioOffloadPreferences(
+                    AudioOffloadPreferences
+                        .Builder()
+                        .setAudioOffloadMode(mode)
+                        .setIsGaplessSupportRequired(true)
+                        .build(),
+                ).build()
+    }
+
     private fun applyPlaybackGains() {
         normalizationProcessors[exo]?.let {
             it.resource = currentResource
@@ -1401,6 +1469,8 @@ class ExoPlaybackPlayer(
                 it.resource = nextResource
             }
         }
+        updateOffloadPreferences(exo)
+        nextPlayer?.let { updateOffloadPreferences(it) }
         // Output gain also covers PCM already buffered by a paused preload.
         exo.volume =
             playbackOutputGain(
@@ -1625,6 +1695,7 @@ class ExoPlaybackPlayer(
                 closeActiveVideoSource()
                 currentResource = refreshed
                 _currentPlaybackResource.value = refreshed
+                applyPlaybackGains()
                 true
             }
         } catch (error: CancellationException) {
@@ -1820,7 +1891,7 @@ class ExoPlaybackPlayer(
             try {
                 if (prepareInBackground) {
                     candidate.volume = 0f
-                    candidate.playbackParameters = currentTempoPitch()
+                    setPlaybackParameters(candidate, currentTempoPitch())
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
                     candidate.playWhenReady = warmingPlayback()
@@ -1863,7 +1934,7 @@ class ExoPlaybackPlayer(
                                         ) {
                                             WarmReplacementAction.RETARGET -> {
                                                 candidate.playWhenReady = warmingPlayback()
-                                                candidate.playbackParameters = currentTempoPitch()
+                                                setPlaybackParameters(candidate, currentTempoPitch())
                                                 retargets++
                                                 sourceSeekPending = false
                                                 Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -1891,23 +1962,23 @@ class ExoPlaybackPlayer(
                                                 if (candidate.playbackParameters.speed !=
                                                     catchUpSpeed
                                                 ) {
-                                                    candidate.playbackParameters = PlaybackParameters(catchUpSpeed, snapshot.pitch)
+                                                    setPlaybackParameters(candidate, PlaybackParameters(catchUpSpeed, snapshot.pitch))
                                                 }
                                             }
 
                                             WarmReplacementAction.WAIT_FOR_SOURCE -> {
                                                 candidate.playWhenReady = false
-                                                candidate.playbackParameters = currentTempoPitch()
+                                                setPlaybackParameters(candidate, currentTempoPitch())
                                             }
 
                                             WarmReplacementAction.COMMIT -> {
-                                                candidate.playbackParameters = currentTempoPitch()
+                                                setPlaybackParameters(candidate, currentTempoPitch())
                                                 break
                                             }
 
                                             WarmReplacementAction.WAIT -> {
                                                 candidate.playWhenReady = warmingPlayback()
-                                                candidate.playbackParameters = currentTempoPitch()
+                                                setPlaybackParameters(candidate, currentTempoPitch())
                                             }
                                         }
                                         delay(50L.milliseconds)
@@ -1980,7 +2051,7 @@ class ExoPlaybackPlayer(
                     if (prepareInBackground) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
 
                 if (prepareInBackground) {
-                    candidate.playbackParameters = currentTempoPitch()
+                    setPlaybackParameters(candidate, currentTempoPitch())
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     candidate.playWhenReady = continuePlaying
                     nextAudioSource?.updatePlaybackPosition(committedPosition)
@@ -2191,6 +2262,7 @@ class ExoPlaybackPlayer(
         activeAudioSource?.closePlaybackSource()
         activeAudioSource = null
         currentResource = null
+        updateOffloadPreferences(exo)
         currentInstance = 0L
         recoveryReportingFloor = null
         currentSongValue = song

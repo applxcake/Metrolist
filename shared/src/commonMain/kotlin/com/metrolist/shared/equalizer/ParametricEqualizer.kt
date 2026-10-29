@@ -259,10 +259,6 @@ class ParametricEqualizer(
         gainReductionDb = 0.0
     }
 
-    // With A = 1 the RBJ peaking and shelf numerators equal their denominators.
-    private fun ParametricEqBand.isIdentity(): Boolean =
-        gain == 0.0 && (filterType == FilterType.PK || filterType == FilterType.LSC || filterType == FilterType.HSC)
-
     private fun coefficientsFor(band: ParametricEqBand): DoubleArray {
         val a = 10.0.pow(band.gain / 40.0)
         val w = 2.0 * PI * band.frequency / sampleRate

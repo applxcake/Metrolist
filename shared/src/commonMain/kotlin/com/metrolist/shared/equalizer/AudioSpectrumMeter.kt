@@ -2,6 +2,8 @@ package com.metrolist.shared.equalizer
 
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.cos
@@ -38,6 +40,9 @@ object AudioSpectrumMeter {
     private val frame = DoubleArray(FRAME_SIZE * MAX_CHANNELS)
     private val window = DoubleArray(FRAME_SIZE) { n -> 0.5 - 0.5 * cos(2.0 * PI * n / (FRAME_SIZE - 1)) }
     private val lock = SynchronizedObject()
+    private var consumerCount = 0
+    private val _hasConsumers = MutableStateFlow(false)
+    val hasConsumers = _hasConsumers.asStateFlow()
     private var framePosition = 0
     private var frameReady = false
 
@@ -53,6 +58,19 @@ object AudioSpectrumMeter {
         private set
 
     val bandCount: Int get() = centers.size
+
+    fun addConsumer() =
+        synchronized(lock) {
+            consumerCount++
+            _hasConsumers.value = true
+        }
+
+    fun removeConsumer() =
+        synchronized(lock) {
+            check(consumerCount > 0)
+            consumerCount--
+            _hasConsumers.value = consumerCount > 0
+        }
 
     /** Consumes interleaved signed PCM16 samples after app audio processing. */
     fun accept(
