@@ -247,6 +247,27 @@ class MusicPlayerRestoreTest {
             }
         }
 
+    @Test
+    fun pausedPreloadCreationAndReleaseWakeStateObservers() {
+        val file = Files.createTempFile("metrolist-preload-events", ".wav")
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
+        try {
+            Files.write(file, silentWav())
+            val current = SongItem("current", "Current", null, emptyList(), null)
+            assertTrue(player.playPaused(current, resource(current.id, file.toString())))
+            val beforePreload = player.playbackStateChanges.value
+            assertNotNull(player.prepareNextTrack(resource("next", file.toString()), startPaused = true))
+            assertTrue(player.playbackStateChanges.value > beforePreload)
+            val beforeRelease = player.playbackStateChanges.value
+            player.cancelNext()
+            assertTrue(player.playbackStateChanges.value > beforeRelease)
+            assertFalse(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))

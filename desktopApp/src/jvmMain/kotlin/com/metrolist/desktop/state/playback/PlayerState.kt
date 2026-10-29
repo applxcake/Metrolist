@@ -21,6 +21,7 @@ import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.ComposeTrayManager
+import com.metrolist.desktop.window.playbackWindowVisibility
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
@@ -65,6 +66,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.varyRadioRecommendations
+import com.metrolist.shared.playback.DESKTOP_PRELOAD_MIN_POSITION_MS
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
@@ -166,18 +168,6 @@ internal fun validatedLocalMediaUrl(
         canonical.takeIf { Files.isRegularFile(it) }?.toUri()?.toString()
     }.getOrNull()
 }
-
-internal fun shouldDeferSabrCache(
-    songId: String,
-    current: PlaybackResource?,
-    currentInstanceId: Long,
-    completedInstanceId: Long,
-    preloaded: Boolean,
-): Boolean =
-    preloaded || (
-        current?.isSabr == true && currentInstanceId != completedInstanceId &&
-            (current.videoId == songId || current.musicVideoId == songId)
-    )
 
 internal fun localPlaybackResource(
     videoId: String,
@@ -450,8 +440,7 @@ object PlayerState {
     private var automaticCacheJob: Job? = null
     private var preCacheJob: Job? = null
 
-    @Volatile
-    private var completedCachePlaybackInstanceId = 0L
+    private val completedCachePlaybackInstanceId = MutableStateFlow(0L)
     private var automaticCacheAllowedForCurrentTrack = true
     private var restoringPersistedPlayback = true
     private var initialRecommendationsGeneration: Long? = null
@@ -673,6 +662,8 @@ object PlayerState {
         private set
     var bufferedProgress by mutableStateOf(0f)
         private set
+    internal val playbackUiVisible = playbackWindowVisibility().stateIn(scope, SharingStarted.Eagerly, false)
+    internal val mediaPositionDiscontinuities = MutableSharedFlow<Long>(extraBufferCapacity = 1)
     val playbackPosition = MutableStateFlow(0L)
     val playbackBufferedPosition = MutableStateFlow(0L)
     val playbackDuration = MutableStateFlow(0L)
@@ -1098,6 +1089,7 @@ object PlayerState {
     }
 
     init {
+        scope.launch { playbackUiVisible.collect(player::setProgressUiVisible) }
         scope.launch {
             observeSponsorBlockSkipping(
                 currentSong = player.currentSong,
@@ -1579,7 +1571,7 @@ object PlayerState {
                         if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
                             launch {
                                 val position = PodcastLibrary.episodePosition(database, song.id)
-                                if (position != null && currentTrack?.id == song.id && player.currentPosition.value < 1_000L) {
+                                if (position != null && currentTrack?.id == song.id && player.currentPlaybackPositionMs() < 1_000L) {
                                     player.seekTo(position)
                                 }
                             }
@@ -1714,7 +1706,7 @@ object PlayerState {
             player.onEOFPlaybackInstance.collect { completedPlaybackInstanceId ->
                 if (!transitions.acceptsEof(completedPlaybackInstanceId)) return@collect
                 flushPodcastProgress()
-                completedCachePlaybackInstanceId = completedPlaybackInstanceId
+                completedCachePlaybackInstanceId.value = completedPlaybackInstanceId
                 if (deviceConnect.isActive) {
                     if (sleepTimerStopAfterCurrentSong) {
                         setPlaybackPlaying(false)
@@ -1738,17 +1730,37 @@ object PlayerState {
 
         // Crossfade: detect when track is near end and start overlapping fade
         scope.launch {
-            combine(player.currentPosition, player.duration, queue.state) { pos, dur, _ -> pos to dur }
+            combine(
+                player.currentPosition,
+                player.duration,
+                queue.state,
+                player.playbackSpeed,
+                snapshotFlow {
+                    Triple(
+                        crossfadeEnabled to crossfadeDuration,
+                        Settings.shared.crossfadeGapless to repeatMode,
+                        Triple(sleepTimerStopAfterCurrentSong, sleepTimerFadeOut, deviceConnect.isActive),
+                    )
+                },
+            ) { pos, dur, _, _, _ -> pos to dur }
                 .collectLatest { (pos, dur) ->
                     transitions.queueChanged()
                     if (dur <= 0L || transitions.isCrossfading || deviceConnect.isActive ||
                         sleepTimerStopAfterCurrentSong
                     ) {
+                        player.setTransitionSampling(
+                            player.currentPlaybackInstanceId,
+                            60_000L.takeIf { sleepTimerStopAfterCurrentSong && sleepTimerFadeOut && !deviceConnect.isActive },
+                        )
                         return@collectLatest
                     }
                     val speed = player.playbackSpeed.value
                     val remaining = desktopRemainingOutputMs(pos, dur, speed)
-                    val next = queue.peekNext() ?: return@collectLatest
+                    val next = queue.peekNext()
+                    if (next == null || repeatMode == RepeatMode.ONE) {
+                        player.setTransitionSampling(player.currentPlaybackInstanceId, null)
+                        return@collectLatest
+                    }
                     val gapless =
                         Settings.shared.crossfadeGapless && songsShareAlbum(currentTrack, next)
                     val threshold =
@@ -1764,7 +1776,10 @@ object PlayerState {
                         } else {
                             0L
                         }
-                    if (remaining in 1L..(threshold + TRANSITION_PREPARATION_LEAD_MS) && pos > 500L && repeatMode != RepeatMode.ONE) {
+                    player.setTransitionSampling(player.currentPlaybackInstanceId, threshold, threshold + TRANSITION_PREPARATION_LEAD_MS)
+                    if (remaining in 1L..(threshold + TRANSITION_PREPARATION_LEAD_MS) &&
+                        pos > DESKTOP_PRELOAD_MIN_POSITION_MS && repeatMode != RepeatMode.ONE
+                    ) {
                         transitions.nearEnd(next, gapless, threshold)
                     }
                 }
@@ -2044,12 +2059,12 @@ object PlayerState {
     // Sleep timer
     var sleepTimerEnabled by mutableStateOf(false)
         private set
-    var sleepTimerTimeLeftMs by mutableStateOf(0L)
-        private set
+    val sleepTimerTimeLeftMs = MutableStateFlow(0L)
     var sleepTimerStopAfterCurrentSong by mutableStateOf(false)
         private set
     internal var sleepTimerJob: Job? = null
     private var sleepTimerGain = 1f
+    private var sleepTimerFadeOut by mutableStateOf(false)
     private val castTimerVolume = DesktopSleepTimerCastVolume()
 
     // Related songs for expanded player
@@ -2148,7 +2163,7 @@ object PlayerState {
             DesktopCastHandoffState(
                 currentTrack,
                 currentArtworkUrl,
-                playbackPosition.value,
+                currentMediaPositionMs(),
                 playbackDuration.value,
                 isPlaying,
                 volume,
@@ -2799,7 +2814,7 @@ object PlayerState {
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
-                val currentPos = player.currentPosition.value
+                val currentPos = player.currentPlaybackPositionMs()
                 if (currentPos > 3000) {
                     seekToPositionInternal(0)
                 } else {
@@ -2861,15 +2876,16 @@ object PlayerState {
         sleepTimerJob?.cancel()
         applySleepTimerGain(1f)
         sleepTimerStopAfterCurrentSong = stopAfterCurrentSong
+        sleepTimerFadeOut = fadeOut
         sleepTimerEnabled = true
         if (stopAfterCurrentSong) {
             transitions.cancel()
-            sleepTimerTimeLeftMs = 0L
+            sleepTimerTimeLeftMs.value = 0L
             if (fadeOut) {
                 sleepTimerJob =
                     scope.launch {
                         endOfSongSleepTimerProgress(playbackPosition, playbackDuration, player.playbackSpeed).collect { (remaining, gain) ->
-                            sleepTimerTimeLeftMs = remaining ?: 0L
+                            sleepTimerTimeLeftMs.value = remaining ?: 0L
                             applySleepTimerGain(gain)
                         }
                     }
@@ -2878,18 +2894,16 @@ object PlayerState {
         }
         val totalMs = minutes * 60 * 1000L
         val deadline = SleepTimerDeadline(totalMs)
-        sleepTimerTimeLeftMs = totalMs
+        sleepTimerTimeLeftMs.value = totalMs
         sleepTimerJob =
             scope.launch {
-                while (sleepTimerTimeLeftMs > 0) {
-                    delay(500L.milliseconds)
-                    sleepTimerTimeLeftMs = deadline.remainingMs()
-                    // Fade out in last 60 seconds
-                    if (fadeOut) {
-                        val fadeFraction = (sleepTimerTimeLeftMs.toFloat() / 60_000f).coerceIn(0f, 1f)
-                        applySleepTimerGain(fadeFraction)
-                    }
-                }
+                deadline.awaitExpiry(
+                    fadeOut,
+                    sleepTimerTimeLeftMs,
+                    playbackUiVisible,
+                    playbackChanges = combine(playbackPosition, snapshotFlow { isPlaying }) { _, _ -> Unit },
+                    applyGain = ::applySleepTimerGain,
+                )
                 if (castManager.state.value.isConnected) castManager.pause() else setPlaybackPlaying(false)
                 clearSleepTimer()
             }
@@ -2914,8 +2928,9 @@ object PlayerState {
         sleepTimerJob?.cancel()
         sleepTimerJob = null
         sleepTimerEnabled = false
-        sleepTimerTimeLeftMs = 0L
+        sleepTimerTimeLeftMs.value = 0L
         sleepTimerStopAfterCurrentSong = false
+        sleepTimerFadeOut = false
         applySleepTimerGain(1f)
     }
 
@@ -3263,9 +3278,25 @@ object PlayerState {
 
     fun seekRelative(deltaMs: Long) {
         val newPos =
-            (playbackPosition.value + deltaMs)
+            (currentMediaPositionMs() + deltaMs)
                 .coerceIn(0, playbackDuration.value)
         seekToPosition(newPos)
+    }
+
+    internal fun currentMediaPositionMs(): Long =
+        when {
+            castManager.state.value.isConnected -> castManager.state.value.positionMs
+            else -> pendingResumePosition?.second ?: player.currentPlaybackPositionMs()
+        }
+
+    private suspend fun seekCastTo(positionMs: Long) {
+        val remote = castManager.state.value
+        val targetMs = positionMs.coerceAtLeast(0L)
+        castManager.seekTo(targetMs)
+        val current = castManager.state.value
+        if (current.isConnected && current.device?.id == remote.device?.id && current.mediaGeneration == remote.mediaGeneration) {
+            mediaPositionDiscontinuities.emit(targetMs)
+        }
     }
 
     fun seekToPosition(positionMs: Long) {
@@ -3279,7 +3310,7 @@ object PlayerState {
 
     fun seekToPositionInternal(positionMs: Long) {
         if (castManager.state.value.isConnected) {
-            scope.launch { castManager.seekTo(positionMs) }
+            scope.launch { seekCastTo(positionMs) }
             return
         }
         cancelCrossfadeForManualAction()
@@ -3289,6 +3320,7 @@ object PlayerState {
         pendingResumePosition?.let {
             pendingResumePosition = it.first to targetMs
             playbackPosition.value = targetMs
+            mediaPositionDiscontinuities.tryEmit(targetMs)
             progress = if (playbackDuration.value > 0) targetMs.toFloat() / playbackDuration.value else 0f
             persistPlaybackState()
             return
@@ -3318,7 +3350,8 @@ object PlayerState {
         if (isListenTogetherGuest()) return
 
         if (castManager.state.value.isConnected) {
-            scope.launch { castManager.seekTo((fraction.coerceIn(0f, 1f) * playbackDuration.value).toLong()) }
+            val targetMs = (fraction.coerceIn(0f, 1f) * playbackDuration.value).toLong()
+            scope.launch { seekCastTo(targetMs) }
             return
         }
         cancelCrossfadeForManualAction()
@@ -3376,19 +3409,19 @@ object PlayerState {
         automaticCacheJob =
             scope.launch {
                 SongCacheManager.cacheSong(targetSong, resource) {
-                    while (
-                        shouldDeferSabrCache(
-                            songId = targetSong.id,
-                            current = player.currentPlaybackResource.value,
-                            currentInstanceId = player.currentPlaybackInstanceId,
-                            completedInstanceId = completedCachePlaybackInstanceId,
-                            preloaded = player.hasSabrPreload(targetSong.id),
-                        )
-                    ) {
-                        if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
-                        delay(250.milliseconds)
-                    }
-                    if (!Settings.shared.songCacheEnabled) throw CancellationException("Song cache disabled")
+                    awaitSabrCacheReady(
+                        changes =
+                            combine(
+                                player.playbackStateChanges,
+                                player.currentPlaybackResource,
+                                completedCachePlaybackInstanceId,
+                                snapshotFlow { Settings.shared.songCacheEnabled },
+                            ) { _, _, _, _ -> Unit },
+                        enabled = { Settings.shared.songCacheEnabled },
+                        deferred = {
+                            player.shouldDeferSabrCache(targetSong.id, completedCachePlaybackInstanceId.value)
+                        },
+                    )
                 }
             }
     }

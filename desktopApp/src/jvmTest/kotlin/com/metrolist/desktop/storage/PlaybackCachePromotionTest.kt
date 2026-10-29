@@ -7,6 +7,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.PropertiesSettings
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -75,6 +76,47 @@ class PlaybackCachePromotionTest {
             } finally {
                 SongCacheManager.removeSongFromCache(id)
                 SongCacheManager.removeSongFromCache(secondId)
+                SongCacheManager.setMaxCacheSizeMB(previousLimit)
+                server.stop(0)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun deferredSourceDoesNotHoldTheCacheDownloadMutex() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+            val previousLimit = SongCacheManager.getMaxCacheSizeMB()
+            val id = "deferred-${UUID.randomUUID()}"
+            val other = "ready-$id"
+            val ready = CompletableDeferred<Unit>()
+            val waiting = CompletableDeferred<Unit>()
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            server.createContext("/media") { exchange ->
+                exchange.use {
+                    it.sendResponseHeaders(200, 0)
+                    it.responseBody.write(ByteArray(4096) { 7 })
+                }
+            }
+            server.start()
+            try {
+                SongCacheManager.setMaxCacheSizeMB(1)
+                val song = SongItem(id, "Track", null, emptyList(), null)
+                val resource =
+                    PlaybackResource(id, "http://127.0.0.1:${server.address.port}/media", emptyMap(), null, null, mimeType = "audio/mp4")
+                SongCacheManager.cacheSong(song, resource) {
+                    waiting.complete(Unit)
+                    ready.await()
+                }
+                withTimeout(5000) { waiting.await() }
+                SongCacheManager.cacheSong(song.copy(id = other), resource.copy(videoId = other))
+                withTimeout(5000) { while (!SongCacheManager.isSongCached(other)) delay(10) }
+                assertFalse(SongCacheManager.isSongCached(id))
+                ready.complete(Unit)
+                withTimeout(5000) { while (!SongCacheManager.isSongCached(id)) delay(10) }
+            } finally {
+                SongCacheManager.removeSongFromCache(id)
+                SongCacheManager.removeSongFromCache(other)
                 SongCacheManager.setMaxCacheSizeMB(previousLimit)
                 server.stop(0)
                 Settings.replaceSharedForTest(null)

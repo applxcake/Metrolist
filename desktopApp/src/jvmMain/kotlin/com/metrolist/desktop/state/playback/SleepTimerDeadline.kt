@@ -1,7 +1,15 @@
 package com.metrolist.desktop.state.playback
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun endOfSongSleepTimerProgress(
     position: Flow<Long>,
@@ -21,4 +29,38 @@ internal class SleepTimerDeadline(
 
     // Wall-clock changes shift the remaining duration, just like time spent suspended.
     fun remainingMs(): Long = (deadlineMs - now()).coerceAtLeast(0L)
+
+    suspend fun awaitExpiry(
+        fadeOut: Boolean,
+        remaining: MutableStateFlow<Long>,
+        uiVisible: StateFlow<Boolean>,
+        playbackChanges: Flow<Unit> = emptyFlow(),
+        applyGain: (Float) -> Unit,
+    ) {
+        val visibleCountdown = combine(uiVisible, remaining.subscriptionCount) { visible, count -> visible && count > 0 }
+
+        fun phase(timeLeft: Long) =
+            when {
+                timeLeft == 0L -> 0
+                fadeOut && timeLeft <= 60_000L -> 1
+                else -> 2
+            }
+        // Existing playback events also catch wall-clock/suspend jumps without another periodic timer.
+        val phases = playbackChanges.onStart { emit(Unit) }.map { phase(remainingMs()) }.distinctUntilChanged()
+        while (true) {
+            val timeLeft = remainingMs()
+            remaining.value = timeLeft
+            if (fadeOut) applyGain((timeLeft / 60_000f).coerceIn(0f, 1f))
+            if (timeLeft == 0L) return
+            val visible = uiVisible.value && remaining.subscriptionCount.value > 0
+            val untilFade = if (fadeOut) (timeLeft - 60_000L).coerceAtLeast(0L) else timeLeft
+            val waitMs = if (visible || untilFade == 0L) minOf(500L, timeLeft) else untilFade
+            withTimeoutOrNull(waitMs) {
+                combine(
+                    visibleCountdown,
+                    phases,
+                ) { shown, currentPhase -> shown != visible || currentPhase != phase(timeLeft) }.first { it }
+            }
+        }
+    }
 }

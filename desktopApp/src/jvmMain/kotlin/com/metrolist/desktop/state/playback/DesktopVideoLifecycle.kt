@@ -522,7 +522,7 @@ internal class DesktopVideoLifecycle(
     }
 
     private fun handleVideoEnded() {
-        val currentMs = player.currentPosition.value
+        val currentMs = player.currentPlaybackPositionMs()
         val totalMs = player.duration.value
         val isAudioStillPlaying = player.isPlaying.value
 
@@ -541,7 +541,7 @@ internal class DesktopVideoLifecycle(
             (UiState.showVideoViewer || UiState.showVideoFullscreen)
         ) {
             recoverVideo(
-                player.currentPosition.value,
+                player.currentPlaybackPositionMs(),
                 reportProfile = !isNearEnd,
             )
         } else {
@@ -565,7 +565,7 @@ internal class DesktopVideoLifecycle(
         videoRecoveryActive = true
         videoRecoveryAttempts++
         val generation = status().generation
-        val resume = resumeMs.takeIf { it > 0 } ?: player.currentPosition.value
+        val resume = resumeMs.takeIf { it > 0 } ?: player.currentPlaybackPositionMs()
         scope.launch {
             try {
                 if (reportProfile) reportVideoProfileFailure(statusCode)
@@ -647,7 +647,7 @@ internal class DesktopVideoLifecycle(
                         )
                     ) {
                         Logger.w("PlayerState", "Video stall watchdog triggered (no frame for ${timeout}ms)")
-                        recoverVideo(player.currentPosition.value)
+                        recoverVideo(player.currentPlaybackPositionMs())
                     }
                 }
             }
@@ -657,7 +657,7 @@ internal class DesktopVideoLifecycle(
         val stats = videoPlayer.getStats()
         val song = status().song
         val vid = stats.videoId.ifBlank { song?.id ?: "" }
-        val pos = player.currentPosition.value
+        val pos = player.currentPlaybackPositionMs()
         val res = player.currentPlaybackResource.value
         val isSabr = res?.hasSabrVideo == true
         val resolvedSource =

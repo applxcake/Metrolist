@@ -32,6 +32,8 @@ At natural EOF, Android starts an already prepared successor in the player callb
 
 SABR direct captures are also written during playback, but SABR caching waits until the source is released. SABR does not use the 1 MiB pre-cache.
 
+Desktop SABR cache waits observe playback completion, resource/preload ownership and cache-setting changes instead of polling. The initial eligibility wait runs outside the download mutex so a playing or paused source cannot block unrelated cache work. Eligibility is checked again before transfer and retains cancellation when caching is disabled.
+
 Desktop direct HTTP failures enter recovery once through the prepare/decoder error path, preserving status and play/pause intent. The range-stream expiry callback must not start duplicate recovery. Report only exhausted retries to Sentry; intermediate failures remain local.
 
 Network interface changes leave cached, downloaded and device-file audio playing on desktop. Remote audio still enters network-change recovery. Android retries on network changes only when a remote source has already failed and playback is still requested. A failed read of a downloaded or cached YouTube track uses remote stream resolution during recovery without deleting the saved file. Device-local songs retain local recovery.

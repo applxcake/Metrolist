@@ -39,6 +39,8 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
         }
     }
 
+    override fun currentPositionMs(): Long = PlayerState.player.currentPlaybackPositionMs()
+
     override fun playbackSpeed(): Float = PlayerState.player.playbackSpeed()
 
     override fun playbackInstanceId(): Long? = PlayerState.player.currentPlaybackInstanceId.takeIf { it != 0L }

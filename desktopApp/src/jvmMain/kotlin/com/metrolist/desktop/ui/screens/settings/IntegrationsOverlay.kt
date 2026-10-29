@@ -71,7 +71,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                             platform = SettingsPlatform.DESKTOP,
                             onClose = { UiState.showIntegrationsSettings = false },
                             playbackPosition = PlayerState.playbackPosition,
-                            currentPositionMs = { PlayerState.playbackPosition.value },
+                            currentPositionMs = PlayerState::currentMediaPositionMs,
                             playback =
                                 PlayerState.currentTrack?.let { song ->
                                     IntegrationPlaybackState(

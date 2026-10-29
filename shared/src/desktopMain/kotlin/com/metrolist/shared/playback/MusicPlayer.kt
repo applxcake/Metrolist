@@ -19,6 +19,9 @@ import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.playback.ffmpeg.directMediaHttpClient
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
+import com.metrolist.shared.playback.sponsorblock.SponsorBlockClient
+import com.metrolist.shared.playback.sponsorblock.SponsorBlockSegment
+import com.metrolist.shared.playback.sponsorblock.canSkipPodcastSegments
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -44,6 +47,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -71,17 +75,59 @@ class MusicPlayer(
 
     @Volatile
     var isCrossfading = false
+        set(value) {
+            field = value
+            sampleChanges.trySend(Unit)
+        }
 
     private val _playbackStateChanges = MutableStateFlow(0L)
     val playbackStateChanges: StateFlow<Long> = _playbackStateChanges.asStateFlow()
 
     private val sampleChanges = Channel<Unit>(Channel.CONFLATED)
     private val playerLock = Any()
+    private var progressUiVisible = false
+    private var transitionSampling: Triple<Long, Long?, Long?>? = null
+    private var crossfadeSampling: Pair<Long, Long?>? = null
+    private var sponsorBlockSampling: Pair<String?, List<SponsorBlockSegment>> = null to emptyList()
+
+    fun setProgressUiVisible(visible: Boolean) {
+        synchronized(playerLock) {
+            if (progressUiVisible == visible) return
+            progressUiVisible = visible
+            sampleChanges.trySend(Unit)
+        }
+    }
+
+    fun setTransitionSampling(
+        instanceId: Long,
+        remainingOutputMs: Long?,
+        preparationRemainingMs: Long? = null,
+    ) {
+        synchronized(playerLock) {
+            val next = Triple(instanceId, remainingOutputMs, preparationRemainingMs)
+            if (transitionSampling == next) return
+            transitionSampling = next
+            sampleChanges.trySend(Unit)
+        }
+    }
+
+    fun setCrossfadeSampling(remainingOutputMs: Long?) {
+        synchronized(playerLock) {
+            crossfadeSampling = currentPlaybackInstanceId to remainingOutputMs
+            sampleChanges.trySend(Unit)
+        }
+    }
+
     private var audioPlayer: AudioPlayer
     private var nextPlayer: AudioPlayer? = null
     private var primaryVideoId: String? = null
     private var nextVideoId: String? = null
     private var nextPlaybackResource: PlaybackResource? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            _playbackStateChanges.update { it + 1L }
+        }
     private var nextPlaybackReporter: YouTubePlaybackReporter? = null
 
     // Video metadata can replace currentPlaybackResource without changing the audio decoder.
@@ -98,7 +144,10 @@ class MusicPlayer(
 
     @Volatile
     var currentPlaybackInstanceId = 0L
-        private set
+        private set(value) {
+            field = value
+            _playbackStateChanges.update { it + 1L }
+        }
 
     private var nextPlaybackInstanceId = 0L
     private var currentVolume = 1f
@@ -210,9 +259,25 @@ class MusicPlayer(
         }
 
         scope.launch {
+            combine(currentSong, snapshotFlow { settings.sponsorBlockEnabled }) { song, enabled -> song to enabled }
+                .collectLatest { (song, enabled) ->
+                    val segments =
+                        if (canSkipPodcastSegments(song, enabled)) {
+                            SponsorBlockClient.shared.segments(song, enabled)
+                        } else {
+                            emptyList()
+                        }
+                    synchronized(playerLock) {
+                        sponsorBlockSampling = song?.id to segments
+                        sampleChanges.trySend(Unit)
+                    }
+                }
+        }
+        scope.launch {
             var lastPlaying = false
             var healthyPlaybackInstanceId = 0L
             val progressWatchdog = PlaybackProgressWatchdog()
+            var stateChanged = true
             while (isActive) {
                 currentSong.first { it != null }
                 sampleChanges.tryReceive()
@@ -220,7 +285,10 @@ class MusicPlayer(
                     synchronized(playerLock) {
                         currentPlaybackInstanceId to (audioPlayer.needsProgressSampling || nextPlayer?.needsProgressSampling == true)
                     }
-                if (needsSampling) delay(50.milliseconds)
+                if (stateChanged && needsSampling) {
+                    // Keep the normal tick after callbacks: resume/promotion can precede renderer startup.
+                    delay(50.milliseconds)
+                }
                 var healthyPlayback: Pair<PlaybackResource, SongItem>? = null
                 var stalledPlayer: AudioPlayer? = null
                 var stalledPlaybackInstanceId = 0L
@@ -229,7 +297,10 @@ class MusicPlayer(
                 var bufferedPosition = 0L
                 val (playing, position, duration) =
                     synchronized(playerLock) {
-                        if (currentPlaybackInstanceId != expectedSampleInstanceId) return@synchronized null
+                        if (currentPlaybackInstanceId != expectedSampleInstanceId) {
+                            stateChanged = true
+                            return@synchronized null
+                        }
                         sampledSong = _currentSong.value
                         sampledInstanceId = currentPlaybackInstanceId
                         val preloadPlayer = nextPlayer
@@ -339,8 +410,41 @@ class MusicPlayer(
                         }
                     }
                 }
-                val sampling = synchronized(playerLock) { audioPlayer.needsProgressSampling || nextPlayer?.needsProgressSampling == true }
-                if (!sampling) sampleChanges.receive()
+                val waitMs =
+                    synchronized(playerLock) {
+                        if (!audioPlayer.needsProgressSampling && nextPlayer?.needsProgressSampling != true) {
+                            null
+                        } else {
+                            desktopPlaybackSampleDelayMs(
+                                visible = progressUiVisible,
+                                crossfading = isCrossfading,
+                                starting = !playing,
+                                positionMs = position,
+                                durationMs = duration,
+                                speed = _playbackSpeed.value,
+                                transitionRemainingMs =
+                                    listOfNotNull(
+                                        transitionSampling?.takeIf { it.first == sampledInstanceId }?.second,
+                                        crossfadeSampling?.takeIf { it.first == sampledInstanceId }?.second,
+                                    ).maxOrNull(),
+                                preparationRemainingMs = transitionSampling?.takeIf { it.first == sampledInstanceId }?.third,
+                                segment =
+                                    sponsorBlockSampling.takeIf { it.first == sampledSong?.id }?.second?.firstOrNull {
+                                        it.endMs > position && (duration <= 0L || it.endMs <= duration)
+                                    },
+                            )
+                        }
+                    }
+                stateChanged =
+                    if (waitMs == null) {
+                        sampleChanges.receive()
+                        true
+                    } else {
+                        withTimeoutOrNull(waitMs) {
+                            sampleChanges.receive()
+                            true
+                        } == true
+                    }
             }
         }
     }
@@ -454,9 +558,18 @@ class MusicPlayer(
         return accepted
     }
 
-    fun hasSabrPreload(videoId: String): Boolean =
+    fun shouldDeferSabrCache(
+        videoId: String,
+        completedInstanceId: Long,
+    ): Boolean =
         synchronized(playerLock) {
-            nextPlaybackResource?.let { it.isSabr && (it.videoId == videoId || it.musicVideoId == videoId) } == true
+            shouldDeferSabrCache(
+                songId = videoId,
+                current = _currentPlaybackResource.value,
+                currentInstanceId = currentPlaybackInstanceId,
+                completedInstanceId = completedInstanceId,
+                preloaded = nextPlaybackResource?.let { it.isSabr && (it.videoId == videoId || it.musicVideoId == videoId) } == true,
+            )
         }
 
     /** Loads a track without starting decoder or renderer worker threads. */
@@ -863,6 +976,7 @@ class MusicPlayer(
             audioPlayer.setPlaybackSpeed(speed)
             nextPlayer?.setPlaybackSpeed(speed)
             _playbackSpeed.value = speed
+            sampleChanges.trySend(Unit)
         }
     }
 
@@ -1757,3 +1871,15 @@ internal class PlaybackProgressWatchdog(
         return true
     }
 }
+
+internal fun shouldDeferSabrCache(
+    songId: String,
+    current: PlaybackResource?,
+    currentInstanceId: Long,
+    completedInstanceId: Long,
+    preloaded: Boolean,
+): Boolean =
+    preloaded || (
+        current?.isSabr == true && currentInstanceId != completedInstanceId &&
+            (current.videoId == songId || current.musicVideoId == songId)
+    )

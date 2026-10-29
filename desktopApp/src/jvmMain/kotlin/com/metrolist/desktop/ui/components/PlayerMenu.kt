@@ -643,6 +643,7 @@ fun PlayerMenuPanel(
         )
     }
     val sleepActive = PlayerState.sleepTimerEnabled
+    val sleepTimeLeft = if (expanded && sleepActive) PlayerState.sleepTimerTimeLeftMs.collectAsState().value else 0L
     MediaContextMenu(
         expanded = expanded,
         offset = offset,
@@ -758,7 +759,7 @@ fun PlayerMenuPanel(
 
                                 sleepActive -> {
                                     stringResource(Res.string.sleep_label) +
-                                        ": ${formatSleepTime(PlayerState.sleepTimerTimeLeftMs)}"
+                                        ": ${formatSleepTime(sleepTimeLeft)}"
                                 }
 
                                 else -> {

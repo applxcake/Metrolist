@@ -507,6 +507,7 @@ object SongCacheManager {
                     ) {
                         return@launch
                     }
+                    awaitReady()
                     downloadMutex.withLock {
                         var audio: File? = null
                         var thumbnail: File? = null

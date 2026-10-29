@@ -166,10 +166,14 @@ internal class DesktopQueueTransitions(
         token: MusicPlayer.PlaybackPreloadToken,
         fadeDurationMs: Long,
     ) {
+        player.setCrossfadeSampling(fadeDurationMs)
         combine(player.currentPosition, player.duration, player.playbackSpeed, player.isPlaying) { position, duration, speed, playing ->
             playing && desktopRemainingOutputMs(position, duration, speed) <= fadeDurationMs
         }.first { it }
-        if (!allowed() || !hasCurrentTarget() || preloadToken != token || !player.startPreloadedNext(token)) return
+        if (!allowed() || !hasCurrentTarget() || preloadToken != token || !player.startPreloadedNext(token)) {
+            player.setCrossfadeSampling(null)
+            return
+        }
         originalSong = player.currentSong.value
         originalResource = player.currentPlaybackResource.value
         originalInstanceId = player.currentPlaybackInstanceId
@@ -224,6 +228,7 @@ internal class DesktopQueueTransitions(
     private fun resetCrossfade() {
         isCrossfading = false
         player.isCrossfading = false
+        player.setCrossfadeSampling(null)
         crossfadeJob = null
         originalSong?.let { player.setCurrentSong(it, originalResource) }
         originalSong = null

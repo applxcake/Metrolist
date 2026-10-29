@@ -1,43 +1,55 @@
 package com.metrolist.desktop.state.playback
 
-import com.metrolist.innertubex.sabr.SabrBootstrap
-import com.metrolist.innertubex.sabr.SabrFormatId
-import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SabrCacheDeferralTest {
     @Test
-    fun waitsForCurrentAndPreloadedOwnersButReleasesEndedAndReplacedTracks() {
-        val resource =
-            PlaybackResource(
-                "song",
-                "sabr://song",
-                emptyMap(),
-                null,
-                null,
-                sabrBootstrap =
-                    SabrBootstrap(
-                        videoId = "song",
-                        serverAbrStreamingUrl = "https://example.com/sabr",
-                        videoPlaybackUstreamerConfig = byteArrayOf(1),
-                        clientName = 1,
-                        clientVersion = "test",
-                        audioFormat = SabrFormatId(251),
-                        discardVideoFormat = SabrFormatId(136),
-                        discardVideoHeight = 720,
-                        durationMs = 30_000L,
-                        contentLengthBytes = 1024L,
-                        mimeType = "audio/webm",
-                    ),
-            )
-        assertTrue(shouldDeferSabrCache("song", resource, 1, 0, false))
-        assertFalse(shouldDeferSabrCache("song", resource, 1, 1, false))
-        assertTrue(shouldDeferSabrCache("song", resource, 1, 1, true))
-        assertFalse(shouldDeferSabrCache("song", resource.copy(videoId = "next"), 2, 1, false))
-        assertTrue(shouldDeferSabrCache("song", resource, 2, 1, false))
-        assertTrue(shouldDeferSabrCache("counterpart", resource.copy(musicVideoId = "counterpart"), 2, 1, false))
-        assertFalse(shouldDeferSabrCache("song", null, 0, 1, false))
-    }
+    fun deferralSleepsUntilReleaseAndHandlesReleaseBeforeSubscription() =
+        runTest {
+            val changes = MutableStateFlow(0)
+            var deferred = true
+            var checks = 0
+
+            suspend fun awaitReady() =
+                awaitSabrCacheReady(changes.map { Unit }, { true }) {
+                    checks++
+                    deferred
+                }
+            val waiter = backgroundScope.async { awaitReady() }
+            runCurrent()
+            assertEquals(1, checks)
+            advanceTimeBy(600_000L)
+            runCurrent()
+            assertEquals(1, checks)
+            assertFalse(waiter.isCompleted)
+            deferred = false
+            changes.value++
+            runCurrent()
+            waiter.await()
+            awaitReady()
+            assertEquals(3, checks)
+        }
+
+    @Test
+    fun disablingCachingCancelsTheEventWait() =
+        runTest {
+            val enabled = MutableStateFlow(true)
+            val waiter = backgroundScope.async { awaitSabrCacheReady(enabled.map { Unit }, { enabled.value }, { true }) }
+            runCurrent()
+            enabled.value = false
+            runCurrent()
+            assertFailsWith<CancellationException> { waiter.await() }
+        }
 }

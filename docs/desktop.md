@@ -28,6 +28,16 @@ Hyprland visibility handling is in `desktopApp/src/jvmMain/kotlin/com/metrolist/
 
 Linux MPRIS volume should update both the in-app slider and D-Bus readback. With the app running, check `playerctl -p metrolist volume 0.5`, then `playerctl -p metrolist volume`; the latter should report `0.5`.
 
+## Playback scheduling
+
+Desktop audio samples progress every 50 ms while a playback window is visible, during startup/buffering and active crossfades, and near pending crossfade, end-of-song fade or SponsorBlock boundaries. Other background playback samples at most once per second between boundaries. Window minimization, closing and Hyprland's off-workspace Skia-layer visibility are observed through AWT events across the main window and mini-player; focus alone does not determine visibility. Transport, seek, speed and sampling-policy changes wake the sampler immediately. EOF remains callback-driven. Video synchronization, Listen Together synchronization, resume checkpoints, Cast handoffs and relative seeks read the renderer clock directly instead of relying on the UI sample.
+
+Short tracks also schedule a sample just after the 500 ms media-position threshold for successor preparation, even when its lead deadline is already past.
+
+Native media controls receive immediate state, track, speed and seek updates, with ordinary position corrections limited to once per second and read from the live clock at publication time. The current Nucleus `MediaPlaybackState` API exposes status and position only; it has no playback-rate field, so non-default speeds still rely on position corrections. Check SMTC, MPRIS and macOS Now Playing progress, including pause/resume, seeks and changed speed, on their native hosts.
+
+Timed sleep timers wait until fade start or expiry when their countdown is not visible. Opening the player menu refreshes the countdown from the deadline and enables 500 ms display updates; fading retains the same cadence independently of window visibility. End-of-song fades continue to follow playback position and speed. Cancellation and Cast volume restoration retain their existing paths. Verify suspend/resume, minimizing both windows, showing only the mini-player, hidden crossfades and sleep-timer expiry on a real desktop; backend tests do not measure energy savings or native presentation.
+
 ## Fullscreen player and window placement
 
 The player fullscreen button and Escape (when no dialog or overlay takes priority) use the same toggle. On Windows 10/11 the custom borderless window restores its previous style, frame and placement when leaving fullscreen. On macOS and Linux, entering player fullscreen records the current window placement, including native fullscreen; leaving returns to that placement. Exiting native fullscreen separately cancels the player's fullscreen state so Escape cannot reopen it. Quitting while maximized or fullscreen retains the latest floating window size and position. Window placement is restored on launch; positions whose title bar is outside all connected displays are recentered. Confirm native frame restoration on a Windows host after switching from both floating and maximized windows.

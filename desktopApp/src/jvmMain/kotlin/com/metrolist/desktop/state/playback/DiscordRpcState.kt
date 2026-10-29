@@ -133,7 +133,7 @@ object DiscordRpcState {
         val timestamps =
             discordPlaybackTimestamps(
                 now = System.currentTimeMillis(),
-                positionMs = PlayerState.player.currentPosition.value,
+                positionMs = PlayerState.player.currentPlaybackPositionMs(),
                 durationMs = PlayerState.player.duration.value,
                 speed = PlayerState.player.playbackSpeed(),
                 playing = isPlaying,

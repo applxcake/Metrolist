@@ -17,21 +17,18 @@ import dev.nucleusframework.media.control.MediaPlaybackState
 import dev.nucleusframework.media.control.MediaPlaybackStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration.Companion.milliseconds
 
 // System media controls: SMTC on Windows, Now Playing on macOS, MPRIS on Linux.
-@OptIn(FlowPreview::class)
 object SystemMediaManager {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val mutex = Mutex()
@@ -50,23 +47,32 @@ object SystemMediaManager {
         observerJob =
             scope.launch(Dispatchers.Main) {
                 launch {
-                    snapshotFlow { PlayerState.currentTrack to PlayerState.isPlaying }.collectLatest { (track, playing) ->
-                        val status =
-                            when {
-                                track == null -> MediaPlaybackStatus.STOPPED
-                                playing -> MediaPlaybackStatus.PLAYING
-                                else -> MediaPlaybackStatus.PAUSED
-                            }
-
-                        suspend fun publish(position: Long) {
-                            val state = MediaPlaybackState(status = status, positionMs = position)
-                            withContext(Dispatchers.IO) {
-                                mutex.withLock { MediaControlService.setPlaybackState(state) }
-                            }
+                    fun state(position: Long): MediaPlaybackState =
+                        MediaPlaybackState(
+                            status =
+                                when {
+                                    PlayerState.currentTrack == null -> MediaPlaybackStatus.STOPPED
+                                    PlayerState.isPlaying -> MediaPlaybackStatus.PLAYING
+                                    else -> MediaPlaybackStatus.PAUSED
+                                },
+                            positionMs = position,
+                        )
+                    val changes =
+                        combine(
+                            snapshotFlow { Triple(PlayerState.currentTrack, PlayerState.isPlaying, PlayerState.isPlaybackLoading) },
+                            PlayerState.player.playbackSpeed,
+                            PlayerState.player.playbackStateChanges,
+                        ) { _, _, _ ->
+                            state(PlayerState.currentMediaPositionMs())
                         }
-                        publish(PlayerState.playbackPosition.value)
-                        val positions = if (playing) PlayerState.playbackPosition.sample(250.milliseconds) else PlayerState.playbackPosition
-                        positions.collect { publish(it) }
+                    systemMediaPlaybackUpdates(
+                        merge(changes, PlayerState.mediaPositionDiscontinuities.map(::state)),
+                        PlayerState.playbackPosition,
+                        PlayerState::currentMediaPositionMs,
+                    ).collect { playback ->
+                        withContext(Dispatchers.IO) {
+                            mutex.withLock { MediaControlService.setPlaybackState(playback) }
+                        }
                     }
                 }
                 launch {
