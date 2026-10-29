@@ -685,6 +685,7 @@ class LyricsRepository(
                     configKey,
                     sourceLines,
                     sourceWordsPerLine,
+                    allowNotNeeded = !forceAiTranslation,
                 )
             val aiResult =
                 if (cachedTranslation != null) {
@@ -703,6 +704,7 @@ class LyricsRepository(
                                 configKey,
                                 sourceLines,
                                 sourceWordsPerLine,
+                                allowNotNeeded = !forceAiTranslation,
                             )
                         if (lockedCache != null) {
                             lockedCache.result
@@ -878,6 +880,7 @@ class LyricsRepository(
         configKey: String,
         sourceLines: List<String>,
         sourceWordsPerLine: List<List<String>?>,
+        allowNotNeeded: Boolean,
     ): CachedLyricsTranslation? {
         val entity = databaseDao?.lyrics(videoId)?.firstOrNull() ?: return null
         return readCachedTranslation(
@@ -888,6 +891,7 @@ class LyricsRepository(
             configKey,
             sourceLines,
             sourceWordsPerLine,
+            allowNotNeeded,
         )
     }
 
@@ -899,6 +903,8 @@ class LyricsRepository(
         configKey: String,
         sourceLines: List<String>? = null,
         sourceWordsPerLine: List<List<String>?>? = null,
+        // A forced translation must not be suppressed by an earlier automatic "not needed" detection.
+        allowNotNeeded: Boolean = true,
     ): CachedLyricsTranslation? {
         val configMatches =
             entity.translationConfigKey == configKey ||
@@ -909,7 +915,7 @@ class LyricsRepository(
                 entity.translationSourceHash == sourceHash &&
                 configMatches
         if (!valid) return null
-        if (entity.translationNotNeeded) return CachedLyricsTranslation(null)
+        if (entity.translationNotNeeded) return CachedLyricsTranslation(null).takeIf { allowNotNeeded }
         val result = decodeCachedTranslation(entity.translatedLyrics) ?: return null
         if (sourceLines != null && !isAlignedCachedResult(result, translationStyle, sourceLines, sourceWordsPerLine)) return null
         return CachedLyricsTranslation(result)

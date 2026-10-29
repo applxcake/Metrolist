@@ -1483,6 +1483,7 @@ class LyricsRepositoryTest {
             assertNotNull(cached)
             assertNull(cached.result)
             assertNull(repository.readCachedTranslation(entity, "de", "Literal", "source", "v3|config"))
+            assertNull(repository.readCachedTranslation(entity, "fr", "Literal", "source", "v3|config", allowNotNeeded = false))
             assertNull(
                 repository.readCachedTranslation(
                     entity.copy(translationConfigKey = "v2|config"),
