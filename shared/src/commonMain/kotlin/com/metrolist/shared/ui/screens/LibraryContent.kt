@@ -874,7 +874,7 @@ private fun LibraryItem(
             else -> ""
         }
     val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
-    val isArtist = item is ArtistItem
+    val artistId = (item as? ArtistItem)?.id
     val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
 
     LibraryCardLayout(
@@ -913,7 +913,7 @@ private fun LibraryItem(
                         cover = defaultLogoCover,
                         isPlaylistArtwork = item is PlaylistItem,
                         icon = null,
-                        isArtist = isArtist,
+                        artistId = artistId,
                         artworkModifier = artworkModifier,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,
@@ -935,6 +935,7 @@ private fun LibraryItem(
                         cover = defaultLogoCover,
                         isPlaylistArtwork = item is PlaylistItem,
                         icon = null,
+                        artistId = artistId,
                         artworkModifier = artworkModifier,
                         titleModifier = titleModifier,
                         subtitleModifier = subtitleModifier,

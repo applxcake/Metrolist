@@ -172,7 +172,7 @@ fun SongMetadataRow(
             buildString {
                 append(song.artists.joinToString { it.displayName })
                 song.duration?.let { duration ->
-                    if (isNotEmpty()) append(" · ")
+                    if (isNotEmpty()) append(" • ")
                     append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
                 }
             },

@@ -920,7 +920,7 @@ fun GridCard(
     subtitle: String,
     thumbnail: String?,
     icon: ImageVector?,
-    isArtist: Boolean = false,
+    artistId: String? = null,
     artworkModifier: Modifier = Modifier,
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
@@ -931,6 +931,7 @@ fun GridCard(
     artworkAspectRatio: Float = 1f,
     isPlaylistArtwork: Boolean = false,
 ) {
+    val isArtist = artistId != null
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
@@ -946,6 +947,7 @@ fun GridCard(
                 iconSize = 56.dp,
                 // Match the rest of the app's grid cells (4.dp, or 12.dp with UI enhancements).
                 cornerRadius = uiEnhanced(ThumbnailCornerRadius, 12.dp),
+                shape = artistId?.let { artistArtworkShape(it) } ?: RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)),
                 iconModifier = iconModifier,
                 overlay = artworkOverlay,
                 isPlaylistArtwork = isPlaylistArtwork,
@@ -983,6 +985,7 @@ fun ListCard(
     subtitle: String,
     thumbnail: String?,
     icon: ImageVector?,
+    artistId: String? = null,
     artworkModifier: Modifier = Modifier,
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
@@ -1005,6 +1008,7 @@ fun ListCard(
             cover = cover,
             localArtwork = localArtwork,
             cornerRadius = ThumbnailCornerRadius,
+            shape = artistId?.let { artistArtworkShape(it) } ?: RoundedCornerShape(ThumbnailCornerRadius),
             iconModifier = iconModifier,
             overlay = artworkOverlay,
             isPlaylistArtwork = isPlaylistArtwork,
