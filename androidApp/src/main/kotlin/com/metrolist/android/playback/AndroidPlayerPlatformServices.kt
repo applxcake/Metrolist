@@ -14,6 +14,7 @@ import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.player.canvasCacheIdentity
 import com.metrolist.android.ui.player.prepareCanvasClips
 import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.android.utils.artworkUiVisible
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
@@ -46,6 +47,7 @@ class AndroidPlayerPlatformServices(
     private val directCanvasProvider: DirectCanvasProvider,
 ) : PlayerPlatformServices {
     override val supportsCanvasPreloading = true
+    override val artworkVisible = artworkUiVisible(context)
 
     override fun onMemoryPressure(trim: () -> Unit) {
         context.registerComponentCallbacks(

@@ -78,7 +78,7 @@ import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.theme.MetrolistTheme
-import com.metrolist.desktop.window.ObserveHyprlandRenderVisibility
+import com.metrolist.desktop.window.WindowVisibility
 import com.metrolist.desktop.window.WindowsMiniPlayerWindowFrame
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
@@ -137,37 +137,38 @@ fun MiniplayerWindow() {
         state = windowState,
         alwaysOnTop = true,
     ) {
-        ObserveHyprlandRenderVisibility(window)
-        if (OsUtil.isWindows) {
-            val areWeInDarkMode = remember { mutableStateOf(false) }
-            WindowsMiniPlayerWindowFrame(
-                onCloseRequest = { PlayerState.showMiniplayer = false },
-                content = {
+        WindowVisibility(window) {
+            if (OsUtil.isWindows) {
+                val areWeInDarkMode = remember { mutableStateOf(false) }
+                WindowsMiniPlayerWindowFrame(
+                    onCloseRequest = { PlayerState.showMiniplayer = false },
+                    content = {
+                        MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
+                            val colorScheme = MaterialTheme.colorScheme
+                            areWeInDarkMode.value = !MaterialTheme.colorScheme.background.isLight()
+                            WindowDraggableArea {
+                                if (isFocusMode) {
+                                    FocusModeMiniplayer(colorScheme, isNightMode)
+                                } else {
+                                    StandardMiniplayer(colorScheme, isNightMode)
+                                }
+                            }
+                        }
+                    },
+                    state = windowState,
+                    darkTheme = areWeInDarkMode.value,
+                )
+            } else {
+                WaylandDensityProvider {
                     MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
                         val colorScheme = MaterialTheme.colorScheme
-                        areWeInDarkMode.value = !MaterialTheme.colorScheme.background.isLight()
+
                         WindowDraggableArea {
                             if (isFocusMode) {
                                 FocusModeMiniplayer(colorScheme, isNightMode)
                             } else {
                                 StandardMiniplayer(colorScheme, isNightMode)
                             }
-                        }
-                    }
-                },
-                state = windowState,
-                darkTheme = areWeInDarkMode.value,
-            )
-        } else {
-            WaylandDensityProvider {
-                MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
-                    val colorScheme = MaterialTheme.colorScheme
-
-                    WindowDraggableArea {
-                        if (isFocusMode) {
-                            FocusModeMiniplayer(colorScheme, isNightMode)
-                        } else {
-                            StandardMiniplayer(colorScheme, isNightMode)
                         }
                     }
                 }

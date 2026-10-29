@@ -1,8 +1,10 @@
 package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.graphics.Color
 import coil3.ImageLoader
 import coil3.PlatformContext
+import coil3.intercept.Interceptor
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.CanvasContentSource
@@ -18,6 +20,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.MusicVideoQuality
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -35,6 +38,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -294,6 +298,125 @@ class PlayerArtworkTest {
                 client.close()
                 dispatcher.close()
                 PlaybackNetworkStateStore.publish(originalNetwork)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun hiddenArtworkCancelsPalettesAndPrefetchAndResumesOnlyTheCurrentQueue(): Unit =
+        runBlocking {
+            Settings.replaceSharedForTest(
+                Settings(MapSettings()).apply {
+                    enableAnimatedCovers = false
+                    playerBackgroundStyle = PlayerBackgroundStyle.GRADIENT
+                },
+            )
+            val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+            val scope = CoroutineScope(SupervisorJob() + dispatcher)
+            val client = HttpClient(MockEngine { error("Unexpected network request") })
+            val service = AnimatedArtworkService(client)
+            val visible = MutableStateFlow(false)
+            val colorsRequested = Channel<String>(Channel.UNLIMITED)
+            val thumbnailsRequested = Channel<String>(Channel.UNLIMITED)
+            val thumbnailsCancelled = Channel<String>(Channel.UNLIMITED)
+            val colorsCancelled = CompletableDeferred<Unit>()
+            val imageLoader =
+                ImageLoader
+                    .Builder(PlatformContext.INSTANCE)
+                    .components {
+                        add(
+                            Interceptor { chain ->
+                                val url = chain.request.data.toString()
+                                thumbnailsRequested.send(url)
+                                try {
+                                    awaitCancellation()
+                                } finally {
+                                    thumbnailsCancelled.trySend(url)
+                                }
+                            },
+                        )
+                    }.build()
+            val songs =
+                (0..8).map { index ->
+                    SongItem(
+                        id = "song-$index",
+                        title = "Song $index",
+                        thumbnail = "https://i.ytimg.com/vi/song-$index/hqdefault.jpg",
+                        artists = emptyList(),
+                        album = AlbumTiny("album", "Album"),
+                        musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+                    )
+                }
+            val platform =
+                object : TestPlatform() {
+                    override val artworkVisible = visible
+
+                    override suspend fun extractArtworkColors(
+                        songId: String,
+                        thumbnailUrl: String,
+                    ): PlayerArtworkColors {
+                        colorsRequested.send(thumbnailUrl)
+                        if (songId == songs[1].id) {
+                            try {
+                                awaitCancellation()
+                            } finally {
+                                colorsCancelled.complete(Unit)
+                            }
+                        }
+                        return PlayerArtworkColors(Color.Blue, listOf(Color.Blue, Color.Black))
+                    }
+                }
+            try {
+                withTimeout(10_000) {
+                    val controller = TestController(songs[0])
+                    controller.state.value = PlaybackUiState(currentSong = songs[0], queue = songs, currentQueueIndex = 0)
+                    val vm =
+                        withContext(dispatcher) {
+                            PlayerViewModel(
+                                PlaybackControllerPlayerSession(controller, scope),
+                                imageLoader,
+                                PlatformContext.INSTANCE,
+                                platform,
+                                LyricsRepository(TestLyricsFetcher, LyricsTranslationClient(client)),
+                                service,
+                                MusicVideoResolver(),
+                                scope,
+                            )
+                        }
+                    vm.uiState.first { it.currentSong?.id == songs[0].id }
+                    controller.state.value = PlaybackUiState(currentSong = songs[1], queue = songs, currentQueueIndex = 1)
+                    vm.uiState.first { it.currentSong?.id == songs[1].id && it.currentQueueIndex == 1 }
+                    assertTrue(colorsRequested.tryReceive().isFailure)
+                    assertTrue(thumbnailsRequested.tryReceive().isFailure)
+
+                    visible.value = true
+                    assertEquals(songs[1].thumbnail, colorsRequested.receive())
+                    val firstPrefetch = List(5) { thumbnailsRequested.receive() }.toSet()
+                    assertEquals(songs.subList(2, 7).map { it.thumbnail }.toSet(), firstPrefetch)
+                    visible.value = false
+                    colorsCancelled.await()
+                    assertEquals(firstPrefetch, List(5) { thumbnailsCancelled.receive() }.toSet())
+
+                    controller.state.value = PlaybackUiState(currentSong = songs[2], queue = songs, currentQueueIndex = 2)
+                    vm.uiState.first { it.currentSong?.id == songs[2].id }
+                    val edited = songs[3].copy(thumbnail = "https://i.ytimg.com/vi/edited/hqdefault.jpg")
+                    controller.state.value = PlaybackUiState(currentSong = edited, queue = songs, currentQueueIndex = 3)
+                    vm.uiState.first { it.currentSong?.thumbnail == edited.thumbnail && it.currentQueueIndex == 3 }
+                    assertTrue(colorsRequested.tryReceive().isFailure)
+                    assertTrue(thumbnailsRequested.tryReceive().isFailure)
+
+                    visible.value = true
+                    assertEquals(edited.thumbnail, colorsRequested.receive())
+                    assertEquals(songs.subList(4, 9).map { it.thumbnail }.toSet(), List(5) { thumbnailsRequested.receive() }.toSet())
+                    vm.uiState.first { it.dominantColor == Color.Blue }
+                    assertTrue(colorsRequested.tryReceive().isFailure)
+                }
+            } finally {
+                scope.cancel()
+                service.dispose()
+                imageLoader.shutdown()
+                client.close()
+                dispatcher.close()
                 Settings.replaceSharedForTest(null)
             }
         }

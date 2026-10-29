@@ -13,10 +13,12 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.time.Duration
@@ -81,67 +83,71 @@ fun rememberSmoothLyricsPositionState(
         }
     val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
 
-    LaunchedEffect(enabled, isPlaying, isCasting, songId, frameInterval, boundedMaxPosition) {
+    val visibility = LocalVisualWorkActive.current
+    LaunchedEffect(enabled, isPlaying, isCasting, songId, frameInterval, boundedMaxPosition, visibility) {
         if (!enabled) return@LaunchedEffect
-        val initialPosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
-        smoothPosition.longValue = initialPosition
-        if (!isPlaying || isCasting) {
-            positionFlow.collect { sample ->
-                smoothPosition.longValue = sample.coerceIn(0L, boundedMaxPosition)
-            }
-            return@LaunchedEffect
-        }
-
-        var lastSamplePosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
-        var lastSampleMark = TimeSource.Monotonic.markNow()
-        var sampleUpdated = false
-        var estimate = lastSamplePosition.toDouble()
-        var lastFrameTime = -1L
-
-        coroutineScope {
-            launch {
+        visibility.collectLatest { shown ->
+            if (!shown) return@collectLatest
+            val initialPosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
+            smoothPosition.longValue = initialPosition
+            if (!isPlaying || isCasting) {
                 positionFlow.collect { sample ->
-                    val bounded = sample.coerceIn(0L, boundedMaxPosition)
-                    val prevSample = lastSamplePosition
-                    val sampleElapsedMs = lastSampleMark.elapsedNow().inWholeMilliseconds
-                    lastSamplePosition = bounded
-                    lastSampleMark = TimeSource.Monotonic.markNow()
-                    sampleUpdated = true
-                    if (isPlaybackPositionDiscontinuity(prevSample, bounded, sampleElapsedMs, currentPlaybackSpeed)) {
-                        smoothPosition.longValue = bounded
-                        estimate = bounded.toDouble()
-                        lastFrameTime = -1L
+                    smoothPosition.longValue = sample.coerceIn(0L, boundedMaxPosition)
+                }
+                return@collectLatest
+            }
+
+            var lastSamplePosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
+            var lastSampleMark = TimeSource.Monotonic.markNow()
+            var sampleUpdated = false
+            var estimate = lastSamplePosition.toDouble()
+            var lastFrameTime = -1L
+
+            coroutineScope {
+                launch {
+                    positionFlow.collect { sample ->
+                        val bounded = sample.coerceIn(0L, boundedMaxPosition)
+                        val prevSample = lastSamplePosition
+                        val sampleElapsedMs = lastSampleMark.elapsedNow().inWholeMilliseconds
+                        lastSamplePosition = bounded
+                        lastSampleMark = TimeSource.Monotonic.markNow()
+                        sampleUpdated = true
+                        if (isPlaybackPositionDiscontinuity(prevSample, bounded, sampleElapsedMs, currentPlaybackSpeed)) {
+                            smoothPosition.longValue = bounded
+                            estimate = bounded.toDouble()
+                            lastFrameTime = -1L
+                        }
                     }
                 }
-            }
-            launch {
-                while (true) {
-                    withPlaybackAnimationFrame(frameInterval) { frameTime ->
-                        if (lastFrameTime == -1L) lastFrameTime = frameTime
-                        val elapsed = frameTime - lastFrameTime
-                        lastFrameTime = frameTime
+                launch {
+                    while (true) {
+                        withPlaybackAnimationFrame(frameInterval) { frameTime ->
+                            if (lastFrameTime == -1L) lastFrameTime = frameTime
+                            val elapsed = frameTime - lastFrameTime
+                            lastFrameTime = frameTime
 
-                        estimate =
-                            advanceSmoothPlaybackPosition(
-                                estimate,
-                                elapsed,
-                                currentPlaybackSpeed,
-                                boundedMaxPosition,
-                            )
-
-                        if (sampleUpdated) {
-                            sampleUpdated = false
                             estimate =
-                                correctSmoothEstimate(
+                                advanceSmoothPlaybackPosition(
                                     estimate,
-                                    lastSamplePosition,
-                                    boundedMaxPosition,
-                                    lastSampleMark.elapsedNow().inWholeMilliseconds,
+                                    elapsed,
                                     currentPlaybackSpeed,
+                                    boundedMaxPosition,
                                 )
-                        }
 
-                        smoothPosition.longValue = estimate.toLong()
+                            if (sampleUpdated) {
+                                sampleUpdated = false
+                                estimate =
+                                    correctSmoothEstimate(
+                                        estimate,
+                                        lastSamplePosition,
+                                        boundedMaxPosition,
+                                        lastSampleMark.elapsedNow().inWholeMilliseconds,
+                                        currentPlaybackSpeed,
+                                    )
+                            }
+
+                            smoothPosition.longValue = estimate.toLong()
+                        }
                     }
                 }
             }

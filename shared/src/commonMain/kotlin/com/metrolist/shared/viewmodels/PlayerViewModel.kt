@@ -60,6 +60,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.utils.collectLatestWhileVisible
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
@@ -70,9 +71,11 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -80,12 +83,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
@@ -100,6 +105,8 @@ data class PlayerArtworkColors(
 /** Platform capabilities the shared player needs but cannot implement in common code. */
 interface PlayerPlatformServices {
     val supportsCanvasPreloading: Boolean get() = false
+
+    val artworkVisible: Flow<Boolean> get() = flowOf(true)
 
     /** Extracts the player background colors from a song's artwork, or null when the artwork cannot be read. */
     suspend fun extractArtworkColors(
@@ -181,8 +188,6 @@ class PlayerViewModel(
     private var albumFetchJob: Job? = null
     private var retimeLyricsJob: Job? = null
     private var lyricsOffsetSaveJob: Job? = null
-    private var preloadJob: Job? = null
-    private var colorsJob: Job? = null
     private var lyricsRequestId = 0L
     private var lyricsProviderResultsRequestId = 0L
     private var lyricsRequestKey: String? = null
@@ -303,7 +308,6 @@ class PlayerViewModel(
                 if (preloaded?.musicVideoCanvas == null) song?.let { fetchMusicVideoCanvas(it) }
                 song?.takeIf { it.isVideoSong }?.let { fetchCounterpart(it) }
                 song?.takeIf { it.album?.id == null }?.let(::fetchAlbum)
-                preloadUpcomingThumbnails()
             } else if (
                 Settings.shared.enableAnimatedCovers &&
                 previousSpotifyAnimatedCoverUrl == null &&
@@ -331,20 +335,39 @@ class PlayerViewModel(
                     )
             }.launchIn(viewModelScope)
 
-        combine(
-            playerConnection.currentSong.map { it?.id to it?.thumbnail }.distinctUntilChanged(),
-            snapshotFlow { Settings.shared.playerBackgroundStyle },
-        ) { (id, thumbnail), style ->
-            if (id != null) {
-                extractColors(
-                    id,
+        val artworkVisible = platform.artworkVisible.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        viewModelScope.launch {
+            combine(
+                playerConnection.currentSong.map { it?.id to it?.thumbnail }.distinctUntilChanged(),
+                snapshotFlow { Settings.shared.playerBackgroundStyle },
+            ) { (id, thumbnail), style ->
+                id to
                     thumbnail.takeIf {
-                        style == PlayerBackgroundStyle.GRADIENT ||
-                            style == PlayerBackgroundStyle.ANIMATED_GRADIENT
-                    },
-                )
+                        style == PlayerBackgroundStyle.GRADIENT || style == PlayerBackgroundStyle.ANIMATED_GRADIENT
+                    }
+            }.distinctUntilChanged().collectLatestWhileVisible(artworkVisible) { (id, thumbnail) ->
+                extractColors(id, thumbnail)
             }
-        }.launchIn(viewModelScope)
+        }
+        viewModelScope.launch {
+            combine(
+                playerConnection.queueState,
+                snapshotFlow { Settings.shared.maxImageCacheSize != 0 },
+            ) { queue, cacheEnabled ->
+                if (cacheEnabled && queue.currentIndex >= 0) {
+                    queue.entries
+                        .asSequence()
+                        .drop(queue.currentIndex + 1)
+                        .take(QUEUE_PRELOAD_COUNT)
+                        .mapNotNull { it.song.thumbnail }
+                        .toList()
+                } else {
+                    emptyList()
+                }
+            }.distinctUntilChanged().collectLatestWhileVisible(artworkVisible) { urls ->
+                preloadUpcomingThumbnails(urls)
+            }
+        }
 
         playerConnection.isPlaying
             .onEach { isPlaying ->
@@ -925,43 +948,29 @@ class PlayerViewModel(
 
     // Warm the disk cache without retaining full-size bitmaps for unseen queue entries.
     @OptIn(ExperimentalCoilApi::class)
-    private fun preloadUpcomingThumbnails() {
-        preloadJob?.cancel()
-        if (Settings.shared.maxImageCacheSize == 0) return
-        val songs = playerConnection.queueSongs.value
-        val currentIndex = playerConnection.currentMediaItemIndex.value
-        if (songs.isEmpty() || currentIndex < 0) return
+    private suspend fun preloadUpcomingThumbnails(urls: List<String>) =
+        coroutineScope {
+            urls
+                .map { url ->
+                    async {
+                        val request =
+                            ImageRequest
+                                .Builder(platformContext)
+                                .data(url)
+                                .size(256)
+                                .memoryCachePolicy(CachePolicy.DISABLED)
+                                .decoderFactory(BlackholeDecoder.Factory())
+                                .build()
+                        imageLoader.execute(request)
+                    }
+                }.awaitAll()
+        }
 
-        val startIndex = (currentIndex + 1).coerceAtMost(songs.size)
-        val endIndex = (startIndex + QUEUE_PRELOAD_COUNT).coerceAtMost(songs.size)
-        val urls = (startIndex until endIndex).mapNotNull { songs[it].thumbnail }
-        if (urls.isEmpty()) return
-
-        preloadJob =
-            viewModelScope.launch {
-                urls
-                    .map { url ->
-                        async {
-                            val request =
-                                ImageRequest
-                                    .Builder(platformContext)
-                                    .data(url)
-                                    .size(256)
-                                    .memoryCachePolicy(CachePolicy.DISABLED)
-                                    .decoderFactory(BlackholeDecoder.Factory())
-                                    .build()
-                            imageLoader.execute(request)
-                        }
-                    }.awaitAll()
-            }
-    }
-
-    private fun extractColors(
-        songId: String,
+    private suspend fun extractColors(
+        songId: String?,
         thumbnailUrl: String?,
     ) {
-        colorsJob?.cancel()
-        if (thumbnailUrl == null) {
+        if (songId == null || thumbnailUrl == null) {
             _uiState.value =
                 _uiState.value.copy(
                     dominantColor = DefaultThemeColor,
@@ -971,36 +980,25 @@ class PlayerViewModel(
         }
 
         val cached = gradientColorsCache.remove(thumbnailUrl)?.also { gradientColorsCache[thumbnailUrl] = it }
-        if (cached != null) {
-            _uiState.value =
-                _uiState.value.copy(
-                    dominantColor = cached.dominant,
-                    gradientColors = cached.gradient,
-                )
-            return
-        }
-
-        colorsJob =
-            viewModelScope.launch {
-                val colors =
-                    try {
-                        platform.extractArtworkColors(songId, thumbnailUrl)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        null
-                    }
-                if (colors != null) {
-                    gradientColorsCache[thumbnailUrl] = colors
-                    while (gradientColorsCache.size > 32) gradientColorsCache.remove(gradientColorsCache.keys.first())
-                }
-                if (_uiState.value.currentSong?.id != songId) return@launch
-                _uiState.value =
-                    _uiState.value.copy(
-                        dominantColor = colors?.dominant ?: DefaultThemeColor,
-                        gradientColors = colors?.gradient ?: createDefaultGradient(DefaultThemeColor),
-                    )
+        val colors =
+            cached ?: try {
+                platform.extractArtworkColors(songId, thumbnailUrl)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
             }
+        currentCoroutineContext().ensureActive()
+        if (colors != null) {
+            gradientColorsCache[thumbnailUrl] = colors
+            while (gradientColorsCache.size > 32) gradientColorsCache.remove(gradientColorsCache.keys.first())
+        }
+        if (playerConnection.currentSong.value?.let { it.id == songId && it.thumbnail == thumbnailUrl } != true) return
+        _uiState.value =
+            _uiState.value.copy(
+                dominantColor = colors?.dominant ?: DefaultThemeColor,
+                gradientColors = colors?.gradient ?: createDefaultGradient(DefaultThemeColor),
+            )
     }
 
     private fun createDefaultGradient(color: Color): List<Color> =

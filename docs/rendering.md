@@ -24,6 +24,8 @@ Renderers cache bounded, reduced-resolution, preblurred textures. Rotation must 
 
 Liquid rotation follows playback and visibility. Pause must preserve its angle; crossfades remain independent. Keep connected-button shapes valid during rapid toggles rather than using a spring morph that can produce negative corner sizes.
 
+Desktop lyrics-drawer gradients and liquid backgrounds follow actual playback, retaining their animation phase while paused. Each desktop window independently suspends artwork video, background and wave clocks, and progress interpolation when hidden or minimized, including Hyprland workspace hiding. Showing a window resumes its retained cover decoder and refreshes progress from the current playback sample; keyboard focus does not determine visibility.
+
 ## Playback progress
 
 Playback samples retain their original precision for lyrics, crossfade timing, reporting, casting and video. The shared mobile player's slider and Android mini-player filter display progress to the nearest physical pixel before writing Compose state. Slider resolution follows its measured width; the modern mini-player uses its ring circumference and the vintage mini-player uses its bar width. Elapsed labels and accessibility descriptions use whole seconds from the original position, independently of the rounded track. Dragging and seek commands retain their original precision.
@@ -36,7 +38,7 @@ Backend `PlaybackDisplayStateTest` checks pixel error, invalid inputs, seek and 
 
 Line-only lyrics use playback-rate-adjusted deadlines for line changes, scroll leads, overlaps and trailing holds. The final overlapping group stays highlighted until 800 ms after its latest line end, even when an earlier line ends last. Playback samples re-arm those deadlines after seeks; rate, offset and track changes restart the schedule. Sparse clock updates must not be treated as seeks by the sync engine. Captions use the same deadline clock with their own line-end and visibility boundaries. Word animations retain the smooth clock, and visible gap indicators interpolate only for the duration of the gap. Upcoming inactive lines do not read the live clock; outgoing Apple-style wipes and emphasis retain their animation tails.
 
-Lyrics visibility is separate from playback state: hidden surfaces stop collecting position and seed from the current sample when shown again. Paused, visible lyrics still observe samples to acknowledge seeks. `LyricsDeadlinePositionTest` and `LyricsDeadlineSyncTest` cover deadline timing, cancellation, offsets, rates, seeks, overlaps and gap/hold behavior. Device energy and animation quality still require manual verification.
+Lyrics visibility is separate from playback state: hidden surfaces stop collecting position and seed from the current sample when shown again. Desktop window visibility also cancels line and caption deadline scheduling while hidden or minimized. Paused, visible lyrics still observe samples to acknowledge seeks. `LyricsDeadlinePositionTest` and `LyricsDeadlineSyncTest` cover deadline timing, cancellation, offsets, rates, seeks, overlaps and gap/hold behavior. Device energy and animation quality still require manual verification.
 
 Lyrics edge fades are capped at one quarter of the available height so they cannot overlap the active-line anchor in compact players or while the offset editor is open. Plain lyrics use the same bounded fade lengths for their scroll padding.
 
@@ -59,6 +61,8 @@ Desktop loops by seeking the existing FFmpeg decoder and reopens it only if seek
 Pause covered or hidden animations without unnecessarily recreating their decoders. Desktop `AnimatedCover.active` follows playback and visibility. The mobile player delays mounting until its sheet settles, retains presented covers through gestures, and releases the decoder for lyrics. Returning from lyrics should preserve the selected source's compact artwork layout. Pausing the YouTube Canvas clock must not reset its clip index.
 
 Desktop player canvases crop portrait frames to fill the artwork slot. Show static artwork until the first frame arrives, and restore it if video playback ends.
+
+Android UI theme and gradient extraction and upcoming queue thumbnail warming run only while an activity is visible and the screen is interactive. Hiding cancels in-flight work; returning analyzes the current cover and warms thumbnails from the current queue position, without replaying hidden track changes. Media-session, notification and widget artwork retain their independent lifetimes.
 
 ## Android system colors
 
@@ -84,5 +88,7 @@ Database version 57 adds `lyrics.isUserSelected` without rebuilding or clearing 
 ./gradlew :shared:desktopTest --tests 'com.metrolist.shared.ui.components.ArtworkTextureTest' --tests 'com.metrolist.shared.ui.player.CanvasLayersTest'
 ./gradlew :androidApp:testDebugUnitTest --tests com.metrolist.android.ui.theme.SystemDynamicColorSchemeTest
 ```
+
+`VisibleWorkTest` and `PlayerArtworkTest` cover cancellation and current-only resumption of palettes and queue thumbnails. Also verify screen-off/background playback and return on Android, and pause, minimize, tray restore and Hyprland workspace changes with both desktop windows open.
 
 These are backend checks, not native rendering tests. On devices, compare square and portrait covers, fallback Android APIs, crossfades, pause/resume, covered players, lyrics transitions and caption controls. Check entering and leaving fullscreen lyrics with the hide-status-bar setting both on and off; the controls and collapsed queue area should move together without a mid-transition jump. Test Samsung light/dark palettes and accessibility contrast separately. Keep the expanded desktop background under the caption area while applying insets to controls. Compare CPU/GPU energy as well as frame time when changing shaders.

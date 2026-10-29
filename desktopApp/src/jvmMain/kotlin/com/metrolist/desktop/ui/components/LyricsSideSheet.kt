@@ -258,7 +258,11 @@ fun LyricsDrawer(
                     }
 
                     PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
-                        PlayerGradientBackground(getGradientColors(activeSeedColor), animate = true) {
+                        PlayerGradientBackground(
+                            getGradientColors(activeSeedColor),
+                            animate = true,
+                            active = PlayerState.isPlaying && drawerOpen,
+                        ) {
                             drawerContent()
                         }
                     }
@@ -285,7 +289,11 @@ fun LyricsDrawer(
                     }
 
                     PlayerBackgroundStyle.LIQUID -> {
-                        LiquidBackground(artworkUrl = PlayerState.currentArtworkUrl)
+                        LiquidBackground(
+                            artworkUrl = PlayerState.currentArtworkUrl,
+                            isPlaying = PlayerState.isPlaying,
+                            visible = drawerOpen,
+                        )
                         drawerContent()
                     }
 

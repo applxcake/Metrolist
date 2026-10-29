@@ -26,6 +26,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Precision
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.time.Duration.Companion.milliseconds
 
 internal data class LayerArt(
@@ -126,15 +127,19 @@ fun LiquidBackground(
 
     // Rotations take over a minute per turn, so 20fps is visually identical and lets the display idle between frames.
     val rotationTimeMs = remember { mutableLongStateOf(globalLiquidRotationTimeMs) }
+    val visibility = LocalVisualWorkActive.current
     val rotationEnabled = animate && isPlaying && visible
-    LaunchedEffect(rotationEnabled) {
+    LaunchedEffect(rotationEnabled, visibility) {
         if (!rotationEnabled) return@LaunchedEffect
-        val origin = withFrameMillis { it } - rotationTimeMs.longValue
-        while (true) {
-            withPlaybackAnimationFrame(50.milliseconds) {
-                val cur = it - origin
-                rotationTimeMs.longValue = cur
-                globalLiquidRotationTimeMs = cur
+        visibility.collectLatest { shown ->
+            if (!shown) return@collectLatest
+            val origin = withFrameMillis { it } - rotationTimeMs.longValue
+            while (true) {
+                withPlaybackAnimationFrame(50.milliseconds) {
+                    val cur = it - origin
+                    rotationTimeMs.longValue = cur
+                    globalLiquidRotationTimeMs = cur
+                }
             }
         }
     }

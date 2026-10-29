@@ -15,17 +15,17 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.theme.extractThemeColor
+import com.metrolist.android.utils.artworkUiVisible
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.canonicalArtworkUrl
+import com.metrolist.shared.utils.collectLatestWhileVisible
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -67,7 +67,7 @@ class PlaybackViewModel(
     // null means "no artwork colour": the theme then falls back to the regular (non-artwork) palette.
     private val _seedColor = MutableStateFlow<Color?>(null)
     val seedColor: StateFlow<Color?> = _seedColor.asStateFlow()
-    private var colorExtractionJob: Job? = null
+    private var seedArtworkUrl: String? = null
 
     val hasMedia: StateFlow<Boolean> =
         currentSong
@@ -81,44 +81,43 @@ class PlaybackViewModel(
                 snapshotFlow { Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme },
             ) { thumbnail, enabled -> thumbnail.takeIf { enabled } }
                 .distinctUntilChanged()
-                .collectLatest { url ->
+                .collectLatestWhileVisible(artworkUiVisible(application)) { url ->
                     if (url != null) {
                         extractColor(url)
                     } else {
-                        colorExtractionJob?.cancel()
+                        seedArtworkUrl = null
                         _seedColor.value = null
                     }
                 }
         }
     }
 
-    private fun extractColor(url: String) {
-        colorExtractionJob?.cancel()
-        colorExtractionJob =
-            viewModelScope.launch {
-                try {
-                    val request =
-                        ImageRequest
-                            .Builder(getApplication())
-                            .data(canonicalArtworkUrl(url))
-                            .size(128, 128)
-                            .allowHardware(false)
-                            .build()
-                    val result = imageLoader.execute(request)
-                    _seedColor.value =
-                        if (result is SuccessResult) {
-                            val bitmap = result.image.toBitmap()
-                            withContext(Dispatchers.Default) { bitmap.extractThemeColor() }
-                        } else {
-                            // Never keep the previous song's colour for artwork that failed to load.
-                            null
-                        }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    _seedColor.value = null
+    private suspend fun extractColor(url: String) {
+        if (seedArtworkUrl == url) return
+        try {
+            val request =
+                ImageRequest
+                    .Builder(getApplication())
+                    .data(canonicalArtworkUrl(url))
+                    .size(128, 128)
+                    .allowHardware(false)
+                    .build()
+            val result = imageLoader.execute(request)
+            _seedColor.value =
+                if (result is SuccessResult) {
+                    val bitmap = result.image.toBitmap()
+                    withContext(Dispatchers.Default) { bitmap.extractThemeColor() }
+                } else {
+                    // Never keep the previous song's colour for artwork that failed to load.
+                    null
                 }
-            }
+            seedArtworkUrl = url.takeIf { result is SuccessResult }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            seedArtworkUrl = null
+            _seedColor.value = null
+        }
     }
 
     fun togglePlayPause() = playerConnection.togglePlayPause()

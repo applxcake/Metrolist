@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -66,49 +67,56 @@ internal fun deadlineLyricsPositions(
     isCasting: Boolean,
     playbackSpeed: Float,
     timingOffsetMs: Int,
+    visibility: StateFlow<Boolean>,
     timeSource: TimeSource = TimeSource.Monotonic,
     anchor: LyricsPlaybackAnchor = LyricsPlaybackAnchor(initial.positionMs, isPlaying, playbackSpeed, timeSource),
 ): Flow<LyricsDeadlinePosition> =
     channelFlow {
         var published = initial
-        var firstSample = true
-        positionFlow.collectLatest { rawSample ->
-            val sample = rawSample.coerceAtLeast(0L)
-            val mark = timeSource.markNow()
-            val isSeek =
-                anchor.needsReseed || sample < anchor.positionMs ||
-                    isPlaybackPositionDiscontinuity(
-                        anchor.positionMs,
-                        sample,
-                        if (anchor.isPlaying) anchor.mark.elapsedNow().inWholeMilliseconds else 0L,
-                        anchor.playbackSpeed,
-                    )
-            anchor.needsReseed = false
-            anchor.positionMs = sample
-            anchor.mark = mark
-            anchor.isPlaying = isPlaying
-            anchor.playbackSpeed = playbackSpeed
-            val generation = published.seekGeneration + if (isSeek) 1 else 0
-            if (firstSample || isSeek || !isPlaying || isCasting ||
-                nextLyricsDeadlineIndex(deadlines, sample + timingOffsetMs) !=
-                nextLyricsDeadlineIndex(deadlines, published.positionMs + timingOffsetMs)
-            ) {
-                published = LyricsDeadlinePosition(sample, generation)
-                send(published)
+        visibility.collectLatest { shown ->
+            if (!shown) {
+                anchor.needsReseed = true
+                return@collectLatest
             }
-            firstSample = false
-            if (!isPlaying || isCasting || !playbackSpeed.isFinite() || playbackSpeed <= 0f) return@collectLatest
-
-            while (true) {
-                val position = sample + (mark.elapsedNow().inWholeMilliseconds * playbackSpeed.toDouble()).toLong()
-                if (nextLyricsDeadlineIndex(deadlines, position + timingOffsetMs) !=
+            var firstSample = true
+            positionFlow.collectLatest sample@{ rawSample ->
+                val sample = rawSample.coerceAtLeast(0L)
+                val mark = timeSource.markNow()
+                val isSeek =
+                    anchor.needsReseed || sample < anchor.positionMs ||
+                        isPlaybackPositionDiscontinuity(
+                            anchor.positionMs,
+                            sample,
+                            if (anchor.isPlaying) anchor.mark.elapsedNow().inWholeMilliseconds else 0L,
+                            anchor.playbackSpeed,
+                        )
+                anchor.needsReseed = false
+                anchor.positionMs = sample
+                anchor.mark = mark
+                anchor.isPlaying = isPlaying
+                anchor.playbackSpeed = playbackSpeed
+                val generation = published.seekGeneration + if (isSeek) 1 else 0
+                if (firstSample || isSeek || !isPlaying || isCasting ||
+                    nextLyricsDeadlineIndex(deadlines, sample + timingOffsetMs) !=
                     nextLyricsDeadlineIndex(deadlines, published.positionMs + timingOffsetMs)
                 ) {
-                    published = LyricsDeadlinePosition(position, generation)
+                    published = LyricsDeadlinePosition(sample, generation)
                     send(published)
                 }
-                val waitMs = nextLyricsDeadlineDelay(deadlines, position + timingOffsetMs, playbackSpeed) ?: break
-                delay(waitMs)
+                firstSample = false
+                if (!isPlaying || isCasting || !playbackSpeed.isFinite() || playbackSpeed <= 0f) return@sample
+
+                while (true) {
+                    val position = sample + (mark.elapsedNow().inWholeMilliseconds * playbackSpeed.toDouble()).toLong()
+                    if (nextLyricsDeadlineIndex(deadlines, position + timingOffsetMs) !=
+                        nextLyricsDeadlineIndex(deadlines, published.positionMs + timingOffsetMs)
+                    ) {
+                        published = LyricsDeadlinePosition(position, generation)
+                        send(published)
+                    }
+                    val waitMs = nextLyricsDeadlineDelay(deadlines, position + timingOffsetMs, playbackSpeed) ?: break
+                    delay(waitMs)
+                }
             }
         }
     }
@@ -128,7 +136,8 @@ internal fun rememberDeadlineLyricsPositionState(
     // Keep actual sample history across rate/pause restarts; the last published deadline can be seconds old.
     val anchor =
         remember(songId) { LyricsPlaybackAnchor(positionFlow.value.coerceAtLeast(0L), isPlaying, playbackSpeed, TimeSource.Monotonic) }
-    LaunchedEffect(positionFlow, deadlines, enabled, isPlaying, songId, timingOffsetMs, isCasting, playbackSpeed) {
+    val visibility = LocalVisualWorkActive.current
+    LaunchedEffect(positionFlow, deadlines, enabled, isPlaying, songId, timingOffsetMs, isCasting, playbackSpeed, visibility) {
         if (!enabled) {
             anchor.needsReseed = true
             return@LaunchedEffect
@@ -141,6 +150,7 @@ internal fun rememberDeadlineLyricsPositionState(
             isCasting,
             playbackSpeed,
             timingOffsetMs,
+            visibility,
             anchor = anchor,
         ).collect { position.value = it }
     }

@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,7 @@ import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.LiquidBackground
+import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.supportsNativeBlur
@@ -77,6 +79,7 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -729,9 +732,10 @@ fun PlayerGradientBackground(
     colors: List<Color>,
     animate: Boolean,
     modifier: Modifier = Modifier,
+    active: Boolean = true,
     content: @Composable () -> Unit = {},
 ) {
-    val stops = rememberAnimatedGradientStops(remember(colors) { playerGradientStops(colors) }, animate)
+    val stops = rememberAnimatedGradientStops(remember(colors) { playerGradientStops(colors) }, animate, active)
     Box(
         modifier.fillMaxSize().drawBehind {
             val colorStops = stops()
@@ -753,6 +757,7 @@ internal fun playerGradientStops(colors: List<Color>): Array<Pair<Float, Color>>
 internal fun rememberAnimatedGradientStops(
     gradientColorStops: Array<Pair<Float, Color>>,
     animate: Boolean,
+    active: Boolean = true,
 ): () -> Array<Pair<Float, Color>> {
     val transitioningStops =
         gradientColorStops
@@ -761,20 +766,23 @@ internal fun rememberAnimatedGradientStops(
                 position to animatedColor
             }.toTypedArray()
     if (!animate || transitioningStops.size < 2) return { transitioningStops }
-    val motionEnabled = LocalPlayerBackgroundAnimating.current
+    val motionEnabled = LocalPlayerBackgroundAnimating.current && active
+    val visibility = LocalVisualWorkActive.current
 
     val colors = transitioningStops.map { it.second }
     var gradientPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(colors.size, motionEnabled) {
+    LaunchedEffect(colors.size, motionEnabled, visibility) {
         if (!motionEnabled) return@LaunchedEffect
-        var lastUpdateTime = withFrameMillis { it }
-        while (true) {
-            delay(50.milliseconds)
-            // Frame clock suspends while the activity is stopped, so the loop idles in the background.
-            val updateTime = withFrameMillis { it }
-            val elapsedMillis = (updateTime - lastUpdateTime).coerceIn(0L, 100L)
-            gradientPhase = (gradientPhase + elapsedMillis * 0.00025f) % colors.size
-            lastUpdateTime = updateTime
+        visibility.collectLatest { shown ->
+            if (!shown) return@collectLatest
+            var lastUpdateTime = withFrameMillis { it }
+            while (true) {
+                delay(50.milliseconds)
+                val updateTime = withFrameMillis { it }
+                val elapsedMillis = (updateTime - lastUpdateTime).coerceIn(0L, 100L)
+                gradientPhase = (gradientPhase + elapsedMillis * 0.00025f) % colors.size
+                lastUpdateTime = updateTime
+            }
         }
     }
 

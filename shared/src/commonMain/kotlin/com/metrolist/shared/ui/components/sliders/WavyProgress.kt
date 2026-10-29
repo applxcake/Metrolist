@@ -49,7 +49,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlin.math.max
 import kotlin.math.min
@@ -65,19 +67,23 @@ fun rememberWavePhase(
     cycleMillis: Long,
 ): State<Float> {
     val phase = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(running, cycleMillis) {
+    val visibility = LocalVisualWorkActive.current
+    LaunchedEffect(running, cycleMillis, visibility) {
         if (!running) return@LaunchedEffect
-        var previousFrame = withFrameMillis { it }
-        while (isActive) {
-            delay(WAVE_IDLE_DELAY_MS)
-            var stepped = false
-            while (!stepped) {
-                withFrameMillis { time ->
-                    // Just under 1/30 s, so 60, 90 and 120 Hz vsync all land on 30 fps.
-                    if (time - previousFrame >= WAVE_FRAME_INTERVAL_MS) {
-                        phase.floatValue = (phase.floatValue + (time - previousFrame).toFloat() / cycleMillis) % 1f
-                        previousFrame = time
-                        stepped = true
+        visibility.collectLatest { shown ->
+            if (!shown) return@collectLatest
+            var previousFrame = withFrameMillis { it }
+            while (isActive) {
+                delay(WAVE_IDLE_DELAY_MS)
+                var stepped = false
+                while (!stepped) {
+                    withFrameMillis { time ->
+                        // Just under 1/30 s, so 60, 90 and 120 Hz vsync all land on 30 fps.
+                        if (time - previousFrame >= WAVE_FRAME_INTERVAL_MS) {
+                            phase.floatValue = (phase.floatValue + (time - previousFrame).toFloat() / cycleMillis) % 1f
+                            previousFrame = time
+                            stepped = true
+                        }
                     }
                 }
             }

@@ -158,9 +158,8 @@ fun FullscreenPlayerView(
             -> {
                 PlayerGradientBackground(
                     getGradientColors(seedColor),
-                    animate =
-                        playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT &&
-                            PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
+                    animate = playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                    active = PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
                 )
             }
 

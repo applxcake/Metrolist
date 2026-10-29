@@ -45,6 +45,7 @@ class LyricsDeadlinePositionTest {
                         false,
                         1f,
                         0,
+                        MutableStateFlow(true),
                         testScheduler.timeSource,
                     ).collect { updates.add(it) }
                 }
@@ -64,6 +65,64 @@ class LyricsDeadlinePositionTest {
         }
 
     @Test
+    fun hiddenWindowsCancelDeadlinesAndReseedFromTheCurrentSample() =
+        runTest {
+            for (playing in listOf(true, false)) {
+                val samples = MutableStateFlow(0L)
+                val visibility = MutableStateFlow(false)
+                val updates = mutableListOf<LyricsDeadlinePosition>()
+                val job =
+                    backgroundScope.launch {
+                        deadlineLyricsPositions(
+                            samples,
+                            listOf(2_000L, 8_000L, 10_000L),
+                            LyricsDeadlinePosition(0L),
+                            playing,
+                            false,
+                            1f,
+                            0,
+                            visibility,
+                            testScheduler.timeSource,
+                        ).collect { updates.add(it) }
+                    }
+                runCurrent()
+                assertEquals(0, samples.subscriptionCount.value)
+                samples.value = 1_000L
+                advanceTimeBy(1_000)
+                runCurrent()
+                assertTrue(updates.isEmpty())
+
+                visibility.value = true
+                runCurrent()
+                assertEquals(1, samples.subscriptionCount.value)
+                assertEquals(listOf(LyricsDeadlinePosition(1_000L, 1)), updates)
+
+                visibility.value = false
+                runCurrent()
+                assertEquals(0, samples.subscriptionCount.value)
+                samples.value = 7_000L
+                advanceTimeBy(6_000)
+                runCurrent()
+                assertEquals(1, updates.size)
+
+                visibility.value = true
+                runCurrent()
+                assertEquals(1, samples.subscriptionCount.value)
+                assertEquals(LyricsDeadlinePosition(7_000L, 2), updates.last())
+                advanceTimeBy(1_000)
+                runCurrent()
+                assertEquals(LyricsDeadlinePosition(if (playing) 8_000L else 7_000L, 2), updates.last())
+
+                samples.value = 8_500L
+                runCurrent()
+                assertEquals(8_500L, updates.last().positionMs)
+                job.cancel()
+                runCurrent()
+                assertEquals(0, samples.subscriptionCount.value)
+            }
+        }
+
+    @Test
     fun seeksCancelOldDeadlinesIncludingSmallBackwardSeeks() =
         runTest {
             val samples = MutableStateFlow(0L)
@@ -77,6 +136,7 @@ class LyricsDeadlinePositionTest {
                     false,
                     1f,
                     0,
+                    MutableStateFlow(true),
                     testScheduler.timeSource,
                 ).collect { updates.add(it) }
             }
@@ -102,8 +162,17 @@ class LyricsDeadlinePositionTest {
             val samples = MutableStateFlow(0L)
             val updates = mutableListOf<LyricsDeadlinePosition>()
             backgroundScope.launch {
-                deadlineLyricsPositions(samples, listOf(1_000L), LyricsDeadlinePosition(0L), true, false, 2f, 500, testScheduler.timeSource)
-                    .collect { updates.add(it) }
+                deadlineLyricsPositions(
+                    samples,
+                    listOf(1_000L),
+                    LyricsDeadlinePosition(0L),
+                    true,
+                    false,
+                    2f,
+                    500,
+                    MutableStateFlow(true),
+                    testScheduler.timeSource,
+                ).collect { updates.add(it) }
             }
             runCurrent()
             advanceTimeBy(249)
@@ -138,6 +207,7 @@ class LyricsDeadlinePositionTest {
                             casting,
                             speed,
                             0,
+                            MutableStateFlow(true),
                             testScheduler.timeSource,
                         ).collect { updates.add(it) }
                     }
@@ -173,6 +243,7 @@ class LyricsDeadlinePositionTest {
                     false,
                     speed,
                     0,
+                    MutableStateFlow(true),
                     testScheduler.timeSource,
                     anchor,
                 ).collect { updates.add(it) }

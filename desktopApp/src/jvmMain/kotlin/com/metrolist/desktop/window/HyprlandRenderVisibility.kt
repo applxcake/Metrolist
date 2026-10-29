@@ -42,11 +42,14 @@ import java.util.concurrent.atomic.AtomicReference
 
 // Off-workspace buffer swaps can block the EDT and delay media commands on Hyprland (#345).
 @Composable
-internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
+internal fun ObserveHyprlandRenderVisibility(
+    window: ComposeWindow,
+    onVisibilityChanged: (Boolean) -> Unit,
+) {
     val instance = System.getenv("HYPRLAND_INSTANCE_SIGNATURE")?.takeIf(String::isNotBlank) ?: return
     val runtime = System.getenv("XDG_RUNTIME_DIR")?.takeIf(String::isNotBlank) ?: return
     val scope = rememberCoroutineScope()
-    DisposableEffect(window, instance, runtime) {
+    DisposableEffect(window, instance, runtime, onVisibilityChanged) {
         val title = AtomicReference(window.title)
         val listener = PropertyChangeListener { title.set(window.title) }
         window.addPropertyChangeListener("title", listener)
@@ -57,6 +60,7 @@ internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
             scope.launch(Dispatchers.IO) {
                 suspend fun setVisible(visible: Boolean) {
                     withContext(Dispatchers.Main) {
+                        onVisibilityChanged(visible)
                         // Skiko's Linux redrawer skips non-showing layers, preserving its normal vsync/frame limiter.
                         window.findSkiaLayer()?.let { layer ->
                             if (layer.isVisible != visible) {

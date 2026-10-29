@@ -144,8 +144,8 @@ import com.metrolist.desktop.utils.WindowsAppIdentity
 import com.metrolist.desktop.utils.configureLinuxWebKitRenderer
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
 import com.metrolist.desktop.utils.resolveDesktopSeedColor
-import com.metrolist.desktop.window.ObserveHyprlandRenderVisibility
 import com.metrolist.desktop.window.WindowFrame
+import com.metrolist.desktop.window.WindowVisibility
 import com.metrolist.desktop.window.restoreWindowPosition
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
@@ -1167,8 +1167,6 @@ private fun runDesktopApp(args: Array<String>) {
                 }
             }
 
-            ObserveHyprlandRenderVisibility(window)
-
             DisposableEffect(window) {
                 var preMinimizePlacement: WindowPlacement? = null
 
@@ -1309,21 +1307,23 @@ private fun runDesktopApp(args: Array<String>) {
 
             val areWeInDarkMode = remember { mutableStateOf(false) }
 
-            WindowFrame(
-                onCloseRequest = { onClose() },
-                lastNormalPlacement = lastNormalPlacement.value,
-                darkTheme = areWeInDarkMode.value,
-                state = windowState,
-            ) { _, contentInset, onMaximized, toggleFullscreen ->
-                CompositionLocalProvider(LocalCaptionBarInsets provides contentInset) {
-                    WaylandDensityProvider {
-                        App(
-                            navigator = navigator,
-                            onMaximized = { onMaximized() },
-                            toggleWindowFullscreen = toggleFullscreen,
-                            checkDarkMode = { areWeInDarkMode.value = it },
-                            isLinux = isLinux,
-                        )
+            WindowVisibility(window) {
+                WindowFrame(
+                    onCloseRequest = { onClose() },
+                    lastNormalPlacement = lastNormalPlacement.value,
+                    darkTheme = areWeInDarkMode.value,
+                    state = windowState,
+                ) { _, contentInset, onMaximized, toggleFullscreen ->
+                    CompositionLocalProvider(LocalCaptionBarInsets provides contentInset) {
+                        WaylandDensityProvider {
+                            App(
+                                navigator = navigator,
+                                onMaximized = { onMaximized() },
+                                toggleWindowFullscreen = toggleFullscreen,
+                                checkDarkMode = { areWeInDarkMode.value = it },
+                                isLinux = isLinux,
+                            )
+                        }
                     }
                 }
             }
