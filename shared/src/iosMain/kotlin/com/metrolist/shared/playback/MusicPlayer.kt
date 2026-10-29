@@ -646,7 +646,8 @@ class MusicPlayer internal constructor(
         if (reusablePrepared == null && !audioProcessingReady) {
             installIosAudioProcessingTap(asset, playerItem, audioTapGain) { installed ->
                 scope.launch(Dispatchers.Main.immediate) {
-                    if (player.currentItem !== playerItem) return@launch
+                    // currentItem may return a different Kotlin wrapper, so compare the native items.
+                    if (player.currentItem != playerItem) return@launch
                     audioTapInstalled = installed
                     audioProcessingReady = true
                     applyPlaybackVolume()
@@ -973,7 +974,7 @@ class MusicPlayer internal constructor(
                     if (preparedPlayback === prepared) {
                         updatePreparedPlayback(_currentPosition.value, _duration.value)
                     }
-                    if (player.currentItem === item) {
+                    if (player.currentItem == item) {
                         audioTapInstalled = installed
                         audioProcessingReady = true
                         applyPlaybackVolume()
