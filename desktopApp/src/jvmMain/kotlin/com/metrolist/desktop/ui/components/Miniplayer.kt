@@ -203,7 +203,7 @@ private fun StandardMiniplayer(
                 if (Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                     AsyncImage(
                         url = PlayerState.currentArtworkUrl ?: "",
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(if (OsUtil.isWindows) 6.dp else 16.dp)).blur(64.dp),
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(if (OsUtil.isWindows) 6.dp else 16.dp)).blur(60.dp),
                         contentScale = ContentScale.Crop,
                     )
                 }

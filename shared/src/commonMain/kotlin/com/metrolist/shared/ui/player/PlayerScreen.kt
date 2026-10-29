@@ -944,7 +944,7 @@ fun PlayerScreen(
                                     PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
                                         BlurredArtworkBackground(
                                             url = backgroundUrl,
-                                            modifier = Modifier.fillMaxSize().alpha(0.6f),
+                                            modifier = Modifier.fillMaxSize(),
                                             blurRadiusPx = PLAYER_BACKGROUND_BLUR_RADIUS_PX,
                                             pendingScrimAlpha = 0.8f,
                                         )

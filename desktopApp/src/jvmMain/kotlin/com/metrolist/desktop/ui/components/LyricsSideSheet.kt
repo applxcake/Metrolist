@@ -271,7 +271,7 @@ fun LyricsDrawer(
                                     .graphicsLayer {
                                         scaleX = 1.6f
                                         scaleY = 1.6f
-                                    }.blur(80.dp),
+                                    }.blur(60.dp),
                         ) {
                             AsyncImage(
                                 url = PlayerState.currentArtworkUrl ?: "",

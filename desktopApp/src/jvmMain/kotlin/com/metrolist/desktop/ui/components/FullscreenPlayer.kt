@@ -165,7 +165,7 @@ fun FullscreenPlayerView(
             }
 
             PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(80.dp)) {
+                Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(60.dp)) {
                     AsyncImage(
                         url = PlayerState.currentArtworkUrl ?: "",
                         modifier = Modifier.fillMaxSize(),
@@ -173,7 +173,7 @@ fun FullscreenPlayerView(
                         contentScale = ContentScale.Crop,
                     )
                 }
-                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)))
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
             }
 
             PlayerBackgroundStyle.LIQUID -> {

@@ -715,12 +715,12 @@ internal const val LANDSCAPE_ARTWORK_HEIGHT_FRACTION = 0.82f
 internal const val LANDSCAPE_ARTWORK_CONTROLS_WIDTH_FRACTION = 0.85f
 internal val LandscapePlayerArtworkCornerRadius get() = uiEnhanced(16.dp, 28.dp)
 private const val LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA = 0.48f
-internal const val PLAYER_BACKGROUND_BLUR_RADIUS_PX = 100f
+internal const val PLAYER_BACKGROUND_BLUR_RADIUS_PX = 60f
 private const val LYRICS_BACKGROUND_BLUR_RADIUS_PX = 180f
 private val FullscreenBackdropBlurRadius = 48.dp
 private val FullscreenBottomBlurRadius = 96.dp
 private const val BLURRED_ARTWORK_SCRIM_ALPHA = 0.12f
-internal const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.68f
+internal const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.5f
 internal const val LEGACY_BLUR_FALLBACK_SCRIM_ALPHA = 0.56f
 
 /** Vertical gradient behind the player; [animate] slowly cycles through [colors]. */
