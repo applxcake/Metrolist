@@ -131,8 +131,8 @@ fun SharedIntegrationsScreen(
     modifier: Modifier = Modifier,
 ) {
     DisposableEffect(host.platform) {
-        if (host.platform == SettingsPlatform.IOS) discordSettingsVisible = true
-        onDispose { if (host.platform == SettingsPlatform.IOS) discordSettingsVisible = false }
+        discordSettingsVisible = true
+        onDispose { discordSettingsVisible = false }
     }
     val scope = rememberCoroutineScope()
     val accessToken by DiscordRpcManager.accessTokenFlow.collectAsState()

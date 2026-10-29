@@ -49,6 +49,7 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
+import com.metrolist.shared.discord.observeDiscordInitialization
 import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.settings.BlockedContent
@@ -205,15 +206,19 @@ class App :
             Timber.plant(Timber.DebugTree())
         }
 
-        DiscordTokenStore.init(this)
-        DiscordRpcManager.init(GlobalYouTube.client)
-
         val koinStart = SystemClock.elapsedRealtime()
         startKoin {
             androidContext(this@App)
             modules(coreModule, sharedModule, appModule)
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
+
+        get<CoroutineScope>().launch(Dispatchers.Main.immediate) {
+            observeDiscordInitialization {
+                DiscordTokenStore.init(this@App)
+                DiscordRpcManager.init(GlobalYouTube.client)
+            }
+        }
 
         get<CoroutineScope>().launch {
             // Each launcher alias costs a binder call to the package manager; keep them off the splash-screen path.

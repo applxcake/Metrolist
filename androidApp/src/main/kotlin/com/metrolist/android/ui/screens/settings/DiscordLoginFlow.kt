@@ -13,6 +13,9 @@ import androidx.core.net.toUri
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordAuthSessionStore
 import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.discord.DiscordTokenStore
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,9 @@ object DiscordLoginFlow {
         exchanging = true
         scope.launch {
             try {
+                // OAuth can return to a new process while presence is still disabled.
+                DiscordTokenStore.init(AndroidContextProvider.applicationContext)
+                DiscordRpcManager.init(GlobalYouTube.client)
                 val result =
                     withContext(Dispatchers.IO) {
                         DiscordRpcManager.auth.exchangeCode(code, session.pkceVerifier, session.state, session.state)

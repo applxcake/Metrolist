@@ -63,6 +63,27 @@ class DiscordGatewayCancellationTest {
         }
 
     @Test
+    fun suspendingTheGatewayCancelsAnUnfinishedHandshake() =
+        runTest {
+            val connectionScope = CoroutineScope(coroutineContext + SupervisorJob())
+            val handshakeStarted = CompletableDeferred<Unit>()
+            val handshakeCancelled = CompletableDeferred<Unit>()
+            val client = delayedHandshakeClient(handshakeStarted, handshakeCancelled)
+            val gateway = DiscordGateway("test-app", { "test-token" }, connectionScope, client)
+            try {
+                val connect = launch { gateway.connect() }
+                handshakeStarted.await()
+                gateway.suspendConnection()
+                runCurrent()
+                assertTrue(handshakeCancelled.isCompleted)
+                assertTrue(connect.isCancelled)
+            } finally {
+                connectionScope.cancel()
+                client.close()
+            }
+        }
+
+    @Test
     fun cancellingTheConnectionScopeReleasesTheConnectWaiter() =
         runTest {
             val connectionScope = CoroutineScope(coroutineContext + SupervisorJob())

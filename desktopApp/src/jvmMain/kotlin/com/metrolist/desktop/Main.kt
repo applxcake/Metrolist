@@ -155,6 +155,7 @@ import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.db.DesktopDatabaseVersionException
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.discord.observeDiscordInitialization
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
@@ -845,8 +846,9 @@ private fun runDesktopApp(args: Array<String>) {
 
     // Content region and language are resolved and applied by applyContentRegion below.
 
-    DiscordRpcManager
-        .init(GlobalYouTube.client)
+    applicationScope.launch {
+        observeDiscordInitialization { DiscordRpcManager.init(GlobalYouTube.client) }
+    }
 
     LastFM.initialize(
         apiKey = BuildConfig.LASTFM_API_KEY,

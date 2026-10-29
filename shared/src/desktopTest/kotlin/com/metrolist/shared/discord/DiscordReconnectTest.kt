@@ -3,6 +3,8 @@ package com.metrolist.shared.discord
 import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.MetrolistClock
+import com.metrolist.shared.youtube.playback.PlaybackNetworkState
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -288,10 +290,189 @@ class DiscordReconnectTest {
             }
         }
 
+    @Test
+    fun idleClosesTheSocketAndHeartbeatThenResumeReplaysTheLatestPresence() =
+        runTest {
+            withManager(refreshAvailable = true, settingsVisible = false) { server, _ ->
+                DiscordRpcManager.setActivity(activity("First"), "first")
+                runCurrent()
+                DiscordRpcManager.clear()
+                runCurrent()
+                advanceTimeBy(29_999)
+                runCurrent()
+                assertEquals(DiscordRpcManager.Status.Connected, DiscordRpcManager.connectionStatus.value)
+                advanceTimeBy(1)
+                runCurrent()
+                assertEquals(DiscordRpcManager.Status.Disconnected, DiscordRpcManager.connectionStatus.value)
+                assertTrue(server.clears > 0)
+                val connections = server.connections
+                val heartbeats = server.heartbeats
+                advanceTimeBy(120_000)
+                runCurrent()
+                assertEquals(connections, server.connections)
+                assertEquals(heartbeats, server.heartbeats)
+                assertEquals("refreshed-token", DiscordTokenStore.retrieve())
+
+                DiscordRpcManager.setActivity(activity("Latest"), "latest")
+                runCurrent()
+                assertEquals(connections + 1, server.connections)
+                assertEquals(DiscordRpcManager.Status.Connected, DiscordRpcManager.connectionStatus.value)
+                advanceTimeBy(5_001)
+                runCurrent()
+                assertEquals("Latest", server.lastDetails)
+            }
+        }
+
+    @Test
+    fun resumingDuringTheGracePeriodKeepsTheExistingConnection() =
+        runTest {
+            withManager(refreshAvailable = true, settingsVisible = false) { server, _ ->
+                DiscordRpcManager.setActivity(activity("First"), "first")
+                runCurrent()
+                val connections = server.connections
+                DiscordRpcManager.clear()
+                runCurrent()
+                advanceTimeBy(20_000)
+                DiscordRpcManager.setActivity(activity("Resumed"), "first")
+                runCurrent()
+                advanceTimeBy(20_000)
+                runCurrent()
+                assertEquals(connections, server.connections)
+                assertEquals(DiscordRpcManager.Status.Connected, DiscordRpcManager.connectionStatus.value)
+                assertEquals("Resumed", server.lastDetails)
+            }
+        }
+
+    @Test
+    fun offlineCancelsGatewayBackoffAndReconnectsOnlyAfterConnectivityReturns() =
+        runTest {
+            withManager(refreshAvailable = true) { server, _ ->
+                DiscordRpcManager.setActivity(activity("Track"), "song")
+                runCurrent()
+                server.closeRemote(4008)
+                runCurrent()
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("offline", connected = false))
+                runCurrent()
+                DiscordRpcManager.setActivity(activity("Latest offline track"), "new-song")
+                val connections = server.connections
+                advanceTimeBy(120_000)
+                runCurrent()
+                assertEquals(connections, server.connections)
+                assertEquals(DiscordRpcManager.Status.Disconnected, DiscordRpcManager.connectionStatus.value)
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("online"))
+                runCurrent()
+                assertEquals(connections + 1, server.connections)
+                advanceTimeBy(5_001)
+                runCurrent()
+                assertEquals("Latest offline track", server.lastDetails)
+            }
+        }
+
+    @Test
+    fun offlineStartupDefersExpiredTokenRefreshAndGatewayUntilOnline() =
+        runTest {
+            withManager(refreshAvailable = true, online = false) { server, _ ->
+                DiscordRpcManager.setActivity(activity("Track"), "song")
+                runCurrent()
+                advanceTimeBy(120_000)
+                runCurrent()
+                assertEquals(0, server.connections)
+                assertTrue(server.refreshTokens.isEmpty())
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("online"))
+                runCurrent()
+                assertEquals(listOf("saved-refresh"), server.refreshTokens)
+                assertEquals(1, server.connections)
+                assertEquals("Track", server.lastDetails)
+            }
+        }
+
+    @Test
+    fun goingOfflineStopsTokenRefreshRetries() =
+        runTest {
+            withManager { server, _ ->
+                assertEquals(listOf("saved-refresh"), server.refreshTokens)
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("offline", connected = false))
+                runCurrent()
+                server.refreshAvailable = true
+                advanceTimeBy(120_000)
+                runCurrent()
+                assertEquals(listOf("saved-refresh"), server.refreshTokens)
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("online"))
+                runCurrent()
+                assertEquals(listOf("saved-refresh", "saved-refresh"), server.refreshTokens)
+                assertEquals(DiscordRpcManager.Status.Connected, DiscordRpcManager.connectionStatus.value)
+            }
+        }
+
+    @Test
+    fun disablingWhileOfflineDiscardsPresenceBeforeReenabling() =
+        runTest {
+            withManager(refreshAvailable = true) { server, settings ->
+                DiscordRpcManager.setActivity(activity("Stale"), "old")
+                runCurrent()
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("offline", connected = false))
+                runCurrent()
+                settings.enableDiscordIntegration = false
+                Snapshot.sendApplyNotifications()
+                runCurrent()
+                val sent = server.presenceCount
+                settings.enableDiscordIntegration = true
+                Snapshot.sendApplyNotifications()
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("online"))
+                runCurrent()
+                assertEquals(DiscordRpcManager.Status.Connected, DiscordRpcManager.connectionStatus.value)
+                assertEquals(sent, server.presenceCount)
+            }
+        }
+
+    @Test
+    fun goingOfflineAllowsAnInFlightTokenRotationToBeStoredWithoutConnecting() =
+        runTest {
+            withManager { server, _ ->
+                val response = CompletableDeferred<Unit>()
+                server.refreshResponseGate = response
+                server.refreshAvailable = true
+                advanceTimeBy(1_000)
+                runCurrent()
+                assertEquals(2, server.refreshTokens.size)
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("offline", connected = false))
+                runCurrent()
+                response.complete(Unit)
+                runCurrent()
+                assertEquals("refreshed-token", DiscordTokenStore.retrieve())
+                assertEquals("rotated-refresh", DiscordTokenStore.getRefreshToken())
+                assertEquals(0, server.connections)
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("online"))
+                runCurrent()
+                assertEquals(2, server.refreshTokens.size)
+                assertEquals(1, server.connections)
+                assertEquals(DiscordRpcManager.Status.Connected, DiscordRpcManager.connectionStatus.value)
+            }
+        }
+
+    private fun activity(details: String) =
+        DiscordActivity(
+            name = "Metrolist",
+            state = "Artist",
+            details = details,
+            startTimestamp = 0L,
+            endTimestamp = null,
+            largeImage = null,
+            largeText = null,
+            smallImage = null,
+            smallText = null,
+            button1Label = null,
+            button1Url = null,
+            button2Label = null,
+            button2Url = null,
+        )
+
     private suspend fun TestScope.withManager(
         expired: Boolean = true,
         invalidGrant: Boolean = false,
         refreshAvailable: Boolean = false,
+        settingsVisible: Boolean = true,
+        online: Boolean = true,
         test: suspend (TestServer, Settings) -> Unit,
     ) {
         val settings =
@@ -302,6 +483,9 @@ class DiscordReconnectTest {
                 discordExpiresAt = MetrolistClock.nowMs() / 1_000L + if (expired) -1L else 7_200L
             }
         Settings.replaceSharedForTest(settings)
+        discordSettingsVisible = settingsVisible
+        val previousNetwork = PlaybackNetworkStateStore.current
+        PlaybackNetworkStateStore.publish(PlaybackNetworkState("test", connected = online))
         DiscordRpcManager.clearLastError()
         val server = TestServer(this, invalidGrant, refreshAvailable)
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -320,6 +504,8 @@ class DiscordReconnectTest {
             DiscordRpcManager.logout()
             client.close()
             runCurrent()
+            discordSettingsVisible = false
+            PlaybackNetworkStateStore.publish(previousNetwork)
             Settings.replaceSharedForTest(null)
         }
     }
@@ -333,7 +519,11 @@ class DiscordReconnectTest {
         val presence = CompletableDeferred<Unit>()
         var presenceCount = 0
         var connections = 0
+        var clears = 0
+        var heartbeats = 0
+        var lastDetails: String? = null
         var profileGate: CompletableDeferred<Unit>? = null
+        var refreshResponseGate: CompletableDeferred<Unit>? = null
         private var activeSession: TestWebSocketSession? = null
 
         suspend fun closeRemote(code: Int) {
@@ -353,6 +543,7 @@ class DiscordReconnectTest {
                                     "/api/v10/oauth2/token" -> {
                                         val token = parseQueryString(request.body.toByteArray().decodeToString())["refresh_token"].orEmpty()
                                         refreshTokens += token
+                                        refreshResponseGate?.await()
                                         val (body, status) =
                                             when {
                                                 invalidGrant -> {
@@ -419,6 +610,11 @@ class DiscordReconnectTest {
                     if (frame !is Frame.Text) continue
                     val json = Json.parseToJsonElement(frame.readText()).jsonObject
                     when (json["op"]?.jsonPrimitive?.content) {
+                        "1" -> {
+                            heartbeats++
+                            session.incoming.send(Frame.Text("""{"op":11}"""))
+                        }
+
                         "2" -> {
                             if (json["d"]
                                     ?.jsonObject
@@ -442,7 +638,17 @@ class DiscordReconnectTest {
                                     ?.isNotEmpty() == true
                             ) {
                                 presenceCount++
+                                lastDetails =
+                                    json["d"]!!
+                                        .jsonObject["activities"]!!
+                                        .jsonArray
+                                        .first()
+                                        .jsonObject["details"]
+                                        ?.jsonPrimitive
+                                        ?.content
                                 presence.complete(Unit)
+                            } else {
+                                clears++
                             }
                         }
                     }

@@ -90,6 +90,8 @@ class DiscordGateway(
 
     @Volatile private var heartbeatJob: Job? = null
 
+    @Volatile private var connectionJob: Job? = null
+
     @Volatile private var lastAckAtMs: Long = 0L
 
     private val connectionGeneration = DiscordConnectionGeneration()
@@ -155,6 +157,7 @@ class DiscordGateway(
         connectionJob.invokeOnCompletion { error ->
             if (error != null) connectedDeferred.completeExceptionally(error)
         }
+        this.connectionJob = connectionJob
 
         try {
             withTimeout(15000.milliseconds) {
@@ -205,9 +208,12 @@ class DiscordGateway(
         heartbeatJob?.cancel()
         heartbeatJob = null
         val activeSession = session
+        val activeConnection = connectionJob
+        connectionJob = null
         try {
             if (activeSession != null) closeSession(activeSession, 1000, null, generation, finalFrameJson)
         } finally {
+            activeConnection?.cancel()
             session = null
             isOpen = false
         }
