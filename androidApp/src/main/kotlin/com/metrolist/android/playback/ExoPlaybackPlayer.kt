@@ -2722,6 +2722,7 @@ private fun buildDirectDataSourceFactory(
                 requestHeaders = resource.headers,
                 mediaSize = size,
                 chunkSize = directMediaChunkSize(resource, video),
+                targetRequestDurationMs = if (video) null else 2_000L,
                 cacheCapture =
                     if (!video && Settings.shared.maxSongCacheSize != 0) {
                         DirectPlaybackCache.begin(
@@ -2953,15 +2954,16 @@ internal fun directMediaChunkSize(
     resource: PlaybackResource,
     video: Boolean,
 ): Int {
-    val limit = resource.rangeChunkSizeBytes.coerceIn(1L, Int.MAX_VALUE.toLong())
+    val limit = resource.rangeChunkSizeBytes.coerceIn(1L, if (video) Int.MAX_VALUE.toLong() else 1_048_576L)
     val bitrate = if (video) resource.videoBitrate else resource.bitrate
     val size = if (video) resource.videoContentLengthBytes else resource.contentLengthBytes
     val duration = resource.durationSeconds?.takeIf { it > 0L }
     val bytesPerSecond =
         bitrate?.takeIf { it > 0 }?.let { it.toLong() / 8L }
             ?: if (size != null && size > 0L && duration != null) size / duration else null
-    // Four seconds amortizes request RTT without forcing a full MiB download before playback can proceed.
-    return minOf(limit, bytesPerSecond?.coerceAtLeast(1L)?.coerceAtMost(Int.MAX_VALUE / 4L)?.times(4L) ?: limit).toInt()
+    val secondsPerRange = if (video) 4L else 60L
+    // HttpRangeInputStream starts small after startup/seeks, then grows sequential audio reads into bursts.
+    return minOf(limit, bytesPerSecond?.coerceIn(1L, Int.MAX_VALUE / secondsPerRange)?.times(secondsPerRange) ?: limit).toInt()
 }
 
 internal inline fun advanceWithPreloadedNext(

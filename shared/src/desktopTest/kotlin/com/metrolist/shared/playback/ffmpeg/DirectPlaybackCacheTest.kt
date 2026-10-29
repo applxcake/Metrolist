@@ -125,6 +125,7 @@ class DirectPlaybackCacheTest {
                     bytes.size.toLong(),
                     chunkSize = 1024,
                     cacheCapture = capture,
+                    targetRequestDurationMs = 5_000,
                 ).use {
                     // A tail probe followed by sequential playback must merge overlapping coverage.
                     it.readAtMediaPosition(3072, ByteArray(1024), 0, 1024)
@@ -163,6 +164,7 @@ class DirectPlaybackCacheTest {
                     bytes.size.toLong(),
                     chunkSize = 1024,
                     cacheCapture = capture,
+                    targetRequestDurationMs = 5_000,
                 ).use { input ->
                     val buffer = input.readNBytes(1024)
                     assertEquals(1024, buffer.size)
@@ -260,6 +262,42 @@ class DirectPlaybackCacheTest {
                 directory.deleteRecursively()
             }
         }
+
+    @Test
+    fun capturedPrefixDoesNotUpsizeTheFirstNetworkRequest() {
+        val directory = Files.createTempDirectory("playback-cached-probe").toFile()
+        val bytes = ByteArray(2_097_152) { (it % 251).toByte() }
+        val resource = resource("cached-prefix", bytes.size.toLong())
+        val capture = DirectPlaybackCache.begin(resource, directory, bytes.size.toLong())!!
+        val ranges = mutableListOf<String>()
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    ranges += checkNotNull(chain.request().header("Range"))
+                    respondWithBytes(chain, bytes)
+                }.build()
+        try {
+            capture.record(0, bytes.copyOfRange(0, 524_288), bytes.size.toLong())
+            HttpRangeInputStream(
+                client,
+                resource.url,
+                emptyMap(),
+                bytes.size.toLong(),
+                chunkSize = 1_048_576,
+                cacheCapture = capture,
+                targetRequestDurationMs = 2_000,
+            ).use { input ->
+                assertContentEquals(bytes.copyOfRange(0, 524_288), input.readNBytes(524_288))
+                assertTrue(ranges.isEmpty())
+                assertEquals(524_288 % 251, input.read())
+                assertEquals(listOf("bytes=524288-589823"), ranges)
+            }
+        } finally {
+            capture.discard()
+            directory.deleteRecursively()
+        }
+    }
 
     @Test
     fun incompleteCapturesStayReadableUntilCleared() =

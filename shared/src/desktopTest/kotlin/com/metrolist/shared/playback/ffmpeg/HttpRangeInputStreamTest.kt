@@ -5,18 +5,175 @@ import kotlinx.coroutines.Deferred
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HttpRangeInputStreamTest {
+    @Test
+    fun transferBudgetRespectsProbeAndMaximumRangeSizes() {
+        assertEquals(81_920, transferSizedChunkLimit(65_536, elapsedMs = 4_000, targetMs = 5_000, maxChunkSize = 1_048_576))
+        assertEquals(65_536, transferSizedChunkLimit(81_920, elapsedMs = 10_000, targetMs = 5_000, maxChunkSize = 1_048_576))
+        assertEquals(1_048_576, transferSizedChunkLimit(65_536, elapsedMs = 10, targetMs = 5_000, maxChunkSize = 1_048_576))
+        assertEquals(1_048_576, transferSizedChunkLimit(65_536, elapsedMs = 0, targetMs = 5_000, maxChunkSize = 1_048_576))
+        assertEquals(65_536, transferSizedChunkLimit(1, elapsedMs = Long.MAX_VALUE, targetMs = 5_000, maxChunkSize = 1_048_576))
+        assertEquals(32_000, transferSizedChunkLimit(1, elapsedMs = Long.MAX_VALUE, targetMs = 2_000, maxChunkSize = 32_000))
+    }
+
+    @Test
+    fun slowBodyShrinksTheNextDemandRangeWithoutChangingItsPosition() {
+        val ranges = mutableListOf<LongRange>()
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val (start, end) = checkNotNull(chain.request().header("Range")).removePrefix("bytes=").split('-').map(String::toLong)
+                    ranges += start..end
+                    var firstRead = true
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/2097152")
+                        .body(
+                            responseBody(ByteArray((end - start + 1).toInt()) { ((start + it) % 251).toByte() }) {
+                                if (firstRead) {
+                                    firstRead = false
+                                    Thread.sleep(30)
+                                }
+                            },
+                        ).build()
+                }.build()
+        HttpRangeInputStream(
+            httpClient = client,
+            url = "https://media.example.test/audio",
+            requestHeaders = emptyMap(),
+            mediaSize = 2_097_152,
+            chunkSize = 1_048_576,
+            initialChunkSize = 262_144,
+            targetRequestDurationMs = 5,
+        ).use { input ->
+            assertEquals(0, input.read())
+            val buffer = ByteArray(1)
+            assertEquals(1, input.readAtMediaPosition(262_144, buffer, 0, 1))
+            assertEquals((262_144 % 251).toByte(), buffer[0])
+            assertEquals(listOf(0L..262_143L, 262_144L..327_679L), ranges)
+        }
+    }
+
+    @Test
+    fun headerLatencyDoesNotProgressivelyShrinkFastBodyRanges() {
+        val ranges = mutableListOf<LongRange>()
+        val bytes = ByteArray(1_048_576) { (it % 251).toByte() }
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val (start, end) = checkNotNull(chain.request().header("Range")).removePrefix("bytes=").split('-').map(String::toLong)
+                    ranges += start..end
+                    Thread.sleep(100)
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/${bytes.size}")
+                        .body(bytes.copyOfRange(start.toInt(), end.toInt() + 1).toResponseBody())
+                        .build()
+                }.build()
+        HttpRangeInputStream(
+            httpClient = client,
+            url = "https://media.example.test/audio",
+            requestHeaders = emptyMap(),
+            mediaSize = bytes.size.toLong(),
+            chunkSize = 262_144,
+            targetRequestDurationMs = 50,
+        ).use { input ->
+            assertContentEquals(bytes, input.readBytes())
+            assertEquals(0L..65_535L, ranges.first())
+            assertTrue(ranges.all { it.last - it.first + 1 >= 65_536 })
+            assertTrue(ranges.size <= 6, "Header latency must not stop fast body transfers growing into bursts")
+        }
+    }
+
+    @Test
+    fun timeoutsRetrySmallerRangesAndRetainTheLimitAfterExhaustingRetries() {
+        for (targetMs in listOf(2_000L, null)) {
+            for (failures in 1..2) {
+                val ranges = mutableListOf<LongRange>()
+                val bytes = ByteArray(1_932_345) { (it % 251).toByte() }
+                var failedRequests = 0
+                val client =
+                    OkHttpClient
+                        .Builder()
+                        .addInterceptor { chain ->
+                            val (start, end) =
+                                checkNotNull(chain.request().header("Range")).removePrefix("bytes=").split('-').map(String::toLong)
+                            ranges += start..end
+                            val fail = start == 960_000L && failedRequests < failures
+                            if (fail) failedRequests++
+                            var reads = 0
+                            Response
+                                .Builder()
+                                .request(chain.request())
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(206)
+                                .message("Partial Content")
+                                .header("Content-Range", "bytes $start-$end/${bytes.size}")
+                                .body(
+                                    responseBody(bytes.copyOfRange(start.toInt(), end.toInt() + 1)) {
+                                        if (fail && reads++ > 0) {
+                                            if (failures == 1) throw SocketTimeoutException("body timeout")
+                                            throw InterruptedIOException("timeout")
+                                        }
+                                    },
+                                ).build()
+                        }.build()
+                HttpRangeInputStream(
+                    httpClient = client,
+                    url = "https://media.example.test/audio",
+                    requestHeaders = emptyMap(),
+                    mediaSize = bytes.size.toLong(),
+                    chunkSize = 960_000,
+                    initialChunkSize = 960_000,
+                    targetRequestDurationMs = targetMs,
+                ).use { input ->
+                    assertContentEquals(bytes.copyOfRange(0, 960_000), input.readNBytes(960_000))
+                    if (failures == 2) {
+                        assertFailsWith<InterruptedIOException> { input.read() }
+                        assertEquals(960_000L, input.mediaPosition)
+                        assertTrue(input.streamFailure is InterruptedIOException)
+                    }
+                    assertContentEquals(bytes.copyOfRange(960_000, bytes.size), input.readBytes())
+                    assertEquals(960_000L..1_919_999L, ranges[1])
+                    val retryEnd = if (targetMs != null) 1_025_535L else 1_919_999L
+                    assertEquals(960_000L..retryEnd, ranges[2])
+                    if (failures == 2) assertEquals(ranges[2], ranges[3])
+                    assertEquals(bytes.size.toLong(), input.mediaPosition)
+                    assertNull(input.streamFailure)
+                }
+            }
+        }
+    }
+
     @Test
     fun rateLimitRetainsRetryAfterAndDoesNotRetryTheSameRange() {
         var requests = 0
@@ -477,6 +634,29 @@ class HttpRangeInputStreamTest {
             input.close()
             client.connectionPool.evictAll()
             client.dispatcher.executorService.shutdownNow()
+        }
+    }
+
+    private fun responseBody(
+        bytes: ByteArray,
+        beforeRead: () -> Unit,
+    ): ResponseBody {
+        val source =
+            object : ForwardingSource(Buffer().write(bytes)) {
+                override fun read(
+                    sink: Buffer,
+                    byteCount: Long,
+                ): Long {
+                    beforeRead()
+                    return super.read(sink, byteCount)
+                }
+            }.buffer()
+        return object : ResponseBody() {
+            override fun contentType() = null
+
+            override fun contentLength() = bytes.size.toLong()
+
+            override fun source() = source
         }
     }
 }

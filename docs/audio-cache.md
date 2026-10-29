@@ -2,6 +2,12 @@
 
 Direct-file capture is implemented by `HttpRangeInputStream` and `DirectPlaybackCache` in `shared/src/jvmSharedMain/kotlin/com/metrolist/shared/playback/ffmpeg/`. Android and desktop share this implementation.
 
+## Android audio buffering
+
+HTTP audio-only playback fills its encoded forward buffer toward 90 seconds or the existing 2 MiB allocation target, then waits until fewer than 20 seconds remain before refilling. Faster playback raises the refill threshold proportionally, up to 90 seconds. Startup, successor readiness and rebuffer thresholds remain 2 seconds, 500 ms and 5 seconds respectively. Local playback, selected video tracks and SABR retain their previous load-control limits; InnerTubeX owns SABR network scheduling.
+
+Direct audio ranges grow from a probe of at most 64 KiB to approximately 60 seconds of encoded audio, capped at 1 MiB and the resolver's range limit. Android also limits subsequent ranges to two seconds of transfer at the last measured body rate, excluding response-header latency. Adaptive ranges stay at least probe-sized (64 KiB or the smaller configured range limit), except at EOF, so latency cannot progressively shrink them to tiny requests. A timeout resets the range limit and retries from the same byte with at most a probe before learning the transfer rate again. This shared-reader option is off for other callers. Uncached seeks reset to a small probe. The range reader retains at most four chunks and fetches only on demand, so a burst can retain up to one extra range beyond the parsed forward buffer. Cancellation, HTTP expiry recovery and validated capture writes use the existing shared reader. Larger bursts can waste more bytes when skipping; device measurements are still needed to establish radio idle time and battery savings.
+
 ## Capture and publication
 
 Android and desktop may retain direct playback bytes without another transfer. The capture is separate from the reader's small memory cache. Video, manifests, unknown-length media and SABR do not use it. Unknown-length direct audio uses a separate transfer bounded by the configured cache budget and the platform file-size limit. On Android, the song-cache size setting controls capture and queue caching independently of the Auto load more recommendation setting.
@@ -18,7 +24,7 @@ Captures have a separate bounded reservation budget and never count as available
 
 ## Next-track pre-cache
 
-After the current track has played for five seconds, desktop and Android may fetch the first 1 MiB of the next direct HTTP track into its capture. The trigger is fixed at five seconds and the size at 1 MiB; there is no setting. Pre-caching is best effort, runs once per target and is cancelled when the queue target or cache settings change. It never publishes a cache entry and never appears in the cached list.
+After the current track has played for five seconds, desktop may fetch the first 1 MiB of the next direct HTTP track into its capture. Android starts successor preparation after five seconds plus a short settling delay, then immediately warms its prefix alongside that preload. The prefix size is fixed at 1 MiB; there is no setting. Pre-caching is best effort, runs once per target and is cancelled when the queue target or cache settings change. It never publishes a cache entry and never appears in the cached list.
 
 The next player preload attaches to the same capture. `HttpRangeInputStream` serves already captured ranges from disk, so the 1 MiB prefix avoids a duplicate network request and the remaining ranges are recorded during normal playback. Only a fully played track reaches `[0, contentLengthBytes)` and becomes visible as cached. Android no longer downloads upcoming queue tracks in full. iOS uses AVPlayer's native next-item preload for queued tracks and pre-resolves the first suggested track's stream URL; its full cache transfer starts after playback completes because AVPlayer has no read-through into this capture. The iOS cache setting explains that this uses an additional download.
 

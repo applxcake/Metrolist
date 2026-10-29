@@ -27,6 +27,7 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
@@ -64,6 +65,7 @@ class HttpRangeInputStream(
     private val onStreamExpired: ((Int?) -> Unit)? = null,
     private val cacheCapture: DirectPlaybackCache.Capture? = null,
     private val cacheCapturePrefetch: Boolean = false,
+    private val targetRequestDurationMs: Long? = null,
 ) : InputStream(),
     SeekableMediaInput,
     PlaybackPositionInput {
@@ -75,6 +77,7 @@ class HttpRangeInputStream(
     private var activeChunkStart = -1L
     private var activeChunkBytes = byteArrayOf()
     private var nextDemandChunkSize = minOf(initialChunkSize ?: STARTUP_PROBE_CHUNK_SIZE, chunkSize)
+    private var demandChunkLimit = if (targetRequestDurationMs != null) nextDemandChunkSize else chunkSize
     private var hasFetchedChunk = false
     private var prefetchJob: Job? = null
     private val activeCalls = mutableSetOf<Call>()
@@ -104,6 +107,9 @@ class HttpRangeInputStream(
         require(initialChunkSize == null || initialChunkSize > 0) { "Direct media initial chunk size must be positive" }
         require(startupRequestTimeoutMs > 0L) { "Direct media startup timeout must be positive" }
         require(requestTimeoutMs > 0L) { "Direct media request timeout must be positive" }
+        require(targetRequestDurationMs == null || targetRequestDurationMs in 1..minOf(startupRequestTimeoutMs, requestTimeoutMs)) {
+            "Direct media target request duration must be positive and within the request timeouts"
+        }
         if (this.mediaSize <= 0L) {
             val clen =
                 Regex("[?&]clen=([0-9]+)")
@@ -341,12 +347,13 @@ class HttpRangeInputStream(
                     nextDemandChunkSize = minOf(STARTUP_PROBE_CHUNK_SIZE, chunkSize)
                 }
                 hasFetchedChunk = true
+                nextDemandChunkSize = minOf(nextDemandChunkSize, demandChunkLimit)
                 nextDemandChunkSize
             }
         val bytes = runBlocking { getOrDownloadChunk(requestedPosition, effectiveSize, acquirePermit = false) }
         synchronized(this) {
             if (nextDemandChunkSize == effectiveSize) {
-                nextDemandChunkSize = minOf(chunkSize.toLong(), effectiveSize.toLong() * 2L).toInt()
+                nextDemandChunkSize = minOf(demandChunkLimit.toLong(), effectiveSize.toLong() * 2L).toInt()
             }
         }
         return requestedPosition to bytes
@@ -404,13 +411,13 @@ class HttpRangeInputStream(
         sizeToFetch: Int = chunkSize,
         acquirePermit: Boolean = true,
     ): ByteArray {
-        val end =
+        var end =
             if (mediaSize > 0L) {
                 minOf(start + sizeToFetch.toLong() - 1L, mediaSize - 1L)
             } else {
                 start + sizeToFetch.toLong() - 1L
             }
-        val expected = (end - start + 1L).toInt()
+        var expected = (end - start + 1L).toInt()
         val reqNum = ++chunkRequestCount
         cacheCapture?.read(start, expected)?.let { bytes ->
             Logger.d("HttpRange", "Chunk #$reqNum LOCAL: range=$start-$end size=${bytes.size}")
@@ -428,7 +435,8 @@ class HttpRangeInputStream(
 
         for (attempt in 0..1) {
             if (closed) break
-            val fetchStart = System.currentTimeMillis()
+            val fetchStart = System.nanoTime()
+            var bodyDurationMs = 0L
             try {
                 val bytes =
                     withContext(Dispatchers.IO) {
@@ -484,10 +492,12 @@ class HttpRangeInputStream(
                                         responseSize = mediaSize.takeIf { it > 0L } ?: -1L
                                     }
                                     val source = response.body.source()
+                                    val bodyStart = System.nanoTime()
                                     if (source.request(expected.toLong() + 1L)) {
                                         throw IOException("Direct media response exceeds the requested range")
                                     }
                                     val bytes = source.buffer.readByteArray()
+                                    bodyDurationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - bodyStart)
                                     if (bytes.isEmpty() || (responseSize >= 0L && bytes.size.toLong() != responseSize)) {
                                         throw IOException("Direct media response is truncated")
                                     }
@@ -506,7 +516,13 @@ class HttpRangeInputStream(
                         }
                     }
 
-                val fetchDurationMs = System.currentTimeMillis() - fetchStart
+                val fetchDurationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - fetchStart)
+                targetRequestDurationMs?.let { targetMs ->
+                    // Header latency does not scale with range size; only body transfer determines throughput.
+                    synchronized(this) {
+                        demandChunkLimit = transferSizedChunkLimit(bytes.size, bodyDurationMs, targetMs, chunkSize)
+                    }
+                }
                 if (fetchDurationMs > 0 && bytes.isNotEmpty()) {
                     PlaybackBandwidthMeter.recordSample(bytes.size.toLong(), fetchDurationMs)
                 }
@@ -528,6 +544,15 @@ class HttpRangeInputStream(
                         " range=$start-$end ${e::class.simpleName}: ${e.message}",
                 )
                 if (closed) break
+                if (targetRequestDurationMs != null && e is InterruptedIOException) {
+                    // A bandwidth drop must not retry an oversized range before relearning the transfer rate.
+                    expected = minOf(expected, STARTUP_PROBE_CHUNK_SIZE)
+                    end = start + expected - 1L
+                    synchronized(this) {
+                        demandChunkLimit = expected
+                        nextDemandChunkSize = minOf(nextDemandChunkSize, demandChunkLimit)
+                    }
+                }
                 val isFatalClientError =
                     e is HttpMediaStatusException &&
                         e.playbackHttpStatusCode in 400..499 &&
@@ -585,6 +610,16 @@ class HttpRangeInputStream(
         }
     }
 }
+
+internal fun transferSizedChunkLimit(
+    bytes: Int,
+    elapsedMs: Long,
+    targetMs: Long,
+    maxChunkSize: Int,
+): Int =
+    (bytes.toDouble() * targetMs / elapsedMs.coerceAtLeast(1L))
+        .coerceIn(minOf(STARTUP_PROBE_CHUNK_SIZE, maxChunkSize).toDouble(), maxChunkSize.toDouble())
+        .toInt()
 
 internal class HttpMediaStatusException(
     override val playbackHttpStatusCode: Int,

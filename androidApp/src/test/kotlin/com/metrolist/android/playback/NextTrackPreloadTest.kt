@@ -43,11 +43,11 @@ class NextTrackPreloadTest {
                 bitrate = 128_000,
                 videoBitrate = 2_000_000,
             )
-        assertEquals(64_000, directMediaChunkSize(resource, video = false))
+        assertEquals(960_000, directMediaChunkSize(resource, video = false))
         assertEquals(1_000_000, directMediaChunkSize(resource, video = true))
         assertEquals(32_000, directMediaChunkSize(resource.copy(rangeChunkSizeBytes = 32_000), video = false))
         assertEquals(
-            40_000,
+            600_000,
             directMediaChunkSize(
                 resource.copy(
                     bitrate = null,
@@ -60,6 +60,11 @@ class NextTrackPreloadTest {
         assertEquals(1_048_576, directMediaChunkSize(resource.copy(bitrate = null), video = false))
         assertEquals(1, directMediaChunkSize(resource.copy(rangeChunkSizeBytes = 0), video = false))
         assertEquals(1_048_576, directMediaChunkSize(resource.copy(bitrate = Int.MAX_VALUE), video = false))
+        assertEquals(
+            1_048_576,
+            directMediaChunkSize(resource.copy(bitrate = Int.MAX_VALUE, rangeChunkSizeBytes = Long.MAX_VALUE), video = false),
+        )
+        assertEquals(480_000, directMediaChunkSize(resource.copy(bitrate = 64_000), video = false))
     }
 
     @Test

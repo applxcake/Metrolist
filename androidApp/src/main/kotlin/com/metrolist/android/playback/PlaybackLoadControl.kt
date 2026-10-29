@@ -1,8 +1,12 @@
 package com.metrolist.android.playback
 
 import androidx.media3.common.C
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 
@@ -34,6 +38,51 @@ private class PlaybackLoadControl(
         false,
         emptyMap(),
     ) {
+    private var usesAudioBursts = false
+    private var loadingAudioBurst = false
+
+    override fun onPrepared(playerId: PlayerId) {
+        usesAudioBursts = false
+        loadingAudioBurst = false
+        super.onPrepared(playerId)
+    }
+
+    override fun onTracksSelected(
+        parameters: LoadControl.Parameters,
+        trackGroups: TrackGroupArray,
+        trackSelections: Array<out ExoTrackSelection?>,
+    ) {
+        val windowIndex = parameters.timeline.getPeriodByUid(parameters.mediaPeriodId.periodUid, Timeline.Period()).windowIndex
+        val scheme =
+            parameters.timeline
+                .getWindow(windowIndex, Timeline.Window())
+                .mediaItem.localConfiguration
+                ?.uri
+                ?.scheme
+        usesAudioBursts =
+            scheme in listOf("http", "https") &&
+            trackSelections.any { it?.trackGroup?.type == C.TRACK_TYPE_AUDIO } &&
+            trackSelections.none { it?.trackGroup?.type == C.TRACK_TYPE_VIDEO }
+        loadingAudioBurst = false
+        super.onTracksSelected(parameters, trackGroups, trackSelections)
+    }
+
+    override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
+        if (!usesAudioBursts) return super.shouldContinueLoading(parameters)
+        val byteBudgetReached = getAllocator(parameters.playerId).totalBytesAllocated >= playbackTargetBufferBytes(false)
+        val refillDurationUs =
+            Util
+                .getMediaDurationForPlayoutDuration(20_000_000L, parameters.playbackSpeed.coerceAtLeast(1f))
+                .coerceAtMost(90_000_000L)
+        loadingAudioBurst =
+            when {
+                byteBudgetReached || parameters.bufferedDurationUs >= 90_000_000L -> false
+                parameters.bufferedDurationUs < refillDurationUs -> true
+                else -> loadingAudioBurst
+            }
+        return loadingAudioBurst
+    }
+
     override fun calculateTargetBufferBytes(
         parameters: LoadControl.Parameters,
         trackSelectionArray: Array<out ExoTrackSelection?>,
