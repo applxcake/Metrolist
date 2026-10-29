@@ -127,7 +127,6 @@ abstract class VerifyComposeResourcesTask : DefaultTask() {
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.sentry.android)
@@ -398,7 +397,6 @@ dependencies {
 
     // Database & Storage
     implementation(libs.room.runtime)
-    ksp(libs.room.compiler)
     implementation(libs.datastore)
 
     // UI Utilities

@@ -105,9 +105,9 @@ def main():
     assert "-Pmetrolist.sourceRevision=" in tests
     assert "sourceRevision" not in package, "Published apps must retain commit provenance"
     gradle_props = (repository / "gradle.properties").read_text()
-    assert "org.gradle.jvmargs=-Xmx8g" in gradle_props, "Local Gradle daemons must remain bounded"
-    assert '-Dkotlin.daemon.jvm.options\\="-Xmx4g"' in gradle_props, "Local Kotlin daemons must remain bounded"
-    assert "org.gradle.workers.max=8" in gradle_props, "Local builds must cap workers sharing the daemon heap"
+    assert "org.gradle.jvmargs=-Xmx4g" in gradle_props, "Local Gradle daemons must remain bounded"
+    assert "kotlin.compiler.execution.strategy=in-process" in gradle_props, "Kotlin must share the bounded daemon heap"
+    assert "org.gradle.workers.max=4" in gradle_props, "Local builds must cap workers sharing the daemon heap"
     assert "MaxRAMPercentage" not in gradle_props, "Runner-sized heaps must not apply to local builds"
     assert '-Dorg.gradle.jvmargs="-XX:MaxRAMPercentage=60.0' in reusable_purged, (
         "iOS release linking needs a runner-sized Gradle heap"
