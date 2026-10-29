@@ -54,6 +54,7 @@ class DefaultStreamResolver(
     private val networkState: () -> PlaybackNetworkState = { PlaybackNetworkStateStore.current },
     networkStateFlow: StateFlow<PlaybackNetworkState>? = PlaybackNetworkStateStore.state,
     private val localAudioSource: LocalAudioSource? = null,
+    private val elapsedMs: () -> Long = ::playbackElapsedMs,
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -98,6 +99,8 @@ class DefaultStreamResolver(
     private val normalFlights = mutableMapOf<CacheKey, Flight>()
     private val refreshFlights = mutableMapOf<CacheKey, Flight>()
     private val videoGenerations = mutableMapOf<String, Long>()
+    private var cooldownScope: Pair<String, Long>? = null
+    private var extractionCooldown = ExtractionCooldown(elapsedMs)
     private var networkGeneration = 0L
     private var closed = false
     private var currentNetworkScope = networkState().cacheScope()
@@ -114,7 +117,7 @@ class DefaultStreamResolver(
     override suspend fun prewarm() {
         val startTime = Clock.System.now().toEpochMilliseconds()
         try {
-            extractor.prewarm()
+            currentExtractionCooldown().run(resetOnSuccess = false) { extractor.prewarm() }
             YtLogger.d(TAG, "prewarm done elapsed=${Clock.System.now().toEpochMilliseconds() - startTime}ms")
         } catch (e: CancellationException) {
             throw e
@@ -310,13 +313,21 @@ class DefaultStreamResolver(
         invalidateNetworkScope(scope)
         val key = CacheKey(videoId, hints, audioQuality, sessionFingerprint, scope.cacheScope())
         val nowMs = Clock.System.now().toEpochMilliseconds()
-        val flightMap = if (refresh) refreshFlights else normalFlights
+        var flightMap = if (refresh) refreshFlights else normalFlights
         var owner = false
         val flight =
             stateMutex.withLock {
                 check(!closed) { "Stream resolver is closed" }
                 pruneExpiredState(nowMs)
                 if (!refresh) {
+                    refreshFlights[key]
+                        ?.takeIf {
+                            it.generation == (videoGenerations[videoId] ?: 0L) && it.networkGeneration == networkGeneration
+                        }?.let {
+                            flightMap = refreshFlights
+                            it.waiters++
+                            return@withLock it
+                        }
                     resourceCache[key]?.let { cached ->
                         if (nowMs < cached.expiresAtMs - CACHE_EXPIRY_SAFETY_WINDOW_MS) {
                             resourceCache.remove(key)
@@ -404,16 +415,18 @@ class DefaultStreamResolver(
     ) {
         try {
             val resource =
-                try {
-                    withTimeout(resolveTimeoutMs.milliseconds) {
-                        resolveUncached(videoId, hints, audioQuality, sourceSong, sessionFingerprint)
+                currentExtractionCooldown().run {
+                    try {
+                        withTimeout(resolveTimeoutMs.milliseconds) {
+                            resolveUncached(videoId, hints, audioQuality, sourceSong, sessionFingerprint)
+                        }
+                    } catch (error: TimeoutCancellationException) {
+                        throw StreamResolveException(
+                            reason = StreamResolveException.Reason.NETWORK,
+                            message = "Unable to fetch stream data from YouTube.",
+                            cause = error,
+                        )
                     }
-                } catch (error: TimeoutCancellationException) {
-                    throw StreamResolveException(
-                        reason = StreamResolveException.Reason.NETWORK,
-                        message = "Unable to fetch stream data from YouTube.",
-                        cause = error,
-                    )
                 }
             val expiryMs = resource.expiresAt?.toEpochMilliseconds() ?: (nowMs + FALLBACK_RESOURCE_TTL_MS)
             stateMutex.withLock {
@@ -629,6 +642,7 @@ class DefaultStreamResolver(
                 if (coolingClients.isEmpty() || error.reason == StreamResolveException.Reason.NETWORK) throw error
                 null
             }
+        // Exclude canonical profiles: a manifest ID can also name another manifest's client.
         val stream =
             (
                 preferredStream
@@ -636,7 +650,10 @@ class DefaultStreamResolver(
                         extractor.extract(
                             extractVideoId,
                             extractHints,
-                            excludedClients,
+                            excludedClients +
+                                PlaybackClientCatalog.manifests
+                                    .filterNot { it.id in coolingClients || it.client.clientName in coolingClients }
+                                    .flatMap { listOf("${it.id}__po", "${it.id}__nopo") },
                             audioQuality,
                         )
                     } else {
@@ -693,6 +710,18 @@ class DefaultStreamResolver(
                     innerTube.toPlaybackSessionLogDetails(),
         )
         return resource
+    }
+
+    private suspend fun currentExtractionCooldown(): ExtractionCooldown {
+        invalidateNetworkScope(networkState())
+        return stateMutex.withLock {
+            val scope = playbackSessionIdentityFingerprint() to networkGeneration
+            if (cooldownScope != scope) {
+                cooldownScope = scope
+                extractionCooldown = ExtractionCooldown(elapsedMs)
+            }
+            extractionCooldown
+        }
     }
 
     private fun playbackSessionFingerprint(): String {

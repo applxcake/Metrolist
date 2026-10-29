@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
 class IosTokenProvider : TokenProvider {
     private val client = HttpClient(Darwin)
     private val mutex = Mutex()
+    private val failureCooldown = TokenFailureCooldown()
     private var minter: PageBoundPoTokenMinter? = null
     private var minterVisitorData: String? = null
     private var minterCookie: String? = null
@@ -37,6 +38,7 @@ class IosTokenProvider : TokenProvider {
         cookie: String?,
     ): PoTokenResult? =
         mutex.withLock {
+            if (failureCooldown.isCoolingDown(visitorData, cookie)) return@withLock null
             try {
                 val activeMinter = getOrCreateMinter(visitorData, cookie, videoId)
                 PoTokenResult(
@@ -45,12 +47,13 @@ class IosTokenProvider : TokenProvider {
                             ?: activeMinter.generate(visitorData).also { playerRequestToken = it },
                     streamingDataToken = activeMinter.generate(videoId),
                     visitorData = visitorData,
-                )
+                ).also { failureCooldown.reset() }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 YtLogger.w("IosTokenProvider", "getPoToken failed type=${error::class.simpleName}")
                 resetMinter()
+                failureCooldown.recordFailure(visitorData, cookie)
                 null
             }
         }
@@ -60,6 +63,7 @@ class IosTokenProvider : TokenProvider {
     override suspend fun close() {
         mutex.withLock {
             resetMinter()
+            failureCooldown.reset()
             client.close()
         }
     }

@@ -41,10 +41,71 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class DefaultStreamResolverTest {
+    @Test
+    fun refreshNeverJoinsOldNormalWorkAndOldResultCannotReplaceRefreshCache() =
+        runBlocking {
+            val oldStarted = CompletableDeferred<Unit>()
+            val oldRelease = CompletableDeferred<Unit>()
+            val refreshStarted = CompletableDeferred<Unit>()
+            val refreshRelease = CompletableDeferred<Unit>()
+            var started = 0
+            val extractor =
+                FakeStreamExtractor(onExtract = {
+                    if (++started == 1) {
+                        oldStarted.complete(Unit)
+                        oldRelease.await()
+                    } else {
+                        refreshStarted.complete(Unit)
+                        refreshRelease.await()
+                    }
+                })
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            try {
+                val old = async { resolver.resolve("video") }
+                oldStarted.await()
+                val refreshed = async { resolver.refresh("video") }
+                refreshStarted.await()
+                val joined = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolve("video") }
+                refreshRelease.complete(Unit)
+                assertEquals("https://example.test/video/AUTO/2", refreshed.await().url)
+                assertEquals(refreshed.await().url, joined.await().url)
+                oldRelease.complete(Unit)
+                assertEquals("https://example.test/video/AUTO/1", old.await().url)
+                assertEquals(refreshed.await().url, resolver.resolve("video").url)
+                assertEquals(2, extractor.calls)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    fun ordinaryResolveJoinsRefreshAndSurvivesRefreshCallerCancellation() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val extractor = FakeStreamExtractor(started = started, release = release)
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            try {
+                val refresh = async { resolver.refresh("video") }
+                started.await()
+                val ordinary = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolve("video") }
+                refresh.cancelAndJoin()
+                release.complete(Unit)
+                assertEquals("video", withTimeout(2_000L) { ordinary.await() }.videoId)
+                assertEquals(1, extractor.calls)
+                resolver.resolve("video")
+                assertEquals(1, extractor.calls)
+            } finally {
+                resolver.close()
+            }
+        }
+
     @Test
     fun localAudioWinsOverResolvedUrlsAndDownloadsStillResolveNetworkResources() =
         runBlocking {
@@ -109,11 +170,15 @@ class DefaultStreamResolverTest {
             val health = ClientHealthTracker(persistenceEnabled = false)
             val scope = ClientHealthScope.from(ContentHints(), authenticated = false)
             repeat(2) { health.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, scope) }
-            val extractor = FakeStreamExtractor(returnNullWhenExcluded = true)
+            val extractor = FakeStreamExtractor(returnNullWhenExcluded = true, playableClient = "TVHTML5_SIMPLY")
             val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), clientHealthTracker = health)
             try {
                 assertEquals("video", resolver.resolve("video").videoId)
                 assertEquals(2, extractor.calls)
+                assertTrue("ANDROID_VR_1_65_10__nopo" in extractor.exclusions.last())
+                assertTrue("ANDROID_VR_1_65_10__po" in extractor.exclusions.last())
+                assertFalse("TVHTML5_SIMPLY__po" in extractor.exclusions.last())
+                assertFalse("TVHTML5_SIMPLY" in extractor.exclusions.last())
             } finally {
                 resolver.close()
             }
@@ -126,7 +191,11 @@ class DefaultStreamResolverTest {
             val scope = ClientHealthScope.from(ContentHints(), authenticated = false)
             repeat(2) { health.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, scope) }
             for (reason in listOf(StreamResolveException.Reason.NO_PLAYABLE_STREAM, StreamResolveException.Reason.NETWORK)) {
-                val extractor = FakeStreamExtractor(excludedFailure = StreamResolveException(reason, "Failed selection"))
+                val extractor =
+                    FakeStreamExtractor(
+                        excludedFailure = StreamResolveException(reason, "Failed selection"),
+                        playableClient = "TVHTML5_SIMPLY",
+                    )
                 val resolver =
                     DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), clientHealthTracker = health)
                 try {
@@ -835,13 +904,15 @@ class DefaultStreamResolverTest {
         private val started: CompletableDeferred<Unit>? = null,
         private val release: CompletableDeferred<Unit>? = null,
         private val failure: StreamResolveException? = null,
-        private val onExtract: (() -> Unit)? = null,
+        private val onExtract: (suspend () -> Unit)? = null,
         private val returnNullWhenExcluded: Boolean = false,
+        private val playableClient: String = "client",
         private val excludedFailure: StreamResolveException? = null,
         private val ignoreCancellation: Boolean = false,
         private val cancelled: CompletableDeferred<Unit>? = null,
     ) : StreamExtractor {
         var calls = 0
+        val exclusions = mutableListOf<Set<String>>()
 
         override suspend fun prewarm() = Unit
 
@@ -852,11 +923,14 @@ class DefaultStreamResolverTest {
             audioQuality: AudioQuality,
             clientPlaybackNonce: String,
         ): ExtractedStream? {
-            calls++
+            val call = ++calls
+            exclusions += excludedClients
             onExtract?.invoke()
             failure?.let { throw it }
-            if (excludedClients.isNotEmpty()) excludedFailure?.let { throw it }
-            if (returnNullWhenExcluded && excludedClients.isNotEmpty()) return null
+            if (playableClient in excludedClients || "profile" in excludedClients) {
+                excludedFailure?.let { throw it }
+                if (returnNullWhenExcluded) return null
+            }
             started?.complete(Unit)
             if (ignoreCancellation) {
                 withContext(NonCancellable) { release?.await() }
@@ -871,7 +945,7 @@ class DefaultStreamResolverTest {
             if (delayMs > 0L) delay(delayMs.milliseconds)
             return ExtractedStream(
                 videoId = videoId,
-                audioUrl = "https://example.test/$videoId/${audioQuality.name}/$calls",
+                audioUrl = "https://example.test/$videoId/${audioQuality.name}/$call",
                 headers = emptyMap(),
                 loudnessDb = null,
                 expiresAt = null,
@@ -881,7 +955,7 @@ class DefaultStreamResolverTest {
                 codecs = "opus",
                 bitrate = null,
                 sampleRate = null,
-                clientName = "client",
+                clientName = playableClient,
                 profileId = "profile",
                 requireBoundedRange = false,
                 rangeChunkSizeBytes = 0L,
@@ -890,7 +964,7 @@ class DefaultStreamResolverTest {
                         attempts =
                             listOf(
                                 StreamAttemptDiagnostic(
-                                    clientName = "client",
+                                    clientName = playableClient,
                                     profileId = "profile",
                                     userAgent = "FakeAgent/1.0",
                                     outcome = "playable_response",

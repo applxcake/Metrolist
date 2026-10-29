@@ -52,11 +52,21 @@ Search summary parsing maps singular API item categories to plural section ident
 
 Artist radio uses the header's `startRadioButton` endpoint, including its playlist ID, parameters and optional seed video. Do not invent radio playlist IDs from channel IDs. iOS requests audio even for items that also have video, because its controller does not render video.
 
+## Stream resolution cooldown
+
+`DefaultStreamResolver` shares extraction cooldowns across playback, preloads and downloads in the current account/locale and network scope. An HTTP 429 from YouTube during extraction stops client fallback immediately and honors `Retry-After` (seconds or an HTTP date). Without a longer server delay, cooldowns start at five seconds and double to at most one minute. Two distinct player clients failing with transport errors or transient server statuses, or two failed network resolutions, also open the cooldown. Client rejection and track playability failures do not open it.
+
+Cooldown checks do not sleep or schedule retries. The next request after expiry can extract immediately; a successful resolution resets the backoff. Account/locale and network changes use fresh cooldown state. Downloaded audio and valid cached URLs remain usable. Ordinary resolves join an ongoing refresh with the same video, hints, quality and session; refreshes never join older normal work. When healthy clients cannot play a track, the last-resort extraction admits only the cooling manifests, preserving their transport and token variants without replaying healthy clients.
+
+The app's Ktor hook runs only inside resolver-owned extraction, before InnerTubeX discards HTTP error headers. A private cancellation signal unwinds the dependency's client loop and is converted to the existing localized network-error category at the resolver boundary; caller cancellation still propagates normally. Browse and other HTTP requests outside extraction are unaffected.
+
 ## PO tokens and attestation
 
 Web SABR requires a video-bound GVS token from current webpage attestation. Pair the challenge with `EVENT_ID` from the same page. Use that token only in the SABR streamer context; profiles needing player attestation mint a separate visitor-bound token.
 
 Desktop advertises `WEBPAGE_ATTESTATION` only while its hidden app-owned WebView is mounted. Generic sidecar tokens do not supply that capability. For an external provider, pass both `-DinnerTubePoTokenProviderUrl=http://127.0.0.1:<port>` and `-DinnerTubePoTokenProviderCapabilities=WEBPAGE_ATTESTATION`, or their environment equivalents. Overrides accept loopback HTTP only and require declared capabilities.
+
+Desktop and iOS failed token minters back off for 30 seconds, doubling to at most two minutes on repeated failures. Desktop tracks page-bound and sidecar failures separately so one can still serve tokens when the other fails. Successful minting, visitor/account changes and network changes reset the corresponding backoff. Attestation invalidation discards tokens without bypassing a failed minter's cooldown. The minter's own JavaScript deadline counts as a failure; caller cancellation does not. Android retains its existing 30-second minter cooldown.
 
 Token callbacks must retain request-local results. Cancelling Kotlin polling does not cancel the WebView promise, so late callbacks must not overwrite another request. Check this without a WebView or network using `node --test scripts/test_page_bound_po_token.mjs`.
 

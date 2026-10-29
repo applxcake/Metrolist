@@ -1,5 +1,6 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.innertubex.extraction.potoken.PoTokenException
 import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import io.ktor.client.HttpClient
@@ -27,11 +28,99 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopTokenProviderTest {
+    @Test
+    fun minterDeadlineIsAFailureRatherThanCallerCancellation() =
+        runTest {
+            val client = pageBoundClient()
+            val runtime =
+                object : DesktopPoTokenJavaScriptRuntime {
+                    override val available = true
+
+                    override suspend fun evaluate(script: String): String = """{"state":"running"}"""
+
+                    override suspend fun reset() = Unit
+                }
+            try {
+                assertFailsWith<PoTokenException> {
+                    PageBoundPoTokenMinter.create(client, runtime, "visitor", null, "video", PAGE_BOUND_PO_TOKEN_USER_AGENT)
+                }
+                assertEquals(17_000L, testScheduler.currentTime)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun failedMintersBackOffIndependentlyAndRetryAfterExpiry() =
+        runBlocking {
+            var now = 0L
+            var pageRequests = 0
+            var bootstraps = 0
+            var failing = true
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        when {
+                            request.url.encodedPath == "/watch" -> {
+                                pageRequests++
+                                if (failing) respond("unavailable", HttpStatusCode.ServiceUnavailable) else respond(pageAttestation())
+                            }
+
+                            request.url.host == "www.gstatic.com" -> {
+                                respond("interpreter-source")
+                            }
+
+                            request.url.encodedPath == "/api/jnn/v1/GenerateIT" -> {
+                                respond("[\"AQID\",1200]")
+                            }
+
+                            else -> {
+                                respond("unavailable", HttpStatusCode.ServiceUnavailable)
+                            }
+                        }
+                    },
+                )
+            val provider =
+                DesktopTokenProvider(
+                    client,
+                    pageBoundRuntime = runtime,
+                    startManagedServer = {
+                        bootstraps++
+                        false
+                    },
+                    elapsedMs = { now },
+                )
+            try {
+                assertNull(provider.getPoToken("first", "visitor", null))
+                provider.invalidateAttestation()
+                assertNull(provider.getPoToken("second", "visitor", null))
+                assertEquals(1, pageRequests)
+                assertEquals(1, bootstraps)
+                now = 30_000
+                assertNull(provider.getPoToken("third", "visitor", null))
+                assertEquals(2, pageRequests)
+                assertEquals(2, bootstraps)
+                now = 89_999
+                assertNull(provider.getPoToken("fourth", "visitor", null))
+                assertEquals(2, pageRequests)
+                now++
+                failing = false
+                assertNotNull(provider.getPoToken("fifth", "visitor", null))
+                assertEquals(3, pageRequests)
+                assertEquals(2, bootstraps)
+            } finally {
+                provider.close()
+            }
+        }
+
     @Test
     fun configuredLoopbackProviderIsExternal() {
         val endpoint = DesktopPoTokenEndpoint.parse("http://127.0.0.1:4417/")

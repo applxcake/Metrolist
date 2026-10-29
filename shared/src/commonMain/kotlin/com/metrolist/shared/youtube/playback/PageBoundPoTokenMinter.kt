@@ -22,7 +22,7 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
@@ -73,6 +73,7 @@ internal class PageBoundPoTokenMinter private constructor(
             check(runtime.available) { "Page-bound JavaScript runtime is unavailable" }
             val directClient =
                 HttpClient(client.engine) {
+                    install(ExtractionHttpCooldown)
                     expectSuccess = false
                     followRedirects = false
                 }
@@ -175,20 +176,20 @@ private suspend fun awaitJavaScriptResult(
     runtime: PageBoundPoTokenJavaScriptRuntime,
     globalName: String,
 ): String =
-    withTimeout(JAVASCRIPT_TIMEOUT_MS.milliseconds) {
+    withTimeoutOrNull(JAVASCRIPT_TIMEOUT_MS.milliseconds) {
         while (true) {
             val result =
                 runCatching {
                     Json.decodeFromString<JavaScriptResult>(runtime.evaluate("JSON.stringify(globalThis.$globalName || null)"))
                 }.getOrNull()
             when (result?.state) {
-                "ready" -> return@withTimeout result.value.orEmpty()
+                "ready" -> return@withTimeoutOrNull result.value.orEmpty()
                 "error" -> throw PoTokenException(result.value ?: "BotGuard JavaScript failed")
             }
             delay(JAVASCRIPT_POLL_INTERVAL_MS.milliseconds)
         }
         error("unreachable")
-    }
+    } ?: throw PoTokenException("BotGuard token generation timed out")
 
 private const val JAVASCRIPT_TIMEOUT_MS = 17_000L
 private const val JAVASCRIPT_POLL_INTERVAL_MS = 25L
