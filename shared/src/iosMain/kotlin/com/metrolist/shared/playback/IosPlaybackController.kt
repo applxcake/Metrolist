@@ -332,6 +332,7 @@ internal class IosPlaybackController(
     private var crossfadeScrobbleSnapshot: CrossfadeScrobbleSnapshot? = null
 
     init {
+        player.playbackCache = audioStorage?.playbackCache
         restorePersistedPlayback()
         scope.launch {
             sleepTimerController.state.collect { timer ->

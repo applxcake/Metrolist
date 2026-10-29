@@ -1,5 +1,6 @@
 package com.metrolist.shared.storage
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
@@ -14,6 +15,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.hasSameStoredAudio
 import com.metrolist.shared.playback.iosPlaybackAudioQuality
 import com.metrolist.shared.playback.resolveIosAudioResource
@@ -110,6 +112,7 @@ class IosAudioDownloadManager(
                 socketTimeoutMillis = 60_000
             }
         }
+    internal val playbackCache = IosPlaybackCache(httpClient, managerScope, onFilesChanged = ::invalidateStorageUsage)
     private val activeTransfers = mutableMapOf<String, Deferred<Unit>>()
     private val ready = CompletableDeferred<Unit>()
     private var processor: Job? = null
@@ -141,6 +144,7 @@ class IosAudioDownloadManager(
         started = true
         managerScope.launch {
             try {
+                playbackCache.initialize()
                 reconcileStorage()
                 queueMutex.withLock {
                     downloadQueue = IosDownloadQueue(Settings.shared.downloadQueueJson)
@@ -164,6 +168,11 @@ class IosAudioDownloadManager(
                         if (Settings.shared.autoDownloadOnLike) download(song)
                     }
                 }
+                managerScope.launch {
+                    snapshotFlow { Settings.shared.songCacheEnabled to Settings.shared.maxSongCacheSize }.collect { (enabled, limit) ->
+                        if (!enabled || limit == 0) playbackCache.invalidate()
+                    }
+                }
                 syncTrackedPlaylists()
             } catch (error: Exception) {
                 ready.completeExceptionally(error)
@@ -174,6 +183,7 @@ class IosAudioDownloadManager(
 
     fun close() {
         ready.cancel()
+        playbackCache.close()
         managerJob.cancel()
         httpClient.close()
     }
@@ -347,6 +357,7 @@ class IosAudioDownloadManager(
 
     suspend fun clearCache() {
         ready.await()
+        playbackCache.invalidate()
         withContext(Dispatchers.Default) {
             storageMutex.withLock {
                 cacheGeneration++
@@ -420,9 +431,23 @@ class IosAudioDownloadManager(
                 } == true
             }
         if (alreadyStored) return
-        val directResource = resource ?: resolvePlaybackResource(song, refresh = false)
-        saveAudio(song, directResource, KIND_CACHE)
-        evictCache()
+        // Automatic caching only publishes the bytes consumed by this playback session.
+        val directResource = resource ?: return
+        val capture = playbackCache.acquireForPublication(directResource) ?: return
+        try {
+            saveAudio(
+                song,
+                directResource,
+                KIND_CACHE,
+                cacheMayPublish = { capture.mayPublish && Settings.shared.songCacheEnabled },
+            ) { _, path ->
+                capture.copyCompleted(path)
+            }
+            capture.mayPublish = false
+            evictCache()
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main) { playbackCache.release(capture) }
+        }
     }
 
     suspend fun storageUsage(): IosStorageUsage {
@@ -434,7 +459,7 @@ class IosAudioDownloadManager(
 
     private fun refreshStorageUsageLocked(): IosStorageUsage =
         IosStorageUsage(
-            cacheBytes = directorySize(cacheDirectory),
+            cacheBytes = totalAudioSize(listOf(directorySize(cacheDirectory), directorySize(playbackCache.directory))),
             downloadBytes = directorySize(downloadsDirectory),
         ).also { mutableStorageUsage.value = it }
 
@@ -629,6 +654,7 @@ class IosAudioDownloadManager(
         song: SongItem,
         resource: PlaybackResource,
         kind: String,
+        cacheMayPublish: () -> Boolean = { true },
         transfer: suspend (PlaybackResource, String) -> Pair<String?, Long> = ::streamToFile,
     ) = withContext(Dispatchers.Default) {
         songStorageLocks[(song.id.hashCode() and Int.MAX_VALUE) % songStorageLocks.size].withLock songLock@{
@@ -638,12 +664,14 @@ class IosAudioDownloadManager(
             val temporaryPath = "$directory/.$id-$unique.part"
             val generation: Long
             val previous: CachedAudioEntity?
+            var copiedCache: Pair<String?, Long>? = null
             storageMutex.withLock {
                 require(resource.isDirectFile && !resource.isSabr) { "Resolved audio is not a downloadable file" }
                 require(resource.url.startsWith("https://", ignoreCase = true)) { "Audio resource must use HTTPS" }
                 ensureDirectories()
                 previous = database.dao().cachedAudio(song.id)
                 generation = cacheGeneration
+                if (kind == KIND_CACHE && !cacheMayPublish()) return@songLock
                 if (previous?.kind == kind && isValidAudio(previous.filePath, kind) &&
                     (kind != KIND_DOWNLOAD || canUseDownloadedAudio(previous, fileIsValid = true))
                 ) {
@@ -660,19 +688,40 @@ class IosAudioDownloadManager(
                     checkCacheBudget(reservation)
                     evictCacheLocked(reservation)
                 }
+                if (kind == KIND_DOWNLOAD && previous?.kind == KIND_CACHE) {
+                    val format = database.dao().format(song.id).first()
+                    if (canReuseCachedAudio(resource, format?.itag, format?.mimeType, format?.codecs, previous.fileSize) &&
+                        format?.contentLength == previous.fileSize && isValidAudio(previous.filePath, KIND_CACHE) &&
+                        audioSize(previous.filePath) == previous.fileSize
+                    ) {
+                        check(
+                            availableSpace(directory) - STORAGE_RESERVE_BYTES >= previous.fileSize,
+                        ) { "Insufficient space for audio download" }
+                        if (!fileManager.copyItemAtPath(previous.filePath, toPath = temporaryPath, error = null)) {
+                            deleteManagedFile(temporaryPath)
+                            error("Could not copy cached audio")
+                        }
+                        copiedCache = previous.mimeType to previous.fileSize
+                    }
+                }
                 activeTemporaryPaths.add(temporaryPath)
             }
             var finalPath: String? = null
             try {
-                val (mimeType, size) = transfer(resource, temporaryPath)
+                val (mimeType, size) = copiedCache ?: transfer(resource, temporaryPath)
                 clearFragmentedMp4Durations(temporaryPath)
                 currentCoroutineContext().ensureActive()
                 storageMutex.withLock {
                     if (!hasSameStoredAudio(previous, database.dao().cachedAudio(song.id)) ||
-                        (kind == KIND_CACHE && cacheGeneration != generation)
+                        (kind == KIND_CACHE && (cacheGeneration != generation || !cacheMayPublish()))
                     ) {
                         check(kind != KIND_DOWNLOAD) { "Audio storage changed during download" }
                         return@withLock
+                    }
+                    check(
+                        isCompleteAudioDownload(size, resource.contentLengthBytes?.takeIf { it > 0L }) && audioSize(temporaryPath) == size,
+                    ) {
+                        "Stored audio is incomplete or has the wrong length"
                     }
                     val storedMimeType =
                         mimeType ?: resource.mimeType
@@ -680,7 +729,7 @@ class IosAudioDownloadManager(
                             ?.trim()
                             ?.lowercase()
                     require(isIosPlayableAudioMimeType(storedMimeType)) { "Resolved audio format is not supported by iOS playback" }
-                    if (kind == KIND_CACHE && resource.contentLengthBytes == null) {
+                    if (kind == KIND_CACHE) {
                         checkCacheBudget(size)
                         evictCacheLocked(size, completedTemporaryBytes = size)
                     }

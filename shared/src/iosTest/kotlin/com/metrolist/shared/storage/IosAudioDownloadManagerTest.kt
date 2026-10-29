@@ -22,7 +22,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -33,13 +36,121 @@ import platform.Foundation.NSUUID
 import platform.Foundation.closeFile
 import platform.Foundation.fileHandleForWritingAtPath
 import platform.Foundation.truncateFileAtOffset
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class IosAudioDownloadManagerTest {
+    @BeforeTest
+    fun setMainDispatcher() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @AfterTest
+    fun resetMainDispatcher() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun savingCacheCopiesOnlyMatchingCompleteRepresentations() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            try {
+                manager.storageUsage()
+                for (scenario in listOf("matching", "changed-quality", "truncated")) {
+                    val song = SongItem("promotion-$scenario", "test", null, emptyList(), null)
+                    val resource =
+                        PlaybackResource(
+                            song.id,
+                            "https://rr1.googlevideo.com/videoplayback",
+                            emptyMap(),
+                            null,
+                            null,
+                            contentLengthBytes = 4096,
+                            itag = 140,
+                            mimeType = "audio/mp4",
+                            codecs = "mp4a.40.2",
+                            bitrate = 128000,
+                        )
+                    manager.saveAudio(song, resource, KIND_CACHE) { _, path -> writeTestAudio(path) }
+                    val cached = checkNotNull(database.dao().cachedAudio(song.id))
+                    if (scenario == "truncated") {
+                        val file = checkNotNull(NSFileHandle.fileHandleForWritingAtPath(cached.filePath))
+                        file.truncateFileAtOffset(2048u)
+                        file.closeFile()
+                    }
+                    var transfers = 0
+                    val requested = if (scenario == "changed-quality") resource.copy(itag = 141) else resource
+                    manager.saveAudio(song, requested, KIND_DOWNLOAD) { _, path ->
+                        transfers++
+                        writeTestAudio(path)
+                    }
+                    val downloaded = checkNotNull(database.dao().cachedAudio(song.id))
+                    assertEquals(if (scenario == "matching") 0 else 1, transfers)
+                    assertEquals(KIND_DOWNLOAD, downloaded.kind)
+                    assertEquals(4096L, downloaded.fileSize)
+                    assertTrue(NSFileManager.defaultManager.fileExistsAtPath(downloaded.filePath))
+                    assertFalse(NSFileManager.defaultManager.fileExistsAtPath(cached.filePath))
+                }
+            } finally {
+                manager.clearDownloads()
+                manager.clearCache()
+                manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun publicationRejectsAFileWhoseActualLengthDoesNotMatchTransferResult() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            try {
+                manager.storageUsage()
+                val song = SongItem("truncated-publication", "test", null, emptyList(), null)
+                val resource =
+                    PlaybackResource(
+                        song.id,
+                        "https://rr1.googlevideo.com/videoplayback",
+                        emptyMap(),
+                        null,
+                        null,
+                        contentLengthBytes = 8192,
+                    )
+                assertFailsWith<IllegalStateException> {
+                    manager.saveAudio(song, resource, KIND_CACHE) { _, path ->
+                        writeTestAudio(path)
+                        "audio/mp4" to 8192L
+                    }
+                }
+                assertNull(database.dao().cachedAudio(song.id))
+            } finally {
+                manager.clearCache()
+                manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    private fun writeTestAudio(path: String): Pair<String?, Long> {
+        assertTrue(NSFileManager.defaultManager.createFileAtPath(path, contents = null, attributes = null))
+        val file = checkNotNull(NSFileHandle.fileHandleForWritingAtPath(path))
+        file.truncateFileAtOffset(4096u)
+        file.closeFile()
+        return "audio/mp4" to 4096L
+    }
+
     @Test
     fun storageUsageUpdatesAfterPublicationReplacementRemovalAndEviction() =
         runTest {
@@ -125,6 +236,47 @@ class IosAudioDownloadManagerTest {
                     database.close()
                     Settings.replaceSharedForTest(null)
                 }
+            }
+        }
+
+    @Test
+    fun storageUsageIncludesRetainedPlaybackCapturesAndRefreshesAfterDeletion() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { songCacheEnabled = true })
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            try {
+                val initial = manager.storageUsage()
+                val resource =
+                    PlaybackResource(
+                        "capture-usage",
+                        "https://rr1.googlevideo.com/videoplayback",
+                        emptyMap(),
+                        null,
+                        null,
+                        contentLengthBytes = 8192L,
+                        mimeType = "audio/mp4",
+                    )
+                val capture = checkNotNull(manager.playbackCache.acquire(resource))
+                val directory = manager.playbackCache.directory
+                val name =
+                    NSFileManager.defaultManager
+                        .contentsOfDirectoryAtPath(directory, null)
+                        .orEmpty()
+                        .single()
+                writeAudioFile("$directory/$name", 4096L)
+                manager.playbackCache.release(capture)
+                val retained = initial.copy(cacheBytes = initial.cacheBytes + 4096L)
+                assertEquals(retained, manager.storageUsage())
+                assertEquals(initial.totalBytes + 4096L, retained.totalBytes)
+                manager.clearCache()
+                awaitUsage(manager, initial)
+            } finally {
+                manager.clearCache()
+                manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
             }
         }
 

@@ -13,6 +13,8 @@ import com.metrolist.shared.listentogether.PlaybackReadiness
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.storage.IosPlaybackCache
+import com.metrolist.shared.storage.IosPlaybackCapture
 import com.metrolist.shared.ui.playback.preferredPlaybackDurationMs
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -153,6 +155,12 @@ class MusicPlayer internal constructor(
     private var playbackReporter = YouTubePlaybackReporter(scope, GlobalYouTubeRepository.instance)
 
     private var player: AVPlayer = initialPlayer ?: newPlayer()
+    internal var playbackCache: IosPlaybackCache? = null
+    private var playbackCapture: IosPlaybackCapture? = null
+        set(value) {
+            if (field !== value) playbackCache?.release(field)
+            field = value
+        }
     private var preparedPlayback: PreparedPlayback? = null
     private var crossfadeStartMs: Long? = null
     private var crossfadeEndMs: Long? = null
@@ -244,6 +252,7 @@ class MusicPlayer internal constructor(
         val item: AVPlayerItem,
         val asset: AVAsset,
         val queueIndex: Int,
+        val capture: IosPlaybackCapture? = null,
         var audioProcessingReady: Boolean = true,
         var audioTapInstalled: Boolean = false,
         val audioTapGain: MutableStateFlow<Float> = MutableStateFlow(1f),
@@ -265,9 +274,14 @@ class MusicPlayer internal constructor(
         val durationMs: Long,
         val audioTapInstalled: Boolean,
         val audioTapGain: MutableStateFlow<Float>,
+        val capture: IosPlaybackCapture?,
     )
 
     private var resourceReloadFallback: ResourceReloadFallback? = null
+        set(value) {
+            if (field !== value) playbackCache?.release(field?.capture)
+            field = value
+        }
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
@@ -657,6 +671,7 @@ class MusicPlayer internal constructor(
                             durationMs = _duration.value,
                             audioTapInstalled = audioTapInstalled,
                             audioTapGain = audioTapGain,
+                            capture = playbackCapture?.also { it.users++ },
                         )
                 }
             }
@@ -677,8 +692,9 @@ class MusicPlayer internal constructor(
             loadNowPlayingArtwork(song)
         }
 
+        val capture = if (reusablePrepared != null) reusablePrepared.capture else resource?.let { playbackCache?.acquire(it) }
         val asset =
-            reusablePrepared?.asset ?: AVURLAsset(
+            reusablePrepared?.asset ?: capture?.asset ?: AVURLAsset(
                 uRL = nsUrl,
                 options = headers.takeIf { it.isNotEmpty() }?.let { mapOf("AVURLAssetHTTPHeaderFieldsKey" to it) },
             )
@@ -704,6 +720,8 @@ class MusicPlayer internal constructor(
         } else {
             player.replaceCurrentItemWithPlayerItem(playerItem)
         }
+        // Each asset owner holds a capture lease, including preloads and quality-reload fallbacks.
+        if (playbackCapture === capture) playbackCache?.release(capture) else playbackCapture = capture
         audioTapInstalled = reusablePrepared?.audioTapInstalled ?: false
         audioTapGain = reusablePrepared?.audioTapGain ?: MutableStateFlow(1f)
         audioProcessingReady = reusablePrepared?.audioProcessingReady ?: !canUseIosAudioProcessingTap(resource, url)
@@ -890,6 +908,7 @@ class MusicPlayer internal constructor(
         finishPlaybackReporting()
         cleanupItemObservers()
         player.replaceCurrentItemWithPlayerItem(null)
+        playbackCapture = null
         _currentPlaybackResource.value = null
         player.pause()
         wantsPlayback = false
@@ -1014,8 +1033,9 @@ class MusicPlayer internal constructor(
         preparedPlayback?.takeIf { it.song.id == song.id && it.resource.url == resource.url && it.queueIndex == queueIndex }?.let { return }
         cancelPreparedPlayback()
         val url = NSURL.URLWithString(resource.url) ?: return
+        val capture = playbackCache?.acquire(resource)
         val asset =
-            AVURLAsset(
+            capture?.asset ?: AVURLAsset(
                 uRL = url,
                 options =
                     resource.headers.takeIf { it.isNotEmpty() }?.let {
@@ -1036,6 +1056,7 @@ class MusicPlayer internal constructor(
                 item,
                 asset,
                 queueIndex,
+                capture = capture,
                 audioProcessingReady = !canUseIosAudioProcessingTap(resource, resource.url),
             )
         preparedPlayback = prepared
@@ -1104,6 +1125,7 @@ class MusicPlayer internal constructor(
         crossfadePlaybackReporter?.onPlaybackStopped(incoming.first, positionMs)
         // Reusing buffered audio must not reuse an already-finalized reporting session.
         prepared.resource = prepared.resource.withFreshClientPlaybackNonce()
+        prepared.capture?.bind(prepared.resource)
         crossfadePlaybackReporter = null
         val resumed = outgoing
         playbackInstanceId = resumed.first
@@ -1138,6 +1160,7 @@ class MusicPlayer internal constructor(
             cancelCrossfadeReporting(prepared)
             prepared.player.pause()
             prepared.player.replaceCurrentItemWithPlayerItem(null)
+            playbackCache?.release(prepared.capture)
         }
         preparedPlayback = null
         crossfadeStartMs = null
@@ -1342,6 +1365,7 @@ class MusicPlayer internal constructor(
         oldPlayer.replaceCurrentItemWithPlayerItem(null)
         val incomingWasPlaying = crossfadeStartMs != null
         player = prepared.player
+        if (playbackCapture === prepared.capture) playbackCache?.release(prepared.capture) else playbackCapture = prepared.capture
         audioTapInstalled = prepared.audioTapInstalled
         audioTapGain = prepared.audioTapGain
         preparedPlayback = null
@@ -1582,6 +1606,7 @@ class MusicPlayer internal constructor(
         routeChangeObserverToken?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
         routeChangeObserverToken = null
         player.replaceCurrentItemWithPlayerItem(null)
+        playbackCapture = null
         player.pause()
         remoteTargets.forEach { (command, target) -> command.removeTarget(target) }
         remoteTargets.clear()
@@ -1690,7 +1715,21 @@ class MusicPlayer internal constructor(
 
     internal fun handlePlaybackFailed(error: NSError? = player.currentItem?.error) {
         if (_loadError.value == null) {
+            playbackCapture?.let { capture ->
+                capture.markFailed()
+                val song = _currentSong.value
+                val resource = _currentPlaybackResource.value
+                if (resourceReloadFallback == null && playbackInstanceId > 0L && song != null && resource != null) {
+                    // A disk/loader failure must not penalize the YouTube client or restart the listen.
+                    if (play(song, resource.url, resource.headers, resource, preservePlaybackInstance = true)) {
+                        resourceReloadFallback = null
+                        return
+                    }
+                }
+            }
             resourceReloadFallback?.let { fallback ->
+                fallback.capture?.let { it.users++ }
+                if (playbackCapture === fallback.capture) playbackCache?.release(fallback.capture) else playbackCapture = fallback.capture
                 resourceReloadFallback = null
                 restoreReloadFallback(fallback)
                 Logger.w("IosMusicPlayer", "Audio quality replacement failed; restored previous stream")
