@@ -12,11 +12,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
@@ -80,9 +83,23 @@ private fun LoadingArtwork(
                 .scale(decodeScale)
                 .build()
         }
-    val painter = rememberAsyncImagePainter(model = request)
+    // Keep the successful painter: AsyncImagePainter clears itself before a replacement request finishes.
+    var preview by remember { mutableStateOf<Painter?>(null) }
+    val painter =
+        rememberAsyncImagePainter(
+            model = request,
+            onState = { state ->
+                when (state) {
+                    is AsyncImagePainter.State.Success -> preview = state.painter
+                    is AsyncImagePainter.State.Error -> preview = null
+                    else -> Unit
+                }
+            },
+        )
     val state by painter.state.collectAsState()
-    val loaded = state is AsyncImagePainter.State.Success || state is AsyncImagePainter.State.Error || url.isNullOrBlank()
+    val loading = state is AsyncImagePainter.State.Empty || state is AsyncImagePainter.State.Loading
+    val previewPainter = preview.takeUnless { url.isNullOrBlank() }
+    val loaded = !loading || previewPainter != null || url.isNullOrBlank()
     val imageAlpha by animateFloatAsState(
         targetValue = if (loaded) 1f else 0f,
         animationSpec =
@@ -97,7 +114,7 @@ private fun LoadingArtwork(
     )
     Box(modifier.then(sizeResolver), contentAlignment = Alignment.Center) {
         Image(
-            painter = painter,
+            painter = previewPainter ?: painter,
             contentDescription = contentDescription,
             contentScale = contentScale,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha },

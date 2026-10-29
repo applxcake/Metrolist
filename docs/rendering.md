@@ -6,7 +6,7 @@ Use this page when changing artwork, animated covers or system themes. Shared co
 
 Android and iOS share `ArtworkSizingInterceptor`. It chooses source-image resolution from the requested display size so a small thumbnail does not limit fullscreen artwork. Both use Coil's `Scale.FILL` for cropped images. Keep library artwork and container corner radii consistent through `ThumbnailCornerRadius`.
 
-Previous artwork previews are displayed only while replacement artwork is loading. A failed replacement clears the preview and its blurred backdrop.
+Previous artwork previews are displayed only while replacement artwork is loading. Player artwork also retains the loaded image during replacement requests instead of returning to a loading spinner. A failed replacement clears the preview and its blurred backdrop.
 
 Android media-session and Android Auto artwork use stable content URIs. Metadata queries do not inspect the disk cache; the artwork provider resolves the original URL and cached size variants on IO when a client opens the URI. Cache misses fetch only approved HTTPS URLs, with a temporary descriptor when image disk caching is disabled.
 
