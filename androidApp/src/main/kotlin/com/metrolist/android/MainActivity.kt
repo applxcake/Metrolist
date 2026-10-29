@@ -55,6 +55,7 @@ import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.theme.appearanceDensity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -137,7 +138,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        lifecycleScope.launch {
+        // Main.immediate would compose inside the unconfined event loop that completed startup, where
+        // Compose Resources' blocking string load queues behind that loop and freezes the main thread.
+        lifecycleScope.launch(Dispatchers.Main) {
             app.startup.await()
             if (waitingForRestore) {
                 // Reattach with the restored app locale before creating content.
