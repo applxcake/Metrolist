@@ -4,8 +4,10 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.ext.SdkExtensions
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastProtocol
@@ -16,18 +18,27 @@ class AndroidMdnsCastDiscovery(
     context: Context,
 ) : MdnsCastDiscovery {
     private val nsdManager = context.getSystemService(NsdManager::class.java)
+
+    // Foreground NSD manages multicast reception from T extension 7 onward.
     private val multicastLock =
-        context
-            .getSystemService(WifiManager::class.java)
-            .createMulticastLock("metrolist-cast-discovery")
-            .apply { setReferenceCounted(false) }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) < 7
+        ) {
+            context
+                .getSystemService(WifiManager::class.java)
+                .createMulticastLock("metrolist-cast-discovery")
+                .apply { setReferenceCounted(false) }
+        } else {
+            null
+        }
     private val handler = Handler(Looper.getMainLooper())
     private val listeners = mutableListOf<NsdManager.DiscoveryListener>()
+    private val retries = mutableSetOf<Runnable>()
     private val pendingResolutions = ArrayDeque<Pair<NsdServiceInfo, CastProtocol>>()
     private var onDeviceFound: ((CastDevice) -> Unit)? = null
     private var onDeviceLost: ((String) -> Unit)? = null
     private var onError: ((CastError) -> Unit)? = null
-    private var resolving = false
+    private var activeResolution: NsdManager.ResolveListener? = null
     private var running = false
     private var generation = 0L
 
@@ -43,7 +54,7 @@ class AndroidMdnsCastDiscovery(
             this.onError = onError
             this.onDeviceFound = onDeviceFound
             this.onDeviceLost = onDeviceLost
-            runCatching { multicastLock.acquire() }
+            runCatching { multicastLock?.acquire() }
             discover(FCAST_TYPE, CastProtocol.FCAST)
             discover(GOOGLE_CAST_TYPE, CastProtocol.GOOGLE_CAST)
         }
@@ -61,7 +72,7 @@ class AndroidMdnsCastDiscovery(
 
                 override fun onServiceFound(service: NsdServiceInfo) {
                     handler.post {
-                        if (!running || generation != discoveryGeneration) return@post
+                        if (!running || generation != discoveryGeneration || this !in listeners) return@post
                         pendingResolutions += service to protocol
                         resolveNext()
                     }
@@ -69,12 +80,17 @@ class AndroidMdnsCastDiscovery(
 
                 override fun onServiceLost(service: NsdServiceInfo) {
                     handler.post {
-                        if (!running || generation != discoveryGeneration) return@post
+                        if (!running || generation != discoveryGeneration || this !in listeners) return@post
                         onDeviceLost?.invoke(deviceId(protocol, service.serviceName))
                     }
                 }
 
-                override fun onDiscoveryStopped(serviceType: String) = Unit
+                override fun onDiscoveryStopped(serviceType: String) {
+                    handler.post {
+                        if (!running || generation != discoveryGeneration || !listeners.remove(this)) return@post
+                        stopIfIdle()
+                    }
+                }
 
                 override fun onStartDiscoveryFailed(
                     serviceType: String,
@@ -84,12 +100,19 @@ class AndroidMdnsCastDiscovery(
                         if (!running || generation != discoveryGeneration || !listeners.remove(this)) return@post
                         runCatching { nsdManager.stopServiceDiscovery(this) }
                         if (attempt < 2) {
-                            handler.postDelayed({
-                                if (running && generation == discoveryGeneration) discover(serviceType, protocol, attempt + 1)
-                            }, 1_000L)
+                            val retry =
+                                object : Runnable {
+                                    override fun run() {
+                                        retries.remove(this)
+                                        if (running && generation == discoveryGeneration) discover(serviceType, protocol, attempt + 1)
+                                    }
+                                }
+                            retries += retry
+                            handler.postDelayed(retry, 1_000L)
                         } else {
                             onError?.invoke(CastError.DISCOVERY_FAILED)
                         }
+                        stopIfIdle()
                     }
                 }
 
@@ -108,26 +131,30 @@ class AndroidMdnsCastDiscovery(
 
     @Suppress("DEPRECATION")
     private fun resolveNext() {
-        if (!running || resolving) return
+        if (!running || activeResolution != null) return
         if (pendingResolutions.isEmpty()) return
         val (service, protocol) = pendingResolutions.removeFirst()
-        resolving = true
         val resolutionGeneration = generation
-        nsdManager.resolveService(
-            service,
+        val listener =
             object : NsdManager.ResolveListener {
                 override fun onResolveFailed(
                     serviceInfo: NsdServiceInfo,
                     errorCode: Int,
                 ) {
-                    handler.post {
-                        if (running && generation == resolutionGeneration) finishResolution()
-                    }
+                    handler.post { finishResolution(this) }
+                }
+
+                override fun onResolutionStopped(serviceInfo: NsdServiceInfo) {
+                    handler.post { finishResolution(this) }
                 }
 
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                     handler.post {
-                        if (!running || generation != resolutionGeneration) return@post
+                        if (activeResolution !== this) return@post
+                        if (!running || generation != resolutionGeneration) {
+                            finishResolution(this)
+                            return@post
+                        }
                         val friendlyName =
                             serviceInfo.attributes["fn"]
                                 ?.toString(Charsets.UTF_8)
@@ -142,32 +169,53 @@ class AndroidMdnsCastDiscovery(
                                 port = serviceInfo.port,
                             ),
                         )
-                        finishResolution()
+                        finishResolution(this)
                     }
                 }
-            },
-        )
+            }
+        activeResolution = listener
+        nsdManager.resolveService(service, listener)
     }
 
-    private fun finishResolution() {
-        resolving = false
+    private fun finishResolution(listener: NsdManager.ResolveListener) {
+        if (activeResolution !== listener) return
+        activeResolution = null
         resolveNext()
+        stopIfIdle()
     }
 
     override fun stop() {
-        handler.post {
-            if (!running) return@post
-            running = false
-            generation++
-            listeners.forEach { listener -> runCatching { nsdManager.stopServiceDiscovery(listener) } }
-            listeners.clear()
-            pendingResolutions.clear()
-            resolving = false
-            onError = null
-            onDeviceFound = null
-            onDeviceLost = null
-            if (multicastLock.isHeld) multicastLock.release()
+        handler.post { stopOnMain() }
+    }
+
+    private fun stopIfIdle() {
+        if (listeners.isEmpty() && retries.isEmpty() && activeResolution == null && pendingResolutions.isEmpty()) {
+            stopOnMain()
         }
+    }
+
+    private fun stopOnMain() {
+        if (!running) return
+        running = false
+        generation++
+        listeners.forEach { listener -> runCatching { nsdManager.stopServiceDiscovery(listener) } }
+        listeners.clear()
+        retries.forEach(handler::removeCallbacks)
+        retries.clear()
+        pendingResolutions.clear()
+        // Keep the slot until a terminal callback, even across discovery generations.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) >= 7
+            )
+        ) {
+            activeResolution?.let { listener -> runCatching { nsdManager.stopServiceResolution(listener) } }
+        }
+        onError = null
+        onDeviceFound = null
+        onDeviceLost = null
+        if (multicastLock?.isHeld == true) multicastLock.release()
     }
 
     private fun deviceId(

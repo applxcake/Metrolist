@@ -32,6 +32,10 @@ Podcast episode positions are saved through shared `PodcastLibrary` on pause, tr
 
 Reading the Listen Together guest-lock state must not create its network client. Create its full manager for room screens, invitations or persisted sessions. Restore Spotify only when an import needs it. Keep file/font validation and large decoding work off the main thread. Download queues restore on IO independently of activity startup; queue mutations and service draining wait for that restoration.
 
+Cast browsing runs only while the player device picker is open and its activity is started. Backgrounding or dismissing the picker stops mDNS and repeated DLNA searches; returning refreshes the device list without disconnecting established Cast playback. Android NSD manages foreground multicast reception from [T extension 7](https://developer.android.com/reference/android/net/nsd/NsdManager) onward, so only older implementations take an app-owned multicast lock. That lock is released on stop or once all mDNS searches, retries and pending resolutions finish, including total discovery failure.
+
+Pending NSD resolutions are cancelled on Android 14 or T extension 7 and newer. Resolution stays serialized across picker restarts until cancellation or the old request completes; older Android versions must wait for completion. Old callbacks release the resolution slot without publishing stale receivers.
+
 Startup skips the legacy equalizer preferences file when portable profiles already exist. Music and turntable widget updates load artwork only when either widget type is installed, and prepare circular artwork only for turntables. The widget manager serializes updates across IO work so older artwork cannot overwrite a newer snapshot.
 
 Successful storage reconciliation is reused for a day and tracked-playlist reconciliation for an hour. Offline or failed checks do not advance their timestamps; storage changes and backup restore invalidate them. These are launch-triggered checks. Per-playback file validation still detects missing media between checks.
@@ -41,3 +45,5 @@ Recognition widget status is observed in the application scope after database in
 ## Verification
 
 Run the [Android checks](checks.md#platform-checks). On a device, cover cold browse without service creation, rapid play/seek/pause, process-death resumption, Android Auto, widgets, pending backup restore and remote playback. Backend tests cannot verify Android's actual service and media-button lifecycle.
+
+For Cast discovery, leave the picker open, background the app, then return and dismiss it. Verify browsing and any legacy multicast lock stop in the background, the device list refreshes on return, and an already connected receiver keeps playing. Cover both legacy NSD and T extension 7 or newer devices.

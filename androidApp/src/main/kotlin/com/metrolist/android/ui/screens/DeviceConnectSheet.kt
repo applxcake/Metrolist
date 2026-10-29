@@ -44,7 +44,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -120,9 +120,9 @@ fun PlayerDeviceConnectSheet(
             ?.collectAsState()
             ?.value
             .orEmpty()
-    DisposableEffect(playerConnection, Settings.shared.castEnabled) {
+    LifecycleStartEffect(playerConnection, Settings.shared.castEnabled) {
         if (Settings.shared.castEnabled) playerConnection?.startCastDiscovery()
-        onDispose { playerConnection?.stopCastDiscovery() }
+        onStopOrDispose { playerConnection?.stopCastDiscovery() }
     }
     val context = LocalContext.current
     val manager = AndroidDeviceConnect.manager
