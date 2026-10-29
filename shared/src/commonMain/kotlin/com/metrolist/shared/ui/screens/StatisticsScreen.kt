@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -108,6 +107,7 @@ import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.statistics.ActivityHeatmap
 import com.metrolist.shared.ui.statistics.HourlyActivityChart
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -471,7 +471,7 @@ fun StatisticsDetailScreen(
             verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
         ) {
             items(items, key = { it.id }) { item ->
-                val artworkShape = if (item.circularArtwork) CircleShape else RoundedCornerShape(uiEnhanced(6.dp, 12.dp))
+                val artworkShape = if (item.circularArtwork) artistArtworkShape(item.id) else RoundedCornerShape(uiEnhanced(6.dp, 12.dp))
                 val isTrack = item.id.startsWith("track:")
                 Column(
                     Modifier
@@ -620,13 +620,28 @@ private fun StatisticsCarousel(
                                 Modifier
                                     .size(
                                         thumbnailSize,
-                                    ).clip(if (item.circularArtwork) CircleShape else RoundedCornerShape(uiEnhanced(8.dp, 12.dp))),
+                                    ).clip(
+                                        if (item.circularArtwork) {
+                                            artistArtworkShape(
+                                                item.id,
+                                            )
+                                        } else {
+                                            RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
+                                        },
+                                    ),
                             contentAlignment = Alignment.Center,
                         ) {
                             AsyncImage(
                                 url = item.thumbnailUrl,
                                 modifier = Modifier.fillMaxSize(),
-                                shape = if (item.circularArtwork) CircleShape else RoundedCornerShape(uiEnhanced(8.dp, 12.dp)),
+                                shape =
+                                    if (item.circularArtwork) {
+                                        artistArtworkShape(
+                                            item.id,
+                                        )
+                                    } else {
+                                        RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
+                                    },
                             )
                             if (isTrack && onSongMenu != null) {
                                 FilledTonalIconButton(

@@ -97,7 +97,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.loading
@@ -139,6 +138,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.theme.gridCellInset
+import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -602,21 +603,22 @@ private fun RecentSearchItemCard(
     isWide: Boolean = false,
 ) {
     val cardSize = if (isWide) 180.dp else 130.dp
+    val inset = gridCellInset()
     Column(
         modifier =
             Modifier
                 .width(cardSize)
-                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
+                .clip(gridCellShape())
                 .combinedClickable(
                     onClick = onClick,
                     onLongClickLabel = onLongClickLabel,
                     onLongClick = onLongClick,
-                ),
+                ).padding(inset),
     ) {
         Box(
             modifier =
                 Modifier
-                    .squareArtworkSlot(cardSize, item.thumbnailAspectRatio)
+                    .squareArtworkSlot(cardSize - inset * 2, item.thumbnailAspectRatio)
                     .clip(ComponentShapes.ThumbnailShape)
                     .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
@@ -1226,7 +1228,7 @@ private fun TopResultCard(
                                 modifier =
                                     Modifier
                                         .size(if (isWide) 140.dp else 100.dp)
-                                        .clip(CircleShape)
+                                        .clip(artistArtworkShape(mainItem.id))
                                         .background(MaterialTheme.colorScheme.secondaryContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -1380,7 +1382,7 @@ private fun TopResultCard(
                                     modifier =
                                         Modifier
                                             .size(if (isWide) 100.dp else 72.dp)
-                                            .clip(CircleShape)
+                                            .clip(artistArtworkShape(mainItem.id))
                                             .background(MaterialTheme.colorScheme.secondaryContainer),
                                     contentAlignment = Alignment.Center,
                                 ) {
