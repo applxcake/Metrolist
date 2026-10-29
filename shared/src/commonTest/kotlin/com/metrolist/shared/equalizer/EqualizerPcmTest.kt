@@ -31,6 +31,21 @@ class EqualizerPcmTest {
     }
 
     @Test
+    fun zeroGainShapingBandsLeavePcmUntouched() {
+        val bands =
+            EqualizerPreset.FLAT.gains.indices
+                .map { ParametricEqBand(31.25 * (1 shl it), 0.0) } +
+                ParametricEqBand(80.0, 0.0, filterType = FilterType.LSC) +
+                ParametricEqBand(8_000.0, 0.0, filterType = FilterType.HSC)
+        val eq = ParametricEqualizer(48_000, 2)
+        eq.update(EqualizerProfile("flat", "flat", bands))
+        val input = ShortArray(4_096) { ((it * 7_919) % 16_000 - 8_000).toShort() }
+        val samples = input.copyOf()
+        eq.processPcm16(samples)
+        assertContentEquals(input, samples)
+    }
+
+    @Test
     fun pcmMatchesOriginalProcessingAcrossPeaksReleaseAndControlChanges() {
         for (channels in listOf(1, 2, 6)) {
             val pcm16 = ParametricEqualizer(1_000, channels)

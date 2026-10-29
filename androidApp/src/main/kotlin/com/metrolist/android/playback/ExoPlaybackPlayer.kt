@@ -22,7 +22,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
-import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
@@ -110,7 +109,6 @@ import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
-import androidx.annotation.OptIn as AndroidXOptIn
 
 private const val PREPARATION_TIMEOUT_MS = 15_000L
 private const val SCREEN_OFF_FOCUS_RECOVERY_DELAY_MS = 800L
@@ -314,7 +312,6 @@ class ExoPlaybackPlayer(
     private var preferredAudioDevice: AudioDeviceInfo? = null
     private var audioOutputEnabled = true
 
-    @AndroidXOptIn(ExperimentalApi::class)
     private fun createPlayer(
         bufferForPlaybackMs: Int = 2_000,
         role: AndroidPlaybackPlayerRole = AndroidPlaybackPlayerRole.PRIMARY,
@@ -324,8 +321,6 @@ class ExoPlaybackPlayer(
         silence.renderersFactory.setEnableAudioOutputPlaybackParameters(Settings.shared.audioTrackPlaybackParams)
         return ExoPlayer
             .Builder(context)
-            // Media3 1.11.1 still reads positionUs without extrapolation (androidx/media#3286).
-            .experimentalSetDynamicSchedulingEnabled(false)
             .setRenderersFactory(silence.renderersFactory)
             .setLoadControl(createPlaybackLoadControl(bufferForPlaybackMs))
             .setAudioAttributes(playbackAudioAttributes, role.handlesAudioFocus)

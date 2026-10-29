@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
-// Media3's libopus decoder (vendored from androidx/media 1.11.1, decoder_opus) decodes in-process
+// Media3's libopus decoder (vendored from androidx/media 1.12.0-alpha02, decoder_opus) decodes in-process
 // instead of round-tripping every 20 ms Opus frame through the platform codec service.
 val opusNdkVersion = libs.versions.androidNdk.get()
 val opusCmakeVersion = "3.22.1"

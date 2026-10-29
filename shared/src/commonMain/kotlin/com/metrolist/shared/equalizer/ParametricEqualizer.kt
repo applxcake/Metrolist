@@ -32,6 +32,9 @@ class ParametricEqualizer(
     private var coefficients = emptyArray<DoubleArray>()
     private var appliedBands = emptyList<ParametricEqBand>()
 
+    // Filters that change the signal; 0 dB peaking and shelf bands are exact identities and are skipped.
+    private var activeFilters = IntArray(0)
+
     // Per filter: x1, x2, y1, y2 for each channel.
     private var state = emptyArray<DoubleArray>()
     private var preampGain = 1.0
@@ -56,7 +59,14 @@ class ParametricEqualizer(
                         val after = bands[index]
                         before.frequency == after.frequency && before.q == after.q && before.filterType == after.filterType
                     }
-            if (!sameTopology) state = Array(bands.size) { DoubleArray(channelCount * 4) }
+            val active = bands.indices.filter { !bands[it].isIdentity() }.toIntArray()
+            if (!sameTopology) {
+                state = Array(bands.size) { DoubleArray(channelCount * 4) }
+            } else {
+                // A skipped band's state stopped advancing; restart it rather than replay stale history.
+                for (index in active) if (index !in activeFilters) state[index].fill(0.0)
+            }
+            activeFilters = active
             appliedBands = bands
             preampGain = 10.0.pow((profile?.preamp ?: 0.0) / 20.0)
         }
@@ -68,7 +78,7 @@ class ParametricEqualizer(
         channel: Int,
     ): Double {
         var x = sample
-        for (i in coefficients.indices) {
+        for (i in activeFilters) {
             val c = coefficients[i]
             val s = state[i]
             val o = channel * 4
@@ -107,7 +117,7 @@ class ParametricEqualizer(
         count: Int = samples.size,
         outputGainDb: Double = 0.0,
     ) {
-        if (coefficients.isEmpty() && preampGain == 1.0 && outputGainDb == 0.0) {
+        if (activeFilters.isEmpty() && preampGain == 1.0 && outputGainDb == 0.0) {
             var frameStart = 0
             var lastGain = 1.0
             while (frameStart < count) {
@@ -127,12 +137,8 @@ class ParametricEqualizer(
         }
         if (processingBuffer.size < count) processingBuffer = DoubleArray(count)
         val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
-        var channel = 0
-        for (i in 0 until count) {
-            val processed = process(samples[i] / 32768.0, channel)
-            processingBuffer[i] = processed
-            if (++channel == channelCount) channel = 0
-        }
+        for (i in 0 until count) processingBuffer[i] = samples[i] / 32768.0
+        filterBuffer(count)
         limitFrames(count, outputGain)
         for (i in 0 until count) {
             val y = processingBuffer[i] * 32768.0
@@ -146,7 +152,7 @@ class ParametricEqualizer(
         count: Int = samples.size,
         outputGainDb: Double = 0.0,
     ) {
-        if (coefficients.isEmpty() && preampGain == 1.0 && outputGainDb == 0.0) {
+        if (activeFilters.isEmpty() && preampGain == 1.0 && outputGainDb == 0.0) {
             var frameStart = 0
             var lastGain = 1.0
             while (frameStart < count) {
@@ -166,17 +172,49 @@ class ParametricEqualizer(
         }
         if (processingBuffer.size < count) processingBuffer = DoubleArray(count)
         val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
-        var channel = 0
-        for (i in 0 until count) {
-            val processed = process(samples[i].toDouble(), channel)
-            processingBuffer[i] = processed
-            if (++channel == channelCount) channel = 0
-        }
+        for (i in 0 until count) processingBuffer[i] = samples[i].toDouble()
+        filterBuffer(count)
         limitFrames(count, outputGain)
         for (i in 0 until count) {
             val y = processingBuffer[i]
             samples[i] = y.coerceIn(-1.0, 1.0).toFloat()
         }
+    }
+
+    /** Same arithmetic as [process], run one filter at a time over each channel so state stays in registers. */
+    private fun filterBuffer(count: Int) {
+        for (index in activeFilters) {
+            val c = coefficients[index]
+            val b0 = c[0]
+            val b1 = c[1]
+            val b2 = c[2]
+            val a1 = c[3]
+            val a2 = c[4]
+            val s = state[index]
+            for (channel in 0 until channelCount) {
+                val o = channel * 4
+                var x1 = s[o]
+                var x2 = s[o + 1]
+                var y1 = s[o + 2]
+                var y2 = s[o + 3]
+                var i = channel
+                while (i < count) {
+                    val x = processingBuffer[i]
+                    val y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+                    x2 = x1
+                    x1 = x
+                    y2 = y1
+                    y1 = y
+                    processingBuffer[i] = y
+                    i += channelCount
+                }
+                s[o] = x1
+                s[o + 1] = x2
+                s[o + 2] = y1
+                s[o + 3] = y2
+            }
+        }
+        if (preampGain != 1.0) for (i in 0 until count) processingBuffer[i] *= preampGain
     }
 
     private fun limitFrames(
@@ -220,6 +258,10 @@ class ParametricEqualizer(
         peakHoldFrames = 0
         gainReductionDb = 0.0
     }
+
+    // With A = 1 the RBJ peaking and shelf numerators equal their denominators.
+    private fun ParametricEqBand.isIdentity(): Boolean =
+        gain == 0.0 && (filterType == FilterType.PK || filterType == FilterType.LSC || filterType == FilterType.HSC)
 
     private fun coefficientsFor(band: ParametricEqBand): DoubleArray {
         val a = 10.0.pow(band.gain / 40.0)
