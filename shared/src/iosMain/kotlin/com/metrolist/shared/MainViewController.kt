@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.metrolist.shared.backup.BackupArchiveLimits
@@ -378,6 +379,10 @@ fun MetrolistIOSApp() {
                 }
             }
         } else if (showMobileApp) {
+            LifecycleResumeEffect(player) {
+                player.setUiObserving(true)
+                onPauseOrDispose { player.setUiObserving(false) }
+            }
             DisposableEffect(Unit) {
                 onDispose { latestPendingDispose?.complete(Unit) }
             }

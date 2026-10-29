@@ -269,6 +269,9 @@ kotlin {
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
+        iosTarget.compilations.getByName("main").cinterops.create("playbackObservation") {
+            definitionFile.set(project.file("src/iosMain/cinterop/playbackObservation.def"))
+        }
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true

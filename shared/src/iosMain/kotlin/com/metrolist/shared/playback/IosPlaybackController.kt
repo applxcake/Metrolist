@@ -260,10 +260,10 @@ internal class IosPlaybackController(
             override val isAvailable: Boolean
                 get() = player.currentSong.value != null
             override val currentPositionMs: Long
-                get() = player.currentPosition.value
+                get() = player.currentPositionMs()
             override val durationMs: Long
                 get() = player.duration.value
-            override val playbackProgress = combine(player.currentPosition, player.duration) { position, duration -> position to duration }
+            override val playbackProgress = player.sleepTimerProgress
             override var pauseAtEndOfMediaItems: Boolean = false
 
             override fun pause() {
@@ -333,6 +333,11 @@ internal class IosPlaybackController(
 
     init {
         restorePersistedPlayback()
+        scope.launch {
+            sleepTimerController.state.collect { timer ->
+                player.setStopAfterSongFade(timer.stopAfterCurrentSong && timer.fadeOut)
+            }
+        }
         scope.launch {
             val center = NSNotificationCenter.defaultCenter
             val observer =
@@ -455,7 +460,7 @@ internal class IosPlaybackController(
                     if ((player.currentPlaybackResource.value == null || player.loadError.value != null) &&
                         player.currentSong.value == request.song
                     ) {
-                        player.currentPosition.value
+                        player.currentPositionMs()
                     } else {
                         0L
                     }
@@ -626,7 +631,7 @@ internal class IosPlaybackController(
         }
         scope.launch {
             player.seekRequests.collect { (position, relative) ->
-                val base = if (relative) pendingPlayback.value?.startPositionMs ?: player.currentPosition.value else 0L
+                val base = if (relative) pendingPlayback.value?.startPositionMs ?: player.currentPositionMs() else 0L
                 seekTo(base + position.coerceIn(-base, Long.MAX_VALUE - base))
             }
         }
@@ -752,7 +757,7 @@ internal class IosPlaybackController(
                     it,
                     activeQueue,
                     activeIndex.coerceAtLeast(0),
-                    pendingPlayback.value?.startPositionMs ?: player.currentPosition.value,
+                    pendingPlayback.value?.startPositionMs ?: player.currentPositionMs(),
                 )
             }
         }
@@ -761,7 +766,7 @@ internal class IosPlaybackController(
     override fun seekTo(positionMs: Long) {
         if (guestLocked) return
         seekFromListenTogether(positionMs)
-        listenTogether?.sendSeek(pendingPlayback.value?.startPositionMs ?: player.currentPosition.value)
+        listenTogether?.sendSeek(pendingPlayback.value?.startPositionMs ?: player.currentPositionMs())
     }
 
     internal fun seekFromListenTogether(positionMs: Long) {
@@ -799,7 +804,7 @@ internal class IosPlaybackController(
 
     override fun skipToPrevious() {
         if (guestLocked) return
-        if ((pendingPlayback.value?.startPositionMs ?: player.currentPosition.value) > 3000L) {
+        if ((pendingPlayback.value?.startPositionMs ?: player.currentPositionMs()) > 3000L) {
             seekTo(0L)
         } else {
             skipToPreviousFromListenTogether()
@@ -808,7 +813,7 @@ internal class IosPlaybackController(
 
     internal fun skipToPreviousFromListenTogether() {
         if (!canApplyListenTogetherPlayback) return
-        if ((pendingPlayback.value?.startPositionMs ?: player.currentPosition.value) > 3000L) {
+        if ((pendingPlayback.value?.startPositionMs ?: player.currentPositionMs()) > 3000L) {
             seekFromListenTogether(0L)
             return
         }
@@ -1428,7 +1433,7 @@ internal class IosPlaybackController(
                         currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices),
                         recommendationsSongsOnly = recommendationsSongsOnly,
                     ),
-                positionMs = pending?.startPositionMs ?: player.currentPosition.value,
+                positionMs = pending?.startPositionMs ?: player.currentPositionMs(),
                 repeatMode = repeatMode.value,
                 queueTitle = queueTitle.value,
                 radioSeedSongId = currentRadioSeedId,

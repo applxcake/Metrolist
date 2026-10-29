@@ -158,7 +158,7 @@ class IosMusicPlayerLifecycleTest {
         }
 
     @Test
-    fun mutePollingSleepsWhenIdleAndKeepsAutomaticUnmuteResume() =
+    fun muteEventsKeepAutomaticResumeWithoutPollingOrOverridingManualPause() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             Settings.shared.pauseOnMute = true
@@ -179,19 +179,26 @@ class IosMusicPlayerLifecycleTest {
                 )
                 runCurrent()
                 assertTrue(reads > 0)
+                val playingReads = reads
+                advanceTimeBy(2000)
+                assertEquals(playingReads, reads)
                 volume = 0f
-                advanceTimeBy(501)
+                player.outputVolumeChanged()
                 runCurrent()
                 assertFalse(player.isPlaying.value)
                 val mutedReads = reads
+                advanceTimeBy(2000)
+                assertEquals(mutedReads, reads)
                 volume = 1f
-                advanceTimeBy(501)
+                player.outputVolumeChanged()
                 runCurrent()
                 assertTrue(reads > mutedReads)
                 assertTrue(player.isPlaying.value)
                 player.pause()
                 runCurrent()
                 val pausedReads = reads
+                player.outputVolumeChanged()
+                assertFalse(player.isPlaying.value)
                 advanceTimeBy(2000)
                 assertEquals(pausedReads, reads)
                 player.resume()
@@ -200,11 +207,44 @@ class IosMusicPlayerLifecycleTest {
                 Snapshot.sendApplyNotifications()
                 runCurrent()
                 val disabledReads = reads
+                volume = 0f
+                player.outputVolumeChanged()
+                assertTrue(player.isPlaying.value)
                 advanceTimeBy(2000)
                 assertEquals(disabledReads, reads)
+                Settings.shared.pauseOnMute = true
+                Snapshot.sendApplyNotifications()
+                runCurrent()
+                assertFalse(player.isPlaying.value)
+                player.pause()
+                volume = 1f
+                player.outputVolumeChanged()
+                runCurrent()
+                assertFalse(player.isPlaying.value)
                 player.stop()
             } finally {
                 player.release()
+            }
+        }
+
+    @Test
+    fun nativeKvoDeliversChangesAndDropsCallbacksAfterClose() =
+        runTest {
+            val native = AVPlayer()
+            val changes = mutableListOf<String>()
+            val observation = IosKeyValueObservation(native, listOf("volume"), backgroundScope) { changes += it }
+            try {
+                native.volume = 0.5f
+                runCurrent()
+                assertEquals(listOf("volume"), changes)
+                native.volume = 0.25f
+                observation.close()
+                runCurrent()
+                native.volume = 1f
+                runCurrent()
+                assertEquals(listOf("volume"), changes)
+            } finally {
+                observation.close()
             }
         }
 

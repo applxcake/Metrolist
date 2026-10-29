@@ -39,7 +39,7 @@ internal class IosListenTogetherPlayback(
             }
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackReadiness.IDLE)
 
-    override fun currentPositionMs(): Long = player.currentPosition.value
+    override fun currentPositionMs(): Long = player.currentPositionMs()
 
     override fun currentQueueTitle(): String? = controller.state.value.queueTitle
 

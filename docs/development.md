@@ -55,6 +55,8 @@ The script builds the shared Kotlin framework through the Xcode project and copi
 
 This produces `dist/Metrolist.ipa` without signing. It needs signing or a suitable sideloading tool before device installation. Linux can compile shared iOS sources, but it cannot build or run the Xcode app.
 
+iOS playback uses AVPlayer time observers and KVO for readiness, rate, buffering and output-volume changes. Progress samples run every 100 ms of media time while the mobile UI is resumed and every second otherwise; paused or stalled players do not need a coroutine polling loop. Media-time boundaries trigger preparation, silence skips, crossfade entry and corrected endings independently of that cadence. Only active audio gain ramps retain fine updates (20 ms of media time for crossfade, 100 ms for end-of-song sleep fades), without publishing progress to the whole UI. Volume and sleep-timer gain changes also read the native position so they preserve crossfade progress between UI samples. Sync, seeks and persistence read the native position on demand. The small `playbackObservation` cinterop protocol exposes the Objective-C KVO callback to Kotlin; observers belong to each player/item and are removed on replacement or release.
+
 iOS screen privacy covers app content while the app is inactive and during screen recording or mirroring, including when a login token is revealed. It cannot prevent ordinary screenshots; the iOS setting describes this limit.
 
 ## Find the code for a change
