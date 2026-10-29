@@ -621,8 +621,10 @@ private fun EqualizerGraph(
                 fraction to (preview.responseDb(20.0 * exp(fraction * logarithmicSpan)) + preamp)
             }
         }
+    // Holding the scale during a drag keeps the gesture's sensitivity and the axis labels stable.
+    var dragRange by remember { mutableStateOf<Double?>(null) }
     val range =
-        maxOf(
+        dragRange ?: maxOf(
             MAX_AUDIO_BOOST_DB,
             ceil(response.maxOf { abs(it.second) } / MAX_AUDIO_BOOST_DB) * MAX_AUDIO_BOOST_DB,
         ).coerceAtMost(96.0)
@@ -636,6 +638,7 @@ private fun EqualizerGraph(
     // Insets keep the axis labels clear of the large rounded corners.
     val labelInset = with(density) { 16.dp.toPx() }
     val left = labelInset + gainLabels.maxOf { textMeasurer.measure(it, labelStyle).size.width }.toFloat() + with(density) { 8.dp.toPx() }
+    val currentLeft by rememberUpdatedState(left)
     val right = with(density) { 16.dp.toPx() }
     val top = with(density) { 20.dp.toPx() }
     val bottom = with(density) { 32.dp.toPx() }
@@ -667,7 +670,7 @@ private fun EqualizerGraph(
         val current = latestProfile ?: return null
         return current.bands.indices.filter(::editableBand).minByOrNull { index ->
             val frequency = current.bands[index].frequency
-            abs(left + ln(frequency / 20.0) / currentSpan * (width - left - right).coerceAtLeast(1f) - x)
+            abs(currentLeft + ln(frequency / 20.0) / currentSpan * (width - currentLeft - right).coerceAtLeast(1f) - x)
         }
     }
 
@@ -676,13 +679,16 @@ private fun EqualizerGraph(
             Modifier
         } else {
             Modifier
-                .pointerInput(profile.id, left, top, bottom) {
+                .pointerInput(profile.id, top, bottom) {
                     detectTapGestures { position -> nearestBand(position.x, size.width)?.let(latestOnSelectedBand) }
-                }.pointerInput(profile.id, left, top, bottom) {
+                }.pointerInput(profile.id, top, bottom) {
                     var dragGain: Double? = null
                     var dragBand: Int? = null
                     detectDragGestures(
+                        onDragEnd = { dragRange = null },
+                        onDragCancel = { dragRange = null },
                         onDragStart = { position ->
+                            dragRange = currentRange
                             dragGain = null
                             dragBand = null
                             nearestBand(position.x, size.width)?.let {
