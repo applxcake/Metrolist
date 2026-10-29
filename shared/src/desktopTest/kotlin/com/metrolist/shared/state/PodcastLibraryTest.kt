@@ -14,6 +14,8 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.first
@@ -24,6 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PodcastLibraryTest {
     @Test
@@ -154,6 +157,62 @@ class PodcastLibraryTest {
                         .getSongById(episode.id)
                         ?.song
                         ?.inLibrary,
+                )
+            } finally {
+                client.close()
+                database.close()
+                path.parent.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
+    fun saveSearchPodcastUpdatesLibraryOnlyAfterRemoteSuccess() =
+        runBlocking {
+            val path = Files.createTempDirectory("podcast-search-save").resolve("music.db")
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var fail = true
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        assertTrue(request.url.encodedPath.endsWith("/like/like"))
+                        assertTrue((request.body as TextContent).text.contains("PLshow"))
+                        respond(
+                            "{}",
+                            status = if (fail) HttpStatusCode.Forbidden else HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                val podcast = PodcastItem("MPSPPLshow", "rSlash", "cover.jpg", "rSlash", channelId = "channel")
+                assertTrue(PodcastLibrary.setPodcastSaved(database, podcast, true, repository).isFailure)
+                assertNull(database.dao().podcast(podcast.id).first())
+
+                fail = false
+                PodcastLibrary.setPodcastSaved(database, podcast, true, repository).getOrThrow()
+                val saved = assertNotNull(database.dao().podcast(podcast.id).first())
+                assertNotNull(saved.bookmarkedAt)
+                assertEquals(podcast.title, saved.title)
+                assertEquals(podcast.channelId, saved.channelId)
+                assertEquals(listOf(saved), database.dao().subscribedPodcasts().first())
+
+                PodcastLibrary.setPodcastSaved(database, podcast, true, repository).getOrThrow()
+                assertEquals(
+                    saved.bookmarkedAt,
+                    database
+                        .dao()
+                        .podcast(podcast.id)
+                        .first()
+                        ?.bookmarkedAt,
+                )
+                assertEquals(
+                    1,
+                    database
+                        .dao()
+                        .subscribedPodcasts()
+                        .first()
+                        .size,
                 )
             } finally {
                 client.close()

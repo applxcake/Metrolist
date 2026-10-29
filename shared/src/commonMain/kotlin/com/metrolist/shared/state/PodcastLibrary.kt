@@ -109,8 +109,9 @@ object PodcastLibrary {
         database: MusicDatabase,
         podcast: PodcastItem,
         saved: Boolean,
+        repository: YouTubeRepository = GlobalYouTubeRepository.instance,
     ): Result<PodcastItem> {
-        if (!GlobalYouTubeRepository.instance.setPodcastSaved(podcast.id, saved)) {
+        if (!repository.setPodcastSaved(podcast.id, saved)) {
             return Result.failure(IllegalStateException("Unable to update saved podcast"))
         }
 

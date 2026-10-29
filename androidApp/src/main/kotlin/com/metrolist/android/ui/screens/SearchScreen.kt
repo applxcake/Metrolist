@@ -109,6 +109,7 @@ import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
+import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
 import com.metrolist.android.ui.utils.playSong
@@ -126,8 +127,10 @@ import com.metrolist.shared.generated.resources.recognize_music
 import com.metrolist.shared.generated.resources.remove_from_speed_dial
 import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.share_podcast
 import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.shuffle_playlist
+import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.generated.resources.voice_search_prompt
 import com.metrolist.shared.generated.resources.voice_search_unavailable
 import com.metrolist.shared.generated.resources.youtube_music
@@ -145,6 +148,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.SearchContent
@@ -209,6 +213,27 @@ fun SearchScreen(
     var showAlbumMenu by remember { mutableStateOf<AlbumItem?>(null) }
     var showArtistMenu by remember { mutableStateOf<ArtistItem?>(null) }
     var showPlaylistMenu by remember { mutableStateOf<PlaylistItem?>(null) }
+    var showPodcastMenu by remember { mutableStateOf<PodcastItem?>(null) }
+
+    fun withPodcastSongs(
+        podcast: PodcastItem,
+        action: (List<SongItem>) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                val songs = loadMediaItemSongs(podcast)
+                if (songs.isEmpty()) {
+                    Toast.makeText(context, getString(Res.string.unable_to_load_podcast), Toast.LENGTH_SHORT).show()
+                } else {
+                    action(songs)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Toast.makeText(context, getString(Res.string.unable_to_load_podcast), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isTv = LocalIsTv.current
@@ -477,6 +502,7 @@ fun SearchScreen(
                                 is AlbumItem -> showAlbumMenu = item
                                 is ArtistItem -> showArtistMenu = item
                                 is PlaylistItem -> showPlaylistMenu = item
+                                is PodcastItem -> showPodcastMenu = item
                                 else -> Unit
                             }
                         },
@@ -580,6 +606,7 @@ fun SearchScreen(
                             is AlbumItem -> showAlbumMenu = item
                             is ArtistItem -> showArtistMenu = item
                             is PlaylistItem -> showPlaylistMenu = item
+                            is PodcastItem -> showPodcastMenu = item
                             else -> Unit
                         }
                     },
@@ -730,6 +757,29 @@ fun SearchScreen(
             onShare = {
                 showArtistMenu = null
                 context.copyTextToClipboard(artistLinkText, "https://music.youtube.com/channel/${artist.id}")
+            },
+        )
+    }
+
+    showPodcastMenu?.let { podcast ->
+        val sharePodcastText = stringResource(Res.string.share_podcast)
+        PodcastMenu(
+            podcast = podcast,
+            onDismiss = { showPodcastMenu = null },
+            onPlay = { withPodcastSongs(podcast) { playerConnection?.playQueue(it, queueTitle = podcast.title, finite = true) } },
+            onShuffle = { withPodcastSongs(podcast) { playerConnection?.shuffleQueue(it, podcast.title, finite = true) } },
+            onPlayNext = { withPodcastSongs(podcast) { playerConnection?.addToQueue(it, playNext = true) } },
+            onAddToQueue = { withPodcastSongs(podcast) { playerConnection?.addToQueue(it) } },
+            onShare = {
+                context.startActivitySafely(
+                    Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/browse/${podcast.id}")
+                        },
+                        sharePodcastText,
+                    ),
+                )
             },
         )
     }

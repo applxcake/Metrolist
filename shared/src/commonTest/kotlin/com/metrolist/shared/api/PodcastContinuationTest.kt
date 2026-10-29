@@ -215,6 +215,73 @@ class PodcastContinuationTest {
         }
 
     @Test
+    fun latestEpisodeStopsBeforeLoadingOlderPages() =
+        runBlocking {
+            val engine =
+                MockEngine {
+                    respond(
+                        json.encodeToString(BrowseResponse.serializer(), response("latest", "older")),
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            HttpClient(engine) { install(ContentNegotiation) { json(json) } }.use { client ->
+                val episode = YouTubeRepository(InnerTube(client, retryDelay = {})).getLatestPodcastEpisode("show")
+                assertEquals("latest", episode?.id)
+                assertEquals("show", episode?.podcastId)
+                assertEquals(1, engine.requestHistory.size)
+            }
+        }
+
+    @Test
+    fun latestEpisodeFollowsEmptyFirstPage() =
+        runBlocking {
+            var requests = 0
+            val engine =
+                MockEngine {
+                    val page =
+                        if (requests++ == 0) {
+                            """{"continuationContents":{"musicShelfContinuation":{"contents":[],"continuations":[{"nextContinuationData":{"continuation":"next"}}]}}}"""
+                        } else {
+                            json.encodeToString(BrowseResponse.serializer(), response("latest", "older"))
+                        }
+                    respond(page, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            HttpClient(engine) { install(ContentNegotiation) { json(json) } }.use { client ->
+                assertEquals("latest", YouTubeRepository(InnerTube(client, retryDelay = {})).getLatestPodcastEpisode("show")?.id)
+                assertEquals(2, requests)
+            }
+        }
+
+    @Test
+    fun latestEpisodeReturnsNullForEmptyPodcast() =
+        runBlocking {
+            val engine =
+                MockEngine {
+                    respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            HttpClient(engine) { install(ContentNegotiation) { json(json) } }.use { client ->
+                assertNull(YouTubeRepository(InnerTube(client, retryDelay = {})).getLatestPodcastEpisode("show"))
+                assertEquals(1, engine.requestHistory.size)
+            }
+        }
+
+    @Test
+    fun latestEpisodePropagatesFailuresAndCancellation() =
+        runBlocking {
+            val failure = IllegalStateException("Offline")
+            for (error in listOf(failure, CancellationException("Cancelled"))) {
+                val engine = MockEngine { throw error }
+                HttpClient(engine) { install(ContentNegotiation) { json(json) } }.use { client ->
+                    val thrown =
+                        assertFailsWith<Exception> {
+                            YouTubeRepository(InnerTube(client, retryDelay = {})).getLatestPodcastEpisode("show")
+                        }
+                    assertEquals(error::class, thrown::class)
+                }
+            }
+        }
+
+    @Test
     fun screenLoaderRejectsContinuationAfterAccountChange() =
         runBlocking {
             val engine =

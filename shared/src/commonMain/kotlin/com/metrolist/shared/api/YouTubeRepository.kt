@@ -903,6 +903,12 @@ class YouTubeRepository(
             )
         }
 
+    suspend fun getLatestPodcastEpisode(podcastId: String): EpisodeItem? =
+        getPodcastPages(podcastId)
+            .firstOrNull { it.episodes.isNotEmpty() }
+            ?.episodes
+            ?.firstOrNull()
+
     suspend fun getPodcast(
         podcastId: String,
         initialPage: PodcastPage? = null,

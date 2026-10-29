@@ -57,6 +57,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,6 +103,7 @@ import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.saved
 import com.metrolist.shared.generated.resources.search_load_more_failed
 import com.metrolist.shared.generated.resources.search_online_failed
 import com.metrolist.shared.generated.resources.song_type
@@ -1163,6 +1165,12 @@ private fun TopResultCard(
     isWide: Boolean = false,
     onAlbumPlay: (() -> Unit)? = null,
 ) {
+    val podcastActions = if (mainItem is PodcastItem) rememberPodcastSearchActions(mainItem) else null
+    val onPlay = podcastActions?.play ?: { onItemClick(mainItem) }
+    val onSave = podcastActions?.save ?: { onItemLongClick(mainItem) }
+    val saveLabel = if (podcastActions?.isSaved == true) stringResource(Res.string.saved) else text.save
+    val canSave = podcastActions?.let { !it.isSaving && !it.isSaved } ?: true
+
     Surface(
         modifier =
             Modifier
@@ -1551,7 +1559,8 @@ private fun TopResultCard(
                                     ) {
                                         // Play Button
                                         Surface(
-                                            onClick = { onItemClick(mainItem) },
+                                            onClick = onPlay,
+                                            enabled = podcastActions?.isLoading != true,
                                             modifier = Modifier.height(40.dp),
                                             shape = RoundedCornerShape(100.dp),
                                             color = MaterialTheme.colorScheme.primary,
@@ -1574,7 +1583,8 @@ private fun TopResultCard(
 
                                         // Save Button
                                         Surface(
-                                            onClick = { onItemLongClick(mainItem) },
+                                            onClick = onSave,
+                                            enabled = canSave,
                                             modifier = Modifier.height(40.dp),
                                             shape = RoundedCornerShape(100.dp),
                                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -1597,7 +1607,7 @@ private fun TopResultCard(
                                                 )
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(
-                                                    text.save,
+                                                    saveLabel,
                                                     style = MaterialTheme.typography.labelLarge,
                                                     fontWeight = FontWeight.Bold,
                                                 )
@@ -1619,7 +1629,8 @@ private fun TopResultCard(
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                 ) {
                                     Surface(
-                                        onClick = { onItemClick(mainItem) },
+                                        onClick = onPlay,
+                                        enabled = podcastActions?.isLoading != true,
                                         modifier = Modifier.height(36.dp).weight(1f),
                                         shape = RoundedCornerShape(100.dp),
                                         color = MaterialTheme.colorScheme.primary,
@@ -1636,7 +1647,8 @@ private fun TopResultCard(
                                         }
                                     }
                                     Surface(
-                                        onClick = { onItemLongClick(mainItem) },
+                                        onClick = onSave,
+                                        enabled = canSave,
                                         modifier = Modifier.height(36.dp).weight(1f),
                                         shape = RoundedCornerShape(100.dp),
                                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -1654,7 +1666,7 @@ private fun TopResultCard(
                                         ) {
                                             Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
-                                            Text(text.save, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                            Text(saveLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -1663,6 +1675,7 @@ private fun TopResultCard(
                     }
                 }
             }
+            podcastActions?.let { SnackbarHost(it.snackbar, Modifier.align(Alignment.BottomCenter)) }
         }
     }
 }
@@ -1824,7 +1837,7 @@ private fun SearchResultGroup(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (title != null) {
+        if (!title.isNullOrBlank()) {
             SectionHeader(title = title, isWide = isWide)
         }
 
