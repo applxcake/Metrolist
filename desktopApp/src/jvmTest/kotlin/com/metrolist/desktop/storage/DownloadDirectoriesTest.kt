@@ -16,7 +16,7 @@ class DownloadDirectoriesTest {
             val outside = root.resolve("private").apply { writeText("private") }
             val index = root.resolve("directories.json").apply { writeText("damaged") }
             val directories = DownloadDirectories(current, index)
-            assertEquals(audio, directories.safeFile(audio.path, current))
+            assertEquals(audio.canonicalFile, directories.safeFile(audio.path, current))
             assertNull(directories.safeFile(outside.path, current))
         } finally {
             root.deleteRecursively()
@@ -35,9 +35,9 @@ class DownloadDirectoriesTest {
             val index = root.resolve("directories.json")
             DownloadDirectories(default, index).rememberChange(first, second)
             val restarted = DownloadDirectories(default, index)
-            assertEquals(audio, restarted.safeFile(audio.path, second))
+            assertEquals(audio.canonicalFile, restarted.safeFile(audio.path, second))
             restarted.rememberChange(second, default)
-            assertEquals(audio, DownloadDirectories(default, index).safeFile(audio.path, default))
+            assertEquals(audio.canonicalFile, DownloadDirectories(default, index).safeFile(audio.path, default))
             assertNull(restarted.safeFile(outside.path, default))
             Files.createSymbolicLink(second.resolve("escape").toPath(), outside.toPath())
             assertNull(restarted.safeFile(second.resolve("escape").path, default))
