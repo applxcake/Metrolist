@@ -1674,13 +1674,18 @@ fun PlayerScreen(
                                                         },
                                                     fontWeight = FontWeight.Bold,
                                                     color = textBackgroundColor,
-                                                    maxLines = 2,
+                                                    maxLines = 1,
+                                                    softWrap = false,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier =
                                                         Modifier
                                                             .clickable(enabled = currentSong?.albumId != null) {
                                                                 currentSong?.albumId?.let(onNavigateToAlbum)
-                                                            }.then(
+                                                            }.basicMarquee(
+                                                                iterations = if (LocalPlayerContentActive.current) Int.MAX_VALUE else 0,
+                                                                initialDelayMillis = 3000,
+                                                                velocity = 30.dp,
+                                                            ).then(
                                                                 if (usesFullscreenThumbnail) {
                                                                     Modifier.onGloballyPositioned { coordinates ->
                                                                         songTitleTopPx = coordinates.positionInRoot().y

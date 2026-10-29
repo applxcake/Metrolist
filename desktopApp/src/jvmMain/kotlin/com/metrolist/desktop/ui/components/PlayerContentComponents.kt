@@ -205,10 +205,11 @@ fun PlayerCoreContent(
                         fontWeight = FontWeight.Bold,
                         color = textBackgroundColor,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         modifier =
                             Modifier.fillMaxWidth().basicMarquee(
-                                iterations = if (isPlaying) Int.MAX_VALUE else 1,
+                                iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else Int.MAX_VALUE,
                                 initialDelayMillis = 2000,
                                 velocity = 30.dp,
                             ),

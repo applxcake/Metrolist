@@ -397,7 +397,8 @@ internal fun TabletPlayerContent(
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = textBackgroundColor,
-                                maxLines = 2,
+                                maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
                                 modifier =
@@ -406,7 +407,7 @@ internal fun TabletPlayerContent(
                                         .clickable(enabled = currentSong?.albumId != null) {
                                             currentSong?.albumId?.let(onNavigateToAlbum)
                                         }.basicMarquee(
-                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                            iterations = if (LocalPlayerContentActive.current) Int.MAX_VALUE else 0,
                                             initialDelayMillis = 3000,
                                             velocity = 30.dp,
                                         ),
@@ -1085,13 +1086,14 @@ internal fun LandscapePlayerContent(
                                 style = if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                                 color = textBackgroundColor,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .clickable(enabled = currentSong?.albumId != null) {
                                             currentSong?.albumId?.let(onNavigateToAlbum)
                                         }.basicMarquee(
-                                            iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                            iterations = if (LocalPlayerContentActive.current) Int.MAX_VALUE else 0,
                                             initialDelayMillis = 3000,
                                             velocity = 30.dp,
                                         ),
