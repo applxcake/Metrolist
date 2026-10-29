@@ -57,6 +57,59 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
+    fun skipsPreservePlaybackIntentDuringQueueResolution() {
+        val songs = listOf(song().copy(id = "first"), song().copy(id = "second"), song().copy(id = "third"))
+        for (playing in listOf(false, true)) {
+            player.setQueue(songs, startIndex = 1, startPlaying = playing)
+            player.skipToNext()
+            assertEquals(
+                "third",
+                player.queuePlaybackRequests.replayCache
+                    .single()
+                    .song.id,
+            )
+            assertEquals(
+                playing,
+                player.queuePlaybackRequests.replayCache
+                    .single()
+                    .resumePlayback,
+            )
+            player.skipToPrevious()
+            assertEquals(
+                "second",
+                player.queuePlaybackRequests.replayCache
+                    .single()
+                    .song.id,
+            )
+            assertEquals(
+                playing,
+                player.queuePlaybackRequests.replayCache
+                    .single()
+                    .resumePlayback,
+            )
+        }
+        player.pause()
+        player.skipToNext()
+        assertFalse(
+            player.queuePlaybackRequests.replayCache
+                .single()
+                .resumePlayback,
+        )
+        player.skipToQueueItem(0, resumePlayback = player.wantsPlayback)
+        assertFalse(
+            player.queuePlaybackRequests.replayCache
+                .single()
+                .resumePlayback,
+        )
+        player.skipToQueueItem(1)
+        assertTrue(
+            player.queuePlaybackRequests.replayCache
+                .single()
+                .resumePlayback,
+        )
+    }
+
+    @Test
     fun resumingAnUnpreparedQueueKeepsItsSelectedPosition() {
         player.setQueue(listOf(song()), startPositionMs = 48_000L)
         assertEquals(48_000L, player.getRealtimePositionMs())

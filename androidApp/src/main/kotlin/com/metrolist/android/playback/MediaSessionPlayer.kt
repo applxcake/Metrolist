@@ -863,7 +863,7 @@ class MediaSessionPlayer(
         val index = musicPlayer.currentMediaItemIndex.value
         val lastIndex = musicPlayer.songQueue.value.lastIndex
         if (mode == Player.REPEAT_MODE_ALL && index == lastIndex && lastIndex >= 0) {
-            musicPlayer.skipToQueueItem(0)
+            musicPlayer.skipToQueueItem(0, resumePlayback = musicPlayer.wantsPlayback)
         } else {
             musicPlayer.skipToNext()
         }
@@ -886,13 +886,17 @@ class MediaSessionPlayer(
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.NEXT))) return
         if (extendPlaylistBeforeSkip()) return
-        getNextMediaItemIndex().takeUnless { it == C.INDEX_UNSET }?.let(musicPlayer::skipToQueueItem)
+        getNextMediaItemIndex().takeUnless { it == C.INDEX_UNSET }?.let {
+            musicPlayer.skipToQueueItem(it, resumePlayback = musicPlayer.wantsPlayback)
+        }
     }
 
     override fun seekToPreviousMediaItem() {
         if (isPlaybackLockedProvider()) return
         if (interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.PREVIOUS))) return
-        getPreviousMediaItemIndex().takeUnless { it == C.INDEX_UNSET }?.let(musicPlayer::skipToQueueItem)
+        getPreviousMediaItemIndex().takeUnless { it == C.INDEX_UNSET }?.let {
+            musicPlayer.skipToQueueItem(it, resumePlayback = musicPlayer.wantsPlayback)
+        }
     }
 
     override fun setPlaybackSpeed(speed: Float) {

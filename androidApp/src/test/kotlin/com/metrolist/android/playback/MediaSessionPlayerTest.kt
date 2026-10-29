@@ -159,6 +159,39 @@ class MediaSessionPlayerTest {
         }
 
     @Test
+    fun notificationSkipsAndRepeatWrapPreservePausedIntent() {
+        val backend = RecordingPlaybackPlayer(listOf(song("first"), song("second")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                backend.player,
+                MutableStateFlow(Player.REPEAT_MODE_ALL),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                scope = scope,
+            )
+        try {
+            for (playing in listOf(false, true)) {
+                backend.wantsPlayback = playing
+                adapter.seekToNextMediaItem()
+                assertEquals(1, backend.currentMediaItemIndex.value)
+                assertEquals(playing, backend.wantsPlayback)
+                adapter.seekToNext()
+                assertEquals(0, backend.currentMediaItemIndex.value)
+                assertEquals(playing, backend.wantsPlayback)
+                adapter.seekToPreviousMediaItem()
+                assertEquals(1, backend.currentMediaItemIndex.value)
+                assertEquals(playing, backend.wantsPlayback)
+                adapter.seekToNextMediaItem()
+                assertEquals(0, backend.currentMediaItemIndex.value)
+                assertEquals(playing, backend.wantsPlayback)
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun notificationNextWaitsForPlaylistContinuationBeforeWrapping() {
         val backend = RecordingPlaybackPlayer(listOf(song("last-loaded")))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
@@ -2210,6 +2243,7 @@ private class RecordingPlaybackPlayer(
 
             "skipToQueueItem" -> {
                 skipTo(args!![0] as Int, args[1] as Long)
+                wantsPlayback = args[2] as Boolean
             }
 
             "seekTo" -> {

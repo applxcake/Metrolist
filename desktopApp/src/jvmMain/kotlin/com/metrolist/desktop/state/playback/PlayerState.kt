@@ -2696,7 +2696,7 @@ object PlayerState {
                     val replaySong = decision.song ?: return@launch
                     val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(replaySong, showError = true) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        withContext(Dispatchers.IO) { player.play(replaySong, resource) }
+                        withContext(Dispatchers.IO) { player.play(replaySong, resource, startPaused = !fromEOF && !player.wantsPlayback) }
                         onTrackPlaybackStarted(replaySong, resource, generation)
                         val completedListen = history.restart(replaySong, player.isPlaying.value)
                         completedListen?.let { (completedSong, elapsed) -> recordPreviousSong(completedSong, elapsed) }
@@ -2719,7 +2719,9 @@ object PlayerState {
                     val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(decision.song) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         queue.getNext()
-                        withContext(Dispatchers.IO) { player.play(decision.song, resource) }
+                        withContext(
+                            Dispatchers.IO,
+                        ) { player.play(decision.song, resource, startPaused = !fromEOF && !player.wantsPlayback) }
                         onTrackPlaybackStarted(decision.song, resource, generation)
                     }
                 } else if (decision.action == PlaybackQueueAction.RESTART_QUEUE) {
@@ -2728,12 +2730,12 @@ object PlayerState {
                     if (first != null) {
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(first) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(first, resource) }
+                            withContext(Dispatchers.IO) { player.play(first, resource, startPaused = !fromEOF && !player.wantsPlayback) }
                             onTrackPlaybackStarted(first, resource, generation)
                         }
                     }
                 } else if (decision.action == PlaybackQueueAction.AUTOPLAY) {
-                    tryLoadAndQueueRecommendations()
+                    tryLoadAndQueueRecommendations(fromEOF)
                 }
             }
     }
@@ -2742,13 +2744,14 @@ object PlayerState {
         skipNext(fromListenTogether = true)
     }
 
-    private suspend fun tryLoadAndQueueRecommendations() {
-        loadRecommendations(candidateLimit = 4, playImmediately = true)
+    private suspend fun tryLoadAndQueueRecommendations(fromEOF: Boolean) {
+        loadRecommendations(candidateLimit = 4, playImmediately = true, fromEOF = fromEOF)
     }
 
     private suspend fun loadRecommendations(
         candidateLimit: Int,
         playImmediately: Boolean,
+        fromEOF: Boolean = false,
         shouldCommit: () -> Boolean = { true },
     ) {
         val seed = currentTrack ?: return
@@ -2763,7 +2766,7 @@ object PlayerState {
         if (!canPlay()) return
         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(next) } ?: return
         if (!canPlay()) return
-        withContext(Dispatchers.IO) { player.play(next, resource) }
+        withContext(Dispatchers.IO) { player.play(next, resource, startPaused = !fromEOF && !player.wantsPlayback) }
         onTrackPlaybackStarted(next, resource, generation)
     }
 
@@ -2784,7 +2787,7 @@ object PlayerState {
                     if (prev != null) {
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(prev) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(prev, resource) }
+                            withContext(Dispatchers.IO) { player.play(prev, resource, startPaused = !player.wantsPlayback) }
                             onTrackPlaybackStarted(prev, resource, generation)
                         }
                     } else {

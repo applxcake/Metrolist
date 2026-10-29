@@ -1542,7 +1542,7 @@ class MusicService :
             }
         if (!isCurrentQueueRequest(sessionId, request)) return
         if (next != null && !AndroidListenTogetherManager.isGuestPlaybackLocked && !AndroidDeviceConnect.manager.remote.isActive) {
-            player.skipToQueueItem(next)
+            player.skipToQueueItem(next, resumePlayback = player.wantsPlayback)
         } else {
             player.pause()
         }

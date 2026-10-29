@@ -930,9 +930,9 @@ class ExoPlaybackPlayer(
 
     override fun skipToNext() {
         advanceWithPreloadedNext(
-            ready = !nextStarted && nextPlayer?.playbackState == Player.STATE_READY,
+            ready = wantsPlayback && !nextStarted && nextPlayer?.playbackState == Player.STATE_READY,
             consume = { consumePreloadedNext?.invoke() == true },
-            advance = { request(queue.next()) },
+            advance = { request(queue.next(), resumePlayback = wantsPlayback) },
         )
     }
 
@@ -954,18 +954,19 @@ class ExoPlaybackPlayer(
                 exo.currentPosition,
                 queue.currentIndex.value,
             )
-            request(queue.previous())
+            request(queue.previous(), resumePlayback = wantsPlayback)
         }
     }
 
     override fun skipToQueueItem(
         index: Int,
         positionMs: Long,
+        resumePlayback: Boolean,
     ) {
-        if (positionMs == 0L && index == queue.currentIndex.value + 1) {
+        if (resumePlayback && wantsPlayback && positionMs == 0L && index == queue.currentIndex.value + 1) {
             skipToNext()
         } else {
-            request(queue.skipTo(index), positionMs)
+            request(queue.skipTo(index), positionMs, resumePlayback)
         }
     }
 

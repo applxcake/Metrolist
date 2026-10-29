@@ -165,6 +165,7 @@ interface AndroidPlaybackPlayer {
     fun skipToQueueItem(
         index: Int,
         positionMs: Long = 0L,
+        resumePlayback: Boolean = true,
     )
 
     fun toggleShuffle(): Boolean

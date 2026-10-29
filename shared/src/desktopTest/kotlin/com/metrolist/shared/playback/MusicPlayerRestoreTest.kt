@@ -43,6 +43,30 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class MusicPlayerRestoreTest {
     @Test
+    fun trackReplacementPreservesPausedIntentWithoutStartingAudio() {
+        val file = Files.createTempFile("metrolist-paused-skip", ".wav")
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
+        try {
+            Files.write(file, silentWav(samples = 8_000 * 10))
+            val first = SongItem("first", "First", null, emptyList(), null)
+            val second = first.copy(id = "second", title = "Second")
+            player.play(first, resource(first.id, file.toString()), startPaused = true)
+            player.play(second, resource(second.id, file.toString()), startPaused = !player.wantsPlayback)
+            assertEquals(second, player.currentSong.value)
+            assertTrue(player.playbackReady)
+            assertFalse(player.wantsPlayback)
+            assertEquals(0L, player.currentPlaybackPositionMs())
+            player.resume()
+            player.play(first, resource(first.id, file.toString()), startPaused = !player.wantsPlayback)
+            assertEquals(first, player.currentSong.value)
+            assertTrue(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun networkChangesLeaveLocalAudioPlayingEvenAfterRemoteVideoMetadataAttaches() =
         runBlocking {
             val file = Files.createTempFile("metrolist-local-network", ".wav")

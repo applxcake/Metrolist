@@ -659,7 +659,7 @@ internal class IosPlaybackController(
                         }
                         if (!completionIsCurrent()) return@collect
                     }
-                    skipToNext()
+                    skipToNextFromListenTogether(startPlaying = true)
                 }
             }
         }
@@ -773,7 +773,7 @@ internal class IosPlaybackController(
         skipToNextFromListenTogether()
     }
 
-    internal fun skipToNextFromListenTogether() {
+    internal fun skipToNextFromListenTogether(startPlaying: Boolean = pendingPlayback.value?.startPlaying ?: player.isPlaying.value) {
         if (!canApplyListenTogetherPlayback) return
         val queue = activeQueue
         val index = activeIndex + 1
@@ -782,9 +782,9 @@ internal class IosPlaybackController(
                 ?: if (repeatMode.value == RepeatMode.ALL) queue.firstOrNull() else null
         val nextIndex = if (index <= queue.lastIndex) index else 0
         if (nextSong != null) {
-            requestPlayback(nextSong, queue, nextIndex)
+            requestPlayback(nextSong, queue, nextIndex, startPlaying = startPlaying)
         } else if (!isFiniteQueue || canAutoLoadMore) {
-            suggestedTracks.value.firstOrNull()?.let(::playSuggestedTrack)
+            suggestedTracks.value.firstOrNull()?.let { playSuggestedTrack(it, startPlaying) }
         }
     }
 
@@ -809,7 +809,9 @@ internal class IosPlaybackController(
             queue.getOrNull(index)
                 ?: if (repeatMode.value == RepeatMode.ALL) queue.lastOrNull() else null
         val prevIndex = if (index >= 0) index else queue.lastIndex
-        prevSong?.let { requestPlayback(it, queue, prevIndex) }
+        prevSong?.let {
+            requestPlayback(it, queue, prevIndex, startPlaying = pendingPlayback.value?.startPlaying ?: player.isPlaying.value)
+        }
     }
 
     override fun setPlaybackSpeed(speed: Float) {
@@ -939,12 +941,17 @@ internal class IosPlaybackController(
         queue.getOrNull(index)?.let { requestPlayback(it, queue, index) }
     }
 
-    override fun playSuggestedTrack(song: SongItem) {
+    override fun playSuggestedTrack(song: SongItem) = playSuggestedTrack(song, startPlaying = true)
+
+    private fun playSuggestedTrack(
+        song: SongItem,
+        startPlaying: Boolean,
+    ) {
         if (guestLocked) return
         if (suggestedTracks.value.none { it.id == song.id }) return
         val queue = activeQueue
         suggestedTracks.value = suggestedTracks.value.filterNot { it.id == song.id }
-        requestPlayback(song, queue + song, queue.size)
+        requestPlayback(song, queue + song, queue.size, startPlaying = startPlaying)
     }
 
     override fun removeQueueItem(index: Int) {

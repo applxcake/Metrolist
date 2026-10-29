@@ -381,8 +381,9 @@ class MusicPlayer(
     fun play(
         song: SongItem,
         resource: PlaybackResource,
+        startPaused: Boolean = false,
     ) {
-        play(song, resource, expectedPendingTransitionId = null)
+        play(song, resource, expectedPendingTransitionId = null, startPaused = startPaused)
     }
 
     fun playPending(

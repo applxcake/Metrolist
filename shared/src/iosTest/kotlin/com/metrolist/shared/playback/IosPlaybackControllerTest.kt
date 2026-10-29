@@ -135,6 +135,47 @@ class IosPlaybackControllerTest {
             }
         }
 
+    @Test
+    fun skippingKeepsPausedIntentIncludingPendingRequestsAndRepeatAll() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
+            try {
+                val songs = listOf(song("first"), song("second"), song("third"))
+                controller.addToQueue(songs)
+                runCurrent()
+                assertFalse(player.isPlaying.value)
+                controller.skipToNext()
+                controller.skipToNext()
+                runCurrent()
+                assertEquals("third", player.currentSong.value?.id)
+                assertFalse(player.isPlaying.value)
+                controller.skipToPrevious()
+                runCurrent()
+                assertEquals("second", player.currentSong.value?.id)
+                assertFalse(player.isPlaying.value)
+                controller.skipToNext()
+                controller.toggleRepeat()
+                controller.skipToNext()
+                runCurrent()
+                assertEquals("first", player.currentSong.value?.id)
+                assertFalse(player.isPlaying.value)
+                controller.playQueueIndex(1)
+                runCurrent()
+                assertTrue(player.isPlaying.value)
+                controller.skipToNext()
+                runCurrent()
+                assertEquals("third", player.currentSong.value?.id)
+                assertTrue(player.isPlaying.value)
+            } finally {
+                player.release()
+                database.close()
+            }
+        }
+
     private fun TestScope.persistedState(settings: Settings): QueuePlaybackState {
         runCurrent()
         return decodeQueuePlaybackState(settings.persistentPlaybackState, settings.persistentPlaybackPosition)

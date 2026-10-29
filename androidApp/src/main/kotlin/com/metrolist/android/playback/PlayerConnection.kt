@@ -919,7 +919,7 @@ class PlayerConnection(
         val index = player.currentMediaItemIndex.value
         val lastIndex = player.songQueue.value.lastIndex
         if (mode == Player.REPEAT_MODE_ALL && index == lastIndex && lastIndex >= 0) {
-            player.skipToQueueItem(0)
+            player.skipToQueueItem(0, resumePlayback = player.wantsPlayback)
         } else {
             player.skipToNext()
         }
