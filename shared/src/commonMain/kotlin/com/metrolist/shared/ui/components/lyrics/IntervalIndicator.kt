@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ internal fun IntervalIndicator(
     gapEndMs: Long,
     currentPositionMs: () -> Long,
     visible: Boolean,
+    surfaceVisible: Boolean = true,
     animateClose: Boolean = true,
     holdOpen: Boolean = false,
     delayedClose: Boolean = true,
@@ -111,6 +113,7 @@ internal fun IntervalIndicator(
         label = "intervalProgress",
     )
 
+    val hasVisibleRing by remember { derivedStateOf { animAlpha.value > 0f } }
     val lastLayoutH = remember { intArrayOf(-1) }
     Box(
         modifier =
@@ -131,18 +134,20 @@ internal fun IntervalIndicator(
                 },
         contentAlignment = Alignment.Center,
     ) {
-        WavyCircularProgressIndicator(
-            progress = { animatedProgress },
-            modifier =
-                Modifier
-                    .size(36.dp)
-                    .graphicsLayer {
-                        this.alpha = animAlpha.value
-                        scaleX = animScale.value
-                        scaleY = animScale.value
-                    },
-            color = color,
-            trackColor = color.copy(alpha = 0.4f),
-        )
+        if (surfaceVisible && hasVisibleRing) {
+            WavyCircularProgressIndicator(
+                progress = { animatedProgress },
+                modifier =
+                    Modifier
+                        .size(36.dp)
+                        .graphicsLayer {
+                            this.alpha = animAlpha.value
+                            scaleX = animScale.value
+                            scaleY = animScale.value
+                        },
+                color = color,
+                trackColor = color.copy(alpha = 0.4f),
+            )
+        }
     }
 }

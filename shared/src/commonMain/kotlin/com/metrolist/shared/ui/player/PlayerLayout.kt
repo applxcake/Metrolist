@@ -93,7 +93,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.metrolist.shared.api.lyrics.LyricsUtils
-import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
@@ -148,7 +147,7 @@ import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsView
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
+import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -1659,7 +1658,8 @@ internal fun LyricsViewWithPosition(
         provider = displayedProvider,
         currentPositionFlow = viewModel.currentPosition,
         timingOffsetMs = timingOffsetMs,
-        isPlaying = uiState.isPlaying && LocalPlayerContentActive.current,
+        isPlaying = uiState.isPlaying,
+        isVisible = LocalPlayerContentActive.current && uiState.isLyricsVisible,
         onSeek = onSeek,
         isLoading = isLoading,
         textColor = textColor,
@@ -1682,19 +1682,19 @@ internal fun ActiveLyricsLine(
     modifier: Modifier = Modifier,
 ) {
     if (!showLyrics || !LyricsUtils.hasPlaybackTiming(lyrics)) return
-    val smoothPositionState =
-        rememberSmoothLyricsPositionState(
-            positionFlow = viewModel.currentPosition,
-            isPlaying = isPlaying && LocalPlayerContentActive.current,
-            songId = songId,
-            isCasting = isCasting,
-        )
     val lyricsPositionState =
-        remember(smoothPositionState, timingOffsetMs) {
-            derivedStateOf { lyricsPositionForOffset(smoothPositionState.longValue, timingOffsetMs) }
-        }
+        rememberCaptionLyricsPositionState(
+            lyrics = lyrics,
+            currentPositionFlow = viewModel.currentPosition,
+            isPlaying = isPlaying,
+            enabled = LocalPlayerContentActive.current,
+            songId = songId,
+            timingOffsetMs = timingOffsetMs,
+            isCasting = isCasting,
+            finalLineDurationMs = LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS,
+        )
 
-    // Resolve from the offset-adjusted smooth position so line-synced lyrics do not lag the player state collector.
+    // Resolve from the offset-adjusted lyrics clock so line changes do not wait for the next playback sample.
     val currentLineIndex by remember(lyrics, lyricsPositionState) {
         derivedStateOf(structuralEqualityPolicy()) { LyricsUtils.findCurrentLineIndex(lyrics, lyricsPositionState.value) }
     }

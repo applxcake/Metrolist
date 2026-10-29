@@ -143,6 +143,7 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
                             provider = result?.providerName,
                             currentPosition = position,
                             isPlaying = previewPlaying,
+                            isVisible = lifecycleState == Lifecycle.State.RESUMED,
                             onSeek = { seekPosition = it },
                             textColor = MaterialTheme.colorScheme.onSurface,
                             songId = LYRICS_PREVIEW_VIDEO_ID,

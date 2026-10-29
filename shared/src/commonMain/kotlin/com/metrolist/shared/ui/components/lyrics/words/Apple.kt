@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -789,9 +790,14 @@ internal fun AppleWordAnimation(
                             }
                     },
         ) {
-            val currentPosition = currentPositionProvider()
             val isFinishing = finishing()
             val heavyGrowing = anyHeavyGrowing()
+            val currentPosition =
+                if (isActiveLine || isFinishing || heavyGrowing) {
+                    currentPositionProvider()
+                } else {
+                    Snapshot.withoutReadObservation { currentPositionProvider() }
+                }
             val activeInfo = activeInfoState.value
             val wipeSylIdx = if (isFinishing) lastSylIdx else activeInfo.index
             val wipeLineIdx = if (isFinishing) lineCount - 1 else activeInfo.lineIdx

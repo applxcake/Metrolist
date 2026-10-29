@@ -190,6 +190,41 @@ internal fun buildLyricsTimelineItems(
     return out
 }
 
+internal fun buildLineLyricsDeadlines(
+    items: List<LyricsTimelineItem>,
+    lyrics: List<LyricsEntry>,
+): List<Long> =
+    buildSet {
+        val lookAhead = -DEFAULT_SUGGESTED_LINE_OFFSET_MS
+        val overlapLookAhead = max(250L, lookAhead - 250L)
+        for (item in items) {
+            add(item.startTimeMs - if (item.isGap) 0L else lookAhead)
+            add(item.endTimeMs - lookAhead)
+            if (item.isGap) {
+                add(item.startTimeMs - HIGHLIGHT_LOOK_AHEAD_MS)
+                add(item.endTimeMs - LYRICS_GAP_END_LEAD_MS)
+                add(item.endTimeMs - LYRICS_GAP_END_LEAD_MS - HIGHLIGHT_LOOK_AHEAD_MS + 1L)
+                add(item.endTimeMs - lookAhead + 251L)
+            } else {
+                add(item.startTimeMs - overlapLookAhead)
+                add(item.endTimeMs - overlapLookAhead)
+                add(item.endTimeMs)
+                // The final overlapping group's latest end can belong to an earlier line.
+                add(item.endTimeMs + LAST_LINE_HOLD_MS)
+                add(item.endTimeMs + POST_LINE_HOLD_MS)
+            }
+        }
+        // Background-vocal overlap filtering also applies when word animations are disabled.
+        if (items.any { it.hasBg }) {
+            for (line in lyrics) {
+                for (word in line.words.orEmpty() + line.romanizedWords.orEmpty()) {
+                    add((word.startTime * 1000.0).roundToLong())
+                    add((word.endTime * 1000.0).roundToLong())
+                }
+            }
+        }
+    }.sorted()
+
 internal class LyricsSyncEngine(
     private val items: List<LyricsTimelineItem>,
     private val firstLineListIndex: Int,
@@ -198,6 +233,7 @@ internal class LyricsSyncEngine(
     private var appleScrollDurationMs: Long = DEFAULT_APPLE_SCROLL_DURATION_MS
     private var scrollGapT: Float? = null
     private var lastHighlightTime: Long = Long.MIN_VALUE
+    private var lastSeekGeneration: Int? = null
     private var lastShouldFollow: Boolean = true
     private var lastWordByWord: Boolean = false
     private var lastActiveItemIndex: Int = 0
@@ -216,6 +252,7 @@ internal class LyricsSyncEngine(
         shouldFollowPlayback: Boolean,
         isWordByWord: Boolean,
         forceScroll: Boolean = false,
+        seekGeneration: Int? = null,
     ): LyricsSyncSnapshot {
         if (items.isEmpty()) {
             return LyricsSyncSnapshot(
@@ -234,6 +271,7 @@ internal class LyricsSyncEngine(
         if (!forceScroll &&
             existing != null &&
             currentTimeMs == lastHighlightTime &&
+            seekGeneration == lastSeekGeneration &&
             shouldFollowPlayback == lastShouldFollow &&
             isWordByWord == lastWordByWord
         ) {
@@ -244,7 +282,15 @@ internal class LyricsSyncEngine(
         val timeDelta = if (isInitial) 0L else currentTimeMs - lastHighlightTime
         val isBackwardSeek = !isInitial && (-timeDelta) > BACKWARD_SEEK_THRESHOLD_MS
         val isForwardJump = !isInitial && timeDelta > FORWARD_SEEK_THRESHOLD_MS
-        val isSeek = !isInitial && (isBackwardSeek || isForwardJump)
+        // Sparse deadline evaluations can be seconds apart without a playback discontinuity.
+        val isSeek =
+            !isInitial &&
+                if (seekGeneration != null) {
+                    lastSeekGeneration != seekGeneration
+                } else {
+                    isBackwardSeek || isForwardJump
+                }
+        lastSeekGeneration = seekGeneration
         val isReset = forceScroll || isInitial || isSeek
 
         lastHighlightTime = currentTimeMs

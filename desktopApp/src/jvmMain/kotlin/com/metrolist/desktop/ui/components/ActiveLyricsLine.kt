@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,10 +33,9 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.lyrics.LyricsUtils
-import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 
 @Composable
 fun ActiveLyricsLine(
@@ -47,24 +48,23 @@ fun ActiveLyricsLine(
     val lyrics = LyricsState.currentLyricsEntries
     if (!showLyricsOnPlayer || lyricsDrawerOpen || !LyricsUtils.hasPlaybackTiming(lyrics)) return
 
-    val currentPosition by PlayerState.playbackPosition.collectAsState(0L)
     val castState by PlayerState.castManager.state.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val timingOffsetMs = LyricsState.currentLyricsOffsetMs
 
-    val smoothPosition =
-        rememberSmoothLyricsPosition(
-            currentPosition = currentPosition,
+    val lyricsPositionState =
+        rememberCaptionLyricsPositionState(
+            lyrics = lyrics,
+            currentPositionFlow = PlayerState.playbackPosition,
             isPlaying = isPlaying,
             songId = PlayerState.currentTrack?.id,
+            timingOffsetMs = timingOffsetMs,
             isCasting = castState.isConnected,
+            enabled = !UiState.videoFullscreenObscuresPlayer,
         )
-    val lyricsPosition = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
-
-    val currentLineIndex =
-        remember(lyrics, lyricsPosition) {
-            LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
-        }
+    val currentLineIndex by remember(lyrics, lyricsPositionState) {
+        derivedStateOf(structuralEqualityPolicy()) { LyricsUtils.findCurrentLineIndex(lyrics, lyricsPositionState.value) }
+    }
 
     val currentLine = lyrics.getOrNull(currentLineIndex)
     val nextLine = lyrics.getOrNull(currentLineIndex + 1)
@@ -74,18 +74,23 @@ fun ActiveLyricsLine(
             LyricsUtils.getLineEndTime(it, nextLine)
         } ?: 0L
 
-    val inSignificantGap =
-        currentLine != null && nextLine != null &&
-            lyricsPosition > lineEndTime && (nextLine.time - lineEndTime) > 5000L
+    val isLineVisible by remember(lyrics, currentLineIndex, currentLine, nextLine, lineEndTime, lyricsPositionState) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val lyricsPosition = lyricsPositionState.value
+            val inSignificantGap =
+                currentLine != null && nextLine != null &&
+                    lyricsPosition > lineEndTime && (nextLine.time - lineEndTime) > 5000L
 
-    val afterLastLine =
-        currentLine != null && nextLine == null &&
-            lyricsPosition > lineEndTime + 2000L
+            val afterLastLine =
+                currentLine != null && nextLine == null &&
+                    lyricsPosition > lineEndTime + 2000L
 
-    val isBeforeFirstLine =
-        currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L && lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
+            val isBeforeFirstLine =
+                currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L && lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
 
-    val isLineVisible = currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
+            currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
+        }
+    }
 
     AnimatedVisibility(
         visible = isLineVisible,
@@ -98,7 +103,7 @@ fun ActiveLyricsLine(
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(
-                targetState = currentLine,
+                targetState = currentLine to lineEndTime,
                 transitionSpec = {
                     (
                         fadeIn(animationSpec = tween(400, delayMillis = 90)) +
@@ -109,7 +114,7 @@ fun ActiveLyricsLine(
                     ).togetherWith(fadeOut(animationSpec = tween(400)))
                 },
                 label = "activeLyricLineSwitch",
-            ) { line ->
+            ) { (line, displayedLineEndTime) ->
                 if (line != null) {
                     val style =
                         if (compact) {
@@ -123,11 +128,14 @@ fun ActiveLyricsLine(
                                 textAlign = TextAlign.Center,
                             )
                         }
+                    val isActive by remember(line, displayedLineEndTime, lyricsPositionState) {
+                        derivedStateOf(structuralEqualityPolicy()) { lyricsPositionState.value in line.time..displayedLineEndTime }
+                    }
                     ActiveLyricsLineContent(
                         entry = line,
-                        isActive = lyricsPosition in line.time..lineEndTime,
-                        positionProvider = { lyricsPosition },
-                        lineEndTimeMs = lineEndTime,
+                        isActive = isActive,
+                        positionProvider = { lyricsPositionState.value },
+                        lineEndTimeMs = displayedLineEndTime,
                         isPlaying = isPlaying,
                         textColor = textColor,
                         lyricStyle = style,

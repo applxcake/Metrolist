@@ -72,7 +72,7 @@ import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsSelectionState
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.components.lyrics.LyricsView
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -205,17 +205,19 @@ fun FullscreenContentLayout(
 
             // Subtitle Overlay
             if (PlayerState.isSubtitleActive && !UiState.showLyricsDrawer) {
-                val playbackPos by PlayerState.playbackPosition.collectAsState()
                 val castState by PlayerState.castManager.state.collectAsState()
                 val smoothPosition =
-                    rememberSmoothLyricsPosition(
-                        currentPosition = playbackPos,
+                    rememberCaptionLyricsPositionState(
+                        lyrics = LyricsState.currentLyricsEntries,
+                        timingOffsetMs = LyricsState.currentLyricsOffsetMs,
+                        currentPositionFlow = PlayerState.playbackPosition,
+                        enabled = !UiState.videoFullscreenObscuresPlayer,
                         isPlaying = PlayerState.isPlaying,
                         songId = PlayerState.currentTrack?.id,
                         isCasting = castState.isConnected,
                     )
                 SubtitleOverlay(
-                    currentPosition = smoothPosition,
+                    lyricsPositionState = smoothPosition,
                     offset = subtitleOffset,
                     onOffsetChange = { subtitleOffset = it },
                     bottomPadding = 120.dp,
@@ -235,7 +237,11 @@ private fun LyricsSection() {
     )
     Column(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f)) {
-            DesktopLyricsContent(textColor = lyricsTextColor, textSizeMultiplier = 1.2f)
+            DesktopLyricsContent(
+                textColor = lyricsTextColor,
+                textSizeMultiplier = 1.2f,
+                isVisible = UiState.showLyricsDrawer && !UiState.videoFullscreenObscuresPlayer,
+            )
         }
         AnimatedVisibility(
             visible = LyricsState.showLyricsOffsetEditor,
@@ -260,6 +266,7 @@ private fun LyricsSection() {
 internal fun DesktopLyricsContent(
     textColor: Color,
     textSizeMultiplier: Float = 1.0f,
+    isVisible: Boolean = true,
 ) {
     val currentSongId = PlayerState.currentTrack?.id
     val isMatchingTrack = currentSongId != null && currentSongId == LyricsState.currentLyricsSongId
@@ -339,6 +346,7 @@ internal fun DesktopLyricsContent(
             currentPositionFlow = PlayerState.playbackPosition,
             timingOffsetMs = if (isMatchingTrack) LyricsState.currentLyricsOffsetMs else 0,
             isPlaying = PlayerState.isPlaying,
+            isVisible = isVisible,
             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
             isLoading = LyricsState.isLyricsLoading || (currentSongId != null && currentSongId != LyricsState.currentLyricsSongId),
             onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },

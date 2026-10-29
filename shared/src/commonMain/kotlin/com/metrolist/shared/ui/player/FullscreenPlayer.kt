@@ -90,7 +90,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.lyrics.LyricsUtils
-import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.close
@@ -112,7 +111,7 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
+import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -623,17 +622,17 @@ private fun SubtitleOverlay(
     val lyrics = uiState.lyrics
     if (!LyricsUtils.hasPlaybackTiming(lyrics)) return
     val lyricsOffsetMs = uiState.lyricsOffsetMs
-    val smoothPositionState =
-        rememberSmoothLyricsPositionState(
-            positionFlow = currentPositionFlow,
-            isPlaying = isPlaying && LocalPlayerContentActive.current,
-            songId = uiState.currentSong?.id,
-            isCasting = isCasting,
-        )
     val lyricsPositionState =
-        remember(smoothPositionState, lyricsOffsetMs) {
-            derivedStateOf { lyricsPositionForOffset(smoothPositionState.longValue, lyricsOffsetMs) }
-        }
+        rememberCaptionLyricsPositionState(
+            lyrics = lyrics,
+            currentPositionFlow = currentPositionFlow,
+            isPlaying = isPlaying,
+            enabled = LocalPlayerContentActive.current,
+            songId = uiState.currentSong?.id,
+            timingOffsetMs = lyricsOffsetMs,
+            isCasting = isCasting,
+            finalLineDurationMs = LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS,
+        )
 
     val currentLineIndex by remember(lyrics, lyricsPositionState) {
         derivedStateOf(structuralEqualityPolicy()) { LyricsUtils.findCurrentLineIndex(lyrics, lyricsPositionState.value) }

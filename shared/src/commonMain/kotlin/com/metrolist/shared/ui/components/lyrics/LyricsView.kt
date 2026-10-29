@@ -122,6 +122,7 @@ import com.metrolist.shared.utils.isDesktop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -212,6 +213,7 @@ fun LyricsView(
     onLyricsClosed: () -> Unit = {},
     songId: Any? = null,
     isCasting: Boolean = false,
+    isVisible: Boolean = true,
 ) {
     val isLiquidBackground = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID
     val selection = selectionState ?: remember(songId, lyrics) { LyricsSelectionState() }
@@ -230,29 +232,9 @@ fun LyricsView(
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer(cacheSize = LYRICS_TEXT_MEASURER_CACHE_SIZE)
 
-    val smoothPositionState =
-        if (currentPositionFlow != null) {
-            rememberSmoothLyricsPositionState(
-                positionFlow = currentPositionFlow,
-                isPlaying = isPlaying,
-                songId = songId?.toString(),
-                isCasting = isCasting,
-                enabled = !isLoading && isLrcSynced,
-            )
-        } else {
-            rememberSmoothLyricsPositionState(
-                currentPosition = currentPosition,
-                isPlaying = isPlaying,
-                songId = songId?.toString(),
-                isCasting = isCasting,
-                enabled = !isLoading && isLrcSynced,
-            )
-        }
-    // Changes every frame: read it only in derived states and in the few items that animate with it,
-    // otherwise every frame recomposes this view and every visible line.
-    val lyricsPositionState =
-        remember(smoothPositionState, timingOffsetMs) {
-            derivedStateOf { lyricsPositionForOffset(smoothPositionState.longValue, timingOffsetMs) }
+    val positionFlow =
+        currentPositionFlow ?: remember(currentSongKey) { MutableStateFlow(currentPosition) }.also {
+            LaunchedEffect(currentPosition) { it.value = currentPosition }
         }
 
     DisposableEffect(Unit) {
@@ -330,6 +312,45 @@ fun LyricsView(
                 lyrics.any { !it.words.isNullOrEmpty() || !it.romanizedWords.isNullOrEmpty() }
         }
 
+    val clockEnabled = isVisible && !isLoading && isLrcSynced
+    val deadlines =
+        remember(timelineItems, lyrics, isWordByWord) {
+            if (isWordByWord) emptyList() else buildLineLyricsDeadlines(timelineItems, lyrics)
+        }
+    val deadlinePosition =
+        if (!isWordByWord) {
+            rememberDeadlineLyricsPositionState(
+                positionFlow = positionFlow,
+                deadlines = deadlines,
+                isPlaying = isPlaying,
+                songId = currentSongKey,
+                timingOffsetMs = timingOffsetMs,
+                isCasting = isCasting,
+                enabled = clockEnabled,
+            )
+        } else {
+            null
+        }
+    val lyricsPositionState =
+        if (deadlinePosition != null) {
+            remember(deadlinePosition, timingOffsetMs) {
+                derivedStateOf { lyricsPositionForOffset(deadlinePosition.value.positionMs, timingOffsetMs) }
+            }
+        } else {
+            val smoothPosition =
+                rememberSmoothLyricsPositionState(
+                    positionFlow = positionFlow,
+                    isPlaying = isPlaying,
+                    songId = currentSongKey,
+                    isCasting = isCasting,
+                    enabled = clockEnabled,
+                )
+            // Read the live clock only in derived states and the lines that animate with it.
+            remember(smoothPosition, timingOffsetMs) {
+                derivedStateOf { lyricsPositionForOffset(smoothPosition.longValue, timingOffsetMs) }
+            }
+        }
+
     val syncEngine =
         remember(timelineItems, lyricsItemIndex.firstLineListIndex, songId, timingOffsetMs) {
             LyricsSyncEngine(timelineItems, lyricsItemIndex.firstLineListIndex)
@@ -363,7 +384,16 @@ fun LyricsView(
         }
 
     val syncSnapshotState =
-        remember(lyricsPositionState, syncEngine, timelineItems, isLrcSynced, shouldFollowPlayback, isWordByWord) {
+        remember(
+            lyricsPositionState,
+            deadlinePosition,
+            syncEngine,
+            timelineItems,
+            isLrcSynced,
+            shouldFollowPlayback,
+            isWordByWord,
+            isCasting,
+        ) {
             derivedStateOf(structuralEqualityPolicy()) {
                 if (!isLrcSynced || timelineItems.isEmpty()) {
                     LyricsSyncSnapshot(
@@ -381,6 +411,7 @@ fun LyricsView(
                         currentTimeMs = lyricsPositionState.value,
                         shouldFollowPlayback = shouldFollowPlayback,
                         isWordByWord = isWordByWord,
+                        seekGeneration = if (isCasting) null else deadlinePosition?.value?.seekGeneration,
                     )
                 }
             }
@@ -410,6 +441,7 @@ fun LyricsView(
                         currentTimeMs = currentLyricsPos,
                         shouldFollowPlayback = shouldFollowPlayback,
                         isWordByWord = isWordByWord,
+                        seekGeneration = if (isCasting) null else deadlinePosition?.value?.seekGeneration,
                         forceScroll = true,
                     ).primaryLineIndex
             }
@@ -464,6 +496,7 @@ fun LyricsView(
                         currentTimeMs = currentLyricsPos,
                         shouldFollowPlayback = shouldFollowPlayback,
                         isWordByWord = isWordByWord,
+                        seekGeneration = if (isCasting) null else deadlinePosition?.value?.seekGeneration,
                         forceScroll = true,
                     ).playbackListIndex
                     .coerceAtLeast(0)
@@ -757,7 +790,8 @@ fun LyricsView(
                         val positionDelta = positionMs - lastPositionMs
                         val elapsedMs = lastMark.elapsedNow().inWholeMilliseconds
                         val positionJumped =
-                            target.isSeek || (abs(positionDelta) > 1000L && abs(positionDelta - elapsedMs) > 1000L)
+                            target.isSeek ||
+                                (abs(positionDelta) > 1000L && abs(positionDelta - elapsedMs * Settings.shared.playbackSpeed) > 1000L)
                         lastPositionMs = positionMs
                         lastMark = TimeSource.Monotonic.markNow()
 
@@ -1056,16 +1090,41 @@ fun LyricsView(
                                                             ) in 0L..250L
                                                     }
                                                 }
+                                                val animateGapProgress by remember(listItem, lyricsPositionState) {
+                                                    derivedStateOf {
+                                                        lyricsPositionState.value >= listItem.gapStartMs - HIGHLIGHT_LOOK_AHEAD_MS &&
+                                                            lyricsPositionState.value < listItem.gapEndMs
+                                                    }
+                                                }
+                                                val gapPositionState =
+                                                    if (!isWordByWord && animateGapProgress && !isSelectionMode) {
+                                                        val smoothGapPosition =
+                                                            rememberSmoothLyricsPositionState(
+                                                                positionFlow = positionFlow,
+                                                                isPlaying = isPlaying,
+                                                                songId = currentSongKey,
+                                                                isCasting = isCasting,
+                                                                enabled = clockEnabled,
+                                                            )
+                                                        remember(smoothGapPosition, timingOffsetMs) {
+                                                            derivedStateOf {
+                                                                lyricsPositionForOffset(smoothGapPosition.longValue, timingOffsetMs)
+                                                            }
+                                                        }
+                                                    } else {
+                                                        lyricsPositionState
+                                                    }
                                                 IntervalIndicator(
                                                     gapStartMs = listItem.gapStartMs,
                                                     gapEndMs = listItem.gapEndMs,
                                                     currentPositionMs = {
-                                                        lyricsPositionState.value.coerceIn(
+                                                        gapPositionState.value.coerceIn(
                                                             listItem.gapStartMs,
                                                             listItem.gapEndMs,
                                                         )
                                                     },
                                                     visible = !isSelectionMode && inGap,
+                                                    surfaceVisible = isVisible,
                                                     animateClose = !isSelectionMode,
                                                     holdOpen = shouldFollowPlayback && isScrollTarget,
                                                     delayedClose = !shouldFollowPlayback || !targetIsNextLine,
@@ -1150,7 +1209,7 @@ fun LyricsView(
                                                         distance = lineDistance,
                                                         staggerDelayMs = staggerDelayMs,
                                                         currentPosition = {
-                                                            if (lineDistance < 2) lyricsPositionState.value else 0L
+                                                            if (isActive || signedDistance in -1..0) lyricsPositionState.value else 0L
                                                         },
                                                         adjustedEndTimeMs = adjustedEndTimeMs,
                                                         isAutoScrollEnabled = isAutoScrollEnabled,
@@ -1172,7 +1231,7 @@ fun LyricsView(
                                                         textSizeMultiplier = textSizeMultiplier,
                                                         textColor = textColor,
                                                         textMeasurer = textMeasurer,
-                                                        isPlaying = isPlaying,
+                                                        isPlaying = isPlaying && isVisible,
                                                         flipShifter = scrollShifter,
                                                         flipIndex = index,
                                                     )

@@ -263,6 +263,7 @@ fun LyricsDrawer(
         colorScheme = colorScheme,
         modifier = modifier,
         onClose = { UiState.showLyricsDrawer = false },
+        isVisible = !PlayerState.isExpanded && !UiState.videoFullscreenObscuresPlayer,
     )
 }
 

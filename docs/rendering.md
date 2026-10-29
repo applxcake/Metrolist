@@ -34,6 +34,10 @@ Backend `PlaybackDisplayStateTest` checks pixel error, invalid inputs, seek and 
 
 ## Lyrics viewports
 
+Line-only lyrics use playback-rate-adjusted deadlines for line changes, scroll leads, overlaps and trailing holds. The final overlapping group stays highlighted until 800 ms after its latest line end, even when an earlier line ends last. Playback samples re-arm those deadlines after seeks; rate, offset and track changes restart the schedule. Sparse clock updates must not be treated as seeks by the sync engine. Captions use the same deadline clock with their own line-end and visibility boundaries. Word animations retain the smooth clock, and visible gap indicators interpolate only for the duration of the gap. Upcoming inactive lines do not read the live clock; outgoing Apple-style wipes and emphasis retain their animation tails.
+
+Lyrics visibility is separate from playback state: hidden surfaces stop collecting position and seed from the current sample when shown again. Paused, visible lyrics still observe samples to acknowledge seeks. `LyricsDeadlinePositionTest` and `LyricsDeadlineSyncTest` cover deadline timing, cancellation, offsets, rates, seeks, overlaps and gap/hold behavior. Device energy and animation quality still require manual verification.
+
 Lyrics edge fades are capped at one quarter of the available height so they cannot overlap the active-line anchor in compact players or while the offset editor is open. Plain lyrics use the same bounded fade lengths for their scroll padding.
 
 Verify these layouts on a device or emulator, including scrolling, return to the current line, pause/seek, fullscreen and opening the offset editor. Build checks do not establish text legibility.

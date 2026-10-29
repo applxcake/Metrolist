@@ -74,6 +74,7 @@ fun LyricsDrawer(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
     onClose: () -> Unit = { UiState.showLyricsDrawer = false },
+    isVisible: Boolean = true,
 ) {
     val activeSeedColor = UiState.seedColor
 
@@ -216,7 +217,7 @@ fun LyricsDrawer(
                                 }
                             }
                         }
-                        DesktopLyricsContent(textColor = textBackgroundColor)
+                        DesktopLyricsContent(textColor = textBackgroundColor, isVisible = drawerOpen && isVisible)
                         if (showLyricsMenu) {
                             Box(
                                 modifier =

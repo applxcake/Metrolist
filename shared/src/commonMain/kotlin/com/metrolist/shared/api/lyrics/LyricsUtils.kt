@@ -63,13 +63,14 @@ object LyricsUtils {
                 line.words.orEmpty().any { it.endTime > it.startTime }
         }
 
+    internal const val LINE_SELECTION_LOOK_AHEAD_MS = 100L
+
     fun findCurrentLineIndex(
         lines: List<LyricsEntry>,
         position: Long,
     ): Int {
-        val threshold = 100L
         for (index in lines.indices) {
-            if (lines[index].time >= position + threshold) return index - 1
+            if (lines[index].time >= position + LINE_SELECTION_LOOK_AHEAD_MS) return index - 1
         }
         return lines.lastIndex
     }

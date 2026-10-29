@@ -104,7 +104,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.CursorDropdownMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
@@ -395,7 +395,9 @@ private fun VideoPlayerArea(
                         playbackPos
                     }
                 val smoothPosition =
-                    rememberSmoothLyricsPosition(
+                    rememberCaptionLyricsPositionState(
+                        lyrics = LyricsState.currentLyricsEntries,
+                        timingOffsetMs = LyricsState.currentLyricsOffsetMs,
                         currentPosition = rawPosition,
                         isPlaying = PlayerState.isPlaying,
                         songId = PlayerState.currentTrack?.id,
@@ -407,7 +409,7 @@ private fun VideoPlayerArea(
                     label = "subtitleBottomPadding",
                 )
                 SubtitleOverlay(
-                    currentPosition = smoothPosition,
+                    lyricsPositionState = smoothPosition,
                     offset = subtitleOffset,
                     onOffsetChange = onSubtitleOffsetChange,
                     bottomPadding = animatedBottomPadding.coerceAtLeast(0.dp),
