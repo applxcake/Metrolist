@@ -9,8 +9,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +57,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -67,6 +71,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -441,10 +449,12 @@ private fun MediaContextMenuHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
     val visibleActions = actions.take(3)
     if (visibleActions.isEmpty()) return
+    val hapticFeedback = LocalHapticFeedback.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -474,12 +484,32 @@ private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
                     }
                 }
             Surface(
-                onClick = action.onClick,
-                enabled = action.enabled,
-                modifier = Modifier.weight(1f).heightIn(min = 76.dp),
                 shape = shape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 76.dp)
+                        .semantics { role = Role.Button }
+                        .clip(shape)
+                        .then(
+                            if (action.enabled) {
+                                if (action.onLongClick != null) {
+                                    Modifier.combinedClickable(
+                                        onClick = action.onClick,
+                                        onLongClick = {
+                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            action.onLongClick.invoke()
+                                        },
+                                    )
+                                } else {
+                                    Modifier.clickable(onClick = action.onClick)
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 10.dp),

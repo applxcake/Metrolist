@@ -181,6 +181,7 @@ fun songMediaMenuModel(
     onStartRadio: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onAltShare: (() -> Unit)? = null,
     onSuggestToHost: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
@@ -253,7 +254,13 @@ fun songMediaMenuModel(
                     )
                 },
                 onShare?.let {
-                    action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it)
+                    action(
+                        icon = MetrolistIcons.Outlined.Share,
+                        title = shareLabel,
+                        onDismiss = onDismiss,
+                        onClick = it,
+                        onLongClick = onAltShare,
+                    )
                 },
             ) +
             trailingPrimaryActions
@@ -723,6 +730,7 @@ private fun primaryActions(
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     onShare: (() -> Unit)?,
+    onAltShare: (() -> Unit)? = null,
 ): List<PlayerMenuAction> {
     val playLabel = stringResource(Res.string.play)
     val shuffleLabel = stringResource(Res.string.shuffle)
@@ -730,7 +738,15 @@ private fun primaryActions(
     return listOfNotNull(
         onPlay?.let { action(MetrolistIcons.Rounded.PlayArrow, playLabel, onDismiss, it) },
         onShuffle?.let { action(MetrolistIcons.Outlined.Shuffle, shuffleLabel, onDismiss, it) },
-        onShare?.let { action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it) },
+        onShare?.let {
+            action(
+                icon = MetrolistIcons.Outlined.Share,
+                title = shareLabel,
+                onDismiss = onDismiss,
+                onClick = it,
+                onLongClick = onAltShare,
+            )
+        },
     )
 }
 
@@ -858,7 +874,22 @@ internal fun action(
     description: String? = null,
     selected: Boolean? = null,
     prominent: Boolean = false,
-) = PlayerMenuAction(icon, title, description, selected = selected, prominent = prominent) {
-    onClick()
-    onDismiss()
-}
+    onLongClick: (() -> Unit)? = null,
+) = PlayerMenuAction(
+    icon = icon,
+    title = title,
+    description = description,
+    selected = selected,
+    prominent = prominent,
+    onClick = {
+        onClick()
+        onDismiss()
+    },
+    onLongClick =
+        onLongClick?.let {
+            {
+                it()
+                onDismiss()
+            }
+        },
+)

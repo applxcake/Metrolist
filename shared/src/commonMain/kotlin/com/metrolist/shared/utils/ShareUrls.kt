@@ -3,7 +3,7 @@ package com.metrolist.shared.utils
 import com.metrolist.shared.settings.Settings
 
 object ShareUrls {
-    const val METROLIST_DOMAIN = "https://metrolist.cc"
+    const val METROLIST_DOMAIN = "https://feat-redesign2-metrosite.metrolist.workers.dev"
 
     fun currentCustomDomain(): String {
         val configured = Settings.shared.customShareDomain.trim()

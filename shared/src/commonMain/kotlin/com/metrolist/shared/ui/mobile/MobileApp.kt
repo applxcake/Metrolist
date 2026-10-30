@@ -1673,6 +1673,7 @@ fun MobileApp(
                     onOpenArtist = { open(MobileRoute.Artist(it, "")) },
                     onOpenAlbum = { id, title -> open(MobileRoute.Album(id, title)) },
                     onCopyText = { text -> scope.launch { clipboard.setText(text) } },
+                    onShareText = playerServices::shareText,
                     scope = scope,
                 )
             }

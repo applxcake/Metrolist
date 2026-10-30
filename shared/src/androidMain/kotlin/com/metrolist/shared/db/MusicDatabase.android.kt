@@ -474,5 +474,5 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
             MIGRATION_54_55,
             MIGRATION_55_56,
             MIGRATION_56_57,
-        )
+        ).fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
 }

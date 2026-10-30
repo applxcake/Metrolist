@@ -1,5 +1,7 @@
 package com.metrolist.android.playback
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
@@ -79,6 +81,11 @@ class AndroidPlayerPlatformServices(
                 putExtra(Intent.EXTRA_TEXT, text)
             }
         context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    override fun copyText(text: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText("Metrolist", text))
     }
 
     override suspend fun spotifyCanvas(

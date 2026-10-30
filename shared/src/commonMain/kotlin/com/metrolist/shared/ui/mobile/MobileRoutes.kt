@@ -167,7 +167,14 @@ internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
     if (!callback.startsWith("metrolist://")) {
         val host = uri?.host?.lowercase()?.removeSuffix(".")
         val isMetrolistHost =
-            (uri?.protocol == URLProtocol.HTTPS && (host == "metrolist.cc" || host?.endsWith(".metrolist.cc") == true)) ||
+            (
+                uri?.protocol == URLProtocol.HTTPS && (
+                    host == "metrolist.cc" ||
+                        host?.endsWith(".metrolist.cc") == true ||
+                        host == "feat-redesign2-metrosite.metrolist.workers.dev" ||
+                        host?.endsWith(".metrolist.workers.dev") == true
+                )
+            ) ||
                 host == "localhost" ||
                 host == "127.0.0.1"
         return if (isMetrolistHost) {

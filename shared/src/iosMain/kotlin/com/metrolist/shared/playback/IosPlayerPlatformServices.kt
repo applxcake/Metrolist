@@ -40,6 +40,10 @@ internal class IosPlayerPlatformServices(
         IosNativeFiles.shareText(presenter, text)
     }
 
+    override fun copyText(text: String) {
+        platform.UIKit.UIPasteboard.generalPasteboard.string = text
+    }
+
     override suspend fun spotifyCanvas(
         title: String,
         artist: String,
