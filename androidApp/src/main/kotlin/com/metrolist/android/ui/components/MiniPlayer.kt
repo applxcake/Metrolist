@@ -168,7 +168,6 @@ import kotlin.math.PI
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
-private const val MINI_PLAYER_BLUR_RADIUS_PX = 30f
 private val MiniPlayerProgressDiameter = 48.dp
 
 @UnstableApi
@@ -457,6 +456,7 @@ internal fun MiniPlayerCard(
     showVideo: Boolean,
     focusRequester: FocusRequester?,
 ) {
+    val MINI_PLAYER_BLUR_RADIUS_PX = with(LocalDensity.current) { 60.dp.toPx() }
     val previousLabel = stringResource(Res.string.previous)
     val nextLabel = stringResource(Res.string.next)
     val isTv = LocalIsTv.current
@@ -600,7 +600,7 @@ internal fun MiniPlayerCard(
                         Modifier
                             .matchParentSize()
                             .background(
-                                Color.Black.copy(alpha = 0.7f),
+                                Color.Black.copy(alpha = 0.45f),
                             ),
                 )
             }

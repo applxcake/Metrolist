@@ -224,14 +224,16 @@ internal fun PlayerBlurredArtworkBackground(
     alpha: Float,
     isLyricsVisible: Boolean = true,
 ) {
+    val density = LocalDensity.current
+    val PLAYER_BACKGROUND_BLUR_RADIUS_PX = with(density) { 150.dp.toPx() }
+    val LYRICS_BACKGROUND_BLUR_RADIUS_PX = with(density) { 180.dp.toPx() }
     BlurredArtworkBackground(
         url = thumbnailUrl,
-        modifier = Modifier.fillMaxSize().alpha(alpha * if (isLyricsVisible && !supportsNativeBlur()) 0.42f else 1f),
+        modifier = Modifier.fillMaxSize(),
         blurRadiusPx = if (isLyricsVisible) LYRICS_BACKGROUND_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX,
-        scrimAlpha =
-            if (isLyricsVisible && !supportsNativeBlur()) LEGACY_BLUR_FALLBACK_SCRIM_ALPHA else BLURRED_ARTWORK_FULL_SCRIM_ALPHA,
+        scrimAlpha = 0.3f,
         lyricsGradient = isLyricsVisible,
-        pendingScrimAlpha = 0.8f,
+        pendingScrimAlpha = 0.5f,
     )
 }
 
@@ -721,8 +723,6 @@ internal const val LANDSCAPE_ARTWORK_HEIGHT_FRACTION = 0.82f
 internal const val LANDSCAPE_ARTWORK_CONTROLS_WIDTH_FRACTION = 0.85f
 internal val LandscapePlayerArtworkCornerRadius get() = uiEnhanced(16.dp, 28.dp)
 private const val LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA = 0.48f
-internal const val PLAYER_BACKGROUND_BLUR_RADIUS_PX = 60f
-private const val LYRICS_BACKGROUND_BLUR_RADIUS_PX = 180f
 private val FullscreenBackdropBlurRadius = 48.dp
 private val FullscreenBottomBlurRadius = 96.dp
 private const val BLURRED_ARTWORK_SCRIM_ALPHA = 0.12f
