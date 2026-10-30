@@ -655,6 +655,7 @@ class IosAudioDownloadManager(
         resource: PlaybackResource,
         kind: String,
         cacheMayPublish: () -> Boolean = { true },
+        metadataTransaction: suspend (suspend () -> Unit) -> Unit = { database.withDatabaseTransaction(it) },
         transfer: suspend (PlaybackResource, String) -> Pair<String?, Long> = ::streamToFile,
     ) = withContext(Dispatchers.Default) {
         songStorageLocks[(song.id.hashCode() and Int.MAX_VALUE) % songStorageLocks.size].withLock songLock@{
@@ -742,7 +743,7 @@ class IosAudioDownloadManager(
                     if (kind == KIND_DOWNLOAD) excludeFromBackup(publishedPath)
                     val currentTime = now()
                     replaceAudioAfterCommit(previous?.filePath, {
-                        database.withDatabaseTransaction {
+                        metadataTransaction {
                             val dao = database.dao()
                             if (dao.getSongById(song.id) == null) {
                                 dao.upsert(
@@ -822,6 +823,7 @@ class IosAudioDownloadManager(
                                 dao.updateCachedInfo(song.id, true)
                             }
                         }
+                        finalPath = null
                         publishedPath to Unit
                     }, { deleteManagedFile(it) })
                 }

@@ -64,7 +64,7 @@ Publish or remove related Android database rows in one transaction. Keep the old
 
 Android treats unknown document lengths separately from confirmed absence. Readable unknown-length files remain playable; inaccessible entries are retained for permission recovery but do not suppress replacement downloads. Download-location migration continues after individual failures, removes temporary exports and reports failures with a retry action.
 
-On iOS, hold per-song locks across a transfer, but use the global storage mutex only for preparation and publication, never network I/O. Revalidate the source row before publishing. Cache clear invalidates pending writes, and reconciliation skips registered in-flight temporary files. Completion or cancellation removes those files.
+On iOS, hold per-song locks across a transfer, but use the global storage mutex only for preparation and publication, never network I/O. Revalidate the source row before publishing. Cache clear invalidates pending writes, and reconciliation skips registered in-flight temporary files. Completion or cancellation removes those files. Once iOS file publication starts, finish the metadata transaction and old-file cleanup without cancellation; a committed replacement must remain on disk even when the caller is cancelled.
 
 iOS moves the app container on every update or reinstall, so stored absolute audio paths go stale while the files survive. Storage reconciliation rebases each entry onto the current directory by file name before validating it; otherwise it would drop every row and then sweep the surviving files as unknown.
 

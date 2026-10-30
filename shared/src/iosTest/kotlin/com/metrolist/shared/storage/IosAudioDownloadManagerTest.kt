@@ -8,6 +8,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -20,8 +21,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -134,6 +137,90 @@ class IosAudioDownloadManagerTest {
                     }
                 }
                 assertNull(database.dao().cachedAudio(song.id))
+            } finally {
+                manager.clearCache()
+                manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun cancellationAroundMetadataCommitKeepsPublishedAudio() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val driver = CommitBoundaryDriver(BundledSQLiteDriver())
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(driver).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            try {
+                manager.storageUsage()
+                for (cancelBeforeCommit in listOf(true, false)) {
+                    val song = SongItem("commit-cancellation-$cancelBeforeCommit", "test", null, emptyList(), null)
+                    val resource = PlaybackResource(song.id, "https://media.example.test/audio", emptyMap(), null, null)
+                    manager.saveAudio(song, resource, KIND_CACHE) { _, path -> writeTestAudio(path) }
+                    val previous = checkNotNull(database.dao().cachedAudio(song.id))
+                    var cancelledAtCommit = false
+                    val task =
+                        launch {
+                            val saving = currentCoroutineContext().job
+                            val cancel = {
+                                cancelledAtCommit = true
+                                saving.cancel()
+                            }
+                            if (cancelBeforeCommit) driver.beforeCommit = cancel else driver.afterCommit = cancel
+                            manager.saveAudio(song, resource, KIND_DOWNLOAD) { _, path -> writeTestAudio(path) }
+                        }
+                    task.join()
+                    driver.beforeCommit = {}
+                    driver.afterCommit = {}
+                    assertTrue(cancelledAtCommit)
+                    assertTrue(task.isCancelled)
+                    val published = checkNotNull(database.dao().cachedAudio(song.id))
+                    assertEquals(KIND_DOWNLOAD, published.kind)
+                    assertTrue(NSFileManager.defaultManager.fileExistsAtPath(published.filePath))
+                    assertFalse(NSFileManager.defaultManager.fileExistsAtPath(previous.filePath))
+                }
+            } finally {
+                manager.clearDownloads()
+                manager.clearCache()
+                manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun failedMetadataCommitRetainsPreviousAudioAndRemovesReplacement() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            try {
+                manager.storageUsage()
+                val song = SongItem("failed-commit", "test", null, emptyList(), null)
+                val resource = PlaybackResource(song.id, "https://media.example.test/audio", emptyMap(), null, null)
+                manager.saveAudio(song, resource, KIND_CACHE) { _, path -> writeTestAudio(path) }
+                val previous = checkNotNull(database.dao().cachedAudio(song.id))
+                var replacementPath: String? = null
+                assertFailsWith<IllegalStateException> {
+                    manager.saveAudio(
+                        song,
+                        resource,
+                        KIND_DOWNLOAD,
+                        metadataTransaction = { update ->
+                            database.withDatabaseTransaction {
+                                update()
+                                replacementPath = checkNotNull(database.dao().cachedAudio(song.id)).filePath
+                                error("commit failed")
+                            }
+                        },
+                    ) { _, path -> writeTestAudio(path) }
+                }
+                assertEquals(previous, database.dao().cachedAudio(song.id))
+                assertTrue(NSFileManager.defaultManager.fileExistsAtPath(previous.filePath))
+                assertFalse(NSFileManager.defaultManager.fileExistsAtPath(checkNotNull(replacementPath)))
             } finally {
                 manager.clearCache()
                 manager.close()

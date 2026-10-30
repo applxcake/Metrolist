@@ -4,6 +4,8 @@ import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 internal const val IOS_QUARANTINED_DOWNLOAD_LOCATION = "IOS_APPLICATION_SUPPORT_QUARANTINED"
@@ -48,11 +50,12 @@ internal suspend fun <T> replaceAudioAfterCommit(
     previousPath: String?,
     commit: suspend () -> Pair<String, T>,
     deleteFile: (String) -> Unit,
-): T {
-    val (publishedPath, result) = commit()
-    if (previousPath != null && previousPath != publishedPath) deleteFile(previousPath)
-    return result
-}
+): T =
+    withContext(NonCancellable) {
+        val (publishedPath, result) = commit()
+        if (previousPath != null && previousPath != publishedPath) deleteFile(previousPath)
+        result
+    }
 
 internal suspend fun removeAudioAfterFileDeletion(
     entry: CachedAudioEntity,
