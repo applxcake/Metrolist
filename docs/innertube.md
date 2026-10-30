@@ -52,6 +52,26 @@ Search summary parsing maps singular API item categories to plural section ident
 
 Artist radio uses the header's `startRadioButton` endpoint, including its playlist ID, parameters and optional seed video. Do not invent radio playlist IDs from channel IDs. iOS requests audio even for items that also have video, because its controller does not render video.
 
+## Audio quality and client availability
+
+Android reads the audio-quality setting for fresh playback, video-to-audio fallback, stream recovery, downloads and cast extraction. Sonos still requests MP4 for compatibility. Existing downloaded/cached files and an already playing stream are reused; changing the setting does not upgrade their encoded audio. Desktop already passes the setting. iOS maps High to MP4 for its native decoder.
+
+InnerTubeX selects High by bitrate among usable original/default audio tracks in the chosen response. Auto prefers WebM; Low prefers the lowest-bitrate MP4. High is not a promise of a particular itag or bitrate, and extraction does not exhaust every client to compare all their formats. A returned, usable itag 774 is eligible: there is no 251-only allowlist. The offline `PlaybackAudioQualityTest` covers synthetic 774/251 responses and High versus Auto ranking; these are not captured YouTube responses.
+
+### rc6 quality investigation
+
+The report compares `KkwAlhtMDRo` at itag 774 / about 274 kbps in YTDLnis with `VISIONOS_0_1__nopo`, itag 251 / about 150 kbps in Metrolist. Android playback and recovery hardcoded Auto even when the setting was High; downloads did not. This predates rc6. Both rc5 (`d44cb8675`) and rc6 (`b072ad48e`) pin InnerTubeX `v0.11.2`; the intervening resolver changes concern cooldowns and refresh sharing, not format ranking.
+
+The dependency source at `c863ddf15be01a1abfa4630329bdc0a1e95f1531` explains the client choice:
+
+- `InnerTubeExtractor` tries a config-free pass when eligible, or obtains watch configuration first to enable the visitor-backed legacy client. `ContentAwareFallbackStrategy` admits `VISIONOS_0_1` for normal/explicit audio with visitor data and ranks it before other healthy direct clients. Its `loginSupported` is false, even in a signed-in app.
+- For explicit, non-age-gated audio with login, all token capabilities, watch configuration and no health penalties, the candidate order is `VISIONOS_0_1`, `WEB_REMIX`, `WEB_EMBEDDED_PLAYER`, `WEB_CREATOR`, then SABR profiles `VISIONOS_SABR`, `WEB_SABR`, `WEB_REMIX_SABR`, `MWEB_SABR`, `WEB_SAFARI_SABR`. Missing capabilities, health, age restrictions and manual overrides change eligibility/order. `PlayerClientDirector` can return at the first ready response; later candidates need not be requested.
+- Authenticated High plus an independently confirmed `ContentHints.premium` skips the anonymous fast path and promotes login-capable clients within each transport tier. Metrolist currently does not populate this entitlement hint. Login alone is not Premium, and a missing hint is not proof that the account lacks Premium. Do not set the hint merely because High was selected: it also affects token requirements.
+
+No checked-in fixture establishes whether 774 requires Premium, which client returned it to YTDLnis, or whether the two apps use the same account. The screenshots do not establish those facts either. This investigation therefore confirms an ignored Android setting, but does not classify the remaining 774 discrepancy as a proven account/server limitation. No live YouTube requests were made.
+
+To verify on a device, remove this song's downloaded/cached copy, keep the playback-client override on Auto, select Low and start `KkwAlhtMDRo` afresh. Confirm the extraction diagnostic records `LOW`. Repeat with High and confirm `HIGH`, including after a forced stream refresh. Compare the reported client/itag/bitrate with a fresh YTDLnis extraction under the same account and independently confirmed subscription state. If available to the verifier, repeat with the Web Remix client override to distinguish client availability from format ranking, then restore Auto. Do not treat a missing 774 as a failed setting test when the response does not offer it.
+
 ## Stream resolution cooldown
 
 `DefaultStreamResolver` shares extraction cooldowns across playback, preloads and downloads in the current account/locale and network scope. An HTTP 429 from YouTube during extraction stops client fallback immediately and honors `Retry-After` (seconds or an HTTP date). Without a longer server delay, cooldowns start at five seconds and double to at most one minute. Two distinct player clients failing with transport errors or transient server statuses, or two failed network resolutions, also open the cooldown. Client rejection and track playability failures do not open it.

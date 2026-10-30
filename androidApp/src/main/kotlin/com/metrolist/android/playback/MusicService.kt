@@ -52,7 +52,6 @@ import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.WIDGET_COMMAND_TOKEN
-import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.sabr.findSabrProtocolException
@@ -645,7 +644,7 @@ class MusicService :
                         playbackClientOverrideId = null,
                         sabrFirst = false,
                     ),
-                    castAudioQuality(protocol) ?: AudioQuality.AUTO,
+                    castAudioQuality(protocol) ?: playbackAudioQuality(),
                     sourceSong = song,
                 )
             }.getOrNull()
@@ -1994,7 +1993,7 @@ class MusicService :
                     streamResolver.resolve(
                         song.id,
                         hints,
-                        AudioQuality.AUTO,
+                        playbackAudioQuality(),
                         sourceSong = song,
                     )
                 Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -2030,7 +2029,7 @@ class MusicService :
                             streamResolver.resolve(
                                 song.id,
                                 song.toAndroidContentHints(wantVideo = false),
-                                AudioQuality.AUTO,
+                                playbackAudioQuality(),
                                 sourceSong = song,
                             )
                         Timber.tag(MUSIC_VIDEO_TAG).d(

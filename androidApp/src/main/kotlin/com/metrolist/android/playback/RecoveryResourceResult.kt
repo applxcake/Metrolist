@@ -1,6 +1,5 @@
 package com.metrolist.android.playback
 
-import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackRecoveryAction
@@ -57,9 +56,9 @@ internal suspend fun recoverPlaybackResource(
         val resource =
             withContext(Dispatchers.IO) {
                 if (localSong) {
-                    streamResolver.refresh(videoId, hints, AudioQuality.AUTO, sourceSong = sourceSong)
+                    streamResolver.refresh(videoId, hints, playbackAudioQuality(), sourceSong = sourceSong)
                 } else {
-                    streamResolver.resolveRemote(videoId, hints, AudioQuality.AUTO, sourceSong = sourceSong, refresh = true)
+                    streamResolver.resolveRemote(videoId, hints, playbackAudioQuality(), sourceSong = sourceSong, refresh = true)
                 }
             }
         RecoveryResourceResult(resource, nextBudget)

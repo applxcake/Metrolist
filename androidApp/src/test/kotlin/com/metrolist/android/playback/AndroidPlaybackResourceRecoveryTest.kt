@@ -5,15 +5,19 @@ import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import kotlin.time.Duration.Companion.hours
@@ -24,6 +28,27 @@ class AndroidPlaybackResourceRecoveryTest {
     private val current = PlaybackResource("song", "https://example.com/audio", emptyMap(), null, now + 6.hours)
     private val budget = PlaybackRecoveryBudget.starting(0).consumeAttempt()
     private val song = SongItem("song", "Song", null, emptyList(), null)
+
+    @Before
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @After
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun streamRefreshPreservesSelectedAudioQuality() =
+        runBlocking {
+            for (quality in AudioQuality.entries) {
+                Settings.shared.audioQuality = quality.name
+                val resolver = RecordingResolver()
+                recover(resolver, action = PlaybackRecoveryAction.REFRESH_URL)
+                assertEquals(listOf(quality), resolver.qualities)
+            }
+        }
 
     @Test
     fun networkRecoveryRetriesValidStreamBeforeExtractionWithoutSpendingRequestBudget() =
@@ -143,6 +168,7 @@ class AndroidPlaybackResourceRecoveryTest {
         private val failure: Exception? = null,
     ) : StreamResolver {
         val calls = mutableListOf<String>()
+        val qualities = mutableListOf<AudioQuality>()
         val fresh = current.copy(url = "https://example.com/refreshed")
 
         override suspend fun resolve(
@@ -174,6 +200,7 @@ class AndroidPlaybackResourceRecoveryTest {
             sourceSong: SongItem?,
         ): PlaybackResource {
             calls += "refresh"
+            qualities += audioQuality
             assertEquals(song.id, videoId)
             assertSame(song, sourceSong)
             failure?.let { throw it }
