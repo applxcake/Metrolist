@@ -18,6 +18,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -28,10 +29,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
@@ -43,6 +46,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -163,6 +167,7 @@ import com.metrolist.android.ui.component.LocalMenuState
 import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.TabTopBarHeight
 import com.metrolist.android.ui.components.AccountMenu
+import com.metrolist.android.ui.components.DesktopCaptionBar
 import com.metrolist.android.ui.components.DesktopMiniPlayerHeight
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.player.AndroidPlayerPlatform
@@ -250,6 +255,7 @@ import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.save_changes
+import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.token_adv_login_description
 import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
 import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
@@ -687,6 +693,8 @@ fun MetrolistApp(
                 Settings.shared.forceBottomNavBar,
             ).withPointerInput(rememberHasPointerDevice())
         val useDesktopUi = adaptiveLayout.formFactor == AdaptiveFormFactor.DESKTOP
+        val captionHeight = WindowInsets.captionBar.getTop(LocalDensity.current)
+        val hasDesktopCaption = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && useDesktopUi && captionHeight > 0
         val shouldShowNavigationBar =
             (useDesktopUi || currentRoute in topLevelRoutes) &&
                 !(currentRoute == Screen.Search && searchResultsVisible)
@@ -834,6 +842,63 @@ fun MetrolistApp(
             LocalMouseScrollFactors provides rememberMouseScrollFactors(),
             LocalPlaylistAdder provides addToPlaylist,
         ) {
+            val appAccountButton: @Composable (Modifier) -> Unit = { buttonModifier ->
+                val accountName = authManager.accountName
+                val accountThumbnail = authManager.accountThumbnail
+                var showAccountMenu by remember { mutableStateOf(false) }
+                val updatePending = stringResource(Res.string.update_pending)
+                Box {
+                    IconButton(
+                        onClick = { showAccountMenu = true },
+                        modifier =
+                            (
+                                if (hasPendingUpdate) {
+                                    buttonModifier.semantics { stateDescription = updatePending }
+                                } else {
+                                    buttonModifier
+                                }
+                            ).tvFocusHighlight(
+                                CircleShape,
+                                scale = 1.08f,
+                                bringIntoView = false,
+                            ),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        TopBarProfileAvatar(
+                            accountName = accountName,
+                            accountThumbnail = accountThumbnail,
+                            hasPendingUpdate = hasPendingUpdate,
+                        )
+                    }
+                    if (showAccountMenu) {
+                        AccountMenu(
+                            onClose = { showAccountMenu = false },
+                            onNavigateToLogin = { navigator.navigate(Screen.Login) },
+                            onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
+                            onNavigateToSwitchChannel = {
+                                navigator.navigate(Screen.SwitchChannel)
+                            },
+                            onNavigateToHistory = { navigator.navigate(Screen.History) },
+                            onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
+                            onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
+                            onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                            onLogout = {
+                                coroutineScope.launch {
+                                    authManager.clearAllCredentials()
+                                    context.packageManager
+                                        .getLaunchIntentForPackage(context.packageName)
+                                        ?.apply {
+                                            addFlags(
+                                                Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                    Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                            )
+                                        }?.let(context::startActivitySafely)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
             Column(
                 Modifier
                     .fillMaxSize()
@@ -847,12 +912,37 @@ fun MetrolistApp(
                         if (right > 0f) drawRect(appBackground, topLeft = Offset(size.width - right, 0f), size = Size(right, size.height))
                     },
             ) {
+                DesktopCaptionBar(
+                    enabled = hasDesktopCaption,
+                    darkTheme = darkTheme,
+                    color = appBackground,
+                ) {
+                    val captionSize = with(LocalDensity.current) { captionHeight.toDp() }
+                    appAccountButton(Modifier.size(captionSize).systemGestureExclusion())
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(0.6f)
+                                    .height(captionSize)
+                                    .systemGestureExclusion()
+                                    .clickable { navigator.navigateToRoot(Screen.Search) }
+                                    .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(MetrolistIcons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(stringResource(Res.string.search), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        }
+                    }
+                }
                 ListenTogetherPlaybackRequestHandler(playerConnection)
                 BoxWithConstraints(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal)),
+                        .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
+                        .then(if (hasDesktopCaption) Modifier.consumeWindowInsets(WindowInsets.captionBar) else Modifier),
                 ) {
                     val maxHeight = this.maxHeight
 
@@ -1204,10 +1294,6 @@ fun MetrolistApp(
                                         contentWindowInsets = WindowInsets(0),
                                         topBar = {
                                             if (shouldShowTopBar) {
-                                                val accountName = authManager.accountName
-                                                val accountThumbnail = authManager.accountThumbnail
-                                                var showAccountMenu by remember { mutableStateOf(false) }
-
                                                 TopAppBar(
                                                     expandedHeight = TabTopBarHeight,
                                                     navigationIcon = {
@@ -1290,58 +1376,7 @@ fun MetrolistApp(
                                                                 modifier = Modifier.size(24.dp),
                                                             )
                                                         }
-                                                        val updatePending = stringResource(Res.string.update_pending)
-                                                        Box {
-                                                            IconButton(
-                                                                onClick = { showAccountMenu = true },
-                                                                modifier =
-                                                                    (
-                                                                        if (hasPendingUpdate) {
-                                                                            Modifier.semantics { stateDescription = updatePending }
-                                                                        } else {
-                                                                            Modifier
-                                                                        }
-                                                                    ).tvFocusHighlight(
-                                                                        CircleShape,
-                                                                        scale = 1.08f,
-                                                                        bringIntoView = false,
-                                                                    ),
-                                                                shapes = IconButtonDefaults.shapes(),
-                                                            ) {
-                                                                TopBarProfileAvatar(
-                                                                    accountName = accountName,
-                                                                    accountThumbnail = accountThumbnail,
-                                                                    hasPendingUpdate = hasPendingUpdate,
-                                                                )
-                                                            }
-                                                            if (showAccountMenu) {
-                                                                AccountMenu(
-                                                                    onClose = { showAccountMenu = false },
-                                                                    onNavigateToLogin = { navigator.navigate(Screen.Login) },
-                                                                    onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-                                                                    onNavigateToSwitchChannel = {
-                                                                        navigator.navigate(Screen.SwitchChannel)
-                                                                    },
-                                                                    onNavigateToHistory = { navigator.navigate(Screen.History) },
-                                                                    onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
-                                                                    onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
-                                                                    onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                                                                    onLogout = {
-                                                                        coroutineScope.launch {
-                                                                            authManager.clearAllCredentials()
-                                                                            context.packageManager
-                                                                                .getLaunchIntentForPackage(context.packageName)
-                                                                                ?.apply {
-                                                                                    addFlags(
-                                                                                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                                                                                            Intent.FLAG_ACTIVITY_CLEAR_TASK,
-                                                                                    )
-                                                                                }?.let(context::startActivitySafely)
-                                                                        }
-                                                                    },
-                                                                )
-                                                            }
-                                                        }
+                                                        if (!hasDesktopCaption) appAccountButton(Modifier)
                                                     },
                                                     scrollBehavior = topAppBarScrollBehavior,
                                                     colors =

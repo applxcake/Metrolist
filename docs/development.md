@@ -76,6 +76,8 @@ For example, Android's `ui/screens/HomeScreen.kt` uses the Android `HomeViewMode
 
 Android uses a desktop player bar when the existing adaptive layout selects desktop mode (an expanded window with a pointer device). The bar provides seeking, centered playback controls, shuffle, repeat and volume; narrower touch layouts keep the selected mobile mini-player. Verify resizing across the breakpoint, video artwork, library actions and Listen Together guest controls on an Android desktop device.
 
+Android 15+ desktop windows place search and the existing account menu in the transparent system caption bar. The layout reserves the system-reported app-menu and window-control bounds; only interactive app controls exclude caption drag gestures. Check resize, light/dark themes, native minimize/maximize/close, caption dragging, search and account actions on Android desktop.
+
 Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belong in `desktopApp/src/desktopMain/resources/`. The iOS Swift host is under `iosApp/`; its shared Compose entry point is `shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt`.
 
 ## Make and check a change
