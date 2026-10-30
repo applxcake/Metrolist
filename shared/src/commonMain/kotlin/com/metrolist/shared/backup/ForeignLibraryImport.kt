@@ -624,8 +624,12 @@ suspend fun MusicDatabase.importForeignLibrary(
                     lastUpdateTime = (source.updatedAt ?: now).timestamp(),
                 ).also { dao.insert(it) }
             var position = dao.nextPlaylistPosition(target.id)
+            val existingCounts = dao.playlistSongMaps(target.id, 0).groupingBy { it.songId }.eachCount()
+            val sourceCounts = mutableMapOf<String, Int>()
             songIds.forEach { songId ->
-                if (dao.checkInPlaylist(target.id, songId) == 0) {
+                val occurrence = (sourceCounts[songId] ?: 0) + 1
+                sourceCounts[songId] = occurrence
+                if (occurrence > (existingCounts[songId] ?: 0)) {
                     dao.insert(PlaylistSongMap(playlistId = target.id, songId = songId, position = position++))
                 }
             }

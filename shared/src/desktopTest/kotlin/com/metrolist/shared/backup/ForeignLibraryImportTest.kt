@@ -324,4 +324,26 @@ class ForeignLibraryImportTest {
                 "CREATE TABLE `event` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `songId` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `playTime` INTEGER NOT NULL, FOREIGN KEY(`songId`) REFERENCES `song`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
             )
     }
+
+    @Test
+    fun repeatedPlaylistOccurrencesSurviveFirstImportAndReimport() =
+        runBlocking {
+            val ids = listOf("aaaaaaaaaaa", "bbbbbbbbbbb", "aaaaaaaaaaa")
+            val library =
+                ForeignLibrary(
+                    family = ForeignLibraryFamily.INNERTUNE,
+                    songs = ids.distinct().map { ForeignSong(it, it) },
+                    playlists = listOf(ForeignPlaylist("Repeats", null, ids)),
+                    plays = emptyList(),
+                    artists = emptyList(),
+                    albums = emptyList(),
+                )
+            withDestination { database ->
+                repeat(2) {
+                    database.importForeignLibrary(library) {}
+                    val playlist = assertNotNull(database.dao().findPlaylistByName("Repeats"))
+                    assertEquals(ids, playlistSongIds(database, playlist.id))
+                }
+            }
+        }
 }
