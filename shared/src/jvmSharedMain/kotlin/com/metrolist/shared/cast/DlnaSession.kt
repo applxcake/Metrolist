@@ -24,6 +24,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URI
+import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -304,7 +305,7 @@ internal fun formatDlnaTime(positionMs: Long): String {
     val hours = totalSeconds / 3600L
     val minutes = totalSeconds % 3600L / 60L
     val seconds = totalSeconds % 60L
-    return "%02d:%02d:%02d".format(hours, minutes, seconds)
+    return "%02d:%02d:%02d".format(Locale.ROOT, hours, minutes, seconds)
 }
 
 internal fun parseDlnaTime(value: String): Long? {
