@@ -448,7 +448,7 @@ private fun StandardContentSurface(
                 modifier = Modifier.fillMaxSize(),
             )
             // Material 3: detail pages carry their own back action; top-level destinations do not.
-            if (route != navigator.state.topLevelRoute) {
+            if (route != navigator.state.topLevelRoute && route !is Screen.Podcast) {
                 IconButton(
                     onClick = { navigator.goBack() },
                     modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp),
