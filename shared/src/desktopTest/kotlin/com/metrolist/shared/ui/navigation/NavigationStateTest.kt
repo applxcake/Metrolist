@@ -9,9 +9,44 @@ import androidx.savedstate.serialization.encodeToSavedState
 import kotlinx.serialization.PolymorphicSerializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class NavigationStateTest {
+    @Test
+    fun forwardRebuildsLibraryStackAcrossTabsAndNewNavigationClearsIt() {
+        val detail = Screen.Artist("artist")
+        val home = NavBackStack<NavKey>(Screen.Home)
+        val library = NavBackStack<NavKey>(Screen.Library, detail)
+        val state = NavigationState(Screen.Home, mutableStateOf(Screen.Library), mapOf(Screen.Home to home, Screen.Library to library))
+        val navigator = Navigator(state)
+
+        assertTrue(navigator.goBack())
+        assertEquals(Screen.Library, state.currentRoute)
+        assertTrue(navigator.goBack())
+        assertEquals(Screen.Home, state.currentRoute)
+        assertTrue(navigator.canGoForward)
+        assertTrue(navigator.goForward())
+        assertEquals(Screen.Library, state.topLevelRoute)
+        assertEquals(Screen.Library, state.currentRoute)
+        assertTrue(navigator.goForward())
+        assertEquals(detail, state.currentRoute)
+        assertEquals(listOf(Screen.Library, detail), library.toList())
+        assertEquals(listOf(Screen.Home), home.toList())
+        assertEquals(NavigationDirection.FORWARD, state.lastDirection)
+        assertFalse(navigator.canGoForward)
+        assertFalse(navigator.goForward())
+
+        assertTrue(navigator.goBack())
+        assertTrue(navigator.canGoForward)
+        val replacement = Screen.Playlist("replacement")
+        navigator.navigate(replacement)
+        assertFalse(navigator.canGoForward)
+        assertFalse(navigator.goForward())
+        assertEquals(replacement, state.currentRoute)
+        assertEquals(listOf(Screen.Library, replacement), library.toList())
+    }
+
     @Test
     fun incomingTabSelectionRevealsItsRootEvenWhenSwitchingFromAnotherTab() {
         val home = NavBackStack<NavKey>(Screen.Home, Screen.Playlist("playlist"))
