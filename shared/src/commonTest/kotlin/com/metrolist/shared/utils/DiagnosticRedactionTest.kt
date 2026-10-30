@@ -45,4 +45,21 @@ class DiagnosticRedactionTest {
             redactDiagnosticText("Failed to allocate a 8388616 byte allocation with 4194304 free bytes"),
         )
     }
+
+    @Test
+    fun wholeCookieHeadersAreRedactedIncludingQuotedValues() {
+        for (header in listOf(
+            "Cookie: SID=first; HSID=second; other=third",
+            "Set-Cookie: HSID=second; Path=/; Secure",
+            "\"Cookie\": \"SID=first; HSID=second; other=third\"",
+            "'cookie': 'SID=first; HSID=second; other=third'",
+            "Cookie: SID=\"first\"; HSID=second; other=third",
+            """{"Cookie":"SID=\"first\"; HSID=second; other=third","status":403}""",
+        )) {
+            val output = redactDiagnosticText("HTTP failure\n$header\nStatus: 403")
+            for (secret in listOf("first", "second", "third")) assertFalse(secret in output, output)
+            assertTrue("HTTP failure" in output, output)
+            assertTrue("Status: 403" in output, output)
+        }
+    }
 }
