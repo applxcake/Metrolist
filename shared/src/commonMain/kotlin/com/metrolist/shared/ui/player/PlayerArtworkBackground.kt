@@ -144,7 +144,7 @@ internal fun LyricsPlayerBackground(
         PlayerBackgroundStyle.BLURRED_ARTWORK -> {
             if (thumbnailUrl != null) {
                 PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
-                    LyricsBlurredArtworkBackground(
+                    PlayerBlurredArtworkBackground(
                         thumbnailUrl = currentUrl,
                         alpha = alpha,
                     )
@@ -219,16 +219,19 @@ internal fun LyricsPlayerBackground(
 }
 
 @Composable
-private fun LyricsBlurredArtworkBackground(
+internal fun PlayerBlurredArtworkBackground(
     thumbnailUrl: String,
     alpha: Float,
+    isLyricsVisible: Boolean = true,
 ) {
     BlurredArtworkBackground(
         url = thumbnailUrl,
-        modifier = Modifier.fillMaxSize().alpha(alpha * if (supportsNativeBlur()) 1f else 0.42f),
-        blurRadiusPx = LYRICS_BACKGROUND_BLUR_RADIUS_PX,
-        scrimAlpha = if (supportsNativeBlur()) BLURRED_ARTWORK_FULL_SCRIM_ALPHA else LEGACY_BLUR_FALLBACK_SCRIM_ALPHA,
-        lyricsGradient = true,
+        modifier = Modifier.fillMaxSize().alpha(alpha * if (isLyricsVisible && !supportsNativeBlur()) 0.42f else 1f),
+        blurRadiusPx = if (isLyricsVisible) LYRICS_BACKGROUND_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX,
+        scrimAlpha =
+            if (isLyricsVisible && !supportsNativeBlur()) LEGACY_BLUR_FALLBACK_SCRIM_ALPHA else BLURRED_ARTWORK_FULL_SCRIM_ALPHA,
+        lyricsGradient = isLyricsVisible,
+        pendingScrimAlpha = 0.8f,
     )
 }
 

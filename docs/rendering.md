@@ -14,7 +14,7 @@ Expanded player titles stay on one line and continuously marquee when they excee
 
 Mobile player artwork follows horizontal swipes and springs back on release or cancellation.
 
-The blurred-artwork player background uses a blur radius of 60 and a 50% black overlay, without an additional artwork opacity reduction. Desktop blurred backgrounds use a radius of 60 in the expanded player, mini-player and lyrics drawer; the expanded player uses the same 50% black overlay.
+The blurred-artwork player background uses a blur radius of 60 and a 50% black overlay, without an additional artwork opacity reduction. The mobile player retains the blurred-artwork painter and renderer when switching to and from lyrics so an empty image-loading frame cannot expose the base color. Desktop blurred backgrounds use a radius of 60 in the expanded player, mini-player and lyrics drawer; the expanded player uses the same 50% black overlay.
 
 Android media-session and Android Auto artwork use stable content URIs. Metadata queries do not inspect the disk cache; the artwork provider resolves the original URL and cached size variants on IO when a client opens the URI. Cache misses fetch only approved HTTPS URLs, with a temporary descriptor when image disk caching is disabled.
 

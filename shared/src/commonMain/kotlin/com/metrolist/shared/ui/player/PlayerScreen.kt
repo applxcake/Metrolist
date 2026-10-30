@@ -891,7 +891,16 @@ fun PlayerScreen(
                     // Keep static artwork painted during sheet gestures and activity exit animations.
                     if (isPlayerContentVisible && !isInPipMode && !uiState.isFullscreen) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (queueCoversPlayer) 0f else 1f }) {
-                            if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null &&
+                            // Retain the painter and blur renderer when lyrics replace the player content.
+                            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
+                                PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
+                                    PlayerBlurredArtworkBackground(
+                                        thumbnailUrl = backgroundUrl,
+                                        alpha = 1f,
+                                        isLyricsVisible = uiState.isLyricsVisible,
+                                    )
+                                }
+                            } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null &&
                                 !(showFullscreenThumbnailBackground && !uiState.isLyricsVisible && !showVideoSurface)
                             ) {
                                 LiquidBackground(
@@ -939,11 +948,8 @@ fun PlayerScreen(
                                         )
                                     }
                                 } else if (
-                                    (
-                                        playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
-                                            (usesFullscreenThumbnail && showVideoSurface)
-                                    ) &&
-                                    currentSong?.displayThumbnail != null
+                                    playerBackground != PlayerBackgroundStyle.BLURRED_ARTWORK &&
+                                    usesFullscreenThumbnail && showVideoSurface && currentSong?.displayThumbnail != null
                                 ) {
                                     PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
                                         BlurredArtworkBackground(
