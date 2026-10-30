@@ -82,6 +82,8 @@ The app's Ktor hook runs only inside resolver-owned extraction, before InnerTube
 
 ## PO tokens and attestation
 
+A CDN 403 from an explicitly untokenized (`_nopo`) profile excludes that profile but preserves the token provider and its cached attestation for the next profile. Tokenized or unidentified profiles still invalidate attestation on CDN 403. This avoids restarting Android's token service when the rejected request used no token.
+
 Web SABR requires a video-bound GVS token from current webpage attestation. Pair the challenge with `EVENT_ID` from the same page. Use that token only in the SABR streamer context; profiles needing player attestation mint a separate visitor-bound token.
 
 Desktop advertises `WEBPAGE_ATTESTATION` only while its hidden app-owned WebView is mounted. Generic sidecar tokens do not supply that capability. For an external provider, pass both `-DinnerTubePoTokenProviderUrl=http://127.0.0.1:<port>` and `-DinnerTubePoTokenProviderCapabilities=WEBPAGE_ATTESTATION`, or their environment equivalents. Overrides accept loopback HTTP only and require declared capabilities.

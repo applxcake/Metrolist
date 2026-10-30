@@ -302,29 +302,57 @@ class DefaultStreamResolverTest {
         }
 
     @Test
-    fun nopoProfile403ExcludesOnlyTheProfileNotTheClientFamily() =
+    fun nopoProfile403PreservesAttestationForTheTokenizedFallback() =
         runBlocking {
-            val extractor = RecordingStreamExtractor()
-            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            val extractor =
+                RecordingStreamExtractor(
+                    listOf(
+                        "ANDROID_VR" to "ANDROID_VR_1_65_10__nopo",
+                        "ANDROID_VR" to "ANDROID_VR_1_65_10__po",
+                    ),
+                )
+            val tokenProvider = RecordingTokenProvider()
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    tokenProvider = tokenProvider,
+                    networkStateFlow = null,
+                )
+            try {
+                val initial = resolver.resolve("video")
+                resolver.reportPlaybackFailure("video", initial.clientName, 403, initial.profileId)
+                val fallback = resolver.refresh("video")
 
-            resolver.reportPlaybackFailure("video", "ANDROID_VR", 403, "ANDROID_VR_1_65_10__nopo")
-            resolver.resolve("video")
-
-            assertEquals(setOf("ANDROID_VR_1_65_10__nopo"), extractor.lastExcludedClients)
-            resolver.close()
+                assertEquals(setOf("ANDROID_VR_1_65_10__nopo"), extractor.lastExcludedClients)
+                assertEquals("ANDROID_VR_1_65_10__po", fallback.profileId)
+                assertEquals(0, tokenProvider.invalidations)
+            } finally {
+                resolver.close()
+            }
         }
 
     @Test
-    fun tokenizedProfile403ExcludesTheClientFamily() =
+    fun tokenizedProfile403ExcludesTheClientFamilyAndRotatesAttestation() =
         runBlocking {
             val extractor = RecordingStreamExtractor()
-            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            val tokenProvider = RecordingTokenProvider()
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    tokenProvider = tokenProvider,
+                    networkStateFlow = null,
+                )
+            try {
+                resolver.reportPlaybackFailure("video", "WEB_REMIX", 403, "WEB_REMIX__po")
+                resolver.resolve("video")
 
-            resolver.reportPlaybackFailure("video", "WEB_REMIX", 403, "WEB_REMIX__po")
-            resolver.resolve("video")
-
-            assertEquals(setOf("WEB_REMIX__po", "WEB_REMIX"), extractor.lastExcludedClients)
-            resolver.close()
+                assertEquals(setOf("WEB_REMIX__po", "WEB_REMIX"), extractor.lastExcludedClients)
+                assertEquals(1, tokenProvider.invalidations)
+            } finally {
+                resolver.close()
+            }
         }
 
     @Test

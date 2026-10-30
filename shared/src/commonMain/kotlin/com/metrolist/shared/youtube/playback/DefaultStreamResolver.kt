@@ -238,7 +238,8 @@ class DefaultStreamResolver(
                 failureKeys.forEach { failures[it] = expiresAt }
             }
         }
-        if (effectiveCategory == PlaybackFailureCategory.CDN_FORBIDDEN) {
+        // An untokenized request cannot reject cached attestation needed by the next profile.
+        if (effectiveCategory == PlaybackFailureCategory.CDN_FORBIDDEN && !untokenizedProfile403) {
             invalidateAttestation()
         }
         if (failureKeys.isNotEmpty()) {
