@@ -9,12 +9,13 @@ import java.nio.file.ClosedWatchServiceException
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption
 import java.nio.file.StandardWatchEventKinds.ENTRY_CREATE
 import java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY
 import java.nio.file.WatchService
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 internal class SingleInstanceLock(
@@ -22,7 +23,7 @@ internal class SingleInstanceLock(
     identifier: String,
 ) {
     private val lockFile = directory.resolve("$identifier.lock")
-    private val restoreRequestFile = directory.resolve("$identifier.restore")
+    private val requestPrefix = "$identifier.restore-"
     private var channel: FileChannel? = null
     private var fileLock: FileLock? = null
     private var watchService: WatchService? = null
@@ -56,20 +57,29 @@ internal class SingleInstanceLock(
         channel = candidateChannel
         fileLock = candidateLock
         released.set(false)
-        Files.deleteIfExists(restoreRequestFile)
         startRestoreWatcher(onRestoreRequest)
         return true
     }
 
     private fun signalRestoreRequest(payload: String?) {
         val content = payload?.trim()?.takeIf { it.isNotEmpty() } ?: System.nanoTime().toString()
-        Files.writeString(
-            restoreRequestFile,
-            content,
-            StandardOpenOption.CREATE,
-            StandardOpenOption.TRUNCATE_EXISTING,
-            StandardOpenOption.WRITE,
-        )
+        val temporary = Files.createTempFile(directory, requestPrefix, ".tmp")
+        try {
+            Files.writeString(temporary, content)
+            Files.move(temporary, temporary.resolveSibling("${temporary.fileName}.ready"), ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
+    }
+
+    private fun consumeRestoreRequests(onRestoreRequest: (String?) -> Unit) {
+        Files.newDirectoryStream(directory, "$requestPrefix*.ready").use { requests ->
+            for (request in requests) {
+                val payload = Files.readString(request).trim()
+                Files.deleteIfExists(request)
+                runCatching { onRestoreRequest(payload) }
+            }
+        }
     }
 
     private fun startRestoreWatcher(onRestoreRequest: (String?) -> Unit) {
@@ -90,14 +100,11 @@ internal class SingleInstanceLock(
             thread(name = "MetrolistSingleInstance", isDaemon = true) {
                 try {
                     while (!released.get()) {
+                        // Scan after registration and on every event, including watch overflow.
+                        consumeRestoreRequests(onRestoreRequest)
                         val key = watcher.take()
-                        val restoreRequested = key.pollEvents().any { event -> event.context() == restoreRequestFile.fileName }
+                        key.pollEvents()
                         if (!key.reset()) break
-                        if (restoreRequested && Files.exists(restoreRequestFile)) {
-                            val payload = runCatching { Files.readString(restoreRequestFile).trim() }.getOrNull()
-                            Files.deleteIfExists(restoreRequestFile)
-                            runCatching { onRestoreRequest(payload) }
-                        }
                     }
                 } catch (_: ClosedWatchServiceException) {
                 } catch (_: InterruptedException) {
@@ -117,7 +124,6 @@ internal class SingleInstanceLock(
         fileLock = null
         runCatching { channel?.close() }
         channel = null
-        runCatching { Files.deleteIfExists(restoreRequestFile) }
     }
 }
 
@@ -127,8 +133,7 @@ object DesktopSingleInstance {
             directory = XdgUtils.getXdgStateHome().toPath().resolve("metrolist"),
             identifier = "metrolist",
         )
-    private val pendingRestore = AtomicBoolean(false)
-    private val pendingPayload = AtomicReference<String?>(null)
+    private val pendingPayloads = ConcurrentLinkedQueue<String>()
 
     @Volatile
     private var restoreHandler: ((String?) -> Unit)? = null
@@ -142,8 +147,7 @@ object DesktopSingleInstance {
                     if (handler != null) {
                         handler.invoke(receivedPayload)
                     } else {
-                        pendingPayload.set(receivedPayload)
-                        pendingRestore.set(true)
+                        pendingPayloads.add(receivedPayload.orEmpty())
                     }
                 }
             }
@@ -157,9 +161,11 @@ object DesktopSingleInstance {
 
     fun setRestoreHandler(handler: (String?) -> Unit) {
         restoreHandler = handler
-        if (pendingRestore.getAndSet(false)) {
-            val payload = pendingPayload.getAndSet(null)
-            EventQueue.invokeLater { handler(payload) }
+        EventQueue.invokeLater {
+            while (true) {
+                val payload = pendingPayloads.poll() ?: break
+                handler(payload.takeIf { it.isNotEmpty() })
+            }
         }
     }
 
@@ -169,8 +175,7 @@ object DesktopSingleInstance {
 
     fun release() {
         restoreHandler = null
-        pendingPayload.set(null)
-        pendingRestore.set(false)
+        pendingPayloads.clear()
         lock.release()
     }
 }
