@@ -9,14 +9,20 @@ on:
       - '.githooks/**'
       - '.github/workflows/**'
       - '.github/actions/upload-desktop-sentry/**'
-      - '.github/tests/test_desktop_launcher.py'
-      - '.github/tests/test_release_workflows.py'
+      - '.github/tests/**'
       - 'scripts/test_tester_release_version.py'
       - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
       - 'scripts/test_hooks.py'
       - 'scripts/test_build_ios.py'
+      - 'scripts/ios_version.sh'
+      - 'scripts/import_official_translations.py'
+      - 'scripts/test_import_official_translations.py'
+      - 'scripts/kmp_only_base_strings.xml'
+      - 'scripts/kmp_translations.json'
+      - 'scripts/metromem'
+      - 'scripts/test_metromem.py'
       - 'scripts/test_build_appimage.py'
       - 'scripts/build_ios.sh'
       - 'scripts/build_appimage.sh'
@@ -28,14 +34,20 @@ on:
       - '.githooks/**'
       - '.github/workflows/**'
       - '.github/actions/upload-desktop-sentry/**'
-      - '.github/tests/test_desktop_launcher.py'
-      - '.github/tests/test_release_workflows.py'
+      - '.github/tests/**'
       - 'scripts/test_tester_release_version.py'
       - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
       - 'scripts/test_hooks.py'
       - 'scripts/test_build_ios.py'
+      - 'scripts/ios_version.sh'
+      - 'scripts/import_official_translations.py'
+      - 'scripts/test_import_official_translations.py'
+      - 'scripts/kmp_only_base_strings.xml'
+      - 'scripts/kmp_translations.json'
+      - 'scripts/metromem'
+      - 'scripts/test_metromem.py'
       - 'scripts/test_build_appimage.py'
       - 'scripts/build_ios.sh'
       - 'scripts/build_appimage.sh'
@@ -62,6 +74,9 @@ jobs:
           python3 scripts/test_compose_resource_escapes.py
           python3 scripts/test_hooks.py
           python3 scripts/test_build_ios.py
+          python3 scripts/test_import_official_translations.py
+          python3 scripts/test_metromem.py
+          python3 .github/tests/test_repository_checks.py
           python3 scripts/test_build_appimage.py
           python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
           python3 .github/tests/test_desktop_launcher.py

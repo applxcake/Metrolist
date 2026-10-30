@@ -38,7 +38,7 @@ python3 scripts/import_official_translations.py --source ../Metrolist --check  #
 
 Reviewed wording corrections live in `SOURCE_TRANSLATION_CORRECTIONS` in the import script. Keys of `(locale directory, resource name, old normalized text)` apply only to that locale and exact text, including individual plural items. Keep placeholders and command syntax intact. A correction for one old spelling does not replace newer Weblate wording.
 
-`scripts/test_import_official_translations.py` covers the generator without an official-app checkout, and it runs in iOS CI.
+`scripts/test_import_official_translations.py` covers the generator without an official-app checkout, and it runs in repository checks and iOS CI.
 
 ## Pruning unused strings
 

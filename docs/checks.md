@@ -41,6 +41,9 @@ python3 scripts/test_deps.py
 python3 scripts/test_build_appimage.py
 python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
 python3 .github/tests/test_desktop_launcher.py
+python3 .github/tests/test_release_workflows.py
+python3 .github/tests/test_repository_checks.py
+python3 scripts/test_metromem.py
 python3 scripts/test_import_official_translations.py
 python3 -m unittest discover -s scripts -p 'test_collect_android_apks.py'
 
@@ -48,6 +51,8 @@ python3 -m unittest discover -s scripts -p 'test_collect_android_apks.py'
 python3 scripts/test_find_unused_strings.py
 python3 -m unittest scripts/test_tester_release_version.py
 ```
+
+Repository checks run for translation importer and table changes, iOS version-script changes, and profiler changes. The workflow-trigger test ensures every Python check can trigger its own workflow and covers these script inputs.
 
 The escape check rejects Android-only `\'` and `%%`, which Compose renders literally. Translation import and pruning are described in [strings.md](strings.md). Dictionary verification commands are in [japanese-romanization.md](japanese-romanization.md#verification).
 
