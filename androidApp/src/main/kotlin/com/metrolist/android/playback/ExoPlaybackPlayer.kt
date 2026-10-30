@@ -210,6 +210,8 @@ internal fun shouldRetargetWarmedReplacement(
     isPlaying: Boolean,
 ): Boolean = abs(targetPositionMs - replacementPositionMs) > if (isPlaying) SWITCH_RETARGET_THRESHOLD_MS else 0L
 
+internal fun warmReplacementCatchUpSpeed(sourceSpeed: Float): Float = (sourceSpeed * 2f).coerceAtLeast(0.5f)
+
 internal enum class WarmReplacementAction { RETARGET, CATCH_UP, WAIT_FOR_SOURCE, WAIT, COMMIT, FAILED }
 
 internal fun warmReplacementAction(
@@ -1964,7 +1966,7 @@ class ExoPlaybackPlayer(
                                             WarmReplacementAction.CATCH_UP -> {
                                                 candidate.playWhenReady = true
                                                 val snapshot = currentTempoPitch()
-                                                val catchUpSpeed = (snapshot.speed * 2f).coerceIn(0.5f, 2f)
+                                                val catchUpSpeed = warmReplacementCatchUpSpeed(snapshot.speed)
                                                 if (candidate.playbackParameters.speed !=
                                                     catchUpSpeed
                                                 ) {

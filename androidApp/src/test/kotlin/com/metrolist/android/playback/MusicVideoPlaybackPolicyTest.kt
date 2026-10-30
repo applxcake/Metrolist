@@ -12,6 +12,21 @@ import org.junit.Test
 
 class MusicVideoPlaybackPolicyTest {
     @Test
+    fun replacementClosesPersistentGapAfterFirstSeekAtDoubleSpeed() {
+        val sourceSpeed = 2f
+        var sourcePosition = 12_000L
+        var replacementPosition = 10_000L
+        repeat(100) {
+            val action = warmReplacementAction(sourcePosition, replacementPosition, true, true, true, true, 1)
+            if (action == WarmReplacementAction.COMMIT) return
+            assertEquals(WarmReplacementAction.CATCH_UP, action)
+            sourcePosition += (50 * sourceSpeed).toLong()
+            replacementPosition += (50 * warmReplacementCatchUpSpeed(sourceSpeed)).toLong()
+        }
+        error("Replacement failed to catch up within five seconds")
+    }
+
+    @Test
     fun returningFromCounterpartVideoSelectsTheExactOriginalRecording() {
         val alternate = SongItem(id = "alternate-audio", title = "Song", thumbnail = null, artists = emptyList(), album = null)
         val original = alternate.copy(id = "original-audio")
