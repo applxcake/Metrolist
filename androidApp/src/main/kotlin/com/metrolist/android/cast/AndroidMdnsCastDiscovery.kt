@@ -34,11 +34,20 @@ class AndroidMdnsCastDiscovery(
     private val handler = Handler(Looper.getMainLooper())
     private val listeners = mutableListOf<NsdManager.DiscoveryListener>()
     private val retries = mutableSetOf<Runnable>()
-    private val pendingResolutions = ArrayDeque<Pair<NsdServiceInfo, CastProtocol>>()
+
+    private data class PendingResolution(
+        val service: NsdServiceInfo,
+        val protocol: CastProtocol,
+        val presence: Long,
+    )
+
+    private val pendingResolutions = ArrayDeque<PendingResolution>()
     private var onDeviceFound: ((CastDevice) -> Unit)? = null
     private var onDeviceLost: ((String) -> Unit)? = null
     private var onError: ((CastError) -> Unit)? = null
     private var activeResolution: NsdManager.ResolveListener? = null
+    private val presentServices = mutableMapOf<String, Long>()
+    private var presence = 0L
     private var running = false
     private var generation = 0L
 
@@ -73,7 +82,8 @@ class AndroidMdnsCastDiscovery(
                 override fun onServiceFound(service: NsdServiceInfo) {
                     handler.post {
                         if (!running || generation != discoveryGeneration || this !in listeners) return@post
-                        pendingResolutions += service to protocol
+                        val token = presentServices.getOrPut(deviceId(protocol, service.serviceName)) { ++presence }
+                        pendingResolutions += PendingResolution(service, protocol, token)
                         resolveNext()
                     }
                 }
@@ -81,7 +91,10 @@ class AndroidMdnsCastDiscovery(
                 override fun onServiceLost(service: NsdServiceInfo) {
                     handler.post {
                         if (!running || generation != discoveryGeneration || this !in listeners) return@post
-                        onDeviceLost?.invoke(deviceId(protocol, service.serviceName))
+                        val id = deviceId(protocol, service.serviceName)
+                        presentServices.remove(id)
+                        pendingResolutions.removeAll { (pending, pendingProtocol) -> deviceId(pendingProtocol, pending.serviceName) == id }
+                        onDeviceLost?.invoke(id)
                     }
                 }
 
@@ -133,7 +146,7 @@ class AndroidMdnsCastDiscovery(
     private fun resolveNext() {
         if (!running || activeResolution != null) return
         if (pendingResolutions.isEmpty()) return
-        val (service, protocol) = pendingResolutions.removeFirst()
+        val (service, protocol, token) = pendingResolutions.removeFirst()
         val resolutionGeneration = generation
         val listener =
             object : NsdManager.ResolveListener {
@@ -151,7 +164,9 @@ class AndroidMdnsCastDiscovery(
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                     handler.post {
                         if (activeResolution !== this) return@post
-                        if (!running || generation != resolutionGeneration) {
+                        if (!running || generation != resolutionGeneration ||
+                            presentServices[deviceId(protocol, service.serviceName)] != token
+                        ) {
                             finishResolution(this)
                             return@post
                         }
@@ -203,6 +218,7 @@ class AndroidMdnsCastDiscovery(
         retries.forEach(handler::removeCallbacks)
         retries.clear()
         pendingResolutions.clear()
+        presentServices.clear()
         // Keep the slot until a terminal callback, even across discovery generations.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
             (

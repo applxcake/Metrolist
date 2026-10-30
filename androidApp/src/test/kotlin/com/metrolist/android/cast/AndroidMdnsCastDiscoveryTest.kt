@@ -28,6 +28,52 @@ import java.time.Duration
 @Config(manifest = Config.NONE, sdk = [34])
 class AndroidMdnsCastDiscoveryTest {
     @Test
+    fun lostServicesDiscardQueuedAndActiveResultsEvenWhenRediscovered() {
+        val context = RuntimeEnvironment.getApplication()
+        val nsd = shadowOf(context.getSystemService(NsdManager::class.java))
+        val main = shadowOf(Looper.getMainLooper())
+        val discovery = AndroidMdnsCastDiscovery(context)
+        val found = mutableListOf<CastDevice>()
+        val lost = mutableListOf<String>()
+        discovery.start(found::add, lost::add)
+        main.idle()
+        val listener = nsd.getDiscoveryListeners("_fcast._tcp.").orEmpty().single()
+
+        fun service(name: String) =
+            NsdServiceInfo().apply {
+                serviceName = name
+                serviceType = "_fcast._tcp."
+                hostAddresses = listOf(InetAddress.getLoopbackAddress())
+                port = 46899
+            }
+        val active = service("Active")
+        val queued = service("Queued")
+        listener.onServiceFound(active)
+        listener.onServiceFound(queued)
+        main.idle()
+        val resolution = nsd.getResolveListeners(active).orEmpty().single()
+        listener.onServiceLost(active)
+        listener.onServiceLost(queued)
+        val rediscovered = active
+        listener.onServiceFound(rediscovered)
+        main.idle()
+        resolution.onServiceResolved(active)
+        main.idle()
+        assertTrue(found.isEmpty())
+        assertEquals(listOf("fcast:Active", "fcast:Queued"), lost)
+        assertTrue(nsd.getResolveListeners(queued).orEmpty().isEmpty())
+        nsd
+            .getResolveListeners(rediscovered)
+            .orEmpty()
+            .last()
+            .onServiceResolved(rediscovered)
+        main.idle()
+        assertEquals(listOf("Active"), found.map { it.name })
+        discovery.stop()
+        main.idle()
+    }
+
+    @Test
     @Config(sdk = [32])
     fun discoveryFailuresRetryTwiceThenReportAndStoppedSessionsDoNotRetry() {
         val context = RuntimeEnvironment.getApplication()
