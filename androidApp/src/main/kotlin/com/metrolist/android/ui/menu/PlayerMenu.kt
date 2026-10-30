@@ -56,12 +56,14 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.adjust_audio_equalizer
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.blocked_artists_count
@@ -69,7 +71,7 @@ import com.metrolist.shared.generated.resources.could_not_queue_download
 import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.disliked_song
 import com.metrolist.shared.generated.resources.download_not_found
-import com.metrolist.shared.generated.resources.equalizer_not_found
+import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.music_video_quality_auto
 import com.metrolist.shared.generated.resources.music_video_quality_resolution
@@ -104,6 +106,7 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.TempoPitchControls
+import com.metrolist.shared.ui.equalizer.MetroEqDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.artistLinksText
@@ -136,7 +139,6 @@ fun PlayerMenu(
     onNavigateToListenTogether: () -> Unit = {},
     onShowSongDetails: () -> Unit = onDismiss,
 ) {
-    val equalizerNotFoundText = stringResource(Res.string.equalizer_not_found)
     val suggestedToHostText = stringResource(Res.string.suggested_to_host)
 
     val uiState by playerViewModel.uiState.collectAsState()
@@ -167,6 +169,13 @@ fun PlayerMenu(
 
     val addToPlaylist = LocalPlaylistAdder.current
     var showPlaybackSpeed by remember { mutableStateOf(false) }
+    var showEqualizer by remember { mutableStateOf(false) }
+    if (showEqualizer) {
+        MetroEqDialog(
+            onDismiss = { showEqualizer = false },
+            rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
+        )
+    }
     var showVideoResolution by remember { mutableStateOf(false) }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
     var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
@@ -538,6 +547,12 @@ fun PlayerMenu(
                     PlayerMenuActionGroup(
                         actions =
                             listOfNotNull(
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.BarChart,
+                                    title = stringResource(Res.string.equalizer),
+                                    description = stringResource(Res.string.adjust_audio_equalizer),
+                                    onClick = { showEqualizer = true },
+                                ),
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Tune,
                                     title = stringResource(Res.string.tempo_and_pitch),

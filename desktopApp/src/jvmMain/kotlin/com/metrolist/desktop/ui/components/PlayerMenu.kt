@@ -67,6 +67,7 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.adjust_audio_equalizer
 import com.metrolist.shared.generated.resources.ai_translation
 import com.metrolist.shared.generated.resources.allow_song_to_be_liked_again
 import com.metrolist.shared.generated.resources.automatic_mode
@@ -80,6 +81,7 @@ import com.metrolist.shared.generated.resources.dislike_this_song_on_youtube_mus
 import com.metrolist.shared.generated.resources.display_gaps_between_sections
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_lyrics
+import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.follow_agent_positioning_hints
 import com.metrolist.shared.generated.resources.fullscreen
@@ -123,6 +125,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.TempoPitchControls
+import com.metrolist.shared.ui.equalizer.MetroEqDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
@@ -621,6 +624,13 @@ fun PlayerMenuPanel(
         PlayerState.isListenTogetherGuest() ||
             (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST)
     var showTempoPitch by remember { mutableStateOf(false) }
+    var showEqualizer by remember { mutableStateOf(false) }
+    if (showEqualizer) {
+        MetroEqDialog(
+            onDismiss = { showEqualizer = false },
+            rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
+        )
+    }
     val speed by PlayerState.player.playbackSpeed.collectAsState()
     val pitch by PlayerState.player.playbackPitch.collectAsState()
     val varispeed = Settings.shared.varispeed
@@ -736,6 +746,13 @@ fun PlayerMenuPanel(
                     },
                 ),
                 listOfNotNull(
+                    PlayerMenuAction(
+                        MetrolistIcons.Outlined.BarChart,
+                        stringResource(Res.string.equalizer),
+                        stringResource(Res.string.adjust_audio_equalizer),
+                    ) {
+                        showEqualizer = true
+                    },
                     PlayerMenuAction(MetrolistIcons.Outlined.Tune, stringResource(Res.string.tempo_and_pitch)) {
                         showTempoPitch = true
                     },
