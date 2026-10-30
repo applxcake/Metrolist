@@ -381,7 +381,7 @@ private fun PodcastHeader(
                     }
                 }
             }
-            FilledTonalIconButton(onClick = onMenuClick, shapes = IconButtonDefaults.shapes()) {
+            FilledTonalIconButton(onClick = onMenuClick, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.podcast_actions))
             }
         }
