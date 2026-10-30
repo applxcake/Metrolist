@@ -1,13 +1,48 @@
 package com.metrolist.desktop.storage
 
 import kotlinx.serialization.json.Json
+import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SongCacheEvictionTest {
+    @Test
+    fun batchRemovalWritesOnceAndRetainsFailedAndUnselectedEntries() {
+        val root = Files.createTempDirectory("cache-batch-removal").toFile()
+        try {
+            val files = List(3) { root.resolve("$it.m4a").apply { writeBytes(ByteArray(2048)) } }
+            val blocked =
+                root.resolve("blocked.m4a").apply {
+                    mkdir()
+                    resolve("child").writeText("keep")
+                }
+            val entries =
+                (files + blocked).mapIndexed { index, file ->
+                    CachedSongEntry("$index", "Song", "Artist", file.path, fileSize = 2048, cachedAt = 0)
+                }
+            var writes = 0
+            var saved = entries
+            assertFailsWith<DirectoryNotEmptyException> {
+                removeCachedSongs(entries, setOf("0", "1", "3"), { path -> root.resolve(path) }) {
+                    writes++
+                    saved = it
+                }
+            }
+            assertEquals(1, writes)
+            assertEquals(listOf("2", "3"), saved.map { it.songId })
+            assertFalse(files[0].exists())
+            assertFalse(files[1].exists())
+            assertTrue(files[2].exists())
+            assertTrue(blocked.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test
     fun accessUpdatesCoalesceWithoutRestoringRemovedOrReplacingUpdatedEntries() {
         val access = CacheAccessTimes()

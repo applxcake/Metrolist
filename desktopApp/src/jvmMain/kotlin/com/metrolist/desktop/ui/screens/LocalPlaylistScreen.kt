@@ -43,10 +43,12 @@ import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.CachedSongEntry
 import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadedFile
 import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.collectionPlayCounts
@@ -102,6 +104,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import java.io.File
@@ -194,23 +197,19 @@ private fun TopPlaylistScreen() {
 @Composable
 private fun DownloadedPlaylistScreen() {
     val files = LibraryState.downloadedFiles
+    val snapshot by produceState(emptyList<SongItem>() to emptyMap<String, CollectionMeta>(), files) {
+        value = withContext(Dispatchers.IO) { downloadedCollectionSnapshot(files) }
+    }
     LocalPlaylistLayout(
         type = "downloaded",
         title = stringResource(Res.string.downloaded_songs_title),
         subtitle = stringResource(Res.string.downloaded_songs_subtitle),
         icon = MetrolistIcons.Outlined.Download,
-        songs = files.map { it.toSongItem() },
+        songs = snapshot.first,
         emptyMessage = stringResource(Res.string.downloaded_songs_empty),
         emptyHint = stringResource(Res.string.downloaded_songs_empty_hint),
-        collectionMetadata =
-            files.associate {
-                it.songId to
-                    CollectionMeta(
-                        timestamp = it.downloadDate,
-                        fileSize = File(it.audioFilePath).length() + (it.thumbnailFilePath?.let(::File)?.length() ?: 0L),
-                    )
-            },
-        onRemoveSongs = { ids -> ids.forEach(DownloadManager::deleteDownload) },
+        collectionMetadata = snapshot.second,
+        onRemoveSongs = { ids -> DownloadManager.deleteDownloadsAndAwait(ids) },
         onClearCollection = DownloadManager::clearAllDownloads,
         extraInfo = { _, _ ->
             Icon(
@@ -246,7 +245,7 @@ private fun CachedPlaylistScreen() {
         emptyMessage = stringResource(Res.string.cached_songs_empty),
         emptyHint = stringResource(Res.string.cached_songs_empty_hint),
         collectionMetadata = entries.associate { it.songId to CollectionMeta(it.cachedAt, it.fileSize) },
-        onRemoveSongs = { ids -> ids.forEach(SongCacheManager::removeSongFromCache) },
+        onRemoveSongs = SongCacheManager::removeSongsFromCache,
         onClearCollection = { SongCacheManager.clearCache() },
         extraInfo = { _, song ->
             sizeById[song.id]?.let { size ->
@@ -357,8 +356,8 @@ private fun LocalPlaylistLayout(
     isHeaderActionLoading: Boolean = false,
     onHeaderAction: (() -> Unit)? = null,
     collectionMetadata: Map<String, CollectionMeta>? = null,
-    onRemoveSongs: ((Set<String>) -> Unit)? = null,
-    onClearCollection: (() -> Unit)? = null,
+    onRemoveSongs: (suspend (Set<String>) -> Unit)? = null,
+    onClearCollection: (suspend () -> Unit)? = null,
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
 ) {
     val database = remember { GlobalContext.get().get<MusicDatabase>() }
@@ -414,8 +413,8 @@ private fun LocalPlaylistLayout(
             collectionMetadata = collectionMetadata,
             playCounts = playCounts,
             onCollectionSortChange = { countSort = it == CollectionSort.MOST_PLAYED },
-            onRemoveSongs = onRemoveSongs,
-            onClearCollection = onClearCollection,
+            onRemoveSongs = onRemoveSongs?.let { action -> { ids -> launchCollectionMutation { action(ids) } } },
+            onClearCollection = onClearCollection?.let { action -> { launchCollectionMutation(action) } },
             onReorderSongs = onReorderSongs,
             onDownload = { DownloadManager.downloadAll(it) },
             onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = it },
@@ -435,13 +434,36 @@ private fun LocalPlaylistLayout(
                 song = song,
                 expanded = songMenu.expanded,
                 offset = songMenu.offset,
-                onRemoveFromPlaylist = onRemoveSongs?.let { action -> { action(setOf(song.id)) } },
+                onRemoveFromPlaylist = onRemoveSongs?.let { action -> { launchCollectionMutation { action(setOf(song.id)) } } },
                 removeLabel = stringResource(Res.string.remove),
                 onDismiss = {
                     songMenu.dismiss()
                     menuSong = null
                 },
             )
+        }
+    }
+}
+
+internal fun downloadedCollectionSnapshot(files: List<DownloadedFile>): Pair<List<SongItem>, Map<String, CollectionMeta>> =
+    files.map { it.toSongItem() } to
+        files.associate {
+            it.songId to
+                CollectionMeta(
+                    timestamp = it.downloadDate,
+                    fileSize = File(it.audioFilePath).length() + (it.thumbnailFilePath?.let(::File)?.length() ?: 0L),
+                )
+        }
+
+private fun launchCollectionMutation(action: suspend () -> Unit) {
+    AppState.scope.launch {
+        try {
+            withContext(Dispatchers.IO) { action() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.error("LocalPlaylistScreen", "Collection deletion failed", e)
+            AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
         }
     }
 }

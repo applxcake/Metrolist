@@ -827,11 +827,21 @@ object DownloadManager {
     fun deleteDownload(songId: String) = deleteDownloads(listOf(songId))
 
     fun deleteDownloads(songIds: Collection<String>) {
+        scope.launch {
+            try {
+                deleteDownloadsAndAwait(songIds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.error("DownloadManager", "Failed to delete downloads", e)
+            }
+        }
+    }
+
+    internal suspend fun deleteDownloadsAndAwait(songIds: Collection<String>) {
         val ids = songIds.filter(::isValidSongId).toSet()
         if (ids.isEmpty()) return
-        scope.launch {
-            deleteStoredDownloads(ids)
-        }
+        withContext(Dispatchers.IO) { deleteStoredDownloads(ids) }
     }
 
     private fun deleteStoredDownloads(ids: Set<String>) {
@@ -846,6 +856,7 @@ object DownloadManager {
             _downloadStates.update { it - removed }
             _downloadProgress.update { it - ids }
             _downloadTitles.update { it - removed }
+            check(failed.isEmpty()) { "Some downloads could not be deleted" }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.metrolist.desktop.storage
 
+import com.metrolist.desktop.ui.screens.downloadedCollectionSnapshot
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.db.getDatabaseBuilder
@@ -33,6 +34,25 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DownloadStorageTest {
+    @Test
+    fun downloadSnapshotIncludesAudioAndArtworkSizesAndRefreshesAfterRemoval() {
+        val root = Files.createTempDirectory("download-snapshot").toFile()
+        try {
+            val audio = root.resolve("song.m4a").apply { writeBytes(ByteArray(2048)) }
+            val art = root.resolve("song.jpg").apply { writeBytes(ByteArray(512)) }
+            val entry = DownloadedFile("song", "Song", "Artist", null, audio.path, art.path, 60, 1234)
+            val (songs, metadata) = downloadedCollectionSnapshot(listOf(entry))
+            assertEquals(listOf("song"), songs.map { it.id })
+            assertEquals(2560L, metadata.getValue("song").fileSize)
+            art.delete()
+            assertEquals(2048L, downloadedCollectionSnapshot(listOf(entry)).second.getValue("song").fileSize)
+            assertTrue(downloadedCollectionSnapshot(emptyList()).first.isEmpty())
+            assertTrue(downloadedCollectionSnapshot(emptyList()).second.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test
     fun offlineLyricsWaitForPersistenceAndFailedFetchesRemainRetryable() =
         runBlocking {

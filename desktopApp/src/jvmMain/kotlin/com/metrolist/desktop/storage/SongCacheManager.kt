@@ -54,6 +54,7 @@ import org.jetbrains.compose.resources.getString
 import org.koin.mp.KoinPlatform
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -608,14 +609,13 @@ object SongCacheManager {
         if (jobs.putIfAbsent(targetSong.id, job) == null) job.start() else job.cancel()
     }
 
-    fun removeSongFromCache(songId: String) {
+    fun removeSongFromCache(songId: String) = removeSongsFromCache(setOf(songId))
+
+    fun removeSongsFromCache(songIds: Set<String>) {
+        if (songIds.isEmpty()) return
         synchronized(indexLock) {
-            jobs.remove(songId)?.cancel()
-            _cachedSongs.value.find { it.songId == songId }?.let { entry ->
-                safeFile(entry.filePath)?.delete()
-                entry.thumbnailPath?.let(::safeFile)?.delete()
-            }
-            mutateIndex { it.removeAll { entry -> entry.songId == songId } }
+            songIds.forEach { jobs.remove(it)?.cancel() }
+            removeCachedSongs(_cachedSongs.value, songIds, ::safeFile, ::saveAndPublish)
         }
     }
 
@@ -632,11 +632,7 @@ object SongCacheManager {
             DirectPlaybackCache.clear(playbackCaptureDirectory())
             jobs.values.forEach { it.cancel() }
             jobs.clear()
-            _cachedSongs.value.forEach { entry ->
-                safeFile(entry.filePath)?.delete()
-                entry.thumbnailPath?.let(::safeFile)?.delete()
-            }
-            saveAndPublish(emptyList())
+            removeSongsFromCache(_cachedSongs.value.mapTo(mutableSetOf()) { it.songId })
         }
     }
 
@@ -694,4 +690,29 @@ object SongCacheManager {
         client.close()
         scope.cancel()
     }
+}
+
+internal fun removeCachedSongs(
+    entries: List<CachedSongEntry>,
+    songIds: Set<String>,
+    safeFile: (String) -> File?,
+    save: (List<CachedSongEntry>) -> Unit,
+) {
+    var failure: Exception? = null
+    val remaining =
+        entries.filter { entry ->
+            if (entry.songId !in songIds) return@filter true
+            try {
+                listOfNotNull(entry.thumbnailPath, entry.filePath).forEach { path ->
+                    val file = safeFile(path) ?: throw IOException("Cache path is unavailable")
+                    Files.deleteIfExists(file.toPath())
+                }
+                false
+            } catch (e: Exception) {
+                if (failure == null) failure = e
+                true
+            }
+        }
+    save(remaining)
+    failure?.let { throw it }
 }
