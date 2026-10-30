@@ -2281,6 +2281,10 @@
     <string name="more_options">More options</string>
     <!-- Translators: Imperative action label for move down in the multiple app screens. -->
     <string name="move_down">Move down</string>
+    <!-- Translators: Imperative action label for move to bottom in playlist reordering. -->
+    <string name="move_to_bottom">Move to bottom</string>
+    <!-- Translators: Imperative action label for move to top in playlist reordering. -->
+    <string name="move_to_top">Move to top</string>
     <!-- Translators: Imperative action label for move up in the multiple app screens. -->
     <string name="move_up">Move up</string>
     <!-- Translators: Empty-state message for no editable playlists in the add-to-playlist dialog. -->

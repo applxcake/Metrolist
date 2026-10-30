@@ -7,6 +7,7 @@ import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.BrowseResponse
 import com.metrolist.innertubex.models.response.CreatePlaylistResponse
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
+import com.metrolist.shared.utils.Logger
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -412,12 +413,20 @@ internal class YouTubePlaylistEdits(
         try {
             runSessionPlaylistEdit { requestTube ->
                 val response = requestTube.movePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, successorSetVideoId)
-                check(response.status.isSuccess()) { "Move song failed with HTTP ${response.status.value}" }
+                if (!response.status.isSuccess()) {
+                    val text = response.bodyAsTextLimited(1024)
+                    Logger.e(
+                        "PlaylistEdits",
+                        "movePlaylistSong failed HTTP ${response.status.value} (playlist=$playlistId, set=$setVideoId, succ=$successorSetVideoId): $text",
+                    )
+                    error("Move song failed with HTTP ${response.status.value}: $text")
+                }
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Logger.e("PlaylistEdits", "movePlaylistSong exception", e)
             Result.failure(e)
         }
 

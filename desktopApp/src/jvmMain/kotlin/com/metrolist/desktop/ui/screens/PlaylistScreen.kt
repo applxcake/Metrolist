@@ -189,6 +189,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     val selectedSongs = if (selection.count == 0) emptyList() else displayedSongs.filter { selection.isSelected(occurrenceKey(it)) }
 
     val listState = HomeState.rememberListState("playlist_${playlistInfo?.id ?: "unknown"}")
+
     val playlistMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
 
@@ -564,13 +565,19 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 removeLabel = stringResource(Res.string.remove_from_playlist),
                 onMoveUp =
                     if (isEditable && !reorderMode) {
-                        { PlaylistAlbumState.moveSong(song, -1) }
+                        {
+                            listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                            PlaylistAlbumState.moveSong(song, -1)
+                        }
                     } else {
                         null
                     },
                 onMoveDown =
                     if (isEditable && !reorderMode) {
-                        { PlaylistAlbumState.moveSong(song, 1) }
+                        {
+                            listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                            PlaylistAlbumState.moveSong(song, 1)
+                        }
                     } else {
                         null
                     },

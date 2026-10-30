@@ -515,6 +515,24 @@ object PlaylistAlbumState {
                             pending.move.successorLocalMappingId,
                         )
                     } else {
+                        val local =
+                            database.dao().findPlaylistEntity(pending.playlistId)
+                                ?: database.dao().findPlaylistEntity("VL${pending.playlistId.removePrefix("VL")}")
+                                ?: database.dao().findPlaylistEntity(pending.playlistId.removePrefix("VL"))
+                        if (local != null) {
+                            val playlistSongs = database.dao().playlistSongs(local.id).first()
+                            val from = playlistSongs.indexOfFirst { it.map.setVideoId == pending.move.setVideoId }
+                            val to =
+                                if (pending.move.successorSetVideoId != null) {
+                                    val succ = playlistSongs.indexOfFirst { it.map.setVideoId == pending.move.successorSetVideoId }
+                                    if (succ >= 0) (if (from < succ) succ - 1 else succ) else -1
+                                } else {
+                                    playlistSongs.lastIndex
+                                }
+                            if (from >= 0 && to >= 0 && from != to) {
+                                database.dao().move(local.id, playlistSongs[from].map.position, playlistSongs[to].map.position)
+                            }
+                        }
                         GlobalYouTubeRepository.instance.movePlaylistSong(
                             pending.playlistId,
                             checkNotNull(pending.move.setVideoId),
@@ -529,8 +547,6 @@ object PlaylistAlbumState {
                     playlistData = unfilteredPlaylistData.withoutBlockedContent()
                 }
                 playlistLoadError = result.exceptionOrNull() as? Exception
-            } else if (unfilteredPlaylistData === pending.move.sections) {
-                fetchPlaylistData(pending.playlistId, pendingPlaylistThumbnail, addToHistory = false)
             }
         }
     }

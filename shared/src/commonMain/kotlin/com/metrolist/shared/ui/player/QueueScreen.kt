@@ -434,6 +434,14 @@ fun QueueScreen(
                     }
                 }
 
+                val onMoveTrack: (Int, Int) -> Unit = { from, to ->
+                    val firstIndex = lazyListState.firstVisibleItemIndex
+                    val firstOffset = lazyListState.firstVisibleItemScrollOffset
+                    lazyListState.requestScrollToItem(firstIndex, firstOffset)
+                    onEvent(QueueEvent.ReorderTrack(state.tracks[from].entryKey, state.tracks[to].entryKey))
+                    onEvent(QueueEvent.CommitReorder)
+                }
+
                 Box(
                     modifier =
                         Modifier
@@ -532,19 +540,25 @@ fun QueueScreen(
                                         isReorderable = isUnlocked && canControlPlayback && track.canRemove,
                                         onMoveUp =
                                             if (isUnlocked && reorderEnabled && index > 0) {
-                                                {
-                                                    onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index - 1].entryKey))
-                                                    onEvent(QueueEvent.CommitReorder)
-                                                }
+                                                { onMoveTrack(index, index - 1) }
                                             } else {
                                                 null
                                             },
                                         onMoveDown =
                                             if (isUnlocked && reorderEnabled && index < state.tracks.lastIndex) {
-                                                {
-                                                    onEvent(QueueEvent.ReorderTrack(track.entryKey, state.tracks[index + 1].entryKey))
-                                                    onEvent(QueueEvent.CommitReorder)
-                                                }
+                                                { onMoveTrack(index, index + 1) }
+                                            } else {
+                                                null
+                                            },
+                                        onMoveToTop =
+                                            if (isUnlocked && reorderEnabled && index > 0) {
+                                                { onMoveTrack(index, 0) }
+                                            } else {
+                                                null
+                                            },
+                                        onMoveToBottom =
+                                            if (isUnlocked && reorderEnabled && index < state.tracks.lastIndex) {
+                                                { onMoveTrack(index, state.tracks.lastIndex) }
                                             } else {
                                                 null
                                             },
@@ -1057,6 +1071,8 @@ private fun TrackItem(
     dragHandleModifier: Modifier = Modifier,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
+    onMoveToTop: (() -> Unit)? = null,
+    onMoveToBottom: (() -> Unit)? = null,
 ) {
     val hapticManager = rememberHapticManager()
     val interactionSource = remember { MutableInteractionSource() }
@@ -1140,6 +1156,8 @@ private fun TrackItem(
                     ReorderMenu(
                         onMoveUp = onMoveUp,
                         onMoveDown = onMoveDown,
+                        onMoveToTop = onMoveToTop,
+                        onMoveToBottom = onMoveToBottom,
                         modifier = Modifier.size(36.dp),
                         dragHandleModifier = if (LocalIsTv.current) Modifier else dragHandleModifier,
                     )

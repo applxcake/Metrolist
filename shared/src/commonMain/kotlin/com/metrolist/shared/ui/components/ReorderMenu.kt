@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.move_down
+import com.metrolist.shared.generated.resources.move_to_bottom
+import com.metrolist.shared.generated.resources.move_to_top
 import com.metrolist.shared.generated.resources.move_up
 import com.metrolist.shared.generated.resources.playlist_reorder
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -33,6 +35,8 @@ internal fun ReorderMenu(
     onMoveDown: (() -> Unit)?,
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier,
+    onMoveToTop: (() -> Unit)? = null,
+    onMoveToBottom: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -45,6 +49,15 @@ internal fun ReorderMenu(
         }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.move_to_top)) },
+                    modifier = Modifier.tvFocusHighlight(),
+                    enabled = onMoveToTop != null,
+                    onClick = {
+                        expanded = false
+                        onMoveToTop?.invoke()
+                    },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.move_up)) },
                     modifier = Modifier.tvFocusHighlight(),
@@ -61,6 +74,15 @@ internal fun ReorderMenu(
                     onClick = {
                         expanded = false
                         onMoveDown?.invoke()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.move_to_bottom)) },
+                    modifier = Modifier.tvFocusHighlight(),
+                    enabled = onMoveToBottom != null,
+                    onClick = {
+                        expanded = false
+                        onMoveToBottom?.invoke()
                     },
                 )
             }

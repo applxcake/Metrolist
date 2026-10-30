@@ -166,6 +166,9 @@ fun PlaylistContent(
     val onAddToLibrary = onFavorite.takeUnless { playlist?.isEditable == true || playlist?.isLocal == true }
 
     val moveAndCommit: (Int, Int) -> Unit = { from, to ->
+        val firstIndex = listState.firstVisibleItemIndex
+        val firstOffset = listState.firstVisibleItemScrollOffset
+        listState.requestScrollToItem(firstIndex, firstOffset)
         onReorder(from, to)
         onReorderFinished()
     }
@@ -616,6 +619,8 @@ private fun LazyItemScope.PlaylistSongItem(
     onReorderDragStarted: () -> Unit,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
+    onMoveToTop: (() -> Unit)? = null,
+    onMoveToBottom: (() -> Unit)? = null,
 ) {
     if (reorderableState == null) {
         container {
@@ -664,6 +669,8 @@ private fun LazyItemScope.PlaylistSongItem(
                         ReorderMenu(
                             onMoveUp = onMoveUp,
                             onMoveDown = onMoveDown,
+                            onMoveToTop = onMoveToTop,
+                            onMoveToBottom = onMoveToBottom,
                             dragHandleModifier = if (LocalIsTv.current) Modifier else dragHandleModifier,
                         )
                     },
@@ -716,6 +723,8 @@ private fun LazyItemScope.PlaylistSongItemRow(
         onReorderDragStarted = onReorderDragStarted,
         onMoveUp = if (index > 0) ({ onMove(index, index - 1) }) else null,
         onMoveDown = if (index < count - 1) ({ onMove(index, index + 1) }) else null,
+        onMoveToTop = if (index > 0) ({ onMove(index, 0) }) else null,
+        onMoveToBottom = if (index < count - 1) ({ onMove(index, count - 1) }) else null,
     )
 }
 

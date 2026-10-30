@@ -627,7 +627,7 @@ class PlaylistViewModel(
                             }
                         }
                     }
-                    if (playlist != null && playlist.playlist.browseId == null && moving != null && target != null) {
+                    if (playlist != null && moving != null && target != null) {
                         database.dao().move(playlist.id, moving.position, target.position)
                     }
 
@@ -697,12 +697,12 @@ class PlaylistViewModel(
         val result = GlobalYouTubeRepository.instance.movePlaylistSong(move.playlistId, move.setVideoId, move.successorSetVideoId)
         if (_playlistId.value != move.sourcePlaylistId) return
         if (result.isFailure) {
+            val ex = result.exceptionOrNull()
+            Logger.e("PlaylistViewModel", "commitPreparedRemoteMove failed: move=$move", ex)
             if (generation == remoteMovePreparationGeneration) {
                 publishLoadedSongs(move.previousSongs, _suggestions.value) { }
             }
             _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
-            loadPlaylist()
-        } else if (generation == remoteMovePreparationGeneration) {
             loadPlaylist()
         }
     }
