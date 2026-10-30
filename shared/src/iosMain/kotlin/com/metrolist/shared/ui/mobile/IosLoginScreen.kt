@@ -61,6 +61,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.Logger
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -400,7 +401,7 @@ private suspend fun extractIosAuthData(webView: WKWebView): IosAuthData? {
             return IosAuthData(
                 cookie = cookie,
                 visitorData = config.visitorData,
-                dataSyncId = config.dataSyncId.substringBefore("||"),
+                dataSyncId = sanitizeDataSyncId(config.dataSyncId),
                 authUser = config.authUser,
             )
         }

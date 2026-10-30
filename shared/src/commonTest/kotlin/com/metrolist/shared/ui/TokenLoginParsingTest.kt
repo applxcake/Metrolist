@@ -9,6 +9,13 @@ import kotlin.test.assertTrue
 
 class TokenLoginParsingTest {
     @Test
+    fun normalizesPersonalAndChannelDataSyncIdentities() {
+        assertEquals("account-id", sanitizeDataSyncId("||account-id"))
+        assertEquals("channel-id", sanitizeDataSyncId("channel-id||account-id"))
+        assertEquals("account-id", sanitizeDataSyncId("account-id"))
+    }
+
+    @Test
     fun selectsOneSupportedCredentialDeterministically() {
         assertEquals(
             "primary",
