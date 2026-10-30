@@ -197,6 +197,9 @@ interface HistoryDao {
     @RawQuery
     suspend fun historyRowsPage(query: RoomRawQuery): List<HistoryRow>
 
+    @RawQuery
+    suspend fun historyIds(query: RoomRawQuery): List<Long>
+
     @Query("DELETE FROM event WHERE id IN (:ids)")
     suspend fun deleteHistoryIds(ids: List<Long>)
 

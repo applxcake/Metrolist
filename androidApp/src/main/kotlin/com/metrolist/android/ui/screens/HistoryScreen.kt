@@ -10,10 +10,13 @@ import androidx.compose.runtime.setValue
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.viewmodels.HistoryError
 import com.metrolist.android.viewmodels.HistoryViewModel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.edit
+import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
@@ -50,11 +53,16 @@ fun HistoryScreen(
         selectedIds = uiState.selectedIds.mapTo(mutableSetOf(), Long::toString),
         isLoading = uiState.isLoading,
         isDeleting = uiState.isDeleting,
-        error = uiState.error,
+        error =
+            when (uiState.error) {
+                HistoryError.DELETE -> stringResource(Res.string.delete_failed)
+                HistoryError.LOAD -> stringResource(Res.string.error_unknown)
+                null -> null
+            },
         canDeleteRemote = uiState.canDeleteRemote,
         onQueryChange = viewModel::setQuery,
         onSortChange = viewModel::setSortMode,
-        onRefresh = viewModel::loadHistory,
+        onRefresh = viewModel::retry,
         onPlay = { playerConnection.playSong(it.toSongItem(), url = "") },
         onSongMenu = { menuEntry = it },
         onToggleSelection = { viewModel.toggleSelection(it.toLong()) },

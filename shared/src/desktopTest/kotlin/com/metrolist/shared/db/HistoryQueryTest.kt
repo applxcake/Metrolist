@@ -8,7 +8,9 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
@@ -29,6 +31,43 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class HistoryQueryTest {
+    @Test
+    fun filteredSortedHistoryPagesUseSnapshotsAndSelectionOnlyReturnsMatchingIds() =
+        databaseTest { db ->
+            val ids = mutableSetOf<Long>()
+            repeat(205) { index ->
+                val song =
+                    SongItem("page-$index", "Song ${index.toString().padStart(3, '0')}", null, listOf(ArtistTiny(null, "Ärtist")), null)
+                ids += requireNotNull(db.recordHistoryPlay(song, index.toLong(), playTimeMs = index.toLong()))
+            }
+            db.recordHistoryPlay(SongItem("other", "Unrelated", null, emptyList(), null), 1000L)
+            val pages =
+                listOf(0, 100, 200).flatMap { offset ->
+                    db.visibleHistoryPage(100, offset, "ärtist", HistorySortMode.TITLE, SortDirection.ASCENDING)
+                }
+            assertEquals(205, pages.size)
+            assertEquals(ids, pages.map { it.id }.toSet())
+            assertEquals((0..204).map { "Song ${it.toString().padStart(3, '0')}" }, pages.map { it.title })
+            assertEquals(ids, db.visibleHistoryIds("ÄRTIST"))
+            assertEquals(
+                listOf(
+                    204L,
+                    203L,
+                ),
+                db.visibleHistoryPage(2, 0, "ärtist", HistorySortMode.PLAY_TIME, SortDirection.DESCENDING).map {
+                    it.playTimeMs
+                },
+            )
+            val edited = pages.first().id
+            db.updateHistoryEntry(edited, "Literal [*?]", "Updated", "Album")
+            assertEquals(setOf(edited), db.visibleHistoryIds("[*?]"))
+            assertEquals(204, db.visibleHistoryIds("ärtist").size)
+            assertEquals(
+                listOf(edited),
+                db.visibleHistoryPage(100, 0, "updated", HistorySortMode.NEWEST, SortDirection.DESCENDING).map { it.id },
+            )
+        }
+
     @Test
     fun deletesLargeSelectionsAndInvalidatesHistoryObservers() =
         databaseTest { db ->

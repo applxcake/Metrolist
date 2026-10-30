@@ -20,7 +20,11 @@ import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistoryEntry
 import com.metrolist.shared.db.upsertHistorySong
+import com.metrolist.shared.db.visibleHistoryIds
+import com.metrolist.shared.db.visibleHistoryPage
+import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
@@ -153,6 +157,31 @@ class PlayHistoryRepository(
                 )
             }
         }
+
+    suspend fun getHistoryPage(
+        limit: Int,
+        offset: Int,
+        query: String,
+        sortMode: HistorySortMode,
+        direction: SortDirection,
+    ): List<HistoryEntry> =
+        database.visibleHistoryPage(limit, offset, query, sortMode, direction, catalogArtistIds = true).map {
+            HistoryEntry(
+                it.id,
+                it.songId,
+                it.title,
+                it.artists,
+                it.album,
+                it.duration,
+                it.playTimeMs,
+                it.thumbnailUrl,
+                it.playedAt,
+                it.source,
+                it.remoteFeedbackToken,
+            )
+        }
+
+    suspend fun getHistoryIds(query: String): Set<Long> = database.visibleHistoryIds(query, catalogArtistIds = true)
 
     suspend fun getStatisticsSnapshot(
         sinceMs: Long,

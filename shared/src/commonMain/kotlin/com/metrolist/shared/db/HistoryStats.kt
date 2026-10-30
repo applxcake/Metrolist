@@ -3,7 +3,9 @@ package com.metrolist.shared.db
 import androidx.room.RoomRawQuery
 import com.metrolist.shared.db.entities.HistoryStatExclusion
 import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.settings.BlockedContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -67,6 +69,7 @@ private fun historyStatsQuery(
     catalogArtistIds: Boolean,
     suffix: String = "",
     songIds: List<String>? = null,
+    suffixArgs: List<String> = emptyList(),
 ): RoomRawQuery {
     val args = mutableListOf<Any>(sinceMs, untilMs)
     val filters = mutableListOf("e.timestamp BETWEEN ? AND ?")
@@ -87,6 +90,7 @@ private fun historyStatsQuery(
         filters += "e.songId IN (${songIds.joinToString { "?" }})"
         args.addAll(songIds)
     }
+    args.addAll(suffixArgs)
     val where = filters.joinToString(" AND ")
     val sql =
         "$select FROM event e JOIN song s ON s.id = e.songId " +
@@ -507,13 +511,19 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
     untilMs: Long?,
     before: HistoryCursor?,
     catalogArtistIds: Boolean,
+    query: String = "",
+    sortMode: HistorySortMode = HistorySortMode.NEWEST,
+    direction: SortDirection = SortDirection.DESCENDING,
+    offset: Int = 0,
 ): List<StoredHistoryRow> {
-    require(limit >= 0)
+    require(limit >= 0 && offset >= 0)
     if (limit == 0) return emptyList()
     return withContext(Dispatchers.Default) {
         withHistoryStatExclusions(sinceMs ?: Long.MIN_VALUE, minOf(untilMs ?: Long.MAX_VALUE, before?.playedAt ?: Long.MAX_VALUE)) {
             // Values here are typed integers; keep the range explicit so SQLite seeks to the cursor.
             val cursor = before?.let { "AND e.timestamp <= ${it.playedAt} AND (e.timestamp < ${it.playedAt} OR e.id < ${it.id})" }.orEmpty()
+            val search = historySearch(query)
+            val order = historyOrder(sortMode, direction)
             dao()
                 .historyRowsPage(
                     historyStatsQuery(
@@ -528,12 +538,98 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
                         sinceMs ?: Long.MIN_VALUE,
                         untilMs ?: Long.MAX_VALUE,
                         catalogArtistIds,
-                        "$cursor ORDER BY e.timestamp DESC, e.id DESC LIMIT $limit",
+                        "$cursor ${search.first} ORDER BY $order LIMIT $limit OFFSET $offset",
+                        suffixArgs = search.second,
                     ),
                 ).map { it.toStoredHistoryRow() }
         }
     }
 }
+
+private const val HISTORY_TITLE = "CASE WHEN h.eventId IS NOT NULL THEN h.title ELSE s.title END"
+private const val HISTORY_ARTISTS =
+    "CASE WHEN h.eventId IS NOT NULL THEN h.artists ELSE " +
+        "(SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId " +
+        "WHERE m.songId = e.songId ORDER BY m.position)) END"
+private const val HISTORY_ALBUM = "CASE WHEN h.eventId IS NOT NULL THEN h.album ELSE s.albumName END"
+
+// SQLite's lower()/NOCASE only fold ASCII. GLOB character classes preserve Unicode case-insensitive search.
+private fun historySearch(query: String): Pair<String, List<String>> {
+    val normalized = query.trim()
+    if (normalized.isEmpty()) return "" to emptyList()
+    val pattern =
+        buildString {
+            append('*')
+            normalized.forEach { char ->
+                when (char) {
+                    '*' -> {
+                        append("[*]")
+                    }
+
+                    '?' -> {
+                        append("[?]")
+                    }
+
+                    '[' -> {
+                        append("[[]")
+                    }
+
+                    else -> {
+                        val lower = char.lowercaseChar()
+                        val upper = char.uppercaseChar()
+                        if (lower != upper) append("[$lower$upper]") else append(char)
+                    }
+                }
+            }
+            append('*')
+        }
+    return "AND ($HISTORY_TITLE GLOB ? OR $HISTORY_ARTISTS GLOB ? OR $HISTORY_ALBUM GLOB ?)" to List(3) { pattern }
+}
+
+private fun historyOrder(
+    sortMode: HistorySortMode,
+    direction: SortDirection,
+): String {
+    val column =
+        when (sortMode) {
+            HistorySortMode.NEWEST, HistorySortMode.OLDEST -> "e.timestamp"
+            HistorySortMode.TITLE -> "$HISTORY_TITLE COLLATE NOCASE"
+            HistorySortMode.ARTIST -> "$HISTORY_ARTISTS COLLATE NOCASE"
+            HistorySortMode.PLAY_TIME -> "CASE WHEN e.playTimeKnown = 1 THEN e.playTime ELSE 0 END"
+        }
+    val order = if (direction == SortDirection.ASCENDING) "ASC" else "DESC"
+    return "$column $order, e.timestamp DESC, e.id DESC"
+}
+
+suspend fun MusicDatabase.visibleHistoryPage(
+    limit: Int,
+    offset: Int,
+    query: String,
+    sortMode: HistorySortMode,
+    direction: SortDirection,
+    catalogArtistIds: Boolean = false,
+): List<StoredHistoryRow> = visibleHistoryRows(limit, null, null, null, catalogArtistIds, query, sortMode, direction, offset)
+
+suspend fun MusicDatabase.visibleHistoryIds(
+    query: String,
+    catalogArtistIds: Boolean = false,
+): Set<Long> =
+    withContext(Dispatchers.Default) {
+        withHistoryStatExclusions {
+            val search = historySearch(query)
+            dao()
+                .historyIds(
+                    historyStatsQuery(
+                        "SELECT e.id",
+                        Long.MIN_VALUE,
+                        Long.MAX_VALUE,
+                        catalogArtistIds,
+                        search.first,
+                        suffixArgs = search.second,
+                    ),
+                ).toSet()
+        }
+    }
 
 data class HistorySnapshotCredit(
     val songId: String,

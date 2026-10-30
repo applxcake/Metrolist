@@ -63,7 +63,7 @@ val viewModelsModule =
         }
 
         viewModelOf(::AccountViewModel)
-        viewModelOf(::HistoryViewModel)
+        viewModel { HistoryViewModel(get<PlayHistoryRepository>()) }
         viewModelOf(::LibraryViewModel)
         viewModel {
             HomeViewModel(
