@@ -26,7 +26,7 @@ Playback commands request one `BIND_AUTO_CREATE` connection and keep their order
 
 Legacy browser `onConnectAsync` authorization must complete immediately. Those browsers block the main thread waiting for the result, so routing completion through main-thread startup jobs deadlocks. Modern connections keep their startup wait. Retain widget and notification broadcasts while waiting rather than dropping them.
 
-Outside the trusted and Android Auto groups, controllers with a verified package identity may use playback transport, select queue items and rate the current song without library browsing or queue replacement. Other controllers receive read-only session access.
+Outside the trusted and Android Auto groups, controllers with a verified package identity may use playback transport, select queue items, rate the current song and use the notification's like, shuffle and repeat actions without library browsing or queue replacement. Other controllers receive read-only session access.
 
 Podcast episode positions are saved through shared `PodcastLibrary` on pause, track change, service shutdown and every five seconds during playback, independently of queue persistence and listening-history settings. Shutdown flushes ordered background writes. Episode rows show partial progress until the saved position reaches 95% or less than 30 seconds remain, matching desktop resume behavior. Completed checkpoints remain stored for the Played indicator but are excluded from resume lookup; history without a position does not establish completion.
 

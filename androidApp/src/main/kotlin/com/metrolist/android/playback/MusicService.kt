@@ -2260,6 +2260,8 @@ class MusicService :
                 if (authorized) {
                     commands.add(SessionCommand.COMMAND_CODE_SESSION_SET_RATING)
                     commands.add(MediaSessionConstants.CommandToggleLike)
+                    commands.add(MediaSessionConstants.CommandToggleShuffle)
+                    commands.add(MediaSessionConstants.CommandToggleRepeat)
                     MediaArtworkProvider.allowedPackages += controller.packageName
                 }
                 return MediaSession.ConnectionResult.accept(
