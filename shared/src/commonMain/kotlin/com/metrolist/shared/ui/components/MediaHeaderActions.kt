@@ -221,6 +221,9 @@ fun MediaHeaderActions(
                     colors =
                         IconButtonDefaults.filledTonalIconToggleButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            checkedContainerColor = MaterialTheme.colorScheme.secondary,
+                            checkedContentColor = MaterialTheme.colorScheme.onSecondary,
                         ),
                 ) {
                     Icon(
