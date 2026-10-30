@@ -1703,15 +1703,15 @@ class MusicService :
     private fun startWidgetUpdates() {
         serviceScope.launch {
             combine(
-                player.currentSong,
+                widgetSongState(player.currentSong, SongLikeState.likedSongsFlow),
                 player.isPlaying,
                 player.duration,
                 SongMetadataState.revision,
                 snapshotFlow {
                     Settings.shared.artistNameAliasesJson
                 },
-            ) { _, _, _, _, _ -> }
-                .collectLatest { updateWidgetsSnapshot() }
+            ) { songState, _, _, _, _ -> songState }
+                .collectLatest { (song, liked) -> updateWidgetsSnapshot(song, liked) }
         }
     }
 
@@ -1719,14 +1719,17 @@ class MusicService :
         serviceScope.launch { updateWidgetsSnapshot() }
     }
 
-    private suspend fun updateWidgetsSnapshot() {
-        val song = player.currentSong.value?.let(SongMetadataState::apply) ?: return
+    private suspend fun updateWidgetsSnapshot(
+        currentSong: SongItem? = player.currentSong.value,
+        isLiked: Boolean = currentSong?.let { SongLikeState.isLiked(it.id) } == true,
+    ) {
+        val song = currentSong?.let(SongMetadataState::apply) ?: return
         widgetManager.updateWidgets(
             title = song.title,
             artist = song.artists.joinToString { it.displayName },
             artworkUri = song.thumbnail,
             isPlaying = player.isPlaying.value,
-            isLiked = SongLikeState.isLiked(song.id),
+            isLiked = isLiked,
             duration = player.duration.value,
             currentPosition = player.currentPosition.value,
         )

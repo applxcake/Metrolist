@@ -44,6 +44,38 @@ import java.util.concurrent.CopyOnWriteArrayList
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33], shadows = [RecordingAppWidgetManager::class])
 class MetrolistWidgetManagerTest {
+    @Test(timeout = 10_000)
+    fun playlistRefreshCannotPublishAnOldSongAfterArtworkSuspends() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val publications = CopyOnWriteArrayList<String>()
+            withManager(onRequest = { uri ->
+                if (uri == "slow") {
+                    started.complete(Unit)
+                    release.await()
+                }
+            }) { context, _, playlist ->
+                // Remember playback before installing a widget, then simulate a quick-pick refresh.
+                playlist.updateWidgets("old", "artist", "slow", false, false)
+                val widgets = shadowOf(AppWidgetManager.getInstance(context)) as RecordingAppWidgetManager
+                widgets.bindAppWidgetId(1, ComponentName(context, PlaylistWidgetReceiver::class.java))
+                widgets.onUpdate = { publications += ReflectionHelpers.getField<String>(playlist, "cachedArtworkUri") }
+                val refresh = launch { playlist.refreshWidgetsFromLastState() }
+                started.await()
+                val playback =
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        playlist.updateWidgets("new", "artist", "fast", false, true)
+                    }
+                release.complete(Unit)
+                refresh.join()
+                playback.join()
+                assertFalse(publications.contains("slow"))
+                assertEquals("fast", publications.last())
+                assertEquals("new", ReflectionHelpers.getField<WidgetState>(playlist, "lastWidgetState").title)
+            }
+        }
+
     @Test
     fun artworkRequiresAConsumerAndCircularArtworkIsAddedToAWarmCacheOnlyForTurntables() =
         runBlocking {

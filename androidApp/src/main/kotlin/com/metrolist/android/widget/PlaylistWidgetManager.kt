@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -70,6 +72,8 @@ class PlaylistWidgetManager(
             duration = 0,
             currentPosition = 0,
         )
+
+    private val updateMutex = Mutex()
 
     private var observation: Job? = null
 
@@ -117,30 +121,10 @@ class PlaylistWidgetManager(
         duration: Long = 0,
         currentPosition: Long = 0,
     ) {
-        lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
-        val appWidgetManager = AppWidgetManager.getInstance(context)
-        val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
-        updateObservation()
-        if (widgetIds.isEmpty()) return
-
-        val albumArt = getCachedAlbumArt(artworkUri)
-        val quickPicks = buildQuickPicks()
-        widgetIds.forEach { widgetId ->
-            appWidgetManager.updateAppWidget(
-                widgetId,
-                createRemoteViews(
-                    options = appWidgetManager.getAppWidgetOptions(widgetId),
-                    title = title,
-                    artist = artist,
-                    albumArt = albumArt,
-                    isPlaying = isPlaying,
-                    isLiked = isLiked,
-                    duration = duration,
-                    currentPosition = currentPosition,
-                    quickPicks = quickPicks,
-                ),
-            )
+        synchronized(this) {
+            lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
         }
+        refreshWidgetsFromLastState()
     }
 
     @OptIn(FlowPreview::class)
@@ -167,15 +151,41 @@ class PlaylistWidgetManager(
         }.distinctUntilChanged()
             .debounce(500L.milliseconds)
             .onEach { snapshot ->
-                quickPickSnapshot = snapshot
+                synchronized(this) { quickPickSnapshot = snapshot }
                 refreshWidgetsFromLastState()
             }.launchIn(applicationScope)
     }
 
-    private suspend fun refreshWidgetsFromLastState() {
-        val state = lastWidgetState
-        updateWidgets(state.title, state.artist, state.artworkUri, state.isPlaying, state.isLiked, state.duration, state.currentPosition)
-    }
+    internal suspend fun refreshWidgetsFromLastState() =
+        updateMutex.withLock {
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
+            updateObservation()
+            if (widgetIds.isEmpty()) return@withLock
+            val state = lastWidgetState
+            val picks = quickPickSnapshot
+            val albumArt = getCachedAlbumArt(state.artworkUri)
+            val quickPicks = buildQuickPicks()
+            widgetIds.forEach { widgetId ->
+                val views =
+                    createRemoteViews(
+                        options = appWidgetManager.getAppWidgetOptions(widgetId),
+                        title = state.title,
+                        artist = state.artist,
+                        albumArt = albumArt,
+                        isPlaying = state.isPlaying,
+                        isLiked = state.isLiked,
+                        duration = state.duration,
+                        currentPosition = state.currentPosition,
+                        quickPicks = quickPicks,
+                    )
+                synchronized(this) {
+                    if (lastWidgetState === state && quickPickSnapshot === picks) {
+                        appWidgetManager.updateAppWidget(widgetId, views)
+                    }
+                }
+            }
+        }
 
     private suspend fun createRemoteViews(
         options: Bundle,
