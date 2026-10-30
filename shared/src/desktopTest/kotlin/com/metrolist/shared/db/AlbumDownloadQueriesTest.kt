@@ -6,6 +6,10 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.SongAlbumMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumPage
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -14,8 +18,56 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 class AlbumDownloadQueriesTest {
+    @Test
+    fun completeAlbumTracksDoNotRequirePreviouslyEncounteredVideoVersions() =
+        runBlocking {
+            val directory = Files.createTempDirectory("album-download-video-versions")
+            val database = getDesktopDatabaseBuilder(directory.resolve("music.db").toFile()).build()
+            try {
+                val dao = database.dao()
+                val album = AlbumItem(id = "album", title = "Album", thumbnail = null, artists = emptyList())
+                val tracks =
+                    listOf("audio-1", "audio-2").map { id ->
+                        SongItem(id, id, null, emptyList(), album = AlbumTiny(album.id, album.title), duration = 180)
+                    }
+                database.storeAlbumPage(AlbumPage(album, tracks))
+                dao.upsert(SongEntity(id = "video-1", title = "Video version", albumId = album.id))
+
+                suspend fun assertComplete(expected: Boolean) {
+                    assertEquals(expected, dao.isAlbumDownloaded(album.id).first())
+                    val keys = if (expected) listOf("album:${album.id}") else emptyList()
+                    assertEquals(keys, dao.downloadedCollectionKeys().first())
+                    assertEquals(keys, dao.downloadedCollectionKeys(dao.cachedAudioIdsByKind(KIND_DOWNLOAD).first()).first())
+                }
+
+                tracks.forEach { song ->
+                    dao.upsert(
+                        CachedAudioEntity(
+                            songId = song.id,
+                            title = song.title,
+                            artist = "Artist",
+                            filePath = "/${song.id}",
+                            fileSize = 10,
+                            cachedAt = 1,
+                            lastAccessedAt = 1,
+                            cacheLocation = "internal",
+                            kind = KIND_DOWNLOAD,
+                        ),
+                    )
+                }
+                assertComplete(true)
+                assertNull(dao.cachedAudio("video-1"))
+                dao.deleteCachedAudio("audio-2")
+                assertComplete(false)
+            } finally {
+                database.close()
+                directory.toFile().deleteRecursively()
+            }
+        }
+
     @Test
     fun downloadsUseMappedAndCanonicalMembershipWithoutDoubleCounting() =
         runBlocking {

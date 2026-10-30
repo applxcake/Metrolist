@@ -48,6 +48,8 @@ Desktop cache eviction uses the last successful cached playback lookup, retainin
 
 Desktop playlist actions cache the complete song membership before downloading, so collection badges and menus can use the shared database download query without opening the playlist.
 
+Album download badges and menus use the stored album track list once it covers the album's song count. Other songs carrying the same album ID, such as music-video versions encountered during playback, do not require extra downloads. Partial track lists still include known songs from their album metadata and require the full song count before showing a downloaded badge.
+
 Promote a cache entry to a download only after resolving the requested quality and matching known itag, MIME type, codecs, length and actual file size. Legacy desktop entries lacking representation metadata cannot be promoted. Preserve desktop's tagged M4A transcoding and Android's configured storage destination. A failed export must leave the cache source intact. iOS also promotes a complete matching cached representation by copying it into download storage; a quality mismatch or invalid file retains the validated download path.
 
 Paused Android downloads retain a separate Resume notification after the foreground service exits. If Android denies a service start or ends its time allowance, runnable downloads become paused and can be resumed from the notification or Downloads. A synchronously denied start reports failure to the caller.

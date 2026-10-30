@@ -91,6 +91,7 @@ interface CacheDao {
         }
     }
 
+    // Complete album mappings are authoritative; song metadata can point to alternate video versions.
     @Query(
         """
         SELECT 'playlist:' || COALESCE(p.browseId, p.id) FROM playlist p
@@ -104,7 +105,9 @@ interface CacheDao {
         JOIN (
             SELECT albumId, songId FROM song_album_map
             UNION
-            SELECT albumId, id AS songId FROM song WHERE albumId IS NOT NULL
+            SELECT s.albumId, s.id AS songId FROM song s
+            JOIN album a ON a.id = s.albumId
+            WHERE (SELECT COUNT(*) FROM song_album_map WHERE albumId = a.id) < a.songCount
         ) tracks ON tracks.albumId = a.id
         JOIN song s ON s.id = tracks.songId
         LEFT JOIN cached_audio c ON c.songId = s.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
@@ -136,7 +139,9 @@ interface CacheDao {
                 JOIN (
                     SELECT albumId, songId FROM song_album_map
                     UNION
-                    SELECT albumId, id AS songId FROM song WHERE albumId IS NOT NULL
+                    SELECT s.albumId, s.id AS songId FROM song s
+                    JOIN album a ON a.id = s.albumId
+                    WHERE (SELECT COUNT(*) FROM song_album_map WHERE albumId = a.id) < a.songCount
                 ) tracks ON tracks.albumId = a.id
                 JOIN song s ON s.id = tracks.songId
                 GROUP BY a.id
@@ -167,7 +172,9 @@ interface CacheDao {
             JOIN (
                 SELECT albumId, songId FROM song_album_map
                 UNION
-                SELECT albumId, id AS songId FROM song WHERE albumId IS NOT NULL
+                SELECT s.albumId, s.id AS songId FROM song s
+                JOIN album a ON a.id = s.albumId
+                WHERE (SELECT COUNT(*) FROM song_album_map WHERE albumId = a.id) < a.songCount
             ) tracks ON tracks.albumId = a.id
             JOIN song s ON s.id = tracks.songId
             LEFT JOIN cached_audio c ON c.songId = s.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
