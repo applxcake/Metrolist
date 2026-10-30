@@ -89,6 +89,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.component.tabContentTopPadding
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
@@ -523,17 +524,28 @@ fun LibraryScreen(
                     onLoadMoreContentMatches = viewModel::loadMoreContentMatches,
                     onSearchDescendingChange = viewModel::setSearchDescending,
                     itemContainer = { hiddenItem, item, onClick, itemContent ->
-                        LibraryItemContainer(
-                            isGridView = isGridView,
-                            onMenuClick = { menuItem = hiddenItem to item },
-                            modifier =
-                                Modifier.combinedClickable(
-                                    onClick = onClick,
-                                    onLongClickLabel = moreOptionsLabel,
-                                    onLongClick = { menuItem = hiddenItem to item },
-                                ),
-                        ) {
-                            itemContent()
+                        val content: @Composable () -> Unit = {
+                            LibraryItemContainer(
+                                isGridView = isGridView,
+                                onMenuClick = { menuItem = hiddenItem to item },
+                                modifier =
+                                    Modifier.combinedClickable(
+                                        onClick = onClick,
+                                        onLongClickLabel = moreOptionsLabel,
+                                        onLongClick = { menuItem = hiddenItem to item },
+                                    ),
+                                content = itemContent,
+                            )
+                        }
+                        if (item is SongItem || item is AlbumItem || item is ArtistItem || item is PlaylistItem) {
+                            SwipeGestureHandler(
+                                onSwipeLeft = { queue(item, playNext = false) },
+                                onSwipeRight = { queue(item, playNext = true) },
+                                enabled = playerConnection != null && Settings.shared.swipeToSong && searchQuery.isNotBlank(),
+                                content = content,
+                            )
+                        } else {
+                            content()
                         }
                     },
                     sharedTransitionScope = this,
