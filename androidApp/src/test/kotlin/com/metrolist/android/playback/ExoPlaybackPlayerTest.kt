@@ -95,6 +95,8 @@ class ExoPlaybackPlayerTest {
                 assertTrue(player.currentPlaybackInstanceId > previousInstance)
                 previousInstance = player.currentPlaybackInstanceId
             }
+            // Progress sampling polls while playback is wanted, so stop it before runTest drains the scheduler.
+            player.pause()
         }
 
     @Test
