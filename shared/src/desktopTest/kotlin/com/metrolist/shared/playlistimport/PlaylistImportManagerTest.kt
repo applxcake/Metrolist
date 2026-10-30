@@ -22,11 +22,13 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Files
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import com.russhwolf.settings.Settings as KmpSettings
 
 class PlaylistImportManagerTest {
@@ -550,4 +552,48 @@ private class CountingSettings(
         stringWrites++
         delegate.putString(key, value)
     }
+
+    @Test
+    fun largeResolutionUsesBoundedWorkersAndKeepsOrderAndOccurrences() =
+        runBlocking {
+            val path = Files.createTempFile("import-workers", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Local references must not use the network") })
+            val innerTube = InnerTube(client)
+            try {
+                val manager = PlaylistImportManager(database, YouTubeRepository(innerTube))
+                val tracks =
+                    List(100_000) {
+                        PlaylistImportManager.CsvTrack(
+                            "Song $it",
+                            "Artist",
+                            null,
+                            directReference = "file:///music/${it % 17}.flac",
+                            isResolvedLocalReference = true,
+                        )
+                    }
+                val owner = coroutineContext.job
+                var progress = 0
+                val result =
+                    manager.resolveImportTracks(tracks, null, null) { completed, total, _ ->
+                        assertEquals(++progress, completed)
+                        assertEquals(tracks.size, total)
+                        assertTrue(
+                            owner.children
+                                .single()
+                                .children
+                                .count() <= 4,
+                        )
+                    }
+                assertEquals(tracks, result.map { it.first })
+                assertEquals(tracks.map { it.directReference }, result.map { it.second.id })
+                assertEquals(tracks.size, progress)
+            } finally {
+                innerTube.close()
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
 }

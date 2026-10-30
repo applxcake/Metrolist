@@ -27,10 +27,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -71,25 +70,31 @@ class PlaylistImportManager(
                 } else {
                     emptyMap()
                 }
-            val semaphore = Semaphore(RESOLVE_CONCURRENCY)
             val progressMutex = Mutex()
             var completed = 0
-            importTracks
-                .map { track ->
-                    async {
+            var nextIndex = 0
+            val results = arrayOfNulls<Pair<CsvTrack, SongItem>>(importTracks.size)
+            List(minOf(RESOLVE_CONCURRENCY, importTracks.size)) {
+                async {
+                    while (true) {
+                        ensureActive()
+                        val index = progressMutex.withLock { nextIndex++ }
+                        if (index >= importTracks.size) break
+                        val track = importTracks[index]
                         val cachedSong =
                             cached[track.matchKey()]?.takeIf {
                                 track.isResolvedLocalReference || track.videoId == it.id || bestTrackMatch(track, listOf(it)) != null
                             }
-                        val song = cachedSong ?: semaphore.withPermit { resolveTrack(track) }
+                        val song = cachedSong ?: resolveTrack(track)
+                        results[index] = song?.let { track to it }
                         progressMutex.withLock {
                             completed++
                             onProgress(completed, importTracks.size, track)
                         }
-                        song?.let { track to it }
                     }
-                }.awaitAll()
-                .filterNotNull()
+                }
+            }.awaitAll()
+            results.filterNotNull()
         }
 
     suspend fun importResolvedTracks(
