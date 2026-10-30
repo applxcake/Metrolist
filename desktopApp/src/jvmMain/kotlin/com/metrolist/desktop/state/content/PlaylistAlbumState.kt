@@ -64,6 +64,8 @@ object PlaylistAlbumState {
     )
 
     private var pendingPlaylistReorder: PendingPlaylistReorder? = null
+    var isPlaylistReordering by mutableStateOf(false)
+        private set
     var playlistTrackCount by mutableStateOf(0)
         private set
     var isPlaylistBookmarked by mutableStateOf(false)
@@ -490,7 +492,7 @@ object PlaylistAlbumState {
         to: Int,
     ) {
         val playlistId = selectedPlaylistId ?: return
-        if (playlistHasMore) return
+        if (playlistHasMore || isPlaylistReordering) return
         val songs = playlistData.playlistSongs()
         if (from == to) return
         val song = songs.getOrNull(from) ?: return
@@ -503,51 +505,41 @@ object PlaylistAlbumState {
     }
 
     fun commitPendingReorder() {
+        if (isPlaylistReordering) return
         val pending = pendingPlaylistReorder ?: return
         pendingPlaylistReorder = null
+        isPlaylistReordering = true
         AppState.scope.launch {
-            val result =
-                withContext(Dispatchers.IO) {
-                    if (pending.move.localMappingId != null) {
-                        moveSongInLocalPlaylist(
-                            database,
-                            pending.playlistId,
-                            pending.move.localMappingId,
-                            pending.move.successorLocalMappingId,
-                        )
-                    } else {
-                        val local =
-                            database.dao().findPlaylistEntity(pending.playlistId)
-                                ?: database.dao().findPlaylistEntity("VL${pending.playlistId.removePrefix("VL")}")
-                                ?: database.dao().findPlaylistEntity(pending.playlistId.removePrefix("VL"))
-                        if (local != null) {
-                            val playlistSongs = database.dao().playlistSongs(local.id).first()
-                            val from = playlistSongs.indexOfFirst { it.map.setVideoId == pending.move.setVideoId }
-                            val to =
-                                if (pending.move.successorSetVideoId != null) {
-                                    val succ = playlistSongs.indexOfFirst { it.map.setVideoId == pending.move.successorSetVideoId }
-                                    if (succ >= 0) (if (from < succ) succ - 1 else succ) else -1
-                                } else {
-                                    playlistSongs.lastIndex
-                                }
-                            if (from >= 0 && to >= 0 && from != to) {
-                                database.dao().move(local.id, playlistSongs[from].map.position, playlistSongs[to].map.position)
+            try {
+                val result =
+                    withContext(Dispatchers.IO) {
+                        if (pending.move.localMappingId != null) {
+                            moveSongInLocalPlaylist(
+                                database,
+                                pending.playlistId,
+                                pending.move.localMappingId,
+                                pending.move.successorLocalMappingId,
+                            )
+                        } else {
+                            commitRemotePlaylistReorder(database, pending.playlistId, pending.move) {
+                                GlobalYouTubeRepository.instance.movePlaylistSong(
+                                    pending.playlistId,
+                                    checkNotNull(pending.move.setVideoId),
+                                    pending.move.successorSetVideoId,
+                                )
                             }
                         }
-                        GlobalYouTubeRepository.instance.movePlaylistSong(
-                            pending.playlistId,
-                            checkNotNull(pending.move.setVideoId),
-                            pending.move.successorSetVideoId,
-                        )
                     }
+                if (selectedPlaylistId != pending.playlistId) return@launch
+                if (result.isFailure) {
+                    if (unfilteredPlaylistData === pending.move.sections) {
+                        unfilteredPlaylistData = pending.previousData
+                        playlistData = unfilteredPlaylistData.withoutBlockedContent()
+                    }
+                    playlistLoadError = result.exceptionOrNull() as? Exception
                 }
-            if (selectedPlaylistId != pending.playlistId) return@launch
-            if (result.isFailure) {
-                if (unfilteredPlaylistData === pending.move.sections) {
-                    unfilteredPlaylistData = pending.previousData
-                    playlistData = unfilteredPlaylistData.withoutBlockedContent()
-                }
-                playlistLoadError = result.exceptionOrNull() as? Exception
+            } finally {
+                isPlaylistReordering = false
             }
         }
     }

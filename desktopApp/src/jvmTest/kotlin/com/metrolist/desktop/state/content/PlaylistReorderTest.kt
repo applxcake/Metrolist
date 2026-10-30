@@ -2,21 +2,68 @@ package com.metrolist.desktop.state.content
 
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaylistReorderTest {
+    @Test
+    fun remoteFailurePreservesStoredOrderAndSuccessMovesOnlyTheRequestedOccurrence() =
+        runBlocking {
+            val directory = Files.createTempDirectory("playlist-reorder")
+            val database = getDatabaseBuilder(directory.resolve("test.db").toFile()).build()
+            try {
+                val dao = database.dao()
+                dao.insert(PlaylistEntity(id = "VLplaylist", name = "Playlist", browseId = "playlist", isEditable = true))
+                dao.insert(SongEntity("duplicate", "Song"))
+                listOf("first", "second", "third").forEachIndexed { position, occurrence ->
+                    dao.insert(
+                        PlaylistSongMap(
+                            playlistId = "VLplaylist",
+                            songId = "duplicate",
+                            position = position,
+                            setVideoId = occurrence,
+                        ),
+                    )
+                }
+                val original = dao.playlistSongMaps("VLplaylist", 0)
+                val sections: Map<String, List<YTItem>> = mapOf("songs" to listOf(song("first"), song("second"), song("third")))
+                val move = requireNotNull(sections.reorderPlaylistSong(song("first"), song("third"), afterTarget = true))
+                assertTrue(
+                    commitRemotePlaylistReorder(database, "playlist", move) { Result.failure(IllegalStateException("offline")) }.isFailure,
+                )
+                assertEquals(original, dao.playlistSongMaps("VLplaylist", 0))
+                commitRemotePlaylistReorder(database, "playlist", move) {
+                    assertEquals(original, dao.playlistSongMaps("VLplaylist", 0))
+                    Result.success(Unit)
+                }.getOrThrow()
+                assertEquals(listOf("second", "third", "first"), dao.playlistSongMaps("VLplaylist", 0).map { it.setVideoId })
+                val backward = requireNotNull(move.sections.reorderPlaylistSong(song("first"), song("second"), afterTarget = false))
+                commitRemotePlaylistReorder(database, "playlist", backward) { Result.success(Unit) }.getOrThrow()
+                assertEquals(original, dao.playlistSongMaps("VLplaylist", 0))
+            } finally {
+                database.close()
+                directory.toFile().deleteRecursively()
+            }
+        }
+
     @Test
     fun dragMovesDuplicateOccurrencesAcrossSectionsAndPreservesSuggestions() {
         val first = song("first")

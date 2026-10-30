@@ -389,7 +389,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             songs = displayedSongs,
             artworkSongs = songs,
             hasMoreSongs = PlaylistAlbumState.playlistHasMore,
-            reorderMode = reorderMode,
+            reorderMode = reorderMode && !PlaylistAlbumState.isPlaylistReordering,
             onReorder = PlaylistAlbumState::moveDisplayedSong,
             onReorderFinished = PlaylistAlbumState::commitPendingReorder,
             header = {
@@ -491,7 +491,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     sort = sortMode,
                     sortDirection = sortDirection,
                     reorderMode = reorderMode,
-                    canReorder = isEditable && !PlaylistAlbumState.playlistHasMore,
+                    canReorder = isEditable && !PlaylistAlbumState.playlistHasMore && !PlaylistAlbumState.isPlaylistReordering,
                     onSortChange = {
                         val selected = it
                         PlaylistAlbumState.withCompletePlaylist {
@@ -564,7 +564,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     },
                 removeLabel = stringResource(Res.string.remove_from_playlist),
                 onMoveUp =
-                    if (isEditable && !reorderMode) {
+                    if (isEditable && !reorderMode && !PlaylistAlbumState.isPlaylistReordering) {
                         {
                             listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
                             PlaylistAlbumState.moveSong(song, -1)
@@ -573,7 +573,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         null
                     },
                 onMoveDown =
-                    if (isEditable && !reorderMode) {
+                    if (isEditable && !reorderMode && !PlaylistAlbumState.isPlaylistReordering) {
                         {
                             listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
                             PlaylistAlbumState.moveSong(song, 1)

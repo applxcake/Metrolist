@@ -1,8 +1,13 @@
 package com.metrolist.desktop.state.content
 
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 internal data class PlaylistSongReorder(
     val sections: Map<String, List<YTItem>>,
@@ -43,3 +48,40 @@ internal fun Map<String, List<YTItem>>.reorderPlaylistSong(
         successorSetVideoId = songs.getOrNull(insertionIndex + 1)?.playlistSetVideoId,
     )
 }
+
+internal suspend fun commitRemotePlaylistReorder(
+    database: MusicDatabase,
+    playlistId: String,
+    move: PlaylistSongReorder,
+    remoteMove: suspend () -> Result<Unit>,
+): Result<Unit> =
+    try {
+        remoteMove().getOrThrow()
+        // Once accepted remotely, finish the local update even if the view goes away.
+        withContext(NonCancellable) {
+            database.withDatabaseTransaction {
+                val dao = database.dao()
+                val local =
+                    dao.findPlaylistEntity(playlistId)
+                        ?: dao.findPlaylistEntity("VL${playlistId.removePrefix("VL")}")
+                        ?: dao.findPlaylistEntity(playlistId.removePrefix("VL"))
+                if (local != null) {
+                    val mappings = dao.playlistSongMaps(local.id, 0)
+                    val from = mappings.indexOfFirst { it.setVideoId == move.setVideoId }
+                    val to =
+                        if (move.successorSetVideoId != null) {
+                            val successor = mappings.indexOfFirst { it.setVideoId == move.successorSetVideoId }
+                            if (successor >= 0) (if (from < successor) successor - 1 else successor) else -1
+                        } else {
+                            mappings.lastIndex
+                        }
+                    if (from >= 0 && to >= 0 && from != to) dao.move(local.id, mappings[from].position, mappings[to].position)
+                }
+            }
+        }
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
