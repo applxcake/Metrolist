@@ -25,6 +25,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.quantize.QuantizerCelebi
@@ -34,7 +35,6 @@ import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.materialkolor.rememberDynamicColorScheme as rememberMaterialKolorColorScheme
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
@@ -106,25 +106,34 @@ fun rememberDynamicColorScheme(
     seedColor: Color,
     isDark: Boolean,
 ): ColorScheme {
-    val paletteStyle =
-        when (Settings.shared.themePaletteStyle) {
-            ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
-            ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
-            ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
-            ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
-            ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
-            ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
-            ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
-        }
+    val paletteStyle = Settings.shared.themePaletteStyle
+    return remember(seedColor, isDark, paletteStyle) {
+        themeColorScheme(seedColor, isDark, paletteStyle)
+    }
+}
 
-    return rememberMaterialKolorColorScheme(
+fun themeColorScheme(
+    seedColor: Color,
+    isDark: Boolean,
+    paletteStyle: ThemePaletteStyle,
+    contrastLevel: Double = 0.0,
+): ColorScheme =
+    dynamicColorScheme(
         seedColor = seedColor,
         isDark = isDark,
-        style = paletteStyle,
-        // Match the Android seed scheme so shared surfaces and containers use the same tones.
+        style =
+            when (paletteStyle) {
+                ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
+                ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
+                ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
+                ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
+                ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
+                ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
+                ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
+            },
+        contrastLevel = contrastLevel,
         specVersion = ColorSpec.SpecVersion.SPEC_2025,
     )
-}
 
 fun ColorScheme.pureBlack() =
     copy(

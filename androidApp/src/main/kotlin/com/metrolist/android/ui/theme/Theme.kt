@@ -11,7 +11,6 @@ import android.graphics.Bitmap
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -32,13 +31,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
 import androidx.core.view.WindowCompat
-import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamicColorScheme
-import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.hct.Hct
-import com.materialkolor.ktx.DynamicScheme
-import com.materialkolor.ktx.toColor
-import com.materialkolor.palettes.TonalPalette
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.settings.Settings
@@ -49,6 +41,7 @@ import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.pureBlack
+import com.metrolist.shared.ui.theme.themeColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -73,7 +66,7 @@ fun MetrolistTheme(
         }
     }
     val isTv = remember(context) { context.isAndroidTv() }
-    val paletteStyle = Settings.shared.themePaletteStyle.toMaterialKolorStyle()
+    val paletteStyle = Settings.shared.themePaletteStyle
 
     // Determine if system dynamic colors should be used (Android S+ and dynamicColor enabled)
     val useSystemDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -86,17 +79,16 @@ fun MetrolistTheme(
             val configuration = LocalConfiguration.current
             val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
             remember(context, configuration, darkTheme, contrast, paletteStyle, wallpaperSeed) {
-                val systemScheme = systemDynamicColorScheme(context, darkTheme)
                 // Tonal Spot is Android's own style, so keep the exact system roles for it.
-                if (paletteStyle == PaletteStyle.TonalSpot) {
-                    systemScheme
+                if (paletteStyle == ThemePaletteStyle.TONAL_SPOT) {
+                    systemDynamicColorScheme(context, darkTheme)
                 } else {
-                    wallpaperColorScheme(wallpaperSeed, darkTheme, paletteStyle, contrast, systemScheme)
+                    themeColorScheme(wallpaperSeed, darkTheme, paletteStyle, contrast.toDouble())
                 }
             }
         } else {
             val generateScheme = {
-                artworkColorScheme(themeColor, darkTheme, paletteStyle, contrast)
+                themeColorScheme(themeColor, darkTheme, paletteStyle, contrast.toDouble())
             }
             // Keep the current palette during artwork changes, but never mix light and dark roles.
             key(darkTheme, contrast) {
@@ -154,99 +146,7 @@ private fun rememberSystemContrast(context: Context): Float {
     return contrast
 }
 
-private fun ThemePaletteStyle.toMaterialKolorStyle(): PaletteStyle =
-    when (this) {
-        ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
-        ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
-        ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
-        ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
-        ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
-        ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
-        ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
-    }
-
 fun Bitmap.extractThemeColor(): Color = ThemeColorExtractor().extractSeedColor(this)
-
-internal fun artworkColorScheme(
-    seedColor: Color,
-    darkTheme: Boolean,
-    paletteStyle: PaletteStyle,
-    contrast: Float,
-): ColorScheme {
-    val scheme =
-        dynamicColorScheme(
-            seedColor = seedColor,
-            isDark = darkTheme,
-            style = paletteStyle,
-            contrastLevel = contrast.toDouble(),
-            specVersion = ColorSpec.SpecVersion.SPEC_2025,
-        )
-    val defaults =
-        DynamicScheme(
-            seedColor = seedColor,
-            isDark = darkTheme,
-            style = paletteStyle,
-            contrastLevel = contrast.toDouble(),
-            specVersion = ColorSpec.SpecVersion.SPEC_2025,
-        )
-    if (defaults.neutralPalette.chroma <= MAX_NEUTRAL_CHROMA && defaults.neutralVariantPalette.chroma <= MAX_NEUTRAL_VARIANT_CHROMA) {
-        return scheme
-    }
-    // Cap surface tint at Tonal Spot levels; Vibrant and Expressive otherwise tint backgrounds almost like accents.
-    // Only neutral roles are taken from it because palette overrides also shift the style's accent roles.
-    val calm =
-        dynamicColorScheme(
-            seedColor = seedColor,
-            isDark = darkTheme,
-            neutral = defaults.neutralPalette.withMaxChroma(MAX_NEUTRAL_CHROMA),
-            neutralVariant = defaults.neutralVariantPalette.withMaxChroma(MAX_NEUTRAL_VARIANT_CHROMA),
-            style = paletteStyle,
-            contrastLevel = contrast.toDouble(),
-            specVersion = ColorSpec.SpecVersion.SPEC_2025,
-        )
-    return scheme.withNeutralRolesFrom(calm)
-}
-
-internal fun wallpaperColorScheme(
-    seedColor: Color,
-    darkTheme: Boolean,
-    paletteStyle: PaletteStyle,
-    contrast: Float,
-    systemScheme: ColorScheme,
-): ColorScheme =
-    dynamicColorScheme(
-        seedColor = seedColor,
-        isDark = darkTheme,
-        style = paletteStyle,
-        contrastLevel = contrast.toDouble(),
-        specVersion = ColorSpec.SpecVersion.SPEC_2025,
-    ).withNeutralRolesFrom(systemScheme)
-
-private fun ColorScheme.withNeutralRolesFrom(source: ColorScheme): ColorScheme =
-    copy(
-        background = source.background,
-        onBackground = source.onBackground,
-        surface = source.surface,
-        onSurface = source.onSurface,
-        surfaceVariant = source.surfaceVariant,
-        onSurfaceVariant = source.onSurfaceVariant,
-        inverseSurface = source.inverseSurface,
-        inverseOnSurface = source.inverseOnSurface,
-        outline = source.outline,
-        outlineVariant = source.outlineVariant,
-        surfaceBright = source.surfaceBright,
-        surfaceDim = source.surfaceDim,
-        surfaceContainerLowest = source.surfaceContainerLowest,
-        surfaceContainerLow = source.surfaceContainerLow,
-        surfaceContainer = source.surfaceContainer,
-        surfaceContainerHigh = source.surfaceContainerHigh,
-        surfaceContainerHighest = source.surfaceContainerHighest,
-    )
-
-private const val MAX_NEUTRAL_CHROMA = 5.0
-private const val MAX_NEUTRAL_VARIANT_CHROMA = 8.5
-
-private fun TonalPalette.withMaxChroma(max: Double): Color = Hct.from(hue, minOf(chroma, max), 50.0).toColor()
 
 // Headers can overlap during navigation transitions.
 internal object SystemBarAppearance {

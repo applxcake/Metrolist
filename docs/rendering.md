@@ -70,7 +70,7 @@ Android UI theme and gradient extraction and upcoming queue thumbnail warming ru
 
 `androidApp/.../ui/theme/SystemDynamicColorScheme.kt` handles Material You. Android 12 and 13 use Compose dynamic colors. Android 14+ normally reads resolved platform roles and system accessibility contrast.
 
-Non-Tonal Spot wallpaper styles generate accent colors from the wallpaper seed while retaining the system scheme's neutral surface roles. This keeps the device's background tint across palette styles.
+Non-Tonal Spot wallpaper styles use the complete Material Color Utilities `SPEC_2025` scheme generated from the wallpaper seed. Artwork and custom-seed themes use the same shared `themeColorScheme` generator on Android, desktop and iOS. Keep each style's accent and neutral roles together; do not cap neutral chroma or replace generated surfaces with another scheme's roles. Android's default Tonal Spot wallpaper path retains the native system scheme.
 
 Samsung roles can disagree with the selected wallpaper palette. On Samsung Android 14+, pass all five `system_accent{1,2,3}_500` and `system_neutral{1,2}_500` colors to MaterialKolor with `SPEC_2025` and `UiModeManager.contrast`. Regenerating from only the primary seed discards the other palettes. Do not assume a later One UI version fixes the platform roles.
 
