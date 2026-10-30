@@ -71,6 +71,9 @@ class AutomotiveCommandPolicyTest {
                 Player.COMMAND_GET_TIMELINE,
                 Player.COMMAND_GET_VOLUME,
                 Player.COMMAND_SET_VOLUME,
+                Player.COMMAND_GET_DEVICE_VOLUME,
+                Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
+                Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS,
                 Player.COMMAND_SET_VIDEO_SURFACE,
             )
         for (command in allowedCommands) {

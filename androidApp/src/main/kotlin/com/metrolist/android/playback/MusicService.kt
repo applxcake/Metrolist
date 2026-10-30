@@ -2269,7 +2269,8 @@ class MusicService :
                     commands.build(),
                     if (isAssistantController(controller)) {
                         automotivePlayerCommands()
-                    } else if (authorized) {
+                    } else if (authorized || controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+                        // Platform media bridges can lack a verifiable package/UID; grant transport without library access.
                         externalTransportPlayerCommands()
                     } else {
                         MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_PLAYER_COMMANDS
