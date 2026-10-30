@@ -1,6 +1,10 @@
 package com.metrolist.shared.utils
 
 import com.metrolist.innertubex.utils.YouTubeUrlParser
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -8,6 +12,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class YouTubeUrlParsingTest {
+    @BeforeTest
+    fun setUp() = Settings.replaceSharedForTest(Settings(MapSettings()))
+
+    @AfterTest
+    fun tearDown() = Settings.replaceSharedForTest(null)
+
     @Test
     fun parsesWatchUrlWithTimestamp() {
         val parsed = parseYouTubeUrl("https://www.youtube.com/watch?v=R93xV3v718s&t=143s")
