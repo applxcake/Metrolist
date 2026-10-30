@@ -7,6 +7,18 @@ import kotlin.test.assertEquals
 
 class PlaylistSongSortingTest {
     @Test
+    fun bulkSearchSelectionPreservesIndicesOfRepeatedOccurrences() {
+        val repeated = SongItem("repeat", "Match", null, emptyList(), null)
+        val hidden = repeated.copy(id = "hidden", title = "Other")
+        val songs = List(10_000) { if (it % 2 == 0) hidden else repeated }
+        val keys =
+            songs.playlistSearchIndices("match").mapTo(mutableSetOf()) { index ->
+                songs[index].playlistOccurrenceKey(index)
+            }
+        assertEquals((1 until 10_000 step 2).map { "repeat@$it" }.toSet(), keys)
+    }
+
+    @Test
     fun dateAddedUsesOccurrenceInsertionOrderAfterManualReordering() {
         val first = SongItem("repeat", "Track", null, emptyList(), null, playlistAddedOrder = 1)
         val second = first.copy(id = "second", playlistAddedOrder = 2)

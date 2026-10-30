@@ -54,6 +54,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
+import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
@@ -604,9 +605,10 @@ internal fun MobilePlaylistScreen(
                             onDone = selection::exit,
                             onSelectAll = {
                                 loadRemaining { complete ->
-                                    val filtered = complete.filterForPlaylistSearch(selectionQuery)
                                     selection.toggleAll(
-                                        filtered.mapTo(mutableSetOf()) { song -> song.playlistOccurrenceKey(complete.indexOf(song)) },
+                                        complete.playlistSearchIndices(selectionQuery).mapTo(mutableSetOf()) { index ->
+                                            complete[index].playlistOccurrenceKey(index)
+                                        },
                                     )
                                 }
                             },
