@@ -106,7 +106,12 @@ internal fun queueEntryIndices(
     state: MusicQueueState,
     entryKeys: Set<Long>,
 ): Set<Int>? {
-    val indices = entryKeys.mapNotNullTo(mutableSetOf()) { queueEntryIndex(state, it) }
+    val indices =
+        buildSet {
+            state.entries.forEachIndexed { index, entry ->
+                if (entry.key in entryKeys) add(index)
+            }
+        }
     return indices.takeIf { it.size == entryKeys.size }
 }
 
