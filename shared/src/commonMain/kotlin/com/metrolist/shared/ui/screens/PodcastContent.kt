@@ -348,7 +348,7 @@ private fun PodcastHeader(
     }
     val actions: @Composable () -> Unit = {
         FlowRow(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().padding(end = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
@@ -364,7 +364,7 @@ private fun PodcastHeader(
                 onClick = onToggleSaved,
                 enabled = !isSaving,
                 modifier =
-                    Modifier.semantics {
+                    Modifier.weight(1f).semantics {
                         if (isSaving) {
                             contentDescription = saveLabel
                             stateDescription = loadingLabel
