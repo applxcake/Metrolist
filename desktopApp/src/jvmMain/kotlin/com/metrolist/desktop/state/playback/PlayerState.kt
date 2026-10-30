@@ -542,7 +542,7 @@ object PlayerState {
 
             override suspend fun seekTo(positionMs: Long) =
                 withContext(Dispatchers.Main) {
-                    if (syncSession.desiredPlaying) seekToPositionInternal(positionMs)
+                    seekToPositionInternal(positionMs)
                 }
 
             override suspend fun setSpeed(speed: Float) =
@@ -1567,10 +1567,17 @@ object PlayerState {
                                 LyricsState.fetchLyrics(song)
                             }
                         }
-                        if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
+                        if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
+                            player.playbackReady && pendingResumePosition == null
+                        ) {
+                            val generation = playbackTransitionGeneration
+                            val playbackInstance = player.currentPlaybackInstanceId
                             launch {
                                 val position = PodcastLibrary.episodePosition(database, song.id)
-                                if (position != null && currentTrack?.id == song.id && player.currentPlaybackPositionMs() < 1_000L) {
+                                if (position != null && isCurrentPlaybackTransition(generation) &&
+                                    player.currentPlaybackInstanceId == playbackInstance && player.playbackReady &&
+                                    currentTrack?.id == song.id && player.currentPlaybackPositionMs() < 1_000L
+                                ) {
                                     player.seekTo(position)
                                 }
                             }
@@ -1814,6 +1821,7 @@ object PlayerState {
     }
 
     private fun updatePodcastProgress() {
+        if (pendingResumePosition != null) return
         podcastProgress.update(
             player.currentSong.value,
             video.originalSongPosition(player.currentPlaybackPositionMs()),
@@ -2463,8 +2471,15 @@ object PlayerState {
                     playableTrack = track
                 }
 
-                val resumePosition = pendingResumePosition?.takeIf { it.first == playableTrack.id }?.second
-                if (resumePosition == null) pendingResumePosition = null
+                val resumePosition =
+                    pendingResumePosition?.takeIf { it.first == playableTrack.id }?.second
+                        ?: if (playableTrack.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
+                            withContext(Dispatchers.IO) { PodcastLibrary.episodePosition(database, playableTrack.id) }
+                        } else {
+                            null
+                        }
+                if (!isCurrentPlaybackTransition(generation)) return@launch
+                pendingResumePosition = resumePosition?.let { playableTrack.id to it }
                 val preparePaused = startPaused || resumePosition != null
                 val forcedClientId = forcedPlaybackClientId()
                 val localResource =
@@ -2530,10 +2545,16 @@ object PlayerState {
                         video.setResolving(false)
                     }
                 }
-                if (resumePosition != null && isCurrentPlaybackTransition(generation) && player.playbackReady) {
-                    player.seekTo(pendingResumePosition?.second ?: resumePosition)
+                if (completeDesktopPlaybackResume(
+                        positionMs = pendingResumePosition?.second ?: resumePosition,
+                        prepared = player.playbackReady,
+                        currentTransition = isCurrentPlaybackTransition(generation),
+                        startPaused = startPaused,
+                        seek = player::seekTo,
+                        setPlaying = player::setPlaying,
+                    )
+                ) {
                     pendingResumePosition = null
-                    player.setPlaying(!startPaused)
                     persistPlaybackState()
                 }
             }
