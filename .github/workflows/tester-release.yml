@@ -666,7 +666,7 @@ jobs:
 
   cleanup-staging:
     name: Clean up package staging release
-    if: always() && needs.prepare.outputs.should-release == 'true'
+    if: always() && needs.prepare.outputs.should-release == 'true' && needs.publish.result == 'success'
     needs:
       - prepare
       - stage

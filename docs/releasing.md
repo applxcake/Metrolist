@@ -9,7 +9,7 @@
 - It publishes only when `appVersion` has a suffix and moves forward. Use `MAJOR.MINOR.PATCH-suffix`, for example `14.0.0-rc2`. It skips plain `MAJOR.MINOR.PATCH` versions.
 - "Forward" compares major, minor and patch numerically. Within the same base version, `-aN` and `-bN` order by channel then number. Any other changed suffix counts as a new build, since custom labels have no ordering. `scripts/test_tester_release_version.py` extracts `is_forward_version` from the workflow and tests it; update both together.
 - The commit range starts at the previous forward version bump, so the changelog covers everything since the last tester build.
-- Platform builds upload to a temporary `tester-package-staging` draft release. The workflow deletes it at the end. The publish job requires exactly seven assets: Android APK, Windows ZIP, Linux x64 and ARM64 AppImages, macOS ARM64 and x64 DMGs and iOS IPA. The macOS x64 DMG is built on GitHub's `macos-15-intel` runner because Blacksmith has no Intel Macs.
+- Platform builds upload to a temporary `tester-package-staging` draft release. The workflow deletes it only after publication succeeds, retaining packages for "Re-run failed jobs" if publication fails. A new full run replaces the staging release. The publish job requires exactly seven assets: Android APK, Windows ZIP, Linux x64 and ARM64 AppImages, macOS ARM64 and x64 DMGs and iOS IPA. The macOS x64 DMG is built on GitHub's `macos-15-intel` runner because Blacksmith has no Intel Macs.
 - Release notes come from OpenRouter, using the commit subjects and bodies in the range minus `chore(l10n):` commits. The output must be 3 to 5 `- ` bullets under 3500 characters, with no links, mentions or code. If generation fails or the output breaks those rules, the workflow uses a fixed fallback line. Describe user-visible changes in commit bodies so the summary can include them.
 - The workflow uploads packages, the full `git log` changelog, `build-info.json` and `SHA256SUMS` to Pixeldrain and verifies their checksums. It then notifies the tester and donor roles on Discord.
 
@@ -23,7 +23,7 @@ Required configuration: `OPENROUTER_API_KEY`, `PIXELDRAIN_API_KEY`, `DISCORD_TES
 - Android release builds require signing credentials, Last.fm and Lyprio secrets, and verify the APK signature with `apksigner`.
 - Windows also builds the pinned MetrolistManager installer and validates the portable payload with it.
 - The workflow includes the unsigned iOS `Metrolist.ipa` alongside the Android and desktop packages, and collects assets and `SHA256SUMS` in a draft release, then publishes it. Re-running against a published release never changes it. That run succeeds only if every expected asset is already present.
-- The workflow finalizes Sentry releases and deletes intermediate artifacts.
+- The workflow finalizes Sentry releases and deletes intermediate artifacts only after publication succeeds. Failed publication retains artifacts for "Re-run failed jobs", subject to their retention period.
 
 ## Release notes and store metadata
 

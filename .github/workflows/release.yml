@@ -361,7 +361,7 @@ jobs:
 
   cleanup-artifacts:
     name: Clean up intermediate artifacts
-    if: always()
+    if: always() && needs.publish.result == 'success'
     needs:
       - prepare
       - android
