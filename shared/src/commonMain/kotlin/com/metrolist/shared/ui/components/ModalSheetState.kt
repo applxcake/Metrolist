@@ -17,9 +17,12 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,6 +45,7 @@ class ModalSheetState internal constructor(
     private var dragging = false
     private var pendingAnchors: DraggableAnchors<SheetValue>? = null
     private var animation: Job? = null
+    private var wheelSettling: Job? = null
 
     val isVisible: Boolean get() = anchorsState.currentValue != SheetValue.Hidden
     internal val isAnimationRunning: Boolean get() = anchorsState.isAnimationRunning
@@ -89,6 +93,7 @@ class ModalSheetState internal constructor(
         dragPriority: MutatePriority,
         block: suspend DragScope.() -> Unit,
     ) {
+        wheelSettling?.cancel()
         var started = false
         try {
             anchorsState.anchoredDrag(dragPriority) {
@@ -118,11 +123,29 @@ class ModalSheetState internal constructor(
     }
 
     internal fun scrollBy(delta: Float): Float {
+        wheelSettling?.cancel()
         animation?.cancel()
         return anchorsState.dispatchRawDelta(delta)
     }
 
+    internal fun scrollWheelBy(
+        delta: Float,
+        scope: CoroutineScope,
+        onDismiss: () -> Unit,
+    ): Float {
+        val consumed = scrollBy(delta)
+        // Wheel events have no fling callback; settle after the last event in the burst.
+        wheelSettling =
+            scope.launch {
+                delay(150)
+                settle(0f)
+                if (!isVisible) onDismiss()
+            }
+        return consumed
+    }
+
     private suspend fun animateTo(value: SheetValue) {
+        wheelSettling?.cancel()
         snapshotFlow { anchorsState.anchors.size > 0 }.first { it }
         if (!confirmValueChange(value)) return
         val job = currentCoroutineContext()[Job]

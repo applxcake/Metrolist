@@ -164,8 +164,9 @@ fun ModalBottomSheet(
                                         if (gesturesEnabled) {
                                             Modifier
                                                 .nestedScroll(nestedScrollConnection)
-                                                .mouseWheelScroll(horizontal = false, onScroll = sheetState::scrollBy)
-                                                .draggable(
+                                                .mouseWheelScroll(horizontal = false) { delta ->
+                                                    sheetState.scrollWheelBy(delta, scope) { onDismiss.value() }
+                                                }.draggable(
                                                     state = sheetState,
                                                     orientation = Orientation.Vertical,
                                                     startDragImmediately = sheetState.isAnimationRunning,
