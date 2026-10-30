@@ -21,7 +21,7 @@ enum class CollectionExportFormat(
                                 song.title,
                                 song.artists.joinToString(", ") { it.name },
                                 song.album?.name.orEmpty(),
-                                "https://music.youtube.com/watch?v=${song.id}",
+                                song.exportUri,
                             ).joinToString(",", transform = ::csvCell),
                         )
                     }
@@ -33,9 +33,12 @@ enum class CollectionExportFormat(
                     appendLine("#EXTM3U")
                     songs.forEach { song ->
                         appendLine("#EXTINF:${song.duration ?: -1},${song.artists.joinToString(", ") { it.name }} - ${song.title}")
-                        appendLine("https://music.youtube.com/watch?v=${song.id}")
+                        appendLine(song.exportUri)
                     }
                 }
             }
         }
 }
+
+private val SongItem.exportUri: String
+    get() = if (isLocal) id else "https://music.youtube.com/watch?v=$id"

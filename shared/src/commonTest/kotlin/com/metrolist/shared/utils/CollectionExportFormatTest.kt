@@ -5,6 +5,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class CollectionExportFormatTest {
     private val song =
@@ -44,5 +45,16 @@ class CollectionExportFormatTest {
                 listOf(song.copy(title = "Title"), song.copy(id = "next-id", title = "Next", duration = null)),
             ),
         )
+    }
+
+    @Test
+    fun mixedExportsPreserveLocalUrisAndRemoteUrls() {
+        val local = song.copy(id = "file:///music/song.flac", isLocal = true)
+        for (format in CollectionExportFormat.entries) {
+            val output = format.render(listOf(local, song, local))
+            assertEquals(2, Regex("file:///music/song.flac").findAll(output).count())
+            assertEquals(1, Regex("https://music.youtube.com/watch", RegexOption.LITERAL).findAll(output).count())
+            assertFalse("watch?v=file:" in output)
+        }
     }
 }
