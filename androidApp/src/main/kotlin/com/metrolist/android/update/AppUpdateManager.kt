@@ -303,50 +303,52 @@ object AppUpdateManager {
     fun canInstallPackages(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
-    fun install(
+    suspend fun install(
         context: Context,
         downloaded: AppUpdateState.Downloaded,
         crashRecovery: Boolean = false,
-    ): Boolean {
-        val installer = context.packageManager.packageInstaller
-        var sessionId = -1
-        return runCatching {
-            if (!verifyApkIdentity(context, downloaded.file)) {
-                downloaded.file.delete()
-                error("Update package identity does not match the installed app")
-            }
-            val params =
-                PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                    setAppPackageName(context.packageName)
-                    setSize(downloaded.file.length())
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-                    }
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            mutableState.value = downloaded.copy(installing = true)
+            val installer = context.packageManager.packageInstaller
+            var sessionId = -1
+            runCatching {
+                if (!verifyApkIdentity(context, downloaded.file)) {
+                    downloaded.file.delete()
+                    error("Update package identity does not match the installed app")
                 }
-            sessionId = installer.createSession(params)
-            installer.openSession(sessionId).use { session ->
-                downloaded.file.inputStream().use { input ->
-                    session.openWrite("base.apk", 0, downloaded.file.length()).use { output ->
-                        input.copyTo(output)
-                        session.fsync(output)
+                val params =
+                    PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                        setAppPackageName(context.packageName)
+                        setSize(downloaded.file.length())
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                        }
                     }
+                sessionId = installer.createSession(params)
+                installer.openSession(sessionId).use { session ->
+                    downloaded.file.inputStream().use { input ->
+                        session.openWrite("base.apk", 0, downloaded.file.length()).use { output ->
+                            input.copyTo(output)
+                            session.fsync(output)
+                        }
+                    }
+                    val receiver = if (crashRecovery) CrashUpdateInstallReceiver::class.java else UpdateInstallReceiver::class.java
+                    // FLAG_MUTABLE: the installer fills in the status extras.
+                    val callback =
+                        PendingIntent.getBroadcast(
+                            context,
+                            sessionId,
+                            Intent(context, receiver),
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                        )
+                    session.commit(callback.intentSender)
                 }
-                // FLAG_MUTABLE: the installer fills in the status extras.
-                val callback =
-                    PendingIntent.getBroadcast(
-                        context,
-                        sessionId,
-                        Intent(context, if (crashRecovery) CrashUpdateInstallReceiver::class.java else UpdateInstallReceiver::class.java),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-                    )
-                mutableState.value = downloaded.copy(installing = true)
-                session.commit(callback.intentSender)
-            }
-        }.onFailure {
-            if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
-            mutableState.value = downloaded.copy(installing = false)
-        }.isSuccess
-    }
+            }.onFailure {
+                if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
+                mutableState.value = downloaded.copy(installing = false)
+            }.isSuccess
+        }
 
     internal fun onInstallFinished(success: Boolean) {
         val current = mutableState.value as? AppUpdateState.Downloaded ?: return
