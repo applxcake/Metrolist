@@ -53,7 +53,7 @@ class DesktopUrlHandlerTest {
         assertTrue(DesktopUrlHandler.canHandle("https://music.youtube.com/playlist?list=PL1234567890abcdef"))
         assertTrue(DesktopUrlHandler.canHandle("https://music.youtube.com/browse/MPREb_1234567890"))
         assertTrue(DesktopUrlHandler.canHandle("https://music.youtube.com/channel/UC1234567890abcdef"))
-        assertTrue(DesktopUrlHandler.canHandle("https://metrolist.cc/listen?code=ABC123"))
+        assertTrue(DesktopUrlHandler.canHandle("https://metrolist.cc/listen?code=ROOM1234"))
         assertTrue(DesktopUrlHandler.canHandle("https://metrolist.cc/watch?v=R93xV3v718s"))
         assertTrue(DesktopUrlHandler.canHandle("http://localhost:8080/watch?v=R93xV3v718s"))
         assertTrue(DesktopUrlHandler.canHandle("metrolist://watch?v=R93xV3v718s"))
@@ -71,6 +71,9 @@ class DesktopUrlHandlerTest {
         assertFalse(DesktopUrlHandler.canHandle(""))
         assertFalse(DesktopUrlHandler.canHandle("https://google.com"))
         assertFalse(DesktopUrlHandler.canHandle("https://youtube.com.attacker.com/watch?v=123"))
+        assertFalse(DesktopUrlHandler.canHandle("https://metrolist.cc/listen?code=ROOM12"))
+        assertFalse(DesktopUrlHandler.canHandle("metrolist://listen-together/ROOM12345"))
+        assertFalse(DesktopUrlHandler.canHandle("metrolist://listen-together/ROOM123!"))
         assertFalse(DesktopUrlHandler.canHandle("random text"))
     }
 }

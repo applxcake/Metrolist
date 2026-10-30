@@ -4,6 +4,8 @@ import com.metrolist.innertubex.utils.YouTubeUrlParser
 import io.ktor.http.Url
 
 private val youtubeVideoId = Regex("^[A-Za-z0-9_-]+$")
+private val listenTogetherRoomCode = Regex("^[A-Za-z0-9]{8}$")
+private val partyCodePattern = Regex("^[A-Za-z0-9_-]{1,64}$")
 
 fun normalizeMetrolistShareUrl(text: String): String {
     val trimmed = text.trim()
@@ -127,13 +129,11 @@ fun extractListenTogetherRoomCode(value: String?): String? {
             val rParam = url.parameters["r"] ?: url.parameters["code"]
             if (path == "party" || path.startsWith("party/")) {
                 val candidate = rParam ?: path.removePrefix("party/").substringBefore('/')
-                val sanitized = candidate.filter { it.isLetterOrDigit() }.uppercase()
-                if (sanitized.isNotEmpty()) return sanitized
+                if (candidate.matches(partyCodePattern)) return candidate.uppercase()
             }
             if (path == "listen" || path.startsWith("listen/") || path.startsWith("listen-together/")) {
                 val candidate = rParam ?: path.removePrefix("listen/").removePrefix("listen-together/").substringBefore('/')
-                val sanitized = candidate.filter { it.isLetterOrDigit() }.uppercase()
-                if (sanitized.isNotEmpty()) return sanitized
+                if (candidate.matches(listenTogetherRoomCode)) return candidate.uppercase()
             }
         }
     }
@@ -146,13 +146,11 @@ fun extractListenTogetherRoomCode(value: String?): String? {
             query.split('&').firstOrNull { it.startsWith("r=") || it.startsWith("code=") }?.substringAfter('=')
         if (path.startsWith("party")) {
             val candidate = rParam ?: path.removePrefix("party/").substringBefore('/')
-            val sanitized = candidate.filter { it.isLetterOrDigit() }.uppercase()
-            if (sanitized.isNotEmpty()) return sanitized
+            if (candidate.matches(partyCodePattern)) return candidate.uppercase()
         }
         if (path.startsWith("listen-together") || path.startsWith("listen")) {
             val candidate = rParam ?: path.removePrefix("listen-together/").removePrefix("listen/").substringBefore('/')
-            val sanitized = candidate.filter { it.isLetterOrDigit() }.uppercase()
-            if (sanitized.isNotEmpty()) return sanitized
+            if (candidate.matches(listenTogetherRoomCode)) return candidate.uppercase()
         }
     }
 
