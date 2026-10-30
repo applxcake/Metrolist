@@ -42,7 +42,8 @@
     "sponsorblock_podcasts",
     "sponsorblock_podcasts_description",
     "sponsorblock_skipped",
-    "episode_played"
+    "episode_played",
+    "lastfm_service_error"
   ],
   "translations": {
     "values-ar": [
@@ -88,7 +89,8 @@
       "SponsorBlock (البودكاست)",
       "تخطي الرعاية والترويج الذاتي وطلبات التفاعل في حلقات البودكاست فقط. (https://sponsor.ajay.app)",
       "تم تخطي مقطع ترويجي",
-      "تم التشغيل"
+      "تم التشغيل",
+      "تسجيل الدخول إلى Last.fm غير متاح. يُرجى المحاولة لاحقًا."
     ],
     "values-be": [
       "Несінхранізаваны тэкст",
@@ -133,7 +135,8 @@
       "SponsorBlock (падкасты)",
       "Прапускаць спонсарскія ўстаўкі, самарэкламу і заклікі да ўзаемадзеяння толькі ў эпізодах падкастаў. (https://sponsor.ajay.app)",
       "Рэкламны сегмент прапушчаны",
-      "Праслухана"
+      "Праслухана",
+      "Уваход у Last.fm недаступны. Паспрабуйце пазней."
     ],
     "values-bg": [
       "Несинхронизиран текст",
@@ -178,7 +181,8 @@
       "SponsorBlock (подкасти)",
       "Пропускане на спонсори, самореклама и призиви за взаимодействие само в епизоди на подкасти. (https://sponsor.ajay.app)",
       "Промоционалният сегмент е пропуснат",
-      "Възпроизведено"
+      "Възпроизведено",
+      "Входът в Last.fm е недостъпен. Опитайте отново по-късно."
     ],
     "values-bn": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -223,7 +227,8 @@
       "SponsorBlock (পডকাস্ট)",
       "শুধু পডকাস্ট পর্বে স্পনসর, আত্মপ্রচার এবং প্রতিক্রিয়ার অনুরোধ এড়িয়ে যান। (https://sponsor.ajay.app)",
       "প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে",
-      "শোনা হয়েছে"
+      "শোনা হয়েছে",
+      "Last.fm-এ সাইন ইন করা যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।"
     ],
     "values-bn-rIN": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -268,7 +273,8 @@
       "SponsorBlock (পডকাস্ট)",
       "শুধু পডকাস্ট পর্বে স্পনসর, আত্মপ্রচার এবং প্রতিক্রিয়ার অনুরোধ এড়িয়ে যান। (https://sponsor.ajay.app)",
       "প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে",
-      "শোনা হয়েছে"
+      "শোনা হয়েছে",
+      "Last.fm-এ সাইন ইন করা যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।"
     ],
     "values-bs": [
       "Nesinhronizirani tekst",
@@ -313,7 +319,8 @@
       "SponsorBlock (podcasti)",
       "Preskoči sponzore, samopromociju i pozive na interakciju samo u epizodama podcasta. (https://sponsor.ajay.app)",
       "Promotivni segment preskočen",
-      "Preslušano"
+      "Preslušano",
+      "Prijava na Last.fm nije dostupna. Pokušajte ponovo kasnije."
     ],
     "values-ca": [
       "Lletres no sincronitzades",
@@ -358,7 +365,8 @@
       "SponsorBlock (pòdcasts)",
       "Omet els patrocinadors, l’autopromoció i les peticions d’interacció només als episodis de pòdcast. (https://sponsor.ajay.app)",
       "S’ha omès un segment promocional",
-      "Reproduït"
+      "Reproduït",
+      "L’inici de sessió a Last.fm no està disponible. Torna-ho a provar més tard."
     ],
     "values-da": [
       "Usynkroniserede sangtekster",
@@ -403,7 +411,8 @@
       "SponsorBlock (podcasts)",
       "Spring sponsorer, selvpromovering og opfordringer til interaktion over kun i podcastafsnit. (https://sponsor.ajay.app)",
       "Promoverende segment sprunget over",
-      "Afspillet"
+      "Afspillet",
+      "Login på Last.fm er ikke tilgængeligt. Prøv igen senere."
     ],
     "values-cs": [
       "Nesynchronizovaný text",
@@ -448,7 +457,8 @@
       "SponsorBlock (podcasty)",
       "Přeskakovat sponzory, vlastní propagaci a výzvy k interakci pouze v epizodách podcastů. (https://sponsor.ajay.app)",
       "Propagační úsek přeskočen",
-      "Přehráno"
+      "Přehráno",
+      "Přihlášení k Last.fm není dostupné. Zkuste to znovu později."
     ],
     "values-de": [
       "Nicht synchronisierter Liedtext",
@@ -493,7 +503,8 @@
       "SponsorBlock (Podcasts)",
       "Sponsoren, Eigenwerbung und Aufrufe zur Interaktion nur in Podcastfolgen überspringen. (https://sponsor.ajay.app)",
       "Werbeabschnitt übersprungen",
-      "Abgespielt"
+      "Abgespielt",
+      "Die Anmeldung bei Last.fm ist nicht verfügbar. Bitte versuche es später erneut."
     ],
     "values-el": [
       "Μη συγχρονισμένοι στίχοι",
@@ -538,7 +549,8 @@
       "SponsorBlock (podcast)",
       "Παράλειψη χορηγών, αυτοπροβολής και προτροπών αλληλεπίδρασης μόνο σε επεισόδια podcast. (https://sponsor.ajay.app)",
       "Παραλείφθηκε προωθητικό τμήμα",
-      "Έχει αναπαραχθεί"
+      "Έχει αναπαραχθεί",
+      "Η σύνδεση στο Last.fm δεν είναι διαθέσιμη. Δοκιμάστε ξανά αργότερα."
     ],
     "values-en": [
       "Unsynced lyrics",
@@ -583,7 +595,8 @@
       "SponsorBlock (podcasts)",
       "Skip sponsors, self-promotion and interaction reminders in podcast episodes only. (https://sponsor.ajay.app)",
       "Skipped promotional segment",
-      "Played"
+      "Played",
+      "Last.fm sign-in is unavailable. Please try again later."
     ],
     "values-en-rCA": [
       "Unsynced lyrics",
@@ -628,7 +641,8 @@
       "SponsorBlock (podcasts)",
       "Skip sponsors, self-promotion and interaction reminders in podcast episodes only. (https://sponsor.ajay.app)",
       "Skipped promotional segment",
-      "Played"
+      "Played",
+      "Last.fm sign-in is unavailable. Please try again later."
     ],
     "values-es": [
       "Letra sin sincronizar",
@@ -673,7 +687,8 @@
       "SponsorBlock (pódcasts)",
       "Omitir patrocinadores, autopromoción y solicitudes de interacción solo en episodios de pódcast. (https://sponsor.ajay.app)",
       "Segmento promocional omitido",
-      "Reproducido"
+      "Reproducido",
+      "El inicio de sesión en Last.fm no está disponible. Inténtalo de nuevo más tarde."
     ],
     "values-es-rUS": [
       "Letra sin sincronizar",
@@ -718,7 +733,8 @@
       "SponsorBlock (pódcasts)",
       "Omitir patrocinadores, autopromoción y solicitudes de interacción solo en episodios de pódcast. (https://sponsor.ajay.app)",
       "Segmento promocional omitido",
-      "Reproducido"
+      "Reproducido",
+      "El inicio de sesión en Last.fm no está disponible. Inténtalo de nuevo más tarde."
     ],
     "values-et": [
       "Sünkroonimata laulusõnad",
@@ -763,7 +779,8 @@
       "SponsorBlock (taskuhäälingud)",
       "Jäta sponsorid, enesereklaam ja suhtluskutsed vahele ainult taskuhäälingu osades. (https://sponsor.ajay.app)",
       "Reklaamilõik jäeti vahele",
-      "Esitatud"
+      "Esitatud",
+      "Last.fm-i sisselogimine pole saadaval. Proovi hiljem uuesti."
     ],
     "values-fa": [
       "متن ترانه بدون همگام‌سازی",
@@ -808,7 +825,8 @@
       "SponsorBlock (پادکست‌ها)",
       "رد کردن حامیان مالی، تبلیغ شخصی و درخواست‌های تعامل فقط در قسمت‌های پادکست. (https://sponsor.ajay.app)",
       "بخش تبلیغاتی رد شد",
-      "پخش‌شده"
+      "پخش‌شده",
+      "ورود به Last.fm در دسترس نیست. لطفاً بعداً دوباره تلاش کنید."
     ],
     "values-fi": [
       "Synkronoimattomat sanoitukset",
@@ -853,7 +871,8 @@
       "SponsorBlock (podcastit)",
       "Ohita sponsorit, oma mainonta ja vuorovaikutuspyynnöt vain podcast-jaksoissa. (https://sponsor.ajay.app)",
       "Mainosjakso ohitettu",
-      "Toistettu"
+      "Toistettu",
+      "Last.fm-kirjautuminen ei ole käytettävissä. Yritä myöhemmin uudelleen."
     ],
     "values-fil": [
       "Lirikong walang tiyempo",
@@ -898,7 +917,8 @@
       "SponsorBlock (mga podcast)",
       "Laktawan ang mga sponsor, sariling promosyon at mga paanyayang makipag-ugnayan sa mga episode ng podcast lamang. (https://sponsor.ajay.app)",
       "Nilaktawan ang bahaging pampromosyon",
-      "Napakinggan"
+      "Napakinggan",
+      "Hindi available ang pag-sign in sa Last.fm. Pakisubukan muli mamaya."
     ],
     "values-fr": [
       "Paroles non synchronisées",
@@ -943,7 +963,8 @@
       "SponsorBlock (podcasts)",
       "Ignorer les sponsors, l’autopromotion et les appels à interagir uniquement dans les épisodes de podcast. (https://sponsor.ajay.app)",
       "Segment promotionnel ignoré",
-      "Écouté"
+      "Écouté",
+      "La connexion à Last.fm est indisponible. Veuillez réessayer plus tard."
     ],
     "values-hi": [
       "बिना समन्वय वाले बोल",
@@ -988,7 +1009,8 @@
       "SponsorBlock (पॉडकास्ट)",
       "केवल पॉडकास्ट एपिसोड में प्रायोजक, आत्म-प्रचार और सहभागिता के अनुरोध छोड़ें। (https://sponsor.ajay.app)",
       "प्रचार वाला हिस्सा छोड़ा गया",
-      "सुना गया"
+      "सुना गया",
+      "Last.fm में साइन इन उपलब्ध नहीं है। कृपया बाद में फिर से कोशिश करें।"
     ],
     "values-b+hi+Latn": [
       "Bina sync ke lyrics",
@@ -1033,7 +1055,8 @@
       "SponsorBlock (podcast)",
       "Sirf podcast episode mein sponsor, khud ka prachar aur pratikriya ke anurodh chhodein. (https://sponsor.ajay.app)",
       "Prachar wala hissa chhod diya",
-      "Sun liya"
+      "Sun liya",
+      "Last.fm mein sign in uplabdh nahi hai. Kripya baad mein phir se koshish karein."
     ],
     "values-hr": [
       "Nesinkronizirani stihovi",
@@ -1078,7 +1101,8 @@
       "SponsorBlock (podcasti)",
       "Preskoči sponzore, samopromociju i pozive na interakciju samo u epizodama podcasta. (https://sponsor.ajay.app)",
       "Promotivni segment preskočen",
-      "Preslušano"
+      "Preslušano",
+      "Prijava na Last.fm nije dostupna. Pokušajte ponovno kasnije."
     ],
     "values-hu": [
       "Nem szinkronizált dalszöveg",
@@ -1123,7 +1147,8 @@
       "SponsorBlock (podcastok)",
       "Szponzorok, önreklámok és interakcióra buzdítások kihagyása kizárólag podcast-epizódokban. (https://sponsor.ajay.app)",
       "Promóciós szakasz kihagyva",
-      "Lejátszva"
+      "Lejátszva",
+      "A Last.fm-be való bejelentkezés nem érhető el. Próbáld újra később."
     ],
     "values-in": [
       "Lirik tanpa sinkronisasi",
@@ -1168,7 +1193,8 @@
       "SponsorBlock (podcast)",
       "Lewati sponsor, promosi diri, dan ajakan berinteraksi hanya dalam episode podcast. (https://sponsor.ajay.app)",
       "Segmen promosi dilewati",
-      "Telah diputar"
+      "Telah diputar",
+      "Login ke Last.fm tidak tersedia. Silakan coba lagi nanti."
     ],
     "values-it": [
       "Testo non sincronizzato",
@@ -1213,7 +1239,8 @@
       "SponsorBlock (podcast)",
       "Salta sponsor, autopromozione e inviti a interagire solo negli episodi dei podcast. (https://sponsor.ajay.app)",
       "Segmento promozionale saltato",
-      "Riprodotto"
+      "Riprodotto",
+      "L’accesso a Last.fm non è disponibile. Riprova più tardi."
     ],
     "values-iw": [
       "מילים לא מסונכרנות",
@@ -1258,7 +1285,8 @@
       "SponsorBlock (פודקאסטים)",
       "דילוג על חסויות, קידום עצמי ובקשות למעורבות בפרקי פודקאסט בלבד. (https://sponsor.ajay.app)",
       "קטע קידום דולג",
-      "הושמע"
+      "הושמע",
+      "הכניסה ל־Last.fm אינה זמינה. יש לנסות שוב מאוחר יותר."
     ],
     "values-ja": [
       "同期なしの歌詞",
@@ -1303,7 +1331,8 @@
       "SponsorBlock（ポッドキャスト）",
       "ポッドキャストのエピソードでのみ、スポンサー、自己宣伝、反応を促す案内をスキップします。 (https://sponsor.ajay.app)",
       "宣伝区間をスキップしました",
-      "再生済み"
+      "再生済み",
+      "Last.fm にログインできません。しばらくしてからもう一度お試しください。"
     ],
     "values-ko": [
       "동기화되지 않은 가사",
@@ -1348,7 +1377,8 @@
       "SponsorBlock (팟캐스트)",
       "팟캐스트 에피소드에서만 스폰서, 자기 홍보 및 참여 요청 구간을 건너뜁니다. (https://sponsor.ajay.app)",
       "홍보 구간을 건너뛰었습니다",
-      "재생됨"
+      "재생됨",
+      "Last.fm에 로그인할 수 없습니다. 나중에 다시 시도해 주세요."
     ],
     "values-lt": [
       "Nesinchronizuoti dainų žodžiai",
@@ -1393,7 +1423,8 @@
       "SponsorBlock (tinklalaidės)",
       "Praleisti rėmėjus, savireklamą ir raginimus bendrauti tik tinklalaidžių epizoduose. (https://sponsor.ajay.app)",
       "Reklaminis segmentas praleistas",
-      "Klausyta"
+      "Klausyta",
+      "Prisijungimas prie Last.fm negalimas. Bandykite dar kartą vėliau."
     ],
     "values-lv": [
       "Nesinhronizēti dziesmu vārdi",
@@ -1438,7 +1469,8 @@
       "SponsorBlock (raidieraksti)",
       "Izlaist sponsorus, pašreklāmu un aicinājumus iesaistīties tikai raidierakstu epizodēs. (https://sponsor.ajay.app)",
       "Reklāmas segments izlaists",
-      "Atskaņots"
+      "Atskaņots",
+      "Pieteikšanās Last.fm nav pieejama. Lūdzu, mēģiniet vēlāk vēlreiz."
     ],
     "values-ml": [
       "സമന്വയിപ്പിക്കാത്ത വരികൾ",
@@ -1483,7 +1515,8 @@
       "SponsorBlock (പോഡ്‌കാസ്റ്റുകൾ)",
       "പോഡ്‌കാസ്റ്റ് എപ്പിസോഡുകളിൽ മാത്രം സ്പോൺസർമാർ, സ്വയംപ്രചാരണം, പ്രതികരണ അഭ്യർത്ഥനകൾ എന്നിവ ഒഴിവാക്കുക. (https://sponsor.ajay.app)",
       "പ്രചാരണ ഭാഗം ഒഴിവാക്കി",
-      "പ്ലേ ചെയ്തത്"
+      "പ്ലേ ചെയ്തത്",
+      "Last.fm-ൽ സൈൻ ഇൻ ചെയ്യാൻ കഴിയുന്നില്ല. ദയവായി പിന്നീട് വീണ്ടും ശ്രമിക്കുക."
     ],
     "values-ms": [
       "Lirik tidak disegerakkan",
@@ -1528,7 +1561,8 @@
       "SponsorBlock (podcast)",
       "Langkau penaja, promosi diri dan ajakan berinteraksi dalam episod podcast sahaja. (https://sponsor.ajay.app)",
       "Segmen promosi dilangkau",
-      "Telah dimainkan"
+      "Telah dimainkan",
+      "Log masuk Last.fm tidak tersedia. Sila cuba lagi kemudian."
     ],
     "values-ne": [
       "असिङ्क्रोनाइज गरिएका लिरिक्स",
@@ -1573,7 +1607,8 @@
       "SponsorBlock (पोडकास्ट)",
       "पोडकास्ट एपिसोडहरूमा मात्र प्रायोजक, आत्मप्रचार र अन्तरक्रियाका अनुरोधहरू छोड्नुहोस्। (https://sponsor.ajay.app)",
       "प्रचारात्मक खण्ड छोडियो",
-      "सुनिएको"
+      "सुनिएको",
+      "Last.fm मा साइन इन उपलब्ध छैन। कृपया पछि फेरि प्रयास गर्नुहोस्।"
     ],
     "values-nb-rNO": [
       "Usynkronisert sangtekst",
@@ -1618,7 +1653,8 @@
       "SponsorBlock (podkaster)",
       "Hopp over sponsorer, egenreklame og oppfordringer til samhandling bare i podkastepisoder. (https://sponsor.ajay.app)",
       "Reklamesegment hoppet over",
-      "Avspilt"
+      "Avspilt",
+      "Innlogging på Last.fm er utilgjengelig. Prøv igjen senere."
     ],
     "values-nl": [
       "Niet-gesynchroniseerde songtekst",
@@ -1663,7 +1699,8 @@
       "SponsorBlock (podcasts)",
       "Sla sponsors, zelfpromotie en oproepen tot interactie alleen in podcastafleveringen over. (https://sponsor.ajay.app)",
       "Promotiesegment overgeslagen",
-      "Afgespeeld"
+      "Afgespeeld",
+      "Inloggen bij Last.fm is niet beschikbaar. Probeer het later opnieuw."
     ],
     "values-nn": [
       "Usynkronisert songtekst",
@@ -1708,7 +1745,8 @@
       "SponsorBlock (podkastar)",
       "Hopp over sponsorar, eigenreklame og oppmodingar til samhandling berre i podkastepisodar. (https://sponsor.ajay.app)",
       "Reklamesegment hoppa over",
-      "Spela av"
+      "Spela av",
+      "Innlogging på Last.fm er utilgjengeleg. Prøv igjen seinare."
     ],
     "values-pa": [
       "ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ",
@@ -1753,7 +1791,8 @@
       "SponsorBlock (ਪੌਡਕਾਸਟ)",
       "ਸਿਰਫ਼ ਪੌਡਕਾਸਟ ਐਪੀਸੋਡਾਂ ਵਿੱਚ ਸਪਾਂਸਰ, ਸਵੈ-ਪ੍ਰਚਾਰ ਅਤੇ ਪ੍ਰਤੀਕਿਰਿਆ ਦੀਆਂ ਬੇਨਤੀਆਂ ਛੱਡੋ। (https://sponsor.ajay.app)",
       "ਪ੍ਰਚਾਰ ਵਾਲਾ ਹਿੱਸਾ ਛੱਡਿਆ ਗਿਆ",
-      "ਸੁਣਿਆ ਗਿਆ"
+      "ਸੁਣਿਆ ਗਿਆ",
+      "Last.fm ਵਿੱਚ ਸਾਈਨ ਇਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
     ],
     "values-pl": [
       "Niezsynchronizowany tekst",
@@ -1798,7 +1837,8 @@
       "SponsorBlock (podcasty)",
       "Pomijaj sponsorów, autopromocję i prośby o interakcję tylko w odcinkach podcastów. (https://sponsor.ajay.app)",
       "Pominięto segment promocyjny",
-      "Odtworzono"
+      "Odtworzono",
+      "Logowanie do Last.fm jest niedostępne. Spróbuj ponownie później."
     ],
     "values-pt": [
       "Letra não sincronizada",
@@ -1843,7 +1883,8 @@
       "SponsorBlock (podcasts)",
       "Ignorar patrocinadores, autopromoção e pedidos de interação apenas em episódios de podcasts. (https://sponsor.ajay.app)",
       "Segmento promocional ignorado",
-      "Reproduzido"
+      "Reproduzido",
+      "O início de sessão no Last.fm está indisponível. Tenta novamente mais tarde."
     ],
     "values-pt-rBR": [
       "Letra não sincronizada",
@@ -1888,7 +1929,8 @@
       "SponsorBlock (podcasts)",
       "Pular patrocinadores, autopromoção e pedidos de interação apenas em episódios de podcasts. (https://sponsor.ajay.app)",
       "Segmento promocional pulado",
-      "Reproduzido"
+      "Reproduzido",
+      "O login no Last.fm está indisponível. Tente novamente mais tarde."
     ],
     "values-ro": [
       "Versuri nesincronizate",
@@ -1933,7 +1975,8 @@
       "SponsorBlock (podcasturi)",
       "Omite sponsorii, autopromovarea și îndemnurile la interacțiune doar în episoadele de podcast. (https://sponsor.ajay.app)",
       "Segment promoțional omis",
-      "Redat"
+      "Redat",
+      "Autentificarea în Last.fm nu este disponibilă. Încearcă din nou mai târziu."
     ],
     "values-ru": [
       "Несинхронизированный текст",
@@ -1978,7 +2021,8 @@
       "SponsorBlock (подкасты)",
       "Пропускать спонсорские вставки, саморекламу и призывы к взаимодействию только в эпизодах подкастов. (https://sponsor.ajay.app)",
       "Рекламный сегмент пропущен",
-      "Прослушано"
+      "Прослушано",
+      "Вход в Last.fm недоступен. Повторите попытку позже."
     ],
     "values-si": [
       "සමමුහුර්ත නොකළ ගී පද",
@@ -2023,7 +2067,8 @@
       "SponsorBlock (පොඩ්කාස්ට්)",
       "පොඩ්කාස්ට් කථාංගවල පමණක් අනුග්‍රාහකයන්, ස්වයං ප්‍රචාරණය සහ ප්‍රතිචාර ඉල්ලීම් මඟ හරින්න. (https://sponsor.ajay.app)",
       "ප්‍රචාරක කොටස මඟ හැරිණි",
-      "වාදනය කර ඇත"
+      "වාදනය කර ඇත",
+      "Last.fm වෙත පිවිසීම ලබා ගත නොහැක. කරුණාකර පසුව නැවත උත්සාහ කරන්න."
     ],
     "values-sk": [
       "Nesynchronizovaný text",
@@ -2068,7 +2113,8 @@
       "SponsorBlock (podcasty)",
       "Preskakovať sponzorov, vlastnú propagáciu a výzvy na interakciu iba v epizódach podcastov. (https://sponsor.ajay.app)",
       "Propagačný úsek preskočený",
-      "Prehrané"
+      "Prehrané",
+      "Prihlásenie do Last.fm nie je dostupné. Skúste to znova neskôr."
     ],
     "values-sl": [
       "Nesinhronizirano besedilo",
@@ -2113,7 +2159,8 @@
       "SponsorBlock (podkasti)",
       "Preskoči sponzorje, samopromocijo in pozive k sodelovanju samo v epizodah podkastov. (https://sponsor.ajay.app)",
       "Promocijski odsek preskočen",
-      "Predvajano"
+      "Predvajano",
+      "Prijava v Last.fm ni na voljo. Poskusite znova pozneje."
     ],
     "values-sr": [
       "Несинхронизовани стихови",
@@ -2158,7 +2205,8 @@
       "SponsorBlock (подкасти)",
       "Прескочи спонзоре, самопромоцију и позиве на интеракцију само у епизодама подкаста. (https://sponsor.ajay.app)",
       "Промотивни сегмент прескочен",
-      "Преслушано"
+      "Преслушано",
+      "Пријављивање на Last.fm није доступно. Покушајте поново касније."
     ],
     "values-sv": [
       "Osynkroniserad låttext",
@@ -2203,7 +2251,8 @@
       "SponsorBlock (poddar)",
       "Hoppa över sponsorer, egenreklam och uppmaningar till interaktion endast i poddavsnitt. (https://sponsor.ajay.app)",
       "Reklamsegment överhoppat",
-      "Spelat"
+      "Spelat",
+      "Inloggning på Last.fm är inte tillgänglig. Försök igen senare."
     ],
     "values-ta": [
       "ஒத்திசைக்கப்படாத பாடல்வரிகள்",
@@ -2248,7 +2297,8 @@
       "SponsorBlock (பாட்காஸ்ட்கள்)",
       "பாட்காஸ்ட் அத்தியாயங்களில் மட்டும் ஆதரவாளர்கள், சுய விளம்பரம் மற்றும் கருத்துப் பகிர்வுக்கான கோரிக்கைகளைத் தவிர்க்கவும். (https://sponsor.ajay.app)",
       "விளம்பரப் பகுதி தவிர்க்கப்பட்டது",
-      "இயக்கப்பட்டது"
+      "இயக்கப்பட்டது",
+      "Last.fm இல் உள்நுழைய முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்."
     ],
     "values-te": [
       "సమకాలీకరించని పాట సాహిత్యం",
@@ -2293,7 +2343,8 @@
       "SponsorBlock (పాడ్‌కాస్ట్‌లు)",
       "పాడ్‌కాస్ట్ ఎపిసోడ్‌లలో మాత్రమే స్పాన్సర్లు, స్వీయ ప్రచారం మరియు ప్రతిస్పందన అభ్యర్థనలను దాటవేయండి. (https://sponsor.ajay.app)",
       "ప్రచార భాగం దాటవేయబడింది",
-      "ప్లే చేయబడింది"
+      "ప్లే చేయబడింది",
+      "Last.fm సైన్ ఇన్ అందుబాటులో లేదు. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి."
     ],
     "values-th": [
       "เนื้อเพลงไม่มีการจับเวลา",
@@ -2338,7 +2389,8 @@
       "SponsorBlock (พอดแคสต์)",
       "ข้ามผู้สนับสนุน การโปรโมตตนเอง และคำขอให้มีส่วนร่วมเฉพาะในตอนของพอดแคสต์เท่านั้น (https://sponsor.ajay.app)",
       "ข้ามช่วงโปรโมตแล้ว",
-      "เล่นแล้ว"
+      "เล่นแล้ว",
+      "ไม่สามารถลงชื่อเข้าใช้ Last.fm ได้ โปรดลองอีกครั้งในภายหลัง"
     ],
     "values-tr": [
       "Eşzamanlanmamış şarkı sözleri",
@@ -2383,7 +2435,8 @@
       "SponsorBlock (podcastler)",
       "Sponsorları, öz tanıtımı ve etkileşim çağrılarını yalnızca podcast bölümlerinde atla. (https://sponsor.ajay.app)",
       "Tanıtım bölümü atlandı",
-      "Oynatıldı"
+      "Oynatıldı",
+      "Last.fm oturum açma kullanılamıyor. Lütfen daha sonra tekrar deneyin."
     ],
     "values-uk": [
       "Несинхронізований текст",
@@ -2428,7 +2481,8 @@
       "SponsorBlock (подкасти)",
       "Пропускати спонсорські вставки, саморекламу та заклики до взаємодії лише в епізодах подкастів. (https://sponsor.ajay.app)",
       "Рекламний сегмент пропущено",
-      "Прослухано"
+      "Прослухано",
+      "Вхід до Last.fm недоступний. Спробуйте ще раз пізніше."
     ],
     "values-ur": [
       "غیر ہم وقت گانے کے بول",
@@ -2473,7 +2527,8 @@
       "SponsorBlock (پوڈکاسٹ)",
       "صرف پوڈکاسٹ اقساط میں اسپانسرز، ذاتی تشہیر اور ردعمل کی درخواستیں چھوڑیں۔ (https://sponsor.ajay.app)",
       "تشہیری حصہ چھوڑ دیا گیا",
-      "چلایا گیا"
+      "چلایا گیا",
+      "Last.fm میں سائن ان دستیاب نہیں ہے۔ براہ کرم بعد میں دوبارہ کوشش کریں۔"
     ],
     "values-vi": [
       "Lời bài hát chưa đồng bộ",
@@ -2518,7 +2573,8 @@
       "SponsorBlock (podcast)",
       "Chỉ bỏ qua nhà tài trợ, tự quảng bá và lời kêu gọi tương tác trong các tập podcast. (https://sponsor.ajay.app)",
       "Đã bỏ qua đoạn quảng bá",
-      "Đã phát"
+      "Đã phát",
+      "Không thể đăng nhập Last.fm. Vui lòng thử lại sau."
     ],
     "values-zh-rCN": [
       "未同步歌词",
@@ -2563,7 +2619,8 @@
       "SponsorBlock（播客）",
       "仅在播客单集中跳过赞助、自我推广和互动请求片段。 (https://sponsor.ajay.app)",
       "已跳过推广片段",
-      "已播放"
+      "已播放",
+      "暂时无法登录 Last.fm。请稍后重试。"
     ],
     "values-zh-rTW": [
       "未同步歌詞",
@@ -2608,7 +2665,8 @@
       "SponsorBlock（播客）",
       "僅在播客單集中略過贊助、自我推廣及互動請求片段。 (https://sponsor.ajay.app)",
       "已略過推廣片段",
-      "已播放"
+      "已播放",
+      "暫時無法登入 Last.fm。請稍後再試。"
     ]
   }
 }

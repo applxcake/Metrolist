@@ -1149,4 +1149,5 @@
     <string name="sponsorblock_podcasts_description">Langkau penaja, promosi diri dan ajakan berinteraksi dalam episod podcast sahaja. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segmen promosi dilangkau</string>
     <string name="episode_played">Telah dimainkan</string>
+    <string name="lastfm_service_error">Log masuk Last.fm tidak tersedia. Sila cuba lagi kemudian.</string>
 </resources>

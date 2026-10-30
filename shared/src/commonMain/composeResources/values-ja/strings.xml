@@ -430,4 +430,5 @@
     <string name="sponsorblock_podcasts_description">ポッドキャストのエピソードでのみ、スポンサー、自己宣伝、反応を促す案内をスキップします。 (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">宣伝区間をスキップしました</string>
     <string name="episode_played">再生済み</string>
+    <string name="lastfm_service_error">Last.fm にログインできません。しばらくしてからもう一度お試しください。</string>
 </resources>

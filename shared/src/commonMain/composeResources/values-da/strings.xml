@@ -264,4 +264,5 @@
     <string name="sponsorblock_podcasts_description">Spring sponsorer, selvpromovering og opfordringer til interaktion over kun i podcastafsnit. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Promoverende segment sprunget over</string>
     <string name="episode_played">Afspillet</string>
+    <string name="lastfm_service_error">Login på Last.fm er ikke tilgængeligt. Prøv igen senere.</string>
 </resources>

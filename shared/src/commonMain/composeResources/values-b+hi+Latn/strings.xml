@@ -886,4 +886,5 @@
     <string name="sponsorblock_podcasts_description">Sirf podcast episode mein sponsor, khud ka prachar aur pratikriya ke anurodh chhodein. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Prachar wala hissa chhod diya</string>
     <string name="episode_played">Sun liya</string>
+    <string name="lastfm_service_error">Last.fm mein sign in uplabdh nahi hai. Kripya baad mein phir se koshish karein.</string>
 </resources>

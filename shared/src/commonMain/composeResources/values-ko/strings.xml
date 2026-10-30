@@ -430,4 +430,5 @@
     <string name="sponsorblock_podcasts_description">팟캐스트 에피소드에서만 스폰서, 자기 홍보 및 참여 요청 구간을 건너뜁니다. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">홍보 구간을 건너뛰었습니다</string>
     <string name="episode_played">재생됨</string>
+    <string name="lastfm_service_error">Last.fm에 로그인할 수 없습니다. 나중에 다시 시도해 주세요.</string>
 </resources>

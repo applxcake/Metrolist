@@ -1297,4 +1297,5 @@
     <string name="sponsorblock_podcasts_description">Sla sponsors, zelfpromotie en oproepen tot interactie alleen in podcastafleveringen over. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Promotiesegment overgeslagen</string>
     <string name="episode_played">Afgespeeld</string>
+    <string name="lastfm_service_error">Inloggen bij Last.fm is niet beschikbaar. Probeer het later opnieuw.</string>
 </resources>

@@ -1757,4 +1757,5 @@
     <string name="sponsorblock_podcasts_description">Lewati sponsor, promosi diri, dan ajakan berinteraksi hanya dalam episode podcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segmen promosi dilewati</string>
     <string name="episode_played">Telah diputar</string>
+    <string name="lastfm_service_error">Login ke Last.fm tidak tersedia. Silakan coba lagi nanti.</string>
 </resources>

@@ -2038,4 +2038,5 @@
     <string name="sponsorblock_podcasts_description">Sponsorları, öz tanıtımı ve etkileşim çağrılarını yalnızca podcast bölümlerinde atla. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Tanıtım bölümü atlandı</string>
     <string name="episode_played">Oynatıldı</string>
+    <string name="lastfm_service_error">Last.fm oturum açma kullanılamıyor. Lütfen daha sonra tekrar deneyin.</string>
 </resources>

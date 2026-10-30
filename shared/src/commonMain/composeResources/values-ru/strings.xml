@@ -2140,4 +2140,5 @@
     <string name="sponsorblock_podcasts_description">Пропускать спонсорские вставки, саморекламу и призывы к взаимодействию только в эпизодах подкастов. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Рекламный сегмент пропущен</string>
     <string name="episode_played">Прослушано</string>
+    <string name="lastfm_service_error">Вход в Last.fm недоступен. Повторите попытку позже.</string>
 </resources>

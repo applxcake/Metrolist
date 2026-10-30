@@ -454,4 +454,5 @@
     <string name="sponsorblock_podcasts_description">Пропускати спонсорські вставки, саморекламу та заклики до взаємодії лише в епізодах подкастів. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Рекламний сегмент пропущено</string>
     <string name="episode_played">Прослухано</string>
+    <string name="lastfm_service_error">Вхід до Last.fm недоступний. Спробуйте ще раз пізніше.</string>
 </resources>

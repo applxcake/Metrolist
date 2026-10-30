@@ -2200,4 +2200,5 @@
     <string name="sponsorblock_podcasts_description">Ohita sponsorit, oma mainonta ja vuorovaikutuspyynnöt vain podcast-jaksoissa. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Mainosjakso ohitettu</string>
     <string name="episode_played">Toistettu</string>
+    <string name="lastfm_service_error">Last.fm-kirjautuminen ei ole käytettävissä. Yritä myöhemmin uudelleen.</string>
 </resources>

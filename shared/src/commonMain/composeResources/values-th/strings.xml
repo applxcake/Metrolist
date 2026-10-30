@@ -430,4 +430,5 @@
     <string name="sponsorblock_podcasts_description">ข้ามผู้สนับสนุน การโปรโมตตนเอง และคำขอให้มีส่วนร่วมเฉพาะในตอนของพอดแคสต์เท่านั้น (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">ข้ามช่วงโปรโมตแล้ว</string>
     <string name="episode_played">เล่นแล้ว</string>
+    <string name="lastfm_service_error">ไม่สามารถลงชื่อเข้าใช้ Last.fm ได้ โปรดลองอีกครั้งในภายหลัง</string>
 </resources>

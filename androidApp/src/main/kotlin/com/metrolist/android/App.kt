@@ -45,6 +45,7 @@ import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgets
 import com.metrolist.android.widget.TurntableWidgetReceiver
+import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
@@ -76,6 +77,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import timber.log.Timber
 import java.io.File
+import com.metrolist.shared.BuildConfig as SharedBuildConfig
 
 class App :
     Application(),
@@ -187,6 +189,7 @@ class App :
     }
 
     private fun initializeApp(appStart: Long) {
+        LastFM.initialize(SharedBuildConfig.LASTFM_API_KEY, SharedBuildConfig.LASTFM_SECRET)
         playbackNetworkMonitor.start()
         AppLocale.sync(this)
         onboardingManager = OnboardingManager(this)

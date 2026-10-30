@@ -266,4 +266,5 @@
     <string name="sponsorblock_podcasts_description">Praleisti rėmėjus, savireklamą ir raginimus bendrauti tik tinklalaidžių epizoduose. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklaminis segmentas praleistas</string>
     <string name="episode_played">Klausyta</string>
+    <string name="lastfm_service_error">Prisijungimas prie Last.fm negalimas. Bandykite dar kartą vėliau.</string>
 </resources>

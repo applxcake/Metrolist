@@ -1661,4 +1661,5 @@
     <string name="sponsorblock_podcasts_description">Hoppa över sponsorer, egenreklam och uppmaningar till interaktion endast i poddavsnitt. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklamsegment överhoppat</string>
     <string name="episode_played">Spelat</string>
+    <string name="lastfm_service_error">Inloggning på Last.fm är inte tillgänglig. Försök igen senare.</string>
 </resources>

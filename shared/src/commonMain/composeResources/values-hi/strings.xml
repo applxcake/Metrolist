@@ -1141,4 +1141,5 @@
     <string name="sponsorblock_podcasts_description">केवल पॉडकास्ट एपिसोड में प्रायोजक, आत्म-प्रचार और सहभागिता के अनुरोध छोड़ें। (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">प्रचार वाला हिस्सा छोड़ा गया</string>
     <string name="episode_played">सुना गया</string>
+    <string name="lastfm_service_error">Last.fm में साइन इन उपलब्ध नहीं है। कृपया बाद में फिर से कोशिश करें।</string>
 </resources>

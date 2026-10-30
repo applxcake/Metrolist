@@ -2312,4 +2312,5 @@
     <string name="sponsorblock_podcasts_description">Přeskakovat sponzory, vlastní propagaci a výzvy k interakci pouze v epizodách podcastů. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Propagační úsek přeskočen</string>
     <string name="episode_played">Přehráno</string>
+    <string name="lastfm_service_error">Přihlášení k Last.fm není dostupné. Zkuste to znovu později.</string>
 </resources>

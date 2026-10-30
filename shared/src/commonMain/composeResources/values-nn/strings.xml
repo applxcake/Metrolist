@@ -429,4 +429,5 @@
     <string name="sponsorblock_podcasts_description">Hopp over sponsorar, eigenreklame og oppmodingar til samhandling berre i podkastepisodar. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklamesegment hoppa over</string>
     <string name="episode_played">Spela av</string>
+    <string name="lastfm_service_error">Innlogging på Last.fm er utilgjengeleg. Prøv igjen seinare.</string>
 </resources>

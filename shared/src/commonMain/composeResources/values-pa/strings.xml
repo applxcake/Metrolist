@@ -402,4 +402,5 @@
     <string name="sponsorblock_podcasts_description">ਸਿਰਫ਼ ਪੌਡਕਾਸਟ ਐਪੀਸੋਡਾਂ ਵਿੱਚ ਸਪਾਂਸਰ, ਸਵੈ-ਪ੍ਰਚਾਰ ਅਤੇ ਪ੍ਰਤੀਕਿਰਿਆ ਦੀਆਂ ਬੇਨਤੀਆਂ ਛੱਡੋ। (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">ਪ੍ਰਚਾਰ ਵਾਲਾ ਹਿੱਸਾ ਛੱਡਿਆ ਗਿਆ</string>
     <string name="episode_played">ਸੁਣਿਆ ਗਿਆ</string>
+    <string name="lastfm_service_error">Last.fm ਵਿੱਚ ਸਾਈਨ ਇਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
 </resources>

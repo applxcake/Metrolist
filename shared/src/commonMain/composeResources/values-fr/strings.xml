@@ -2212,4 +2212,5 @@
     <string name="sponsorblock_podcasts_description">Ignorer les sponsors, l’autopromotion et les appels à interagir uniquement dans les épisodes de podcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segment promotionnel ignoré</string>
     <string name="episode_played">Écouté</string>
+    <string name="lastfm_service_error">La connexion à Last.fm est indisponible. Veuillez réessayer plus tard.</string>
 </resources>

@@ -2222,4 +2222,5 @@
     <string name="sponsorblock_podcasts_description">Sponsoren, Eigenwerbung und Aufrufe zur Interaktion nur in Podcastfolgen überspringen. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Werbeabschnitt übersprungen</string>
     <string name="episode_played">Abgespielt</string>
+    <string name="lastfm_service_error">Die Anmeldung bei Last.fm ist nicht verfügbar. Bitte versuche es später erneut.</string>
 </resources>

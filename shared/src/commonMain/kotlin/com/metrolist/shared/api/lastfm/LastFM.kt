@@ -8,12 +8,14 @@ import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.utils.md5Hex
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Parameters
 import kotlinx.coroutines.CancellationException
+import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -27,6 +29,15 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+internal enum class LastFmLoginFailure { INVALID_CREDENTIALS, CONNECTION, SERVICE }
+
+internal fun Throwable.lastFmLoginFailure(): LastFmLoginFailure =
+    when {
+        this is ScrobbleApiException && apiErrorCode == 4 -> LastFmLoginFailure.INVALID_CREDENTIALS
+        this is IOException || this is HttpRequestTimeoutException -> LastFmLoginFailure.CONNECTION
+        else -> LastFmLoginFailure.SERVICE
+    }
 
 @Serializable
 data class LastFmSession(
@@ -391,6 +402,7 @@ object LastFM {
                     disposition,
                     statusCode,
                     parseRetryAfter(retryAfter),
+                    apiErrorCode = code,
                 )
             }
             if (statusCode !in 200..299) {

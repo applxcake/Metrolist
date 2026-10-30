@@ -2265,4 +2265,5 @@
     <string name="sponsorblock_podcasts_description">Omitir patrocinadores, autopromoción y solicitudes de interacción solo en episodios de pódcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segmento promocional omitido</string>
     <string name="episode_played">Reproducido</string>
+    <string name="lastfm_service_error">El inicio de sesión en Last.fm no está disponible. Inténtalo de nuevo más tarde.</string>
 </resources>

@@ -2281,4 +2281,5 @@
     <string name="sponsorblock_podcasts_description">Omite sponsorii, autopromovarea și îndemnurile la interacțiune doar în episoadele de podcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segment promoțional omis</string>
     <string name="episode_played">Redat</string>
+    <string name="lastfm_service_error">Autentificarea în Last.fm nu este disponibilă. Încearcă din nou mai târziu.</string>
 </resources>

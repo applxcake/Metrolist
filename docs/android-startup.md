@@ -16,6 +16,8 @@ Account-restoration requests may apply visitor data only if their original crede
 
 Preference writes update the in-memory snapshot immediately and persist on one ordered background worker. `Settings.flush()` blocks until earlier blob and preference writes are durable, retrying pending preference changes and propagating persistence failures. Backup, restore completion, app restart and crash handoff use this boundary. Ordinary writes can still be lost if Android kills the process before persistence completes.
 
+Last.fm API credentials are initialized by `App` before settings can open, independently of playback service creation. Only Last.fm authentication error 4 is reported as invalid credentials; transport and service/API failures have separate messages.
+
 ## Service binding
 
 Browsing creates `PlayerConnection` without creating `MusicService`. It restores paused metadata and a queue summary on IO. The preview has no live occurrence keys and must connect before exposing an editable queue. Dismissing it clears saved playback without creating the service.

@@ -59,6 +59,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.lastfm.LastFmLoginFailure
+import com.metrolist.shared.api.lastfm.lastFmLoginFailure
 import com.metrolist.shared.api.listenbrainz.ListenBrainz
 import com.metrolist.shared.discord.DiscordActivity
 import com.metrolist.shared.discord.DiscordActivityBuilder
@@ -844,6 +846,8 @@ private fun ScrobbleLoginDialog(
     var error by remember(provider) { mutableStateOf<String?>(null) }
     val isLastFm = provider == ScrobbleLoginProvider.LAST_FM
     val invalidLastFm = stringResource(Res.string.lastfm_invalid_credentials)
+    val lastFmConnectionFailed = stringResource(Res.string.scrobble_connection_failed)
+    val lastFmServiceError = stringResource(Res.string.lastfm_service_error)
     val invalidLastFmSession = stringResource(Res.string.lastfm_login_session_invalid)
     val listenBrainzFailed = stringResource(Res.string.listenbrainz_connect_failed)
 
@@ -912,7 +916,12 @@ private fun ScrobbleLoginDialog(
                                         onConnected()
                                     }
                                 }.onFailure {
-                                    error = invalidLastFm
+                                    error =
+                                        when (it.lastFmLoginFailure()) {
+                                            LastFmLoginFailure.INVALID_CREDENTIALS -> invalidLastFm
+                                            LastFmLoginFailure.CONNECTION -> lastFmConnectionFailed
+                                            LastFmLoginFailure.SERVICE -> lastFmServiceError
+                                        }
                                 }
                         } else {
                             ListenBrainz

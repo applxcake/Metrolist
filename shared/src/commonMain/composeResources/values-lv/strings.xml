@@ -261,4 +261,5 @@
     <string name="sponsorblock_podcasts_description">Izlaist sponsorus, pašreklāmu un aicinājumus iesaistīties tikai raidierakstu epizodēs. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklāmas segments izlaists</string>
     <string name="episode_played">Atskaņots</string>
+    <string name="lastfm_service_error">Pieteikšanās Last.fm nav pieejama. Lūdzu, mēģiniet vēlāk vēlreiz.</string>
 </resources>

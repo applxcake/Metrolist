@@ -2226,4 +2226,5 @@
     <string name="sponsorblock_podcasts_description">Omet els patrocinadors, l’autopromoció i les peticions d’interacció només als episodis de pòdcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">S’ha omès un segment promocional</string>
     <string name="episode_played">Reproduït</string>
+    <string name="lastfm_service_error">L’inici de sessió a Last.fm no està disponible. Torna-ho a provar més tard.</string>
 </resources>

@@ -430,4 +430,5 @@
     <string name="sponsorblock_podcasts_description">Chỉ bỏ qua nhà tài trợ, tự quảng bá và lời kêu gọi tương tác trong các tập podcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Đã bỏ qua đoạn quảng bá</string>
     <string name="episode_played">Đã phát</string>
+    <string name="lastfm_service_error">Không thể đăng nhập Last.fm. Vui lòng thử lại sau.</string>
 </resources>

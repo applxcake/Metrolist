@@ -260,4 +260,5 @@
     <string name="sponsorblock_podcasts_description">පොඩ්කාස්ට් කථාංගවල පමණක් අනුග්‍රාහකයන්, ස්වයං ප්‍රචාරණය සහ ප්‍රතිචාර ඉල්ලීම් මඟ හරින්න. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">ප්‍රචාරක කොටස මඟ හැරිණි</string>
     <string name="episode_played">වාදනය කර ඇත</string>
+    <string name="lastfm_service_error">Last.fm වෙත පිවිසීම ලබා ගත නොහැක. කරුණාකර පසුව නැවත උත්සාහ කරන්න.</string>
 </resources>

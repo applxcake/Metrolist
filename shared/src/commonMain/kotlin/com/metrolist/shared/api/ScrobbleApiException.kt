@@ -5,6 +5,7 @@ class ScrobbleApiException(
     val disposition: ScrobbleFailureDisposition,
     val statusCode: Int? = null,
     val retryAfterMs: Long? = null,
+    val apiErrorCode: Int? = null,
 ) : Exception(message) {
     val retryable: Boolean get() = disposition == ScrobbleFailureDisposition.RETRY
 
