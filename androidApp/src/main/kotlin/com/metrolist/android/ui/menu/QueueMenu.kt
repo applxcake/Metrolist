@@ -212,7 +212,7 @@ fun QueueMenu(
                             },
                             onPlayNext?.let { action ->
                                 Material3CardItem(
-                                    icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                                    icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
                                     title = { Text(stringResource(Res.string.play_next)) },
                                     description = { Text(stringResource(Res.string.play_next_desc)) },
                                     onClick = {

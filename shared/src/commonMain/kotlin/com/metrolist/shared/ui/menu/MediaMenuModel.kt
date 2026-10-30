@@ -764,7 +764,7 @@ internal fun queueActions(
     return listOfNotNull(
         onPlayNext?.let {
             action(
-                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
                 playNextLabel,
                 onDismiss,
                 it,

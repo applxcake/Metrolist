@@ -330,7 +330,7 @@ fun FrameWindowScope.DesktopMenuBar(
             Separator()
             Item(
                 text = stringResource(Res.string.menu_play_next),
-                icon = menuIcon(queuePainter),
+                icon = menuIcon(newPlaylistPainter),
                 onClick = {
                     currentTrack?.let { PlayerState.playNext(it) }
                 },

@@ -639,7 +639,7 @@ fun EpisodeContextMenu(
                         )
                     } else {
                         listOf(
-                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.QueueMusic, stringResource(Res.string.play_next)) {
+                            PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.play_next)) {
                                 PlayerState.playNext(song)
                                 onDismiss()
                             },
