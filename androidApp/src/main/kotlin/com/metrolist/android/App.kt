@@ -181,8 +181,9 @@ class App :
                         infrastructureReady = true
                         withContext(Dispatchers.IO) {
                             Snapshot.withMutableSnapshot { SongLikeState.initialize() }
+                            // The first credential read decrypts through Android Keystore's synchronous binder API.
+                            AuthManager().restorePersistedSession()
                         }
-                        AuthManager().restorePersistedSession()
                         if (onboardingManager.isComplete) startDatabaseDependentServices()
                     },
                 )
