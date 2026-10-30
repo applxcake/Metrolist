@@ -43,7 +43,7 @@ import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.scrobble.PendingScrobble
 
-const val DATABASE_VERSION = 58
+const val DATABASE_VERSION = 59
 
 internal val MIGRATION_57_58_SQL =
     listOf(
@@ -52,8 +52,8 @@ internal val MIGRATION_57_58_SQL =
 
 internal val MIGRATION_56_57_SQL =
     listOf(
-        "ALTER TABLE lyrics ADD COLUMN isUserSelected INTEGER NOT NULL DEFAULT false",
-        "UPDATE lyrics SET isUserSelected = true WHERE provider IN ('METROLIST_LOCAL', 'Local')",
+        "ALTER TABLE lyrics ADD COLUMN isUserSelected INTEGER NOT NULL DEFAULT 0",
+        "UPDATE lyrics SET isUserSelected = 1 WHERE provider IN ('METROLIST_LOCAL', 'Local')",
     )
 
 // Add indexes in place: Room's table rebuild would cascade-delete playlist membership.
@@ -96,7 +96,7 @@ internal val MIGRATION_41_42_SQL =
     listOf(
         "ALTER TABLE event ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'",
         "ALTER TABLE event ADD COLUMN remoteFeedbackToken TEXT",
-        "ALTER TABLE event ADD COLUMN remoteSynced INTEGER NOT NULL DEFAULT false",
+        "ALTER TABLE event ADD COLUMN remoteSynced INTEGER NOT NULL DEFAULT 0",
         "CREATE UNIQUE INDEX IF NOT EXISTS index_event_remoteFeedbackToken ON event(remoteFeedbackToken)",
     )
 
@@ -104,7 +104,7 @@ internal val MIGRATION_42_43_SQL =
     listOf(
         "ALTER TABLE lyrics ADD COLUMN translationSourceHash TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE lyrics ADD COLUMN translationConfigKey TEXT NOT NULL DEFAULT ''",
-        "ALTER TABLE lyrics ADD COLUMN translationNotNeeded INTEGER NOT NULL DEFAULT false",
+        "ALTER TABLE lyrics ADD COLUMN translationNotNeeded INTEGER NOT NULL DEFAULT 0",
     )
 
 internal val MIGRATION_43_44_SQL =

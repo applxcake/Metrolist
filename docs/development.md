@@ -120,3 +120,5 @@ Discord initialization on Android and desktop waits until the integration is ena
 - Never commit heap dumps, traces, account tokens or local configuration. They can contain private data.
 
 Pending scrobbles are durable rows in Room (`pending_scrobble`, schema 58). The first queue operation migrates valid entries from `pendingScrobblesJson`, preserving IDs and retry metadata, and clears that legacy setting only after the database insert succeeds. Interrupted migrations keep existing rows; malformed legacy entries are quarantined in `corruptPendingScrobblesJson`. Acknowledging a submission deletes only its row.
+
+Room schema 59 uses numeric boolean defaults for Android SQLite versions before 3.23. The migration preserves dependent library and history rows while rebuilding the six affected tables, and converts legacy text boolean defaults to integers. Historical schema exports remain unchanged.

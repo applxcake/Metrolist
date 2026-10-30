@@ -15,6 +15,13 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 
+val MIGRATION_58_59 =
+    object : Migration(58, 59) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_58_59_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
 val MIGRATION_57_58 =
     object : Migration(57, 58) {
         override fun migrate(connection: SQLiteConnection) {
@@ -220,5 +227,6 @@ internal fun getIosDatabaseBuilder(path: String): RoomDatabase.Builder<MusicData
             MIGRATION_55_56,
             MIGRATION_56_57,
             MIGRATION_57_58,
+            MIGRATION_58_59,
         )
 }

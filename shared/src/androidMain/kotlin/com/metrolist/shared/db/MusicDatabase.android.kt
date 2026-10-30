@@ -12,6 +12,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+val MIGRATION_58_59 =
+    object : Migration(58, 59) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            MIGRATION_58_59_SQL.forEach { db.execSQL(it) }
+        }
+    }
+
 val MIGRATION_57_58 =
     object : Migration(57, 58) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -210,9 +217,8 @@ val MIGRATION_38_39 =
                             match
                         }
 
-                // 2. Fix `song` table: standalone used `DEFAULT 0` for some booleans.
-                //    KMP's 36→37 migration already recreated them with `DEFAULT false`.
-                if (!columnDefaultIs("song", "explicit", "false")) {
+                // 2. Normalize boolean defaults for older SQLite versions.
+                if (!columnDefaultIs("song", "explicit", "0")) {
                     db.execSQL(
                         """
                         CREATE TABLE song_new (
@@ -222,7 +228,7 @@ val MIGRATION_38_39 =
                             thumbnailUrl TEXT,
                             albumId TEXT,
                             albumName TEXT,
-                            explicit INTEGER NOT NULL DEFAULT false,
+                            explicit INTEGER NOT NULL DEFAULT 0,
                             year INTEGER,
                             date INTEGER,
                             dateModified INTEGER,
@@ -231,18 +237,18 @@ val MIGRATION_38_39 =
                             totalPlayTime INTEGER NOT NULL,
                             inLibrary INTEGER,
                             dateDownload INTEGER,
-                            isLocal INTEGER NOT NULL DEFAULT false,
+                            isLocal INTEGER NOT NULL DEFAULT 0,
                             libraryAddToken TEXT,
                             libraryRemoveToken TEXT,
                             lyricsOffset INTEGER NOT NULL DEFAULT 0,
-                            romanizeLyrics INTEGER NOT NULL DEFAULT true,
-                            isDownloaded INTEGER NOT NULL DEFAULT false,
-                            isUploaded INTEGER NOT NULL DEFAULT false,
-                            isVideo INTEGER NOT NULL DEFAULT false,
-                            isEpisode INTEGER NOT NULL DEFAULT false,
+                            romanizeLyrics INTEGER NOT NULL DEFAULT 1,
+                            isDownloaded INTEGER NOT NULL DEFAULT 0,
+                            isUploaded INTEGER NOT NULL DEFAULT 0,
+                            isVideo INTEGER NOT NULL DEFAULT 0,
+                            isEpisode INTEGER NOT NULL DEFAULT 0,
                             playbackPosition INTEGER DEFAULT NULL,
                             uploadEntityId TEXT DEFAULT NULL,
-                            isCached INTEGER NOT NULL DEFAULT false
+                            isCached INTEGER NOT NULL DEFAULT 0
                         )
                         """.trimIndent(),
                     )
@@ -253,7 +259,7 @@ val MIGRATION_38_39 =
                 }
 
                 // 3. Fix `album` table: same boolean default issue.
-                if (!columnDefaultIs("album", "explicit", "false")) {
+                if (!columnDefaultIs("album", "explicit", "0")) {
                     db.execSQL(
                         """
                         CREATE TABLE album_new (
@@ -265,13 +271,13 @@ val MIGRATION_38_39 =
                             themeColor INTEGER,
                             songCount INTEGER NOT NULL,
                             duration INTEGER NOT NULL,
-                            explicit INTEGER NOT NULL DEFAULT false,
+                            explicit INTEGER NOT NULL DEFAULT 0,
                             lastUpdateTime INTEGER NOT NULL,
                             bookmarkedAt INTEGER,
                             likedDate INTEGER,
                             inLibrary INTEGER,
-                            isLocal INTEGER NOT NULL DEFAULT false,
-                            isUploaded INTEGER NOT NULL DEFAULT false
+                            isLocal INTEGER NOT NULL DEFAULT 0,
+                            isUploaded INTEGER NOT NULL DEFAULT 0
                         )
                         """.trimIndent(),
                     )
@@ -301,8 +307,8 @@ val MIGRATION_38_39 =
                             channelId TEXT,
                             lastUpdateTime INTEGER NOT NULL,
                             bookmarkedAt INTEGER,
-                            isLocal INTEGER NOT NULL DEFAULT false,
-                            isPodcastChannel INTEGER NOT NULL DEFAULT false
+                            isLocal INTEGER NOT NULL DEFAULT 0,
+                            isPodcastChannel INTEGER NOT NULL DEFAULT 0
                         )
                         """.trimIndent(),
                     )
@@ -390,7 +396,7 @@ val MIGRATION_36_37 =
                             thumbnailUrl TEXT,
                             albumId TEXT,
                             albumName TEXT,
-                            explicit INTEGER NOT NULL DEFAULT false,
+                            explicit INTEGER NOT NULL DEFAULT 0,
                             year INTEGER,
                             date INTEGER,
                             dateModified INTEGER,
@@ -399,18 +405,18 @@ val MIGRATION_36_37 =
                             totalPlayTime INTEGER NOT NULL,
                             inLibrary INTEGER,
                             dateDownload INTEGER,
-                            isLocal INTEGER NOT NULL DEFAULT false,
+                            isLocal INTEGER NOT NULL DEFAULT 0,
                             libraryAddToken TEXT,
                             libraryRemoveToken TEXT,
                             lyricsOffset INTEGER NOT NULL DEFAULT 0,
-                            romanizeLyrics INTEGER NOT NULL DEFAULT true,
-                            isDownloaded INTEGER NOT NULL DEFAULT false,
-                            isUploaded INTEGER NOT NULL DEFAULT false,
-                            isVideo INTEGER NOT NULL DEFAULT false,
-                            isEpisode INTEGER NOT NULL DEFAULT false,
+                            romanizeLyrics INTEGER NOT NULL DEFAULT 1,
+                            isDownloaded INTEGER NOT NULL DEFAULT 0,
+                            isUploaded INTEGER NOT NULL DEFAULT 0,
+                            isVideo INTEGER NOT NULL DEFAULT 0,
+                            isEpisode INTEGER NOT NULL DEFAULT 0,
                             playbackPosition INTEGER DEFAULT NULL,
                             uploadEntityId TEXT DEFAULT NULL,
-                            isCached INTEGER NOT NULL DEFAULT false
+                            isCached INTEGER NOT NULL DEFAULT 0
                         )
                         """.trimIndent(),
                     )
@@ -433,13 +439,13 @@ val MIGRATION_36_37 =
                             themeColor INTEGER,
                             songCount INTEGER NOT NULL,
                             duration INTEGER NOT NULL,
-                            explicit INTEGER NOT NULL DEFAULT false,
+                            explicit INTEGER NOT NULL DEFAULT 0,
                             lastUpdateTime INTEGER NOT NULL,
                             bookmarkedAt INTEGER,
                             likedDate INTEGER,
                             inLibrary INTEGER,
-                            isLocal INTEGER NOT NULL DEFAULT false,
-                            isUploaded INTEGER NOT NULL DEFAULT false
+                            isLocal INTEGER NOT NULL DEFAULT 0,
+                            isUploaded INTEGER NOT NULL DEFAULT 0
                         )
                         """.trimIndent(),
                     )
@@ -484,6 +490,7 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
             MIGRATION_55_56,
             MIGRATION_56_57,
             MIGRATION_57_58,
+            MIGRATION_58_59,
         )
 }
 

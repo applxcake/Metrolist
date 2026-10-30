@@ -22,7 +22,7 @@ data class PlaylistEntity(
     val browseId: String? = null,
     val createdAt: LocalDateTime? = Clock.System.now().toLocalDateTime(TimeZone.UTC),
     val lastUpdateTime: LocalDateTime? = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-    @ColumnInfo(name = "isEditable", defaultValue = true.toString())
+    @ColumnInfo(name = "isEditable", defaultValue = "1")
     val isEditable: Boolean = true,
     val bookmarkedAt: LocalDateTime? = Clock.System.now().toLocalDateTime(TimeZone.UTC),
     val remoteSongCount: Int? = null,
@@ -30,9 +30,9 @@ data class PlaylistEntity(
     val thumbnailUrl: String? = null,
     val shuffleEndpointParams: String? = null,
     val radioEndpointParams: String? = null,
-    @ColumnInfo(name = "isLocal", defaultValue = false.toString())
+    @ColumnInfo(name = "isLocal", defaultValue = "0")
     val isLocal: Boolean = false,
-    @ColumnInfo(name = "isAutoSync", defaultValue = false.toString())
+    @ColumnInfo(name = "isAutoSync", defaultValue = "0")
     val isAutoSync: Boolean = false,
     val description: String? = null,
     val customThumbnailUrl: String? = null,

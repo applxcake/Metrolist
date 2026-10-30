@@ -22,9 +22,9 @@ data class ArtistEntity(
     val channelId: String? = null,
     val lastUpdateTime: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
     val bookmarkedAt: LocalDateTime? = null,
-    @ColumnInfo(name = "isLocal", defaultValue = false.toString())
+    @ColumnInfo(name = "isLocal", defaultValue = "0")
     val isLocal: Boolean = false,
-    @ColumnInfo(name = "isPodcastChannel", defaultValue = false.toString())
+    @ColumnInfo(name = "isPodcastChannel", defaultValue = "0")
     val isPodcastChannel: Boolean = false,
 ) {
     val isYouTubeArtist: Boolean

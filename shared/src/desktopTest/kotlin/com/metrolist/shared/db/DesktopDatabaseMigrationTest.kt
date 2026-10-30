@@ -1,5 +1,6 @@
 package com.metrolist.shared.db
 
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -23,7 +24,7 @@ class DesktopDatabaseMigrationTest {
         runBlocking {
             val directory = createTempDirectory("database-migration").toFile()
             try {
-                listOf(47, 52, 55, 56, 57).forEach { version ->
+                listOf(47, 52, 55, 56, 57, 58).forEach { version ->
                     val file = File(directory, "library-$version.db")
                     createLibrary(file, version)
                     val database = getDesktopDatabaseBuilder(file).build()
@@ -67,6 +68,104 @@ class DesktopDatabaseMigrationTest {
                 }
             } finally {
                 directory.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun booleanDefaultsMigrationPreservesRelationsAndNormalizesLegacyTextDefaults() =
+        runBlocking {
+            val directory = createTempDirectory("database-boolean-defaults").toFile()
+            val file = File(directory, "library.db")
+            try {
+                createLibrary(file, 58)
+                val tables =
+                    listOf(
+                        "song_artist_map",
+                        "song_album_map",
+                        "album_artist_map",
+                        "playlist_song_map",
+                        "import_track_match",
+                        "related_song_map",
+                        "history_snapshot",
+                        "history_provenance",
+                    )
+                val before =
+                    JdbcSQLiteDriver().open(file.absolutePath).use { connection ->
+                        connection.execSQL("PRAGMA foreign_keys = ON")
+                        connection.execSQL("INSERT INTO artist (id, name, lastUpdateTime) VALUES ('artist', 'Artist', 0)")
+                        connection.execSQL(
+                            "INSERT INTO album (id, title, songCount, duration, lastUpdateTime) VALUES ('album', 'Album', 1, 240, 0)",
+                        )
+                        connection.execSQL("INSERT INTO song_artist_map VALUES ('song', 'artist', 0)")
+                        connection.execSQL("INSERT INTO song_album_map VALUES ('song', 'album', 0)")
+                        connection.execSQL("INSERT INTO album_artist_map VALUES ('album', 'artist', 0)")
+                        connection.execSQL("INSERT INTO import_track_match VALUES ('playlist', 'provider', 'key', 'song')")
+                        connection.execSQL("INSERT INTO related_song_map (songId, relatedSongId) VALUES ('song', 'song')")
+                        connection.execSQL(
+                            "INSERT INTO history_snapshot (eventId, title, artists) VALUES (1, 'Saved title', 'Saved artist')",
+                        )
+                        connection.execSQL(
+                            "INSERT INTO history_provenance (source, legacyId, songId, playedAt, eventId) VALUES ('legacy', 7, 'song', 1000, 1)",
+                        )
+                        // SQLite before 3.23 stored bare boolean defaults as text.
+                        connection.execSQL("UPDATE song SET explicit = 'false', romanizeLyrics = 'true', isDownloaded = 1")
+                        connection.execSQL("UPDATE lyrics SET translationNotNeeded = 'false'")
+                        connection.execSQL("UPDATE sqlite_sequence SET seq = 100 WHERE name = 'event'")
+                        tables.associateWith { rows(connection, it) }
+                    }
+                val database = getDesktopDatabaseBuilder(file).build()
+                try {
+                    val song = requireNotNull(database.dao().song("song").first()).song
+                    assertFalse(song.explicit)
+                    assertTrue(song.romanizeLyrics)
+                    assertTrue(song.isDownloaded)
+                    assertTrue(requireNotNull(database.dao().cachedLyrics("local")).isUserSelected)
+                } finally {
+                    database.close()
+                }
+                JdbcSQLiteDriver().open(file.absolutePath).use { connection ->
+                    assertEquals(before, tables.associateWith { rows(connection, it) })
+                    connection.prepare("PRAGMA foreign_key_check").use { assertFalse(it.step()) }
+                    listOf("song", "artist", "album", "playlist", "lyrics", "event").forEach { table ->
+                        connection.prepare("PRAGMA table_info(`$table`)").use { statement ->
+                            while (statement.step()) {
+                                if (!statement.isNull(4)) {
+                                    assertFalse(statement.getText(4) in setOf("true", "false"), "$table.${statement.getText(1)}")
+                                }
+                            }
+                        }
+                    }
+                    connection.execSQL("INSERT INTO song (id, title, duration, liked, totalPlayTime) VALUES ('new', 'New', 1, 0, 0)")
+                    connection
+                        .prepare(
+                            "SELECT explicit, romanizeLyrics, typeof(explicit), typeof(romanizeLyrics) FROM song WHERE id = 'new'",
+                        ).use {
+                            assertTrue(it.step())
+                            assertEquals(0L, it.getLong(0))
+                            assertEquals(1L, it.getLong(1))
+                            assertEquals("integer", it.getText(2))
+                            assertEquals("integer", it.getText(3))
+                        }
+                    connection.execSQL("INSERT INTO event (songId, timestamp, playTime) VALUES ('song', 2000, 1)")
+                    connection.prepare("SELECT MAX(id) FROM event").use {
+                        assertTrue(it.step())
+                        assertEquals(101L, it.getLong(0))
+                    }
+                }
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+
+    private fun rows(
+        connection: SQLiteConnection,
+        table: String,
+    ): List<List<String?>> =
+        connection.prepare("SELECT * FROM `$table` ORDER BY rowid").use { statement ->
+            buildList {
+                while (statement.step()) {
+                    add(List(statement.getColumnCount()) { if (statement.isNull(it)) null else statement.getText(it) })
+                }
             }
         }
 
