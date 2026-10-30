@@ -151,6 +151,7 @@ import com.metrolist.shared.ui.haptics.HapticFeedbackManager
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.nativeBlurCompat
@@ -216,7 +217,8 @@ fun MiniPlayer(
     val context = LocalContext.current
 
     val layoutDirection = LocalLayoutDirection.current
-    val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
+    val useDesktopUi = LocalUseDesktopUi.current
+    val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN && !useDesktopUi
     var progressWidthPx by remember { mutableIntStateOf(0) }
     val progressLengthPx =
         if (isModern) (with(LocalDensity.current) { MiniPlayerProgressDiameter.toPx() } * PI).roundToInt() else progressWidthPx
@@ -260,8 +262,15 @@ fun MiniPlayer(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(if (isModern) ModernMiniPlayerHeight else MiniPlayerHeight)
-                .then(
+                .height(
+                    if (useDesktopUi) {
+                        DesktopMiniPlayerHeight
+                    } else if (isModern) {
+                        ModernMiniPlayerHeight
+                    } else {
+                        MiniPlayerHeight
+                    },
+                ).then(
                     if (isModern) {
                         Modifier
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
@@ -483,7 +492,8 @@ internal fun MiniPlayerCard(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val miniPlayerType = Settings.shared.miniPlayerType
-    val isModern = miniPlayerType == MiniPlayerType.MODERN
+    val useDesktopUi = LocalUseDesktopUi.current
+    val isModern = miniPlayerType == MiniPlayerType.MODERN && !useDesktopUi
 
     val animatedScale =
         animateFloatAsState(
@@ -492,14 +502,28 @@ internal fun MiniPlayerCard(
             label = "miniPlayerScale",
         )
 
-    val cornerRadius = if (isModern) ModernMiniPlayerHeight / 2 else 16.dp
+    val cornerRadius =
+        if (useDesktopUi) {
+            0.dp
+        } else if (isModern) {
+            ModernMiniPlayerHeight / 2
+        } else {
+            16.dp
+        }
 
     Card(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(if (isModern) ModernMiniPlayerHeight else MiniPlayerHeight)
-                .graphicsLayer {
+                .height(
+                    if (useDesktopUi) {
+                        DesktopMiniPlayerHeight
+                    } else if (isModern) {
+                        ModernMiniPlayerHeight
+                    } else {
+                        MiniPlayerHeight
+                    },
+                ).graphicsLayer {
                     translationX = dragOffset.value.x
                     scaleX = animatedScale.value
                     scaleY = animatedScale.value
@@ -604,7 +628,7 @@ internal fun MiniPlayerCard(
             val subscribeArtist = currentSong.artists.firstOrNull { !it.id.isNullOrBlank() }
             val subscribeArtistId = subscribeArtist?.id
             val isArtistSubscribed =
-                if (active && isModern &&
+                if (active && (isModern || useDesktopUi) &&
                     Settings.shared.showMiniPlayerSubscribeButton
                 ) {
                     rememberArtistSubscription(subscribeDatabase, subscribeArtistId)
@@ -618,6 +642,7 @@ internal fun MiniPlayerCard(
             val addToPlaylist = LocalPlaylistAdder.current
 
             MiniPlayerContent(
+                active = active,
                 metadataModifier =
                     if (isTv) {
                         Modifier
@@ -672,7 +697,7 @@ internal fun MiniPlayerCard(
                 showVideo = showVideo,
             )
 
-            if (!isModern) {
+            if (!isModern && !useDesktopUi) {
                 val progressColor = MaterialTheme.colorScheme.primary
                 Box(
                     modifier =
@@ -705,6 +730,7 @@ internal fun MiniPlayerCard(
 
 @Composable
 private fun MiniPlayerContent(
+    active: Boolean,
     modifier: Modifier = Modifier,
     metadataModifier: Modifier,
     currentSong: SongItem,
@@ -733,7 +759,52 @@ private fun MiniPlayerContent(
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
-    if (miniPlayerType == MiniPlayerType.MODERN) {
+    if (LocalUseDesktopUi.current) {
+        DesktopMiniPlayerContent(
+            song = currentSong,
+            isPlaying = isPlaying,
+            isLoading = isPlaybackLoading,
+            isGuest = isListenTogetherGuest,
+            isMuted = isMuted,
+            active = active,
+            onTogglePlayPause = onTogglePlayPause,
+            marqueeModifier = marqueeModifier,
+            contentColor = contentColor,
+            secondaryContentColor = secondaryContentColor,
+            modifier = modifier,
+            artwork = {
+                if (showVideo) {
+                    MusicVideoSurface(
+                        player = videoPlayer,
+                        artworkUrl = artworkUrl,
+                        showControls = false,
+                        modifier = Modifier.size(48.dp),
+                    )
+                } else {
+                    CrossfadeArtwork(
+                        currentUrl = artworkUrl,
+                        nextUrl = nextArtworkUrl,
+                        progress = artworkCrossfadeProgress,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
+                        animate = active,
+                    )
+                }
+            },
+            actions = {
+                MiniPlayerActions(
+                    isLiked = SongLikeState.isLiked(currentSong.id),
+                    isArtistSubscribed = isArtistSubscribed,
+                    onAddToPlaylist = onAddToPlaylist,
+                    onLike = { onLike(currentSong.id) },
+                    onSubscribeToggle = onSubscribeToggle.takeIf { artistId != null },
+                    borderColor = buttonBorderColor,
+                    contentColor = secondaryContentColor,
+                )
+            },
+        )
+    } else if (miniPlayerType == MiniPlayerType.MODERN) {
         ModernMiniPlayerContent(
             modifier = modifier,
             metadataModifier = metadataModifier,

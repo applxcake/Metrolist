@@ -163,6 +163,7 @@ import com.metrolist.android.ui.component.LocalMenuState
 import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.TabTopBarHeight
 import com.metrolist.android.ui.components.AccountMenu
+import com.metrolist.android.ui.components.DesktopMiniPlayerHeight
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.player.AndroidPlayerPlatform
 import com.metrolist.android.ui.player.MusicVideoSurface
@@ -756,7 +757,7 @@ fun MetrolistApp(
                 label = "navigationVisibility",
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
-        val isModernMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.MODERN
+        val isModernMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.MODERN && !useDesktopUi
         val miniPlayerBottomSpacing = if (isModernMiniPlayer) ModernMiniPlayerBottomSpacing else 0.dp
         val hiddenMiniPlayerBottomOffset = safeBottomPadding + miniPlayerBottomSpacing
         val miniPlayerBottomOffset =
@@ -765,7 +766,14 @@ fun MetrolistApp(
             } else {
                 hiddenMiniPlayerBottomOffset
             }
-        val miniPlayerHeight = if (isModernMiniPlayer) ModernMiniPlayerHeight else MiniPlayerHeight
+        val miniPlayerHeight =
+            if (useDesktopUi) {
+                DesktopMiniPlayerHeight
+            } else if (isModernMiniPlayer) {
+                ModernMiniPlayerHeight
+            } else {
+                MiniPlayerHeight
+            }
         val miniPlayerCollapsedBound =
             if (!shouldRenderMiniPlayer) {
                 0.dp
