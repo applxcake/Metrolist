@@ -1179,7 +1179,7 @@ private fun TopResultCard(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceBright,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             if (mainItem.thumbnail != null) {
@@ -1197,7 +1197,7 @@ private fun TopResultCard(
                         Modifier
                             .matchParentSize()
                             .background(
-                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.66f),
+                                MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.66f),
                             ),
                 )
             }
