@@ -70,7 +70,8 @@ object GlobalYouTube {
         systemLanguage: String,
         settings: Settings = Settings.shared,
     ) {
-        val resolvedHl = if (contentLanguage == SYSTEM) systemLanguage else contentLanguage
+        // iOS supplies a full locale tag; InnerTube needs the language code, as on JVM hosts.
+        val resolvedHl = if (contentLanguage == SYSTEM) systemLanguage.substringBefore('-').substringBefore('_') else contentLanguage
         val validContentCountry = contentCountry in contentCountryCodes
         // Older country pickers included macroregions such as Europe, which YouTube rejects.
         if (contentCountry != SYSTEM && !validContentCountry) {
