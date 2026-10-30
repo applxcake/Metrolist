@@ -21,39 +21,47 @@ internal class MobileHistoryLoader(
     var failed by mutableStateOf(false)
         private set
 
+    private var generation = 0L
+
     suspend fun refresh(needsAll: Boolean): Boolean {
+        val requestGeneration = ++generation
+        loadingPage = false
         isLoading = true
         failed = false
         try {
             val limit = if (needsAll) Int.MAX_VALUE else maxOf(100, rows.size)
-            rows = read(limit, null)
+            val refreshed = read(limit, null)
+            if (requestGeneration != generation) return false
+            rows = refreshed
             hasMore = rows.size == limit && !needsAll
             return true
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            failed = true
+            if (requestGeneration == generation) failed = true
             return false
         } finally {
-            isLoading = false
+            if (requestGeneration == generation) isLoading = false
         }
     }
 
     suspend fun loadMore(needsAll: Boolean) {
         if (!hasMore || loadingPage || isLoading || needsAll) return
         val last = rows.lastOrNull() ?: return
+        val requestGeneration = generation
         loadingPage = true
         try {
             val page = read(100, HistoryCursor(last.playedAt, last.id))
+            if (requestGeneration != generation) return
             rows = rows + page
             hasMore = page.size == 100
             failed = false
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            failed = true
+            if (requestGeneration == generation) failed = true
         } finally {
-            loadingPage = false
+            if (requestGeneration == generation) loadingPage = false
         }
     }
 }
