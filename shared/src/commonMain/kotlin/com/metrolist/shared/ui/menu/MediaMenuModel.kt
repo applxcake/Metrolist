@@ -793,7 +793,7 @@ private fun pinAction(
     val pinLabel = stringResource(Res.string.pin_to_speed_dial)
     return onTogglePin?.let {
         action(
-            MetrolistIcons.Filled.PushPin,
+            if (isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
             if (isPinned) unpinLabel else pinLabel,
             onDismiss,
             it,

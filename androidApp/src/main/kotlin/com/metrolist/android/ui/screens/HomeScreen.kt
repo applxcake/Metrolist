@@ -688,7 +688,12 @@ private fun HomeSpeedDialSurpriseMenu(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
             ListItem(
-                leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                leadingContent = {
+                    Icon(
+                        if (isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
+                        contentDescription = null,
+                    )
+                },
                 modifier =
                     Modifier.clickable {
                         onSetPinned(!isPinned)

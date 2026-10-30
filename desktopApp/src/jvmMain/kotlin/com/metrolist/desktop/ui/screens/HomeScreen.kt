@@ -256,7 +256,7 @@ fun HomeScreen() {
                     listOf(
                         listOf(
                             PlayerMenuAction(
-                                MetrolistIcons.Filled.PushPin,
+                                if (isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
                                 stringResource(
                                     if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial,
                                 ),

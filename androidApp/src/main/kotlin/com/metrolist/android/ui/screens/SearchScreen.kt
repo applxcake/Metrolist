@@ -864,7 +864,12 @@ private fun PlaylistContextMenu(
                             onClick = onShare,
                         ),
                         Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                            icon = {
+                                Icon(
+                                    if (speedDialToggle.isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
+                                    contentDescription = null,
+                                )
+                            },
                             title = {
                                 Text(
                                     stringResource(
