@@ -56,6 +56,7 @@ import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.theme.appearanceDensity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -93,7 +94,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(AppLocale.wrap(newBase))
+        val recovery = (newBase.applicationContext as App).recovery
+        var context = newBase
+        recovery.run { context = AppLocale.wrap(newBase) }
+        super.attachBaseContext(context)
     }
 
     private val incomingIntentState = mutableStateOf<Intent?>(null)
@@ -102,13 +106,35 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val app = application as App
-        val waitingForRestore = app.restoringBackup
-        installSplashScreen().setKeepOnScreenCondition { !waitingForRestore && !app.startup.isReady }
-        super.onCreate(savedInstanceState)
-        if (CrashHandler.showPending(this)) {
-            finish()
-            return
+        val recovery = app.recovery
+        // Always release the starting window for recovery, even though the startup gate stays closed.
+        try {
+            installSplashScreen().setKeepOnScreenCondition { !app.restoringBackup && !app.startup.isReady && !recovery.isRecovering }
+        } catch (error: Throwable) {
+            recovery.capture(error)
         }
+        super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            recovery.report.collect { id -> if (id != null) showStartupRecovery() }
+        }
+        recovery.run { initializeActivity(savedInstanceState) }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) showStartupRecovery()
+    }
+
+    private fun showStartupRecovery() {
+        val id = (application as App).recovery.claimReport(window.decorView.hasWindowFocus()) ?: return
+        CrashHandler.launch(this, id, terminateAfterHandoff = true)
+        finish()
+    }
+
+    private fun initializeActivity(savedInstanceState: Bundle?) {
+        val app = application as App
+        val waitingForRestore = app.restoringBackup
+
         @Suppress("DEPRECATION")
         val pendingIntent =
             if (savedInstanceState?.containsKey("incomingIntent") == true) {
@@ -146,15 +172,17 @@ class MainActivity : ComponentActivity() {
         // Main.immediate would compose inside the unconfined event loop that completed startup, where
         // Compose Resources' blocking string load queues behind that loop and freezes the main thread.
         lifecycleScope.launch(Dispatchers.Main) {
-            app.startup.await()
-            if (waitingForRestore) {
-                // Reattach with the restored app locale before creating content.
-                recreate()
-                return@launch
+            if (!awaitStartup()) return@launch
+            app.recovery.run {
+                if (waitingForRestore) {
+                    // Reattach with the restored app locale before creating content.
+                    recreate()
+                    return@run
+                }
+                consumeDiscordCallback(intent)
+                app.restoreDeviceConnectIfEnabled()
+                showContent()
             }
-            consumeDiscordCallback(intent)
-            app.restoreDeviceConnectIfEnabled()
-            showContent()
         }
     }
 
@@ -249,8 +277,20 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         incomingIntentState.value = intent
         lifecycleScope.launch {
-            (application as App).startup.await()
-            consumeDiscordCallback(intent)
+            if (!awaitStartup()) return@launch
+            (application as App).recovery.run { consumeDiscordCallback(intent) }
+        }
+    }
+
+    private suspend fun awaitStartup(): Boolean {
+        val app = application as App
+        if (app.recovery.isRecovering) return false
+        return try {
+            app.startup.await()
+            !app.recovery.isRecovering
+        } catch (error: Throwable) {
+            if (error !is CancellationException) app.recovery.capture(error)
+            false
         }
     }
 

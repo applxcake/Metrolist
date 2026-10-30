@@ -84,6 +84,8 @@ class App :
     Application(),
     SingletonImageLoader.Factory {
     internal val startup = AppStartup()
+    internal lateinit var recovery: StartupRecovery
+        private set
     internal var infrastructureReady = false
         private set
     internal var restoringBackup = false
@@ -126,6 +128,15 @@ class App :
             super.attachBaseContext(base)
             // Android 9 introduced the per-process WebView data directory lock this avoids.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) WebView.setDataDirectorySuffix("potoken")
+        } else if (process == base.packageName) {
+            recovery =
+                StartupRecovery(CrashHandler.store(base).pendingReportId()) {
+                    infrastructureReady = false
+                    CrashHandler.record(base, it)
+                }
+            var context = base
+            recovery.run { context = AppLocale.wrap(base) }
+            super.attachBaseContext(context)
         } else {
             super.attachBaseContext(AppLocale.wrap(base))
         }
@@ -134,47 +145,52 @@ class App :
     @OptIn(ExperimentalResourceApi::class)
     override fun onCreate() {
         super.onCreate()
-        // Content providers initialize only in the main process; the crash UI also reads Compose resources.
-        setResourceReaderAndroidContext(applicationContext)
-        val appStart = SystemClock.elapsedRealtime()
         instance = this
         AndroidContextProvider.applicationContext = applicationContext
         val processName = currentProcessName()
-        if (processName == "$packageName:potoken") {
+        if (processName == packageName) {
+            recovery.run { initializeMainProcess() }
+            return
+        }
+        setResourceReaderAndroidContext(applicationContext)
+        if (processName == "$packageName:potoken" || processName == "$packageName:crash") {
             // AndroidX Startup providers run only in the main process.
             OkHttp.initialize(this)
-            // BotGuard owns its client; no Settings, YouTube client, or app services are needed.
-            if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
-            return
         }
-        if (processName == "$packageName:crash") {
-            OkHttp.initialize(this)
-            return
-        }
-        if (processName == "$packageName:restore_restart") return
+        if (processName == "$packageName:potoken" && BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
+    }
+
+    @OptIn(ExperimentalResourceApi::class)
+    private fun initializeMainProcess() {
+        setResourceReaderAndroidContext(applicationContext)
+        val appStart = SystemClock.elapsedRealtime()
         val hasPendingRestore = BackupRestoreManager.hasPendingRestore(this)
         restoringBackup = hasPendingRestore
         CoroutineScope(Dispatchers.Main.immediate).launch(start = CoroutineStart.UNDISPATCHED) {
-            startup.initialize(
-                restore = {
-                    if (hasPendingRestore) {
-                        withContext(Dispatchers.IO) { BackupRestoreManager.applyPendingRestore(this@App) }
-                        Settings.shared.androidLastStorageAudit = 0L
-                        Settings.shared.androidLastTrackedPlaylistSync = 0L
-                    }
-                },
-                start = {
-                    initializeApp(appStart)
-                    infrastructureReady = true
-                    withContext(Dispatchers.IO) {
-                        Snapshot.withMutableSnapshot { SongLikeState.initialize() }
-                    }
-                    AuthManager().restorePersistedSession()
-                    if (onboardingManager.isComplete) startDatabaseDependentServices()
-                },
-            )
-            restoringBackup = false
-            if (hasPendingRestore) refreshWidgetsAfterRestore()
+            try {
+                startup.initialize(
+                    restore = {
+                        if (hasPendingRestore) {
+                            withContext(Dispatchers.IO) { BackupRestoreManager.applyPendingRestore(this@App) }
+                            Settings.shared.androidLastStorageAudit = 0L
+                            Settings.shared.androidLastTrackedPlaylistSync = 0L
+                        }
+                    },
+                    start = {
+                        initializeApp(appStart)
+                        infrastructureReady = true
+                        withContext(Dispatchers.IO) {
+                            Snapshot.withMutableSnapshot { SongLikeState.initialize() }
+                        }
+                        AuthManager().restorePersistedSession()
+                        if (onboardingManager.isComplete) startDatabaseDependentServices()
+                    },
+                )
+                restoringBackup = false
+                if (hasPendingRestore) refreshWidgetsAfterRestore()
+            } catch (error: Throwable) {
+                recovery.capture(error)
+            }
         }
     }
 
@@ -199,11 +215,11 @@ class App :
     }
 
     private fun initializeApp(appStart: Long) {
+        checkAndroidDatabaseVersion(this)
         LastFM.initialize(SharedBuildConfig.LASTFM_API_KEY, SharedBuildConfig.LASTFM_SECRET)
         playbackNetworkMonitor.start()
         AppLocale.sync(this)
         onboardingManager = OnboardingManager(this)
-        checkAndroidDatabaseVersion(this)
         legacyInstallMigration = LegacyInstallMigration(this)
         hadLegacyInstallationAtStartup = legacyInstallMigration.hasLegacyInstallation()
         applyTvContinuePlaybackDefault()

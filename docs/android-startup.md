@@ -6,7 +6,7 @@ Start with `App`, `playback/PlayerConnection.kt` and `playback/MusicService.kt` 
 
 Android starts navigation at the configured default tab when opening a fresh task or restoring an activity after process death. Saved navigation stacks are restored across activity recreation in the same process, including rotation. A library startup tab also resets the prior library filter so its configured category opens. Explicit incoming destinations still take precedence over the default tab.
 
-Crash handling is installed during `attachBaseContext`, before locale and provider initialization. The `:crash` process skips ordinary startup; its report, launcher shortcut and recovery update flow are described in [Crash recovery](crash-recovery.md).
+Crash handling is installed during `attachBaseContext`, before locale and provider initialization. Pending fatal reports bypass ordinary startup before locale preferences are read. App-controlled startup failures are recorded without escaping the application or Activity initialization boundary; database readers waiting for failed startup are cancelled. The launcher releases its splash and opens recovery only after its window gains focus. Recovery then terminates the partially initialized main process, so Restart starts fresh. The `:crash` process skips ordinary startup; its report, launcher shortcut and recovery update flow are described in [Crash recovery](crash-recovery.md).
 
 Every process initializes the Compose resource reader with its application context. The `:crash` process exits ordinary startup early, but still needs shared strings because Android does not run the resource content provider there.
 

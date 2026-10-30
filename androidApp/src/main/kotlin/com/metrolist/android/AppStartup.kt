@@ -1,5 +1,6 @@
 package com.metrolist.android
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 
 /** Keeps database readers behind restore completion, including rollback on failure. */
@@ -18,7 +19,8 @@ internal class AppStartup {
             start()
             completion.complete(Unit)
         } catch (error: Throwable) {
-            completion.completeExceptionally(error)
+            // Readers must stop quietly while the launcher presents the original startup failure.
+            completion.cancel(CancellationException("Application startup failed", error))
             throw error
         }
     }

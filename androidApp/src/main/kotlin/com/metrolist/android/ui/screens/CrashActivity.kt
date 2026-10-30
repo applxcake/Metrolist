@@ -10,6 +10,7 @@ package com.metrolist.android.ui.screens
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -138,6 +139,10 @@ class CrashActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent.getStringExtra(CrashHandler.EXTRA_CRASH_ID)?.let { CrashHandler.store(this).acknowledge(it) }
+        // The launcher stayed alive to obtain a foreground window. Do not reuse its partial initialization on restart.
+        val failedProcess = intent.getIntExtra(CrashHandler.EXTRA_FAILED_PROCESS, 0)
+        intent.removeExtra(CrashHandler.EXTRA_FAILED_PROCESS)
+        if (failedProcess > 0 && failedProcess != Process.myPid()) Process.killProcess(failedProcess)
         enableEdgeToEdge()
 
         setContent {
