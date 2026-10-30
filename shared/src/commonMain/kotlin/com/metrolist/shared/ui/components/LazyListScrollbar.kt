@@ -48,10 +48,10 @@ fun LazyListScrollbar(
                 .then(
                     if (alpha > 0f) {
                         Modifier.pointerInput(state) {
-                            var dragTargetIndex = state.firstVisibleItemIndex.toFloat()
+                            var dragTargetOffset = 0f
                             detectDragGestures(
                                 onDragStart = {
-                                    dragTargetIndex = state.firstVisibleItemIndex.toFloat()
+                                    dragTargetOffset = state.scrollIndicatorState?.scrollOffset?.toFloat() ?: 0f
                                     isDragging = true
                                 },
                                 onDragEnd = { isDragging = false },
@@ -61,14 +61,21 @@ fun LazyListScrollbar(
                                 scrollbarMetrics(state, size.height.toFloat(), minThumbLength)?.let { metrics ->
                                     val scrollTrackLength = metrics.trackLength - metrics.thumbLength
                                     if (scrollTrackLength > 0f) {
-                                        dragTargetIndex =
+                                        dragTargetOffset =
                                             scrollbarDragTarget(
-                                                dragTargetIndex,
+                                                dragTargetOffset,
                                                 dragAmount.y,
-                                                state.layoutInfo.totalItemsCount - state.layoutInfo.visibleItemsInfo.size,
+                                                metrics.maxScroll,
                                                 scrollTrackLength,
                                             )
-                                        state.requestScrollToItem(dragTargetIndex.roundToInt())
+                                        val (index, offset) =
+                                            scrollbarScrollPosition(
+                                                dragTargetOffset,
+                                                metrics.maxScroll,
+                                                state.layoutInfo.totalItemsCount,
+                                                metrics.contentSize,
+                                            )
+                                        state.requestScrollToItem(index, offset)
                                     }
                                 }
                             }
@@ -98,13 +105,28 @@ fun LazyListScrollbar(
 }
 
 internal fun scrollbarDragTarget(
-    currentIndex: Float,
+    currentOffset: Float,
     dragAmount: Float,
-    maxIndex: Int,
+    maxScroll: Float,
     scrollTrackLength: Float,
 ): Float {
-    if (maxIndex <= 0 || scrollTrackLength <= 0f) return 0f
-    return (currentIndex + dragAmount * maxIndex / scrollTrackLength).coerceIn(0f, maxIndex.toFloat())
+    if (maxScroll <= 0f || scrollTrackLength <= 0f) return 0f
+    return (currentOffset + dragAmount * maxScroll / scrollTrackLength).coerceIn(0f, maxScroll)
+}
+
+internal fun scrollbarScrollPosition(
+    scrollOffset: Float,
+    maxScroll: Float,
+    totalItemsCount: Int,
+    contentSize: Int,
+): Pair<Int, Int> {
+    if (totalItemsCount <= 0 || contentSize <= 0 || maxScroll <= 0f) return 0 to 0
+    // Let the list clamp the endpoint against its measured rows, including partial rows and padding.
+    if (scrollOffset >= maxScroll) return totalItemsCount - 1 to 0
+    val averageItemSize = contentSize.toFloat() / totalItemsCount
+    val itemPosition = scrollOffset.coerceAtLeast(0f) / averageItemSize
+    val index = itemPosition.toInt().coerceAtMost(totalItemsCount - 1)
+    return index to ((itemPosition - index) * averageItemSize).roundToInt()
 }
 
 private data class ScrollbarMetrics(
@@ -112,6 +134,7 @@ private data class ScrollbarMetrics(
     val thumbLength: Float,
     val trackLength: Float,
     val maxScroll: Float,
+    val contentSize: Int,
 )
 
 private fun scrollbarMetrics(
@@ -133,5 +156,6 @@ private fun scrollbarMetrics(
         thumbLength = thumbLength,
         trackLength = trackLength,
         maxScroll = maxScroll,
+        contentSize = indicator.contentSize,
     )
 }
