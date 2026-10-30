@@ -9,6 +9,16 @@ WORKFLOW = Path(__file__).resolve().parents[1] / 'workflows/verify-repository-ch
 
 
 class RepositoryChecksTest(unittest.TestCase):
+    def test_android_generator_changes_trigger_its_check(self):
+        workflow = (WORKFLOW.parent / 'build-android.yml').read_text()
+        for event in ('push', 'pull_request'):
+            block = re.search(rf'(?ms)^  {event}:\n(.*?)(?=^  \w|^\w|\Z)', workflow)[1]
+            patterns = re.findall(r"^      - '([^']+)'$", block, re.MULTILINE)
+            for path in ('androidApp/build.gradle.kts', 'scripts/test_generate_android_strings.py'):
+                self.assertTrue(any(fnmatchcase(path, pattern) for pattern in patterns), path)
+        reusable = (WORKFLOW.parent / 'reusable-android-build.yml').read_text()
+        self.assertIn('run: python3 scripts/test_generate_android_strings.py', reusable)
+
     def test_checks_and_tooling_inputs_trigger_both_events(self):
         workflow = WORKFLOW.read_text()
         commands = set(re.findall(r'^          python3 (\S+)\s*$', workflow, re.MULTILINE))

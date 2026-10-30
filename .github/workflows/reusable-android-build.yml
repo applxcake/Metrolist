@@ -130,6 +130,10 @@ jobs:
           # Both variants read service credentials during configuration.
           persist-configuration-cache: 'false'
 
+      - name: Test Android string generation
+        if: inputs.variant == 'debug'
+        run: python3 scripts/test_generate_android_strings.py
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
