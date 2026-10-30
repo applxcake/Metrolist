@@ -2,7 +2,7 @@
 
 For a first build, follow [development.md](development.md). This page covers platform dependencies, packaging and support diagnostics. Desktop audio uses the FFmpeg libraries packaged by `shared`.
 
-Inline search history supports arrow-key selection, Enter to submit and Delete to remove the selected entry.
+Inline search history supports arrow-key selection, Enter to submit and Delete to remove the selected entry. Inline search is disabled and its history hidden while the expanded player covers it; the search shortcut remains available for opening floating search over the player.
 
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
 

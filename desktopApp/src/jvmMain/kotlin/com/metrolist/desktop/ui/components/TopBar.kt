@@ -929,6 +929,7 @@ fun M3ExpressiveSearchBar(
     ) {
         BasicTextField(
             state = textFieldState,
+            enabled = !PlayerState.isExpanded,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
             modifier =
                 Modifier
@@ -1076,7 +1077,7 @@ fun M3ExpressiveSearchBar(
         )
 
         DropdownMenu(
-            expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty() && searchText.isEmpty(),
+            expanded = !PlayerState.isExpanded && isSearchFocused && SearchState.searchHistory.isNotEmpty() && searchText.isEmpty(),
             onDismissRequest = {
                 isSearchFocused = false
                 requestBackgroundFocus()
