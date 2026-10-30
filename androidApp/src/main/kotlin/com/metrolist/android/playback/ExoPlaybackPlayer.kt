@@ -1788,7 +1788,8 @@ class ExoPlaybackPlayer(
             val previousVideoSource = activeVideoSource
             val previousInstance = currentInstance
             val previousPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
-            val prepareInBackground = previousInstance > 0L && !replaceInForeground
+            // A queue selection starts a new timeline and must not wait for a same-track warm swap.
+            val prepareInBackground = previousInstance > 0L && !replaceInForeground && !queueTrackChangePending
             val initialTargetPosition = positionMs.coerceAtLeast(0L)
 
             val targetPlaying =

@@ -15,6 +15,8 @@ Before transferring playback to another target, release existing controllers. Th
 
 Controllers stop local audio, video and preloads instead of decoding muted media. They publish metadata and a monotonic playback clock for artwork and lyrics. Only the audible target records scrobbles/history and publishes external presence.
 
+On Android, a received queue-track change replaces the active player media directly. It must not enter same-track warm replacement, which waits for a second player to buffer and match the outgoing timeline. Queue edits that keep the current occurrence do not reload audio.
+
 `DeviceConnectPlaybackPort.setControllerPlayback` applies received state without loading media. Null exits controller mode with the queue paused and is a no-op on an audible target. A disconnect or rejected pull-back request must not start local playback. Failed unconfirmed transfers restore the saved position without counting time spent waiting as played audio. Keep playback speed consistent while retaining local pitch settings.
 
 ## Compatibility and queues

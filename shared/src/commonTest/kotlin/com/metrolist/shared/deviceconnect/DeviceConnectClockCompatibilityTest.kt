@@ -51,6 +51,97 @@ class DeviceConnectClockCompatibilityTest {
         }
 
     @Test
+    fun naturalCompletionKeepsBothPeersOnTheSameOccurrenceAndAcceptsFurtherCommands() =
+        runTest {
+            for (clockCapable in listOf(false, true)) {
+                val initial = playback()
+                val songs = initial.queue.displayedItems + initial.queue.displayedItems.first()
+                val targetPort = ClockPort(initial.copy(queue = MusicQueueSnapshot(songs, songs, 0)))
+                val controllerPort = ClockPort()
+                val sent = mutableListOf<DcSyncMessage>()
+                lateinit var controller: DeviceConnectRemote
+                val target =
+                    DeviceConnectRemote(this, { "target" }, { _, message ->
+                        sent += message
+                        controller.onMessage("target", DcJson.decodeFromString(DcJson.encodeToString(message)))
+                        true
+                    }, monotonicClockMs = { testScheduler.currentTime + 1 })
+                controller =
+                    DeviceConnectRemote(this, { "controller" }, { _, message ->
+                        target.onMessage("controller", DcJson.decodeFromString(DcJson.encodeToString(message)))
+                        true
+                    }, monotonicClockMs = { testScheduler.currentTime + 1 })
+                try {
+                    target.attach(targetPort)
+                    controller.attach(controllerPort)
+                    target.onPeerConnected("controller", supportsPlaybackClock = clockCapable)
+                    controller.onPeerConnected("target", supportsPlaybackClock = clockCapable)
+                    controller.discoverPlayback()
+                    runCurrent()
+                    val session = target.state.value.sessionId
+                    val queueRevision = target.queueRevision
+
+                    for (index in 1..songs.lastIndex) {
+                        sent.clear()
+                        targetPort.state = targetPort.state.copy(positionMs = targetPort.state.durationMs, ready = false)
+                        // Media and stream completion can both report the same end.
+                        target.playbackEnded()
+                        target.playbackEnded()
+                        runCurrent()
+                        target.localStateChanged()
+                        runCurrent()
+
+                        assertEquals(index, targetPort.state.queue.currentIndex)
+                        assertEquals(index, controllerPort.state.queue.currentIndex)
+                        assertEquals(0L, targetPort.state.positionMs)
+                        assertTrue(targetPort.state.playing)
+                        assertTrue(controllerPort.state.ready)
+                        assertEquals(session, target.state.value.sessionId)
+                        assertEquals(session, controller.state.value.sessionId)
+                        assertEquals(queueRevision, target.queueRevision)
+                        val transition = sent.first()
+                        assertEquals(if (clockCapable) DcSyncMessageType.UPDATE else DcSyncMessageType.STATE, transition.type)
+                    }
+                    controller.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE))
+                    runCurrent()
+                    assertFalse(targetPort.state.playing)
+                    controller.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY))
+                    runCurrent()
+                    assertTrue(targetPort.state.playing)
+                    target.playbackEnded()
+                    runCurrent()
+                    assertFalse(targetPort.state.playing)
+                    assertFalse(controllerPort.state.playing)
+                    controller.intercept(DcPlaybackCommand(DcPlaybackAction.SELECT, index = 0))
+                    runCurrent()
+                    assertEquals(0, targetPort.state.queue.currentIndex)
+                    assertTrue(targetPort.state.playing)
+                    controller.intercept(DcPlaybackCommand(DcPlaybackAction.REPEAT, repeatMode = DcRepeatMode.ONE))
+                    runCurrent()
+                    val beforeRepeat = target.trackRevision
+                    target.playbackEnded()
+                    runCurrent()
+                    assertEquals(0, targetPort.state.queue.currentIndex)
+                    assertEquals(checkNotNull(beforeRepeat) + 1, target.trackRevision)
+                    controller.intercept(DcPlaybackCommand(DcPlaybackAction.REPEAT, repeatMode = DcRepeatMode.ALL))
+                    controller.intercept(DcPlaybackCommand(DcPlaybackAction.SELECT, index = songs.lastIndex))
+                    runCurrent()
+                    target.playbackEnded()
+                    runCurrent()
+                    assertEquals(0, targetPort.state.queue.currentIndex)
+                    assertEquals(0, controllerPort.state.queue.currentIndex)
+                    assertTrue(targetPort.state.playing)
+                    assertEquals(0, controllerPort.loads)
+                    assertEquals(null, target.state.value.error)
+                    assertEquals(null, controller.state.value.error)
+                } finally {
+                    target.close()
+                    controller.close()
+                }
+            }
+        }
+
+    @Test
     fun uninterruptedPlaybackUsesTenSecondCorrectionsOnlyForCapablePeers() =
         runTest {
             val sent = mutableListOf<Pair<String, DcSyncMessage>>()
@@ -242,7 +333,7 @@ class DeviceConnectClockCompatibilityTest {
             shouldCommit: () -> Boolean,
         ) {
             loads++
-            if (shouldCommit()) state = snapshot.playback.copy(positionMs = positionMs)
+            if (shouldCommit()) state = snapshot.playback.copy(positionMs = positionMs, ready = true)
         }
 
         private var controlling = false

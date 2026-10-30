@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,10 +22,12 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -55,6 +58,38 @@ class ExoPlaybackPlayerTest {
         Dispatchers.resetMain()
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun connectedQueueTransitionsReplaceTheRetiredTrackWithoutWarmingAnotherPlayer() =
+        runTest {
+            val first = song().copy(id = "first")
+            val second = song().copy(id = "second")
+            val songs = listOf(first, second, second)
+            player.setQueue(songs)
+            val primary = underlyingPlayer()
+            var previousInstance = player.currentPlaybackInstanceId
+            for ((index, track) in songs.withIndex()) {
+                player.restoreQueue(player.queueSnapshot().copy(currentIndex = index), currentTrackChanged = true)
+                player.pause()
+                val prepared =
+                    player.prepareAndPlay(
+                        song = track,
+                        resource = PlaybackResource(track.id, "file:///queued-audio", emptyMap(), null, null),
+                        positionMs = 0L,
+                        resumePlayback = true,
+                        playWhenReadyProvider = { true },
+                    )
+
+                assertTrue("Queue selection must not wait for a speculative replacement player", prepared)
+                assertSame(primary, underlyingPlayer())
+                assertEquals(track.id, player.currentSong.value?.id)
+                assertEquals(index, player.currentMediaItemIndex.value)
+                assertEquals(0L, player.getRealtimePositionMs())
+                assertTrue(player.wantsPlayback)
+                assertTrue(player.currentPlaybackInstanceId > previousInstance)
+                previousInstance = player.currentPlaybackInstanceId
+            }
+        }
 
     @Test
     fun skipsPreservePlaybackIntentDuringQueueResolution() {
