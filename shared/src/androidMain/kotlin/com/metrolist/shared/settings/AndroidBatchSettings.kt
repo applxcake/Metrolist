@@ -8,7 +8,6 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -29,7 +28,8 @@ internal class AndroidBatchSettings(
     private var snapshot = runBlocking { store.data.first() }
     private val writeLock = Any()
     private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "settings-preferences").apply { isDaemon = true } }
-    private val pendingChanges = mutableListOf<(MutablePreferences) -> Unit>()
+    private var pendingSnapshot: Preferences? = null
+    private var writeScheduled = false
 
     override val keys: Set<String> get() = snapshot.asMap().keys.mapTo(mutableSetOf()) { it.name }
     override val size: Int get() = snapshot.asMap().size
@@ -41,22 +41,40 @@ internal class AndroidBatchSettings(
             val updated = snapshot.toMutablePreferences()
             change(updated)
             snapshot = updated.toPreferences()
-            worker.submit {
-                pendingChanges.add(change)
-                persistPending()
+            pendingSnapshot = snapshot
+            if (!writeScheduled) {
+                writeScheduled = true
+                worker.submit { drainPending() }
             }
         }
     }
 
     private fun persistPending() {
-        if (pendingChanges.isEmpty()) return
+        val pending = synchronized(writeLock) { pendingSnapshot } ?: return
         try {
-            runBlocking { store.edit { preferences -> pendingChanges.forEach { it(preferences) } } }
-            pendingChanges.clear()
+            runBlocking { store.updateData { pending } }
+            synchronized(writeLock) {
+                if (pendingSnapshot === pending) pendingSnapshot = null
+            }
         } catch (error: Exception) {
-            // Keep failed changes ahead of later edits and retry them at the next write or flush.
             Log.e("Settings", "Could not persist preferences", error)
             throw error
+        }
+    }
+
+    private fun drainPending() {
+        try {
+            persistPending()
+        } catch (error: Exception) {
+            synchronized(writeLock) { writeScheduled = false }
+            throw error
+        }
+        synchronized(writeLock) {
+            if (pendingSnapshot == null) {
+                writeScheduled = false
+            } else {
+                worker.submit { drainPending() }
+            }
         }
     }
 

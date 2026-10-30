@@ -213,8 +213,8 @@ class AndroidBatchSettingsTest {
 
                     val value = stringPreferencesKey("value")
                     val count = intPreferencesKey("count")
-                    assertEquals(listOf("first", "second", "second", null, "batch"), store.writes.map { it[value] })
-                    assertEquals(listOf(null, null, 1, 1, null), store.writes.map { it[count] })
+                    assertEquals(listOf("first", "batch"), store.writes.map { it[value] })
+                    assertEquals(listOf(null, null), store.writes.map { it[count] })
                     assertEquals("batch", AndroidBatchSettings(store).getStringOrNull("value"))
 
                     settings.clear()
@@ -250,6 +250,34 @@ class AndroidBatchSettingsTest {
         assertEquals(1, store.writes.size)
         assertEquals("pending", store.writes.single()[stringPreferencesKey("value")])
         assertEquals(2, store.writes.single()[intPreferencesKey("count")])
+    }
+
+    @Test(timeout = 10_000)
+    fun persistentFailuresRetainOnlyLatestPreferencesAndPreserveClearRemoveOrdering() {
+        var failing = true
+        val store = RecordingDataStore { if (failing) throw IOException("disk full") }
+        val settings = AndroidBatchSettings(store)
+        repeat(100) { index ->
+            settings.putString("discarded", "value-$index")
+            settings.clear()
+            settings.putInt("counter", index)
+            settings.putString("removed", "temporary")
+            settings.remove("removed")
+            assertFailsWith<ExecutionException> { settings.flush() }
+        }
+        assertEquals(setOf("counter"), settings.keys)
+        assertTrue(store.writes.isEmpty())
+        failing = false
+        settings.flush()
+        assertEquals(1, store.writes.size)
+        assertEquals(
+            1,
+            store.writes
+                .single()
+                .asMap()
+                .size,
+        )
+        assertEquals(99, store.writes.single()[intPreferencesKey("counter")])
     }
 
     private class RecordingDataStore(
