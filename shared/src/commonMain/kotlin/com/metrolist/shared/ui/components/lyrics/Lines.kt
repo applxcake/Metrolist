@@ -238,6 +238,10 @@ private fun LyricsBgReveal(
     }
 }
 
+internal fun LyricsEntry.hasAnimatedWordTiming(includeRomanization: Boolean): Boolean =
+    words.orEmpty().any { !it.isLineTimed && it.endTime > it.startTime } ||
+        (includeRomanization && romanizedWords.orEmpty().any { !it.isLineTimed && it.endTime > it.startTime })
+
 internal fun LyricsEntry.hasTimedRomanization(): Boolean =
     words?.any { !it.isBackground } == true && romanizedWords?.any { !it.isBackground } == true
 
@@ -559,7 +563,8 @@ private class ActiveLinePrep(
             val mainWords = if (romanizeAsMain) timedRomanizedWords else originalWords
             val secondaryWords = if (romanizeAsMain) originalWords else timedRomanizedWords
             val animationStyle = LyricsAnimationStyle.fromString(animationStyleSetting)
-            val isWordAnimationEnabled = animationStyle != LyricsAnimationStyle.NONE && mainWords != null
+            val isWordAnimationEnabled =
+                animationStyle != LyricsAnimationStyle.NONE && mainWords?.any { !it.isLineTimed && it.endTime > it.startTime } == true
             val secondaryText = if (romanizeAsMain) entry.text else romanized
             val translation =
                 entry.translatedText?.replace('\u00A0', ' ')?.trim()?.takeIf {
@@ -694,7 +699,7 @@ internal fun InlineLyricsLine(
         remember(Settings.shared.lyricsAnimationStyle) {
             LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
         }
-    val hasRealWords = !entry.words.isNullOrEmpty() || !entry.romanizedWords.isNullOrEmpty()
+    val hasRealWords = entry.hasAnimatedWordTiming(Settings.shared.lyricsRomanizationEnabled)
     val isWordAnimEnabled = isLrcSynced && animStyle != LyricsAnimationStyle.NONE && hasRealWords
 
     val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled

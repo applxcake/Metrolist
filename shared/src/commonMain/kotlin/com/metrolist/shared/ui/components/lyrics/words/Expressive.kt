@@ -565,7 +565,7 @@ internal fun ExpressiveWordAnimation(
                             }
                     },
         ) {
-            val currentPosition = if (isActiveLine) currentPositionProvider() else 0L
+            val currentPosition = if (isActiveLine && glowPossible) currentPositionProvider() else 0L
             val isFinishing = finishing()
             val activeInfo = activeInfoState.value
             val wipeSylIdx = if (isFinishing) lastSylIdx else activeInfo.index

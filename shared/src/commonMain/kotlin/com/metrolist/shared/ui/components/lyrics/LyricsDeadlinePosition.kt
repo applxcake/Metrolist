@@ -190,7 +190,9 @@ fun rememberCaptionLyricsPositionState(
     val clockEnabled = enabled && remember(lyrics) { LyricsUtils.hasPlaybackTiming(lyrics) }
     val hasAnimatedWords =
         LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle) != LyricsAnimationStyle.NONE &&
-            remember(lyrics) { lyrics.any { !it.words.isNullOrEmpty() || !it.romanizedWords.isNullOrEmpty() } }
+            remember(lyrics, Settings.shared.lyricsRomanizationEnabled) {
+                lyrics.any { it.hasAnimatedWordTiming(Settings.shared.lyricsRomanizationEnabled) }
+            }
     if (hasAnimatedWords) {
         val position =
             rememberSmoothLyricsPositionState(

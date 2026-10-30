@@ -7,8 +7,6 @@ package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -50,6 +48,7 @@ internal fun IntervalIndicator(
     currentPositionMs: () -> Long,
     visible: Boolean,
     surfaceVisible: Boolean = true,
+    isPlaying: Boolean = true,
     animateClose: Boolean = true,
     holdOpen: Boolean = false,
     delayedClose: Boolean = true,
@@ -100,19 +99,6 @@ internal fun IntervalIndicator(
     }
     val expanded = visible || holdOpen || (delayedClose && open)
 
-    val progress =
-        if (gapEndMs > gapStartMs) {
-            ((currentPositionMs() - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(durationMillis = 100, easing = LinearEasing),
-        label = "intervalProgress",
-    )
-
     val hasVisibleRing by remember { derivedStateOf { animAlpha.value > 0f } }
     val lastLayoutH = remember { intArrayOf(-1) }
     Box(
@@ -136,7 +122,14 @@ internal fun IntervalIndicator(
     ) {
         if (surfaceVisible && hasVisibleRing) {
             WavyCircularProgressIndicator(
-                progress = { animatedProgress },
+                progress = {
+                    if (gapEndMs > gapStartMs) {
+                        ((currentPositionMs() - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                },
+                animate = isPlaying && visible,
                 modifier =
                     Modifier
                         .size(36.dp)

@@ -306,10 +306,10 @@ fun LyricsView(
             LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
         }
     val isWordByWord =
-        remember(lyrics, isLrcSynced, animStyle) {
+        remember(lyrics, isLrcSynced, animStyle, Settings.shared.lyricsRomanizationEnabled) {
             isLrcSynced &&
                 animStyle != LyricsAnimationStyle.NONE &&
-                lyrics.any { !it.words.isNullOrEmpty() || !it.romanizedWords.isNullOrEmpty() }
+                lyrics.any { it.hasAnimatedWordTiming(Settings.shared.lyricsRomanizationEnabled) }
         }
 
     val clockEnabled = isVisible && !isLoading && isLrcSynced
@@ -1125,6 +1125,7 @@ fun LyricsView(
                                                     },
                                                     visible = !isSelectionMode && inGap,
                                                     surfaceVisible = isVisible,
+                                                    isPlaying = isPlaying,
                                                     animateClose = !isSelectionMode,
                                                     holdOpen = shouldFollowPlayback && isScrollTarget,
                                                     delayedClose = !shouldFollowPlayback || !targetIsNextLine,

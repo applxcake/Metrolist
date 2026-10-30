@@ -5,7 +5,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
-private val playbackAnimationOrigin = TimeSource.Monotonic.markNow()
+internal val playbackAnimationOrigin = TimeSource.Monotonic.markNow()
 
 internal fun playbackAnimationDelayMillis(
     nowMillis: Long,

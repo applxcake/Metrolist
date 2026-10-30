@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.Constraints
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
+import com.metrolist.shared.ui.components.lyrics.nextLyricsDeadlineIndex
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
@@ -564,6 +564,13 @@ internal fun AppleWordAnimation(
 
         val seekGeneration = remember { mutableStateOf(0) }
         val hasHeavyClusters = remember(clusters) { clusters.any { it.isHeavy } }
+        val startedWordTimeState =
+            remember(clusters) {
+                val starts = clusters.map { it.wordStartMs }.distinct().sorted()
+                derivedStateOf {
+                    starts.getOrNull(nextLyricsDeadlineIndex(starts, currentPositionProvider()) - 1) ?: Long.MIN_VALUE
+                }
+            }
         LaunchedEffect(isActiveLine, hasHeavyClusters) {
             if (!isActiveLine || !hasHeavyClusters) return@LaunchedEffect
             var last = -1L
@@ -792,12 +799,7 @@ internal fun AppleWordAnimation(
         ) {
             val isFinishing = finishing()
             val heavyGrowing = anyHeavyGrowing()
-            val currentPosition =
-                if (isActiveLine || isFinishing || heavyGrowing) {
-                    currentPositionProvider()
-                } else {
-                    Snapshot.withoutReadObservation { currentPositionProvider() }
-                }
+            val startedWordTime = startedWordTimeState.value
             val activeInfo = activeInfoState.value
             val wipeSylIdx = if (isFinishing) lastSylIdx else activeInfo.index
             val wipeLineIdx = if (isFinishing) lineCount - 1 else activeInfo.lineIdx
@@ -829,7 +831,7 @@ internal fun AppleWordAnimation(
                 var rise = 0f
 
                 val disableGlowAndGrow = clusterMotionOff[idx]
-                val growFraction = if (currentPosition >= vc.wordStartMs) clusterGrowStates[idx].value else 0f
+                val growFraction = if (startedWordTime >= vc.wordStartMs) clusterGrowStates[idx].value else 0f
                 var isEmphasised = false
 
                 if (vc.isHeavy) {

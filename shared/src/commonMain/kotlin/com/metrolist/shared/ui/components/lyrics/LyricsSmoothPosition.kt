@@ -14,19 +14,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
-import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
+import com.metrolist.shared.ui.components.playbackAnimationDelayMillis
+import com.metrolist.shared.ui.components.playbackAnimationOrigin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
- * A composable that provides a smooth, frame-synced lyrics position based on the
+ * A composable that provides a smooth lyrics position based on the
  * discrete playback samples from the media player.
  */
 @Composable
@@ -84,7 +89,7 @@ fun rememberSmoothLyricsPositionState(
     val currentPlaybackSpeed by rememberUpdatedState(playbackSpeed)
 
     val visibility = LocalVisualWorkActive.current
-    LaunchedEffect(enabled, isPlaying, isCasting, songId, frameInterval, boundedMaxPosition, visibility) {
+    LaunchedEffect(positionFlow, enabled, isPlaying, isCasting, songId, frameInterval, boundedMaxPosition, visibility) {
         if (!enabled) return@LaunchedEffect
         visibility.collectLatest { shown ->
             if (!shown) return@collectLatest
@@ -120,34 +125,32 @@ fun rememberSmoothLyricsPositionState(
                     }
                 }
                 launch {
-                    while (true) {
-                        withPlaybackAnimationFrame(frameInterval) { frameTime ->
-                            if (lastFrameTime == -1L) lastFrameTime = frameTime
-                            val elapsed = frameTime - lastFrameTime
-                            lastFrameTime = frameTime
+                    lyricsPositionTicks(frameInterval).collect { frameTime ->
+                        if (lastFrameTime == -1L) lastFrameTime = frameTime
+                        val elapsed = frameTime - lastFrameTime
+                        lastFrameTime = frameTime
 
+                        estimate =
+                            advanceSmoothPlaybackPosition(
+                                estimate,
+                                elapsed,
+                                currentPlaybackSpeed,
+                                boundedMaxPosition,
+                            )
+
+                        if (sampleUpdated) {
+                            sampleUpdated = false
                             estimate =
-                                advanceSmoothPlaybackPosition(
+                                correctSmoothEstimate(
                                     estimate,
-                                    elapsed,
-                                    currentPlaybackSpeed,
+                                    lastSamplePosition,
                                     boundedMaxPosition,
+                                    lastSampleMark.elapsedNow().inWholeMilliseconds,
+                                    currentPlaybackSpeed,
                                 )
-
-                            if (sampleUpdated) {
-                                sampleUpdated = false
-                                estimate =
-                                    correctSmoothEstimate(
-                                        estimate,
-                                        lastSamplePosition,
-                                        boundedMaxPosition,
-                                        lastSampleMark.elapsedNow().inWholeMilliseconds,
-                                        currentPlaybackSpeed,
-                                    )
-                            }
-
-                            smoothPosition.longValue = estimate.toLong()
                         }
+
+                        smoothPosition.longValue = estimate.toLong()
                     }
                 }
             }
@@ -183,6 +186,19 @@ fun rememberSmoothLyricsPositionState(
         enabled = enabled,
     )
 }
+
+// Position sampling must not request display frames when all of its consumers are unchanged.
+internal fun lyricsPositionTicks(
+    interval: Duration,
+    origin: TimeMark = playbackAnimationOrigin,
+): Flow<Long> =
+    flow {
+        val intervalMillis = interval.inWholeMilliseconds.coerceAtLeast(1L)
+        while (true) {
+            delay(playbackAnimationDelayMillis(origin.elapsedNow().inWholeMilliseconds, intervalMillis))
+            emit(origin.elapsedNow().inWholeMilliseconds)
+        }
+    }
 
 internal fun advanceSmoothPlaybackPosition(
     position: Double,
