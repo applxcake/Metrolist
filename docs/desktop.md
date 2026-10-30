@@ -96,7 +96,7 @@ make flatpak-bundle
 
 `make flatpak-run` runs from the build directory without installing. The manifest uses GNOME Platform/SDK 50 and a pinned, checksum-verified Temurin 25. Update the manifest and `FLATPAK_RUNTIME_VERSION` in `Makefile` together when changing the runtime.
 
-Flatpak permits network access for Gradle downloads and copies the verified jpackage image into `/app`. It forces `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` for the sandboxed WebView, unlike other Linux packages. The README links to these local build instructions, not a published KMP Flathub package. The manifest is not ready for Flathub. Submission requires vendored dependencies and a pinned source instead of the local directory.
+Flatpak permits network access for Gradle downloads and copies the verified jpackage image into `/app`. It forces `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` for the sandboxed WebView. Other Linux launchers default both to `1` to avoid black-screen and GBM errors but keep values the user already exported. The README links to these local build instructions, not a published KMP Flathub package. The manifest is not ready for Flathub. Submission requires vendored dependencies and a pinned source instead of the local directory.
 
 ## Runtime and CDS cache
 

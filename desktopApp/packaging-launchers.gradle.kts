@@ -183,9 +183,9 @@ export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-4}"
 export MALLOC_MMAP_THRESHOLD_="${MALLOC_MMAP_THRESHOLD_:-131072}"
 
 # ── WebView compatibility (fix black screen / GBM errors) ────────────────────
-# WebKitGTK (used by Wry) often fails with GBM errors on certain drivers/Wayland.
-export WEBKIT_DISABLE_DMABUF_RENDERER=1
-export WEBKIT_DISABLE_COMPOSITING_MODE=1
+# WebKitGTK (used by Wry) often fails with GBM errors on certain drivers/Wayland; users can set either to 0.
+export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
+export WEBKIT_DISABLE_COMPOSITING_MODE="${WEBKIT_DISABLE_COMPOSITING_MODE:-1}"
 
 # ── Cursor theme / size detection ────────────────────────────────────────────
 # Skip discovery if coreutils timeout is unavailable; never block startup indefinitely.
