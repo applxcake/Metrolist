@@ -1225,7 +1225,7 @@ object PlayerState {
                             currentTrack ?: return@collect
                         }
                 val videoId = track.id
-                if (!failure.isMediaSourceFailure) {
+                if (!PlaybackRecoveryPolicy.canRecover(failure)) {
                     player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
                     return@collect
                 }
@@ -1234,8 +1234,8 @@ object PlayerState {
                 val resolver = GlobalYouTubeRepository.streamResolver ?: return@collect
                 val hints = track.toContentHints()
                 var budget =
-                    streamRecoveryBudgets[videoId]
-                        ?: PlaybackRecoveryBudget.starting(System.nanoTime() / 1_000_000L)
+                    (streamRecoveryBudgets[videoId] ?: PlaybackRecoveryBudget.starting(System.nanoTime() / 1_000_000L))
+                        .forPlaybackFailure(failure.playbackPositionMs, System.nanoTime() / 1_000_000L)
                 var resource = player.currentPlaybackResource.value
                 var recoveryError = failure.cause ?: IllegalStateException(failure.message)
                 var category =
@@ -1372,7 +1372,6 @@ object PlayerState {
                             )
                         }
                     if (recovered) {
-                        streamRecoveryBudgets.remove(videoId)
                         showPlayerError = false
                         return@collect
                     }
@@ -1541,7 +1540,7 @@ object PlayerState {
                         if (UiState.showVideoViewer || UiState.showVideoFullscreen) closeVideoViewer()
                         PlaybackErrorReporter.clearActivePlayback()
                     }
-                    song?.let { streamRecoveryBudgets.remove(it.id) }
+                    if (previousTrack?.id != song?.id) streamRecoveryBudgets.clear()
                     if (song?.id != lastBlockedAutoSkipSongId) {
                         lastBlockedAutoSkipSongId = null
                     }

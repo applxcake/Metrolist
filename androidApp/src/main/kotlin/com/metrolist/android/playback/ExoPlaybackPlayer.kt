@@ -56,6 +56,8 @@ import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.PlaybackProgressTimeoutException
+import com.metrolist.shared.playback.PlaybackProgressWatchdog
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
@@ -314,6 +316,8 @@ class ExoPlaybackPlayer(
     private val eventLogger = EventLogger(MUSIC_VIDEO_TAG)
     private val forwardedPlayerListeners = linkedSetOf<Player.Listener>()
     private var preferredAudioDevice: AudioDeviceInfo? = null
+    private var offloadFailed = false
+    private val offloadWatchdog = PlaybackProgressWatchdog()
     private var audioOutputEnabled = true
 
     private fun createPlayer(
@@ -576,15 +580,15 @@ class ExoPlaybackPlayer(
                         .get()
                         .lifecycle.currentStateFlow
                         .map { it.isAtLeast(Lifecycle.State.STARTED) }
-                combine(_isPlaying, appVisible, _playbackSpeed) { isPlaying, visible, speed ->
-                    Triple(isPlaying, visible, speed)
+                combine(_isPlaying, _wantsPlayback, _playbackState, appVisible, _playbackSpeed) { _, wantsPlayback, state, visible, speed ->
+                    Triple(wantsPlayback && (state == Player.STATE_READY || state == Player.STATE_BUFFERING), visible, speed)
                 }.combine(snapshotFlow { Settings.shared.crossfadeEnabled to Settings.shared.crossfadeDuration }) { playback, crossfade ->
                     playback to crossfade
                 }.collectLatest { (playback, crossfade) ->
-                    val (isPlaying, visible, speed) = playback
+                    val (sampleProgress, visible, speed) = playback
                     updateProgressState(reportSample = true)
                     // UI consumers interpolate between samples per frame; faster publishing redraws the window on every tick.
-                    while (isPlaying && controllerClock == null) {
+                    while (sampleProgress && controllerClock == null) {
                         val pollIntervalMs =
                             playbackPollIntervalMs(
                                 fineProgressActive = visible,
@@ -1443,6 +1447,7 @@ class ExoPlaybackPlayer(
                     crossfade = Settings.shared.crossfadeEnabled,
                     meterActive = AudioSpectrumMeter.hasConsumers.value,
                     audioResourceAvailable = resource != null,
+                    outputFailed = offloadFailed,
                 ).canOffload
         val mode =
             if (canOffload) AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED else AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
@@ -2313,7 +2318,31 @@ class ExoPlaybackPlayer(
             }
         }
         updateSourcePosition()
+        if (offloadWatchdog.observe(
+                playbackInstanceId = currentInstance,
+                positionMs = position,
+                durationMs = _duration.value,
+                expectProgress =
+                    exo.playWhenReady &&
+                        exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+                        (exo.playbackState == Player.STATE_READY || exo.playbackState == Player.STATE_BUFFERING) &&
+                        !playbackTransitions.pending.value && offloadRequested(),
+                nowMs = now,
+            )
+        ) {
+            reportPlaybackFailure(
+                PlaybackException(
+                    "Playback stopped advancing while offload was requested",
+                    PlaybackProgressTimeoutException(),
+                    PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+                ),
+            )
+        }
     }
+
+    private fun offloadRequested(): Boolean =
+        !offloadFailed && exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode ==
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
 
     private fun reportingPositionForSample(
         playbackInstanceId: Long,
@@ -2349,6 +2378,17 @@ class ExoPlaybackPlayer(
     }
 
     private fun reportPlaybackFailure(error: Throwable) {
+        if (offloadRequested() && (error as? PlaybackException)?.errorCode in
+            setOf(
+                PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+                PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+            )
+        ) {
+            // Keep replacement players on PCM after offload recovery, including for downloaded audio.
+            offloadFailed = true
+            updateOffloadPreferences(exo)
+            nextPlayer?.let { updateOffloadPreferences(it) }
+        }
         val failure =
             createPlaybackFailure(
                 stage = "audio_stream",
@@ -2393,22 +2433,7 @@ class ExoPlaybackPlayer(
         playbackInstanceId: Long?,
     ): PlaybackFailure {
         val httpStatusCode = error.findMedia3HttpStatusCode()
-        val category =
-            error.findSabrProtocolException()?.kind?.let(::playbackFailureCategoryFromSabr)
-                ?: httpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
-                ?: when ((error as? PlaybackException)?.errorCode) {
-                    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-                    PlaybackException.ERROR_CODE_DECODING_FAILED,
-                    PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
-                    PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-                    -> PlaybackFailureCategory.DECODER
-
-                    PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
-                    PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
-                    -> PlaybackFailureCategory.RENDERER
-
-                    else -> PlaybackFailureClassifier.fromThrowable(error)
-                }
+        val category = error.media3PlaybackFailureCategory()
         val mediaSourceFailure =
             (error as? PlaybackException)?.errorCode?.let { it in 2000..2999 }
                 ?: (category != PlaybackFailureCategory.DECODER && category != PlaybackFailureCategory.RENDERER)
@@ -3046,3 +3071,20 @@ internal inline fun advanceWithPreloadedNext(
 ) {
     if (!ready || !consume()) advance()
 }
+
+internal fun Throwable.media3PlaybackFailureCategory(): PlaybackFailureCategory =
+    findSabrProtocolException()?.kind?.let(::playbackFailureCategoryFromSabr)
+        ?: findMedia3HttpStatusCode()?.let(PlaybackFailureClassifier::fromHttpStatus)
+        ?: when ((this as? PlaybackException)?.errorCode) {
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+            -> PlaybackFailureCategory.DECODER
+
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+            -> PlaybackFailureCategory.RENDERER
+
+            else -> PlaybackFailureClassifier.fromThrowable(this)
+        }

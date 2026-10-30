@@ -5,7 +5,9 @@ import android.media.AudioManager
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.ExoPlayer
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
@@ -94,6 +96,39 @@ class ExoPlaybackPlayerTest {
                 previousInstance = player.currentPlaybackInstanceId
             }
         }
+
+    @Test
+    fun audioTrackFailureDisablesOffloadAcrossPreferenceChanges() {
+        val exo = underlyingPlayer()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("currentResource")
+            .apply { isAccessible = true }
+            .set(player, PlaybackResource("song", "file:///downloaded-song", emptyMap(), null, null))
+        player.applyAudioPreferences()
+        assertEquals(
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED,
+            exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+        )
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
+                it.isAccessible = true
+                it.get(player) as Player.Listener
+            }
+
+        listener.onPlayerError(PlaybackException("output failed", null, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED))
+
+        assertEquals(
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
+            exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+        )
+        player.setPlaybackSpeed(1.25f)
+        player.setPlaybackSpeed(1f)
+        player.applyAudioPreferences()
+        assertEquals(
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
+            exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+        )
+    }
 
     @Test
     fun skipsPreservePlaybackIntentDuringQueueResolution() {

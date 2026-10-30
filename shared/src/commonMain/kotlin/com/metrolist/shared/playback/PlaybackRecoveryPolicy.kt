@@ -15,8 +15,18 @@ data class PlaybackRecoveryBudget(
     val requestsRemaining: Int,
     val attemptsRemaining: Int,
     val deadlineAtMs: Long,
+    val lastFailurePositionMs: Long? = null,
 ) {
     fun canStart(nowMs: Long): Boolean = requestsRemaining > 0 && attemptsRemaining > 0 && nowMs < deadlineAtMs
+
+    fun forPlaybackFailure(
+        positionMs: Long,
+        nowMs: Long,
+    ): PlaybackRecoveryBudget {
+        // Preparing a replacement does not prove it can render; only playback progress rearms retries.
+        val progressed = lastFailurePositionMs?.let { positionMs - it >= 30_000L } == true
+        return (if (progressed) starting(nowMs) else this).copy(lastFailurePositionMs = positionMs)
+    }
 
     fun consumeRequest(): PlaybackRecoveryBudget = copy(requestsRemaining = (requestsRemaining - 1).coerceAtLeast(0))
 
@@ -38,6 +48,11 @@ data class PlaybackRecoveryDecision(
 )
 
 object PlaybackRecoveryPolicy {
+    fun canRecover(failure: PlaybackFailure): Boolean =
+        failure.isMediaSourceFailure ||
+            failure.category == PlaybackFailureCategory.DECODER ||
+            failure.category == PlaybackFailureCategory.RENDERER
+
     fun <T> retainCurrentResourceAfterFailedRefresh(
         action: PlaybackRecoveryAction,
         currentResource: T?,

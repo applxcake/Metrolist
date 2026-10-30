@@ -354,7 +354,7 @@ class MusicPlayer(
                                     playbackInstanceId = currentPlaybackInstanceId,
                                     positionMs = position,
                                     durationMs = duration,
-                                    isPlaying = playing,
+                                    expectProgress = playbackPlayer.needsProgressSampling,
                                     nowMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime()),
                                 )
                             ) {
@@ -1836,41 +1836,6 @@ internal fun shouldRetryPlayback(
     playbackReady: Boolean,
     hasLoadFailure: Boolean,
 ): Boolean = !playbackReady || hasLoadFailure
-
-internal class PlaybackProgressWatchdog(
-    private val timeoutMs: Long = 12_000L,
-    private val endToleranceMs: Long = 2_000L,
-) {
-    private var playbackInstanceId = 0L
-    private var positionMs = -1L
-    private var lastProgressAtMs = 0L
-    private var reported = false
-
-    fun observe(
-        playbackInstanceId: Long,
-        positionMs: Long,
-        durationMs: Long,
-        isPlaying: Boolean,
-        nowMs: Long,
-    ): Boolean {
-        if (
-            playbackInstanceId != this.playbackInstanceId ||
-            positionMs != this.positionMs ||
-            !isPlaying ||
-            durationMs <= 0L ||
-            durationMs - positionMs <= endToleranceMs
-        ) {
-            this.playbackInstanceId = playbackInstanceId
-            this.positionMs = positionMs
-            lastProgressAtMs = nowMs
-            reported = false
-            return false
-        }
-        if (reported || nowMs - lastProgressAtMs < timeoutMs) return false
-        reported = true
-        return true
-    }
-}
 
 internal fun shouldDeferSabrCache(
     songId: String,

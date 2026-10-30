@@ -648,7 +648,7 @@ class AudioPlayer(
         get() = playbackWasRequested
 
     internal val needsProgressSampling: Boolean
-        get() = isRunning && playbackWasRequested
+        get() = isRunning && !isPaused && playbackWasRequested
 
     internal val isPrepared: Boolean
         get() = decoder != null

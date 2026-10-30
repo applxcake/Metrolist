@@ -227,6 +227,28 @@ class AudioPlayerTest {
     }
 
     @Test
+    fun handoffPausePreservesIntentWithoutRequestingStallSampling() {
+        val file = Files.createTempFile("metrolist-audio-handoff", ".wav")
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 40_000))
+            assertTrue(player.loadFile(file.toString()))
+            assertTrue(player.needsProgressSampling)
+            player.pauseForHandoff()
+            assertTrue(player.wantsPlayback)
+            assertFalse(player.needsProgressSampling)
+            player.resume()
+            assertTrue(player.needsProgressSampling)
+            player.pause()
+            assertFalse(player.wantsPlayback)
+            assertFalse(player.needsProgressSampling)
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun audioOutputGateMutesTheRendererWithoutChangingPlaybackIntentOrDesiredVolume() {
         val file = Files.createTempFile("metrolist-audio-output-gate", ".wav")
         val player = AudioPlayer(rendererFactory = ::testAudioRenderer)

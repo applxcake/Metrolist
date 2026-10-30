@@ -11,11 +11,12 @@ internal data class AudioOffloadEligibility(
     val crossfade: Boolean,
     val meterActive: Boolean,
     val audioResourceAvailable: Boolean,
+    val outputFailed: Boolean = false,
 ) {
     // The PCM limiter's 0.98 ceiling is intentionally bypassed only when the EQ path is identity.
     val canOffload: Boolean
         get() =
-            audioResourceAvailable &&
+            audioResourceAvailable && !outputFailed &&
                 equalizer.isIdentity &&
                 normalizationGain in 0f..1f &&
                 !skipSilence &&

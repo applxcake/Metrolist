@@ -946,7 +946,7 @@ class MusicService :
         ) {
             return
         }
-        if (!failure.isMediaSourceFailure) {
+        if (!PlaybackRecoveryPolicy.canRecover(failure)) {
             failure.cause?.let { cause ->
                 PlaybackErrorReporter.report(
                     cause,
@@ -958,7 +958,7 @@ class MusicService :
             return
         }
 
-        if (!PlaybackNetworkStateStore.current.connected) {
+        if (failure.isMediaSourceFailure && !PlaybackNetworkStateStore.current.connected) {
             combine(PlaybackNetworkStateStore.state, player.wantsPlaybackState) { network, playing ->
                 network.connected && playing
             }.first { it }
@@ -976,8 +976,10 @@ class MusicService :
         var failureCategory =
             failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
                 ?: lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
-                ?: PlaybackFailureClassifier.fromThrowable(lastFailure)
-        var budget = streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
+                ?: lastFailure.media3PlaybackFailureCategory()
+        var budget =
+            (streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime()))
+                .forPlaybackFailure(failure.playbackPositionMs, SystemClock.elapsedRealtime())
         var retryNetworkResource = true
         PlaybackEventLog.warn(
             kind = PlaybackEventKind.RECOVERY,
@@ -1087,7 +1089,6 @@ class MusicService :
                             "transport" to if (freshResource.isSabr) "SABR" else "Direct",
                         ),
                 )
-                streamRecoveryBudget = null
                 return
             }
 
@@ -1096,7 +1097,7 @@ class MusicService :
             lastHttpStatusCode = lastFailure.findMedia3HttpStatusCode() ?: lastFailure.findPlaybackHttpStatusCode()
             failureCategory =
                 lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
-                    ?: PlaybackFailureClassifier.fromThrowable(lastFailure)
+                    ?: lastFailure.media3PlaybackFailureCategory()
         }
 
         if (
