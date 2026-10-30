@@ -24,6 +24,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.home_load_item_failed
 import com.metrolist.shared.generated.resources.queued_downloads
 import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.removed_downloads
@@ -35,6 +36,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -42,6 +44,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -56,6 +59,7 @@ internal class MediaDownloadAction(
 @Composable
 internal fun rememberMediaDownloadAction(
     item: YTItem,
+    onDismiss: () -> Unit,
     onDownload: (() -> Unit)? = null,
     loadSongs: suspend () -> List<SongItem> = { loadMediaItemSongs(item) },
 ): MediaDownloadAction {
@@ -95,6 +99,8 @@ internal fun rememberMediaDownloadAction(
             }
         }
     }.collectAsState(initial = false)
+    var preparingRemoval by remember(item.id) { mutableStateOf(false) }
+    var awaitingPermission by remember(item.id) { mutableStateOf(false) }
     var pendingRemovalIds by remember(item.id) { mutableStateOf<Set<String>?>(null) }
 
     fun remove(ids: Set<String>) {
@@ -118,29 +124,40 @@ internal fun rememberMediaDownloadAction(
                 if (item is SongItem) {
                     remove(setOf(item.id))
                 } else {
+                    preparingRemoval = true
                     scope.launch {
-                        pendingRemovalIds =
-                            when {
-                                item is PlaylistItem && !item.id.startsWith("auto:") -> {
-                                    database.dao().playlistDownloadIds(item.id.removePrefix("VL")).toSet()
-                                }
+                        try {
+                            pendingRemovalIds =
+                                when {
+                                    item is PlaylistItem && !item.id.startsWith("auto:") -> {
+                                        database.dao().playlistDownloadIds(item.id.removePrefix("VL")).toSet()
+                                    }
 
-                                item is AlbumItem -> {
-                                    database.dao().albumDownloadIds(item.id).toSet()
-                                }
+                                    item is AlbumItem -> {
+                                        database.dao().albumDownloadIds(item.id).toSet()
+                                    }
 
-                                else -> {
-                                    loadSongs().mapTo(mutableSetOf()) { it.id } intersect
-                                        database
-                                            .dao()
-                                            .cachedAudioIdsByKind(KIND_DOWNLOAD)
-                                            .first()
-                                            .toSet()
+                                    else -> {
+                                        loadSongs().mapTo(mutableSetOf()) { it.id } intersect
+                                            database
+                                                .dao()
+                                                .cachedAudioIdsByKind(KIND_DOWNLOAD)
+                                                .first()
+                                                .toSet()
+                                    }
                                 }
-                            }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            Toast.makeText(context, getString(Res.string.home_load_item_failed, item.title), Toast.LENGTH_SHORT).show()
+                        } finally {
+                            preparingRemoval = false
+                        }
                     }
                 }
             } else {
+                awaitingPermission = true
+                var requestingPermission = true
                 requireDownloadNotifications {
                     if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
                     if (onDownload != null) {
@@ -157,10 +174,13 @@ internal fun rememberMediaDownloadAction(
                             refreshKey++
                         }
                     }
+                    awaitingPermission = false
+                    if (!requestingPermission) onDismiss()
                 }
+                requestingPermission = false
             }
         },
-        isConfirming = { pendingRemovalIds != null },
+        isConfirming = { preparingRemoval || awaitingPermission || pendingRemovalIds != null },
         confirmationDialog = { onConfirmed ->
             pendingRemovalIds?.let { ids ->
                 AlertDialog(

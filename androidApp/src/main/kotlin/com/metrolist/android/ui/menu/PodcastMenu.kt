@@ -18,7 +18,7 @@ fun PodcastMenu(
     onDownload: (() -> Unit)? = null,
     onRemoveFromLibrary: (() -> Unit)? = null,
 ) {
-    val download = rememberMediaDownloadAction(podcast, onDownload)
+    val download = rememberMediaDownloadAction(podcast, onDismiss, onDownload)
     val pin = rememberSpeedDialToggle(podcast)
     val model =
         podcastMediaMenuModel(

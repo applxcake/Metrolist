@@ -82,7 +82,7 @@ fun SongMenu(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val database: MusicDatabase = koinInject()
-    val downloadAction = rememberMediaDownloadAction(song, onDownload)
+    val downloadAction = rememberMediaDownloadAction(song, onDismiss, onDownload)
     val speedDialToggle = rememberSpeedDialToggle(song)
     val addToPlaylist = LocalPlaylistAdder.current
     val listenTogetherManager = LocalListenTogetherManager.current
@@ -103,7 +103,7 @@ fun SongMenu(
     val model =
         songMediaMenuModel(
             song = song,
-            onDismiss = onDismiss,
+            onDismiss = { if (!downloadAction.isConfirming()) onDismiss() },
             isLiked = isLiked,
             isDisliked = SongLikeState.isDisliked(song.id),
             isGuest = isGuest,
@@ -189,7 +189,7 @@ fun SongMenu(
                     },
                 ),
         )
-    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss) {
+    MediaMenuBottomSheet(model = model, onDismissRequest = { if (!downloadAction.isConfirming()) onDismiss() }) {
         MediaMenuSheetContent(model)
     }
 
