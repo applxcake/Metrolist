@@ -45,16 +45,15 @@ internal fun MobileStatisticsScreen(
 ) {
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
     var refreshKey by remember { mutableIntStateOf(0) }
-    val range = remember(period, refreshKey) { period.epochRange() }
     var snapshot by remember(database) { mutableStateOf<HistoryStatisticsSnapshot?>(null) }
     var isLoading by remember(database) { mutableStateOf(true) }
     var loadFailed by remember(database) { mutableStateOf(false) }
-    LaunchedEffect(database, range) {
+    LaunchedEffect(database, period, refreshKey) {
         database.historyChanges().collectLatest {
             isLoading = true
             loadFailed = false
             try {
-                snapshot = database.mobileHistoryStatisticsSnapshot(range.first + 1, range.second)
+                snapshot = database.loadMobileStatistics(period)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -158,8 +157,16 @@ internal fun MobileStatisticsScreen(
     )
 }
 
-private fun StatisticsPeriod.epochRange(): Pair<Long, Long> {
-    val now = Clock.System.now()
+internal suspend fun MusicDatabase.loadMobileStatistics(
+    period: StatisticsPeriod,
+    clock: Clock = Clock.System,
+): HistoryStatisticsSnapshot {
+    val range = period.epochRange(clock)
+    return mobileHistoryStatisticsSnapshot(range.first + 1, range.second)
+}
+
+private fun StatisticsPeriod.epochRange(clock: Clock): Pair<Long, Long> {
+    val now = clock.now()
     val zone = TimeZone.currentSystemDefault()
     val start =
         when (this) {
