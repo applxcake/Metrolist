@@ -8,6 +8,33 @@ import kotlin.test.assertTrue
 
 class MlxParserTest {
     @Test
+    fun jsonStructuralBudgetsRejectExcessLinesWordsAndLineText() {
+        fun document(lines: String) = """{"version":2,"lines":[$lines]}"""
+        val line = """{"text":"line"}"""
+        assertEquals(5000, MlxParser.parse(document(List(5000) { line }.joinToString(","))).lines.size)
+        assertTrue(MlxParser.parse(document(List(5001) { line }.joinToString(","))).lines.isEmpty())
+        val word = """{"text":"x","startMs":0,"endMs":1}"""
+        val words = List(10000) { word }.joinToString(",")
+        for (field in listOf("words", "backgroundWords", "romanizedWords")) {
+            val wordLine = """{"$field":[$words]}"""
+            assertEquals(2, MlxParser.parse(document("$wordLine,$wordLine")).lines.size)
+            val extraWord = """{"$field":[$word]}"""
+            assertTrue(MlxParser.parse(document("$wordLine,$wordLine,$extraWord")).lines.isEmpty())
+        }
+        val mixedWords = List(7000) { word }.joinToString(",")
+        val mixedLines = listOf("words", "backgroundWords", "romanizedWords").joinToString(",") { """{"$it":[$mixedWords]}""" }
+        assertTrue(MlxParser.parse(document(mixedLines)).lines.isEmpty())
+        val backgroundFallback = """{"backgroundText":"background","words":[$words]}"""
+        assertTrue(MlxParser.parse(document("$backgroundFallback,$backgroundFallback")).lines.isEmpty())
+        for (field in listOf("text", "backgroundText", "romanizedText", "translatedText")) {
+            assertEquals(1, MlxParser.parse(document("""{"$field":"${"x".repeat(16384)}"}""")).lines.size)
+            assertTrue(MlxParser.parse(document("""{"$field":"${"x".repeat(16385)}"}""")).lines.isEmpty())
+        }
+        val combined = """{"text":"${"x".repeat(10000)}","backgroundText":"${"x".repeat(10000)}"}"""
+        assertTrue(MlxParser.parse(document(combined)).lines.isEmpty())
+    }
+
+    @Test
     fun duplicateTimestampsMatchAuxiliaryLinesByOccurrence() {
         val document =
             MlxParser.parse(

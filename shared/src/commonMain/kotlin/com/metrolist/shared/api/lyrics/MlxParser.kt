@@ -51,9 +51,9 @@ import com.metrolist.shared.model.WordTimestamp
  */
 object MlxParser {
     private const val MAX_DOCUMENT_CHARS = 8 * 1024 * 1024
-    private const val MAX_LINES = 5_000
-    private const val MAX_LINE_CHARS = 16 * 1024
-    private const val MAX_WORD_MARKERS = 20_000
+    internal const val MAX_LINES = 5_000
+    internal const val MAX_LINE_CHARS = 16 * 1024
+    internal const val MAX_WORD_MARKERS = 20_000
 
     //  Regexes
 

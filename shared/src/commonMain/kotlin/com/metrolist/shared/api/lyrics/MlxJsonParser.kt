@@ -24,6 +24,23 @@ internal object MlxJsonParser {
         runCatching {
             val source = json.decodeFromString<JsonMlx>(text)
             if (source.version != 2 || source.lines.isEmpty()) return null
+            if (source.lines.size > MlxParser.MAX_LINES || source.parts.size > MlxParser.MAX_LINES ||
+                source.agents.size > MlxParser.MAX_LINES
+            ) {
+                return null
+            }
+            var words = 0
+            for (line in source.lines) {
+                words += line.words.size + line.backgroundWords.size + line.romanizedWords.size
+                if (line.backgroundWords.isEmpty() && !line.backgroundText.isNullOrBlank()) words++
+                if (words > MlxParser.MAX_WORD_MARKERS) return null
+                val chars =
+                    line.text.length.toLong() + line.backgroundText.orEmpty().length +
+                        line.romanizedText.orEmpty().length + line.translatedText.orEmpty().length +
+                        line.words.sumOf { it.text.length.toLong() } + line.backgroundWords.sumOf { it.text.length.toLong() } +
+                        line.romanizedWords.sumOf { it.text.length.toLong() }
+                if (chars > MlxParser.MAX_LINE_CHARS) return null
+            }
             val parts =
                 source.parts.map {
                     MlxSongPart(
