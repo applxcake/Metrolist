@@ -277,6 +277,15 @@ android {
     }
 
     sourceSets {
+        getByName("test").resources.srcDir(
+            rootProject
+                .project(
+                    ":shared",
+                ).layout.buildDirectory
+                .dir("generated/assets/copyAndroidMainComposeResourcesToAndroidAssets")
+                .get()
+                .asFile,
+        )
         getByName("benchmark") {
             kotlin.directories += "src/release/kotlin"
             manifest.srcFile("src/benchmark/AndroidManifest.xml")
@@ -431,4 +440,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 
     coreLibraryDesugaring(libs.desugaring)
+}
+
+tasks.matching { it.name.endsWith("UnitTestJavaRes") }.configureEach {
+    dependsOn(":shared:copyAndroidMainComposeResourcesToAndroidAssets")
 }

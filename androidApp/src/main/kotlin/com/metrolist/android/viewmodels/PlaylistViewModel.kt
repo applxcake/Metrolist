@@ -73,6 +73,12 @@ import java.util.IdentityHashMap
 class PlaylistViewModel(
     playlistId: String? = null,
     private val database: MusicDatabase,
+    private val findLocalPlaylist: suspend (String) -> Playlist? = { id ->
+        database.dao().findPlaylistEntity(id)?.let { database.dao().playlist(it.id).first() }
+    },
+    private val moveRemoteSong: suspend (String, String, String?) -> Result<Unit> = { id, song, successor ->
+        GlobalYouTubeRepository.instance.movePlaylistSong(id, song, successor)
+    },
 ) : ViewModel() {
     private val _playlistId = mutableStateOf(playlistId)
     val playlistId: State<String?> = _playlistId
@@ -111,9 +117,7 @@ class PlaylistViewModel(
     private val _downloadedSongIds = mutableStateOf<Set<String>>(emptySet())
     val downloadedSongIds: State<Set<String>> = _downloadedSongIds
 
-    private var pendingRemoteMove: PendingRemoteMove? = null
-    private var pendingRemoteMoveCommit = false
-    private var preparingRemoteMove = false
+    private var pendingReorder: (suspend () -> Unit)? = null
     private var remoteMovePreparationGeneration = 0L
     private val mutationMutex = Mutex()
     private val reorderMutex = mutationMutex
@@ -595,24 +599,24 @@ class PlaylistViewModel(
         val reorderedSongs = currentSongs.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
         if (reorderOriginalSongs == null) reorderOriginalSongs = currentSongs
         applyMoveToPresentation(currentSongs, reorderedSongs, fromIndex, toIndex)
-        pendingRemoteMove = null
-        pendingRemoteMoveCommit = false
-        preparingRemoteMove = true
         val preparationGeneration = ++remoteMovePreparationGeneration
 
         val movingSetVideoId = currentSongs[fromIndex].playlistSetVideoId
         val directRemoteId = playlistId.takeUnless { it.startsWith("LP") }
 
-        viewModelScope.launch {
-            try {
-                reorderMutex.withLock {
+        val originalSongs = reorderOriginalSongs ?: currentSongs
+        val movingMapId = localSongMapIds[currentSongs[fromIndex]]
+        val targetMapId = localSongMapIds[currentSongs[toIndex]]
+        pendingReorder = {
+            reorderMutex.withLock {
+                try {
                     val playlist = localPlaylistFor(playlistId)
                     val playlistSongs = playlist?.let { database.dao().playlistSongs(it.id).first() }.orEmpty()
                     val movingSong = currentSongs[fromIndex]
                     val targetSong = currentSongs[toIndex]
                     val maps = playlistSongs.map { it.map }
-                    val moving = findPlaylistSongMap(movingSong, localSongMapIds[movingSong], maps)
-                    val target = findPlaylistSongMap(targetSong, localSongMapIds[targetSong], maps)
+                    val moving = findPlaylistSongMap(movingSong, movingMapId, maps)
+                    val target = findPlaylistSongMap(targetSong, targetMapId, maps)
                     var successor = reorderedSongs.getOrNull(toIndex + 1)?.playlistSetVideoId
                     if (moving != null && target != null) {
                         val rawOrder = playlistSongs.map { it.map }.toMutableList()
@@ -627,21 +631,26 @@ class PlaylistViewModel(
                             }
                         }
                     }
+                    val remoteId = playlist?.playlist?.browseId ?: directRemoteId
+                    val localMovingSetVideoId = moving?.setVideoId ?: movingSetVideoId
+                    if (remoteId != null) {
+                        checkNotNull(localMovingSetVideoId)
+                        moveRemoteSong(remoteId, localMovingSetVideoId, successor).getOrThrow()
+                    }
                     if (playlist != null && moving != null && target != null) {
                         database.dao().move(playlist.id, moving.position, target.position)
                     }
-
-                    val remoteId = playlist?.playlist?.browseId ?: directRemoteId
-                    val localMovingSetVideoId = moving?.setVideoId ?: movingSetVideoId
-                    if (preparationGeneration == remoteMovePreparationGeneration && remoteId != null && localMovingSetVideoId != null) {
-                        pendingRemoteMove =
-                            PendingRemoteMove(remoteId, localMovingSetVideoId, successor, reorderOriginalSongs ?: currentSongs, playlistId)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Logger.e("PlaylistViewModel", "Playlist reorder failed", error)
+                    if (_playlistId.value == playlistId) {
+                        if (preparationGeneration == remoteMovePreparationGeneration) {
+                            publishLoadedSongs(originalSongs, _suggestions.value) { }
+                        }
+                        _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
+                        loadPlaylist()
                     }
-                }
-            } finally {
-                if (preparationGeneration == remoteMovePreparationGeneration) {
-                    preparingRemoteMove = false
-                    if (pendingRemoteMoveCommit) commitPreparedRemoteMove()
                 }
             }
         }
@@ -681,30 +690,10 @@ class PlaylistViewModel(
     }
 
     fun commitPendingReorder() {
-        viewModelScope.launch {
-            pendingRemoteMoveCommit = true
-            if (!preparingRemoteMove) commitPreparedRemoteMove()
-        }
-    }
-
-    private suspend fun commitPreparedRemoteMove() {
-        val move = pendingRemoteMove
-        pendingRemoteMove = null
-        pendingRemoteMoveCommit = false
+        val reorder = pendingReorder ?: return
+        pendingReorder = null
         reorderOriginalSongs = null
-        if (move == null) return
-        val generation = remoteMovePreparationGeneration
-        val result = GlobalYouTubeRepository.instance.movePlaylistSong(move.playlistId, move.setVideoId, move.successorSetVideoId)
-        if (_playlistId.value != move.sourcePlaylistId) return
-        if (result.isFailure) {
-            val ex = result.exceptionOrNull()
-            Logger.e("PlaylistViewModel", "commitPreparedRemoteMove failed: move=$move", ex)
-            if (generation == remoteMovePreparationGeneration) {
-                publishLoadedSongs(move.previousSongs, _suggestions.value) { }
-            }
-            _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
-            loadPlaylist()
-        }
+        viewModelScope.launch { reorder() }
     }
 
     fun renamePlaylist(
@@ -854,8 +843,7 @@ class PlaylistViewModel(
         }
     }
 
-    private suspend fun localPlaylistFor(id: String): Playlist? =
-        database.dao().findPlaylistEntity(id)?.let { database.dao().playlist(it.id).first() }
+    private suspend fun localPlaylistFor(id: String): Playlist? = findLocalPlaylist(id)
 
     private suspend fun cachePlaylist(
         requestedId: String,
@@ -874,14 +862,6 @@ internal suspend fun Job.joinSuccessfully(): Boolean {
 data class PlaylistOperationState(
     val inProgressSongIds: Set<String> = emptySet(),
     val message: String? = null,
-)
-
-private data class PendingRemoteMove(
-    val playlistId: String,
-    val setVideoId: String,
-    val successorSetVideoId: String?,
-    val previousSongs: List<SongItem>,
-    val sourcePlaylistId: String,
 )
 
 internal data class LoadedPlaylist(
