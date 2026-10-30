@@ -60,6 +60,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
@@ -110,6 +111,8 @@ interface PlayerPlatformServices {
     fun onMemoryPressure(trim: () -> Unit) {}
 
     fun shareText(text: String)
+
+    fun copyText(text: String) {}
 
     /** Looks up a Spotify Canvas clip URL, or null when the platform has no Spotify client. */
     suspend fun spotifyCanvas(
@@ -1174,10 +1177,27 @@ class PlayerViewModel(
         songId: String,
         useMetrolistDomain: Boolean = false,
     ) {
-        val url =
-            com.metrolist.shared.utils.ShareUrls
-                .song(songId, useMetrolistDomain)
+        val url = ShareUrls.song(songId, useMetrolistDomain)
         platform.shareText(url)
+    }
+
+    fun copySongLink(useMetrolistDomain: Boolean = false): String? {
+        val song = _uiState.value.currentSong ?: return null
+        return copySongLink(song.id, useMetrolistDomain)
+    }
+
+    fun copySongLink(
+        song: SongItem,
+        useMetrolistDomain: Boolean = false,
+    ): String = copySongLink(song.id, useMetrolistDomain)
+
+    private fun copySongLink(
+        songId: String,
+        useMetrolistDomain: Boolean = false,
+    ): String {
+        val url = ShareUrls.song(songId, useMetrolistDomain)
+        platform.copyText(url)
+        return url
     }
 
     fun toggleShuffle() {

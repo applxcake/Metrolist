@@ -1,5 +1,8 @@
 package com.metrolist.android.ui.menu
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,6 +39,7 @@ import com.metrolist.shared.ui.menu.EditSongDialog
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,6 +61,7 @@ fun SongMenu(
     onAddToPlaylist: (() -> Unit)? = null,
     onLike: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onAltShare: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
     onGoToArtist: ((String) -> Unit)? = null,
@@ -131,6 +136,12 @@ fun SongMenu(
                 }
             },
             onShare = onShare,
+            onAltShare =
+                onAltShare ?: {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Metrolist", ShareUrls.song(song.id, true)))
+                    Unit
+                },
             onSuggestToHost = {
                 AndroidListenTogetherManager.suggestTrack(song)
                 Toast.makeText(context, suggestedToHostText, Toast.LENGTH_SHORT).show()

@@ -472,6 +472,7 @@ class AndroidPlayerPlatform(
         onGoToAlbum: (() -> Unit)?,
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
+        onAltShare: (() -> Unit)?,
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     ) = AndroidQueueMenu(
@@ -493,6 +494,7 @@ class AndroidPlayerPlatform(
         onGoToAlbum = onGoToAlbum,
         onGoToArtist = onGoToArtist,
         onShare = onShare,
+        onAltShare = onAltShare,
         onDownload = onDownload,
         onNavigateToListenTogether = onNavigateToListenTogether,
     )

@@ -124,6 +124,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="metrolist.cc" />
+                <data android:host="feat-redesign2-metrosite.metrolist.workers.dev" />
                 <data android:pathPrefix="/listen" />
                 <data android:pathPrefix="/party" />
                 <data android:pathPrefix="/watch" />

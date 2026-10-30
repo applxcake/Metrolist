@@ -7,6 +7,9 @@
 
 package com.metrolist.android.ui.menu
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,7 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,6 +96,7 @@ fun QueueMenu(
     onGoToArtist: ((String) -> Unit)? = null,
     onLike: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onAltShare: (() -> Unit)? = null,
     onRefetch: (() -> Unit)? = null,
     onShowInfo: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
@@ -158,6 +167,13 @@ fun QueueMenu(
                                     action()
                                     onDismiss()
                                 },
+                                onLongClick =
+                                    onAltShare?.let { alt ->
+                                        {
+                                            alt()
+                                            onDismiss()
+                                        }
+                                    },
                             )
                         }
                     }
@@ -405,19 +421,38 @@ private fun QueueMenuHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QueueMenuActionButton(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
+    val hapticFeedback = LocalHapticFeedback.current
+    val shape = RoundedCornerShape(20.dp)
     Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier =
+            modifier
+                .semantics { role = Role.Button }
+                .clip(shape)
+                .then(
+                    if (onLongClick != null) {
+                        Modifier.combinedClickable(
+                            onClick = onClick,
+                            onLongClick = {
+                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onLongClick()
+                            },
+                        )
+                    } else {
+                        Modifier.clickable(onClick = onClick)
+                    },
+                ),
     ) {
         Column(
             modifier = Modifier.padding(top = 14.dp, start = 12.dp, bottom = 14.dp, end = 12.dp),

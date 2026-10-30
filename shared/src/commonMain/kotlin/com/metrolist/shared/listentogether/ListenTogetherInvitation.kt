@@ -9,7 +9,11 @@ fun parseListenTogetherInvitation(value: String): String? {
     val uri = runCatching { Url(value) }.getOrNull() ?: return null
     val code =
         when {
-            uri.protocol == URLProtocol.HTTPS && uri.host.equals("metrolist.cc", ignoreCase = true) &&
+            uri.protocol == URLProtocol.HTTPS &&
+                (
+                    uri.host.equals("metrolist.cc", ignoreCase = true) ||
+                        uri.host.equals("feat-redesign2-metrosite.metrolist.workers.dev", ignoreCase = true)
+                ) &&
                 uri.encodedPath.trim('/') == "listen" -> uri.parameters["code"]
 
             uri.protocol.name == "metrolist" && uri.host == "listen-together" -> uri.encodedPath.trim('/')

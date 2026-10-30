@@ -52,6 +52,7 @@ import com.metrolist.shared.ui.menu.rememberSpeedDialToggle
 import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -101,6 +102,7 @@ internal fun MobileItemMenu(
     onOpenAlbum: (String, String) -> Unit,
     onCopyText: (String) -> Unit,
     scope: CoroutineScope,
+    onShareText: ((String) -> Unit)? = null,
 ) {
     val inRoom by listenTogetherManager.isInRoom.collectAsState()
     val role by listenTogetherManager.role.collectAsState()
@@ -163,7 +165,10 @@ internal fun MobileItemMenu(
                             onDislike = { SongLikeState.toggleDislike(song) },
                             onStartRadio = { playbackController.startRadio(song) },
                             onShare = {
-                                onCopyText("https://music.youtube.com/watch?v=${song.id}")
+                                (onShareText ?: onCopyText).invoke(ShareUrls.song(song.id, false))
+                            },
+                            onAltShare = {
+                                onCopyText(ShareUrls.song(song.id, true))
                             },
                             onPlayNext = { playbackController.playNext(listOf(song)) },
                             onAddToQueue = { playbackController.addToQueue(listOf(song)) },

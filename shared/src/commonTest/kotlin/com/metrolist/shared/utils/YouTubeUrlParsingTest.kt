@@ -110,8 +110,28 @@ class YouTubeUrlParsingTest {
     @Test
     fun generatesExpectedShareUrls() {
         assertEquals("https://music.youtube.com/watch?v=123456789", ShareUrls.song("123456789", false))
-        assertEquals("https://metrolist.cc/watch?v=123456789", ShareUrls.song("123456789", true))
-        assertEquals("https://metrolist.cc/listen?code=listentogetherid", ShareUrls.party("listentogetherid", false))
-        assertEquals("https://metrolist.cc/party?r=listentogetherid", ShareUrls.party("listentogetherid", true))
+        assertEquals("https://feat-redesign2-metrosite.metrolist.workers.dev/watch?v=123456789", ShareUrls.song("123456789", true))
+        assertEquals(
+            "https://feat-redesign2-metrosite.metrolist.workers.dev/listen?code=listentogetherid",
+            ShareUrls.party("listentogetherid", false),
+        )
+        assertEquals(
+            "https://feat-redesign2-metrosite.metrolist.workers.dev/party?r=listentogetherid",
+            ShareUrls.party("listentogetherid", true),
+        )
+    }
+
+    @Test
+    fun parsesWorkersDevMetrolistUrls() {
+        val parsed = parseYouTubeUrl("https://feat-redesign2-metrosite.metrolist.workers.dev/watch?v=R93xV3v718s")
+        assertEquals("R93xV3v718s", assertIs<YouTubeUrlParser.ParsedUrl.Video>(parsed).id)
+        assertEquals(
+            "LISTENTOGETHERID",
+            extractListenTogetherRoomCode("https://feat-redesign2-metrosite.metrolist.workers.dev/party?r=listentogetherid"),
+        )
+        assertEquals(
+            "ROOM1234",
+            extractListenTogetherRoomCode("https://feat-redesign2-metrosite.metrolist.workers.dev/listen?code=ROOM1234"),
+        )
     }
 }

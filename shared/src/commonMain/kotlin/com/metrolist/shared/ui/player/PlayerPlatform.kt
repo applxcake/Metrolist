@@ -157,6 +157,7 @@ interface PlayerPlatform {
         onGoToAlbum: (() -> Unit)?,
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
+        onAltShare: (() -> Unit)? = null,
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     )

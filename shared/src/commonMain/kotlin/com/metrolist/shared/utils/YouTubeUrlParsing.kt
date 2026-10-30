@@ -38,7 +38,9 @@ fun normalizeMetrolistShareUrl(text: String): String {
         host == "localhost" ||
             host == "127.0.0.1" ||
             host == "metrolist.cc" ||
-            host.endsWith(".metrolist.cc")
+            host.endsWith(".metrolist.cc") ||
+            host == "feat-redesign2-metrosite.metrolist.workers.dev" ||
+            host.endsWith(".metrolist.workers.dev")
 
     if (isMetrolistHost) {
         val path = url.encodedPath
@@ -115,6 +117,8 @@ fun extractListenTogetherRoomCode(value: String?): String? {
         val isMetrolistHost =
             host == "metrolist.cc" ||
                 host.endsWith(".metrolist.cc") ||
+                host == "feat-redesign2-metrosite.metrolist.workers.dev" ||
+                host.endsWith(".metrolist.workers.dev") ||
                 host == "localhost" ||
                 host == "127.0.0.1"
 

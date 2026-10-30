@@ -1699,6 +1699,9 @@ fun QueueScreen(
                 onShare = {
                     viewModel.shareSong(song)
                 },
+                onAltShare = {
+                    viewModel.copySongLink(song, true)
+                },
                 onDownload = {
                     downloadQueueSongs(setOf(menuEntryKey))
                 },

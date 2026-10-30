@@ -178,6 +178,7 @@ internal class MobilePlayerPlatform(
                     onGoToArtist = onNavigateToArtist,
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onShare = viewModel::shareSong,
+                    onAltShare = { viewModel.copySongLink(true) },
                     additionalActions =
                         listOfNotNull(
                             playerSession?.takeUnless { isGuest }?.let {
@@ -314,6 +315,7 @@ internal class MobilePlayerPlatform(
         onGoToAlbum: (() -> Unit)?,
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
+        onAltShare: (() -> Unit)?,
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     ) {
@@ -331,6 +333,7 @@ internal class MobilePlayerPlatform(
                     onDislike = { SongLikeState.toggleDislike(song) },
                     onStartRadio = onStartRadio,
                     onShare = onShare,
+                    onAltShare = onAltShare,
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
                     downloadState = downloadState(isDownloaded),

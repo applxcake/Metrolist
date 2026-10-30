@@ -329,10 +329,18 @@ fun PlayerMenu(
                                         onDismiss()
                                     }
                                 },
-                                PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                                    playerViewModel.shareSong()
-                                    onDismiss()
-                                },
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.Share,
+                                    title = stringResource(Res.string.share),
+                                    onLongClick = {
+                                        playerViewModel.copySongLink(true)
+                                        onDismiss()
+                                    },
+                                    onClick = {
+                                        playerViewModel.shareSong()
+                                        onDismiss()
+                                    },
+                                ),
                             ),
                     )
                 }
