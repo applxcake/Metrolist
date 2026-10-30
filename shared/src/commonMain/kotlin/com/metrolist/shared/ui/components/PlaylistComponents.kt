@@ -45,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +54,6 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.edit_playlist_cover
-import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -208,11 +206,10 @@ fun PlaylistHeaderMedium(
                         modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
                     )
                 } else if (playlist?.isLocal == true) {
-                    Image(
-                        painterResource(Res.drawable.logo),
-                        null,
+                    LocalPlaylistArtwork(
+                        playlist.artworkThumbnails,
                         Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                        contentScale = ContentScale.Crop,
+                        fallbackUrl = playlist.thumbnail,
                     )
                 } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                     Surface(
@@ -232,6 +229,7 @@ fun PlaylistHeaderMedium(
                 } else {
                     PlaylistCoverImage(
                         url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                        previewUrl = previewThumbnail,
                         modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
                     )
                 }
@@ -341,7 +339,7 @@ private fun PlaylistHeaderCompact(
             } else if (!playlist?.customThumbnail.isNullOrBlank()) {
                 PlaylistCoverImage(url = playlist.customThumbnail, modifier = coverModifier)
             } else if (playlist?.isLocal == true) {
-                Image(painterResource(Res.drawable.logo), null, coverModifier, contentScale = ContentScale.Crop)
+                LocalPlaylistArtwork(playlist.artworkThumbnails, coverModifier, fallbackUrl = playlist.thumbnail)
             } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                 Surface(
                     modifier = coverModifier,
@@ -358,7 +356,11 @@ private fun PlaylistHeaderCompact(
                     }
                 }
             } else if (!playlist?.thumbnail.isNullOrBlank()) {
-                PlaylistCoverImage(url = highResolutionArtworkUrl(playlist.thumbnail), modifier = coverModifier)
+                PlaylistCoverImage(
+                    url = highResolutionArtworkUrl(playlist.thumbnail),
+                    modifier = coverModifier,
+                    previewUrl = previewThumbnail,
+                )
             }
             if (onEditCover != null &&
                 (
@@ -455,11 +457,10 @@ private fun PlaylistHeaderWide(
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
                 )
             } else if (playlist?.isLocal == true) {
-                Image(
-                    painterResource(Res.drawable.logo),
-                    null,
+                LocalPlaylistArtwork(
+                    playlist.artworkThumbnails,
                     Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                    contentScale = ContentScale.Crop,
+                    fallbackUrl = playlist.thumbnail,
                 )
             } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                 Surface(
@@ -479,6 +480,7 @@ private fun PlaylistHeaderWide(
             } else {
                 PlaylistCoverImage(
                     url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                    previewUrl = previewThumbnail,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
                 )
             }

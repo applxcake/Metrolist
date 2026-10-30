@@ -37,4 +37,24 @@ class LocalPlaylistArtworkTest {
         val remote = local.copy(id = "PLremote", thumbnail = "remote-cover", isLocal = false)
         assertSame(remote, remote.withLocalArtwork(songs))
     }
+
+    @Test
+    fun videoArtworkParticipatesInCollagesWithoutReplacingCustomCovers() {
+        val songs =
+            (1..4).map { index ->
+                SongItem(
+                    id = "video-$index",
+                    title = "Video $index",
+                    thumbnail = "video-cover-$index",
+                    artists = emptyList(),
+                    album = null,
+                    musicVideoType = "MUSIC_VIDEO_TYPE_OMV",
+                )
+            }
+        val local = PlaylistItem("LPvideos", "Videos", null, isLocal = true)
+        assertEquals(songs.map { it.thumbnail }, local.withLocalArtwork(songs).artworkThumbnails)
+
+        val custom = local.copy(customThumbnail = "https://mosaic.scdn.co/640/cover.jpg")
+        assertSame(custom, custom.withLocalArtwork(songs))
+    }
 }

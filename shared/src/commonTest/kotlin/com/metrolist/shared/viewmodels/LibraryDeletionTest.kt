@@ -86,7 +86,7 @@ class LibraryDeletionTest {
         val merged = mergeLibraryItems(listOf(local), listOf(remote)).single() as PlaylistItem
 
         assertTrue(merged.isLocal)
-        assertEquals(null, merged.thumbnail)
+        assertEquals("generated-collage", merged.thumbnail)
         assertEquals(local.artworkThumbnails, merged.artworkThumbnails)
         assertEquals(null, merged.customThumbnail)
 
@@ -94,6 +94,21 @@ class LibraryDeletionTest {
         val mergedExplicitCover = mergeLibraryItems(listOf(explicitCover), listOf(remote)).single() as PlaylistItem
         assertEquals("cover.jpg", mergedExplicitCover.thumbnail)
         assertEquals("cover.jpg", mergedExplicitCover.customThumbnail)
+    }
+
+    @Test
+    fun mergeLibraryItemsKeepsFreshRemoteCoversAndFallsBackToStoredArtwork() {
+        val stored = PlaylistItem("PL1", "Stored", "stored-cover")
+        val remote = stored.copy(thumbnail = "https://mosaic.scdn.co/640/current.jpg")
+
+        fun merged(
+            local: PlaylistItem,
+            account: PlaylistItem,
+        ) = (mergeLibraryItems(listOf(local), listOf(account)).single() as PlaylistItem).thumbnail
+
+        assertEquals(remote.thumbnail, merged(stored, remote))
+        assertEquals(stored.thumbnail, merged(stored, remote.copy(thumbnail = null)))
+        assertEquals("custom-cover", merged(stored.copy(customThumbnail = "custom-cover"), remote))
     }
 
     @Test

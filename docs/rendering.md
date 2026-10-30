@@ -6,6 +6,8 @@ Use this page when changing artwork, animated covers or system themes. Shared co
 
 Android and iOS share `ArtworkSizingInterceptor`. It chooses source-image resolution from the requested display size so a small thumbnail does not limit fullscreen artwork. Both use Coil's `Scale.FILL` for cropped images. Keep library artwork and container corner radii consistent through `ThumbnailCornerRadius`.
 
+Playlist covers preserve provider artwork, including 2×2 mosaics, without classifying image pixels or URLs. Local playlists without a custom cover use the first four distinct available track thumbnails, including music videos, in library cards and all header layouts. Custom and imported covers take precedence; missing or failed covers use the same Metrolist logo fallback. Library refreshes retain current account artwork ahead of older stored thumbnails.
+
 Previous artwork previews are displayed only while replacement artwork is loading. Player artwork also retains the loaded image during replacement requests instead of returning to a loading spinner. A failed replacement clears the preview and its blurred backdrop.
 
 Expanded player titles stay on one line and continuously marquee when they exceed the available width, including while playback is paused. Hidden players stop the marquee.

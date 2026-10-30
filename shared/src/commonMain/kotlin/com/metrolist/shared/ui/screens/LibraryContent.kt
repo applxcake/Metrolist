@@ -85,7 +85,6 @@ import com.metrolist.shared.constants.gridTileColumns
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.library_load_failed
-import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
 import com.metrolist.shared.generated.resources.try_again
@@ -898,10 +897,10 @@ private fun LibraryItem(
                 animatedVisibilityScope = this@LibraryCardLayout,
             )
 
-        val defaultLogoCover =
+        val localArtwork =
             (item as? PlaylistItem)
                 ?.takeIf { it.isLocal && it.customThumbnail.isNullOrBlank() }
-                ?.let { Res.drawable.logo }
+                ?.artworkThumbnails
         if (grid) {
             Column {
                 Box {
@@ -909,8 +908,7 @@ private fun LibraryItem(
                         title = item.displayTitle,
                         subtitle = subtitle,
                         thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
-                        localArtwork = null,
-                        cover = defaultLogoCover,
+                        localArtwork = localArtwork,
                         isPlaylistArtwork = item is PlaylistItem,
                         icon = null,
                         artistId = artistId,
@@ -931,8 +929,7 @@ private fun LibraryItem(
                         title = item.displayTitle,
                         subtitle = subtitle,
                         thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
-                        localArtwork = null,
-                        cover = defaultLogoCover,
+                        localArtwork = localArtwork,
                         isPlaylistArtwork = item is PlaylistItem,
                         icon = null,
                         artistId = artistId,

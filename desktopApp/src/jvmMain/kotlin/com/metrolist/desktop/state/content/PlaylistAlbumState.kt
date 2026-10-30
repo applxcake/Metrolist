@@ -146,7 +146,8 @@ object PlaylistAlbumState {
                             PlaylistItem(
                                 id = localPlaylist.playlist.browseId ?: localPlaylist.id,
                                 title = localPlaylist.title,
-                                thumbnail = thumbnailHint ?: localPlaylist.thumbnailUrl,
+                                thumbnail = localPlaylist.playlist.customThumbnailUrl ?: thumbnailHint ?: localPlaylist.thumbnailUrl,
+                                customThumbnail = localPlaylist.playlist.customThumbnailUrl,
                                 author = null,
                                 songCount = localSongs.size.toString(),
                                 isEditable = localPlaylist.playlist.isEditable,

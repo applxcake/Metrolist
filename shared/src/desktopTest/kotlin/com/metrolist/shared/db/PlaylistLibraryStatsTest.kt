@@ -80,7 +80,7 @@ class PlaylistLibraryStatsTest {
                 }
                 val thumbnails = listOf(null, "", "one", "one", "two", "three", "four", "five")
                 for ((index, thumbnail) in thumbnails.withIndex()) {
-                    dao.upsert(SongEntity(id = "song-$index", title = "$index", thumbnailUrl = thumbnail))
+                    dao.upsert(SongEntity(id = "song-$index", title = "$index", thumbnailUrl = thumbnail, isVideo = index % 2 == 0))
                     dao.insert(PlaylistSongMap(playlistId = "first", songId = "song-$index", position = index))
                     dao.insert(PlaylistSongMap(playlistId = "second", songId = "song-$index", position = thumbnails.lastIndex - index))
                 }
@@ -329,7 +329,7 @@ class PlaylistLibraryStatsTest {
                 assertEquals("2", playlists.getValue("filled").songCount)
                 assertEquals("0", playlists.getValue("empty").songCount)
                 assertEquals(listOf("first-cover", "second-cover"), playlists.getValue("filled").artworkThumbnails)
-                assertNull(playlists.getValue("filled").thumbnail, "Legacy local collage URLs should defer to the Metrolist logo")
+                assertEquals("legacy-collage", playlists.getValue("filled").thumbnail)
                 assertEquals("custom-cover.jpg", playlists.getValue("custom-cover").thumbnail)
                 assertEquals(emptyList(), playlists.getValue("empty").artworkThumbnails)
                 assertEquals(emptyList(), playlists.getValue("PLknown").artworkThumbnails)

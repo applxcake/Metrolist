@@ -1054,10 +1054,10 @@ fun Artwork(
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (cover != null) {
             Image(painterResource(cover), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (localArtwork != null) {
+            LocalPlaylistArtwork(localArtwork, Modifier.fillMaxSize(), fallbackUrl = thumbnail)
         } else if (isPlaylistArtwork) {
             PlaylistCoverImage(thumbnail, Modifier.fillMaxSize())
-        } else if (localArtwork != null) {
-            LocalPlaylistArtwork(Modifier.fillMaxSize())
         } else if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (icon != null) {
