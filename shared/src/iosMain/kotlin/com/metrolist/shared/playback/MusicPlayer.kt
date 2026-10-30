@@ -850,7 +850,7 @@ class MusicPlayer internal constructor(
             _currentSong.value?.let { emitQueuePlayback(it) }
             return
         }
-        if (isResourceReloadSeekPending) {
+        if (isResourceReloadSeekPending || !audioProcessingReady) {
             wantsPlayback = true
             _isPlaying.value = true
             updateNowPlayingInfo()
@@ -1354,6 +1354,7 @@ class MusicPlayer internal constructor(
         val incomingWasPlaying = crossfadeStartMs != null
         player = prepared.player
         if (playbackCapture === prepared.capture) playbackCache?.release(prepared.capture) else playbackCapture = prepared.capture
+        audioProcessingReady = prepared.audioProcessingReady
         audioTapInstalled = prepared.audioTapInstalled
         audioTapGain = prepared.audioTapGain
         preparedPlayback = null
@@ -1392,7 +1393,7 @@ class MusicPlayer internal constructor(
         isResourceReloadSeekPending = false
         resourceReloadFallback = null
         observePlayerItem(prepared.item)
-        if (!incomingWasPlaying && wantsPlayback) {
+        if (!incomingWasPlaying && wantsPlayback && audioProcessingReady) {
             configureAudioSession()
             player.play()
             if (_playbackSpeed.value != 1f) player.rate = _playbackSpeed.value
