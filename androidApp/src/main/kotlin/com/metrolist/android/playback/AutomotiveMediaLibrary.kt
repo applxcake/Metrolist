@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import android.content.Context
 import android.os.Bundle
+import android.util.LruCache
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
@@ -289,13 +290,25 @@ internal class AutomotiveMediaLibrary(
         val complete: Boolean get() = page?.hasMore == false
     }
 
-    private val mediaItems = ConcurrentHashMap<String, MediaItem>()
-    private val songsByMediaId = ConcurrentHashMap<String, SongItem>()
-    private val songsByVideoId = ConcurrentHashMap<String, SongItem>()
+    private val mediaItems =
+        object : LruCache<String, MediaItem>(MAX_QUEUE_CONTEXT_SONGS) {
+            override fun entryRemoved(
+                evicted: Boolean,
+                key: String,
+                oldValue: MediaItem,
+                newValue: MediaItem?,
+            ) {
+                if (newValue == null) {
+                    songQueuesByMediaId.remove(key)
+                    songQueueParents.remove(key)
+                    likedQueueContexts.remove(key)
+                }
+            }
+        }
     private val songQueuesByMediaId = ConcurrentHashMap<String, AutomotiveSongQueue>()
     private val remoteQueueParents = ConcurrentHashMap<String, AutomotiveSongQueue>()
     private val songQueueParents = ConcurrentHashMap<String, String>()
-    private val likedQueueContexts = mutableMapOf<String, AutomotiveSongQueue>()
+    private val likedQueueContexts = ConcurrentHashMap<String, AutomotiveSongQueue>()
     private val signedOutLocalLibrary: Boolean
         get() = Settings.shared.dataSyncId.isBlank() && !hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie)
     private var cachedLikeSource = likedQueueSource()
@@ -317,9 +330,7 @@ internal class AutomotiveMediaLibrary(
             songQueuesByMediaId.clear()
             songQueueParents.clear()
             likedQueueContexts.clear()
-            songsByMediaId.clear()
-            songsByVideoId.clear()
-            mediaItems.clear()
+            mediaItems.evictAll()
             searchResults.clear()
         }
         val source = likedQueueSource()
@@ -484,7 +495,11 @@ internal class AutomotiveMediaLibrary(
 
         AutomotiveMediaIds.youtubePlaylistId(parentId)?.let { playlistId ->
             return remotePlaylistChildren(playlistId, page, pageSize).also { items ->
-                items.forEach { songQueueParents[it.mediaId] = parentId }
+                items.forEach { item ->
+                    synchronized(mediaItems) {
+                        if (mediaItems[item.mediaId] != null) songQueueParents[item.mediaId] = parentId
+                    }
+                }
             }
         }
 
@@ -712,7 +727,7 @@ internal class AutomotiveMediaLibrary(
                     }
                 filterSongs(local.await() + remote.await()).distinctBy { it.id }.take(SEARCH_LIMIT)
             }
-        songs.forEach(::cacheSong)
+        songs.forEach { song(it) }
         if (searchResults.size >= MAX_CACHED_SEARCHES) {
             searchResults.keys.firstOrNull()?.let(searchResults::remove)
         }
@@ -802,7 +817,7 @@ internal class AutomotiveMediaLibrary(
             request.bestMatch(artists)?.let { artist ->
                 val songs =
                     collectionChildren(AutomotiveMediaIds.artist(artist.id), Int.MAX_VALUE, false)
-                        .mapNotNull { songsByMediaId[it.mediaId] }
+                        .mapNotNull(::cachedOrTaggedSong)
                 if (songs.isNotEmpty()) return AutomotiveVoiceQueue(songs)
             }
         }
@@ -816,7 +831,7 @@ internal class AutomotiveMediaLibrary(
             request.bestMatch(albums)?.let { album ->
                 val songs =
                     collectionChildren(AutomotiveMediaIds.album(album.id), Int.MAX_VALUE, false)
-                        .mapNotNull { songsByMediaId[it.mediaId] }
+                        .mapNotNull(::cachedOrTaggedSong)
                 if (songs.isNotEmpty()) return AutomotiveVoiceQueue(songs)
             }
         }
@@ -926,6 +941,14 @@ internal class AutomotiveMediaLibrary(
             val index = songs.indexOfFirst { it.id == selection.songId }.takeIf { it >= 0 } ?: return null
             return AutomotiveSongQueue(songs, index)
         }
+        if (selection?.parentId?.startsWith("auto:search:") == true && songQueuesByMediaId[mediaItem.mediaId] == null) {
+            val songs = searchSongs(selection.parentId.removePrefix("auto:search:"))
+            val index =
+                selection.index.takeIf { songs.getOrNull(it)?.id == selection.songId }
+                    ?: songs.indexOfFirst { it.id == selection.songId }.takeIf { it >= 0 }
+                    ?: return null
+            return AutomotiveSongQueue(songs, index)
+        }
         val parent = songQueueParents[mediaItem.mediaId] ?: selection?.parentId?.takeUnless { it.startsWith("auto:search:") }
         if (!isNetworkConnected() ||
             (songQueuesByMediaId[mediaItem.mediaId] == null && parent?.let(remoteQueueParents::get) == null)
@@ -946,7 +969,7 @@ internal class AutomotiveMediaLibrary(
                 suspend fun load(limit: Int): Pair<AutomotiveSongQueue?, List<SongItem>> {
                     val items = children(parent, 0, limit)
                     val remoteQueue = remoteQueueParents[parent].takeIf { remotePlaylist }
-                    return remoteQueue to (remoteQueue?.songs ?: items.mapNotNull { songsByMediaId[it.mediaId] })
+                    return remoteQueue to (remoteQueue?.songs ?: items.mapNotNull(::cachedOrTaggedSong))
                 }
                 var (remoteQueue, songs) = load(pageSize)
                 // A changed playlist may move the selected song beyond the original page.
@@ -977,24 +1000,36 @@ internal class AutomotiveMediaLibrary(
         return songQueuesByMediaId[mediaItem.mediaId]
     }
 
-    fun resolveCachedSong(mediaItem: MediaItem): SongItem? =
-        songsByMediaId[mediaItem.mediaId]
-            ?: AutomotiveMediaIds.songId(mediaItem.mediaId)?.let(songsByVideoId::get)
-            ?: mediaItem.mediaId.takeUnless { AutomotiveMediaIds.queueSong(it) != null }?.let(songsByVideoId::get)
+    private fun cachedSong(mediaId: String): SongItem? = mediaItems[mediaId]?.localConfiguration?.tag as? SongItem
+
+    fun resolveCachedSong(mediaItem: MediaItem): SongItem? {
+        cachedSong(mediaItem.mediaId)?.let { return it }
+        if (AutomotiveMediaIds.queueSong(mediaItem.mediaId) != null) return null
+        val videoId = AutomotiveMediaIds.songId(mediaItem.mediaId) ?: mediaItem.mediaId
+        return cachedSong(AutomotiveMediaIds.song(videoId))
+    }
+
+    // Items built in this call retain their songs even when a large page exceeds the session cache.
+    private fun cachedOrTaggedSong(item: MediaItem): SongItem? = item.localConfiguration?.tag as? SongItem ?: resolveCachedSong(item)
 
     private suspend fun resolveSong(mediaId: String): SongItem? {
-        songsByMediaId[mediaId]?.let { return it }
-        songsByVideoId[mediaId]?.let { return it }
+        cachedSong(mediaId)?.let { return it }
         if (AutomotiveMediaIds.queueSong(mediaId) != null) return null
+        val selection = AutomotiveMediaIds.browseSong(mediaId)
         val videoId =
             AutomotiveMediaIds.songId(mediaId)
                 ?: mediaId.takeIf { !it.startsWith("auto:") }
                 ?: return null
-        songsByVideoId[videoId]?.let { return it }
-        val local = database.dao().getSongById(videoId)?.toSongItem() ?: return null
-        return local
-            .takeUnless(BlockedContent::isBlocked)
-            ?.also(::cacheSong)
+        cachedSong(AutomotiveMediaIds.song(videoId))?.let { return it }
+        val local =
+            database.dao().getSongById(videoId)?.toSongItem()
+                ?: selection
+                    ?.parentId
+                    ?.takeIf { it.startsWith("auto:search:") }
+                    ?.removePrefix("auto:search:")
+                    ?.let { query -> searchSongs(query).firstOrNull { it.id == videoId } }
+                ?: return null
+        return local.takeUnless(BlockedContent::isBlocked)?.also { song(it) }
     }
 
     private suspend fun collectionChildren(
@@ -1180,13 +1215,11 @@ internal class AutomotiveMediaLibrary(
         val offset = (page.toLong() * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         return AutomotivePaging.page(songs, page, pageSize).mapIndexed { index, track ->
             val mediaId = AutomotiveMediaIds.browseSong(parent, offset + index, track.id)
-            songQueueParents[mediaId] = parent
-            songsByMediaId[mediaId] = track
             song(track)
                 .buildUpon()
                 .setMediaId(mediaId)
                 .build()
-                .also { mediaItems[mediaId] = it }
+                .also { cacheMediaItem(it) }
         }
     }
 
@@ -1235,54 +1268,45 @@ internal class AutomotiveMediaLibrary(
 
     private fun filterSongs(songs: List<SongItem>): List<SongItem> = BlockedContent.filterSongs(songs)
 
-    private fun cacheSong(song: SongItem) {
-        val mediaId = AutomotiveMediaIds.song(song.id)
-        songsByMediaId[mediaId] = song
-        songsByVideoId[song.id] = song
-    }
+    private fun cacheMediaItem(item: MediaItem) =
+        synchronized(mediaItems) {
+            mediaItems.put(item.mediaId, item)
+        }
 
     private fun cacheSongQueue(
         items: List<MediaItem>,
         parentId: String,
         liked: Boolean = false,
     ): List<MediaItem> {
-        val songs = items.mapNotNull { songsByMediaId[it.mediaId] }
+        val songs = items.mapNotNull(::cachedOrTaggedSong)
         if (songs.isEmpty()) return items
-        if (songQueuesByMediaId.size + songs.size > MAX_QUEUE_CONTEXT_SONGS) {
-            songQueuesByMediaId.clear()
-            songQueueParents.clear()
-            likedQueueContexts.clear()
-        }
         var index = 0
         return items.map { item ->
-            val song = songsByMediaId[item.mediaId] ?: return@map item
+            val song = cachedOrTaggedSong(item) ?: return@map item
             val mediaId = AutomotiveMediaIds.browseSong(parentId, index, song.id)
             val context = AutomotiveSongQueue(songs, index++)
-            if (songQueuesByMediaId.size < MAX_QUEUE_CONTEXT_SONGS) songQueuesByMediaId[mediaId] = context
-            if (!parentId.startsWith("auto:search:")) songQueueParents[mediaId] = parentId
-            songsByMediaId[mediaId] = song
-            if (liked &&
-                songQueuesByMediaId[mediaId] === context
-            ) {
-                likedQueueContexts[mediaId] = context
-            } else {
-                likedQueueContexts.remove(mediaId)
-            }
             item
                 .buildUpon()
                 .setMediaId(mediaId)
                 .build()
-                .also { mediaItems[mediaId] = it }
+                .also { cached ->
+                    synchronized(mediaItems) {
+                        cacheMediaItem(cached)
+                        songQueuesByMediaId[mediaId] = context
+                        if (!parentId.startsWith("auto:search:")) songQueueParents[mediaId] = parentId
+                        if (liked) likedQueueContexts[mediaId] = context else likedQueueContexts.remove(mediaId)
+                    }
+                }
         }
     }
 
     private fun song(song: SongItem): MediaItem {
-        cacheSong(song)
         val mediaId = AutomotiveMediaIds.song(song.id)
         return MediaItem
             .Builder()
             .setMediaId(mediaId)
             .setUri("metrolist://${song.id}")
+            .setTag(song)
             .setCustomCacheKey(song.id)
             .setMediaMetadata(
                 MediaMetadata
@@ -1298,7 +1322,7 @@ internal class AutomotiveMediaLibrary(
                     .setIsPlayable(true)
                     .build(),
             ).build()
-            .also { mediaItems[mediaId] = it }
+            .also { cacheMediaItem(it) }
     }
 
     private fun pinnedPlaylist(playlist: AutomotivePinnedPlaylist): MediaItem {
@@ -1374,7 +1398,7 @@ internal class AutomotiveMediaLibrary(
                         },
                     ).build(),
             ).build()
-            .also { mediaItems[mediaId] = it }
+            .also { cacheMediaItem(it) }
 
     private companion object {
         const val SEARCH_LIMIT = 100

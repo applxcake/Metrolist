@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import android.content.ContextWrapper
 import android.content.res.Resources
+import android.util.LruCache
 import androidx.media3.common.MediaItem
 import androidx.room.Room
 import coil3.ImageLoader
@@ -57,6 +58,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -64,6 +66,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -140,6 +143,78 @@ class AutomotiveBrowseTest {
     }
 
     private fun library() = AutomotiveMediaLibrary(context, database, repository)
+
+    @Test
+    fun evictedMediaDropsSongAndQueueAliasesAndRebuildsSelection() =
+        runBlocking {
+            val library = library()
+            val selected = library.children(AutomotiveMediaIds.LIKED, 0, 20).first()
+            assertNotNull(library.resolveCachedSong(selected))
+            repeat(2_100) { index ->
+                library.playableItem(SongItem("cache-$index", "Track", null, emptyList(), null))
+            }
+            val cache = ReflectionHelpers.getField<LruCache<String, *>>(library, "mediaItems")
+            assertEquals(2_000, cache.size())
+            assertNull(library.resolveCachedSong(selected))
+            for (name in listOf("songQueuesByMediaId", "songQueueParents", "likedQueueContexts")) {
+                assertFalse(ReflectionHelpers.getField<Map<String, *>>(library, name).containsKey(selected.mediaId))
+            }
+            assertEquals("song", library.resolveSong(selected)?.id)
+            assertEquals(
+                "song",
+                library
+                    .resolveSongQueue(selected)
+                    ?.songs
+                    ?.first()
+                    ?.id,
+            )
+            assertTrue(cache.size() <= 2_000)
+        }
+
+    @Test
+    fun querySpecificAliasesAreEvictedAndOldSearchSelectionsCanBeRebuilt() =
+        runBlocking {
+            val library = AutomotiveMediaLibrary(context, database, repository, { false })
+            val selected = library.search("Song", 0, 20).first()
+            repeat(2_100) { index -> library.search("Song" + " ".repeat(index + 1), 0, 20) }
+            val cache = ReflectionHelpers.getField<LruCache<String, *>>(library, "mediaItems")
+            assertEquals(2_000, cache.size())
+            assertFalse(cache.snapshot().containsKey(selected.mediaId))
+            for (name in listOf("songQueuesByMediaId", "songQueueParents", "likedQueueContexts")) {
+                val entries = ReflectionHelpers.getField<Map<String, *>>(library, name)
+                assertTrue(entries.size <= 2_000)
+                assertFalse(entries.containsKey(selected.mediaId))
+            }
+            assertEquals(
+                "song",
+                library
+                    .resolveSongQueue(selected)
+                    ?.songs
+                    ?.first()
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun largeBrowseBatchRetainsEveryQueueSongWhileSessionCacheStaysBounded() =
+        runBlocking {
+            val songs = List(2_100) { SongItem("large-$it", "Track $it", null, emptyList(), null) }
+            val library = library()
+            val items = songs.map(library::playableItem)
+            val cached =
+                ReflectionHelpers.callInstanceMethod<List<MediaItem>>(
+                    library,
+                    "cacheSongQueue",
+                    ReflectionHelpers.ClassParameter.from(List::class.java, items),
+                    ReflectionHelpers.ClassParameter.from(String::class.java, "auto:search:large"),
+                    ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, false),
+                )
+            val selected = cached.last()
+            val queue = library.resolveSongQueue(selected)!!
+            assertEquals(songs, queue.songs)
+            assertEquals(songs.lastIndex, queue.startIndex)
+            assertEquals(2_000, ReflectionHelpers.getField<LruCache<String, *>>(library, "mediaItems").size())
+        }
 
     @Test
     fun homeRecommendationsRemainBrowsableWhenThereAreNoSongShelves() =
