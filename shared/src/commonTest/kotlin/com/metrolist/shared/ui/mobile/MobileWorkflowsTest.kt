@@ -21,6 +21,49 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class MobileWorkflowsTest {
     @Test
+    fun largeBatchRetainsProgressThroughFailureAndDuplicateApproval() =
+        runTest {
+            val playlist = PlaylistEntity(id = "large", name = "Large")
+            val songs = List(10_000) { SongItem("song$it", "Song $it", null, emptyList(), null) }
+            val saved = mutableListOf<SongItem>()
+            var fail = true
+            val workflow =
+                MobilePlaylistWorkflow(backgroundScope, { _, _ -> Result.success(playlist) }) { _, song, allowDuplicate ->
+                    when {
+                        song == songs[5000] && fail -> {
+                            Result.failure(IllegalStateException())
+                        }
+
+                        song == songs[7500] && !allowDuplicate -> {
+                            Result.failure(PlaylistSongAlreadyPresentException())
+                        }
+
+                        else -> {
+                            saved += song
+                            Result.success(Unit)
+                        }
+                    }
+                }
+            workflow.select(songs)
+            workflow.addTo(playlist)
+            runCurrent()
+            assertEquals(songs.take(5000), saved)
+            assertEquals(songs[5000], workflow.song)
+            assertEquals(5000, workflow.songs.size)
+            fail = false
+            workflow.addTo(playlist)
+            runCurrent()
+            assertEquals(playlist, workflow.duplicate)
+            assertEquals(songs[7500], workflow.song)
+            workflow.addTo(playlist, allowDuplicate = true)
+            runCurrent()
+            assertEquals(songs, saved)
+            assertEquals(PlaylistAddCompletion("Large", 10_000), workflow.completion)
+            assertTrue(workflow.songs.isEmpty())
+            assertNull(workflow.song)
+        }
+
+    @Test
     fun failedBrowserLaunchClearsOnlyTheSessionThatAttemptedIt() {
         val errors = mutableListOf<String>()
         val workflow = MobileAccountWorkflow(error = { errors += it })

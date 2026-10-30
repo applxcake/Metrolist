@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.mobile
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,9 +33,10 @@ internal class MobilePlaylistWorkflow(
     private val canCreateRemote: () -> Boolean = { false },
     private val add: suspend (PlaylistEntity, SongItem, Boolean) -> Result<Unit>,
 ) {
-    var songs by mutableStateOf<List<SongItem>>(emptyList())
-        private set
-    val song: SongItem? get() = songs.firstOrNull()
+    private var batch by mutableStateOf<List<SongItem>>(emptyList())
+    private var nextIndex by mutableIntStateOf(0)
+    val songs: List<SongItem> get() = batch.subList(nextIndex, batch.size)
+    val song: SongItem? get() = batch.getOrNull(nextIndex)
     var creating by mutableStateOf(false)
         private set
     var name by mutableStateOf("")
@@ -60,7 +62,8 @@ internal class MobilePlaylistWorkflow(
 
     fun select(songs: List<SongItem>) {
         if (busy) return
-        this.songs = songs.toList()
+        batch = songs.toList()
+        nextIndex = 0
         added = 0
         destinationId = null
         failed = false
@@ -70,7 +73,8 @@ internal class MobilePlaylistWorkflow(
 
     fun dismissSong() {
         if (!busy) {
-            songs = emptyList()
+            batch = emptyList()
+            nextIndex = 0
             duplicate = null
             failed = false
         }
@@ -147,7 +151,7 @@ internal class MobilePlaylistWorkflow(
             val result = add(playlist, songs.first(), allowCurrentDuplicate)
             when {
                 result.isSuccess -> {
-                    songs = songs.drop(1)
+                    nextIndex++
                     allowCurrentDuplicate = false
                     added += 1
                 }
@@ -164,6 +168,8 @@ internal class MobilePlaylistWorkflow(
             }
         }
         completion = PlaylistAddCompletion(playlist.name, added)
+        batch = emptyList()
+        nextIndex = 0
     }
 }
 
