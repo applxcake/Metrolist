@@ -611,6 +611,7 @@ fun PlayerScreen(
         if (renderAnimatedCover && !uiState.isLyricsVisible && currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC) {
             canvasLayers.Render(
                 current = currentCanvasLayer,
+                playing = isPlaying,
                 onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
                 modifier = artworkModifier,
             )
@@ -871,7 +872,7 @@ fun PlayerScreen(
                 }
 
             CompositionLocalProvider(
-                LocalPlayerContentActive provides playerContentState.isActive,
+                LocalPlayerContentActive provides contentActive,
                 LocalPlayerPositionActive provides playerContentState.isPositionActive,
                 LocalPlayerBackgroundAnimating provides (contentActive && isPlaying),
             ) {
@@ -938,6 +939,7 @@ fun PlayerScreen(
                                                     { modifier, onFrame ->
                                                         canvasLayers.Render(
                                                             current = currentCanvasLayer,
+                                                            playing = isPlaying,
                                                             onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
                                                             modifier = modifier,
                                                             onFrame = onFrame,
@@ -996,6 +998,7 @@ fun PlayerScreen(
                                     Box(Modifier.fillMaxSize()) {
                                         canvasLayers.Render(
                                             current = currentCanvasLayer,
+                                            playing = isPlaying,
                                             onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
                                             modifier = Modifier.fillMaxSize(),
                                         )

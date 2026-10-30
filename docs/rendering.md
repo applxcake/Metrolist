@@ -28,6 +28,8 @@ Liquid rotation follows playback and visibility. Pause must preserve its angle; 
 
 Desktop lyrics-drawer gradients and liquid backgrounds follow actual playback, retaining their animation phase while paused. Each desktop window independently suspends artwork video, background and wave clocks, and progress interpolation when hidden or minimized, including Hyprland workspace hiding. Showing a window resumes its retained cover decoder and refreshes progress from the current playback sample; keyboard focus does not determine visibility.
 
+Shared player canvas layers follow playback pause and the uncovered player activity state. Expanding the queue pauses all retained and fading cover layers; collapsing it resumes them when playback is active. Pausing retains the cover frame and presentation state.
+
 ## Playback progress
 
 Playback samples retain their original precision for lyrics, crossfade timing, reporting, casting and video. The shared mobile player's slider and Android mini-player filter display progress to the nearest physical pixel before writing Compose state. Slider resolution follows its measured width; the modern mini-player uses its ring circumference and the vintage mini-player uses its bar width. Elapsed labels and accessibility descriptions use whole seconds from the original position, independently of the rounded track. Dragging and seek commands retain their original precision.

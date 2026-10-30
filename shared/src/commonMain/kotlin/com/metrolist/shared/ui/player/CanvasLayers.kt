@@ -106,6 +106,7 @@ internal class CanvasLayers {
     @Composable
     fun Render(
         current: CanvasLayer?,
+        playing: Boolean,
         modifier: Modifier = Modifier,
         onFrame: ((ImageBitmap?) -> Unit)? = null,
         onError: (CanvasLayer) -> Unit = {},
@@ -139,7 +140,7 @@ internal class CanvasLayers {
                                 ?.resource
                                 ?.headers
                                 .orEmpty(),
-                        playing = layer.key == current?.key || layer.key == retained?.key || layer.key == fading?.key,
+                        playing = playing,
                         onFrame = if (layer.key == current?.key) onFrame else null,
                         onReadyChanged = { ready = if (it) ready + layer.key else ready - layer.key },
                         onError = {
