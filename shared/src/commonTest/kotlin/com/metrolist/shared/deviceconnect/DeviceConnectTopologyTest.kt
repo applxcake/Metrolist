@@ -40,6 +40,42 @@ class DeviceConnectTopologyTest {
         }
 
     @Test
+    fun repeatedControllerSkipsKeepPlaybackOnTheAudibleTarget() =
+        runTest {
+            val devices = devices()
+            val controller = devices.getValue("a")
+            val target = devices.getValue("b")
+            val song =
+                target.port.state.queue.displayedItems
+                    .single()
+            val songs = listOf(song, song.copy(id = "second"), song.copy(id = "third"))
+            target.port.state = target.port.state.copy(queue = MusicQueueSnapshot(songs, songs, 0))
+            try {
+                controller.remote.discoverPlayback()
+                runCurrent()
+                val session = target.remote.state.value.sessionId
+                for (index in 1..songs.lastIndex) {
+                    assertTrue(controller.remote.intercept(DcPlaybackCommand(DcPlaybackAction.NEXT)))
+                    runCurrent()
+
+                    assertEquals(index, target.port.state.queue.currentIndex)
+                    assertEquals(index, controller.port.state.queue.currentIndex)
+                    assertTrue(target.port.state.playing)
+                    assertTrue(target.port.audioOutputEnabled)
+                    assertFalse(controller.port.audioOutputEnabled)
+                    assertEquals(session, target.remote.state.value.sessionId)
+                    assertEquals("b", controller.remote.state.value.targetId)
+                    assertEquals(index, target.port.mediaLoads)
+                    assertEquals(0, controller.port.mediaLoads)
+                    assertEquals(null, target.remote.state.value.error)
+                    assertEquals(null, controller.remote.state.value.error)
+                }
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    @Test
     fun transferToExistingControllerReleasesOtherControllersAndCompletesHandoff() =
         runTest {
             val devices = devices()
@@ -116,6 +152,10 @@ class DeviceConnectTopologyTest {
         var state: DcLocalPlaybackState,
     ) : DeviceConnectPlaybackPort {
         private var controlling = false
+        var audioOutputEnabled = true
+            private set
+        var mediaLoads = 0
+            private set
 
         override suspend fun snapshot(): DcLocalPlaybackState = state
 
@@ -124,7 +164,10 @@ class DeviceConnectTopologyTest {
             positionMs: Long,
             shouldCommit: () -> Boolean,
         ) {
-            if (shouldCommit()) state = snapshot.playback.copy(positionMs = positionMs)
+            if (shouldCommit()) {
+                mediaLoads++
+                state = snapshot.playback.copy(positionMs = positionMs, ready = true)
+            }
         }
 
         override suspend fun setControllerPlayback(playback: DcLocalPlaybackState?) {
@@ -144,6 +187,8 @@ class DeviceConnectTopologyTest {
             state = state.copy(speed = speed)
         }
 
-        override suspend fun setAudioOutputEnabled(enabled: Boolean) = Unit
+        override suspend fun setAudioOutputEnabled(enabled: Boolean) {
+            audioOutputEnabled = enabled
+        }
     }
 }

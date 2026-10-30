@@ -66,6 +66,8 @@ class ExoPlaybackPlayerTest {
             val second = song().copy(id = "second")
             val songs = listOf(first, second, second)
             player.setQueue(songs)
+            player.setVolume(0.6f)
+            player.setAudioOutputEnabled(true)
             val primary = underlyingPlayer()
             var previousInstance = player.currentPlaybackInstanceId
             for ((index, track) in songs.withIndex()) {
@@ -82,6 +84,8 @@ class ExoPlaybackPlayerTest {
 
                 assertTrue("Queue selection must not wait for a speculative replacement player", prepared)
                 assertSame(primary, underlyingPlayer())
+                assertEquals(0.6f, underlyingPlayer().volume, 0f)
+                assertEquals(0.6f, player.volume.value, 0f)
                 assertEquals(track.id, player.currentSong.value?.id)
                 assertEquals(index, player.currentMediaItemIndex.value)
                 assertEquals(0L, player.getRealtimePositionMs())
