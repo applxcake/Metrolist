@@ -194,11 +194,16 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
 
 internal fun getIosDatabaseBuilder(path: String): RoomDatabase.Builder<MusicDatabase> {
     if (NSFileManager.defaultManager.fileExistsAtPath(path)) {
-        BundledSQLiteDriver().open(path, SQLITE_OPEN_READONLY).use { connection ->
-            connection.prepare("PRAGMA user_version").use { statement ->
-                if (statement.step()) checkDatabaseVersion(statement.getLong(0).toInt())
-            }
-        }
+        val version =
+            runCatching {
+                BundledSQLiteDriver().open(path, SQLITE_OPEN_READONLY).use { connection ->
+                    connection.prepare("PRAGMA user_version").use { statement ->
+                        if (statement.step()) statement.getLong(0).toInt() else null
+                    }
+                }
+            }.getOrNull()
+        // An unreadable version must leave the existing library recovery path reachable.
+        version?.let(::checkDatabaseVersion)
     }
     return Room
         .databaseBuilder<MusicDatabase>(name = path)

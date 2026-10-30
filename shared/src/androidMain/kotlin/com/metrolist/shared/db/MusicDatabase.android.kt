@@ -498,8 +498,11 @@ fun checkAndroidDatabaseVersion(context: Context) {
     val dbFile = context.getDatabasePath("song.db")
     if (dbFile.isFile) {
         // Read-only SQLite sees a newer version still in the WAL without checkpointing it.
-        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY) { }.use {
-            checkDatabaseVersion(it.version)
-        }
+        val version =
+            runCatching {
+                SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY) { }.use { it.version }
+            }.getOrNull()
+        // An unreadable version must leave the existing library recovery path reachable.
+        version?.let(::checkDatabaseVersion)
     }
 }

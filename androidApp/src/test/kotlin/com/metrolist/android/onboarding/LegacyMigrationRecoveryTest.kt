@@ -2,6 +2,7 @@ package com.metrolist.android.onboarding
 
 import android.database.sqlite.SQLiteDatabase
 import com.metrolist.shared.db.DATABASE_VERSION
+import com.metrolist.shared.db.checkAndroidDatabaseVersion
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.runBlocking
@@ -30,6 +31,9 @@ class LegacyMigrationRecoveryTest {
                 original.parentFile?.mkdirs()
                 val bytes = "unreadable legacy database".toByteArray()
                 original.writeBytes(bytes)
+                checkAndroidDatabaseVersion(context)
+                assertArrayEquals(bytes, original.readBytes())
+                assertFalse(OnboardingManager(context).isComplete)
                 val migration = LegacyInstallMigration(context)
                 assertTrue(migration.hasLegacyInstallation())
                 assertTrue(migration.migrate().isFailure)

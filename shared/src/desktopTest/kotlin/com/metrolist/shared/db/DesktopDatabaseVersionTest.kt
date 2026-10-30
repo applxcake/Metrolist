@@ -12,6 +12,41 @@ import kotlin.test.assertTrue
 
 class DesktopDatabaseVersionTest {
     @Test
+    fun unreadableVersionDoesNotBlockRoomOrChangeTheFile() {
+        val directory = createTempDirectory("database-version-corrupt").toFile()
+        try {
+            val file = File(directory, "library.db")
+            val bytes = "unreadable legacy database".toByteArray()
+            file.writeBytes(bytes)
+            getDesktopDatabaseBuilder(file)
+            assertContentEquals(bytes, file.readBytes())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun lockedVersionDoesNotBlockRoomOrChangeTheFile() {
+        val directory = createTempDirectory("database-version-locked").toFile()
+        try {
+            val file = File(directory, "library.db")
+            JdbcSQLiteDriver().open(file.absolutePath).use { connection ->
+                connection.execSQL("PRAGMA user_version = $DATABASE_VERSION")
+                connection.execSQL("BEGIN EXCLUSIVE")
+                try {
+                    val original = file.readBytes()
+                    getDesktopDatabaseBuilder(file)
+                    assertContentEquals(original, file.readBytes())
+                } finally {
+                    connection.execSQL("ROLLBACK")
+                }
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun newerVersionInWalIsRejectedWithoutChangingDatabaseOrPendingWrites() {
         val directory = createTempDirectory("database-version-wal").toFile()
         try {

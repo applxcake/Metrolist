@@ -20,9 +20,40 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class IosDatabaseMigrationTest {
+    @Test
+    fun unreadableVersionDoesNotBlockRoomOrChangeTheFile() {
+        val path = "${NSTemporaryDirectory()}corrupt-${NSUUID().UUIDString}.db"
+        try {
+            val bytes = "unreadable legacy database".encodeToByteArray()
+            FileSystem.SYSTEM.write(path.toPath()) { write(bytes) }
+            getIosDatabaseBuilder(path)
+            assertContentEquals(bytes, FileSystem.SYSTEM.read(path.toPath()) { readByteArray() })
+        } finally {
+            NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+        }
+    }
+
+    @Test
+    fun supportedVersionsAndMissingFilesReachRoomUnchanged() {
+        val path = "${NSTemporaryDirectory()}supported-${NSUUID().UUIDString}.db"
+        try {
+            getIosDatabaseBuilder(path)
+            assertFalse(FileSystem.SYSTEM.exists(path.toPath()))
+            listOf(0, DATABASE_VERSION - 1, DATABASE_VERSION).forEach { version ->
+                BundledSQLiteDriver().open(path).use { it.execSQL("PRAGMA user_version = $version") }
+                val before = FileSystem.SYSTEM.read(path.toPath()) { readByteArray() }
+                getIosDatabaseBuilder(path)
+                assertContentEquals(before, FileSystem.SYSTEM.read(path.toPath()) { readByteArray() })
+            }
+        } finally {
+            NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+        }
+    }
+
     @Test
     fun newerSchemaIsRejectedWithoutChangingTheFile() {
         val path = "${NSTemporaryDirectory()}downgrade-${NSUUID().UUIDString}.db"
