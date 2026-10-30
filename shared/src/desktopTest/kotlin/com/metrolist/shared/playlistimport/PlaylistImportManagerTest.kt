@@ -538,20 +538,6 @@ Song Two,"Artist Two",
         assertEquals("PL1234567890", PlaylistImportManager.parsePlaylistId("https://youtube.com/playlist?list=PL1234567890"))
         assertEquals("PL1234567890", PlaylistImportManager.parsePlaylistId("VLPL1234567890"))
     }
-}
-
-private class CountingSettings(
-    private val delegate: KmpSettings = MapSettings(),
-) : KmpSettings by delegate {
-    var stringWrites = 0
-
-    override fun putString(
-        key: String,
-        value: String,
-    ) {
-        stringWrites++
-        delegate.putString(key, value)
-    }
 
     @Test
     fun largeResolutionUsesBoundedWorkersAndKeepsOrderAndOccurrences() =
@@ -596,4 +582,18 @@ private class CountingSettings(
                 Files.deleteIfExists(path)
             }
         }
+}
+
+private class CountingSettings(
+    private val delegate: KmpSettings = MapSettings(),
+) : KmpSettings by delegate {
+    var stringWrites = 0
+
+    override fun putString(
+        key: String,
+        value: String,
+    ) {
+        stringWrites++
+        delegate.putString(key, value)
+    }
 }

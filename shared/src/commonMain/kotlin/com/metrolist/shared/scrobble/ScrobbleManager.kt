@@ -123,22 +123,25 @@ class ScrobbleManager internal constructor(
             scope.launch {
                 delay(5_000.milliseconds)
                 while (isActive) {
-                    try {
-                        retryPendingScrobbles()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                    }
-                    retryChanges.tryReceive()
-                    val accounts = currentAccounts()
                     val next =
-                        if (reportingEnabled && PlaybackNetworkStateStore.current.connected) {
-                            withContext(persistenceDispatcher) { PendingScrobbleStore.all() }
-                                .filter { pending ->
-                                    accounts.any { it.provider == pending.provider && it.account == pending.account }
-                                }.minOfOrNull { (it.nextAttemptAtMs - clock()).takeIf { remaining -> remaining > 0L } ?: BASE_RETRY_MS }
-                        } else {
-                            null
+                        try {
+                            retryPendingScrobbles()
+                            retryChanges.tryReceive()
+                            val accounts = currentAccounts()
+                            if (reportingEnabled && PlaybackNetworkStateStore.current.connected && accounts.isNotEmpty()) {
+                                withContext(persistenceDispatcher) { PendingScrobbleStore.all() }
+                                    .filter { pending ->
+                                        accounts.any { it.provider == pending.provider && it.account == pending.account }
+                                    }.minOfOrNull { (it.nextAttemptAtMs - clock()).takeIf { remaining -> remaining > 0L } ?: BASE_RETRY_MS }
+                            } else {
+                                null
+                            }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            // Storage failures must not terminate retries or spin on a queued change signal.
+                            retryChanges.tryReceive()
+                            BASE_RETRY_MS
                         }
                     if (next == null) retryChanges.receive() else withTimeoutOrNull(next) { retryChanges.receive() }
                 }
@@ -522,7 +525,7 @@ class ScrobbleManager internal constructor(
     private suspend fun retryPendingScrobbles() =
         withContext(persistenceDispatcher) {
             submissionMutex.withLock {
-                if (!reportingEnabled || !PlaybackNetworkStateStore.current.connected) return@withLock
+                if (!reportingEnabled || !PlaybackNetworkStateStore.current.connected || currentAccounts().isEmpty()) return@withLock
                 val reportingGeneration = reportingGeneration
                 val now = clock()
                 val blockedProviders = mutableSetOf<ScrobbleProvider>()

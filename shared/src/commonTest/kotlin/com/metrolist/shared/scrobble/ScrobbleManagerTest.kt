@@ -35,6 +35,75 @@ import kotlin.time.Duration.Companion.milliseconds
 class ScrobbleManagerTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
+    fun retrySchedulingRecoversAfterStorageReadFailure() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "account", "token")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
+            val backing = MemoryPendingScrobbleDao()
+            var reads = 0
+            PendingScrobbleStore.daoForTest =
+                object : PendingScrobbleDao by backing {
+                    override suspend fun all(): List<PendingScrobble> {
+                        reads++
+                        if (reads == 2) error("Storage temporarily unavailable")
+                        return backing.all()
+                    }
+                }
+            var sends = 0
+            ScrobbleManager(
+                backgroundScope,
+                { testScheduler.currentTime },
+                startRetryLoop = true,
+                accountsOverride = { listOf(account) },
+                submitOverride = { _, _, _, _, _, _, _ ->
+                    sends++
+                    Result.success(Unit)
+                },
+                persistenceDispatcher = Dispatchers.Unconfined,
+            )
+            advanceTimeBy(5_001)
+            runCurrent()
+            assertEquals(2, reads)
+            backing.upsert(listOf(pending("queued", account.provider, account.account)))
+            advanceTimeBy(29_999)
+            assertEquals(0, sends)
+            runCurrent()
+            assertEquals(1, sends)
+            advanceTimeBy(1_001)
+            runCurrent()
+            assertTrue(backing.all().isEmpty())
+            val settledReads = reads
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(settledReads, reads)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun retryLoopDoesNotReadStorageWithoutAnEnabledAccount() =
+        runTest {
+            var reads = 0
+            PendingScrobbleStore.daoForTest =
+                object : PendingScrobbleDao by MemoryPendingScrobbleDao() {
+                    override suspend fun all(): List<PendingScrobble> {
+                        reads++
+                        error("No account needs the queue")
+                    }
+                }
+            ScrobbleManager(
+                backgroundScope,
+                { testScheduler.currentTime },
+                startRetryLoop = true,
+                accountsOverride = { emptyList() },
+                persistenceDispatcher = Dispatchers.Unconfined,
+            )
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(0, reads)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
     fun persistenceIsDispatchedAndBatchesDestinationsBeforeShutdown() =
         runTest {
             ScrobbleSessions.connectLastFm("last", "token")

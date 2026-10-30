@@ -825,7 +825,7 @@ class AutomotiveBrowseTest {
                     MockEngine { request ->
                         check(request.url.encodedPath.endsWith("/browse/edit_playlist"))
                         edits++
-                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                        respond("""{"status":"STATUS_SUCCEEDED"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
                     },
                 ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             repository =

@@ -476,6 +476,7 @@ class DesktopBackupRestoreManagerTest {
                 connection.createStatement().use { sql ->
                     sql.execute("ALTER TABLE history_snapshot DROP COLUMN artistNamesJson")
                     sql.execute("ALTER TABLE history_snapshot DROP COLUMN albumId")
+                    sql.execute("DROP TABLE pending_scrobble")
                     sql.execute("PRAGMA user_version = 51")
                 }
             }
@@ -557,6 +558,7 @@ class DesktopBackupRestoreManagerTest {
                     sql.execute("DROP TABLE history_snapshot")
                     sql.execute("DROP TABLE history_import_policy")
                     sql.execute("ALTER TABLE event DROP COLUMN playTimeKnown")
+                    sql.execute("DROP TABLE pending_scrobble")
                     sql.execute("PRAGMA user_version = 50")
                 }
             }
