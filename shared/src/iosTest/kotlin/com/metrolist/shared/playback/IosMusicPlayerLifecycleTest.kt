@@ -163,7 +163,7 @@ class IosMusicPlayerLifecycleTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             Settings.shared.pauseOnMute = true
             var reads = 0
-            var volume = 1f
+            var volume = 0f
             val player =
                 MusicPlayer {
                     reads++
@@ -179,9 +179,15 @@ class IosMusicPlayerLifecycleTest {
                 )
                 runCurrent()
                 assertTrue(reads > 0)
+                assertTrue(player.isPlaying.value)
+                player.outputVolumeChanged()
+                assertTrue(player.isPlaying.value)
                 val playingReads = reads
                 advanceTimeBy(2000)
                 assertEquals(playingReads, reads)
+                volume = 1f
+                player.outputVolumeChanged()
+                assertTrue(player.isPlaying.value)
                 volume = 0f
                 player.outputVolumeChanged()
                 runCurrent()
@@ -215,6 +221,22 @@ class IosMusicPlayerLifecycleTest {
                 Settings.shared.pauseOnMute = true
                 Snapshot.sendApplyNotifications()
                 runCurrent()
+                assertTrue(player.isPlaying.value)
+                volume = 1f
+                player.outputVolumeChanged()
+                volume = 0f
+                player.outputVolumeChanged()
+                runCurrent()
+                assertFalse(player.isPlaying.value)
+                player.resume()
+                runCurrent()
+                player.outputVolumeChanged()
+                assertTrue(player.isPlaying.value)
+                volume = 1f
+                player.outputVolumeChanged()
+                assertTrue(player.isPlaying.value)
+                volume = 0f
+                player.outputVolumeChanged()
                 assertFalse(player.isPlaying.value)
                 player.pause()
                 volume = 1f

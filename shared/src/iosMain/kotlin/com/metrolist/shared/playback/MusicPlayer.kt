@@ -224,8 +224,7 @@ class MusicPlayer internal constructor(
             sampleChanges.trySend(Unit)
         }
     private var wasPlayingBeforeInterruption = false
-    private var wasPlayingBeforeVolumeMute = false
-    private val isPausedByVolumeMute = MutableStateFlow(false)
+    private val pauseOnMute = PauseOnMuteController()
     private val itemStateObserverTokens = mutableListOf<NSObjectProtocol>()
     private var endObserverToken: NSObjectProtocol? = null
     private var failObserverToken: NSObjectProtocol? = null
@@ -386,13 +385,12 @@ class MusicPlayer internal constructor(
             combine(
                 snapshotFlow { Settings.shared.pauseOnMute },
                 _isPlaying,
-                isPausedByVolumeMute,
+                pauseOnMute.isPausedByMute,
             ) { enabled, playing, pausedByMute ->
                 enabled to (playing || pausedByMute)
             }.distinctUntilChanged().collectLatest { (enabled, active) ->
                 if (!enabled) {
-                    wasPlayingBeforeVolumeMute = false
-                    isPausedByVolumeMute.value = false
+                    pauseOnMute.reset()
                 } else if (active) {
                     val observation =
                         IosKeyValueObservation(AVAudioSession.sharedInstance(), listOf("outputVolume"), scope) {
@@ -400,7 +398,7 @@ class MusicPlayer internal constructor(
                         }
                     volumeObservation = observation
                     try {
-                        handleOutputVolumeMute()
+                        pauseOnMute.reset(muted = outputVolume() <= 0f)
                         awaitCancellation()
                     } finally {
                         observation.close()
@@ -620,6 +618,7 @@ class MusicPlayer internal constructor(
         preservePlaybackInstance: Boolean = false,
         startPlaying: Boolean = true,
     ): Boolean {
+        pauseOnMute.cancelResume()
         val wasPlaying = wantsPlayback
         val positionMs = currentPositionMs()
         if (!preservePlaybackInstance) _loadError.value = null
@@ -817,8 +816,7 @@ class MusicPlayer internal constructor(
 
     fun pause() {
         _currentPosition.value = currentPositionMs()
-        wasPlayingBeforeVolumeMute = false
-        isPausedByVolumeMute.value = false
+        pauseOnMute.cancelResume()
         wasPlayingBeforeInterruption = false
         cancelActiveCrossfade()
         player.pause()
@@ -846,6 +844,7 @@ class MusicPlayer internal constructor(
     }
 
     fun resume() {
+        pauseOnMute.cancelResume()
         if (isQueueTransitionPending) return
         if (_currentPlaybackResource.value == null || _loadError.value != null) {
             _currentSong.value?.let { emitQueuePlayback(it) }
@@ -868,32 +867,21 @@ class MusicPlayer internal constructor(
     }
 
     internal fun outputVolumeChanged() {
-        if (Settings.shared.pauseOnMute && (_isPlaying.value || isPausedByVolumeMute.value)) handleOutputVolumeMute()
-    }
-
-    private fun handleOutputVolumeMute() {
-        val muted = outputVolume() <= 0f
-        if (muted) {
-            if (_isPlaying.value) {
-                pause()
-                wasPlayingBeforeVolumeMute = true
-                isPausedByVolumeMute.value = true
-            }
-        } else if (_isPlaying.value) {
-            wasPlayingBeforeVolumeMute = false
-            isPausedByVolumeMute.value = false
-        } else if (wasPlayingBeforeVolumeMute && isPausedByVolumeMute.value) {
-            wasPlayingBeforeVolumeMute = false
-            isPausedByVolumeMute.value = false
-            resume()
+        if (Settings.shared.pauseOnMute && (_isPlaying.value || pauseOnMute.isPausedByMute.value)) {
+            pauseOnMute.onVolumeChanged(
+                muted = outputVolume() <= 0f,
+                enabled = Settings.shared.pauseOnMute,
+                playing = _isPlaying.value,
+                pause = ::pause,
+                resume = ::resume,
+            )
         }
     }
 
     fun stop() {
         pendingEofPlaybackInstanceId = null
         didEmitEof = false
-        wasPlayingBeforeVolumeMute = false
-        isPausedByVolumeMute.value = false
+        pauseOnMute.cancelResume()
         readinessFlow.value = PlaybackReadiness.IDLE
         isQueueTransitionPending = false
         cancelPreparedPlayback()

@@ -85,6 +85,7 @@ import com.metrolist.shared.model.canSwitchToAudioTrack
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.playback.PauseOnMuteController
 import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
@@ -316,8 +317,7 @@ class MusicService :
     private val playbackPersistenceLifecycle = PlaybackPersistenceLifecycle()
 
     private lateinit var audioManager: AudioManager
-    private var wasPlayingBeforeVolumeMute = false
-    private var isPausedByVolumeMute = false
+    private val pauseOnMute = PauseOnMuteController()
     private val volumeMuteObserver =
         object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(
@@ -507,24 +507,16 @@ class MusicService :
     }
 
     private fun handleDeviceVolumeChanged() {
-        if (!Settings.shared.pauseOnMute) return
         val muted =
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 ||
                 audioManager.isStreamMute(AudioManager.STREAM_MUSIC)
-        if (muted) {
-            if (player.isPlaying.value) {
-                wasPlayingBeforeVolumeMute = true
-                isPausedByVolumeMute = true
-                player.pause()
-            }
-        } else if (player.isPlaying.value) {
-            wasPlayingBeforeVolumeMute = false
-            isPausedByVolumeMute = false
-        } else if (wasPlayingBeforeVolumeMute && isPausedByVolumeMute) {
-            wasPlayingBeforeVolumeMute = false
-            isPausedByVolumeMute = false
-            if (!castManager.state.value.isConnected) player.resume()
-        }
+        pauseOnMute.onVolumeChanged(
+            muted = muted,
+            enabled = Settings.shared.pauseOnMute,
+            playing = player.isPlaying.value,
+            pause = player::pause,
+            resume = { if (!castManager.state.value.isConnected) player.resume() },
+        )
     }
 
     private fun castNetworkAddresses(): List<InetAddress> {
@@ -692,6 +684,12 @@ class MusicService :
 
     private fun observeSettingsChanges() {
         serviceScope.launch {
+            snapshotFlow { Settings.shared.pauseOnMute }.collect {
+                pauseOnMute.reset()
+                handleDeviceVolumeChanged()
+            }
+        }
+        serviceScope.launch {
             combine(player.playbackSpeed, player.duration) { _, _ -> Unit }.collect { syncDiscordState() }
         }
         serviceScope.launch {
@@ -805,9 +803,7 @@ class MusicService :
             player.isPlaying.collectLatest { isPlaying ->
                 if (isPlaying) {
                     Settings.shared.pendingContinuePlayback = false
-                    isPausedByVolumeMute = false
-                    wasPlayingBeforeVolumeMute = false
-                    handleDeviceVolumeChanged()
+                    pauseOnMute.cancelResume()
                 }
                 if (Settings.shared.enableDiscordIntegration) syncDiscordState()
             }
