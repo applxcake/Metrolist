@@ -160,7 +160,7 @@ class JvmCastManager(
                         stage = "select_route"
                         val localAddress = localAddressFor(receiverAddress)
                         stage = "start_proxy"
-                        val nextProxy = CastProxyServer(receiverAddress, localAddress, media)
+                        val nextProxy = CastProxyServer(receiverAddress, localAddress, media).also { proxy = it }
                         stage = "create_session"
                         val nextSession: CastSession =
                             when (device.protocol) {
@@ -168,16 +168,13 @@ class JvmCastManager(
                                 CastProtocol.GOOGLE_CAST -> GoogleCastSession(scope, receiverAddress, device.port)
                                 CastProtocol.DLNA, CastProtocol.SONOS -> DlnaSession(scope, requireNotNull(device.endpoint))
                             }
+                        session = nextSession
                         nextProxy to nextSession
                     }
                 if (!settings.castEnabled || !shouldCommit()) {
-                    nextSession.close()
-                    nextProxy.close()
                     disconnectLocked(stopRemote = false)
                     return@withLock false
                 }
-                proxy = nextProxy
-                session = nextSession
                 stage = "load_session"
                 nextSession.load(
                     mediaUrl = nextProxy.mediaUrl(),
@@ -244,9 +241,8 @@ class JvmCastManager(
                 val replacementProxy =
                     withContext(Dispatchers.IO) {
                         val receiverAddress = resolveReceiverAddress(device.host)
-                        CastProxyServer(receiverAddress, localAddressFor(receiverAddress), media)
+                        CastProxyServer(receiverAddress, localAddressFor(receiverAddress), media).also { nextProxy = it }
                     }
-                nextProxy = replacementProxy
                 sessionStateJob?.cancelAndJoin()
                 sessionStateJob = null
                 activeSession.load(
@@ -257,33 +253,36 @@ class JvmCastManager(
                     volume = volume.coerceIn(0f, 1f),
                     mediaGeneration = nextMediaGeneration,
                 )
-                markMediaActive()
-                mediaGeneration = nextMediaGeneration
-                val oldProxy = proxy
-                proxy = replacementProxy
-                withContext(Dispatchers.IO) { runCatching { oldProxy?.close() } }
-                _state.value =
-                    _state.value.copy(
-                        status = CastConnectionStatus.CONNECTED,
-                        isPlaying = autoplay,
-                        positionMs = positionMs.coerceAtLeast(0L),
-                        durationMs = media.durationMs,
-                        volume = activeSession.state.value.volume,
-                        hasEnded = false,
-                        error = null,
-                        mediaGeneration = nextMediaGeneration,
-                    )
-                observeSessionState(activeSession, device, nextMediaGeneration)
+                withContext(NonCancellable) {
+                    markMediaActive()
+                    mediaGeneration = nextMediaGeneration
+                    val oldProxy = proxy
+                    proxy = replacementProxy
+                    nextProxy = null
+                    withContext(Dispatchers.IO) { runCatching { oldProxy?.close() } }
+                    _state.value =
+                        _state.value.copy(
+                            status = CastConnectionStatus.CONNECTED,
+                            isPlaying = autoplay,
+                            positionMs = positionMs.coerceAtLeast(0L),
+                            durationMs = media.durationMs,
+                            volume = activeSession.state.value.volume,
+                            hasEnded = false,
+                            error = null,
+                            mediaGeneration = nextMediaGeneration,
+                        )
+                    observeSessionState(activeSession, device, nextMediaGeneration)
+                }
                 true
             } catch (e: CancellationException) {
-                withContext(Dispatchers.IO) { runCatching { nextProxy?.close() } }
+                withContext(NonCancellable + Dispatchers.IO) { runCatching { nextProxy?.close() } }
                 throw e
             } catch (error: Exception) {
                 Logger.w(
                     TAG,
                     "media replacement failed protocol=${device.protocol} type=${error::class.simpleName ?: "unknown"}",
                 )
-                withContext(Dispatchers.IO) { runCatching { nextProxy?.close() } }
+                withContext(NonCancellable + Dispatchers.IO) { runCatching { nextProxy?.close() } }
                 val lastState = _state.value
                 disconnectLocked(
                     stopRemote = false,

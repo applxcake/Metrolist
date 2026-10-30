@@ -16,14 +16,20 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Call
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.net.URI
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -93,6 +99,85 @@ class CastProtocolTest {
             assertTrue(logs.none { "secret" in it.second })
         } finally {
             LogBridge.sink = previous
+        }
+    }
+
+    @Test
+    fun proxyRecoversAllWorkersFromReceiversThatStopReading() {
+        val address = InetAddress.getLoopbackAddress()
+        val bytes = ByteArray(16 * 1024 * 1024)
+        val media =
+            CastMedia(
+                SongItem("id", "Title", null, emptyList(), null),
+                null,
+                PlaybackResource(
+                    "id",
+                    "https://r1.googlevideo.com/videoplayback",
+                    emptyMap(),
+                    null,
+                    null,
+                    contentLengthBytes = bytes.size.toLong(),
+                    mimeType = "audio/mp4",
+                ),
+                0L,
+            )
+        val started = CountDownLatch(4)
+        val upstream =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    started.countDown()
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .body(bytes.toResponseBody())
+                        .build()
+                }.build()
+        val proxy = CastProxyServer(address, address, media, writeTimeoutMillis = 300)
+        CastProxyServer::class.java
+            .getDeclaredField("client")
+            .apply { isAccessible = true }
+            .set(proxy, upstream)
+        val clients = mutableListOf<Socket>()
+        try {
+            val path = URI(proxy.mediaUrl()).rawPath
+            repeat(4) {
+                val socket =
+                    Socket().apply {
+                        receiveBufferSize = 1024
+                        connect(InetSocketAddress(address, proxy.port))
+                    }
+                clients += socket
+                socket.getOutputStream().write("GET $path HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
+            }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            Socket(address, proxy.port).use { client ->
+                client.soTimeout = 5_000
+                client.getOutputStream().write("HEAD $path HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
+                assertTrue(
+                    client
+                        .getInputStream()
+                        .bufferedReader()
+                        .readLine()
+                        .startsWith("HTTP/1.1 200"),
+                )
+            }
+            val workers =
+                CastProxyServer::class.java
+                    .getDeclaredField("workers")
+                    .apply { isAccessible = true }
+                    .get(proxy) as ThreadPoolExecutor
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (workers.completedTaskCount < 5) {
+                check(System.nanoTime() < deadline) { "Stalled proxy workers did not recover" }
+                Thread.sleep(10)
+            }
+        } finally {
+            clients.forEach(Socket::close)
+            proxy.close()
         }
     }
 

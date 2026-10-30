@@ -5,8 +5,10 @@ import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.utils.Logger
 import okhttp3.Call
 import okhttp3.Request
+import okio.BufferedSink
+import okio.buffer
+import okio.sink
 import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -70,6 +72,7 @@ internal class CastProxyServer(
     private val receiverAddress: InetAddress,
     private val localAddress: InetAddress,
     private val media: CastMedia,
+    private val writeTimeoutMillis: Long = 30_000L,
 ) : Closeable {
     private val upstreamUrl = validatedGoogleVideoUrl(media.resource.url)
     private val contentLength = requireNotNull(media.resource.contentLengthBytes).also { require(it > 0L) }
@@ -217,7 +220,7 @@ internal class CastProxyServer(
                     return
                 }
                 socket.soTimeout = 0
-                val output = BufferedOutputStream(socket.getOutputStream())
+                val output = downstreamSink(socket)
                 writeHeaders(output, if (partialResponse) 206 else 200, range, partialResponse)
                 body.byteStream().use { source ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -236,15 +239,18 @@ internal class CastProxyServer(
         }
     }
 
+    private fun downstreamSink(socket: Socket): BufferedSink =
+        socket.sink().apply { timeout().timeout(writeTimeoutMillis, TimeUnit.MILLISECONDS) }.buffer()
+
     private fun writeHeaders(
         socket: Socket,
         status: Int,
         range: ByteRange,
         partial: Boolean,
-    ) = writeHeaders(BufferedOutputStream(socket.getOutputStream()), status, range, partial)
+    ) = writeHeaders(downstreamSink(socket), status, range, partial)
 
     private fun writeHeaders(
-        output: BufferedOutputStream,
+        output: BufferedSink,
         status: Int,
         range: ByteRange,
         partial: Boolean,
@@ -268,7 +274,7 @@ internal class CastProxyServer(
     }
 
     private fun writeRangeNotSatisfiable(socket: Socket) {
-        val output = BufferedOutputStream(socket.getOutputStream())
+        val output = downstreamSink(socket)
         output.write(
             "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */$contentLength\r\nConnection: close\r\n\r\n"
                 .toByteArray(Charsets.US_ASCII),
@@ -281,7 +287,7 @@ internal class CastProxyServer(
         status: Int,
         reason: String,
     ) {
-        val output = BufferedOutputStream(socket.getOutputStream())
+        val output = downstreamSink(socket)
         output.write("HTTP/1.1 $status $reason\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
         output.flush()
     }

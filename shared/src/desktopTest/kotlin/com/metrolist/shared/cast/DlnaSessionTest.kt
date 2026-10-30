@@ -5,21 +5,26 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -104,6 +109,37 @@ class DlnaSessionTest {
             }
         }
 
+    @Test
+    fun cancelledReplacementClosesItsProxyAndAllowsAnotherReplacement() =
+        runBlocking {
+            Receiver().use { receiver ->
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val manager = manager(scope, Settings(MapSettings()))
+                try {
+                    assertTrue(manager.cast(receiver.device, media, 0L, true, 1f))
+                    val replacing = CompletableDeferred<Unit>()
+                    val replacement =
+                        launch {
+                            replacing.await()
+                            manager.replaceMedia(media, 0L, true, 1f)
+                        }
+                    receiver.onPlay = { replacement.cancel() }
+                    replacing.complete(Unit)
+                    replacement.join()
+                    assertTrue(replacement.isCancelled)
+                    val url = URI(receiver.mediaUrl)
+                    assertFails { Socket(url.host, url.port).use { } }
+                    receiver.onPlay = {}
+                    assertTrue(manager.replaceMedia(media, 0L, true, 1f))
+                    val nextUrl = URI(receiver.mediaUrl)
+                    Socket(nextUrl.host, nextUrl.port).use { }
+                } finally {
+                    manager.release()
+                    scope.cancel()
+                }
+            }
+        }
+
     private fun manager(
         scope: CoroutineScope,
         settings: Settings,
@@ -121,6 +157,8 @@ class DlnaSessionTest {
         val failedVolumePolls = AtomicInteger()
 
         @Volatile var onPlay: () -> Unit = {}
+
+        @Volatile var mediaUrl = ""
 
         @Volatile var failVolume = false
 
@@ -157,6 +195,10 @@ class DlnaSessionTest {
                     </serviceList></device></root>"""
                     } else {
                         when (action) {
+                            "SetAVTransportURI" -> {
+                                mediaUrl = Regex("<CurrentURI>(.*?)</CurrentURI>").find(request)!!.groupValues[1]
+                            }
+
                             "SetVolume" -> {
                                 if (!failed) {
                                     volume =
