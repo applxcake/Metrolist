@@ -83,7 +83,7 @@ internal suspend fun <T> collectPageBranches(
 
     while (pending.isNotEmpty()) {
         val batch = mutableListOf<ContinuationBranch>()
-        while (pending.isNotEmpty() && requests + batch.size < maxRequests) {
+        while (pending.isNotEmpty() && batch.size < 4 && requests + batch.size < maxRequests) {
             val branch = pending.removeFirst()
             if (seen.add(branch.token)) {
                 batch.add(branch)

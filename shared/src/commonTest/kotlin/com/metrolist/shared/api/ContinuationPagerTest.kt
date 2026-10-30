@@ -1,7 +1,9 @@
 package com.metrolist.shared.api
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,6 +12,67 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ContinuationPagerTest {
+    @Test
+    fun branchCancellationStopsTheBatchAndDoesNotStartPendingRequests() =
+        runTest {
+            var started = 0
+            var active = 0
+            assertFailsWith<CancellationException> {
+                collectPageBranches(
+                    BranchingParsedPage(emptyList<Int>(), (0 until 20).map { ContinuationBranch(it.toString()) }.toSet()),
+                    maxRequests = Int.MAX_VALUE,
+                ) { branch ->
+                    started++
+                    active++
+                    try {
+                        if (branch.token == "0") {
+                            delay(1)
+                            throw CancellationException("cancelled")
+                        }
+                        delay(100)
+                        BranchingParsedPage(emptyList(), emptySet())
+                    } finally {
+                        active--
+                    }
+                }
+            }
+            assertEquals(4, started)
+            assertEquals(0, active)
+        }
+
+    @Test
+    fun unlimitedBranchTraversalBoundsConcurrentRequestsAndKeepsEveryPage() =
+        runTest {
+            var active = 0
+            var peak = 0
+            val result =
+                collectPageBranches(
+                    BranchingParsedPage(emptyList<Int>(), (0 until 25).map { ContinuationBranch(it.toString()) }.toSet()),
+                    maxRequests = Int.MAX_VALUE,
+                ) { branch ->
+                    active++
+                    peak = maxOf(peak, active)
+                    try {
+                        delay(10)
+                        val number = branch.token.toInt()
+                        BranchingParsedPage(
+                            listOf(number),
+                            if (number < 25) {
+                                setOf(ContinuationBranch((number + 25).toString()))
+                            } else {
+                                emptySet()
+                            },
+                        )
+                    } finally {
+                        active--
+                    }
+                }
+            assertTrue(result.complete)
+            assertEquals((0 until 50).toList(), result.items)
+            assertEquals(4, peak)
+            assertEquals(0, active)
+        }
+
     @Test
     fun findsTokensInCommandsAndNestedShelves() {
         val json =
