@@ -19,7 +19,7 @@ class LegacyBackupConversionTest {
         runBlocking {
             val directory = Files.createTempDirectory("scrobble-backup-conversion").toFile()
             try {
-                for (version in listOf(57, 58)) {
+                for (version in listOf(57, 58, 59)) {
                     val legacy = directory.resolve("legacy-$version.db")
                     val current = directory.resolve("current-$version.db")
                     val pending = PendingScrobble("play", ScrobbleProvider.LAST_FM, "account", "Track", "Artist", timestamp = 123)

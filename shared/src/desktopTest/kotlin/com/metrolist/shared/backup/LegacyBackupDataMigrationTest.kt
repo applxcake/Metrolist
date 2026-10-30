@@ -108,8 +108,10 @@ class LegacyBackupDataMigrationTest {
         val version57Tables = tables + setOf("import_track_match", "history_snapshot", "history_provenance", "history_import_policy")
         requireSupportedBackupDatabaseTables(57, version57Tables)
         requireSupportedBackupDatabaseTables(58, version57Tables + "pending_scrobble")
+        requireSupportedBackupDatabaseTables(59, version57Tables + "pending_scrobble")
         assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(57, version57Tables + "pending_scrobble") }
         assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(58, version57Tables) }
+        assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(59, version57Tables) }
         assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(51, tables + "import_track_match") }
         assertFailsWith<IllegalArgumentException> { requireSupportedBackupDatabaseTables(50, tables) }
         requireSupportedBackupDatabaseTables(1, setOf("song", "artist", "playlist", "playlist_song"))
