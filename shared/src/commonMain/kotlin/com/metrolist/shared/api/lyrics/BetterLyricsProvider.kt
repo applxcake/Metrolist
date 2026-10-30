@@ -268,8 +268,8 @@ internal fun parseTtmlToMlx(
 }
 
 private const val MAX_TTML_CHARS = 512 * 1_024
-private const val MAX_TTML_DEPTH = 64
-private const val MAX_TTML_NODES = 10_000
+internal const val MAX_TTML_DEPTH = 64
+internal const val MAX_TTML_NODES = 10_000
 private const val MAX_TTML_LINES = 5_000
 
 internal fun isTtmlWithinLimits(text: String): Boolean {

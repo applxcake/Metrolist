@@ -69,6 +69,11 @@ private class SimpleXmlParser(
     private val input: String,
 ) {
     private var pos = 0
+    private var nodes = 0
+
+    private fun countNode() {
+        require(++nodes <= MAX_TTML_NODES) { "XML node limit exceeded" }
+    }
 
     fun parseDocument(): XmlElement {
         while (pos < input.length) {
@@ -99,7 +104,12 @@ private class SimpleXmlParser(
         return XmlElement("", emptyMap(), emptyMap())
     }
 
-    private fun parseElement(inheritedNamespaces: Map<String, String> = emptyMap()): XmlElement {
+    private fun parseElement(
+        inheritedNamespaces: Map<String, String> = emptyMap(),
+        depth: Int = 1,
+    ): XmlElement {
+        require(depth <= MAX_TTML_DEPTH) { "XML nesting limit exceeded" }
+        countNode()
         pos++ // skip '<'
         val name = readName()
         val attrs = mutableMapOf<String, String>()
@@ -144,7 +154,7 @@ private class SimpleXmlParser(
                     (namespace to key.substringAfter(':')) to value
                 }.toMap()
         val element = XmlElement(name, attrs, nsAttrs)
-        if (!selfClosing) parseChildren(element, namespaces)
+        if (!selfClosing) parseChildren(element, namespaces, depth)
         return element
     }
 
@@ -163,11 +173,13 @@ private class SimpleXmlParser(
     private fun parseChildren(
         parent: XmlElement,
         namespaces: Map<String, String>,
+        depth: Int,
     ) {
         while (pos < input.length) {
             if (input[pos] != '<') {
                 val text = readUntil('<')
                 if (text.isNotEmpty()) {
+                    countNode()
                     addChild(parent, XmlText(decodeXmlEntities(text)))
                 }
                 continue
@@ -185,6 +197,7 @@ private class SimpleXmlParser(
                     val cdataText = if (end != -1) input.substring(pos + 9, end) else input.substring(pos + 9)
                     pos = if (end != -1) end + 3 else input.length
                     if (cdataText.isNotEmpty()) {
+                        countNode()
                         addChild(parent, XmlText(cdataText))
                     }
                 } else if (pos + 3 < input.length && input.substring(pos, pos + 4) == "<!--") {
@@ -204,7 +217,7 @@ private class SimpleXmlParser(
                 pos = if (end != -1) end + 2 else input.length
                 continue
             }
-            addChild(parent, parseElement(namespaces))
+            addChild(parent, parseElement(namespaces, depth + 1))
         }
     }
 

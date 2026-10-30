@@ -2,8 +2,25 @@ package com.metrolist.shared.api.lyrics
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class XmlParserTest {
+    @Test
+    fun commentsCannotHideNestingFromParserLimits() {
+        val xml = "<a><!-- ></a> -->".repeat(2000) + "<!-- ><a> --></a>".repeat(2000)
+        assertTrue(isTtmlWithinLimits(xml))
+        assertFailsWith<IllegalArgumentException> { parseXml(xml) }
+        assertEquals("", parseTtmlToMlx(xml, "Title", "Artist", "test"))
+    }
+
+    @Test
+    fun limitsCountElementsTextAndCdataNodes() {
+        assertFailsWith<IllegalArgumentException> { parseXml("<a>" + "<b/>".repeat(MAX_TTML_NODES) + "</a>") }
+        assertFailsWith<IllegalArgumentException> { parseXml("<a>" + "x<![CDATA[y]]>".repeat(MAX_TTML_NODES / 2) + "</a>") }
+        assertEquals("ok", parseXml("<a>".repeat(MAX_TTML_DEPTH) + "ok" + "</a>".repeat(MAX_TTML_DEPTH)).textContent)
+    }
+
     @Test
     fun whitespaceAroundAttributeEqualsPreservesValuesAndEntities() {
         val root =
