@@ -73,6 +73,8 @@ The AppImage script writes `dist/Metrolist.AppImage`. The macOS task writes an u
 
 Windows login uses the C# WebView2 helper. With the .NET 8.0 SDK installed, run `metro-wv2-helper/build_helper.bat`. It copies the self-contained `win-x64` helper to `desktopApp/src/desktopMain/resources/windows/`.
 
+The helper waits for authentication cookies plus page visitor data, account identity and an explicit session index. It retries while page configuration loads, and writes credentials only once even when navigation callbacks overlap. Run its platform-independent backend checks with `dotnet run --project metro-wv2-helper/tests/LoginCompletion.Tests.csproj`; Windows packaging runs them before publishing the helper. Verify slow login and a non-default account on Windows with WebView2.
+
 The Windows taskbar thumbnail controls use outlined ICO glyphs from `desktopApp/src/jvmMain/resources/` so they remain visible against light and dark previews. To regenerate the four icons, install Pillow 13.0.0 and run `python3 scripts/outline_taskbar_icons.py` from the repository root. The script preserves the white glyphs and can be rerun without expanding their outlines.
 
 Sidecar binaries under `desktopApp/src/desktopMain/resources/{linux,macos,windows}/` are gitignored. `generateSidecarChecksums` records checksums for those present during packaging.

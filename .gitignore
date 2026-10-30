@@ -43,6 +43,7 @@ desktopApp/src/desktopMain/resources/macos/bgutil-ytdlp-pot-provider-rs
 /desktopApp/src/jvmMain/proto/listentogether.proto
 metro-wv2-helper/bin/
 metro-wv2-helper/obj/
+metro-wv2-helper/tests/obj/
 
 # iOS / Xcode
 DerivedData/
