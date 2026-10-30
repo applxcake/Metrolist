@@ -5244,4 +5244,7 @@
     <string name="crash_logs">Crash logs</string>
     <string name="crash_restart">Restart app</string>
     <string name="database_downgrade">Database downgrades are never supported because they would cause data loss. Install the newer version of Metrolist again.</string>
+    <string name="crash_imminent_title">Metrolist is about to crash</string>
+    <string name="crash_imminent_message">What would you like to do?</string>
+    <string name="crash_let_it_crash">Let it crash</string>
 </resources>

@@ -11,10 +11,14 @@ import com.metrolist.shared.crash.redactCrashReport
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.copy_logs
+import com.metrolist.shared.generated.resources.crash_imminent_message
+import com.metrolist.shared.generated.resources.crash_imminent_title
+import com.metrolist.shared.generated.resources.crash_let_it_crash
 import com.metrolist.shared.generated.resources.crash_no_log
 import com.metrolist.shared.generated.resources.crash_restart
 import com.metrolist.shared.generated.resources.crash_share_logs
 import com.metrolist.shared.generated.resources.crash_title
+import com.metrolist.shared.generated.resources.menu_reload
 import com.metrolist.shared.generated.resources.updates_action
 import com.metrolist.shared.generated.resources.updates_checking
 import com.metrolist.shared.generated.resources.updates_error
@@ -26,12 +30,16 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import java.awt.BorderLayout
 import java.awt.EventQueue
+import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import java.io.File
 import javax.swing.JButton
 import javax.swing.JFileChooser
 import javax.swing.JFrame
+import javax.swing.JOptionPane
 import javax.swing.JPanel
 import javax.swing.JScrollPane
 import javax.swing.JTextArea
@@ -58,8 +66,9 @@ object DesktopCrashRecovery {
                         )} ${System.getProperty("os.version")} ${System.getProperty("os.arch")} / ${thread.name}",
                         error,
                     )
-                store.save(report)
-                ProcessBuilder(desktopRestartCommand() + listOf(ARGUMENT, report.id)).prepareDesktopRelaunch().inheritIO().start()
+                handoffDesktopCrash(report, store, ::prompt, ::desktopRestartCommand) { command ->
+                    ProcessBuilder(command).prepareDesktopRelaunch().inheritIO().start()
+                }
                 // Do not wait for damaged Compose, database, or shutdown hooks in the failed process.
                 Runtime.getRuntime().halt(1)
             },
@@ -67,6 +76,39 @@ object DesktopCrashRecovery {
     }
 
     private fun label(resource: StringResource) = runBlocking { getString(resource) }
+
+    private fun prompt(): DesktopCrashChoice =
+        awaitDesktopCrashChoice(
+            isHeadless = GraphicsEnvironment.isHeadless(),
+            isDispatchThread = EventQueue.isDispatchThread(),
+            dispatch = EventQueue::invokeLater,
+        ) { onVisible ->
+            val reload = label(Res.string.menu_reload)
+            val letItCrash = label(Res.string.crash_let_it_crash)
+            val pane =
+                JOptionPane(
+                    label(Res.string.crash_imminent_message),
+                    JOptionPane.ERROR_MESSAGE,
+                    JOptionPane.DEFAULT_OPTION,
+                    null,
+                    arrayOf(reload, letItCrash),
+                    letItCrash,
+                )
+            val dialog = pane.createDialog(null, label(Res.string.crash_imminent_title))
+            try {
+                dialog.addWindowListener(
+                    object : WindowAdapter() {
+                        override fun windowOpened(event: WindowEvent) {
+                            if (!onVisible()) dialog.dispose()
+                        }
+                    },
+                )
+                dialog.isVisible = true
+                if (pane.value == reload) DesktopCrashChoice.RELOAD else DesktopCrashChoice.LET_IT_CRASH
+            } finally {
+                dialog.dispose()
+            }
+        }
 
     fun show(id: String) {
         store.acknowledge(id)
