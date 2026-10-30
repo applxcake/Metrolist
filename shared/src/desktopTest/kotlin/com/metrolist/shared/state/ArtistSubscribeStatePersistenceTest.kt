@@ -66,7 +66,9 @@ class ArtistSubscribeStatePersistenceTest {
                             onError = { error("Subscription should succeed") },
                         )
                     subscribeStarted.await()
-                    assertTrue(database.isArtistSubscribedFlow("artist").first())
+                    assertFalse(database.isArtistSubscribedFlow("artist").first())
+                    // Library sync may observe the remote subscription before its response arrives.
+                    database.updateArtistSubscribed("artist", "Artist", subscribed = true)
                     val unsubscribe =
                         toggleArtistSubscription(
                             this,
@@ -79,7 +81,7 @@ class ArtistSubscribeStatePersistenceTest {
                         )
                     yield()
                     assertEquals(listOf("subscribe"), requests)
-                    assertEquals(listOf(true), confirmations)
+                    assertEquals(emptyList(), confirmations)
                     finishSubscribe.complete(Unit)
                     subscribe.join()
                     unsubscribe.join()
@@ -104,7 +106,7 @@ class ArtistSubscribeStatePersistenceTest {
             try {
                 val artistId = "artist"
                 assertFalse(database.isArtistSubscribedFlow(artistId).first())
-                assertTrue(database.toggleArtistSubscribed(artistId, "Artist"))
+                assertTrue(database.updateArtistSubscribed(artistId, "Artist"))
                 assertTrue(database.isArtistSubscribedFlow(artistId).first())
                 val saved = assertNotNull(database.dao().getArtistById(artistId))
                 assertEquals("Artist", saved.name)
@@ -112,19 +114,61 @@ class ArtistSubscribeStatePersistenceTest {
 
                 val complete = saved.copy(name = "Saved artist", thumbnailUrl = "cover.jpg")
                 database.dao().upsert(complete)
-                assertFalse(database.toggleArtistSubscribed(artistId, "Different song artist"))
+                assertFalse(database.updateArtistSubscribed(artistId, "Different song artist"))
                 assertFalse(database.isArtistSubscribedFlow(artistId).first())
                 assertEquals(complete.copy(bookmarkedAt = null), database.dao().getArtistById(artistId))
 
                 coroutineScope {
                     repeat(2) {
-                        launch(Dispatchers.Default) { database.toggleArtistSubscribed(artistId, "Artist") }
+                        launch(Dispatchers.Default) { database.updateArtistSubscribed(artistId, "Artist") }
                     }
                 }
                 assertNull(database.dao().getArtistById(artistId)?.bookmarkedAt)
-                assertTrue(database.toggleArtistSubscribed(artistId, "Artist"))
+                assertTrue(database.updateArtistSubscribed(artistId, "Artist"))
                 assertNotNull(database.dao().getArtistById(artistId)?.bookmarkedAt)
             } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun rejectedRemoteChangesPreserveBookmarksAndSignedOutChangesStayLocal() =
+        runBlocking {
+            val path = Files.createTempFile("artist-failed", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("{}", HttpStatusCode.Forbidden)
+                    },
+                ) {
+                    install(ContentNegotiation) { json() }
+                }
+            val innerTube = InnerTube(client).apply { cookie = "SAPISID=session" }
+            try {
+                val repository = YouTubeRepository(innerTube)
+                var errors = 0
+                val confirmations = mutableListOf<Boolean>()
+                for (saved in listOf(false, true)) {
+                    if (saved) database.updateArtistSubscribed("artist", "Artist")
+                    val before = database.dao().getArtistById("artist")
+                    toggleArtistSubscription(this, database, repository, "artist", "Artist", confirmations::add, { errors++ }).join()
+                    assertEquals(before, database.dao().getArtistById("artist"))
+                }
+                assertEquals(2, errors)
+                assertEquals(emptyList(), confirmations)
+                innerTube.cookie = null
+                toggleArtistSubscription(this, database, repository, "artist", "Artist", confirmations::add, { errors++ }).join()
+                assertEquals(listOf(false), confirmations)
+                assertEquals(2, requests)
+                assertEquals(2, errors)
+            } finally {
+                innerTube.close()
+                client.close()
                 database.close()
                 Files.deleteIfExists(path)
             }

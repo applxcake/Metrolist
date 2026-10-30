@@ -34,17 +34,20 @@ fun rememberArtistSubscription(
     }
 }
 
-internal suspend fun MusicDatabase.toggleArtistSubscribed(
+internal suspend fun MusicDatabase.updateArtistSubscribed(
     artistId: String,
     artistName: String,
+    subscribed: Boolean? = null,
 ): Boolean =
     withDatabaseTransaction {
         val entity = dao().getArtistById(artistId) ?: ArtistEntity(id = artistId, name = artistName)
-        val subscribed = entity.bookmarkedAt == null
+        val nextSubscribed = subscribed ?: (entity.bookmarkedAt == null)
         dao().upsert(
-            entity.copy(bookmarkedAt = if (subscribed) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null),
+            entity.copy(
+                bookmarkedAt = if (nextSubscribed) entity.bookmarkedAt ?: Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
+            ),
         )
-        subscribed
+        nextSubscribed
     }
 
 // Keep local toggles and remote updates in the same order, including rapid repeated taps.
@@ -63,7 +66,12 @@ fun toggleArtistSubscription(
     artistSubscriptionMutex.withLock {
         val subscribed =
             try {
-                database.toggleArtistSubscribed(artistId, artistName)
+                val nextSubscribed = database.dao().getArtistById(artistId)?.bookmarkedAt == null
+                if (repository.hasAuthenticatedSession && !repository.subscribeChannel(artistId, nextSubscribed)) {
+                    onError()
+                    return@withLock
+                }
+                database.updateArtistSubscribed(artistId, artistName, nextSubscribed)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -71,6 +79,5 @@ fun toggleArtistSubscription(
                 return@withLock
             }
         onSubscriptionChanged(subscribed)
-        repository.subscribeChannel(artistId, subscribed)
     }
 }

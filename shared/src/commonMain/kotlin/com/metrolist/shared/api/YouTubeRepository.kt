@@ -2152,6 +2152,8 @@ class YouTubeRepository(
         }
     }
 
+    internal val hasAuthenticatedSession: Boolean get() = innerTube.hasSapCookieAuth()
+
     suspend fun subscribeChannel(
         channelId: String,
         subscribe: Boolean,
