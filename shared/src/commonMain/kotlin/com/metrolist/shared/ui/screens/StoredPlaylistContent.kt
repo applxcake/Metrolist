@@ -131,7 +131,7 @@ fun StoredPlaylistContent(
     var playlistSortDirection by remember(id) { mutableStateOf(defaultPlaylistSorting.direction) }
     var reorderMode by remember(id) { mutableStateOf(false) }
     val selection = rememberSelectionState(id)
-    var confirmSelectedRemoval by remember { mutableStateOf(false) }
+    var pendingRemoval by remember(id) { mutableStateOf<Set<String>?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     val metadataRevision by SongMetadataState.revision.collectAsState()
     val displayedSongs =
@@ -233,7 +233,7 @@ fun StoredPlaylistContent(
                             }
 
                             selectionEnabled -> {
-                                { confirmSelectedRemoval = true }
+                                { pendingRemoval = selectedSongs.mapTo(mutableSetOf()) { it.id } }
                             }
 
                             else -> {
@@ -374,19 +374,20 @@ fun StoredPlaylistContent(
             },
     )
 
-    if (confirmSelectedRemoval) {
+    val removalIds = pendingRemoval
+    if (removalIds != null) {
         AlertDialog(
-            onDismissRequest = { confirmSelectedRemoval = false },
+            onDismissRequest = { pendingRemoval = null },
             title = {
-                Text(pluralStringResource(Res.plurals.remove_songs_from_device_confirm, selection.count, selection.count))
+                Text(pluralStringResource(Res.plurals.remove_songs_from_device_confirm, removalIds.size, removalIds.size))
             },
             text = { Text(stringResource(Res.string.confirm_delete_stored_audio)) },
             confirmButton = {
                 Button(
                     onClick = {
-                        onRemoveSongs?.invoke(selection.selectedIds)
+                        onRemoveSongs?.invoke(removalIds)
                         selection.exit()
-                        confirmSelectedRemoval = false
+                        pendingRemoval = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     shapes = ButtonDefaults.shapes(),
@@ -394,7 +395,7 @@ fun StoredPlaylistContent(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { confirmSelectedRemoval = false },
+                    onClick = { pendingRemoval = null },
                     shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.cancel)) }
             },
