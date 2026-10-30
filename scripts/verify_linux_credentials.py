@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Opt-in real Secret Service regression probe; never opens Metrolist or the user's keyring.
+
+Compile desktop tests and supply their runtime classpath via --classpath-file.
+Each probe invocation starts a fresh JVM, with only synthetic credentials.
+"""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+
+UNLOCK_SCRIPT = """from gi.repository import Gio, GLib
+connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+def call(interface, method, parameters):
+    return connection.call_sync("org.freedesktop.secrets", "/org/freedesktop/secrets", interface, method,
+                                parameters, None, Gio.DBusCallFlags.NONE, 5000, None)
+session = call("org.freedesktop.Secret.Service", "OpenSession", GLib.Variant("(sv)", ("plain", GLib.Variant("s", "")))).unpack()[1]
+call("org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface", "UnlockWithMasterPassword",
+     GLib.Variant("(o(oayays))", ("/org/freedesktop/secrets/collection/login", (session, [], list(b"fake-password"), "text/plain"))))
+"""
+
+
+def run_session(classpath, java, root):
+    def run(*args, input=None, env=None):
+        result = subprocess.run(args, input=input, text=True, env=env, timeout=45)
+        if result.returncode:
+            raise RuntimeError(f"Credential probe command failed ({result.returncode}): {args[0]}")
+        return result
+
+    def probe(mode, *values, env=None):
+        run(java, "-Djava.util.prefs.userRoot=" + str(root / "prefs"), "-cp", classpath,
+            "com.metrolist.shared.settings.LinuxSecretServiceProbe", mode, *values, env=env)
+
+    def unlock():
+        run("gnome-keyring-daemon", "--unlock", "--components=secrets", "--control-directory",
+            str(root / "control"), input="fake-password")
+        run("gnome-keyring-daemon", "--start", "--components=secrets", "--control-directory", str(root / "control"))
+        run(sys.executable, str(root / "unlock-keyring.py"))
+
+    def lock():
+        run("dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.secrets",
+            "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.Lock",
+            "array:objpath:/org/freedesktop/secrets/collection/login")
+
+    # No service activation directories are configured on this bus: startup genuinely races an absent service.
+    probe("pending", "lyricsAiApiKey=fake-late-service")
+    probe("pending")  # Restart before the service starts.
+    unlock()
+    probe("recovered", "lyricsAiApiKey=fake-late-service")
+    probe("seed")
+    probe("recovered", "innerTubeCookie=SAPISID=fake-cookie", "lastFmSession=fake-lastfm")
+
+    from gi.repository import Gio, GLib
+    connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    pid = connection.call_sync(
+        "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
+        GLib.Variant("(s)", ("org.freedesktop.secrets",)), None, Gio.DBusCallFlags.NONE, 5000, None,
+    ).unpack()[0]
+    os.kill(pid, signal.SIGTERM)  # Owner of the service on this private bus only.
+    for _ in range(100):
+        present = connection.call_sync(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+            GLib.Variant("(s)", ("org.freedesktop.secrets",)), None, Gio.DBusCallFlags.NONE, 5000, None,
+        ).unpack()[0]
+        if not present:
+            break
+        time.sleep(0.02)
+    assert not present
+    probe("pending", "lastFmSession=lastfm-while-service-absent")
+    probe("pending")
+    unlock()
+    probe("recovered", "innerTubeCookie=SAPISID=fake-cookie", "lastFmSession=lastfm-while-service-absent")
+
+    lock()
+    probe("pending", "visitorData=visitor-while-locked")
+    probe("pending")  # Restart while still locked.
+    unlock()
+    probe("recovered", "innerTubeCookie=SAPISID=fake-cookie", "visitorData=visitor-while-locked",
+          "lastFmSession=lastfm-while-service-absent", "discordAccessToken=fake-discord")
+
+    # Retain the overlay across restarts, then recover in the same JVM when the tool is installed.
+    empty_path = root / "without-secret-tool"
+    empty_path.mkdir()
+    missing_env = dict(os.environ, PATH=str(empty_path))
+    probe("pending", "lyricsDeepLApiKey=fake-missing-tool", env=missing_env)
+    probe("pending", env=missing_env)
+    probe("tool-recovery", env=missing_env)
+    probe("recovered", "innerTubeCookie=SAPISID=fake-cookie", "lyricsDeepLApiKey=fake-tool-recovery",
+          "lastFmSession=lastfm-while-service-absent")
+
+    lock()
+    probe("race")
+    probe("recovered", "innerTubeCookie=SAPISID=last-login", "innerTubeAuthUser=2",
+          "visitorData=last-visitor", "lastFmSession=lastfm-while-service-absent", "discordAccessToken=fake-discord")
+    print("PASS isolated Secret Service: late startup, locked startup, missing tool, concurrent login, and restarts")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--classpath-file", required=True, type=Path)
+    parser.add_argument("--java", default=shutil.which("java"))
+    parser.add_argument("--inside-session", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    classpath = args.classpath_file.resolve().read_text().strip()
+    java = str(Path(args.java).resolve())
+    if args.inside_session:
+        root = Path(os.environ["METROLIST_CREDENTIAL_TEST_ROOT"])
+        assert Path(os.environ["HOME"]) == root
+        run_session(classpath, java, root)
+        return
+
+    with tempfile.TemporaryDirectory(prefix="metrolist-credential-verification-") as directory:
+        root = Path(directory)
+        (root / "run").mkdir(mode=0o700)
+        (root / "unlock-keyring.py").write_text(UNLOCK_SCRIPT)
+        config = root / "bus.conf"
+        config.write_text(
+            '<busconfig><type>session</type><listen>unix:tmpdir=' + directory + '</listen>'
+            '<auth>EXTERNAL</auth><policy context="default"><allow send_destination="*"/>'
+            '<allow receive_sender="*"/><allow own="*"/></policy></busconfig>'
+        )
+        env = dict(os.environ, HOME=directory, XDG_CONFIG_HOME=str(root / "config"),
+                   XDG_DATA_HOME=str(root / "data"), XDG_STATE_HOME=str(root / "state"),
+                   XDG_RUNTIME_DIR=str(root / "run"), GNOME_KEYRING_CONTROL=str(root / "control"),
+                   METROLIST_CREDENTIAL_TEST_ROOT=directory, METROLIST_CREDENTIAL_TEST_SECRET_TOOL=shutil.which("secret-tool"),
+                   DISPLAY="", WAYLAND_DISPLAY="")
+        subprocess.run(
+            ["dbus-run-session", "--config-file=" + str(config), "--", sys.executable,
+             str(Path(__file__).resolve()), "--classpath-file", str(args.classpath_file.resolve()),
+             "--java", java, "--inside-session"], env=env, check=True, timeout=240,
+        )
+
+
+if __name__ == "__main__":
+    main()

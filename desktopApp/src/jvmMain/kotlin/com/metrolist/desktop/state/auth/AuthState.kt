@@ -16,7 +16,6 @@ import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.innertubex.utils.sanitizeCookieString
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.model.HomePageData
-import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -45,27 +44,27 @@ object AuthState {
         accountInfo: AccountInfo? = null,
         refreshData: Boolean = true,
     ) {
-        LibraryDeletionTracker.clear()
         val sanitizedCookie = sanitizeCookieString(cookie)
         val sanitizedAuthUser = sanitizeAuthUser(authUser)
         val accountChanged =
             sanitizedCookie != Settings.shared.innerTubeCookie ||
                 dataSyncId != Settings.shared.dataSyncId ||
                 sanitizedAuthUser != Settings.shared.innerTubeAuthUser
+        val identity =
+            accountInfo ?: if (accountChanged) {
+                AccountInfo("", null, null, null)
+            } else {
+                AccountInfo(
+                    Settings.shared.accountName,
+                    Settings.shared.accountEmail,
+                    Settings.shared.accountChannelHandle,
+                    Settings.shared.accountThumbnail,
+                )
+            }
+        AuthManager().saveCredentials(sanitizedCookie, visitorData, dataSyncId, identity, sanitizedAuthUser)
         GlobalYouTube.updateSession(sanitizedCookie, visitorData, dataSyncId, sanitizedAuthUser, useLoginForBrowse = true)
-        Settings.shared.innerTubeCookie = sanitizedCookie
-        Settings.shared.visitorData = visitorData
-        Settings.shared.dataSyncId = dataSyncId
-        Settings.shared.innerTubeAuthUser = sanitizedAuthUser
-        SongLikeState.activateCurrentAccount()
+        profilePicUrl = identity.thumbnailUrl
         SongLikeState.refreshLikesFromRemoteAsync()
-        (accountInfo ?: AccountInfo("", null, null, null).takeIf { accountChanged })?.let { info ->
-            Settings.shared.accountName = info.name
-            Settings.shared.accountEmail = info.email.orEmpty()
-            Settings.shared.accountChannelHandle = info.channelHandle.orEmpty()
-            Settings.shared.accountThumbnail = info.thumbnailUrl.orEmpty()
-            profilePicUrl = info.thumbnailUrl
-        }
 
         UiState.showSignIn = false
         UiState.showSwitchChannel = false
@@ -78,6 +77,7 @@ object AuthState {
     }
 
     fun loadSession() {
+        if (Settings.shared.credentialsPending) return
         val cookies = Settings.shared.innerTubeCookie
         val visitorData = Settings.shared.visitorData
         val dataSyncId = Settings.shared.dataSyncId

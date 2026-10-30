@@ -40,6 +40,42 @@ class YouTubeRepositoryFailureTest {
     }
 
     @Test
+    fun transientAccountFailuresPreserveEveryPersistedCredential() =
+        runBlocking {
+            for (status in listOf(408, 429, 500, 502, 503, -1)) {
+                Settings.shared.innerTubeCookie = "SAPISID=persisted"
+                Settings.shared.visitorData = "persisted-visitor"
+                Settings.shared.innerTubeAuthUser = "2"
+                Settings.shared.lastFmSession = "persisted-lastfm"
+                Settings.shared.discordAccessToken = "persisted-discord"
+                val client =
+                    HttpClient(
+                        MockEngine {
+                            if (status == -1) throw IllegalStateException("Offline")
+                            respond("{}", HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, "application/json"))
+                        },
+                    ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+                val innerTube =
+                    InnerTube(client, retryDelay = {}).apply {
+                        replaceSession("SAPISID=persisted", "persisted-visitor", "sync", "2", true)
+                    }
+                try {
+                    val before = innerTube.sessionSnapshot()
+                    assertNull(YouTubeRepository(innerTube).getAccountInfo())
+                    assertEquals(before, innerTube.sessionSnapshot())
+                    assertEquals("SAPISID=persisted", Settings.shared.innerTubeCookie)
+                    assertEquals("persisted-visitor", Settings.shared.visitorData)
+                    assertEquals("2", Settings.shared.innerTubeAuthUser)
+                    assertEquals("persisted-lastfm", Settings.shared.lastFmSession)
+                    assertEquals("persisted-discord", Settings.shared.discordAccessToken)
+                    assertFalse(YouTubeSessionState.showExpiredSessionNotice)
+                } finally {
+                    client.close()
+                }
+            }
+        }
+
+    @Test
     fun candidateAccountLookupDoesNotPublishGlobalSessionExpiry() =
         runBlocking {
             Settings.shared.innerTubeCookie = "SAPISID=persisted"

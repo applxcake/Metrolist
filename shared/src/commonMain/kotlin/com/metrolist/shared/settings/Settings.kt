@@ -976,8 +976,12 @@ class Settings(
         values.keys.forEach { preferenceRefreshers[it]?.invoke() }
     }
 
+    var credentialsPending by mutableStateOf((settings as? DeferredSecretMigrationSettings)?.secretRecoveryPending == true)
+        private set
+
     internal fun refreshStoredValues() {
         preferenceRefreshers.values.forEach { it() }
+        credentialsPending = (settings as? DeferredSecretMigrationSettings)?.secretRecoveryPending == true
     }
 
     internal fun finishPendingSecretMigrations() {

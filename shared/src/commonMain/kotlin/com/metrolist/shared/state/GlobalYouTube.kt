@@ -79,7 +79,7 @@ object GlobalYouTube {
         }
         val resolvedGl = if (validContentCountry) contentCountry else systemCountry
 
-        if (resolvedGl != settings.lastResolvedContentCountry) {
+        if (resolvedGl != settings.lastResolvedContentCountry && !settings.credentialsPending) {
             settings.lastResolvedContentCountry = resolvedGl
             settings.visitorData = ""
             settings.lastHomePageJson = ""

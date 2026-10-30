@@ -112,11 +112,40 @@ Keep archives outside read-only app mounts. An absent or incompatible archive do
 
 ## Credentials and settings files
 
-Windows uses DPAPI, Linux uses Secret Service, and macOS encrypts its credential file with an AES-GCM key from Keychain. If secure storage is unavailable, Linux and macOS may save new credentials to owner-only `secrets.properties`, but an existing encrypted macOS file must never be replaced with plaintext. Linux deletes fallback credentials only after successful migration to secure storage; newer fallback values take precedence.
+Windows uses DPAPI, Linux uses Secret Service, and macOS encrypts its credential file with an AES-GCM key from Keychain. Linux requires `secret-tool` (libsecret) and `dbus-send` (D-Bus tools). Missing tools, a missing service, locked collections, failed reads and timeouts leave credential recovery pending; they do not mean that the user signed out. In particular, `secret-tool lookup` can exit 1 with empty stderr for a locked item. Before accepting absence, Metrolist checks matching items and collection locks through Secret Service.
 
-Initial credential subprocesses share a one-second startup deadline. A timed-out Linux lookup stays pending, and an unavailable macOS Keychain is retried in the background after startup.
+Initial credential subprocesses share a one-second startup deadline. Linux retries in the background with a delay capped at 30 seconds, including when `secret-tool` was missing at launch or Secret Service starts later. The account menu shows loading while the initial credential read is unresolved. Anonymous visitor-data fetches and session restoration wait for that read; recovered YouTube, scrobbling and enabled Discord sessions reload without restarting the app. Missing `secret-tool` is reported explicitly in the log; installing it in the existing PATH allows recovery on the next retry.
 
-When Secret Service exists but its lookup fails while the keyring is locked or starting, Linux reads and writes the owner-only fallback file meanwhile and retries in the background; recovery merges those values into Secret Service. Once the lookup succeeds, desktop settings and the active session reload. If `secret-tool` or Secret Service is absent, the owner-only file fallback remains available.
+Linux commits credential mutations atomically to the existing owner-only `secrets.properties` fallback before acknowledging them. This file contains pending values and deletion markers, not a replacement for unread keyring entries. Keyring reads and writes run outside the settings write lock. A login, account switch, logout or partial token refresh during recovery is retained and replayed in order; unrelated saved credentials survive. Recovery removes the fallback only after Secret Service accepts all pending mutations. A failed write or restart retains the pending file, and ordinary writes keep retrying after startup. Legacy fallback values still take precedence over older keyring values. The file is plaintext with POSIX mode 0600 while pending, as with the previous Linux fallback policy.
+
+An unavailable macOS Keychain is also retried after startup. macOS may save new credentials to an owner-only fallback, but an existing encrypted macOS file must never be replaced with plaintext.
+
+### Isolated Linux credential verification
+
+[`verify_linux_credentials.py`](../scripts/verify_linux_credentials.py) runs the production settings backend in fresh JVMs against a throwaway GNOME Secret Service. It uses fake credentials, a private D-Bus configuration without service activation, and temporary HOME/XDG/keyring/Java-preferences directories. It covers locked startup and live unlock, a service starting late with existing credentials, missing `secret-tool`, writes during recovery, and restarts before and after recovery. It does not launch the desktop app or access the normal profile. Requirements: `dbus-run-session`, `dbus-send`, `secret-tool`, `gnome-keyring-daemon`, Python with PyGObject (`gi`), and the project JDK.
+
+To export the compiled desktop test runtime classpath, create `/tmp/credential-probe.init.gradle`:
+
+```groovy
+gradle.projectsEvaluated {
+    def shared = gradle.rootProject.project(':shared')
+    shared.tasks.register('writeCredentialProbeClasspath') {
+        dependsOn(shared.tasks.named('desktopTestClasses'))
+        doLast {
+            new File('/tmp/credential-probe.classpath').text = shared.tasks.named('desktopTest').get().classpath.asPath
+        }
+    }
+}
+```
+
+Run with the Gradle wrapper approved for your workspace (use the locking wrapper when sharing a machine):
+
+```sh
+"$GRADLE" --no-configuration-cache -I /tmp/credential-probe.init.gradle :shared:writeCredentialProbeClasspath
+python3 scripts/verify_linux_credentials.py --classpath-file /tmp/credential-probe.classpath --java "$JAVA_HOME/bin/java"
+```
+
+The script must finish with `PASS isolated Secret Service`. Separately verify the desktop account menu, responsiveness during a locked-keyring startup, restored scrobbling/Discord connections, and an account switch followed by restart. Use a disposable account/profile for those interactive checks. KDE Wallet, macOS Keychain and Windows DPAPI need their own platform verification.
 
 If a macOS key no longer authenticates the file, startup preserves it as a unique owner-only `secrets.properties.*.bak` and continues without those credentials. Sign in again to create a new file. Keep the backup if the original Keychain might be restored; only the original key can decrypt it. A locked or unavailable Keychain must not trigger this recovery. Log paths and exception types, never credential values.
 

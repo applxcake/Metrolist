@@ -123,9 +123,12 @@ class AuthManager {
             } catch (error: Exception) {
                 Result.failure(error)
             }
-        invalidateYouTubeSession(GlobalInnerTube.instance)
-        GlobalYouTubeRepository.instance.lastAccountInfo = null
-        return cookieClearResult
+        val persistenceResult =
+            runCatching {
+                invalidateYouTubeSession(GlobalInnerTube.instance)
+                GlobalYouTubeRepository.instance.lastAccountInfo = null
+            }
+        return if (persistenceResult.isFailure) persistenceResult else cookieClearResult
     }
 
     suspend fun fetchAndSaveAccountInfo() = fetchAndSaveAccountInfo { GlobalYouTubeRepository.instance.getAccountInfo() }
@@ -169,6 +172,7 @@ class AuthManager {
     suspend fun restoreSession() = restoreSession { GlobalInnerTube.instance.fetchFreshVisitorData() }
 
     internal suspend fun restoreSession(fetchVisitorData: suspend () -> String?) {
+        if (Settings.shared.credentialsPending) return
         restorePersistedSession()
         withContext(Dispatchers.Default) {
             val cookie = Settings.shared.innerTubeCookie
@@ -191,7 +195,8 @@ class AuthManager {
             }
 
             currentCoroutineContext().ensureActive()
-            if (cookie != Settings.shared.innerTubeCookie ||
+            if (Settings.shared.credentialsPending ||
+                cookie != Settings.shared.innerTubeCookie ||
                 dSyncId != Settings.shared.dataSyncId ||
                 authUser != Settings.shared.innerTubeAuthUser ||
                 previousVisitorData != Settings.shared.visitorData

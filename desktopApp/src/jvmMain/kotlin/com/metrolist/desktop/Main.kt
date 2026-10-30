@@ -842,27 +842,34 @@ private fun runDesktopApp(args: Array<String>) {
         systemLocale = systemJvmLocale,
     )
 
-    applicationScope.launchVisitorDataFetch(
-        shouldFetch = settings.innerTubeCookie.isBlank() && settings.visitorData.isBlank(),
-        fetch = {
-            AppLogger.info("Main", "Fetching visitor data for unauthenticated user...")
-            GlobalInnerTube.instance.fetchFreshVisitorData()
-        },
-        save = saveVisitorData@{
-            if (settings.innerTubeCookie.isNotBlank() || settings.visitorData.isNotBlank()) return@saveVisitorData
-            settings.visitorData = it
-            GlobalYouTube.updateSession(
-                cookie = settings.innerTubeCookie,
-                visitorData = it,
-                dataSyncId = settings.dataSyncId,
-                authUser = settings.innerTubeAuthUser,
-                useLoginForBrowse = false,
-            )
-            AppLogger.info("Main", "Visitor data fetched")
-        },
-        onBlank = { AppLogger.warning("Main", "Visitor data fetch returned null/blank") },
-        onFailure = { AppLogger.warning("Main", "Visitor data fetch failed", it) },
-    )
+    fun fetchAnonymousVisitorData() {
+        applicationScope.launchVisitorDataFetch(
+            shouldFetch = !settings.credentialsPending && settings.innerTubeCookie.isBlank() && settings.visitorData.isBlank(),
+            fetch = {
+                AppLogger.info("Main", "Fetching visitor data for unauthenticated user...")
+                GlobalInnerTube.instance.fetchFreshVisitorData()
+            },
+            save = saveVisitorData@{
+                if (settings.credentialsPending || settings.innerTubeCookie.isNotBlank() ||
+                    settings.visitorData.isNotBlank()
+                ) {
+                    return@saveVisitorData
+                }
+                settings.visitorData = it
+                GlobalYouTube.updateSession(
+                    cookie = settings.innerTubeCookie,
+                    visitorData = it,
+                    dataSyncId = settings.dataSyncId,
+                    authUser = settings.innerTubeAuthUser,
+                    useLoginForBrowse = false,
+                )
+                AppLogger.info("Main", "Visitor data fetched")
+            },
+            onBlank = { AppLogger.warning("Main", "Visitor data fetch returned null/blank") },
+            onFailure = { AppLogger.warning("Main", "Visitor data fetch failed", it) },
+        )
+    }
+    fetchAnonymousVisitorData()
 
     AuthState.loadSession()
     if (isLinux || OsUtil.isMac) {
@@ -871,29 +878,42 @@ private fun runDesktopApp(args: Array<String>) {
             while (true) {
                 when (recoverDesktopCredentials()) {
                     null -> {
-                        break
+                        if (!isLinux) break
+                        retryDelayMs = 1_000L
                     }
 
                     true -> {
                         withContext(Dispatchers.Main) {
                             refreshRecoveredDesktopCredentials()
+                            ScrobbleSessions.restorePersistedAccounts()
+                            if (settings.enableDiscordIntegration) {
+                                DiscordRpcManager.init(GlobalYouTube.client)
+                            }
+                            settings.discordAccessToken.takeIf { it.isNotBlank() }?.let(DiscordRpcManager::reconnectWithToken)
+                            GlobalYouTube.applyContentRegion(
+                                contentCountry = settings.contentCountry,
+                                contentLanguage = settings.contentLanguage,
+                                systemLocale = systemJvmLocale,
+                            )
                             AuthState.loadSession()
+                            fetchAnonymousVisitorData()
                         }
-                        break
+                        applicationScope.launch(Dispatchers.Default) { DesktopDeviceConnect.manager.restoreIfEnabled(Unit) }
+                        retryDelayMs = 1_000L
                     }
 
                     false -> {
-                        delay(retryDelayMs)
+                        retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
                     }
                 }
-                retryDelayMs = (retryDelayMs * 2).coerceAtMost(30_000L)
+                delay(retryDelayMs)
             }
         }
     }
     ListenTogetherState.initialize()
 
     applicationScope.launch(Dispatchers.Default) {
-        DesktopDeviceConnect.manager.restoreIfEnabled(Unit)
+        if (!settings.credentialsPending) DesktopDeviceConnect.manager.restoreIfEnabled(Unit)
     }
 
     if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {

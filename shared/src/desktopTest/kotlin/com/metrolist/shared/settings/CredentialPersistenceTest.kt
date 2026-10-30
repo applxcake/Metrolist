@@ -30,8 +30,7 @@ class CredentialPersistenceTest {
                     LinuxSecretServiceStore(
                         File(directory, "secrets.properties"),
                         secretToolPath = "/bin/sh",
-                        runCommand = { _, _ -> runCredentialCommand(listOf("/bin/sh", "-c", "exit 0")) },
-                        servicePresent = { error("timeout must preserve recovery without another blocking probe") },
+                        runCommand = { _, _ -> runCredentialCommand(listOf("/bin/sh", "-c", "printf 'innerTubeCookie=recovered\\n'")) },
                     )
                 }
             assertTrue(store.isPending)
@@ -49,7 +48,12 @@ class CredentialPersistenceTest {
             val file = File(directory, "secrets.properties").apply { writeText("innerTubeCookie=fallback\n") }
             val store =
                 runCatching {
-                    LinuxSecretServiceStore(file, secretToolPath = null, runCommand = { _, _ -> error("must not run") })
+                    LinuxSecretServiceStore(file, secretToolPath = null, findSecretTool = { null }, runCommand = {
+                        _,
+                        _,
+                        ->
+                        error("must not run")
+                    })
                 }.getOrElse { UnavailableSecretStore(file, it) }
             assertEquals("fallback", store.get("innerTubeCookie"))
             store.put("visitorData", "local")
@@ -71,7 +75,6 @@ class CredentialPersistenceTest {
                         file,
                         secretToolPath = "secret-tool",
                         runCommand = { _, _ -> CredentialCommandResult(1, "", "D-Bus service unavailable") },
-                        servicePresent = { false },
                     )
                 }.getOrElse { UnavailableSecretStore(file, it) }
             assertEquals("fallback", store.get("innerTubeCookie"))
@@ -112,7 +115,6 @@ class CredentialPersistenceTest {
                             }
                         }
                     },
-                    servicePresent = { true },
                 )
             val public =
                 Properties().apply {
@@ -130,14 +132,14 @@ class CredentialPersistenceTest {
             assertTrue(File(directory, "secrets.properties").readText().contains("visitorData=while-locked"))
             assertEquals(true, backing.recoverSecrets(settings::finishPendingSecretMigrations))
             assertEquals("while-locked", backing.getStringOrNull("visitorData"))
-            assertFalse(File(directory, "secrets.properties").exists())
-            assertFailsWith<IllegalStateException> { backing.putString("visitorData", "anonymous") }
+            assertTrue(File(directory, "secrets.properties").exists())
+            backing.putString("visitorData", "after-recovery")
             settings.refreshStoredValues()
-            backing.completeCredentialRecovery()
             assertEquals("recovered", settings.innerTubeCookie)
             assertEquals("legacy", settings.lastFmSession)
             assertEquals("recovered", backing.getStringOrNull("innerTubeCookie"))
             assertNull(backing.recoverSecrets())
+            assertFalse(File(directory, "secrets.properties").exists())
         } finally {
             directory.deleteRecursively()
         }
@@ -181,7 +183,6 @@ class CredentialPersistenceTest {
                             }
                         }
                     },
-                    servicePresent = { true },
                 )
             val settings = DesktopFileSettings(File(directory, "settings.properties"), Properties(), store)
             settings.putString("innerTubeCookie", "replacement")
