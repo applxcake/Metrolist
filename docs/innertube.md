@@ -46,6 +46,8 @@ Preserve upload flags and entity IDs through parsing, storage, queues and retrie
 
 Artist Play all and Shuffle use shelf previews only when no full-songs endpoint exists. Failed or incomplete full-song requests leave playback unchanged; artist screens report the failure.
 
+Search-history clearing binds all reads and feedback batches to the originating session. An account change cancels the operation before another batch can use the newly selected account.
+
 Search preserves local fallback results while marking failed online requests, and failed continuations retain their cursor for an explicit retry. Library refresh publishes items before optional playlist count enrichment; count lookups are cached per session and source count for five minutes.
 
 Search summary parsing maps singular API item categories to plural section identifiers, including `Episode` to `Episodes`. Shared search UI resolves these identifiers through localized resources on Android, desktop and iOS.

@@ -458,29 +458,44 @@ internal class YouTubeSearchOperations(
     }
 
     suspend fun clearSearchHistory(initialFeedbackTokens: List<String>) {
-        if (!innerTube.hasSapCookieAuth()) return
-        var tokens = initialFeedbackTokens.filter(String::isNotBlank).distinct()
-        val removedTokens = mutableSetOf<String>()
-        var staleReads = 0
-        repeat(MAX_SEARCH_HISTORY_CLEAR_PAGES) {
-            if (tokens.isEmpty()) {
-                tokens =
-                    checkNotNull(getSearchHistory()) { "Could not load search history" }
-                        .mapNotNull(YouTubeSearchHistoryEntry::feedbackToken)
-                if (tokens.isEmpty()) return
-            }
-            val pending = tokens.filterNot(removedTokens::contains)
-            if (pending.isEmpty()) {
-                if (++staleReads >= MAX_STALE_SEARCH_HISTORY_READS) error("Search history removal made no progress")
-            } else {
-                removeSearchHistoryItems(pending)
-                removedTokens += pending
-                staleReads = 0
-            }
-            tokens = emptyList()
-            delay(200.milliseconds)
+        val session = innerTube.sessionSnapshot()
+        if (!innerTube.hasSapCookieAuth(session)) return
+        val requestTube = innerTube.createIsolatedSession(true)
+        requestTube.replaceSession(session.cookie, session.visitorData, session.dataSyncId, session.authUser, session.useLoginForBrowse)
+
+        fun ensureSession() {
+            if (innerTube.sessionSnapshot() != session) throw CancellationException("InnerTube session changed")
         }
-        error("Search history exceeds the clear limit")
+        try {
+            val requestOperations = YouTubeSearchOperations(requestTube)
+            var tokens = initialFeedbackTokens.filter(String::isNotBlank).distinct()
+            val removedTokens = mutableSetOf<String>()
+            var staleReads = 0
+            repeat(MAX_SEARCH_HISTORY_CLEAR_PAGES) {
+                ensureSession()
+                if (tokens.isEmpty()) {
+                    tokens =
+                        checkNotNull(requestOperations.getSearchHistory().also { ensureSession() }) { "Could not load search history" }
+                            .mapNotNull(YouTubeSearchHistoryEntry::feedbackToken)
+                    if (tokens.isEmpty()) return
+                }
+                val pending = tokens.filterNot(removedTokens::contains)
+                if (pending.isEmpty()) {
+                    if (++staleReads >= MAX_STALE_SEARCH_HISTORY_READS) error("Search history removal made no progress")
+                } else {
+                    ensureSession()
+                    requestOperations.removeSearchHistoryItems(pending)
+                    ensureSession()
+                    removedTokens += pending
+                    staleReads = 0
+                }
+                tokens = emptyList()
+                delay(200.milliseconds)
+            }
+            error("Search history exceeds the clear limit")
+        } finally {
+            requestTube.close()
+        }
     }
 
     // Music-video counterpart lookups call this from Main; keep the response walk off the UI thread.
