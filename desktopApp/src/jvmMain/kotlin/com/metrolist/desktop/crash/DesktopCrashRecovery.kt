@@ -1,7 +1,8 @@
 package com.metrolist.desktop.crash
 
-import com.metrolist.desktop.backup.desktopRestartCommand
 import com.metrolist.desktop.update.DesktopUpdateManager
+import com.metrolist.desktop.utils.desktopRestartCommand
+import com.metrolist.desktop.utils.prepareDesktopRelaunch
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.crash.CrashReport
 import com.metrolist.shared.crash.FatalCrashHandler
@@ -28,7 +29,6 @@ import java.awt.EventQueue
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
-import java.lang.management.ManagementFactory
 import javax.swing.JButton
 import javax.swing.JFileChooser
 import javax.swing.JFrame
@@ -59,27 +59,10 @@ object DesktopCrashRecovery {
                         error,
                     )
                 store.save(report)
-                ProcessBuilder(command() + listOf(ARGUMENT, report.id)).inheritIO().start()
+                ProcessBuilder(desktopRestartCommand() + listOf(ARGUMENT, report.id)).prepareDesktopRelaunch().inheritIO().start()
                 // Do not wait for damaged Compose, database, or shutdown hooks in the failed process.
                 Runtime.getRuntime().halt(1)
             },
-        )
-    }
-
-    private fun command(): List<String> {
-        val info = ProcessHandle.current().info()
-        val args =
-            info.arguments().orElse(null)?.toList()?.let { values ->
-                val index = values.indexOf(ARGUMENT)
-                if (index < 0) values else values.take(index)
-            }
-        return desktopRestartCommand(
-            appImage = System.getenv("APPIMAGE"),
-            command = checkNotNull(info.command().orElse(null)),
-            processArguments = args,
-            jvmArguments = ManagementFactory.getRuntimeMXBean().inputArguments,
-            classPath = System.getProperty("java.class.path"),
-            mainClass = System.getProperty("sun.java.command").substringBefore(' '),
         )
     }
 
@@ -113,7 +96,7 @@ object DesktopCrashRecovery {
             action(Res.string.copy_logs) { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(report), null) }
             action(Res.string.crash_share_logs) { share(report) }
             action(Res.string.crash_restart) {
-                ProcessBuilder(command()).inheritIO().start()
+                ProcessBuilder(desktopRestartCommand()).prepareDesktopRelaunch().inheritIO().start()
                 exitProcess(0)
             }
             action(Res.string.close) { exitProcess(0) }

@@ -25,7 +25,8 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 object DesktopUpdateManager {
-    private const val API_BASE = "https://api.github.com/repos/MetrolistGroup/Metrolist-KMP"
+    private const val API_BASE = "https://api.github.com/repos/MetrolistGroup/Metrolist"
+    internal const val RELEASES_URL = "$API_BASE/releases?per_page=50"
     private const val REGISTRY_PATH = "Software\\Metrolist\\Desktop"
     private const val MAX_MANAGER_BYTES = 128L * 1024 * 1024
 
@@ -41,14 +42,11 @@ object DesktopUpdateManager {
     suspend fun checkForRecovery(): Result<RecoveryRelease?> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val releases = json.decodeFromString<List<GitHubDesktopRelease>>(getReleaseJson("$API_BASE/releases?per_page=50"))
-                releases
-                    .filter { !it.draft && isNewerDesktopVersion(it.version, BuildConfig.APP_VERSION) }
-                    .maxByOrNull { requireNotNull(ReleaseVersion.parse(it.version)) }
+                findUpdate(getReleaseJson(RELEASES_URL), BuildConfig.APP_VERSION)
                     ?.let {
                         RecoveryRelease(
                             it.version,
-                            "https://github.com/MetrolistGroup/Metrolist-KMP/releases/tag/${it.tagName}",
+                            "https://github.com/MetrolistGroup/Metrolist/releases/tag/${it.tagName}",
                             !it.prerelease && installationRoot() != null,
                         )
                     }
@@ -59,12 +57,19 @@ object DesktopUpdateManager {
         withContext(Dispatchers.IO) {
             runCatching {
                 val installation = checkNotNull(installationRoot()) { "Metrolist installation was not found" }
-                val release = getRelease("$API_BASE/releases/latest")
-                release
-                    .takeIf { !it.draft && !it.prerelease && isNewerDesktopVersion(it.version, installation.version) }
-                    ?.version
+                findUpdate(getReleaseJson(RELEASES_URL), installation.version, includePrereleases = false)?.version
             }
         }
+
+    internal fun findUpdate(
+        releasesJson: String,
+        currentVersion: String,
+        includePrereleases: Boolean = true,
+    ): GitHubDesktopRelease? =
+        json
+            .decodeFromString<List<GitHubDesktopRelease>>(releasesJson)
+            .filter { !it.draft && (includePrereleases || !it.prerelease) && isNewerDesktopVersion(it.version, currentVersion) }
+            .maxByOrNull { requireNotNull(ReleaseVersion.parse(it.version)) }
 
     suspend fun downloadAndLaunch(version: String): Result<Unit> =
         withContext(Dispatchers.IO) {
@@ -207,7 +212,7 @@ private data class DesktopInstallMarker(
 )
 
 @Serializable
-private data class GitHubDesktopRelease(
+internal data class GitHubDesktopRelease(
     @SerialName("tag_name") val tagName: String,
     val draft: Boolean,
     val prerelease: Boolean,
@@ -217,7 +222,7 @@ private data class GitHubDesktopRelease(
 }
 
 @Serializable
-private data class GitHubDesktopAsset(
+internal data class GitHubDesktopAsset(
     val name: String,
     val state: String,
     val size: Long,

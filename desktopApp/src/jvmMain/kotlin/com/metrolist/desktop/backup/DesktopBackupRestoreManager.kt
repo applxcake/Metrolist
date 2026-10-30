@@ -2,6 +2,8 @@ package com.metrolist.desktop.backup
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.metrolist.desktop.history.HistoryRepository
+import com.metrolist.desktop.utils.desktopRestartCommand
+import com.metrolist.desktop.utils.prepareDesktopRelaunch
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
@@ -40,7 +42,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
-import java.lang.management.ManagementFactory
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
@@ -340,20 +341,7 @@ object DesktopBackupRestoreManager {
 
     fun restart(beforeExit: () -> Unit = {}): Result<Unit> =
         runCatching {
-            val info = ProcessHandle.current().info()
-            val command =
-                System.getenv("APPIMAGE")?.takeIf(String::isNotBlank)
-                    ?: info.command().orElse(null)
-                    ?: error("Current application command is unavailable")
-            val appCommand =
-                desktopRestartCommand(
-                    appImage = System.getenv("APPIMAGE"),
-                    command = command,
-                    processArguments = info.arguments().orElse(null)?.toList(),
-                    jvmArguments = ManagementFactory.getRuntimeMXBean().inputArguments,
-                    classPath = System.getProperty("java.class.path"),
-                    mainClass = System.getProperty("sun.java.command").substringBefore(' '),
-                )
+            val appCommand = desktopRestartCommand()
             val process =
                 if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
                     ProcessBuilder(listOf("cmd", "/c", "ping -n 2 127.0.0.1 >nul & start \"\"") + appCommand)
@@ -369,7 +357,7 @@ object DesktopBackupRestoreManager {
                             appCommand,
                     )
                 }
-            val helper = process.inheritIO().start()
+            val helper = process.prepareDesktopRelaunch().inheritIO().start()
             try {
                 beforeExit()
                 exitProcess(0)
@@ -611,21 +599,4 @@ object DesktopBackupRestoreManager {
     private fun String.sqliteLiteral(): String = replace("'", "''")
 
     private const val MARKER = "ready"
-}
-
-internal fun desktopRestartCommand(
-    appImage: String?,
-    command: String,
-    processArguments: List<String>?,
-    jvmArguments: List<String>,
-    classPath: String,
-    mainClass: String,
-): List<String> {
-    if (!appImage.isNullOrBlank()) return listOf(appImage)
-    if (!File(command).nameWithoutExtension.equals("java", ignoreCase = true)) {
-        return listOf(command) + processArguments.orEmpty()
-    }
-    if (processArguments?.contains(mainClass) == true) return listOf(command) + processArguments
-    require(classPath.isNotBlank() && mainClass.isNotBlank()) { "Cannot determine desktop restart command" }
-    return listOf(command) + jvmArguments + listOf("-cp", classPath, mainClass)
 }

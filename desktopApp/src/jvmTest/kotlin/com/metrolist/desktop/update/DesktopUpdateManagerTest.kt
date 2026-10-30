@@ -8,11 +8,29 @@ package com.metrolist.desktop.update
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopUpdateManagerTest {
+    @Test
+    fun releaseListSupportsPrereleaseOnlyRepositoriesAndStableInstallerSelection() {
+        val candidates = """[
+            {"tag_name":"nightly","draft":false,"prerelease":true,"assets":[]},
+            {"tag_name":"v14.0.0-rc7","draft":false,"prerelease":true,"assets":[]},
+            {"tag_name":"v14.0.0-rc10","draft":false,"prerelease":true,"assets":[]},
+            {"tag_name":"v14.0.0","draft":true,"prerelease":false,"assets":[]},
+            {"tag_name":"v13.7.0","draft":false,"prerelease":false,"assets":[]}
+        ]"""
+        assertEquals("14.0.0-rc10", DesktopUpdateManager.findUpdate(candidates, "14.0.0-rc6")?.version)
+        assertNull(DesktopUpdateManager.findUpdate(candidates, "14.0.0-rc10"))
+        assertNull(DesktopUpdateManager.findUpdate(candidates, "14.0.0-rc6", includePrereleases = false))
+        assertEquals("13.7.0", DesktopUpdateManager.findUpdate(candidates, "13.6.0", includePrereleases = false)?.version)
+        assertEquals("https://api.github.com/repos/MetrolistGroup/Metrolist/releases?per_page=50", DesktopUpdateManager.RELEASES_URL)
+    }
+
     @Test
     fun detectsRecoveryUpdatesBetweenReleaseCandidates() {
         assertTrue(isNewerDesktopVersion("14.0.0-rc10", "14.0.0-rc6"))

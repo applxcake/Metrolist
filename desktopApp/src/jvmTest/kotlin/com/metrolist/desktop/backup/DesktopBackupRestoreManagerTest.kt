@@ -1,5 +1,6 @@
 package com.metrolist.desktop.backup
 
+import com.metrolist.desktop.utils.desktopRestartCommand
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
 import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
