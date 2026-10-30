@@ -14,6 +14,7 @@ import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,7 +25,8 @@ class DeezerImportManager internal constructor(
 ) : AutoCloseable {
     constructor() : this(::createHttpClient)
 
-    private val httpClient: HttpClient by lazy(createClient)
+    private val clientDelegate = lazy(createClient)
+    private val httpClient: HttpClient by clientDelegate
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -78,7 +80,7 @@ class DeezerImportManager internal constructor(
                         trackCount = trackCount,
                     )
             }
-            nextUrl = root["next"]?.jsonPrimitive?.content
+            nextUrl = root["next"]?.jsonPrimitive?.contentOrNull
         }
 
         playlists.add(
@@ -143,9 +145,12 @@ class DeezerImportManager internal constructor(
                 tracks += PlaylistImportManager.CsvTrack(title, artistName, null)
             }
             onProgress(tracks.size, null)
-            nextUrl = root["next"]?.jsonPrimitive?.content
+            nextUrl = root["next"]?.jsonPrimitive?.contentOrNull
         }
 
+        if (nextUrl != null || tracks.size > PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
+            throw ImportException(ImportErrorKey.TooManyTracks)
+        }
         if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksToImport)
         return ImportedPlaylistData(title = likedSongsName, tracks = tracks, source = "Deezer")
     }
@@ -187,9 +192,12 @@ class DeezerImportManager internal constructor(
                 tracks += PlaylistImportManager.CsvTrack(title, artistName, null)
             }
             onProgress(tracks.size, null)
-            nextUrl = root["next"]?.jsonPrimitive?.content
+            nextUrl = root["next"]?.jsonPrimitive?.contentOrNull
         }
 
+        if (nextUrl != null || tracks.size > PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
+            throw ImportException(ImportErrorKey.TooManyTracks)
+        }
         if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksToImport)
         return ImportedPlaylistData(title = playlistName, tracks = tracks, source = "Deezer")
     }
@@ -197,6 +205,7 @@ class DeezerImportManager internal constructor(
     override fun close() {
         closed = true
         accessToken = null
+        if (clientDelegate.isInitialized()) httpClient.close()
     }
 
     data class LoadedPlaylist(

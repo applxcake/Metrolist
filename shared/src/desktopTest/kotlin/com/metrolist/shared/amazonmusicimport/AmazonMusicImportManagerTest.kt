@@ -10,7 +10,9 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -73,7 +75,9 @@ class AmazonMusicImportManagerTest {
                         assertEquals("https://music.amazon.com/api/library/$path", request.url.toString())
                         assertEquals("session-token=session", request.headers[HttpHeaders.Cookie])
                         assertEquals("application/json", request.headers[HttpHeaders.Accept])
-                        respond("""{"tracks":[{"title":" First ","artist":" Artist "},{"artist":"Skip"},{"title":"Second"}]}""")
+                        respond(
+                            """{"tracks":[{"title":" First ","artist":" Artist "},{"artist":"Skip"},{"title":"Second"}],"nextToken":null}""",
+                        )
                     },
                 ).use { client ->
                     AmazonMusicImportManager { client }.use { manager ->
@@ -171,6 +175,54 @@ class AmazonMusicImportManagerTest {
                                 error("Cancelled requests must not report progress")
                             }
                         }
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun closeReleasesOnlyAnInitializedClient() =
+        runBlocking {
+            var creations = 0
+            val client = HttpClient(MockEngine { respond("{}") })
+            val unused =
+                AmazonMusicImportManager {
+                    creations++
+                    client
+                }
+            unused.close()
+            assertEquals(0, creations)
+            val used =
+                AmazonMusicImportManager {
+                    creations++
+                    client
+                }
+            used.authenticate("session-token=session", "music.amazon.com")
+            assertFailsWith<ImportException> { used.loadPlaylists() }
+            used.close()
+            used.close()
+            withTimeout(5_000) { client.coroutineContext.job.join() }
+            assertEquals(1, creations)
+            assertEquals(false, used.isAuthenticated)
+        }
+
+    @Test
+    fun incompleteCollectionsCannotBeImportedSuccessfully() =
+        runBlocking {
+            for ((count, body) in listOf(
+                501 to "{\"tracks\":[{\"title\":\"Song\"}]}",
+                1 to "{\"tracks\":[]}",
+                0 to "{\"tracks\":[${List(500) { "{\"title\":\"Song\"}" }.joinToString(",")}]}",
+                1 to "{\"tracks\":[{\"title\":\"Song\"}],\"nextToken\":\"more\"}",
+            )) {
+                AmazonMusicImportManager { HttpClient(MockEngine { respond(body) }) }.use { manager ->
+                    manager.authenticate("session-token=session", "music.amazon.com")
+                    for (type in AmazonMusicImportManager.PlaylistType.entries) {
+                        val playlist = AmazonMusicImportManager.LoadedPlaylist("id", "Playlist", null, count, type)
+                        assertEquals(
+                            ImportErrorKey.IncompleteSource,
+                            assertFailsWith<ImportException> { manager.loadPlaylist(playlist) }.errorKey,
+                        )
                     }
                 }
             }

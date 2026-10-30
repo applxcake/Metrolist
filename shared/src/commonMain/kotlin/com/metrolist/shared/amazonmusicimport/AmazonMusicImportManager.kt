@@ -14,6 +14,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,7 +25,8 @@ class AmazonMusicImportManager internal constructor(
 ) : AutoCloseable {
     constructor() : this(::createHttpClient)
 
-    private val httpClient: HttpClient by lazy(createClient)
+    private val clientDelegate = lazy(createClient)
+    private val httpClient: HttpClient by clientDelegate
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -135,6 +137,12 @@ class AmazonMusicImportManager internal constructor(
         }
         onProgress(tracks.size, tracks.size)
 
+        if (playlist.trackCount > PlaylistImportManager.MAX_PLAYLIST_TRACKS) throw ImportException(ImportErrorKey.TooManyTracks)
+        if (tracks.size < playlist.trackCount || (playlist.trackCount == 0 && tracksArray.size >= 500) ||
+            !root["nextToken"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()
+        ) {
+            throw ImportException(ImportErrorKey.IncompleteSource)
+        }
         if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksToImport)
         return ImportedPlaylistData(title = playlistName, tracks = tracks, source = "Amazon Music")
     }
@@ -150,6 +158,7 @@ class AmazonMusicImportManager internal constructor(
     override fun close() {
         closed = true
         session = null
+        if (clientDelegate.isInitialized()) httpClient.close()
     }
 
     enum class PlaylistType { PLAYLIST, LIKED_SONGS }

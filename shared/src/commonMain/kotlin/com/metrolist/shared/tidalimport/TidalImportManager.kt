@@ -22,7 +22,8 @@ class TidalImportManager internal constructor(
 ) : AutoCloseable {
     constructor() : this(::createHttpClient)
 
-    private val httpClient: HttpClient by lazy(createClient)
+    private val clientDelegate = lazy(createClient)
+    private val httpClient: HttpClient by clientDelegate
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -115,7 +116,7 @@ class TidalImportManager internal constructor(
         var offset = 0
         val limit = 50
 
-        while (tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
+        while (true) {
             val response =
                 withTimeout(15_000.milliseconds) {
                     httpClient.get("https://api.tidal.com/v1/$path?offset=$offset&limit=$limit") {
@@ -130,6 +131,7 @@ class TidalImportManager internal constructor(
             if (root.containsKey("errorCode")) throw ImportException(ImportErrorKey.Generic)
             val items = root["items"]?.jsonArray ?: throw ImportException(ImportErrorKey.Generic)
             if (items.isEmpty()) break
+            if (tracks.size == PlaylistImportManager.MAX_PLAYLIST_TRACKS) throw ImportException(ImportErrorKey.TooManyTracks)
             for (item in items) {
                 val obj = item.jsonObject
                 val title = obj["title"]?.jsonPrimitive?.content?.trim() ?: continue
@@ -140,6 +142,7 @@ class TidalImportManager internal constructor(
                         ?.jsonPrimitive
                         ?.content
                         ?.trim() ?: ""
+                if (tracks.size == PlaylistImportManager.MAX_PLAYLIST_TRACKS) throw ImportException(ImportErrorKey.TooManyTracks)
                 tracks += PlaylistImportManager.CsvTrack(title, artistName, null)
             }
             onProgress(tracks.size, null)
@@ -154,6 +157,7 @@ class TidalImportManager internal constructor(
         closed = true
         sessionId = null
         userId = null
+        if (clientDelegate.isInitialized()) httpClient.close()
     }
 
     enum class PlaylistType { PLAYLIST, FAVORITES }

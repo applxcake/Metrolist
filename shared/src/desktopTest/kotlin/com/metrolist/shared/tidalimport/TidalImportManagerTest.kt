@@ -10,7 +10,9 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -129,6 +131,73 @@ class TidalImportManagerTest {
                             }
                         }
                         assertEquals(1, requests)
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun closeReleasesOnlyAnInitializedClient() =
+        runBlocking {
+            var creations = 0
+            val client = HttpClient(MockEngine { respond("{}") })
+            val unused =
+                TidalImportManager {
+                    creations++
+                    client
+                }
+            unused.close()
+            assertEquals(0, creations)
+            val used =
+                TidalImportManager {
+                    creations++
+                    client
+                }
+            used.authenticate("session", "user")
+            assertFailsWith<ImportException> { used.loadPlaylists() }
+            used.close()
+            used.close()
+            withTimeout(5_000) { client.coroutineContext.job.join() }
+            assertEquals(1, creations)
+            assertEquals(false, used.isAuthenticated)
+        }
+
+    @Test
+    fun exactTrackLimitChecksTheNextPageForBothCollections() =
+        runBlocking {
+            val data = List(100_000) { "{\"title\":\"Song\"}" }.joinToString(",")
+            for (type in TidalImportManager.PlaylistType.entries) {
+                for (more in listOf(false, true)) {
+                    var requests = 0
+                    TidalImportManager {
+                        HttpClient(
+                            MockEngine {
+                                requests++
+                                respond(
+                                    if (requests ==
+                                        1
+                                    ) {
+                                        "{\"items\":[$data]}"
+                                    } else if (more) {
+                                        "{\"items\":[{\"title\":\"Extra\"}]}"
+                                    } else {
+                                        "{\"items\":[]}"
+                                    },
+                                )
+                            },
+                        )
+                    }.use { manager ->
+                        manager.authenticate("session", "user")
+                        val playlist = TidalImportManager.LoadedPlaylist("id", "Playlist", null, 100_000, type)
+                        if (more) {
+                            assertEquals(
+                                ImportErrorKey.TooManyTracks,
+                                assertFailsWith<ImportException> { manager.loadPlaylist(playlist) }.errorKey,
+                            )
+                        } else {
+                            assertEquals(100_000, manager.loadPlaylist(playlist).tracks.size)
+                        }
+                        assertEquals(2, requests)
                     }
                 }
             }
