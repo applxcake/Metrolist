@@ -340,9 +340,14 @@ class App :
             if (startupMaintenanceDue(settings.androidLastStorageAudit, now, STORAGE_AUDIT_INTERVAL_MS) ||
                 settings.androidStorageAuditLocation != location
             ) {
-                get<AudioCacheManager>().reconcileStorage()
-                settings.androidStorageAuditLocation = location
-                settings.androidLastStorageAudit = now
+                runStartupStorageAudit(
+                    audit = { get<AudioCacheManager>().reconcileStorage() },
+                    onSuccess = {
+                        settings.androidStorageAuditLocation = location
+                        settings.androidLastStorageAudit = now
+                    },
+                    onFailure = { Timber.tag(TAG).w(it, "Startup storage audit failed; retrying on next startup") },
+                )
             }
         }
         get<CoroutineScope>().launch {

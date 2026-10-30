@@ -49,3 +49,5 @@ Recognition widget status is observed in the application scope after database in
 Run the [Android checks](checks.md#platform-checks). On a device, cover cold browse without service creation, rapid play/seek/pause, process-death resumption, Android Auto, widgets, pending backup restore and remote playback. Backend tests cannot verify Android's actual service and media-button lifecycle.
 
 For Cast discovery, leave the picker open, background the app, then return and dismiss it. Verify browsing and any legacy multicast lock stop in the background, the device list refreshes on return, and an already connected receiver keeps playing. Cover both legacy NSD and T extension 7 or newer devices.
+
+Storage audit failures are logged without interrupting startup. The last successful audit time and location remain unchanged so the next startup retries; cancellation still propagates.
