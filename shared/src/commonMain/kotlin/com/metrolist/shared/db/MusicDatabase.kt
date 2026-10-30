@@ -12,6 +12,7 @@ import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.daos.ImportTrackMatchDao
+import com.metrolist.shared.db.daos.PendingScrobbleDao
 import com.metrolist.shared.db.daos.SpeedDialDao
 import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
@@ -40,8 +41,14 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
+import com.metrolist.shared.scrobble.PendingScrobble
 
-const val DATABASE_VERSION = 57
+const val DATABASE_VERSION = 58
+
+internal val MIGRATION_57_58_SQL =
+    listOf(
+        """CREATE TABLE IF NOT EXISTS `pending_scrobble` (`id` TEXT NOT NULL, `provider` TEXT NOT NULL, `account` TEXT NOT NULL, `track` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT, `albumArtist` TEXT, `duration` INTEGER, `timestamp` INTEGER NOT NULL, `attemptCount` INTEGER NOT NULL, `nextAttemptAtMs` INTEGER NOT NULL, PRIMARY KEY(`id`))""",
+    )
 
 internal val MIGRATION_56_57_SQL =
     listOf(
@@ -209,6 +216,7 @@ internal val MIGRATION_53_54_SQL =
         SpeedDialItem::class,
         PodcastEntity::class,
         CachedAudioEntity::class,
+        PendingScrobble::class,
     ],
     views = [
         SortedSongArtistMap::class,
@@ -221,6 +229,8 @@ internal val MIGRATION_53_54_SQL =
 @TypeConverters(Converters::class)
 @ConstructedBy(MusicDatabaseConstructor::class)
 abstract class MusicDatabase : RoomDatabase() {
+    abstract fun pendingScrobbleDao(): PendingScrobbleDao
+
     abstract fun dao(): DatabaseDao
 
     abstract fun importTrackMatchDao(): ImportTrackMatchDao

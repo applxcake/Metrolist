@@ -395,7 +395,7 @@ class ScrobbleManager internal constructor(
                 submissionMutex.withLock {
                     pending.forEach { (account, entry) ->
                         if (!canReport(reportingGeneration)) return@withLock
-                        val queued = withContext(persistenceDispatcher) { PendingScrobbleStore.all().firstOrNull { it.id == entry.id } }
+                        val queued = withContext(persistenceDispatcher) { PendingScrobbleStore.get(entry.id) }
                         if (queued != entry) return@forEach
                         Logger.i(REPORTING_TAG, "scrobble attempt provider=${account.provider} generation=$reportingGeneration")
                         val result = submit(account, artist, track, timestamp, album, albumArtist, duration)

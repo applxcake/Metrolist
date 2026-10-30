@@ -118,3 +118,5 @@ Discord initialization on Android and desktop waits until the integration is ena
 - For protobuf errors, initialize `metroproto` and run `./gradlew :shared:desktopTest` to regenerate and test the codecs.
 - If the configuration cache is stale, rerun the failing command with `--no-configuration-cache`.
 - Never commit heap dumps, traces, account tokens or local configuration. They can contain private data.
+
+Pending scrobbles are durable rows in Room (`pending_scrobble`, schema 58). The first queue operation migrates valid entries from `pendingScrobblesJson`, preserving IDs and retry metadata, and clears that legacy setting only after the database insert succeeds. Interrupted migrations keep existing rows; malformed legacy entries are quarantined in `corruptPendingScrobblesJson`. Acknowledging a submission deletes only its row.

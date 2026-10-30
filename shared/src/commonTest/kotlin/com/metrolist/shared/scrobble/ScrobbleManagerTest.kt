@@ -4,6 +4,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.api.ScrobbleApiException
 import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.db.daos.PendingScrobbleDao
 import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -178,6 +179,7 @@ class ScrobbleManagerTest {
 
     @BeforeTest
     fun setUp() {
+        PendingScrobbleStore.daoForTest = MemoryPendingScrobbleDao()
         Settings.replaceSharedForTest(Settings(MapSettings()))
         ScrobbleSessions.restorePersistedAccounts()
     }
@@ -190,6 +192,7 @@ class ScrobbleManagerTest {
             ScrobbleSessions.restorePersistedAccounts()
         } finally {
             Settings.replaceSharedForTest(null)
+            PendingScrobbleStore.daoForTest = null
         }
     }
 
@@ -816,4 +819,28 @@ class ScrobbleManagerTest {
             album = null,
             duration = 300,
         )
+}
+
+private class MemoryPendingScrobbleDao : PendingScrobbleDao {
+    private val entries = linkedMapOf<String, PendingScrobble>()
+
+    override suspend fun all() = entries.values.toList()
+
+    override suspend fun get(id: String) = entries[id]
+
+    override suspend fun upsert(scrobbles: List<PendingScrobble>) {
+        scrobbles.forEach { entries[it.id] = it }
+    }
+
+    override suspend fun importLegacy(scrobbles: List<PendingScrobble>) {
+        scrobbles.forEach { if (it.id !in entries) entries[it.id] = it }
+    }
+
+    override suspend fun remove(id: String) {
+        entries.remove(id)
+    }
+
+    override suspend fun clear(provider: ScrobbleProvider) {
+        entries.values.removeAll { it.provider == provider }
+    }
 }
