@@ -94,6 +94,7 @@ import coil3.compose.setSingletonImageLoaderFactory
 import com.materialkolor.ktx.isLight
 import com.materialkolor.utils.ColorUtils
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.desktop.crash.DesktopCrashRecovery
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.di.composeStateModule
 import com.metrolist.desktop.input.DesktopShortcutLayer
@@ -152,7 +153,6 @@ import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
-import com.metrolist.shared.db.DesktopDatabaseVersionException
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.observeDiscordInitialization
@@ -161,13 +161,11 @@ import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.copy
-import com.metrolist.shared.generated.resources.database_newer_version
 import com.metrolist.shared.generated.resources.desktop_display_unavailable
 import com.metrolist.shared.generated.resources.desktop_platform_unsupported
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playback_error
-import com.metrolist.shared.generated.resources.startup_error_title
 import com.metrolist.shared.generated.resources.technical_information
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
@@ -693,14 +691,6 @@ internal fun runBoundedShutdown(
     }
 }
 
-private fun terminateAfterFatalError() {
-    runBoundedShutdown(
-        beginShutdown = ::shutdownApp,
-        terminate = { exitProcess(1) },
-        forceTerminate = { Runtime.getRuntime().halt(1) },
-    )
-}
-
 private fun installGracefulShutdownSignals() {
     val handler =
         SignalHandler { signal ->
@@ -720,35 +710,20 @@ fun main() {
 }
 
 fun main(args: Array<String>) {
-    NativeMemoryTrimmer.limitArenasByReexec()
-    // CDS is written at normal JVM exit; the cache directory need not exist at startup.
-    runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
+    val recoveryIndex = args.indexOf(DesktopCrashRecovery.ARGUMENT)
+    val pendingReport = if (recoveryIndex < 0) runCatching { DesktopCrashRecovery.store.pendingReportId() }.getOrNull() else null
+    if (recoveryIndex >= 0 || pendingReport != null) {
+        // A fresh process with no app services or recovery handler: recovery cannot loop.
+        DesktopCrashRecovery.show(pendingReport ?: args.getOrElse(recoveryIndex + 1) { "" })
+        return
+    }
+    DesktopCrashRecovery.install()
     try {
+        NativeMemoryTrimmer.limitArenasByReexec()
+        runCatching { System.getProperty("metrolist.cds.cache")?.let { File(it).mkdirs() } }
         runDesktopApp(args)
     } catch (error: Throwable) {
-        System.err.println(AppLogger.sanitize(error.stackTraceToString()))
-        val versionError = generateSequence(error) { it.cause }.filterIsInstance<DesktopDatabaseVersionException>().firstOrNull()
-        if (versionError != null) {
-            runCatching {
-                val message =
-                    runBlocking {
-                        getString(Res.string.database_newer_version, versionError.databaseVersion, versionError.supportedVersion)
-                    }
-                val title = runBlocking { getString(Res.string.startup_error_title) }
-                EventQueue.invokeAndWait { JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE) }
-            }
-        }
-        runBoundedShutdown(
-            beginShutdown = { terminate ->
-                DesktopSingleInstance.release()
-                runCatching { DesktopLocaleManager.apply(Settings.shared.appLanguage) }
-                val title = runCatching { runBlocking { getString(Res.string.startup_error_title) } }.getOrNull()
-                System.err.println(listOfNotNull(title, error.javaClass.name).joinToString(": "))
-                terminate()
-            },
-            terminate = { exitProcess(1) },
-            forceTerminate = { Runtime.getRuntime().halt(1) },
-        )
+        Thread.getDefaultUncaughtExceptionHandler()?.uncaughtException(Thread.currentThread(), error)
     }
 }
 
@@ -813,7 +788,7 @@ private fun runDesktopApp(args: Array<String>) {
     }
 
     // Initialize logging only after settings migration to avoid java.util.prefs/JUL class-init deadlocks.
-    AppLogger.initialize(applicationScope, onUncaughtException = ::terminateAfterFatalError)
+    AppLogger.initialize(applicationScope)
     AppLogger.setEnabled(settings.enableLogging)
     if (settings.desktopOnboardingComplete) SentryManager.initialize()
 

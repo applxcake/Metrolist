@@ -2227,4 +2227,7 @@
     <string name="sponsorblock_skipped">S’ha omès un segment promocional</string>
     <string name="episode_played">Reproduït</string>
     <string name="lastfm_service_error">L’inici de sessió a Last.fm no està disponible. Torna-ho a provar més tard.</string>
+    <string name="crash_logs">Registres de fallades</string>
+    <string name="crash_restart">Reinicia l’aplicació</string>
+    <string name="database_downgrade">No es permet mai tornar a una versió anterior de la base de dades perquè es perdrien dades. Torna a instal·lar la versió més nova de Metrolist.</string>
 </resources>

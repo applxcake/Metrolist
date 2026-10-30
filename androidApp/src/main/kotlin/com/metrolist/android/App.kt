@@ -48,6 +48,7 @@ import com.metrolist.android.widget.TurntableWidgetReceiver
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.checkAndroidDatabaseVersion
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
 import com.metrolist.shared.discord.observeDiscordInitialization
@@ -114,6 +115,13 @@ class App :
     }
 
     override fun attachBaseContext(base: Context) {
+        // Install before locale, providers, Application startup, or any background work.
+        val process = currentProcessName()
+        if (process != "${base.packageName}:crash") CrashHandler.install(base)
+        if (process == "${base.packageName}:crash") {
+            super.attachBaseContext(base)
+            return
+        }
         if (currentProcessName() == "${base.packageName}:potoken") {
             super.attachBaseContext(base)
             // Android 9 introduced the per-process WebView data directory lock this avoids.
@@ -139,9 +147,11 @@ class App :
             if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
             return
         }
-        if (processName == "$packageName:restore_restart" || processName == "$packageName:crash") return
-        // Install before starting asynchronous restore so failures keep the existing crash UI.
-        CrashHandler.install(this)
+        if (processName == "$packageName:crash") {
+            OkHttp.initialize(this)
+            return
+        }
+        if (processName == "$packageName:restore_restart") return
         val hasPendingRestore = BackupRestoreManager.hasPendingRestore(this)
         restoringBackup = hasPendingRestore
         CoroutineScope(Dispatchers.Main.immediate).launch(start = CoroutineStart.UNDISPATCHED) {
@@ -193,6 +203,7 @@ class App :
         playbackNetworkMonitor.start()
         AppLocale.sync(this)
         onboardingManager = OnboardingManager(this)
+        checkAndroidDatabaseVersion(this)
         legacyInstallMigration = LegacyInstallMigration(this)
         hadLegacyInstallationAtStartup = legacyInstallMigration.hasLegacyInstallation()
         applyTvContinuePlaybackDefault()

@@ -429,4 +429,7 @@
     <string name="sponsorblock_skipped">Reklamesegment hoppet over</string>
     <string name="episode_played">Avspilt</string>
     <string name="lastfm_service_error">Innlogging på Last.fm er utilgjengelig. Prøv igjen senere.</string>
+    <string name="crash_logs">Krasjlogger</string>
+    <string name="crash_restart">Start appen på nytt</string>
+    <string name="database_downgrade">Nedgradering av databasen støttes aldri fordi det ville føre til tap av data. Installer den nyere versjonen av Metrolist på nytt.</string>
 </resources>

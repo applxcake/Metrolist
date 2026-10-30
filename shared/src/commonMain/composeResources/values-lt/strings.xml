@@ -267,4 +267,7 @@
     <string name="sponsorblock_skipped">Reklaminis segmentas praleistas</string>
     <string name="episode_played">Klausyta</string>
     <string name="lastfm_service_error">Prisijungimas prie Last.fm negalimas. Bandykite dar kartą vėliau.</string>
+    <string name="crash_logs">Strigčių žurnalai</string>
+    <string name="crash_restart">Paleisti programą iš naujo</string>
+    <string name="database_downgrade">Duomenų bazės versijos mažinimas niekada nepalaikomas, nes dėl to būtų prarasti duomenys. Iš naujo įdiekite naujesnę „Metrolist“ versiją.</string>
 </resources>

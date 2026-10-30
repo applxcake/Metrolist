@@ -446,4 +446,7 @@
     <string name="sponsorblock_skipped">קטע קידום דולג</string>
     <string name="episode_played">הושמע</string>
     <string name="lastfm_service_error">הכניסה ל־Last.fm אינה זמינה. יש לנסות שוב מאוחר יותר.</string>
+    <string name="crash_logs">יומני קריסה</string>
+    <string name="crash_restart">הפעלה מחדש של היישום</string>
+    <string name="database_downgrade">שנמוך גרסת מסד הנתונים אינו נתמך לעולם, כי הוא יגרום לאובדן נתונים. יש להתקין שוב את הגרסה החדשה יותר של Metrolist.</string>
 </resources>

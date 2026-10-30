@@ -260,4 +260,7 @@
     <string name="sponsorblock_skipped">تشہیری حصہ چھوڑ دیا گیا</string>
     <string name="episode_played">چلایا گیا</string>
     <string name="lastfm_service_error">Last.fm میں سائن ان دستیاب نہیں ہے۔ براہ کرم بعد میں دوبارہ کوشش کریں۔</string>
+    <string name="crash_logs">کریش لاگز</string>
+    <string name="crash_restart">ایپ دوبارہ شروع کریں</string>
+    <string name="database_downgrade">ڈیٹابیس کا ورژن کم کرنا کبھی معاون نہیں ہے، کیونکہ اس سے ڈیٹا ضائع ہو جائے گا۔ Metrolist کا نیا ورژن دوبارہ انسٹال کریں۔</string>
 </resources>

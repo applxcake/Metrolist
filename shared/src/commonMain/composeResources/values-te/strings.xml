@@ -659,4 +659,7 @@
     <string name="sponsorblock_skipped">ప్రచార భాగం దాటవేయబడింది</string>
     <string name="episode_played">ప్లే చేయబడింది</string>
     <string name="lastfm_service_error">Last.fm సైన్ ఇన్ అందుబాటులో లేదు. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.</string>
+    <string name="crash_logs">క్రాష్ లాగ్‌లు</string>
+    <string name="crash_restart">యాప్‌ను మళ్లీ ప్రారంభించండి</string>
+    <string name="database_downgrade">డేటాబేస్ వెర్షన్ తగ్గించడం వల్ల డేటా పోతుంది కాబట్టి దానికి ఎప్పుడూ మద్దతు లేదు. Metrolist యొక్క కొత్త వెర్షన్‌ను మళ్లీ ఇన్‌స్టాల్ చేయండి.</string>
 </resources>

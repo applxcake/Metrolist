@@ -6,7 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.core.content.IntentCompat
 
-class UpdateInstallReceiver : BroadcastReceiver() {
+open class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
@@ -33,3 +33,5 @@ class UpdateInstallReceiver : BroadcastReceiver() {
         }
     }
 }
+
+class CrashUpdateInstallReceiver : UpdateInstallReceiver()

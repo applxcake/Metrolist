@@ -2213,4 +2213,7 @@
     <string name="sponsorblock_skipped">Segment promotionnel ignoré</string>
     <string name="episode_played">Écouté</string>
     <string name="lastfm_service_error">La connexion à Last.fm est indisponible. Veuillez réessayer plus tard.</string>
+    <string name="crash_logs">Journaux de plantage</string>
+    <string name="crash_restart">Redémarrer l’application</string>
+    <string name="database_downgrade">Le retour à une version antérieure de la base de données n’est jamais pris en charge, car il entraînerait une perte de données. Réinstallez la version plus récente de Metrolist.</string>
 </resources>

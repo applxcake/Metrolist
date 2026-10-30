@@ -560,4 +560,7 @@
     <string name="sponsorblock_skipped">تم تخطي مقطع ترويجي</string>
     <string name="episode_played">تم التشغيل</string>
     <string name="lastfm_service_error">تسجيل الدخول إلى Last.fm غير متاح. يُرجى المحاولة لاحقًا.</string>
+    <string name="crash_logs">سجلات الأعطال</string>
+    <string name="crash_restart">إعادة تشغيل التطبيق</string>
+    <string name="database_downgrade">لا يُسمح مطلقًا بخفض إصدار قاعدة البيانات لأنه يؤدي إلى فقدان البيانات. ثبّت الإصدار الأحدث من Metrolist مجددًا.</string>
 </resources>

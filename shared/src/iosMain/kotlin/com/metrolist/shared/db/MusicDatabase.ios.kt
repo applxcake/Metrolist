@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import androidx.sqlite.execSQL
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
@@ -184,8 +185,15 @@ internal fun iosDatabaseFilePath(): String {
 actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> =
     getIosDatabaseBuilder(context as? String ?: iosDatabaseFilePath())
 
-internal fun getIosDatabaseBuilder(path: String): RoomDatabase.Builder<MusicDatabase> =
-    Room
+internal fun getIosDatabaseBuilder(path: String): RoomDatabase.Builder<MusicDatabase> {
+    if (NSFileManager.defaultManager.fileExistsAtPath(path)) {
+        BundledSQLiteDriver().open(path, SQLITE_OPEN_READONLY).use { connection ->
+            connection.prepare("PRAGMA user_version").use { statement ->
+                if (statement.step()) checkDatabaseVersion(statement.getLong(0).toInt())
+            }
+        }
+    }
+    return Room
         .databaseBuilder<MusicDatabase>(name = path)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
@@ -213,3 +221,4 @@ internal fun getIosDatabaseBuilder(path: String): RoomDatabase.Builder<MusicData
             MIGRATION_56_57,
             MIGRATION_57_58,
         )
+}

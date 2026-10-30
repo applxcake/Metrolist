@@ -14,6 +14,14 @@ import kotlin.test.assertTrue
 
 class DesktopUpdateManagerTest {
     @Test
+    fun detectsRecoveryUpdatesBetweenReleaseCandidates() {
+        assertTrue(isNewerDesktopVersion("14.0.0-rc10", "14.0.0-rc6"))
+        assertTrue(isNewerDesktopVersion("14.0.0", "14.0.0-rc6"))
+        assertFalse(isNewerDesktopVersion("14.0.0-rc6", "14.0.0"))
+        assertFalse(isNewerDesktopVersion("14.0.0-rc6", "14.0.0-rc6"))
+    }
+
+    @Test
     fun portableAndDevelopmentProcessesCannotUpdateRegisteredInstallation() {
         val directory = Files.createTempDirectory("installed-desktop")
         try {

@@ -1,0 +1,158 @@
+package com.metrolist.desktop.crash
+
+import com.metrolist.desktop.backup.desktopRestartCommand
+import com.metrolist.desktop.update.DesktopUpdateManager
+import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.crash.CrashReport
+import com.metrolist.shared.crash.FatalCrashHandler
+import com.metrolist.shared.crash.FileCrashStore
+import com.metrolist.shared.crash.redactCrashReport
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.copy_logs
+import com.metrolist.shared.generated.resources.crash_no_log
+import com.metrolist.shared.generated.resources.crash_restart
+import com.metrolist.shared.generated.resources.crash_share_logs
+import com.metrolist.shared.generated.resources.crash_title
+import com.metrolist.shared.generated.resources.updates_action
+import com.metrolist.shared.generated.resources.updates_checking
+import com.metrolist.shared.generated.resources.updates_error
+import com.metrolist.shared.generated.resources.updates_no_updates
+import com.metrolist.shared.utils.XdgUtils
+import com.metrolist.shared.utils.openUrl
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import java.awt.BorderLayout
+import java.awt.EventQueue
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+import java.io.File
+import java.lang.management.ManagementFactory
+import javax.swing.JButton
+import javax.swing.JFileChooser
+import javax.swing.JFrame
+import javax.swing.JPanel
+import javax.swing.JScrollPane
+import javax.swing.JTextArea
+import javax.swing.WindowConstants
+import kotlin.system.exitProcess
+
+object DesktopCrashRecovery {
+    const val ARGUMENT = "--crash-report"
+    val store get() = FileCrashStore(File(XdgUtils.getXdgDataHome(), "metrolist/crashes"))
+
+    fun install() {
+        val fallback =
+            Thread.getDefaultUncaughtExceptionHandler() ?: Thread.UncaughtExceptionHandler { _, error ->
+                System.err.println(redactCrashReport(error.stackTraceToString()))
+                exitProcess(1)
+            }
+        Thread.setDefaultUncaughtExceptionHandler(
+            FatalCrashHandler(fallback) { thread, error ->
+                val report =
+                    CrashReport.create(
+                        BuildConfig.APP_VERSION,
+                        "${System.getProperty(
+                            "os.name",
+                        )} ${System.getProperty("os.version")} ${System.getProperty("os.arch")} / ${thread.name}",
+                        error,
+                    )
+                store.save(report)
+                ProcessBuilder(command() + listOf(ARGUMENT, report.id)).inheritIO().start()
+                // Do not wait for damaged Compose, database, or shutdown hooks in the failed process.
+                Runtime.getRuntime().halt(1)
+            },
+        )
+    }
+
+    private fun command(): List<String> {
+        val info = ProcessHandle.current().info()
+        val args =
+            info.arguments().orElse(null)?.toList()?.let { values ->
+                val index = values.indexOf(ARGUMENT)
+                if (index < 0) values else values.take(index)
+            }
+        return desktopRestartCommand(
+            appImage = System.getenv("APPIMAGE"),
+            command = checkNotNull(info.command().orElse(null)),
+            processArguments = args,
+            jvmArguments = ManagementFactory.getRuntimeMXBean().inputArguments,
+            classPath = System.getProperty("java.class.path"),
+            mainClass = System.getProperty("sun.java.command").substringBefore(' '),
+        )
+    }
+
+    private fun label(resource: StringResource) = runBlocking { getString(resource) }
+
+    fun show(id: String) {
+        store.acknowledge(id)
+        val report = store.list().firstOrNull { it.id == id }?.text ?: label(Res.string.crash_no_log)
+        EventQueue.invokeLater {
+            val frame = JFrame(label(Res.string.crash_title))
+            frame.defaultCloseOperation = WindowConstants.EXIT_ON_CLOSE
+            frame.add(
+                JScrollPane(
+                    JTextArea(report).apply {
+                        isEditable = false
+                        caretPosition = 0
+                    },
+                ),
+                BorderLayout.CENTER,
+            )
+            val actions = JPanel()
+
+            fun action(
+                resource: StringResource,
+                block: () -> Unit,
+            ): JButton =
+                JButton(label(resource)).also {
+                    it.addActionListener { block() }
+                    actions.add(it)
+                }
+            action(Res.string.copy_logs) { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(report), null) }
+            action(Res.string.crash_share_logs) { share(report) }
+            action(Res.string.crash_restart) {
+                ProcessBuilder(command()).inheritIO().start()
+                exitProcess(0)
+            }
+            action(Res.string.close) { exitProcess(0) }
+            val update = action(Res.string.updates_checking) {}
+            update.isEnabled = false
+            frame.add(actions, BorderLayout.SOUTH)
+            frame.setSize(900, 650)
+            frame.setLocationRelativeTo(null)
+            frame.isVisible = true
+            Thread({
+                val result = runBlocking { DesktopUpdateManager.checkForRecovery() }
+                EventQueue.invokeLater {
+                    val release = result.getOrNull()
+                    update.text =
+                        when {
+                            result.isFailure -> label(Res.string.updates_error)
+                            release == null -> label(Res.string.updates_no_updates)
+                            else -> "${label(Res.string.updates_action)} · ${release.version}"
+                        }
+                    update.isEnabled = release != null
+                    if (release != null) {
+                        update.addActionListener {
+                            update.isEnabled = false
+                            Thread({
+                                val installed =
+                                    release.inApp && runBlocking { DesktopUpdateManager.downloadAndLaunch(release.version).isSuccess }
+                                if (installed) exitProcess(0)
+                                openUrl(release.url)
+                                EventQueue.invokeLater { update.isEnabled = true }
+                            }, "CrashUpdate").start()
+                        }
+                    }
+                }
+            }, "CrashUpdateCheck").start()
+        }
+    }
+
+    fun share(report: String) {
+        val chooser = JFileChooser().apply { selectedFile = File("metrolist-crash.txt") }
+        if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile.writeText(report)
+    }
+}

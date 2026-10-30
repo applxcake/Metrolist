@@ -1,7 +1,7 @@
 package com.metrolist.android.utils
 
+import com.metrolist.shared.crash.redactCrashReport
 import com.metrolist.shared.network.sharedOkHttpClient
-import com.metrolist.shared.utils.redactDiagnosticText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -19,13 +19,7 @@ internal data class CrashPaste(
     val url: String,
 )
 
-internal fun redactCrashLog(value: String): String =
-    redactDiagnosticText(value)
-        .replace(
-            Regex("(?im)(\\b(?:authorization|cookie|set-cookie|client-token|x-csrf-token)\\s*[:=]).*$"),
-            $$"$1 [redacted]",
-        ).replace(Regex("(?i)(https?://[^\\s?]+)\\?[^\\s]+"), $$"$1?[redacted]")
-        .replace(Regex("(?i)\\b(token|secret|password|cookie)=([^\\s&,;]+)"), $$"$1=[redacted]")
+internal fun redactCrashLog(value: String): String = redactCrashReport(value)
 
 internal class CrashLogUploader(
     private val client: OkHttpClient = sharedOkHttpClient,

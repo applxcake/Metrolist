@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.IosBackupRestoreManager
+import com.metrolist.shared.crash.IosCrashRecovery
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.IosDiscordPresenceEffect
 import com.metrolist.shared.generated.resources.Res
@@ -60,6 +62,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.storage.ResizableImageDiskCache
+import com.metrolist.shared.ui.crash.CrashLogsScreen
 import com.metrolist.shared.ui.listentogether.listenTogetherPresentationMessages
 import com.metrolist.shared.ui.mobile.IosLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
@@ -476,6 +479,29 @@ private fun iosContentLocaleChoices(): Pair<List<SettingsChoice>, List<SettingsC
 }
 
 fun MainViewController(): UIViewController {
+    if (IosCrashRecovery.hasPendingReport) {
+        return ComposeUIViewController {
+            val presenter = LocalUIViewController.current
+            var showingReport by remember { mutableStateOf(true) }
+            if (showingReport) {
+                MaterialTheme {
+                    CrashLogsScreen(IosCrashRecovery, onClose = {
+                        IosCrashRecovery.acknowledge()
+                        MetrolistPlatform.initialize()
+                        configureIosImageLoader()
+                        showingReport = false
+                    }, onShare = { IosNativeFiles.shareText(presenter, it) })
+                }
+            } else {
+                MetrolistIOSApp()
+            }
+        }
+    }
+    configureIosImageLoader()
+    return ComposeUIViewController { MetrolistIOSApp() }
+}
+
+private fun configureIosImageLoader() {
     SingletonImageLoader.setSafe { context ->
         lateinit var imageLoader: ImageLoader
         imageLoader =
@@ -493,5 +519,4 @@ fun MainViewController(): UIViewController {
                 }.build()
         imageLoader
     }
-    return ComposeUIViewController { MetrolistIOSApp() }
 }

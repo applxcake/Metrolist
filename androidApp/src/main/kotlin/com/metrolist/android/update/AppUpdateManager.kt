@@ -20,6 +20,7 @@ import com.metrolist.shared.generated.resources.updates_notification_text
 import com.metrolist.shared.generated.resources.updates_notification_title
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.update.ReleaseVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -167,6 +168,7 @@ object AppUpdateManager {
     suspend fun check(
         context: Context,
         notify: Boolean = false,
+        crashRecovery: Boolean = false,
     ): GitHubRelease? =
         withContext(Dispatchers.IO) {
             operationMutex.withLock {
@@ -176,7 +178,7 @@ object AppUpdateManager {
                     else -> Unit
                 }
                 mutableState.value = AppUpdateState.Checking
-                Settings.shared.lastUpdateCheckAttemptTimestamp = System.currentTimeMillis()
+                if (!crashRecovery) Settings.shared.lastUpdateCheckAttemptTimestamp = System.currentTimeMillis()
                 runCatching {
                     val request =
                         Request
@@ -191,20 +193,20 @@ object AppUpdateManager {
                             check(response.isSuccessful) { "GitHub returned ${response.code}" }
                             json
                                 .decodeFromString<List<GitHubRelease>>(checkNotNull(response.body).string())
-                                .filter { release -> !release.draft && SemanticVersion.parse(release.tagName) != null }
+                                .filter { release -> !release.draft && ReleaseVersion.parse(release.tagName) != null }
                                 .sortedWith { left, right -> compareVersions(right.version, left.version) }
                         }
                     mutableReleases.value = publicReleases
-                    Settings.shared.cachedUpdateReleasesJson = json.encodeToString(publicReleases)
+                    if (!crashRecovery) Settings.shared.cachedUpdateReleasesJson = json.encodeToString(publicReleases)
                     val now = System.currentTimeMillis()
-                    Settings.shared.lastUpdateCheckTimestamp = now
+                    if (!crashRecovery) Settings.shared.lastUpdateCheckTimestamp = now
                     val update = publicReleases.firstOrNull { compareVersions(it.version, currentVersion) > 0 }
-                    Settings.shared.cachedAvailableUpdateJson = update?.let { json.encodeToString(it) }.orEmpty()
+                    if (!crashRecovery) Settings.shared.cachedAvailableUpdateJson = update?.let { json.encodeToString(it) }.orEmpty()
                     mutableState.value = if (update == null) AppUpdateState.UpToDate(now) else AppUpdateState.Available(update)
-                    if (update != null && notify) notifyAvailable(context, update)
+                    if (update != null && notify && !crashRecovery) notifyAvailable(context, update)
                     update
                 }.getOrElse {
-                    val cached = cachedAvailableRelease()
+                    val cached = if (crashRecovery) null else cachedAvailableRelease()
                     mutableState.value = cached?.let(AppUpdateState::Available) ?: AppUpdateState.Error(UpdateFailure.CHECK)
                     cached
                 }
@@ -216,6 +218,7 @@ object AppUpdateManager {
     suspend fun download(
         context: Context,
         release: GitHubRelease,
+        crashRecovery: Boolean = false,
     ) = withContext(Dispatchers.IO) {
         operationMutex.withLock {
             when (val active = mutableState.value) {
@@ -278,7 +281,7 @@ object AppUpdateManager {
                     mutableState.value = AppUpdateState.Error(UpdateFailure.DIGEST, release)
                     return@runCatching
                 }
-                Settings.shared.pendingUpdateReleaseJson = json.encodeToString(release)
+                if (!crashRecovery) Settings.shared.pendingUpdateReleaseJson = json.encodeToString(release)
                 mutableState.value = AppUpdateState.Downloaded(release, output)
             }.onFailure {
                 mutableState.value =
@@ -303,6 +306,7 @@ object AppUpdateManager {
     fun install(
         context: Context,
         downloaded: AppUpdateState.Downloaded,
+        crashRecovery: Boolean = false,
     ): Boolean {
         val installer = context.packageManager.packageInstaller
         var sessionId = -1
@@ -332,7 +336,7 @@ object AppUpdateManager {
                     PendingIntent.getBroadcast(
                         context,
                         sessionId,
-                        Intent(context, UpdateInstallReceiver::class.java),
+                        Intent(context, if (crashRecovery) CrashUpdateInstallReceiver::class.java else UpdateInstallReceiver::class.java),
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                     )
                 mutableState.value = downloaded.copy(installing = true)
@@ -488,8 +492,8 @@ object AppUpdateManager {
         left: String,
         right: String,
     ): Int {
-        val parsedLeft = SemanticVersion.parse(left) ?: return 0
-        val parsedRight = SemanticVersion.parse(right) ?: return 0
+        val parsedLeft = ReleaseVersion.parse(left) ?: return 0
+        val parsedRight = ReleaseVersion.parse(right) ?: return 0
         return parsedLeft.compareTo(parsedRight)
     }
 }
@@ -505,51 +509,3 @@ private val PREFERRED_APK_NAMES =
         "nightly-Metrolist-Android-release.apk",
     )
 private val BLOCKED_APK_MARKERS = listOf("debug", "unsigned", "unaligned", "test", "benchmark")
-
-private data class SemanticVersion(
-    val major: Int,
-    val minor: Int,
-    val patch: Int,
-    val prerelease: List<String>,
-) : Comparable<SemanticVersion> {
-    override fun compareTo(other: SemanticVersion): Int {
-        major.compareTo(other.major).takeIf { it != 0 }?.let { return it }
-        minor.compareTo(other.minor).takeIf { it != 0 }?.let { return it }
-        patch.compareTo(other.patch).takeIf { it != 0 }?.let { return it }
-        if (prerelease.isEmpty() && other.prerelease.isNotEmpty()) return 1
-        if (prerelease.isNotEmpty() && other.prerelease.isEmpty()) return -1
-        repeat(maxOf(prerelease.size, other.prerelease.size)) { index ->
-            val left = prerelease.getOrNull(index) ?: return -1
-            val right = other.prerelease.getOrNull(index) ?: return 1
-            val leftNumber = left.toIntOrNull()
-            val rightNumber = right.toIntOrNull()
-            val comparison =
-                when {
-                    leftNumber != null && rightNumber != null -> leftNumber.compareTo(rightNumber)
-                    leftNumber != null -> -1
-                    rightNumber != null -> 1
-                    else -> left.compareTo(right)
-                }
-            if (comparison != 0) return comparison
-        }
-        return 0
-    }
-
-    companion object {
-        private val pattern = Regex("^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$")
-
-        fun parse(value: String): SemanticVersion? {
-            val match = pattern.matchEntire(value) ?: return null
-            return SemanticVersion(
-                major = match.groupValues[1].toIntOrNull() ?: return null,
-                minor = match.groupValues[2].toIntOrNull() ?: return null,
-                patch = match.groupValues[3].toIntOrNull() ?: return null,
-                prerelease =
-                    match.groupValues[4]
-                        .takeIf(String::isNotEmpty)
-                        ?.split('.')
-                        .orEmpty(),
-            )
-        }
-    }
-}

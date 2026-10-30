@@ -1170,4 +1170,7 @@
     <string name="sponsorblock_skipped">प्रचारात्मक खण्ड छोडियो</string>
     <string name="episode_played">सुनिएको</string>
     <string name="lastfm_service_error">Last.fm मा साइन इन उपलब्ध छैन। कृपया पछि फेरि प्रयास गर्नुहोस्।</string>
+    <string name="crash_logs">क्र्यास लगहरू</string>
+    <string name="crash_restart">एप पुनः सुरु गर्नुहोस्</string>
+    <string name="database_downgrade">डाटाबेसको संस्करण घटाउन कहिल्यै समर्थन गरिँदैन, किनभने यसले डाटा गुमाउनेछ। Metrolist को नयाँ संस्करण फेरि स्थापना गर्नुहोस्।</string>
 </resources>

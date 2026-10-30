@@ -2201,4 +2201,7 @@
     <string name="sponsorblock_skipped">Mainosjakso ohitettu</string>
     <string name="episode_played">Toistettu</string>
     <string name="lastfm_service_error">Last.fm-kirjautuminen ei ole käytettävissä. Yritä myöhemmin uudelleen.</string>
+    <string name="crash_logs">Kaatumislokit</string>
+    <string name="crash_restart">Käynnistä sovellus uudelleen</string>
+    <string name="database_downgrade">Tietokannan palauttamista vanhempaan versioon ei koskaan tueta, koska se johtaisi tietojen menetykseen. Asenna Metrolistin uudempi versio uudelleen.</string>
 </resources>

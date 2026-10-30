@@ -43,7 +43,10 @@
     "sponsorblock_podcasts_description",
     "sponsorblock_skipped",
     "episode_played",
-    "lastfm_service_error"
+    "lastfm_service_error",
+    "crash_logs",
+    "crash_restart",
+    "database_downgrade"
   ],
   "translations": {
     "values-ar": [
@@ -90,7 +93,10 @@
       "تخطي الرعاية والترويج الذاتي وطلبات التفاعل في حلقات البودكاست فقط. (https://sponsor.ajay.app)",
       "تم تخطي مقطع ترويجي",
       "تم التشغيل",
-      "تسجيل الدخول إلى Last.fm غير متاح. يُرجى المحاولة لاحقًا."
+      "تسجيل الدخول إلى Last.fm غير متاح. يُرجى المحاولة لاحقًا.",
+      "سجلات الأعطال",
+      "إعادة تشغيل التطبيق",
+      "لا يُسمح مطلقًا بخفض إصدار قاعدة البيانات لأنه يؤدي إلى فقدان البيانات. ثبّت الإصدار الأحدث من Metrolist مجددًا."
     ],
     "values-be": [
       "Несінхранізаваны тэкст",
@@ -136,7 +142,10 @@
       "Прапускаць спонсарскія ўстаўкі, самарэкламу і заклікі да ўзаемадзеяння толькі ў эпізодах падкастаў. (https://sponsor.ajay.app)",
       "Рэкламны сегмент прапушчаны",
       "Праслухана",
-      "Уваход у Last.fm недаступны. Паспрабуйце пазней."
+      "Уваход у Last.fm недаступны. Паспрабуйце пазней.",
+      "Журналы збояў",
+      "Перазапусціць праграму",
+      "Паніжэнне версіі базы даных ніколі не падтрымліваецца, бо прывядзе да страты даных. Усталюйце навейшую версію Metrolist зноў."
     ],
     "values-bg": [
       "Несинхронизиран текст",
@@ -182,7 +191,10 @@
       "Пропускане на спонсори, самореклама и призиви за взаимодействие само в епизоди на подкасти. (https://sponsor.ajay.app)",
       "Промоционалният сегмент е пропуснат",
       "Възпроизведено",
-      "Входът в Last.fm е недостъпен. Опитайте отново по-късно."
+      "Входът в Last.fm е недостъпен. Опитайте отново по-късно.",
+      "Дневници на сривове",
+      "Рестартиране на приложението",
+      "Понижаването на версията на базата данни никога не се поддържа, защото би довело до загуба на данни. Инсталирайте отново по-новата версия на Metrolist."
     ],
     "values-bn": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -228,7 +240,10 @@
       "শুধু পডকাস্ট পর্বে স্পনসর, আত্মপ্রচার এবং প্রতিক্রিয়ার অনুরোধ এড়িয়ে যান। (https://sponsor.ajay.app)",
       "প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে",
       "শোনা হয়েছে",
-      "Last.fm-এ সাইন ইন করা যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।"
+      "Last.fm-এ সাইন ইন করা যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।",
+      "ক্র্যাশ লগ",
+      "অ্যাপ পুনরায় চালু করুন",
+      "ডেটাবেসের সংস্করণ কমানো কখনোই সমর্থিত নয়, কারণ এতে ডেটা হারিয়ে যাবে। Metrolist-এর নতুন সংস্করণটি আবার ইনস্টল করুন।"
     ],
     "values-bn-rIN": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -274,7 +289,10 @@
       "শুধু পডকাস্ট পর্বে স্পনসর, আত্মপ্রচার এবং প্রতিক্রিয়ার অনুরোধ এড়িয়ে যান। (https://sponsor.ajay.app)",
       "প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে",
       "শোনা হয়েছে",
-      "Last.fm-এ সাইন ইন করা যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।"
+      "Last.fm-এ সাইন ইন করা যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।",
+      "ক্র্যাশ লগ",
+      "অ্যাপ পুনরায় চালু করুন",
+      "ডেটাবেসের সংস্করণ কমানো কখনোই সমর্থিত নয়, কারণ এতে ডেটা হারিয়ে যাবে। Metrolist-এর নতুন সংস্করণটি আবার ইনস্টল করুন।"
     ],
     "values-bs": [
       "Nesinhronizirani tekst",
@@ -320,7 +338,10 @@
       "Preskoči sponzore, samopromociju i pozive na interakciju samo u epizodama podcasta. (https://sponsor.ajay.app)",
       "Promotivni segment preskočen",
       "Preslušano",
-      "Prijava na Last.fm nije dostupna. Pokušajte ponovo kasnije."
+      "Prijava na Last.fm nije dostupna. Pokušajte ponovo kasnije.",
+      "Zapisi o rušenjima",
+      "Ponovo pokreni aplikaciju",
+      "Vraćanje baze podataka na stariju verziju nikada nije podržano jer bi dovelo do gubitka podataka. Ponovo instalirajte noviju verziju aplikacije Metrolist."
     ],
     "values-ca": [
       "Lletres no sincronitzades",
@@ -366,7 +387,10 @@
       "Omet els patrocinadors, l’autopromoció i les peticions d’interacció només als episodis de pòdcast. (https://sponsor.ajay.app)",
       "S’ha omès un segment promocional",
       "Reproduït",
-      "L’inici de sessió a Last.fm no està disponible. Torna-ho a provar més tard."
+      "L’inici de sessió a Last.fm no està disponible. Torna-ho a provar més tard.",
+      "Registres de fallades",
+      "Reinicia l’aplicació",
+      "No es permet mai tornar a una versió anterior de la base de dades perquè es perdrien dades. Torna a instal·lar la versió més nova de Metrolist."
     ],
     "values-da": [
       "Usynkroniserede sangtekster",
@@ -412,7 +436,10 @@
       "Spring sponsorer, selvpromovering og opfordringer til interaktion over kun i podcastafsnit. (https://sponsor.ajay.app)",
       "Promoverende segment sprunget over",
       "Afspillet",
-      "Login på Last.fm er ikke tilgængeligt. Prøv igen senere."
+      "Login på Last.fm er ikke tilgængeligt. Prøv igen senere.",
+      "Nedbrudslogge",
+      "Genstart appen",
+      "Nedgradering af databasen understøttes aldrig, da det ville medføre tab af data. Installer den nyere version af Metrolist igen."
     ],
     "values-cs": [
       "Nesynchronizovaný text",
@@ -458,7 +485,10 @@
       "Přeskakovat sponzory, vlastní propagaci a výzvy k interakci pouze v epizodách podcastů. (https://sponsor.ajay.app)",
       "Propagační úsek přeskočen",
       "Přehráno",
-      "Přihlášení k Last.fm není dostupné. Zkuste to znovu později."
+      "Přihlášení k Last.fm není dostupné. Zkuste to znovu později.",
+      "Záznamy pádů",
+      "Restartovat aplikaci",
+      "Přechod na starší verzi databáze není nikdy podporován, protože by vedl ke ztrátě dat. Znovu nainstalujte novější verzi Metrolist."
     ],
     "values-de": [
       "Nicht synchronisierter Liedtext",
@@ -504,7 +534,10 @@
       "Sponsoren, Eigenwerbung und Aufrufe zur Interaktion nur in Podcastfolgen überspringen. (https://sponsor.ajay.app)",
       "Werbeabschnitt übersprungen",
       "Abgespielt",
-      "Die Anmeldung bei Last.fm ist nicht verfügbar. Bitte versuche es später erneut."
+      "Die Anmeldung bei Last.fm ist nicht verfügbar. Bitte versuche es später erneut.",
+      "Absturzprotokolle",
+      "App neu starten",
+      "Ein Downgrade der Datenbank wird niemals unterstützt, da es zu Datenverlust führen würde. Installiere die neuere Version von Metrolist erneut."
     ],
     "values-el": [
       "Μη συγχρονισμένοι στίχοι",
@@ -550,7 +583,10 @@
       "Παράλειψη χορηγών, αυτοπροβολής και προτροπών αλληλεπίδρασης μόνο σε επεισόδια podcast. (https://sponsor.ajay.app)",
       "Παραλείφθηκε προωθητικό τμήμα",
       "Έχει αναπαραχθεί",
-      "Η σύνδεση στο Last.fm δεν είναι διαθέσιμη. Δοκιμάστε ξανά αργότερα."
+      "Η σύνδεση στο Last.fm δεν είναι διαθέσιμη. Δοκιμάστε ξανά αργότερα.",
+      "Αρχεία καταγραφής σφαλμάτων",
+      "Επανεκκίνηση εφαρμογής",
+      "Η υποβάθμιση της βάσης δεδομένων δεν υποστηρίζεται ποτέ, επειδή θα προκαλούσε απώλεια δεδομένων. Εγκαταστήστε ξανά τη νεότερη έκδοση του Metrolist."
     ],
     "values-en": [
       "Unsynced lyrics",
@@ -596,7 +632,10 @@
       "Skip sponsors, self-promotion and interaction reminders in podcast episodes only. (https://sponsor.ajay.app)",
       "Skipped promotional segment",
       "Played",
-      "Last.fm sign-in is unavailable. Please try again later."
+      "Last.fm sign-in is unavailable. Please try again later.",
+      "Crash logs",
+      "Restart app",
+      "Database downgrades are never supported because they would cause data loss. Install the newer version of Metrolist again."
     ],
     "values-en-rCA": [
       "Unsynced lyrics",
@@ -642,7 +681,10 @@
       "Skip sponsors, self-promotion and interaction reminders in podcast episodes only. (https://sponsor.ajay.app)",
       "Skipped promotional segment",
       "Played",
-      "Last.fm sign-in is unavailable. Please try again later."
+      "Last.fm sign-in is unavailable. Please try again later.",
+      "Crash logs",
+      "Restart app",
+      "Database downgrades are never supported because they would cause data loss. Install the newer version of Metrolist again."
     ],
     "values-es": [
       "Letra sin sincronizar",
@@ -688,7 +730,10 @@
       "Omitir patrocinadores, autopromoción y solicitudes de interacción solo en episodios de pódcast. (https://sponsor.ajay.app)",
       "Segmento promocional omitido",
       "Reproducido",
-      "El inicio de sesión en Last.fm no está disponible. Inténtalo de nuevo más tarde."
+      "El inicio de sesión en Last.fm no está disponible. Inténtalo de nuevo más tarde.",
+      "Registros de fallos",
+      "Reiniciar aplicación",
+      "Nunca se permite volver a una versión anterior de la base de datos porque se perderían datos. Vuelve a instalar la versión más reciente de Metrolist."
     ],
     "values-es-rUS": [
       "Letra sin sincronizar",
@@ -734,7 +779,10 @@
       "Omitir patrocinadores, autopromoción y solicitudes de interacción solo en episodios de pódcast. (https://sponsor.ajay.app)",
       "Segmento promocional omitido",
       "Reproducido",
-      "El inicio de sesión en Last.fm no está disponible. Inténtalo de nuevo más tarde."
+      "El inicio de sesión en Last.fm no está disponible. Inténtalo de nuevo más tarde.",
+      "Registros de fallos",
+      "Reiniciar aplicación",
+      "Nunca se permite volver a una versión anterior de la base de datos porque se perderían datos. Vuelve a instalar la versión más reciente de Metrolist."
     ],
     "values-et": [
       "Sünkroonimata laulusõnad",
@@ -780,7 +828,10 @@
       "Jäta sponsorid, enesereklaam ja suhtluskutsed vahele ainult taskuhäälingu osades. (https://sponsor.ajay.app)",
       "Reklaamilõik jäeti vahele",
       "Esitatud",
-      "Last.fm-i sisselogimine pole saadaval. Proovi hiljem uuesti."
+      "Last.fm-i sisselogimine pole saadaval. Proovi hiljem uuesti.",
+      "Krahhilogid",
+      "Taaskäivita rakendus",
+      "Andmebaasi vanemale versioonile üleminekut ei toetata kunagi, sest see põhjustaks andmekadu. Paigalda Metrolisti uuem versioon uuesti."
     ],
     "values-fa": [
       "متن ترانه بدون همگام‌سازی",
@@ -826,7 +877,10 @@
       "رد کردن حامیان مالی، تبلیغ شخصی و درخواست‌های تعامل فقط در قسمت‌های پادکست. (https://sponsor.ajay.app)",
       "بخش تبلیغاتی رد شد",
       "پخش‌شده",
-      "ورود به Last.fm در دسترس نیست. لطفاً بعداً دوباره تلاش کنید."
+      "ورود به Last.fm در دسترس نیست. لطفاً بعداً دوباره تلاش کنید.",
+      "گزارش‌های خرابی",
+      "راه‌اندازی دوبارهٔ برنامه",
+      "کاهش نسخهٔ پایگاه داده هرگز پشتیبانی نمی‌شود، زیرا باعث از دست رفتن داده‌ها می‌شود. نسخهٔ جدیدتر Metrolist را دوباره نصب کنید."
     ],
     "values-fi": [
       "Synkronoimattomat sanoitukset",
@@ -872,7 +926,10 @@
       "Ohita sponsorit, oma mainonta ja vuorovaikutuspyynnöt vain podcast-jaksoissa. (https://sponsor.ajay.app)",
       "Mainosjakso ohitettu",
       "Toistettu",
-      "Last.fm-kirjautuminen ei ole käytettävissä. Yritä myöhemmin uudelleen."
+      "Last.fm-kirjautuminen ei ole käytettävissä. Yritä myöhemmin uudelleen.",
+      "Kaatumislokit",
+      "Käynnistä sovellus uudelleen",
+      "Tietokannan palauttamista vanhempaan versioon ei koskaan tueta, koska se johtaisi tietojen menetykseen. Asenna Metrolistin uudempi versio uudelleen."
     ],
     "values-fil": [
       "Lirikong walang tiyempo",
@@ -918,7 +975,10 @@
       "Laktawan ang mga sponsor, sariling promosyon at mga paanyayang makipag-ugnayan sa mga episode ng podcast lamang. (https://sponsor.ajay.app)",
       "Nilaktawan ang bahaging pampromosyon",
       "Napakinggan",
-      "Hindi available ang pag-sign in sa Last.fm. Pakisubukan muli mamaya."
+      "Hindi available ang pag-sign in sa Last.fm. Pakisubukan muli mamaya.",
+      "Mga tala ng pag-crash",
+      "I-restart ang app",
+      "Hindi kailanman sinusuportahan ang pag-downgrade ng database dahil magdudulot ito ng pagkawala ng data. I-install muli ang mas bagong bersyon ng Metrolist."
     ],
     "values-fr": [
       "Paroles non synchronisées",
@@ -964,7 +1024,10 @@
       "Ignorer les sponsors, l’autopromotion et les appels à interagir uniquement dans les épisodes de podcast. (https://sponsor.ajay.app)",
       "Segment promotionnel ignoré",
       "Écouté",
-      "La connexion à Last.fm est indisponible. Veuillez réessayer plus tard."
+      "La connexion à Last.fm est indisponible. Veuillez réessayer plus tard.",
+      "Journaux de plantage",
+      "Redémarrer l’application",
+      "Le retour à une version antérieure de la base de données n’est jamais pris en charge, car il entraînerait une perte de données. Réinstallez la version plus récente de Metrolist."
     ],
     "values-hi": [
       "बिना समन्वय वाले बोल",
@@ -1010,7 +1073,10 @@
       "केवल पॉडकास्ट एपिसोड में प्रायोजक, आत्म-प्रचार और सहभागिता के अनुरोध छोड़ें। (https://sponsor.ajay.app)",
       "प्रचार वाला हिस्सा छोड़ा गया",
       "सुना गया",
-      "Last.fm में साइन इन उपलब्ध नहीं है। कृपया बाद में फिर से कोशिश करें।"
+      "Last.fm में साइन इन उपलब्ध नहीं है। कृपया बाद में फिर से कोशिश करें।",
+      "क्रैश लॉग",
+      "ऐप फिर शुरू करें",
+      "डेटाबेस का संस्करण घटाना कभी समर्थित नहीं है, क्योंकि इससे डेटा खो जाएगा। Metrolist का नया संस्करण फिर से इंस्टॉल करें।"
     ],
     "values-b+hi+Latn": [
       "Bina sync ke lyrics",
@@ -1056,7 +1122,10 @@
       "Sirf podcast episode mein sponsor, khud ka prachar aur pratikriya ke anurodh chhodein. (https://sponsor.ajay.app)",
       "Prachar wala hissa chhod diya",
       "Sun liya",
-      "Last.fm mein sign in uplabdh nahi hai. Kripya baad mein phir se koshish karein."
+      "Last.fm mein sign in uplabdh nahi hai. Kripya baad mein phir se koshish karein.",
+      "Crash ke logs",
+      "App dobara shuru karein",
+      "Database ka version ghatana kabhi samarthit nahin hai, kyunki isse data kho jayega. Metrolist ka naya version dobara install karein."
     ],
     "values-hr": [
       "Nesinkronizirani stihovi",
@@ -1102,7 +1171,10 @@
       "Preskoči sponzore, samopromociju i pozive na interakciju samo u epizodama podcasta. (https://sponsor.ajay.app)",
       "Promotivni segment preskočen",
       "Preslušano",
-      "Prijava na Last.fm nije dostupna. Pokušajte ponovno kasnije."
+      "Prijava na Last.fm nije dostupna. Pokušajte ponovno kasnije.",
+      "Zapisi o rušenjima",
+      "Ponovno pokreni aplikaciju",
+      "Vraćanje baze podataka na stariju verziju nikada nije podržano jer bi dovelo do gubitka podataka. Ponovno instalirajte noviju verziju aplikacije Metrolist."
     ],
     "values-hu": [
       "Nem szinkronizált dalszöveg",
@@ -1148,7 +1220,10 @@
       "Szponzorok, önreklámok és interakcióra buzdítások kihagyása kizárólag podcast-epizódokban. (https://sponsor.ajay.app)",
       "Promóciós szakasz kihagyva",
       "Lejátszva",
-      "A Last.fm-be való bejelentkezés nem érhető el. Próbáld újra később."
+      "A Last.fm-be való bejelentkezés nem érhető el. Próbáld újra később.",
+      "Összeomlási naplók",
+      "Alkalmazás újraindítása",
+      "Az adatbázis régebbi verzióra állítása soha nem támogatott, mert adatvesztést okozna. Telepítsd újra a Metrolist újabb verzióját."
     ],
     "values-in": [
       "Lirik tanpa sinkronisasi",
@@ -1194,7 +1269,10 @@
       "Lewati sponsor, promosi diri, dan ajakan berinteraksi hanya dalam episode podcast. (https://sponsor.ajay.app)",
       "Segmen promosi dilewati",
       "Telah diputar",
-      "Login ke Last.fm tidak tersedia. Silakan coba lagi nanti."
+      "Login ke Last.fm tidak tersedia. Silakan coba lagi nanti.",
+      "Log kerusakan",
+      "Mulai ulang aplikasi",
+      "Penurunan versi basis data tidak pernah didukung karena akan menyebabkan kehilangan data. Instal kembali versi Metrolist yang lebih baru."
     ],
     "values-it": [
       "Testo non sincronizzato",
@@ -1240,7 +1318,10 @@
       "Salta sponsor, autopromozione e inviti a interagire solo negli episodi dei podcast. (https://sponsor.ajay.app)",
       "Segmento promozionale saltato",
       "Riprodotto",
-      "L’accesso a Last.fm non è disponibile. Riprova più tardi."
+      "L’accesso a Last.fm non è disponibile. Riprova più tardi.",
+      "Registri degli arresti anomali",
+      "Riavvia app",
+      "Il passaggio a una versione precedente del database non è mai supportato perché causerebbe la perdita dei dati. Installa nuovamente la versione più recente di Metrolist."
     ],
     "values-iw": [
       "מילים לא מסונכרנות",
@@ -1286,7 +1367,10 @@
       "דילוג על חסויות, קידום עצמי ובקשות למעורבות בפרקי פודקאסט בלבד. (https://sponsor.ajay.app)",
       "קטע קידום דולג",
       "הושמע",
-      "הכניסה ל־Last.fm אינה זמינה. יש לנסות שוב מאוחר יותר."
+      "הכניסה ל־Last.fm אינה זמינה. יש לנסות שוב מאוחר יותר.",
+      "יומני קריסה",
+      "הפעלה מחדש של היישום",
+      "שנמוך גרסת מסד הנתונים אינו נתמך לעולם, כי הוא יגרום לאובדן נתונים. יש להתקין שוב את הגרסה החדשה יותר של Metrolist."
     ],
     "values-ja": [
       "同期なしの歌詞",
@@ -1332,7 +1416,10 @@
       "ポッドキャストのエピソードでのみ、スポンサー、自己宣伝、反応を促す案内をスキップします。 (https://sponsor.ajay.app)",
       "宣伝区間をスキップしました",
       "再生済み",
-      "Last.fm にログインできません。しばらくしてからもう一度お試しください。"
+      "Last.fm にログインできません。しばらくしてからもう一度お試しください。",
+      "クラッシュログ",
+      "アプリを再起動",
+      "データベースのダウングレードはデータ損失につながるため、一切サポートされていません。新しいバージョンのMetrolistを再インストールしてください。"
     ],
     "values-ko": [
       "동기화되지 않은 가사",
@@ -1378,7 +1465,10 @@
       "팟캐스트 에피소드에서만 스폰서, 자기 홍보 및 참여 요청 구간을 건너뜁니다. (https://sponsor.ajay.app)",
       "홍보 구간을 건너뛰었습니다",
       "재생됨",
-      "Last.fm에 로그인할 수 없습니다. 나중에 다시 시도해 주세요."
+      "Last.fm에 로그인할 수 없습니다. 나중에 다시 시도해 주세요.",
+      "충돌 로그",
+      "앱 다시 시작",
+      "데이터베이스 다운그레이드는 데이터 손실을 초래하므로 절대 지원되지 않습니다. 더 최신 버전의 Metrolist를 다시 설치하세요."
     ],
     "values-lt": [
       "Nesinchronizuoti dainų žodžiai",
@@ -1424,7 +1514,10 @@
       "Praleisti rėmėjus, savireklamą ir raginimus bendrauti tik tinklalaidžių epizoduose. (https://sponsor.ajay.app)",
       "Reklaminis segmentas praleistas",
       "Klausyta",
-      "Prisijungimas prie Last.fm negalimas. Bandykite dar kartą vėliau."
+      "Prisijungimas prie Last.fm negalimas. Bandykite dar kartą vėliau.",
+      "Strigčių žurnalai",
+      "Paleisti programą iš naujo",
+      "Duomenų bazės versijos mažinimas niekada nepalaikomas, nes dėl to būtų prarasti duomenys. Iš naujo įdiekite naujesnę „Metrolist“ versiją."
     ],
     "values-lv": [
       "Nesinhronizēti dziesmu vārdi",
@@ -1470,7 +1563,10 @@
       "Izlaist sponsorus, pašreklāmu un aicinājumus iesaistīties tikai raidierakstu epizodēs. (https://sponsor.ajay.app)",
       "Reklāmas segments izlaists",
       "Atskaņots",
-      "Pieteikšanās Last.fm nav pieejama. Lūdzu, mēģiniet vēlāk vēlreiz."
+      "Pieteikšanās Last.fm nav pieejama. Lūdzu, mēģiniet vēlāk vēlreiz.",
+      "Avāriju žurnāli",
+      "Restartēt lietotni",
+      "Datu bāzes versijas pazemināšana nekad netiek atbalstīta, jo tā izraisītu datu zudumu. Atkārtoti instalējiet jaunāko Metrolist versiju."
     ],
     "values-ml": [
       "സമന്വയിപ്പിക്കാത്ത വരികൾ",
@@ -1516,7 +1612,10 @@
       "പോഡ്‌കാസ്റ്റ് എപ്പിസോഡുകളിൽ മാത്രം സ്പോൺസർമാർ, സ്വയംപ്രചാരണം, പ്രതികരണ അഭ്യർത്ഥനകൾ എന്നിവ ഒഴിവാക്കുക. (https://sponsor.ajay.app)",
       "പ്രചാരണ ഭാഗം ഒഴിവാക്കി",
       "പ്ലേ ചെയ്തത്",
-      "Last.fm-ൽ സൈൻ ഇൻ ചെയ്യാൻ കഴിയുന്നില്ല. ദയവായി പിന്നീട് വീണ്ടും ശ്രമിക്കുക."
+      "Last.fm-ൽ സൈൻ ഇൻ ചെയ്യാൻ കഴിയുന്നില്ല. ദയവായി പിന്നീട് വീണ്ടും ശ്രമിക്കുക.",
+      "ക്രാഷ് ലോഗുകൾ",
+      "ആപ്പ് വീണ്ടും ആരംഭിക്കുക",
+      "ഡാറ്റ നഷ്ടപ്പെടുമെന്നതിനാൽ ഡാറ്റാബേസ് പഴയ പതിപ്പിലേക്ക് മാറ്റുന്നത് ഒരിക്കലും പിന്തുണയ്ക്കില്ല. Metrolist-ന്റെ പുതിയ പതിപ്പ് വീണ്ടും ഇൻസ്റ്റാൾ ചെയ്യുക."
     ],
     "values-ms": [
       "Lirik tidak disegerakkan",
@@ -1562,7 +1661,10 @@
       "Langkau penaja, promosi diri dan ajakan berinteraksi dalam episod podcast sahaja. (https://sponsor.ajay.app)",
       "Segmen promosi dilangkau",
       "Telah dimainkan",
-      "Log masuk Last.fm tidak tersedia. Sila cuba lagi kemudian."
+      "Log masuk Last.fm tidak tersedia. Sila cuba lagi kemudian.",
+      "Log ranap",
+      "Mulakan semula aplikasi",
+      "Penurunan versi pangkalan data tidak pernah disokong kerana akan menyebabkan kehilangan data. Pasang semula versi Metrolist yang lebih baharu."
     ],
     "values-ne": [
       "असिङ्क्रोनाइज गरिएका लिरिक्स",
@@ -1608,7 +1710,10 @@
       "पोडकास्ट एपिसोडहरूमा मात्र प्रायोजक, आत्मप्रचार र अन्तरक्रियाका अनुरोधहरू छोड्नुहोस्। (https://sponsor.ajay.app)",
       "प्रचारात्मक खण्ड छोडियो",
       "सुनिएको",
-      "Last.fm मा साइन इन उपलब्ध छैन। कृपया पछि फेरि प्रयास गर्नुहोस्।"
+      "Last.fm मा साइन इन उपलब्ध छैन। कृपया पछि फेरि प्रयास गर्नुहोस्।",
+      "क्र्यास लगहरू",
+      "एप पुनः सुरु गर्नुहोस्",
+      "डाटाबेसको संस्करण घटाउन कहिल्यै समर्थन गरिँदैन, किनभने यसले डाटा गुमाउनेछ। Metrolist को नयाँ संस्करण फेरि स्थापना गर्नुहोस्।"
     ],
     "values-nb-rNO": [
       "Usynkronisert sangtekst",
@@ -1654,7 +1759,10 @@
       "Hopp over sponsorer, egenreklame og oppfordringer til samhandling bare i podkastepisoder. (https://sponsor.ajay.app)",
       "Reklamesegment hoppet over",
       "Avspilt",
-      "Innlogging på Last.fm er utilgjengelig. Prøv igjen senere."
+      "Innlogging på Last.fm er utilgjengelig. Prøv igjen senere.",
+      "Krasjlogger",
+      "Start appen på nytt",
+      "Nedgradering av databasen støttes aldri fordi det ville føre til tap av data. Installer den nyere versjonen av Metrolist på nytt."
     ],
     "values-nl": [
       "Niet-gesynchroniseerde songtekst",
@@ -1700,7 +1808,10 @@
       "Sla sponsors, zelfpromotie en oproepen tot interactie alleen in podcastafleveringen over. (https://sponsor.ajay.app)",
       "Promotiesegment overgeslagen",
       "Afgespeeld",
-      "Inloggen bij Last.fm is niet beschikbaar. Probeer het later opnieuw."
+      "Inloggen bij Last.fm is niet beschikbaar. Probeer het later opnieuw.",
+      "Crashlogboeken",
+      "App herstarten",
+      "Een downgrade van de database wordt nooit ondersteund, omdat dit gegevensverlies zou veroorzaken. Installeer de nieuwere versie van Metrolist opnieuw."
     ],
     "values-nn": [
       "Usynkronisert songtekst",
@@ -1746,7 +1857,10 @@
       "Hopp over sponsorar, eigenreklame og oppmodingar til samhandling berre i podkastepisodar. (https://sponsor.ajay.app)",
       "Reklamesegment hoppa over",
       "Spela av",
-      "Innlogging på Last.fm er utilgjengeleg. Prøv igjen seinare."
+      "Innlogging på Last.fm er utilgjengeleg. Prøv igjen seinare.",
+      "Krasjloggar",
+      "Start appen på nytt",
+      "Nedgradering av databasen er aldri støtta fordi det ville føre til tap av data. Installer den nyare versjonen av Metrolist på nytt."
     ],
     "values-pa": [
       "ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ",
@@ -1792,7 +1906,10 @@
       "ਸਿਰਫ਼ ਪੌਡਕਾਸਟ ਐਪੀਸੋਡਾਂ ਵਿੱਚ ਸਪਾਂਸਰ, ਸਵੈ-ਪ੍ਰਚਾਰ ਅਤੇ ਪ੍ਰਤੀਕਿਰਿਆ ਦੀਆਂ ਬੇਨਤੀਆਂ ਛੱਡੋ। (https://sponsor.ajay.app)",
       "ਪ੍ਰਚਾਰ ਵਾਲਾ ਹਿੱਸਾ ਛੱਡਿਆ ਗਿਆ",
       "ਸੁਣਿਆ ਗਿਆ",
-      "Last.fm ਵਿੱਚ ਸਾਈਨ ਇਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
+      "Last.fm ਵਿੱਚ ਸਾਈਨ ਇਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+      "ਕ੍ਰੈਸ਼ ਲੌਗ",
+      "ਐਪ ਮੁੜ ਚਾਲੂ ਕਰੋ",
+      "ਡਾਟਾਬੇਸ ਦੇ ਵਰਜਨ ਨੂੰ ਘਟਾਉਣਾ ਕਦੇ ਵੀ ਸਮਰਥਿਤ ਨਹੀਂ ਹੈ, ਕਿਉਂਕਿ ਇਸ ਨਾਲ ਡਾਟਾ ਗੁਆਚ ਜਾਵੇਗਾ। Metrolist ਦਾ ਨਵਾਂ ਵਰਜਨ ਦੁਬਾਰਾ ਸਥਾਪਤ ਕਰੋ।"
     ],
     "values-pl": [
       "Niezsynchronizowany tekst",
@@ -1838,7 +1955,10 @@
       "Pomijaj sponsorów, autopromocję i prośby o interakcję tylko w odcinkach podcastów. (https://sponsor.ajay.app)",
       "Pominięto segment promocyjny",
       "Odtworzono",
-      "Logowanie do Last.fm jest niedostępne. Spróbuj ponownie później."
+      "Logowanie do Last.fm jest niedostępne. Spróbuj ponownie później.",
+      "Dzienniki awarii",
+      "Uruchom aplikację ponownie",
+      "Obniżanie wersji bazy danych nigdy nie jest obsługiwane, ponieważ spowodowałoby utratę danych. Zainstaluj ponownie nowszą wersję Metrolist."
     ],
     "values-pt": [
       "Letra não sincronizada",
@@ -1884,7 +2004,10 @@
       "Ignorar patrocinadores, autopromoção e pedidos de interação apenas em episódios de podcasts. (https://sponsor.ajay.app)",
       "Segmento promocional ignorado",
       "Reproduzido",
-      "O início de sessão no Last.fm está indisponível. Tenta novamente mais tarde."
+      "O início de sessão no Last.fm está indisponível. Tenta novamente mais tarde.",
+      "Registos de falhas",
+      "Reiniciar aplicação",
+      "A mudança para uma versão anterior da base de dados nunca é suportada, pois causaria perda de dados. Instale novamente a versão mais recente do Metrolist."
     ],
     "values-pt-rBR": [
       "Letra não sincronizada",
@@ -1930,7 +2053,10 @@
       "Pular patrocinadores, autopromoção e pedidos de interação apenas em episódios de podcasts. (https://sponsor.ajay.app)",
       "Segmento promocional pulado",
       "Reproduzido",
-      "O login no Last.fm está indisponível. Tente novamente mais tarde."
+      "O login no Last.fm está indisponível. Tente novamente mais tarde.",
+      "Registros de falhas",
+      "Reiniciar aplicativo",
+      "A mudança para uma versão anterior do banco de dados nunca é permitida, pois causaria perda de dados. Instale novamente a versão mais recente do Metrolist."
     ],
     "values-ro": [
       "Versuri nesincronizate",
@@ -1976,7 +2102,10 @@
       "Omite sponsorii, autopromovarea și îndemnurile la interacțiune doar în episoadele de podcast. (https://sponsor.ajay.app)",
       "Segment promoțional omis",
       "Redat",
-      "Autentificarea în Last.fm nu este disponibilă. Încearcă din nou mai târziu."
+      "Autentificarea în Last.fm nu este disponibilă. Încearcă din nou mai târziu.",
+      "Jurnale de blocare",
+      "Repornește aplicația",
+      "Revenirea la o versiune mai veche a bazei de date nu este niciodată acceptată, deoarece ar duce la pierderea datelor. Instalează din nou versiunea mai nouă de Metrolist."
     ],
     "values-ru": [
       "Несинхронизированный текст",
@@ -2022,7 +2151,10 @@
       "Пропускать спонсорские вставки, саморекламу и призывы к взаимодействию только в эпизодах подкастов. (https://sponsor.ajay.app)",
       "Рекламный сегмент пропущен",
       "Прослушано",
-      "Вход в Last.fm недоступен. Повторите попытку позже."
+      "Вход в Last.fm недоступен. Повторите попытку позже.",
+      "Журналы сбоев",
+      "Перезапустить приложение",
+      "Понижение версии базы данных никогда не поддерживается, поскольку приведёт к потере данных. Снова установите более новую версию Metrolist."
     ],
     "values-si": [
       "සමමුහුර්ත නොකළ ගී පද",
@@ -2068,7 +2200,10 @@
       "පොඩ්කාස්ට් කථාංගවල පමණක් අනුග්‍රාහකයන්, ස්වයං ප්‍රචාරණය සහ ප්‍රතිචාර ඉල්ලීම් මඟ හරින්න. (https://sponsor.ajay.app)",
       "ප්‍රචාරක කොටස මඟ හැරිණි",
       "වාදනය කර ඇත",
-      "Last.fm වෙත පිවිසීම ලබා ගත නොහැක. කරුණාකර පසුව නැවත උත්සාහ කරන්න."
+      "Last.fm වෙත පිවිසීම ලබා ගත නොහැක. කරුණාකර පසුව නැවත උත්සාහ කරන්න.",
+      "බිඳවැටීම් සටහන්",
+      "යෙදුම නැවත අරඹන්න",
+      "දත්ත අහිමි වන බැවින් දත්ත සමුදායේ අනුවාදය පහත හෙළීම කිසි විටෙකත් සහාය නොදක්වයි. Metrolist හි නව අනුවාදය නැවත ස්ථාපනය කරන්න."
     ],
     "values-sk": [
       "Nesynchronizovaný text",
@@ -2114,7 +2249,10 @@
       "Preskakovať sponzorov, vlastnú propagáciu a výzvy na interakciu iba v epizódach podcastov. (https://sponsor.ajay.app)",
       "Propagačný úsek preskočený",
       "Prehrané",
-      "Prihlásenie do Last.fm nie je dostupné. Skúste to znova neskôr."
+      "Prihlásenie do Last.fm nie je dostupné. Skúste to znova neskôr.",
+      "Záznamy pádov",
+      "Reštartovať aplikáciu",
+      "Prechod na staršiu verziu databázy nie je nikdy podporovaný, pretože by spôsobil stratu údajov. Znova nainštalujte novšiu verziu Metrolist."
     ],
     "values-sl": [
       "Nesinhronizirano besedilo",
@@ -2160,7 +2298,10 @@
       "Preskoči sponzorje, samopromocijo in pozive k sodelovanju samo v epizodah podkastov. (https://sponsor.ajay.app)",
       "Promocijski odsek preskočen",
       "Predvajano",
-      "Prijava v Last.fm ni na voljo. Poskusite znova pozneje."
+      "Prijava v Last.fm ni na voljo. Poskusite znova pozneje.",
+      "Dnevniki zrušitev",
+      "Znova zaženi aplikacijo",
+      "Prehod na starejšo različico podatkovne zbirke ni nikoli podprt, ker bi povzročil izgubo podatkov. Znova namestite novejšo različico aplikacije Metrolist."
     ],
     "values-sr": [
       "Несинхронизовани стихови",
@@ -2206,7 +2347,10 @@
       "Прескочи спонзоре, самопромоцију и позиве на интеракцију само у епизодама подкаста. (https://sponsor.ajay.app)",
       "Промотивни сегмент прескочен",
       "Преслушано",
-      "Пријављивање на Last.fm није доступно. Покушајте поново касније."
+      "Пријављивање на Last.fm није доступно. Покушајте поново касније.",
+      "Дневници рушења",
+      "Поново покрени апликацију",
+      "Враћање базе података на старију верзију никада није подржано јер би довело до губитка података. Поново инсталирајте новију верзију апликације Metrolist."
     ],
     "values-sv": [
       "Osynkroniserad låttext",
@@ -2252,7 +2396,10 @@
       "Hoppa över sponsorer, egenreklam och uppmaningar till interaktion endast i poddavsnitt. (https://sponsor.ajay.app)",
       "Reklamsegment överhoppat",
       "Spelat",
-      "Inloggning på Last.fm är inte tillgänglig. Försök igen senare."
+      "Inloggning på Last.fm är inte tillgänglig. Försök igen senare.",
+      "Kraschloggar",
+      "Starta om appen",
+      "Nedgradering av databasen stöds aldrig eftersom det skulle orsaka dataförlust. Installera den nyare versionen av Metrolist igen."
     ],
     "values-ta": [
       "ஒத்திசைக்கப்படாத பாடல்வரிகள்",
@@ -2298,7 +2445,10 @@
       "பாட்காஸ்ட் அத்தியாயங்களில் மட்டும் ஆதரவாளர்கள், சுய விளம்பரம் மற்றும் கருத்துப் பகிர்வுக்கான கோரிக்கைகளைத் தவிர்க்கவும். (https://sponsor.ajay.app)",
       "விளம்பரப் பகுதி தவிர்க்கப்பட்டது",
       "இயக்கப்பட்டது",
-      "Last.fm இல் உள்நுழைய முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்."
+      "Last.fm இல் உள்நுழைய முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.",
+      "செயலிழப்புப் பதிவுகள்",
+      "செயலியை மீண்டும் தொடங்கு",
+      "தரவுத்தளத்தின் பதிப்பைக் குறைப்பது தரவு இழப்பை ஏற்படுத்தும் என்பதால் அது ஒருபோதும் ஆதரிக்கப்படாது. Metrolist இன் புதிய பதிப்பை மீண்டும் நிறுவவும்."
     ],
     "values-te": [
       "సమకాలీకరించని పాట సాహిత్యం",
@@ -2344,7 +2494,10 @@
       "పాడ్‌కాస్ట్ ఎపిసోడ్‌లలో మాత్రమే స్పాన్సర్లు, స్వీయ ప్రచారం మరియు ప్రతిస్పందన అభ్యర్థనలను దాటవేయండి. (https://sponsor.ajay.app)",
       "ప్రచార భాగం దాటవేయబడింది",
       "ప్లే చేయబడింది",
-      "Last.fm సైన్ ఇన్ అందుబాటులో లేదు. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి."
+      "Last.fm సైన్ ఇన్ అందుబాటులో లేదు. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.",
+      "క్రాష్ లాగ్‌లు",
+      "యాప్‌ను మళ్లీ ప్రారంభించండి",
+      "డేటాబేస్ వెర్షన్ తగ్గించడం వల్ల డేటా పోతుంది కాబట్టి దానికి ఎప్పుడూ మద్దతు లేదు. Metrolist యొక్క కొత్త వెర్షన్‌ను మళ్లీ ఇన్‌స్టాల్ చేయండి."
     ],
     "values-th": [
       "เนื้อเพลงไม่มีการจับเวลา",
@@ -2390,7 +2543,10 @@
       "ข้ามผู้สนับสนุน การโปรโมตตนเอง และคำขอให้มีส่วนร่วมเฉพาะในตอนของพอดแคสต์เท่านั้น (https://sponsor.ajay.app)",
       "ข้ามช่วงโปรโมตแล้ว",
       "เล่นแล้ว",
-      "ไม่สามารถลงชื่อเข้าใช้ Last.fm ได้ โปรดลองอีกครั้งในภายหลัง"
+      "ไม่สามารถลงชื่อเข้าใช้ Last.fm ได้ โปรดลองอีกครั้งในภายหลัง",
+      "บันทึกข้อขัดข้อง",
+      "เริ่มแอปใหม่",
+      "ไม่รองรับการลดเวอร์ชันฐานข้อมูลโดยเด็ดขาด เนื่องจากจะทำให้ข้อมูลสูญหาย โปรดติดตั้ง Metrolist เวอร์ชันใหม่กว่าอีกครั้ง"
     ],
     "values-tr": [
       "Eşzamanlanmamış şarkı sözleri",
@@ -2436,7 +2592,10 @@
       "Sponsorları, öz tanıtımı ve etkileşim çağrılarını yalnızca podcast bölümlerinde atla. (https://sponsor.ajay.app)",
       "Tanıtım bölümü atlandı",
       "Oynatıldı",
-      "Last.fm oturum açma kullanılamıyor. Lütfen daha sonra tekrar deneyin."
+      "Last.fm oturum açma kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
+      "Çökme günlükleri",
+      "Uygulamayı yeniden başlat",
+      "Veri kaybına yol açacağından veritabanı sürümünün düşürülmesi hiçbir zaman desteklenmez. Metrolist uygulamasının daha yeni sürümünü yeniden yükleyin."
     ],
     "values-uk": [
       "Несинхронізований текст",
@@ -2482,7 +2641,10 @@
       "Пропускати спонсорські вставки, саморекламу та заклики до взаємодії лише в епізодах подкастів. (https://sponsor.ajay.app)",
       "Рекламний сегмент пропущено",
       "Прослухано",
-      "Вхід до Last.fm недоступний. Спробуйте ще раз пізніше."
+      "Вхід до Last.fm недоступний. Спробуйте ще раз пізніше.",
+      "Журнали збоїв",
+      "Перезапустити застосунок",
+      "Зниження версії бази даних ніколи не підтримується, оскільки призведе до втрати даних. Знову встановіть новішу версію Metrolist."
     ],
     "values-ur": [
       "غیر ہم وقت گانے کے بول",
@@ -2528,7 +2690,10 @@
       "صرف پوڈکاسٹ اقساط میں اسپانسرز، ذاتی تشہیر اور ردعمل کی درخواستیں چھوڑیں۔ (https://sponsor.ajay.app)",
       "تشہیری حصہ چھوڑ دیا گیا",
       "چلایا گیا",
-      "Last.fm میں سائن ان دستیاب نہیں ہے۔ براہ کرم بعد میں دوبارہ کوشش کریں۔"
+      "Last.fm میں سائن ان دستیاب نہیں ہے۔ براہ کرم بعد میں دوبارہ کوشش کریں۔",
+      "کریش لاگز",
+      "ایپ دوبارہ شروع کریں",
+      "ڈیٹابیس کا ورژن کم کرنا کبھی معاون نہیں ہے، کیونکہ اس سے ڈیٹا ضائع ہو جائے گا۔ Metrolist کا نیا ورژن دوبارہ انسٹال کریں۔"
     ],
     "values-vi": [
       "Lời bài hát chưa đồng bộ",
@@ -2574,7 +2739,10 @@
       "Chỉ bỏ qua nhà tài trợ, tự quảng bá và lời kêu gọi tương tác trong các tập podcast. (https://sponsor.ajay.app)",
       "Đã bỏ qua đoạn quảng bá",
       "Đã phát",
-      "Không thể đăng nhập Last.fm. Vui lòng thử lại sau."
+      "Không thể đăng nhập Last.fm. Vui lòng thử lại sau.",
+      "Nhật ký sự cố",
+      "Khởi động lại ứng dụng",
+      "Không bao giờ hỗ trợ hạ phiên bản cơ sở dữ liệu vì sẽ gây mất dữ liệu. Hãy cài đặt lại phiên bản Metrolist mới hơn."
     ],
     "values-zh-rCN": [
       "未同步歌词",
@@ -2620,7 +2788,10 @@
       "仅在播客单集中跳过赞助、自我推广和互动请求片段。 (https://sponsor.ajay.app)",
       "已跳过推广片段",
       "已播放",
-      "暂时无法登录 Last.fm。请稍后重试。"
+      "暂时无法登录 Last.fm。请稍后重试。",
+      "崩溃日志",
+      "重启应用",
+      "数据库降级会导致数据丢失，因此绝不支持。请重新安装较新版本的 Metrolist。"
     ],
     "values-zh-rTW": [
       "未同步歌詞",
@@ -2666,7 +2837,10 @@
       "僅在播客單集中略過贊助、自我推廣及互動請求片段。 (https://sponsor.ajay.app)",
       "已略過推廣片段",
       "已播放",
-      "暫時無法登入 Last.fm。請稍後再試。"
+      "暫時無法登入 Last.fm。請稍後再試。",
+      "當機記錄",
+      "重新啟動應用程式",
+      "資料庫降級會導致資料遺失，因此絕不支援。請重新安裝較新版本的 Metrolist。"
     ]
   }
 }

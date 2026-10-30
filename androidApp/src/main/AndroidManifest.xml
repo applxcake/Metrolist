@@ -470,6 +470,10 @@
             android:exported="false" />
 
         <receiver
+            android:name="com.metrolist.android.update.CrashUpdateInstallReceiver"
+            android:process=":crash"
+            android:exported="false" />
+        <receiver
             android:name="com.metrolist.android.update.UpdateInstallReceiver"
             android:exported="false" />
 
@@ -555,9 +559,14 @@
 
         <activity
             android:name=".ui.screens.CrashActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
-            android:process=":crash" />
+            android:process=":crash">
+            <intent-filter>
+                <action android:name="com.metrolist.music.action.CRASH_LOGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"

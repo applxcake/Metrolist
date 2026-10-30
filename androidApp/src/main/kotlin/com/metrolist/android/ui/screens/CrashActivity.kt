@@ -45,17 +45,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -65,19 +72,25 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.metrolist.android.MainActivity
 import com.metrolist.android.R
-import com.metrolist.android.ui.theme.MetrolistTheme
+import com.metrolist.android.ui.screens.settings.UpdateDetailsScreen
+import com.metrolist.android.update.AppUpdateManager
+import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.CrashLogUploader
 import com.metrolist.android.utils.CrashPaste
 import com.metrolist.android.utils.redactCrashLog
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.copy_logs
 import com.metrolist.shared.generated.resources.crash_description
+import com.metrolist.shared.generated.resources.crash_logs
 import com.metrolist.shared.generated.resources.crash_no_log
 import com.metrolist.shared.generated.resources.crash_paste_id
 import com.metrolist.shared.generated.resources.crash_paste_url
 import com.metrolist.shared.generated.resources.crash_report_subject
+import com.metrolist.shared.generated.resources.crash_restart
 import com.metrolist.shared.generated.resources.crash_share_logs
 import com.metrolist.shared.generated.resources.crash_share_title
 import com.metrolist.shared.generated.resources.crash_title
@@ -86,9 +99,15 @@ import com.metrolist.shared.generated.resources.crash_upload_failed
 import com.metrolist.shared.generated.resources.crash_uploaded
 import com.metrolist.shared.generated.resources.crash_uploading
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.updates_action
+import com.metrolist.shared.generated.resources.updates_check
+import com.metrolist.shared.generated.resources.updates_checking
+import com.metrolist.shared.generated.resources.updates_error
+import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.generated.resources.upload
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.crash.CrashLogsScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvHorizontalScrollFocus
 import com.metrolist.shared.ui.tv.tvVerticalScrollFocus
@@ -105,7 +124,12 @@ import java.util.Locale
 
 class CrashActivity : ComponentActivity() {
     private val crashLog by lazy {
-        intent.getStringExtra(CrashHandler.EXTRA_CRASH_LOG) ?: getString(R.string.crash_no_log)
+        CrashHandler
+            .store(this)
+            .list()
+            .firstOrNull { it.id == intent.getStringExtra(CrashHandler.EXTRA_CRASH_ID) }
+            ?.text
+            ?: getString(R.string.crash_no_log)
     }
     private val crashViewModel: CrashViewModel by viewModels {
         CrashViewModel.Factory(crashLog)
@@ -113,32 +137,57 @@ class CrashActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        intent.getStringExtra(CrashHandler.EXTRA_CRASH_ID)?.let { CrashHandler.store(this).acknowledge(it) }
         enableEdgeToEdge()
 
         setContent {
             val darkTheme = isSystemInDarkTheme()
-            MetrolistTheme(darkTheme = darkTheme) {
+            MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
                 CompositionLocalProvider(
                     LocalIsTv provides
                         (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION),
                 ) {
-                    CrashScreen(
-                        crashLog = crashLog,
-                        uploadState = crashViewModel.uploadState,
-                        onClose = { finishAffinity() },
-                        onRetryUpload = crashViewModel::upload,
-                        onOpenPaste = ::openPaste,
-                        onShare = { paste ->
-                            shareCrashLog(
-                                crashLogWithPaste(
-                                    crashLog,
-                                    paste,
-                                    getString(R.string.crash_paste_id, paste?.id.orEmpty()),
-                                    getString(R.string.crash_paste_url, paste?.url.orEmpty()),
-                                ),
-                            )
-                        },
-                    )
+                    var showLogs by remember { mutableStateOf(intent.action == CrashHandler.ACTION_LOGS) }
+                    var showUpdate by remember { mutableStateOf(false) }
+                    val clipboard = LocalClipboardManager.current
+                    LaunchedEffect(Unit) { AppUpdateManager.check(this@CrashActivity, crashRecovery = true) }
+                    if (showLogs) {
+                        CrashLogsScreen(CrashHandler.store(this), onClose = {
+                            if (intent.action == CrashHandler.ACTION_LOGS) finish() else showLogs = false
+                        }, onShare = ::shareCrashLog)
+                    } else if (showUpdate) {
+                        UpdateDetailsScreen(onNavigateBack = { showUpdate = false }, crashRecovery = true)
+                    } else {
+                        CrashScreen(
+                            crashLog = crashLog,
+                            uploadState = crashViewModel.uploadState,
+                            onClose = { finishAffinity() },
+                            onRestart = {
+                                startActivity(
+                                    Intent(
+                                        this,
+                                        MainActivity::class.java,
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                                )
+                                finishAffinity()
+                            },
+                            onCopy = { clipboard.setText(AnnotatedString(crashLog)) },
+                            onLogs = { showLogs = true },
+                            onUpdate = { showUpdate = true },
+                            onRetryUpload = crashViewModel::upload,
+                            onOpenPaste = ::openPaste,
+                            onShare = { paste ->
+                                shareCrashLog(
+                                    crashLogWithPaste(
+                                        crashLog,
+                                        paste,
+                                        getString(R.string.crash_paste_id, paste?.id.orEmpty()),
+                                        getString(R.string.crash_paste_url, paste?.url.orEmpty()),
+                                    ),
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -147,7 +196,7 @@ class CrashActivity : ComponentActivity() {
     private fun shareCrashLog(crashLog: String) {
         try {
             // Create crash log file
-            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
             val fileName = "metrolist_crash_$timestamp.txt"
             val crashDir = File(cacheDir, "crashes").apply { mkdirs() }
             val crashFile = File(crashDir, fileName)
@@ -199,6 +248,10 @@ private fun CrashScreen(
     crashLog: String,
     uploadState: CrashUploadState,
     onClose: () -> Unit,
+    onRestart: () -> Unit,
+    onCopy: () -> Unit,
+    onLogs: () -> Unit,
+    onUpdate: () -> Unit,
     onRetryUpload: () -> Unit,
     onOpenPaste: (String) -> Unit,
     onShare: (CrashPaste?) -> Unit,
@@ -264,6 +317,10 @@ private fun CrashScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            TextButton(onClick = onRestart) { Text(stringResource(Res.string.crash_restart)) }
+            TextButton(onClick = onCopy) { Text(stringResource(Res.string.copy_logs)) }
+            TextButton(onClick = onLogs) { Text(stringResource(Res.string.crash_logs)) }
+            CrashUpdateButton(onUpdate)
             CrashUploadStatus(
                 state = uploadState,
                 onRetry = onRetryUpload,
@@ -439,5 +496,28 @@ private class CrashViewModel(
             @Suppress("UNCHECKED_CAST")
             return CrashViewModel(crashLog) as T
         }
+    }
+}
+
+@Composable
+private fun CrashUpdateButton(onUpdate: () -> Unit) {
+    val state by AppUpdateManager.state.collectAsState()
+    val release =
+        when (val value = state) {
+            is AppUpdateState.Available -> value.release
+            is AppUpdateState.Downloading -> value.release
+            is AppUpdateState.Downloaded -> value.release
+            else -> null
+        }
+    TextButton(onClick = onUpdate) {
+        Text(
+            when {
+                release != null -> "${stringResource(Res.string.updates_action)} · ${release.version}"
+                state is AppUpdateState.Checking -> stringResource(Res.string.updates_checking)
+                state is AppUpdateState.Error -> stringResource(Res.string.updates_error)
+                state is AppUpdateState.UpToDate -> stringResource(Res.string.updates_no_updates)
+                else -> stringResource(Res.string.updates_check)
+            },
+        )
     }
 }

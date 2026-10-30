@@ -15,6 +15,7 @@ Read these when working on the corresponding feature. They are not prerequisites
 | Material 3 Expressive UI review and manual checks | [Expressive review](material-expressive-review.md) |
 | YouTube integration, pagination and live tests | [InnerTube](innertube.md) |
 | Cache, downloads and storage safety | [Audio caching](audio-cache.md) |
+| Crash recovery, saved reports and downgrade safety | [Crash recovery](crash-recovery.md) |
 | Android service binding and startup | [Android startup](android-startup.md) |
 | Device pairing and remote playback | [Device Connect](device-connect.md) |
 | Shared rooms, codecs and invitation links | [Listen Together](listen-together.md) |

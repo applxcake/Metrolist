@@ -27,7 +27,8 @@ class DesktopDatabaseVersionTest {
                 val wal = File("${file.absolutePath}-wal")
                 val pendingWrites = wal.readBytes()
                 assertTrue(pendingWrites.isNotEmpty())
-                val error = assertFailsWith<DesktopDatabaseVersionException> { getDesktopDatabaseBuilder(file) }
+                val error = assertFailsWith<DatabaseDowngradeException> { getDesktopDatabaseBuilder(file) }
+                assertTrue(!error.message.isNullOrBlank())
                 assertEquals(DATABASE_VERSION + 1, error.databaseVersion)
                 assertEquals(DATABASE_VERSION, error.supportedVersion)
                 assertContentEquals(original, file.readBytes())
@@ -53,7 +54,8 @@ class DesktopDatabaseVersionTest {
                 connection.execSQL("PRAGMA user_version = ${DATABASE_VERSION + 1}")
             }
             val original = file.readBytes()
-            val error = assertFailsWith<DesktopDatabaseVersionException> { getDesktopDatabaseBuilder(file) }
+            val error = assertFailsWith<DatabaseDowngradeException> { getDesktopDatabaseBuilder(file) }
+            assertTrue(!error.message.isNullOrBlank())
             assertEquals(DATABASE_VERSION + 1, error.databaseVersion)
             assertEquals(DATABASE_VERSION, error.supportedVersion)
             assertContentEquals(original, file.readBytes())

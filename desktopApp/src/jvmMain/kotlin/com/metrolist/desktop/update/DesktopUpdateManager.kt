@@ -9,6 +9,7 @@ import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.update_not_published_stable
 import com.metrolist.shared.network.sharedOkHttpClient
+import com.metrolist.shared.update.ReleaseVersion
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,29 @@ object DesktopUpdateManager {
 
     private val client = sharedOkHttpClient
     private val json = Json { ignoreUnknownKeys = true }
+
+    data class RecoveryRelease(
+        val version: String,
+        val url: String,
+        val inApp: Boolean,
+    )
+
+    suspend fun checkForRecovery(): Result<RecoveryRelease?> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val releases = json.decodeFromString<List<GitHubDesktopRelease>>(getReleaseJson("$API_BASE/releases?per_page=50"))
+                releases
+                    .filter { !it.draft && isNewerDesktopVersion(it.version, BuildConfig.APP_VERSION) }
+                    .maxByOrNull { requireNotNull(ReleaseVersion.parse(it.version)) }
+                    ?.let {
+                        RecoveryRelease(
+                            it.version,
+                            "https://github.com/MetrolistGroup/Metrolist-KMP/releases/tag/${it.tagName}",
+                            !it.prerelease && installationRoot() != null,
+                        )
+                    }
+            }
+        }
 
     suspend fun check(): Result<String?> =
         withContext(Dispatchers.IO) {
@@ -85,7 +109,9 @@ object DesktopUpdateManager {
             }
         }
 
-    private fun getRelease(url: String): GitHubDesktopRelease {
+    private fun getRelease(url: String): GitHubDesktopRelease = json.decodeFromString(getReleaseJson(url))
+
+    private fun getReleaseJson(url: String): String {
         val request =
             Request
                 .Builder()
@@ -96,7 +122,7 @@ object DesktopUpdateManager {
                 .build()
         return client.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "GitHub returned ${response.code}" }
-            json.decodeFromString(checkNotNull(response.body).string())
+            checkNotNull(response.body).string()
         }
     }
 
@@ -211,39 +237,9 @@ internal fun isNewerDesktopVersion(
     candidate: String,
     current: String,
 ): Boolean {
-    val candidateVersion = DesktopVersion.parse(candidate) ?: return false
-    val currentVersion = DesktopVersion.parse(current) ?: return false
+    val candidateVersion = ReleaseVersion.parse(candidate) ?: return false
+    val currentVersion = ReleaseVersion.parse(current) ?: return false
     return candidateVersion > currentVersion
-}
-
-private data class DesktopVersion(
-    val major: Int,
-    val minor: Int,
-    val patch: Int,
-    val prerelease: Boolean,
-) : Comparable<DesktopVersion> {
-    override fun compareTo(other: DesktopVersion): Int =
-        compareValuesBy(this, other, DesktopVersion::major, DesktopVersion::minor, DesktopVersion::patch)
-            .takeIf { it != 0 }
-            ?: when {
-                prerelease == other.prerelease -> 0
-                prerelease -> -1
-                else -> 1
-            }
-
-    companion object {
-        private val pattern = Regex("^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?$")
-
-        fun parse(value: String): DesktopVersion? {
-            val match = pattern.matchEntire(value) ?: return null
-            return DesktopVersion(
-                major = match.groupValues[1].toIntOrNull() ?: return null,
-                minor = match.groupValues[2].toIntOrNull() ?: return null,
-                patch = match.groupValues[3].toIntOrNull() ?: return null,
-                prerelease = '-' in value,
-            )
-        }
-    }
 }
 
 private data class DesktopInstallation(

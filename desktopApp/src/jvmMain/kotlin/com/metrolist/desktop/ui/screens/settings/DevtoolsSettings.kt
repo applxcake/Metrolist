@@ -10,6 +10,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,9 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.crash.DesktopCrashRecovery
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientManifest
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.crash_logs
 import com.metrolist.shared.generated.resources.device_connect_summary
 import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.devtools_playback_client
@@ -35,6 +38,7 @@ import com.metrolist.shared.generated.resources.devtools_playback_client_sabr_fi
 import com.metrolist.shared.generated.resources.devtools_switch_description
 import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.crash.CrashLogsScreen
 import com.metrolist.shared.ui.settings.CapabilityStatusKey
 import com.metrolist.shared.ui.settings.ClientAccessKey
 import com.metrolist.shared.ui.settings.ClientAccessLabel
@@ -43,6 +47,11 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
+    var showCrashLogs by remember { mutableStateOf(false) }
+    if (showCrashLogs) {
+        CrashLogsScreen(DesktopCrashRecovery.store, onClose = { showCrashLogs = false }, onShare = DesktopCrashRecovery::share)
+        return
+    }
     var devtoolsEnabled by remember { mutableStateOf(true) }
     val storedClientId = Settings.shared.devtoolsPlaybackClient
     val initialClientId =
@@ -115,6 +124,9 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                         ),
                     ),
             )
+        }
+        item {
+            TextButton(onClick = { showCrashLogs = true }) { Text(stringResource(Res.string.crash_logs)) }
         }
         if (!devtoolsEnabled) return@LazyColumn
         item {

@@ -6,6 +6,8 @@ Start with `App`, `playback/PlayerConnection.kt` and `playback/MusicService.kt` 
 
 Android starts navigation at the configured default tab when opening a fresh task or restoring an activity after process death. Saved navigation stacks are restored across activity recreation in the same process, including rotation. A library startup tab also resets the prior library filter so its configured category opens. Explicit incoming destinations still take precedence over the default tab.
 
+Crash handling is installed during `attachBaseContext`, before locale and provider initialization. The `:crash` process skips ordinary startup; its report, launcher shortcut and recovery update flow are described in [Crash recovery](crash-recovery.md).
+
 Every process initializes the Compose resource reader with its application context. The `:crash` process exits ordinary startup early, but still needs shared strings because Android does not run the resource content provider there.
 
 `App.infrastructureReady` permits construction of platform/session objects after Koin, locale, migration checks and notification channels are ready. `App.startup.await()` also waits for liked-song loading, saved account restoration and database-dependent setup. Modern controllers, browse requests, queue restoration, downloads, widgets and activity content must wait for that completion.
@@ -14,7 +16,7 @@ Backup restore finishes before infrastructure and database readers initialize. W
 
 Account-restoration requests may apply visitor data only if their original credentials and visitor data are unchanged. Login, logout or another update invalidates the result; cancellation stops restoration.
 
-Preference writes update the in-memory snapshot immediately and persist on one ordered background worker. Pending writes coalesce into the latest snapshot, including clears and removals, so slow or failed storage does not retain an unbounded queue of obsolete values. `Settings.flush()` blocks until earlier blob and preference writes are durable, retrying pending preference changes and propagating persistence failures. Backup, restore completion, app restart and crash handoff use this boundary. Ordinary writes can still be lost if Android kills the process before persistence completes.
+Preference writes update the in-memory snapshot immediately and persist on one ordered background worker. Pending writes coalesce into the latest snapshot, including clears and removals, so slow or failed storage does not retain an unbounded queue of obsolete values. `Settings.flush()` blocks until earlier blob and preference writes are durable, retrying pending preference changes and propagating persistence failures. Backup, restore completion and app restart use this boundary. Crash handoff attempts it for up to 500 ms after opening recovery, then terminates even if the writer is stuck. Ordinary writes can still be lost if Android kills the process before persistence completes.
 
 Last.fm API credentials are initialized by `App` before settings can open, independently of playback service creation. Only Last.fm authentication error 4 is reported as invalid credentials; transport and service/API failures have separate messages.
 

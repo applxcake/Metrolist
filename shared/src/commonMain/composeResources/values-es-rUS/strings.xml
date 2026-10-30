@@ -2176,4 +2176,7 @@
     <string name="sponsorblock_skipped">Segmento promocional omitido</string>
     <string name="episode_played">Reproducido</string>
     <string name="lastfm_service_error">El inicio de sesión en Last.fm no está disponible. Inténtalo de nuevo más tarde.</string>
+    <string name="crash_logs">Registros de fallos</string>
+    <string name="crash_restart">Reiniciar aplicación</string>
+    <string name="database_downgrade">Nunca se permite volver a una versión anterior de la base de datos porque se perderían datos. Vuelve a instalar la versión más reciente de Metrolist.</string>
 </resources>

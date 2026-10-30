@@ -2039,4 +2039,7 @@
     <string name="sponsorblock_skipped">Tanıtım bölümü atlandı</string>
     <string name="episode_played">Oynatıldı</string>
     <string name="lastfm_service_error">Last.fm oturum açma kullanılamıyor. Lütfen daha sonra tekrar deneyin.</string>
+    <string name="crash_logs">Çökme günlükleri</string>
+    <string name="crash_restart">Uygulamayı yeniden başlat</string>
+    <string name="database_downgrade">Veri kaybına yol açacağından veritabanı sürümünün düşürülmesi hiçbir zaman desteklenmez. Metrolist uygulamasının daha yeni sürümünü yeniden yükleyin.</string>
 </resources>

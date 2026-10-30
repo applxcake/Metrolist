@@ -13,6 +13,10 @@ import SwiftUI
 @main
 struct MetrolistApp: App {
     init() {
+        IosCrashRecovery.shared.install()
+        NSSetUncaughtExceptionHandler { exception in
+            IosCrashRecovery.shared.recordNative(message: "\(exception.name.rawValue): \(exception.reason ?? "")\n\(exception.callStackSymbols.joined(separator: "\n"))")
+        }
         configureAppAudioSession()
         if UserDefaults.standard.object(forKey: "iosOnboardingComplete") == nil {
             let existingDatabase = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
@@ -20,7 +24,9 @@ struct MetrolistApp: App {
             let isUpgrade = existingDatabase.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
             UserDefaults.standard.set(isUpgrade, forKey: "iosOnboardingComplete")
         }
-        MetrolistPlatform.shared.initialize()
+        if !IosCrashRecovery.shared.hasPendingReport {
+            MetrolistPlatform.shared.initialize()
+        }
         if UserDefaults.standard.bool(forKey: "sentryEnabled") {
             startSentryReporting()
         }

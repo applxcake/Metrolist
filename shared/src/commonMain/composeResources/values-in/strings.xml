@@ -1758,4 +1758,7 @@
     <string name="sponsorblock_skipped">Segmen promosi dilewati</string>
     <string name="episode_played">Telah diputar</string>
     <string name="lastfm_service_error">Login ke Last.fm tidak tersedia. Silakan coba lagi nanti.</string>
+    <string name="crash_logs">Log kerusakan</string>
+    <string name="crash_restart">Mulai ulang aplikasi</string>
+    <string name="database_downgrade">Penurunan versi basis data tidak pernah didukung karena akan menyebabkan kehilangan data. Instal kembali versi Metrolist yang lebih baru.</string>
 </resources>

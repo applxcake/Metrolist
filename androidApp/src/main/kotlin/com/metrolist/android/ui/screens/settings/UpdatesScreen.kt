@@ -247,7 +247,10 @@ private val AppUpdateState.release: GitHubRelease?
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
+fun UpdateDetailsScreen(
+    onNavigateBack: () -> Unit,
+    crashRecovery: Boolean = false,
+) {
     val formatFileSize = rememberFileSizeFormatter()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -260,7 +263,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             installAfterPermission?.let { downloaded ->
                 if (AppUpdateManager.canInstallPackages(context)) {
-                    installerError = !AppUpdateManager.install(context, downloaded)
+                    installerError = !AppUpdateManager.install(context, downloaded, crashRecovery)
                     installAfterPermission = null
                 }
             }
@@ -269,7 +272,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
     fun install(downloaded: AppUpdateState.Downloaded) {
         installerError = false
         if (AppUpdateManager.canInstallPackages(context)) {
-            installerError = !AppUpdateManager.install(context, downloaded)
+            installerError = !AppUpdateManager.install(context, downloaded, crashRecovery)
         } else {
             installAfterPermission = downloaded
             val permissionIntent =
@@ -370,7 +373,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
 
                 current is AppUpdateState.Available -> {
                     Button(
-                        onClick = { scope.launch { AppUpdateManager.download(context, current.release) } },
+                        onClick = { scope.launch { AppUpdateManager.download(context, current.release, crashRecovery) } },
                         modifier = buttonModifier,
                         shapes = ButtonDefaults.shapes(),
                     ) {
@@ -383,9 +386,9 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                         onClick = {
                             scope.launch {
                                 if (release == null || current.failure == UpdateFailure.CHECK) {
-                                    AppUpdateManager.check(context)
+                                    AppUpdateManager.check(context, crashRecovery = crashRecovery)
                                 } else {
-                                    AppUpdateManager.download(context, release)
+                                    AppUpdateManager.download(context, release, crashRecovery)
                                 }
                             }
                         },
@@ -399,7 +402,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                 else -> {
                     Button(
                         enabled = current !is AppUpdateState.Checking,
-                        onClick = { scope.launch { AppUpdateManager.check(context) } },
+                        onClick = { scope.launch { AppUpdateManager.check(context, crashRecovery = crashRecovery) } },
                         modifier = buttonModifier,
                         shapes = ButtonDefaults.shapes(),
                     ) {
@@ -451,8 +454,13 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                     details =
                         listOf(
                             stringResource(Res.string.updates_last_check) to
-                                AppSettings.shared.lastUpdateCheckTimestamp
-                                    .takeIf { it > 0 }
+                                (
+                                    if (crashRecovery) {
+                                        (state as? AppUpdateState.UpToDate)?.checkedAt ?: 0L
+                                    } else {
+                                        AppSettings.shared.lastUpdateCheckTimestamp
+                                    }
+                                ).takeIf { it > 0 }
                                     ?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
                                     .orEmpty(),
                         ),

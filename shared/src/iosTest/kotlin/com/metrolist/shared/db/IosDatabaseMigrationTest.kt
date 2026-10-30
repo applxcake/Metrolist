@@ -11,14 +11,36 @@ import com.metrolist.shared.model.SongItem
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class IosDatabaseMigrationTest {
+    @Test
+    fun newerSchemaIsRejectedWithoutChangingTheFile() {
+        val path = "${NSTemporaryDirectory()}downgrade-${NSUUID().UUIDString}.db"
+        try {
+            BundledSQLiteDriver().open(path).use {
+                it.execSQL("CREATE TABLE library (title TEXT)")
+                it.execSQL("INSERT INTO library VALUES ('Keep my music')")
+                it.execSQL("PRAGMA user_version = ${DATABASE_VERSION + 1}")
+            }
+            val before = FileSystem.SYSTEM.read(path.toPath()) { readByteArray() }
+            val error = assertFailsWith<DatabaseDowngradeException> { getIosDatabaseBuilder(path) }
+            assertEquals(DATABASE_VERSION + 1, error.databaseVersion)
+            assertContentEquals(before, FileSystem.SYSTEM.read(path.toPath()) { readByteArray() })
+        } finally {
+            NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+        }
+    }
+
     @Test
     fun version55OnDiskLibraryRetainsHistoryAndPlaylistMembership() =
         runTest {

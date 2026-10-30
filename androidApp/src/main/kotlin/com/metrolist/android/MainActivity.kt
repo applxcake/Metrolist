@@ -48,6 +48,7 @@ import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.ui.MetrolistApp
 import com.metrolist.android.ui.screens.settings.DiscordLoginFlow
 import com.metrolist.android.ui.theme.MetrolistTheme
+import com.metrolist.android.utils.CrashHandler
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
@@ -104,6 +105,10 @@ class MainActivity : ComponentActivity() {
         val waitingForRestore = app.restoringBackup
         installSplashScreen().setKeepOnScreenCondition { !waitingForRestore && !app.startup.isReady }
         super.onCreate(savedInstanceState)
+        if (CrashHandler.showPending(this)) {
+            finish()
+            return
+        }
         @Suppress("DEPRECATION")
         val pendingIntent =
             if (savedInstanceState?.containsKey("incomingIntent") == true) {

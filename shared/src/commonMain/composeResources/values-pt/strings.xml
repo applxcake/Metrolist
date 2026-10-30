@@ -867,4 +867,7 @@
     <string name="sponsorblock_skipped">Segmento promocional ignorado</string>
     <string name="episode_played">Reproduzido</string>
     <string name="lastfm_service_error">O início de sessão no Last.fm está indisponível. Tenta novamente mais tarde.</string>
+    <string name="crash_logs">Registos de falhas</string>
+    <string name="crash_restart">Reiniciar aplicação</string>
+    <string name="database_downgrade">A mudança para uma versão anterior da base de dados nunca é suportada, pois causaria perda de dados. Instale novamente a versão mais recente do Metrolist.</string>
 </resources>

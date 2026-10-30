@@ -6,6 +6,7 @@
 package com.metrolist.shared.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
@@ -455,6 +456,7 @@ val MIGRATION_36_37 =
 actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> {
     val appContext = context as? Context ?: throw IllegalArgumentException("Context is required for Android")
     val dbFile = appContext.getDatabasePath("song.db")
+    checkAndroidDatabaseVersion(appContext)
     return Room
         .databaseBuilder<MusicDatabase>(
             context = appContext,
@@ -482,5 +484,15 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
             MIGRATION_55_56,
             MIGRATION_56_57,
             MIGRATION_57_58,
-        ).fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
+        )
+}
+
+fun checkAndroidDatabaseVersion(context: Context) {
+    val dbFile = context.getDatabasePath("song.db")
+    if (dbFile.isFile) {
+        // Read-only SQLite sees a newer version still in the WAL without checkpointing it.
+        SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY) { }.use {
+            checkDatabaseVersion(it.version)
+        }
+    }
 }

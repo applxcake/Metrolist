@@ -2282,4 +2282,7 @@
     <string name="sponsorblock_skipped">Segment promoțional omis</string>
     <string name="episode_played">Redat</string>
     <string name="lastfm_service_error">Autentificarea în Last.fm nu este disponibilă. Încearcă din nou mai târziu.</string>
+    <string name="crash_logs">Jurnale de blocare</string>
+    <string name="crash_restart">Repornește aplicația</string>
+    <string name="database_downgrade">Revenirea la o versiune mai veche a bazei de date nu este niciodată acceptată, deoarece ar duce la pierderea datelor. Instalează din nou versiunea mai nouă de Metrolist.</string>
 </resources>
