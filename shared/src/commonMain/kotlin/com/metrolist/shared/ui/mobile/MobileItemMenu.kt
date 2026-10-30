@@ -260,7 +260,7 @@ internal fun MobileItemMenu(
                             onDownload = downloadPlaylistAction,
                             onPlay = {
                                 onDismiss()
-                                onOpenItem(item)
+                                scope.launch { playbackController.playMobileMenuCollection(item, ::resolveSongs) }
                             },
                             onShuffle = {
                                 onDismiss()
@@ -334,7 +334,7 @@ internal fun MobileItemMenu(
                             onDownload = downloadAlbumAction,
                             onPlay = {
                                 onDismiss()
-                                onOpenItem(item)
+                                scope.launch { playbackController.playMobileMenuCollection(item, ::resolveSongs) }
                             },
                             onShuffle = {
                                 onDismiss()
@@ -397,7 +397,7 @@ internal fun MobileItemMenu(
                             isPinned = pin.isPinned,
                             onPlay = {
                                 onDismiss()
-                                onOpenItem(item)
+                                scope.launch { playbackController.playMobileMenuCollection(item, { loadMediaItemSongs(item) }) }
                             },
                             onShuffle = {
                                 onDismiss()
@@ -517,4 +517,22 @@ internal fun MobileItemMenu(
             )
         }
     }
+}
+
+internal suspend fun PlaybackController.playMobileMenuCollection(
+    item: YTItem,
+    resolveSongs: suspend () -> List<SongItem>,
+) {
+    val songs =
+        try {
+            resolveSongs()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return
+        }
+    val first = songs.firstOrNull() ?: return
+    val songsOnly = item is ArtistItem
+    if (songsOnly && state.value.isShuffled) toggleShuffle()
+    play(first, songs, songsOnly = songsOnly)
 }
