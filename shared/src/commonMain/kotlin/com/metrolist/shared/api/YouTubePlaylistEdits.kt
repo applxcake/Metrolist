@@ -123,6 +123,7 @@ internal class YouTubePlaylistEdits(
             runSessionPlaylistEdit { requestTube ->
                 val response = requestTube.renamePlaylist(YouTubeClient.WEB_REMIX, playlistId, normalizedTitle)
                 check(response.status.isSuccess()) { "Rename playlist failed with HTTP ${response.status.value}" }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -421,6 +422,7 @@ internal class YouTubePlaylistEdits(
                     )
                     error("Move song failed with HTTP ${response.status.value}: $text")
                 }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -439,6 +441,7 @@ internal class YouTubePlaylistEdits(
             runSessionPlaylistEdit { requestTube ->
                 val response = requestTube.removePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, videoId)
                 check(response.status.isSuccess()) { "Remove song failed with HTTP ${response.status.value}" }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -456,6 +459,7 @@ internal class YouTubePlaylistEdits(
             runSessionPlaylistEdit { requestTube ->
                 val response = requestTube.removePlaylistSongs(YouTubeClient.WEB_REMIX, playlistId, songs)
                 check(response.status.isSuccess()) { "Remove songs failed with HTTP ${response.status.value}" }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {

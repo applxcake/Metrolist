@@ -32,6 +32,8 @@ Offline loading checks use `PodcastPagerTest` and `PodcastContinuationTest`: fir
 
 Desktop publishes the first page of an uncached playlist while completing it in the background. Full-playlist playback, shuffle and download actions wait for completion; the cache is replaced only after all pages succeed. Android completes paginated playlists before presenting a global sort.
 
+Playlist renames, reorders and song removals require `STATUS_SUCCEEDED` as well as HTTP success. A rejected removal must leave cached membership and counts unchanged.
+
 `addPlaylistToPlaylist` copies a complete unchanged selection only when the source has no duplicates or destination overlap. If acknowledgement fails, refresh destination membership before a per-song fallback so an applied copy is not repeated.
 
 Content language and country follow user settings or the system locale. For System content language, send the system locale's primary language code as `hl`, including when iOS supplies a full tag such as `en-ID`; keep `gl` independent and preserve explicitly selected language codes. Country choices must be ISO countries, not locale macroregions. The selective JSON decoder must preserve continuations, menu tokens, occurrence IDs and unknown fields, and syntax-check skipped data. Use its existing decoder fallback for unsupported syntax.

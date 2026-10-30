@@ -27,6 +27,43 @@ import kotlin.test.assertTrue
 
 class PlaylistEditSessionTest {
     @Test
+    fun removalsReorderAndRenameRequireAcknowledgement() =
+        runBlocking {
+            val edits: List<suspend (YouTubePlaylistEdits) -> Result<Unit>> =
+                listOf(
+                    { it.renamePlaylist("PL", "New") },
+                    { it.movePlaylistSong("PL", "set", null) },
+                    { it.removePlaylistSong("PL", "set", "song") },
+                    { it.removePlaylistSongs("PL", listOf("set" to "song")) },
+                )
+            for (edit in edits) {
+                for (status in listOf("STATUS_SUCCEEDED", "STATUS_FAILED", null)) {
+                    val client =
+                        HttpClient(
+                            MockEngine {
+                                respond(
+                                    if (status == null) {
+                                        "{}"
+                                    } else {
+                                        """{"status":"$status"}"""
+                                    },
+                                    HttpStatusCode.OK,
+                                    headersOf(HttpHeaders.ContentType, "application/json"),
+                                )
+                            },
+                        ) { install(ContentNegotiation) { json() } }
+                    val tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=original" }
+                    try {
+                        assertEquals(status == "STATUS_SUCCEEDED", edit(YouTubePlaylistEdits(tube, {}, { _, _ -> false })).isSuccess)
+                    } finally {
+                        tube.close()
+                        client.close()
+                    }
+                }
+            }
+        }
+
+    @Test
     fun queuedEditsRejectAnAccountSwitchBeforeSending() =
         runBlocking {
             val mutations: List<suspend (YouTubePlaylistEdits) -> Any> =
@@ -165,7 +202,11 @@ class PlaylistEditSessionTest {
                 HttpClient(
                     MockEngine {
                         tube.cookie = "SAPISID=replacement"
-                        respond("{}")
+                        respond(
+                            """{"status":"STATUS_SUCCEEDED"}""",
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
                     },
                 ) { install(ContentNegotiation) { json() } }
             tube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=original" }

@@ -51,6 +51,28 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistMutationsTest {
     @Test
+    fun rejectedRemoteRemovalPreservesCachedMembershipAndCount() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "PLremote", isEditable = true, remoteSongCount = 1)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("song", "Song"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "song", position = 0, setVideoId = "occurrence"))
+            val engine = MockEngine { respondJson(PLAYLIST_EDIT_FAILED) }
+            val before = database.dao().playlistSongMaps(playlist.id, 0)
+            assertTrue(
+                removeSongsFromStoredPlaylist(
+                    database,
+                    authenticatedRepository(engine),
+                    playlist.id,
+                    listOf(createSongItem("song", "Song", "occurrence")),
+                ).isFailure,
+            )
+            assertEquals(before, database.dao().playlistSongMaps(playlist.id, 0))
+            assertEquals(1, database.dao().findPlaylistEntity(playlist.id)?.remoteSongCount)
+            assertEquals(1, engine.requestHistory.size)
+        }
+
+    @Test
     fun localReorderPersistsTheFinalDragSuccessorWithoutChangingOccurrenceIds() =
         withDatabase { database ->
             val playlist = createStoredLocalPlaylist(database, "Duplicates").getOrThrow()
@@ -124,7 +146,7 @@ class PlaylistMutationsTest {
             val repository =
                 authenticatedRepository(
                     MockEngine {
-                        respondJson("{}", if (++calls == 1) HttpStatusCode.OK else HttpStatusCode.Forbidden)
+                        respondJson(PLAYLIST_EDIT_SUCCEEDED, if (++calls == 1) HttpStatusCode.OK else HttpStatusCode.Forbidden)
                     },
                 )
             val result = updateStoredPlaylist(database, repository, playlist.id, "Old", "Kept", "New", "Changed")
@@ -1135,7 +1157,7 @@ class PlaylistMutationsTest {
             val engine =
                 MockEngine { request ->
                     when {
-                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson("{}")
+                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson(PLAYLIST_EDIT_SUCCEEDED)
                         else -> error("Unexpected request: ${request.url}")
                     }
                 }
@@ -1170,7 +1192,7 @@ class PlaylistMutationsTest {
             val engine =
                 MockEngine { request ->
                     when {
-                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson("{}")
+                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson(PLAYLIST_EDIT_SUCCEEDED)
                         else -> error("Unexpected request: ${request.url}")
                     }
                 }
