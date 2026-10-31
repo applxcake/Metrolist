@@ -142,6 +142,8 @@ Privacy settings can hide the **From recent searches** section on Android, deskt
 
 Playlist file imports preserve explicitly supplied track titles as local custom metadata while retaining the canonical YouTube title. Bare URLs and filenames do not become custom titles, and existing local title edits take precedence on reimport. This applies to local and synced playlists and Favorites through the shared importer.
 
+Android shows the existing loading indicator while an empty liked-song collection syncs automatically, including after login. Cached songs remain visible during background sync, and manual refresh uses the pull-to-refresh indicator. The loading indicator clears when sync completes, fails or is cancelled.
+
 Custom settings pages register localized action labels in `SettingsPageRegistration.searchTerms`, so search can route those actions to their containing page.
 
 Search song rows on Android, desktop and iOS, including the main song in the Top result card, use the existing swipe actions: left to add to queue and right to play next. These actions require the song swipe setting; Android and desktop also disable them for locked Listen Together guests.

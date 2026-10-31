@@ -498,7 +498,7 @@ fun AutoPlaylistScreen(
         when (currentType) {
             "liked" -> {
                 songs = BlockedContent.filterSongs(SongLikeState.likedSongs)
-                // Local data is ready immediately; remote reconciliation must stay silent.
+                // Cached songs stay visible while remote likes are reconciled.
                 isLoading = false
 
                 if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
@@ -931,7 +931,7 @@ fun AutoPlaylistScreen(
                     },
                 )
 
-                if (isLoading) {
+                if (isLoading || (isLikedCollection && songs.isEmpty() && SongLikeState.isRefreshing && !userRefreshing)) {
                     Box(
                         modifier =
                             Modifier
