@@ -1819,6 +1819,23 @@ class YouTubeRepository(
 
     fun canManagePlaylists(): Boolean = playlistEdits.canManagePlaylists()
 
+    internal suspend fun saveAlbumToLibrary(albumId: String): AlbumItem {
+        val session = innerTube.sessionSnapshot()
+        check(innerTube.hasSapCookieAuth(session))
+        val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = true)
+        check(response.status.isSuccess()) { "Album browse failed with HTTP ${response.status.value}" }
+        val album =
+            checkNotNull(
+                YouTubeAlbumParser.parseAlbumHeader(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT), albumId),
+            ).item
+        check(album.title.isNotBlank())
+        val playlistId = checkNotNull(album.playlistId?.takeIf { it.isNotBlank() })
+        requireCurrentSession(session)
+        setPlaylistSaved(playlistId, true).getOrThrow()
+        requireCurrentSession(session)
+        return album
+    }
+
     suspend fun setPlaylistSaved(
         playlistId: String,
         saved: Boolean,

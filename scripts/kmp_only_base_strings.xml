@@ -82,4 +82,6 @@
     <string name="device_connect_default_device_description">Start playback on this paired device when it is connected. Choose None to clear the default.</string>
     <string name="listen_together_suggestion_auto_approved">Song suggestion auto-approved</string>
     <string name="device_connect_account_unresolved">Account identity unavailable. Sign in again on both devices and select the same YouTube channel.</string>
+    <string name="album_save_to_account">Save to YouTube Music</string>
+    <string name="album_saved_to_account">Album saved to the selected YouTube Music account.</string>
 </resources>

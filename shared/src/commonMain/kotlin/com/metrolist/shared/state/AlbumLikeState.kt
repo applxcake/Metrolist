@@ -10,6 +10,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.storeAlbumArtists
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
@@ -157,3 +158,30 @@ internal suspend fun MusicDatabase.toggleAlbumLiked(
         }
         liked
     }
+
+internal suspend fun MusicDatabase.saveBookmarkedAlbum(
+    albumId: String,
+    repository: YouTubeRepository,
+) = withAlbumBookmarkLock(albumId) {
+    checkNotNull(
+        dao()
+            .album(albumId)
+            .first()
+            ?.album
+            ?.bookmarkedAt,
+    )
+    val album = repository.saveAlbumToLibrary(albumId)
+    withDatabaseTransaction {
+        val existing = checkNotNull(dao().album(albumId).first()?.album)
+        dao().upsert(
+            existing.copy(
+                title = album.title,
+                playlistId = album.playlistId,
+                thumbnailUrl = album.thumbnail ?: existing.thumbnailUrl,
+                year = album.year?.toIntOrNull() ?: existing.year,
+                explicit = album.isExplicit,
+            ),
+        )
+        storeAlbumArtists(album)
+    }
+}

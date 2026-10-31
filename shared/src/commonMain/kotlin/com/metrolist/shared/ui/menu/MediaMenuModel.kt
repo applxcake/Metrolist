@@ -385,6 +385,7 @@ fun albumMediaMenuModel(
     onGoToArtist: ((String) -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ): MediaMenuModel {
+    val saveToAccount = rememberAlbumSaveToAccountAction(album.id)
     val addToPlaylistLabel = stringResource(Res.string.add_to_playlist)
     val exportAlbumLabel = stringResource(Res.string.export_album)
     val viewArtistLabel = stringResource(Res.string.view_artist)
@@ -448,7 +449,7 @@ fun albumMediaMenuModel(
                         }
                     }
                 },
-                additionalActions,
+                listOfNotNull(saveToAccount) + additionalActions,
             ),
     )
 }

@@ -269,6 +269,11 @@ class LibraryViewModel(
             }
         }
         scope.launch {
+            database?.dao()?.albumsLikedByCreateDateAsc()?.distinctUntilChanged()?.collect {
+                localReloads.trySend(Unit)
+            }
+        }
+        scope.launch {
             val dao = database?.dao() ?: return@launch
             if (downloadedSongIds == null) {
                 dao.downloadedCollectionKeys().distinctUntilChanged().collect { localReloads.trySend(Unit) }

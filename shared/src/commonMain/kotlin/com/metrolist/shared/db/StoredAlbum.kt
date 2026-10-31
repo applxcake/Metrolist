@@ -80,22 +80,27 @@ suspend fun MusicDatabase.storeAlbumPage(
             val position = if (complete) index else savedPositions[song.id] ?: nextPosition++
             dao.upsert(SongAlbumMap(song.id, album.id, position))
         }
-        if (album.artists.isNotEmpty()) {
-            dao.clearAlbumArtists(album.id)
-            album.artists.forEachIndexed { index, artist ->
-                val artistId = artist.id?.takeIf(String::isNotBlank) ?: "LA:${album.id}:$index"
-                val storedArtist = dao.getArtistById(artistId)
-                dao.upsert(
-                    storedArtist?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: storedArtist.thumbnailUrl)
-                        ?: ArtistEntity(
-                            id = artistId,
-                            name = artist.name,
-                            thumbnailUrl = artist.thumbnail,
-                            isLocal = artist.id.isNullOrBlank(),
-                        ),
-                )
-                dao.upsert(AlbumArtistMap(album.id, artistId, index))
-            }
+        storeAlbumArtists(album)
+    }
+}
+
+internal suspend fun MusicDatabase.storeAlbumArtists(album: AlbumItem) {
+    val dao = dao()
+    if (album.artists.isNotEmpty()) {
+        dao.clearAlbumArtists(album.id)
+        album.artists.forEachIndexed { index, artist ->
+            val artistId = artist.id?.takeIf(String::isNotBlank) ?: "LA:${album.id}:$index"
+            val storedArtist = dao.getArtistById(artistId)
+            dao.upsert(
+                storedArtist?.copy(name = artist.name, thumbnailUrl = artist.thumbnail ?: storedArtist.thumbnailUrl)
+                    ?: ArtistEntity(
+                        id = artistId,
+                        name = artist.name,
+                        thumbnailUrl = artist.thumbnail,
+                        isLocal = artist.id.isNullOrBlank(),
+                    ),
+            )
+            dao.upsert(AlbumArtistMap(album.id, artistId, index))
         }
     }
 }
