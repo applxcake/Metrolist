@@ -366,8 +366,9 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                             when {
                                 openPlaylistImportOnLaunch -> SettingsPageId.BACKUP_RESTORE
                                 openDevtoolsOnLaunch && devtoolsUnlocked -> SettingsPageId.DEVTOOLS
-                                else -> null
+                                else -> UiState.selectedSettingsPage
                             },
+                        onPageChanged = { UiState.selectedSettingsPage = it },
                         onSettingChanged = { effect, value ->
                             when (effect) {
                                 SettingsChangeEffect.SENTRY -> {

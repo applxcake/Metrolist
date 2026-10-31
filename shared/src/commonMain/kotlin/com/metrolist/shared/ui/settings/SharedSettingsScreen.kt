@@ -159,6 +159,7 @@ internal fun SharedSettingsRegistryScreen(
     var highlightedItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedPageName = pageStack.lastOrNull()
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
+    SideEffect { host.onPageChanged(selectedPageId) }
     val navigationMotion = rememberNavigationMotion()
     val compactStateHolder = rememberSaveableStateHolder()
     // Predictive back and AnimatedContent must share the same saved scroll positions.

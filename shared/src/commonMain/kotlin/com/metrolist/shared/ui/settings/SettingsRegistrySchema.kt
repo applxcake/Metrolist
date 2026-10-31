@@ -101,6 +101,7 @@ data class SharedSettingsHost(
     val availablePages: Set<SettingsPageId> = emptySet(),
     val inlinePages: Set<SettingsPageId> = emptySet(),
     val initialPage: SettingsPageId? = null,
+    val onPageChanged: (SettingsPageId?) -> Unit = {},
     val onOpenPage: (SettingsPageId) -> Unit = {},
     val onSettingChanged: (SettingsChangeEffect, Boolean?) -> Unit = { _, _ -> },
     val onFloatSettingChanged: (SettingsChangeEffect, Float) -> Unit = { _, _ -> },

@@ -14,6 +14,8 @@ In sidebar edit mode, drag an item's handle to reorder it without holding first.
 
 The forward mouse side button restores the next route in navigation history once per press. Desktop input maps X11/XWayland's AWT button 7 (button 5 on other toolkits) before Compose receives the event, leaving X11's horizontal scrolling buttons available for scrolling.
 
+Closing and reopening Settings restores the selected page for the current app session. Playlist-import and developer-tools shortcuts still open their requested page.
+
 The bottom player gives song metadata more of the row at expanded widths (960–1279 dp). Inline lyrics beside the metadata appear only at extra-large widths (1600 dp and above), and do not reserve space when disabled or unavailable. The compact and medium layouts, swapped controls, and action order are preserved. Check title and artist readability around 1000, 1192, 1280, 1400 and 1600 dp in both control orders; text that still exceeds its available width uses the existing marquee.
 
 ## Navigation defaults
