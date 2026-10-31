@@ -52,9 +52,9 @@ Backend `PlaybackDisplayStateTest` checks pixel error, invalid inputs, seek and 
 
 ## Lyrics viewports
 
-Shared mobile inline captions reserve at least two lines and crossfade at the full measured height of the outgoing and incoming content, including translations and romanization. Fullscreen artwork captions have a 65% black backing across their bounds. Verify short-to-long line changes, optional secondary text and larger font scales over bright artwork on Android and iOS.
+Shared mobile inline captions reserve at least two lines and crossfade at the full measured height of the outgoing and incoming content, including translations and romanization. Fullscreen artwork captions have a 35% black backing across their bounds. Verify short-to-long line changes, optional secondary text and larger font scales over bright artwork on Android and iOS.
 
-Inactive lyrics and unsung words use 60% text opacity in both the lyrics view and player captions; active line text remains opaque and active translations use 70%. Check readability against light artwork and light-theme surfaces as well as dark backgrounds.
+Inactive lyrics and unsung words use 35% text opacity in both the lyrics view and player captions; active line text remains opaque and active translations use 70%. Check readability against light artwork and light-theme surfaces as well as dark backgrounds.
 
 Line-only lyrics use playback-rate-adjusted deadlines for line changes, scroll leads, overlaps and trailing holds. The final overlapping group stays highlighted until 800 ms after its latest line end, even when an earlier line ends last. Playback samples re-arm those deadlines after seeks; rate, offset and track changes restart the schedule. Sparse clock updates must not be treated as seeks by the sync engine. Captions use the same deadline clock with their own line-end and visibility boundaries. Word animations retain a smooth position timer that does not itself request display frames; only changing visual consumers invalidate drawing. Line-timed background words and disabled romanization do not enable the word clock. Visible gap indicators interpolate only for the duration of the gap, read progress only while drawn, and stop their decorative wave while paused. Upcoming inactive lines do not read the live clock; outgoing Apple-style wipes and emphasis retain their animation tails.
 

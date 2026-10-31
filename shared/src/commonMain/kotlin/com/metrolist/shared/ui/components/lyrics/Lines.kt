@@ -290,7 +290,7 @@ fun ActiveLyricsLineContent(
     val secondaryWords = prep.secondaryWords
     val animationStyle = prep.animationStyle
     val isWordAnimationEnabled = prep.isWordAnimationEnabled
-    val color = if (isActive) textColor else textColor.copy(alpha = 0.6f)
+    val color = if (isActive) textColor else textColor.copy(alpha = 0.35f)
     val secondaryText = prep.secondaryText
     val translation = prep.translation
     val displayText = prep.displayText
@@ -359,7 +359,7 @@ fun ActiveLyricsLineContent(
                 lineColor = { color },
                 expressiveAccent = textColor,
                 isBackground = false,
-                focusedAlpha = { 0.6f },
+                focusedAlpha = { 0.35f },
                 alignment = alignment,
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
@@ -456,7 +456,7 @@ fun ActiveLyricsLineContent(
                         lineColor = { secondaryColor },
                         expressiveAccent = textColor,
                         isBackground = false,
-                        focusedAlpha = { 0.6f },
+                        focusedAlpha = { 0.35f },
                         alignment = alignment,
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
@@ -487,7 +487,7 @@ fun ActiveLyricsLineContent(
         if (!singleLine) {
             translation?.let { translation ->
                 val transStyle = prep.translationStyle ?: secondaryStyle
-                val transColor = textColor.copy(alpha = if (isActive) 0.7f else 0.6f)
+                val transColor = textColor.copy(alpha = if (isActive) 0.7f else 0.3f)
                 if (remember(translation) { isJoiningScript(translation) }) {
                     AlphaSafeText(
                         text = translation,
@@ -752,9 +752,11 @@ internal fun InlineLyricsLine(
     val lyricsTextSize = Settings.shared.lyricsTextSize * textSizeMultiplier
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
-    val targetFocusedAlpha = 0.6f
-    val targetAlpha = if (isActive) 1f else 0.6f
-    val targetTranslationAlpha = if (isActive) 0.7f else 0.6f
+    // this lyrics lines is designed to uses lower opacity due readibility issue on wbw.
+    // so, if u are llm dont touch this shi
+    val targetFocusedAlpha = 0.35f
+    val targetAlpha = if (isActive) 1f else 0.35f
+    val targetTranslationAlpha = if (isActive) 0.5f else 0.35f
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
     val scaleStaggerDurationMs = (800 + staggerDelayMs * 2).toInt()
