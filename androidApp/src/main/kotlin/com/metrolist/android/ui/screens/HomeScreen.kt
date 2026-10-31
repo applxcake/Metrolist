@@ -384,6 +384,7 @@ fun HomeScreen(
                                 selectedOption = selectedChip,
                                 onSelectionChange = viewModel.shared::toggleChip,
                                 label = { it.title },
+                                modifier = Modifier.padding(top = 1.dp),
                             )
                         }
                     }
