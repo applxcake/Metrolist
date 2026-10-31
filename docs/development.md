@@ -94,7 +94,11 @@ Android uses a desktop player bar when the existing adaptive layout selects desk
 
 On Android, Start radio turns repeat off before starting the seed so recommendations can populate the queue. Ordinary queue playback retains its repeat mode.
 
-Android 15+ desktop windows place search and the existing account menu in the transparent system caption bar. The layout reserves the system-reported app-menu and window-control bounds; only interactive app controls exclude caption drag gestures. Check resize, light/dark themes, native minimize/maximize/close, caption dragging, search and account actions on Android desktop.
+Android 15+ desktop windows place search and the existing account menu in the transparent system caption bar at every window width. Narrow captions use a search icon. The layout reserves the system-reported app-menu and window-control bounds; only interactive app controls exclude caption drag gestures. Check resize, light/dark themes, native minimize/maximize/close, caption dragging, search and account actions on Android desktop.
+
+Android media menus follow the invoking input independently of the navigation layout: mouse and trackpad presses open cursor-positioned menus, while touch presses keep sheets. Library search songs use the same song actions and retain Hide from library. Check right-click and touch long-press behavior while resizing across the expanded breakpoint.
+
+The shared secondary-click detector reads unconsumed pointer-down events directly: Compose's desktop `awaitFirstDown` filters for the primary mouse button. On desktop, verify cursor-positioned menus by right-clicking Library items in grid and list views and playlist song rows, including under XWayland. Overflow buttons and touch long-press keep their existing actions.
 
 Casting on Android and desktop uses the shared JVM sessions under `shared/src/jvmSharedMain/kotlin/com/metrolist/shared/cast/`. Connecting and replacing media preserve receiver volume for Google Cast, DLNA/Sonos and FCast; volume commands belong to explicit adjustments, not media loading. Receiver reports supply remote volume state. Verify connection, track changes and volume controls on receivers after changing these sessions.
 

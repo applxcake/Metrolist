@@ -97,6 +97,8 @@ import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.PodcastMenu
+import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.db.MusicDatabase
@@ -122,6 +124,7 @@ import com.metrolist.shared.generated.resources.share_album
 import com.metrolist.shared.generated.resources.share_artist
 import com.metrolist.shared.generated.resources.share_playlist
 import com.metrolist.shared.generated.resources.share_podcast
+import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
@@ -182,6 +185,7 @@ fun LibraryScreen(
     val shareArtistText = stringResource(Res.string.share_artist)
     val sharePlaylistText = stringResource(Res.string.share_playlist)
     val sharePodcastText = stringResource(Res.string.share_podcast)
+    val shareSongText = stringResource(Res.string.share_song)
     val errorOccurredText = stringResource(Res.string.error_occurred)
 
     val playerConnection = LocalPlayerConnection.current
@@ -606,6 +610,23 @@ fun LibraryScreen(
                     fallbackIcon = autoPlaylist.icon,
                     loadSongs = { loadAutoPlaylistSongs(autoPlaylist.type) },
                     showSpeedDialAction = false,
+                )
+            }
+
+            item is SongItem -> {
+                SongMenu(
+                    song = item,
+                    isLiked = SongLikeState.isLiked(item.id),
+                    onDismiss = { menuItem = null },
+                    onPlay = { playSong(item, playerConnection, scope) },
+                    onStartRadio = { playerConnection?.startRadio(item) },
+                    onPlayNext = { playerConnection?.addToQueue(item, playNext = true) },
+                    onAddToQueue = { playerConnection?.addToQueue(item) },
+                    onLike = { SongLikeState.toggleLike(item) },
+                    onShare = { share("https://music.youtube.com/watch?v=${item.id}", shareSongText) },
+                    onGoToAlbum = item.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
+                    onGoToArtist = onNavigateToArtist,
+                    onHideFromLibrary = hideFromLibrary,
                 )
             }
 

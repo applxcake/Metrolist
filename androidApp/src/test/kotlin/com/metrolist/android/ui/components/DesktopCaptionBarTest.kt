@@ -11,6 +11,13 @@ class DesktopCaptionBarTest {
     }
 
     @Test
+    fun narrowWindowsKeepTheCaptionGapBetweenNativeControls() {
+        for (width in listOf(320, 600, 839)) {
+            assertEquals(48 until width - 144, captionContentArea(width, listOf(0 until 48, width - 144 until width)))
+        }
+    }
+
+    @Test
     fun mergesOverlappingControlsAndChoosesTheLargestGap() {
         assertEquals(100 until 600, captionContentArea(1000, listOf(0 until 60, 40 until 100, 600 until 650, 900 until 1000)))
     }

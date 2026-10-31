@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -85,7 +86,8 @@ internal fun DesktopCaptionBar(
                 Modifier
                     .absoluteOffset { IntOffset(area.first, 0) }
                     .width(with(density) { (area.last - area.first + 1).coerceAtLeast(0).toDp() })
-                    .height(with(density) { height.toDp() }),
+                    .height(with(density) { height.toDp() })
+                    .clipToBounds(),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )

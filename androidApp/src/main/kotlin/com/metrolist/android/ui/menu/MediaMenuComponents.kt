@@ -18,7 +18,6 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.MediaMenuModel
-import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
@@ -30,8 +29,9 @@ internal fun MediaMenuBottomSheet(
     model: MediaMenuModel? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalUseDesktopUi.current && model != null) {
-        MediaContextMenu(model = model, expanded = true, offset = LocalContextMenuAnchor.current.offset, onDismiss = onDismissRequest)
+    val anchor = LocalContextMenuAnchor.current
+    if (anchor.isMouseInput && model != null) {
+        MediaContextMenu(model = model, expanded = true, offset = anchor.offset, onDismiss = onDismissRequest)
         return
     }
     val sheetState = rememberBottomSheetState(SheetValue.Hidden)

@@ -707,7 +707,7 @@ fun MetrolistApp(
             ).withPointerInput(rememberHasPointerDevice())
         val useDesktopUi = adaptiveLayout.formFactor == AdaptiveFormFactor.DESKTOP
         val captionHeight = WindowInsets.captionBar.getTop(LocalDensity.current)
-        val hasDesktopCaption = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && useDesktopUi && captionHeight > 0
+        val hasDesktopCaption = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && captionHeight > 0
         val shouldShowNavigationBar =
             (useDesktopUi || currentRoute in topLevelRoutes) &&
                 !(currentRoute == Screen.Search && searchResultsVisible)
@@ -939,20 +939,29 @@ fun MetrolistApp(
                 ) {
                     val captionSize = with(LocalDensity.current) { captionHeight.toDp() }
                     appAccountButton(Modifier.size(captionSize).systemGestureExclusion())
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth(0.6f)
-                                    .height(captionSize)
-                                    .systemGestureExclusion()
-                                    .clickable { navigator.navigateToRoot(Screen.Search) }
-                                    .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(MetrolistIcons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(stringResource(Res.string.search), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (maxWidth < 240.dp) {
+                            IconButton(
+                                onClick = { navigator.navigateToRoot(Screen.Search) },
+                                modifier = Modifier.size(captionSize).systemGestureExclusion(),
+                            ) {
+                                Icon(MetrolistIcons.Outlined.Search, contentDescription = stringResource(Res.string.search))
+                            }
+                        } else {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth(0.6f)
+                                        .height(captionSize)
+                                        .systemGestureExclusion()
+                                        .clickable { navigator.navigateToRoot(Screen.Search) }
+                                        .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(MetrolistIcons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text(stringResource(Res.string.search), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            }
                         }
                     }
                 }

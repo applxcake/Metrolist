@@ -70,6 +70,7 @@ fun SongMenu(
     leadingPrimaryActions: List<PlayerMenuAction> = emptyList(),
     trailingPrimaryActions: List<PlayerMenuAction> = emptyList(),
     showEditAction: Boolean = true,
+    onHideFromLibrary: (() -> Unit)? = null,
 ) {
     val suggestedToHostText = stringResource(Res.string.suggested_to_host)
 
@@ -151,6 +152,7 @@ fun SongMenu(
                             ).show()
                     }
                 },
+            onHideFromLibrary = onHideFromLibrary,
             onRemove = onRemove,
             removeLabel = removeLabel,
             onEdit = if (showEditAction) ({ showEditDialog = true }) else null,

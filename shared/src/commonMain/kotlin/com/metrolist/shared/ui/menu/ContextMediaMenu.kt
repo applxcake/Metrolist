@@ -15,7 +15,6 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,8 +62,12 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -100,6 +103,9 @@ class CursorContextMenuState {
     var offset by mutableStateOf(DpOffset.Zero)
         private set
 
+    var isMouseInput by mutableStateOf(false)
+        private set
+
     fun open() {
         expanded = true
     }
@@ -116,7 +122,9 @@ class CursorContextMenuState {
     internal fun updateCursor(
         position: Offset,
         density: Density,
+        pointerType: PointerType,
     ) {
+        isMouseInput = pointerType == PointerType.Mouse
         with(density) { offset = DpOffset(position.x.toDp(), position.y.toDp()) }
     }
 }
@@ -136,7 +144,7 @@ fun Modifier.contextMenuAnchor(state: CursorContextMenuState): Modifier =
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type == PointerEventType.Press) {
-                            event.changes.firstOrNull()?.let { state.updateCursor(origin + it.position, density) }
+                            event.changes.firstOrNull()?.let { state.updateCursor(origin + it.position, density, it.type) }
                         }
                     }
                 }
@@ -164,8 +172,7 @@ fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier =
     } else {
         pointerInput(onClick) {
             awaitEachGesture {
-                val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                if (!currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
+                val down = awaitSecondaryDown()
                 down.consume()
                 onClick()
                 do {
@@ -175,6 +182,16 @@ fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier =
             }
         }
     }
+
+internal suspend fun AwaitPointerEventScope.awaitSecondaryDown(): PointerInputChange {
+    // Compose's awaitFirstDown accepts only the primary mouse button on desktop.
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        if (event.buttons.isSecondaryPressed) {
+            event.changes.firstOrNull { it.changedToDown() }?.let { return it }
+        }
+    }
+}
 
 @Composable
 fun CursorDropdownMenu(
