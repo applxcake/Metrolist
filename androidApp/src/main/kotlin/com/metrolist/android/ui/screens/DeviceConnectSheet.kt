@@ -68,6 +68,7 @@ import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DeviceConnectDeviceTypeIcon
+import com.metrolist.shared.deviceconnect.DeviceConnectDirectConnection
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
@@ -314,6 +315,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
             if (state.discoveryFailed) {
                 Text(stringResource(Res.string.device_connect_discovery_failed), color = MaterialTheme.colorScheme.error)
             }
+            DeviceConnectDirectConnection(state, manager::connectDirect)
             DeviceConnectPlaybackStatus(playbackState)
             Row(
                 modifier = Modifier.fillMaxWidth(),

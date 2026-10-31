@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.shared.deviceconnect.DeviceConnectDeviceTypeIcon
+import com.metrolist.shared.deviceconnect.DeviceConnectDirectConnection
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
@@ -231,6 +232,7 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
             if (state.discoveryFailed) {
                 Text(stringResource(Res.string.device_connect_discovery_failed), color = MaterialTheme.colorScheme.error)
             }
+            DeviceConnectDirectConnection(state, manager::connectDirect)
             DeviceConnectPlaybackStatus(playbackState)
             Row(
                 modifier = Modifier.fillMaxWidth(),

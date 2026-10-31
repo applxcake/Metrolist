@@ -24,6 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assume.assumeNotNull
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
@@ -36,6 +37,133 @@ import kotlin.time.TestTimeSource
 import com.russhwolf.settings.Settings as KmpSettings
 
 class DeviceConnectManagerIntegrationTest {
+    @Test
+    fun manualConnectionUsesTheListenerWithoutDiscoveryAndReconnectsWithSavedProofs() =
+        runBlocking {
+            val host = getLocalIpV4Address()
+            assumeNotNull(host)
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            try {
+                // A null discovery context leaves both listeners running without any advertisements.
+                left.enable(null)
+                right.enable(null)
+                assertTrue(left.state.value.discoveryFailed)
+                assertTrue(
+                    left.state.value.peers
+                        .isEmpty(),
+                )
+                val endpoint = "$host:${right.state.value.serverPort}"
+                left.connectDirect(endpoint)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                assertEquals(leftRequest.sas, rightRequest.sas)
+                assertTrue(leftRequest.sas.matches(SAS_PATTERN))
+                assertFalse(left.isConnectedTo(RIGHT_ID))
+                assertEquals(
+                    RIGHT_ID,
+                    left.state.value.peers
+                        .single()
+                        .id,
+                )
+                left.approvePairing(leftRequest.requestId)
+                right.approvePairing(rightRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                assertEquals(
+                    listOf(RIGHT_ID),
+                    left.state.value.peers
+                        .map { it.id },
+                )
+                assertEquals(
+                    "",
+                    left.state.value.peers
+                        .single()
+                        .serviceName,
+                )
+                assertFalse(left.state.value.directConnectionFailed)
+
+                left.disable()
+                left.awaitState { !it.enabled && it.peers.isEmpty() }
+                right.awaitState { !it.isConnectedTo(LEFT_ID) }
+                left.enable(null)
+                left.connectDirect(endpoint)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                assertTrue(
+                    left.state.value.pairingRequests
+                        .isEmpty(),
+                )
+                assertTrue(
+                    right.state.value.pairingRequests
+                        .isEmpty(),
+                )
+                right.disable()
+                right.awaitState { !it.enabled && it.peers.isEmpty() }
+                left.awaitState { !it.isConnectedTo(RIGHT_ID) }
+                left.connectDirect(endpoint)
+                left.awaitState { it.directConnectionFailed }
+                assertFalse(left.isConnectedTo(RIGHT_ID))
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun undiscoveredPeerRejectionStoresNoGrantAndReportsFailure() =
+        runBlocking {
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            val link = MemoryLink(leftRemoteHost = "100.64.0.2", rightRemoteHost = "100.64.0.1")
+            try {
+                left.attachChannelForTest(link.left, isIncoming = false)
+                right.attachChannelForTest(link.right, isIncoming = true)
+                left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                right.rejectPairing(right.awaitPairingRequest(LEFT_ID, requiresApproval = true).requestId)
+                link.awaitClosed()
+                left.awaitState { it.directConnectionFailed }
+                assertTrue(
+                    left.state.value.pairedDevices
+                        .isEmpty(),
+                )
+                assertTrue(
+                    right.state.value.pairedDevices
+                        .isEmpty(),
+                )
+                assertFalse(left.isConnectedTo(RIGHT_ID))
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun undiscoveredPeersStillRejectDifferentAccounts() =
+        runBlocking {
+            val left = manager(Settings(MapSettings()), { signedIdentity("left-account") }, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), { signedIdentity("right-account") }, RIGHT_INFO)
+            val link = MemoryLink()
+            try {
+                left.attachChannelForTest(link.left, isIncoming = false)
+                right.attachChannelForTest(link.right, isIncoming = true)
+                link.awaitClosed()
+                left.awaitState { it.directConnectionFailed }
+                assertTrue(
+                    left.state.value.pairedDevices
+                        .isEmpty(),
+                )
+                assertTrue(
+                    right.state.value.pairedDevices
+                        .isEmpty(),
+                )
+                assertTrue(
+                    left.state.value.pairingRequests
+                        .isEmpty(),
+                )
+            } finally {
+                release(left, right)
+            }
+        }
+
     @Test
     fun discoveryCannotReplaceALiveAuthenticatedEndpoint() =
         runBlocking {

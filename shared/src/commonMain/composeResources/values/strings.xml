@@ -5274,4 +5274,8 @@
     <string name="queue_multi_select">Multi-select</string>
     <string name="queue_move_hint">Move: press OK to pick up or place a track, Up/Down to move it, and Back to finish.</string>
     <string name="queue_select_hint">Multi-select: press OK to select tracks. Press Right or hold OK to open actions.</string>
+    <string name="device_connect_direct_title">Connect by IP address</string>
+    <string name="device_connect_direct_address">IP address and port</string>
+    <string name="device_connect_direct_hint">This device listens on port %1$d. Enter the other device’s LAN or VPN IP and its listening port as IPv4:port or [IPv6]:port. Compare the pairing code on both devices.</string>
+    <string name="device_connect_direct_failed">Could not connect or complete pairing. Check the address, listening port, VPN access and pairing approval, then try again.</string>
 </resources>

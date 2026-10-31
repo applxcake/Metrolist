@@ -61,9 +61,15 @@ class DeviceDiscoveryDesktopTest {
     }
 
     @Test
-    fun serverAllowsOnlyLoopbackOrLanClients() {
+    fun serverAllowsOnlyLoopbackLanOrVpnClients() {
         assertTrue(isDeviceConnectAllowedClientAddress("127.0.0.1"))
         assertTrue(isDeviceConnectAllowedClientAddress("192.168.1.4"))
+        listOf("100.64.0.1", "100.127.255.254", "fd7a:115c:a1e0::1", "::ffff:100.64.0.1").forEach {
+            assertTrue(isDeviceConnectAllowedClientAddress(it), it)
+        }
+        listOf("100.63.255.255", "100.128.0.1", "2001:db8::1", "ff02::1", "::ffff:203.0.113.4").forEach {
+            assertFalse(isDeviceConnectAllowedClientAddress(it), it)
+        }
         assertFalse(isDeviceConnectAllowedClientAddress("203.0.113.4"))
         assertFalse(isDeviceConnectAllowedClientAddress("example.com"))
     }

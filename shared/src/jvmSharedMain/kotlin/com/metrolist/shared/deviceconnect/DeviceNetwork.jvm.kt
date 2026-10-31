@@ -43,5 +43,6 @@ internal fun isDeviceConnectAllowedClientAddress(value: String?): Boolean {
     val address = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return false
     val bytes = address.address
     val isUniqueLocalIpv6 = bytes.size == 16 && bytes.isNotEmpty() && bytes[0].toInt() and 0xfe == 0xfc
-    return address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress || isUniqueLocalIpv6
+    return address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress || isUniqueLocalIpv6 ||
+        isDeviceConnectLanHost(address.hostAddress.orEmpty())
 }

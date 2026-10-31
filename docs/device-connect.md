@@ -9,6 +9,10 @@ Failed discovery registration or browsing is retried even before the first pairi
 
 Desktop uses the system hostname when the Device Connect name is empty. Custom names take precedence, and clearing a custom name restores the default. Model metadata remains separate; if the OS hostname cannot be read, the existing model name is used.
 
+Android and desktop also offer **Connect by IP address** in Device Connect settings. Enable Device Connect on both devices and expand this section to see each listener's current port. Enter the target's LAN or VPN address and its displayed port (`IPv4:port` or `[IPv6]:port`) on the initiating device. The listener uses an ephemeral port, so check it again after restarting Device Connect. VPN addresses come from the VPN client; multicast discovery is not required. The VPN and firewall must allow traffic between peers to this port.
+
+Manual connections accept private IPv4, shared-address-space IPv4 (`100.64.0.0/10`, used by Tailscale and NetBird), and local IPv6 addresses. Public Internet addresses and hostnames remain blocked. The existing identity handshake, same-account checks, mutual code approval, saved pairing proofs and encryption apply unchanged. After losing a manual connection, enter the endpoint again to reconnect; automatic discovery still uses LAN interfaces.
+
 ## Trust and playback ownership
 
 Pairing is mutual and non-transitive. Controllers A and C may both control B without trusting each other. Every new pair still needs approval. Code-capable peers compare the same code and approve on both devices, including when signed in to the same account; the public account fingerprint is only a discovery filter. Pairing acceptance uses a monotonic five-minute deadline, independently of wall-clock corrections.

@@ -139,6 +139,7 @@ class DeviceConnectManager
             val serverRunning: Boolean = false,
             val serverFailed: Boolean = false,
             val discoveryFailed: Boolean = false,
+            val directConnectionFailed: Boolean = false,
             val serverPort: Int = 0,
             val localAddress: String = "",
             val requiresPermission: Boolean = false,
@@ -334,6 +335,7 @@ class DeviceConnectManager
                             serverRunning = false,
                             serverFailed = false,
                             discoveryFailed = false,
+                            directConnectionFailed = false,
                             serverPort = 0,
                             localAddress = "",
                             requiresPermission = false,
@@ -377,8 +379,7 @@ class DeviceConnectManager
         }
 
         /**
-         * Starts pairing with a discovered peer. This is the only way a new pairing begins; paired devices
-         * connect on their own through [autoConnect].
+         * Starts pairing with a discovered peer; paired devices connect on their own through [autoConnect].
          */
         fun pair(deviceId: String) {
             scope.launch {
@@ -391,6 +392,14 @@ class DeviceConnectManager
                         current
                     }
                 connectTo(peer.host, peer.port, deviceId, peer.name, peer.serviceName, allowNewPairing = true)
+            }
+        }
+
+        /** Connect without mDNS; identity is established by the existing mutual pairing handshake. */
+        fun connectDirect(address: String) {
+            val endpoint = parseDeviceConnectEndpoint(address) ?: return
+            scope.launch {
+                connectTo(endpoint.host, endpoint.port, null, endpoint.host, "", allowNewPairing = true)
             }
         }
 
@@ -800,7 +809,7 @@ class DeviceConnectManager
             expectedPeerId: String? = null,
         ) {
             val expectedId = expectedPeerId.orEmpty()
-            require(isIncoming || isValidDeviceId(expectedId)) { "outgoing sessions require a valid peer id" }
+            require(expectedPeerId == null || isValidDeviceId(expectedId)) { "invalid expected peer id" }
             val info = localInfoProvider()
             require(isValidDeviceId(info.deviceId)) { "invalid local device id" }
             localInfo = info
@@ -809,15 +818,15 @@ class DeviceConnectManager
             check(connectionSlots.tryAcquire()) { "Device Connect test connection limit reached" }
             val initial =
                 PeerDevice(
-                    id = if (isIncoming) connId else expectedId,
+                    id = expectedPeerId ?: connId,
                     name = if (isIncoming) "Incoming" else expectedId,
                     host = channel.remoteHost.orEmpty(),
                     port = if (isIncoming) 0 else 1,
                     state = PeerState.HANDSHAKING,
-                    serviceName = if (isIncoming) "" else "test-$expectedId",
+                    serviceName = if (expectedPeerId == null) "" else "test-$expectedId",
                 )
             val session =
-                runCatching { PeerSession(connId, initial, channel, isIncoming, identity) }
+                runCatching { PeerSession(connId, initial, channel, isIncoming, identity, expectedPeerId = expectedPeerId) }
                     .getOrElse { error ->
                         connectionSlots.release()
                         channel.close()
@@ -833,7 +842,7 @@ class DeviceConnectManager
                         localDeviceType = DeviceConnectDeviceType.fromWireName(info.deviceType),
                         anonymous = identity.anonymous,
                     )
-                if (!isIncoming) peerById[expectedId] = initial
+                if (!isIncoming) peerById[initial.id] = initial
                 connections[connId] = session
                 rebuildPeers()
             }
@@ -909,12 +918,14 @@ class DeviceConnectManager
         private suspend fun connectTo(
             host: String,
             port: Int,
-            deviceId: String,
+            expectedDeviceId: String?,
             deviceName: String,
             serviceName: String,
             allowNewPairing: Boolean,
         ) {
-            if (host.isBlank() || port !in 1..65535 || !isValidDeviceId(deviceId)) {
+            // Endpoint keys cannot collide with validated device IDs.
+            val deviceId = expectedDeviceId ?: "direct:$host:$port"
+            if (host.isBlank() || port !in 1..65535 || (expectedDeviceId != null && !isValidDeviceId(expectedDeviceId))) {
                 logWarn("Ignored invalid connection target.")
                 remote.onPeerDisconnected(deviceId, intentional = false)
                 return
@@ -923,9 +934,17 @@ class DeviceConnectManager
             val shouldConnect =
                 stateMutex.withLock {
                     val existing = peerById[deviceId]
-                    if (!_state.value.enabled || existing?.state?.isLiveConnectionState() == true) {
+                    val liveEndpoint =
+                        expectedDeviceId == null &&
+                            peerById.values.any {
+                                it.host == host && it.port == port && it.state.isLiveConnectionState()
+                            }
+                    if (!_state.value.enabled || existing?.state?.isLiveConnectionState() == true ||
+                        liveEndpoint
+                    ) {
                         false
                     } else {
+                        if (expectedDeviceId == null) _state.value = _state.value.copy(directConnectionFailed = false)
                         peerById[deviceId] =
                             (existing ?: PeerDevice(deviceId, safeName, host, port, PeerState.CONNECTING))
                                 .copy(
@@ -948,7 +967,8 @@ class DeviceConnectManager
             val connId = "out-${stateMutex.withLock { ++connectionCounter }}"
             if (!connectionSlots.tryAcquire()) {
                 logWarn("[$connId] rejecting outgoing connection: limit ($MAX_CONNECTIONS) reached.")
-                finishFailedConnectAttempt(deviceId, host, port, serviceName, PeerState.ERROR)
+                finishFailedConnectAttempt(deviceId, host, port, serviceName, if (expectedDeviceId == null) null else PeerState.ERROR)
+                if (expectedDeviceId == null) reportDirectConnectionFailure()
                 return
             }
             var ownsSlot = true
@@ -975,6 +995,7 @@ class DeviceConnectManager
                         isIncoming = false,
                         identity = identity,
                         allowNewPairing = allowNewPairing,
+                        expectedPeerId = expectedDeviceId,
                     )
                 val registered =
                     stateMutex.withLock {
@@ -996,10 +1017,17 @@ class DeviceConnectManager
             } catch (e: Exception) {
                 if (ownsSlot) connectionSlots.release()
                 finishFailedConnectAttempt(deviceId, host, port, serviceName)
+                if (expectedDeviceId == null) reportDirectConnectionFailure()
                 logWarn(
                     "Connection endpoint for $safeName ($host:$port) is unavailable; discovery remains active: ${e.message}",
                     e,
                 )
+            }
+        }
+
+        private suspend fun reportDirectConnectionFailure() {
+            stateMutex.withLock {
+                if (_state.value.enabled) _state.value = _state.value.copy(directConnectionFailed = true)
             }
         }
 
@@ -1111,6 +1139,7 @@ class DeviceConnectManager
             private val identity: AccountIdentitySnapshot,
             private val allowNewPairing: Boolean = true,
             private var incomingAdmissionHeld: Boolean = false,
+            private val expectedPeerId: String? = if (isIncoming) null else initial.id,
         ) {
             private val keypair = DeviceCrypto.generateEcKeyPair()
             private val localRole = if (isIncoming) DeviceConnectRole.RESPONDER else DeviceConnectRole.INITIATOR
@@ -1437,7 +1466,7 @@ class DeviceConnectManager
                                     commit = it,
                                     expectedRole = peerRole,
                                     localDeviceId = info.deviceId,
-                                    expectedDiscoveredDeviceId = if (isIncoming) null else device.id,
+                                    expectedDiscoveredDeviceId = expectedPeerId,
                                 ),
                             ) { "invalid hello commitment" }
                         }
@@ -1472,7 +1501,7 @@ class DeviceConnectManager
                                     hello = it,
                                     expectedRole = peerRole,
                                     localDeviceId = info.deviceId,
-                                    expectedDiscoveredDeviceId = if (isIncoming) null else device.id,
+                                    expectedDiscoveredDeviceId = expectedPeerId,
                                 ),
                             ) { "invalid hello" }
                         }
@@ -1517,7 +1546,11 @@ class DeviceConnectManager
                 outboundKey = deviceConnectTrafficKey(shared, transcript, localRole)
                 inboundKey = deviceConnectTrafficKey(shared, transcript, peerRole)
                 pairSecret = deviceConnectPairSecret(shared, transcript)
-                val discovered = stateMutex.withLock { peerById[hello.deviceId] }
+                val discovered =
+                    stateMutex.withLock {
+                        if (!isIncoming && expectedPeerId == null) peerById.remove(device.id)
+                        peerById[hello.deviceId]
+                    }
                 device =
                     device.copy(
                         id = hello.deviceId,
@@ -1529,6 +1562,7 @@ class DeviceConnectManager
                     logInfo("$logTag duplicate peer session closed before pairing.")
                     return
                 }
+                if (!isIncoming && expectedPeerId == null && !notifyPeerState(hello.deviceId, device.name, PeerState.HANDSHAKING)) return
                 logInfo("$logTag HELLO received; v$DEVICE_CONNECT_PROTOCOL_VERSION directional session keys derived.")
                 if (!identity.resolved) {
                     logWarn("$logTag account identity is unresolved; pairing was rejected.")
@@ -2317,6 +2351,9 @@ class DeviceConnectManager
                 pairingMutex.withLock { rollbackUnconfirmedPair() }
                 logInfo("$logTag session closed.")
                 val id = device.id
+                if (!isIncoming && expectedPeerId == null && device.state != PeerState.CONNECTED && !intentionalClosure) {
+                    reportDirectConnectionFailure()
+                }
                 clearPairingRequest()
                 connectionSlots.release()
                 stateMutex.withLock {
