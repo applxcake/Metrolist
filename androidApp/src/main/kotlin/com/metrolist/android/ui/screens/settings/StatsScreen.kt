@@ -9,16 +9,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.data.HistoryAlbumStat
 import com.metrolist.android.data.HistoryArtistStat
 import com.metrolist.android.data.HistorySongStat
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.utils.shareImage
 import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsViewModel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.n_time
+import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.statistics_load_failed
 import com.metrolist.shared.generated.resources.statistics_play_count_duration
 import com.metrolist.shared.model.SongItem
@@ -43,10 +46,14 @@ fun StatsScreen(
     onOpenDetail: (detail: String, period: String) -> Unit,
     viewModel: StatsViewModel = koinViewModel(),
 ) {
+    val context = LocalContext.current
+    val shareLabel = stringResource(Res.string.share)
     val uiState by viewModel.uiState.collectAsState()
     val playItem = rememberStatisticsPlaybackAction()
     val openSongMenu = rememberStatisticsSongMenu(uiState.songItems)
     StatisticsScreen(
+        exportLabel = shareLabel,
+        onExport = { shareImage(context, it, shareLabel) },
         state =
             StatisticsUiState(
                 period = StatisticsPeriod.valueOf(uiState.period.name),

@@ -22,9 +22,11 @@ import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.utils.saveImage
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listening_times
 import com.metrolist.shared.generated.resources.statistics_load_failed
+import com.metrolist.shared.generated.resources.statistics_save_image
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SearchFilter
@@ -46,6 +48,7 @@ import java.time.ZonedDateTime
 
 @Composable
 fun StatsScreen() {
+    val exportLabel = stringResource(Res.string.statistics_save_image)
     val songMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
@@ -112,6 +115,8 @@ fun StatsScreen() {
         })
     }
     StatisticsScreen(
+        exportLabel = exportLabel,
+        onExport = { saveImage(it, exportLabel, "metrolist-statistics.png") },
         modifier = Modifier.cursorContextMenu(songMenu, openOnSecondaryClick = false),
         state =
             StatisticsUiState(
@@ -185,7 +190,12 @@ fun StatsScreen() {
                 songMenu.open()
             }
         },
-        onPeriodSelected = { period = it },
+        onPeriodSelected = {
+            if (period != it) {
+                isLoading = true
+                period = it
+            }
+        },
         onRefresh = { refreshKey++ },
         showHeader = false,
         onItemClick = { item ->

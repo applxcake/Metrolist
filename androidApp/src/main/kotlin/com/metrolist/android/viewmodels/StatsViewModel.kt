@@ -76,7 +76,7 @@ class StatsViewModel internal constructor(
     }
 
     fun setPeriod(period: StatsPeriod) {
-        _uiState.value = _uiState.value.copy(period = period)
+        _uiState.value = _uiState.value.copy(period = period, isLoading = true)
         loadStats(period)
     }
 

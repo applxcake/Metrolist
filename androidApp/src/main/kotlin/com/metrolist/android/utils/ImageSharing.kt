@@ -11,7 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-suspend fun shareLyricsImage(
+suspend fun shareImage(
     context: Context,
     image: ImageBitmap,
     chooserTitle: String,
@@ -19,7 +19,7 @@ suspend fun shareLyricsImage(
     val uri =
         withContext(Dispatchers.IO) {
             val directory = File(context.cacheDir, "images").apply { mkdirs() }
-            val file = File.createTempFile("lyrics_", ".png", directory)
+            val file = File.createTempFile("image_", ".png", directory)
             try {
                 file.outputStream().use { check(image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)

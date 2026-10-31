@@ -383,6 +383,7 @@ fun MetrolistIOSApp() {
             }
             key(appGeneration) {
                 MobileApp(
+                    onExportStatistics = { IosNativeFiles.shareImage(presenter, it) },
                     database = database,
                     initialSettingsPage = initialSettingsPage,
                     playbackController = playbackController,

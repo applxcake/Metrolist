@@ -10,12 +10,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.historyChanges
 import com.metrolist.shared.db.mobileHistoryStatisticsSnapshot
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listening_times
+import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.statistics_load_failed
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -37,6 +39,7 @@ internal fun MobileStatisticsScreen(
     database: MusicDatabase,
     playbackController: PlaybackController,
     onBack: () -> Unit,
+    onExport: suspend (ImageBitmap) -> Boolean,
     onSongMenu: (SongItem) -> Unit,
     onBrowse: (MobileBrowseDestination) -> Unit,
     onAlbumClick: (String, String) -> Unit = { id, title -> onBrowse(MobileBrowseDestination(id, null, title)) },
@@ -68,6 +71,8 @@ internal fun MobileStatisticsScreen(
     val topAlbums = snapshot?.albums.orEmpty()
 
     StatisticsScreen(
+        exportLabel = stringResource(Res.string.share),
+        onExport = onExport,
         state =
             StatisticsUiState(
                 period = period,
@@ -118,7 +123,12 @@ internal fun MobileStatisticsScreen(
                         )
                     },
             ),
-        onPeriodSelected = { period = it },
+        onPeriodSelected = {
+            if (period != it) {
+                isLoading = true
+                period = it
+            }
+        },
         onRefresh = { refreshKey++ },
         onItemClick = { item ->
             when {

@@ -46,7 +46,7 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
-import com.metrolist.android.utils.shareLyricsImage
+import com.metrolist.android.utils.shareImage
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
@@ -324,7 +324,7 @@ class AndroidPlayerPlatform(
                 artist = song.artists.joinToString { it.name },
                 artworkUrl = song.displayThumbnail,
                 exportLabel = stringResource(Res.string.share),
-                onExport = { shareLyricsImage(context, it, shareTitle) },
+                onExport = { shareImage(context, it, shareTitle) },
                 onShareText = { content ->
                     context.startActivity(
                         Intent.createChooser(

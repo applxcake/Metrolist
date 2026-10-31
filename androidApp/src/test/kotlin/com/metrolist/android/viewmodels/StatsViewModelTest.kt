@@ -85,6 +85,28 @@ class StatsViewModelTest {
             }
         }
 
+    @Test
+    fun periodChangeMarksTheOldSnapshotLoadingBeforeTheNextQueryStarts() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                var result = snapshot(4)
+                val model = StatsViewModel({ _, _ -> result }, { emptyList() })
+                advanceUntilIdle()
+                assertFalse(model.uiState.value.isLoading)
+                result = snapshot(8)
+                model.setPeriod(StatsPeriod.YEAR)
+                assertEquals(StatsPeriod.YEAR, model.uiState.value.period)
+                assertTrue(model.uiState.value.isLoading)
+                assertEquals(4, model.uiState.value.totalScrobbles)
+                advanceUntilIdle()
+                assertFalse(model.uiState.value.isLoading)
+                assertEquals(8, model.uiState.value.totalScrobbles)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
     private fun snapshot(count: Int) =
         HistoryStatisticsSnapshot(
             songs = emptyList(),

@@ -53,11 +53,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -99,6 +101,7 @@ import com.metrolist.shared.generated.resources.statistics_period_summary
 import com.metrolist.shared.generated.resources.statistics_plays
 import com.metrolist.shared.generated.resources.statistics_plays_label
 import com.metrolist.shared.generated.resources.statistics_refresh
+import com.metrolist.shared.generated.resources.statistics_share
 import com.metrolist.shared.generated.resources.statistics_time
 import com.metrolist.shared.generated.resources.statistics_top_albums
 import com.metrolist.shared.generated.resources.statistics_top_artists
@@ -112,6 +115,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.statistics.ActivityHeatmap
 import com.metrolist.shared.ui.statistics.HourlyActivityChart
+import com.metrolist.shared.ui.statistics.StatisticsShareDialog
+import com.metrolist.shared.ui.statistics.canExportStatistics
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -165,6 +170,8 @@ fun StatisticsScreen(
     state: StatisticsUiState,
     onPeriodSelected: (StatisticsPeriod) -> Unit,
     onRefresh: (() -> Unit)?,
+    exportLabel: String,
+    onExport: suspend (ImageBitmap) -> Boolean,
     onItemClick: (StatisticsItem) -> Unit = {},
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
     onSongMenu: ((StatisticsItem) -> Unit)? = null,
@@ -180,10 +187,27 @@ fun StatisticsScreen(
         targetValue = if (isRefreshing) 0.7f else 1f,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
+    var shareSnapshot by remember { mutableStateOf<StatisticsUiState?>(null) }
+    shareSnapshot?.let { snapshot ->
+        StatisticsShareDialog(
+            state = snapshot,
+            period = periodLabel(snapshot.period),
+            summary =
+                stringResource(
+                    Res.string.statistics_period_summary,
+                    periodLabel(snapshot.period),
+                    playCount(snapshot.totalTracks),
+                    statisticsDuration(snapshot.totalTimeMs),
+                ),
+            exportLabel = exportLabel,
+            onExport = onExport,
+            onDismiss = { shareSnapshot = null },
+        )
+    }
 
     Surface(modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-            if (showHeader || onRefresh != null) {
+            if (showHeader || onRefresh != null || state.canExportStatistics()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -205,6 +229,13 @@ fun StatisticsScreen(
                         )
                     } else {
                         Spacer(Modifier.weight(1f))
+                    }
+                    IconButton(
+                        onClick = { shareSnapshot = state },
+                        enabled = state.canExportStatistics(),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(MetrolistIcons.Outlined.Share, contentDescription = stringResource(Res.string.statistics_share))
                     }
                     if (onRefresh != null) {
                         IconButton(onClick = onRefresh, enabled = !state.isLoading, shapes = IconButtonDefaults.shapes()) {

@@ -11,7 +11,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import javax.imageio.ImageIO
 
-suspend fun saveLyricsImage(
+suspend fun saveImage(
     image: ImageBitmap,
     title: String,
     filename: String,
@@ -25,7 +25,7 @@ suspend fun saveLyricsImage(
                 dialogSettings = FileKitDialogSettings(title = title),
             )?.file ?: return false
     withContext(Dispatchers.IO) {
-        val temporary = Files.createTempFile(destination.absoluteFile.parentFile.toPath(), ".lyrics-", ".png")
+        val temporary = Files.createTempFile(destination.absoluteFile.parentFile.toPath(), ".image-", ".png")
         try {
             check(ImageIO.write(image.toAwtImage(), "png", temporary.toFile()))
             Files.move(temporary, destination.toPath(), StandardCopyOption.REPLACE_EXISTING)

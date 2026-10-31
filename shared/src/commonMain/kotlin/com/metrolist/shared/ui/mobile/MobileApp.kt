@@ -79,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -274,6 +275,7 @@ fun MobileApp(
     playbackController: PlaybackController,
     listenTogetherManager: ListenTogetherManager,
     playerServices: PlayerPlatformServices,
+    onExportStatistics: suspend (ImageBitmap) -> Boolean,
     touchExplorationEnabled: Boolean,
     resolveAndPlayVideo: suspend (String) -> Boolean,
     systemCountry: String,
@@ -1180,6 +1182,7 @@ fun MobileApp(
 
                             MobileRoute.Statistics -> {
                                 MobileStatisticsScreen(
+                                    onExport = onExportStatistics,
                                     onSongMenu = { menuItem = it to null },
                                     database = database,
                                     playbackController = playbackController,

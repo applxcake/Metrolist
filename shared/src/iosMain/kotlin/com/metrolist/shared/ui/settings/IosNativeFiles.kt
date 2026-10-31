@@ -1,5 +1,7 @@
 package com.metrolist.shared.ui.settings
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.uikit.LocalUIViewController
 import com.metrolist.shared.backup.requireBackupSize
 import com.metrolist.shared.settings.IOS_FILE_COPY_CHUNK_BYTES
@@ -19,6 +21,12 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.impl.use
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
 import platform.Foundation.NSError
@@ -41,6 +49,7 @@ import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UIViewController
 import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
+import kotlin.coroutines.resume
 
 @OptIn(ExperimentalForeignApi::class)
 internal object IosNativeFiles {
@@ -162,6 +171,35 @@ internal object IosNativeFiles {
                 NSData.create(pinned.addressOf(0), bytes.size.toULong()).writeToFile(path, atomically = true)
             }
         if (written) shareFile(presenter, path)
+    }
+
+    @OptIn(BetaInteropApi::class)
+    suspend fun shareImage(
+        presenter: UIViewController,
+        image: ImageBitmap,
+    ): Boolean {
+        val path = NSTemporaryDirectory() + "metrolist-statistics-${NSUUID().UUIDString}.png"
+        try {
+            withContext(Dispatchers.Default) {
+                Image.makeFromBitmap(image.asSkiaBitmap()).use { encodedImage ->
+                    requireNotNull(encodedImage.encodeToData(EncodedImageFormat.PNG)).use { data ->
+                        val bytes = data.bytes
+                        bytes.usePinned { pinned ->
+                            check(NSData.create(pinned.addressOf(0), bytes.size.toULong()).writeToFile(path, atomically = true))
+                        }
+                    }
+                }
+            }
+            return suspendCancellableCoroutine { continuation ->
+                val visiblePresenter = generateSequence(presenter) { it.presentedViewController }.last()
+                shareFile(visiblePresenter, path) { shared ->
+                    if (continuation.isActive) continuation.resume(shared)
+                }
+            }
+        } catch (error: Throwable) {
+            NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+            throw error
+        }
     }
 
     fun shareText(

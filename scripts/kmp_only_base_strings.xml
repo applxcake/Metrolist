@@ -65,4 +65,7 @@
     <string name="download_filter_not_in_playlist">Not in playlist</string>
     <string name="download_filter_unavailable">Could not load the complete playlist. Connect to the internet and retry before filtering downloads.</string>
     <string name="remove_all_downloads">Remove all downloads</string>
+    <string name="statistics_share">Share listening statistics</string>
+    <string name="statistics_save_image">Save statistics image</string>
+    <string name="statistics_share_failed">Could not create or share the statistics image. Please try again.</string>
 </resources>

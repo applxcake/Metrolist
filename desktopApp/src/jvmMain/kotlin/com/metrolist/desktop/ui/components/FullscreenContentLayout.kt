@@ -52,7 +52,7 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.utils.SkiaCacheCleaner
-import com.metrolist.desktop.utils.saveLyricsImage
+import com.metrolist.desktop.utils.saveImage
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_fullscreen_player
@@ -306,7 +306,7 @@ internal fun DesktopLyricsContent(
                 artist = track.artists.joinToString { it.name },
                 artworkUrl = PlayerState.currentArtworkUrl,
                 exportLabel = saveTitle,
-                onExport = { saveLyricsImage(it, saveTitle, filename) },
+                onExport = { saveImage(it, saveTitle, filename) },
                 onShareText = AppState::copyToClipboard,
                 onDismiss = { selectedText = null },
             )
