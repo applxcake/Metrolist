@@ -18,6 +18,8 @@ Closing and reopening Settings restores the selected page for the current app se
 
 The bottom player gives song metadata more of the row at expanded widths (960–1279 dp). Inline lyrics beside the metadata appear only at extra-large widths (1600 dp and above), and do not reserve space when disabled or unavailable. The compact and medium layouts, swapped controls, and action order are preserved. Check title and artist readability around 1000, 1192, 1280, 1400 and 1600 dp in both control orders; text that still exceeds its available width uses the existing marquee.
 
+The player overflow menu uses the shared artist action: one navigable artist opens directly, while multiple artists open a scrollable chooser. This applies to the bottom, expanded and fullscreen players.
+
 ## Navigation defaults
 
 Appearance → Navigation tabs → Default open tab selects Home, Search, or a library category, including Playlists. Home and library categories are offered only while their sidebar items are visible; Search remains available independently. Hiding the selected destination chooses the first available startup option. The sidebar edit button controls visibility and order.

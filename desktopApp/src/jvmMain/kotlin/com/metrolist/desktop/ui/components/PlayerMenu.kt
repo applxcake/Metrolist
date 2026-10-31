@@ -117,7 +117,6 @@ import com.metrolist.shared.generated.resources.stopping_after_current_song
 import com.metrolist.shared.generated.resources.suggest_to_host
 import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.view_album
-import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_song_info
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.settings.Settings
@@ -130,6 +129,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.artistLinksText
+import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.launch
@@ -617,6 +617,7 @@ fun PlayerMenuPanel(
     isFullscreen: Boolean = false,
 ) {
     val currentTrack = PlayerState.currentTrack
+    val artistAction = artistNavigationMenuAction(currentTrack?.artists.orEmpty(), ArtistState::fetchArtistData, onDismiss)
     val listenTogetherManager = ListenTogetherState.listenTogetherManager
     val isInListenTogetherRoom by listenTogetherManager.isInRoom.collectAsState()
     val listenTogetherRole by listenTogetherManager.role.collectAsState()
@@ -689,25 +690,7 @@ fun PlayerMenuPanel(
         actionGroups =
             listOf(
                 buildList {
-                    currentTrack?.artists?.filter { it.id != null }?.forEach { artist ->
-                        add(
-                            PlayerMenuAction(
-                                MetrolistIcons.Outlined.Person,
-                                if (currentTrack.artists.count { it.id != null } ==
-                                    1
-                                ) {
-                                    stringResource(Res.string.view_artist)
-                                } else {
-                                    stringResource(Res.string.view_artist) +
-                                        " ${artist.displayName}"
-                                },
-                                artist.displayName,
-                            ) {
-                                ArtistState.fetchArtistData(requireNotNull(artist.id))
-                                onDismiss()
-                            },
-                        )
-                    }
+                    artistAction?.let(::add)
                     val album = currentTrack?.album
                     album?.id?.let { albumId ->
                         add(
