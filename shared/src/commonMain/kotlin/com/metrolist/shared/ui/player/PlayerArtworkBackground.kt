@@ -66,6 +66,7 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.size.Scale
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
@@ -291,13 +292,18 @@ internal fun FullscreenThumbnailBackground(
                     1.0f to Color.Transparent,
                 ),
         )
-    Box(
+    BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxSize()
                 .clipToBounds()
                 .alpha(alpha),
     ) {
+        val density = LocalDensity.current
+        val artworkSize =
+            with(density) {
+                IntSize(maxWidth.roundToPx().coerceAtLeast(1), (maxHeight * mirrorSeam).roundToPx().coerceAtLeast(1))
+            }
         when (playerBackground) {
             PlayerBackgroundStyle.GRADIENT,
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
@@ -326,7 +332,7 @@ internal fun FullscreenThumbnailBackground(
         }
 
         PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
-            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl)
+            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, artworkSize)
             val backdropBitmap = artworkBitmap
             if (artworkBitmap != null) {
                 if (hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
@@ -463,7 +469,7 @@ private fun LandscapeFullscreenThumbnailBackground(
 ) {
     val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
 
-    Box(
+    BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxSize()
@@ -471,6 +477,11 @@ private fun LandscapeFullscreenThumbnailBackground(
                 .alpha(alpha)
                 .background(backgroundColor),
     ) {
+        val density = LocalDensity.current
+        val artworkSize =
+            with(density) {
+                IntSize(maxWidth.roundToPx().coerceAtLeast(1), maxHeight.roundToPx().coerceAtLeast(1))
+            }
         if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
             val stops = rememberAnimatedGradientStops(gradientColorStops, playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
             if (gradientColorStops.isNotEmpty()) {
@@ -489,7 +500,7 @@ private fun LandscapeFullscreenThumbnailBackground(
         }
 
         PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
-            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl)
+            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, artworkSize)
             if (artworkBitmap != null) {
                 if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                     FullscreenBlurredBackdropCanvas(
@@ -582,19 +593,22 @@ private fun FullscreenArtworkBackdropCanvas(
 }
 
 @Composable
-private fun rememberFullscreenArtworkBitmap(thumbnailUrl: String): ImageBitmap? {
+private fun rememberFullscreenArtworkBitmap(
+    thumbnailUrl: String,
+    targetSize: IntSize,
+): ImageBitmap? {
     val context = LocalPlatformContext.current
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(thumbnailUrl) {
-        val targetSize = 720
+    LaunchedEffect(thumbnailUrl, targetSize) {
         val loaded =
             withContext(Dispatchers.IO) {
                 val request =
                     ImageRequest
                         .Builder(context)
                         .data(thumbnailUrl)
-                        .size(targetSize, targetSize)
+                        .size(targetSize.width, targetSize.height)
+                        .scale(Scale.FILL)
                         .build()
                 val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
                 (result as? SuccessResult)?.image?.toImageBitmap()
