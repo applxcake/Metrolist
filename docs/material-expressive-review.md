@@ -68,6 +68,8 @@ Before calling the application fully conformant, manually check:
 - Light, dark, pure-black, wallpaper and artwork palettes, including disabled switches and Samsung accessibility contrast.
 - Large font/display scales, long translations and RTL layouts, especially collection action rows and connected buttons.
 - TalkBack/VoiceOver names, focus order, selected states and keyboard/D-pad access to menus, search-history removal and player controls.
+- Android TV rail: Up from the first visible item and Down from the last visible item keep focus in place, with the mini-player both visible and hidden. Right enters content in LTR (Left in RTL); repeat with navigation items hidden in settings.
+
 - About contributor-sheet handle: no hover highlight or tooltip; dragging, click-to-expand/dismiss and accessibility actions still work.
 - Compact and expanded layouts, iOS safe areas, reduced-motion settings, and loading/error/empty states.
 - Desktop sign-in windows on Linux, Windows and macOS, plus native iOS rendering on a Mac/device.

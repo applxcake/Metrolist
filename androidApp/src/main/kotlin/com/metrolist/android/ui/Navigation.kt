@@ -220,7 +220,7 @@ fun MetrolistNavigationScaffold(
                     if (usesNavigationRail && isTv) {
                         Modifier.focusRequester(itemFocusRequesters[index]).focusProperties {
                             up = itemFocusRequesters.getOrNull(index - 1) ?: FocusRequester.Cancel
-                            down = itemFocusRequesters.getOrNull(index + 1) ?: bottomExitFocusRequester
+                            down = itemFocusRequesters.getOrNull(index + 1) ?: FocusRequester.Cancel
                             left = if (layoutDirection == LayoutDirection.Ltr) FocusRequester.Cancel else contentFocusRequester
                             right = if (layoutDirection == LayoutDirection.Ltr) contentFocusRequester else FocusRequester.Cancel
                         }
