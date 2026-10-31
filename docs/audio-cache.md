@@ -44,6 +44,8 @@ On Android, Auto download on like also downloads albums and playlists after a su
 
 Android manual downloads continue when notification permission is denied; progress remains available in the in-app download queue. Cached collections remember their sort and direction independently of downloads on Android and iOS.
 
+Android provides completed download IDs from the database to shared song rows, including search results. Download badges update when downloads finish or are removed; playback-only cache entries do not count as downloads.
+
 Desktop remembers approved download directories when the destination changes or resets, so existing files remain playable and removable in their original folders. New destinations must pass an actual write probe; an inaccessible configured folder never silently redirects downloads. Audio becomes available before lyrics enrichment, which runs independently of audio download slots and optional artwork. Startup checks stored lyrics IDs in batches and queues only missing results. Pending fetches retry with exponential backoff from one minute to one hour; successful results and confirmed provider misses leave the retry queue. Missing rows preserve pending work across restart.
 
 Desktop downloaded and cached collection removals run off the UI thread and persist one catalog update per batch. Failed file deletions retain their entries for retry and report an error. Downloaded collection song metadata and file sizes are prepared on the I/O dispatcher when the catalog changes.
