@@ -14,6 +14,28 @@ class HistorySortTest {
     )
 
     @Test
+    fun equalDatesUseRemoteOrderForBothDirections() {
+        val entries = listOf(-2, 0, -1)
+        for (mode in listOf(HistorySortMode.NEWEST, HistorySortMode.OLDEST)) {
+            for (direction in SortDirection.entries) {
+                val sorted =
+                    entries.filterAndSortHistory(
+                        "",
+                        mode,
+                        { "Song" },
+                        { "Artist" },
+                        { null },
+                        { 1000 },
+                        { null },
+                        direction = direction,
+                        extractRemoteOrder = { it },
+                    )
+                assertEquals(if (direction == SortDirection.ASCENDING) listOf(-2, -1, 0) else listOf(0, -1, -2), sorted)
+            }
+        }
+    }
+
+    @Test
     fun filtersAndSortsStably() {
         val entries =
             listOf(

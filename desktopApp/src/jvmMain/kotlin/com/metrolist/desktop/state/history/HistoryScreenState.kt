@@ -151,7 +151,7 @@ class HistoryScreenState(
             scope.launch {
                 val next =
                     withContext(Dispatchers.IO) {
-                        HistoryRepository.getRecentHistory(pageSize, HistoryCursor(last.playedAt, last.id))
+                        HistoryRepository.getRecentHistory(pageSize, HistoryCursor(last.playedAt, last.id, last.remoteOrder))
                     }
                 entries = entries + next
                 hasMore = next.size == pageSize
@@ -204,6 +204,8 @@ class HistoryScreenState(
                             it.playedAt,
                             it.remoteFeedbackToken,
                             it.playTimeMs,
+                            it.remoteDateLabel,
+                            it.remoteOrder,
                         )
                     }
                 ui to
@@ -217,6 +219,7 @@ class HistoryScreenState(
                         HistoryEntryUi::playTimeMs,
                         checkCancelled = { context.ensureActive() },
                         direction = direction,
+                        extractRemoteOrder = HistoryEntryUi::remoteOrder,
                     )
             }
         uiSource = source

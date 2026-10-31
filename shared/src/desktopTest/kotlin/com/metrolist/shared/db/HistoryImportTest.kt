@@ -5,77 +5,84 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class HistoryImportTest {
+    private val now = Instant.parse("2026-10-04T12:00:00Z").toEpochMilli()
+    private val utc = ZoneId.of("UTC")
+
     @Test
-    fun yearFirstMonthHeadingsUseLocalizedPatterns() {
-        val now = Instant.parse("2026-10-04T12:00:00Z").toEpochMilli()
+    fun localizedMonthHeadingsKeepTheirMonthPrecision() {
         val september = Instant.parse("2026-09-01T00:00:00Z").toEpochMilli()
-        for ((tag, heading) in listOf("ja" to "2026年9月", "zh" to "2026年9月", "ko" to "2026년 9월")) {
-            assertEquals(september, estimateHistoryPlayedAtMs(heading, 0, now, Locale.forLanguageTag(tag), ZoneId.of("UTC")))
+        for ((tag, heading) in listOf(
+            "ja" to "2026年9月",
+            "zh" to "2026年9月",
+            "ko" to "2026년 9월",
+            "de" to "September 2026",
+            "pl" to "wrzesień 2026",
+        )) {
+            val date = assertNotNull(parseHistoryDate(heading, now, Locale.forLanguageTag(tag), utc))
+            assertEquals(september, date.startMs)
+            assertEquals(heading, date.label)
         }
     }
 
     @Test
-    fun requestLocaleWinsOverAppLocale() {
+    fun requestLocaleWinsOverAppLocaleAndTodayDoesNotMoveWithSyncTime() {
         val previous = Locale.getDefault()
         try {
             Locale.setDefault(Locale.GERMAN)
-            val now = Instant.parse("2026-10-04T12:00:00Z").toEpochMilli()
-            assertEquals(now, estimateHistoryPlayedAtMs("Dzisiaj", 0, now, Locale.forLanguageTag("pl")))
+            val first = parseHistoryDate("Dzisiaj", now, Locale.forLanguageTag("pl"), utc)
+            assertEquals(first, parseHistoryDate("Dzisiaj", now + 3_600_000, Locale.forLanguageTag("pl"), utc))
+            assertEquals(Instant.parse("2026-10-04T00:00:00Z").toEpochMilli(), first?.startMs)
+            assertEquals("4 paź 2026", first?.label)
         } finally {
             Locale.setDefault(previous)
         }
     }
 
     @Test
-    fun localizedHeadingsAndMonthsUseContentLocale() {
-        val now = Instant.parse("2026-10-04T12:00:00Z").toEpochMilli()
-        val utc = ZoneId.of("UTC")
-        for ((locale, today, yesterday) in listOf(
-            Triple(Locale.GERMAN, "Heute", "Gestern"),
-            Triple(Locale.forLanguageTag("pl"), "Dzisiaj", "Wczoraj"),
-        )) {
-            assertEquals(now, estimateHistoryPlayedAtMs(today, 0, now, locale, utc))
-            assertEquals(now - 86_400_000L, estimateHistoryPlayedAtMs(yesterday, 0, now, locale, utc))
-            assertNull(estimateHistoryPlayedAtMs("unknown", 0, now, locale, utc))
-        }
-        val september = Instant.parse("2026-09-01T00:00:00Z").toEpochMilli()
-        assertEquals(september, estimateHistoryPlayedAtMs("September 2026", 0, now, Locale.GERMAN, utc))
-        assertEquals(september, estimateHistoryPlayedAtMs("wrzesień 2026", 0, now, Locale.forLanguageTag("pl"), utc))
-        assertEquals(now - 86_400_000L, estimateHistoryPlayedAtMs("1 day ago", 0, now, Locale.ENGLISH, utc))
-        assertEquals(now - 86_400_000L, estimateHistoryPlayedAtMs("vor 1 Tag", 0, now, Locale.GERMAN, utc))
-        assertEquals(now - 2 * 86_400_000L, estimateHistoryPlayedAtMs("vorgestern", 0, now, Locale.GERMAN, utc))
-        assertEquals(now - 120_000L, estimateHistoryPlayedAtMs("vor 2 Minuten", 0, now, Locale.GERMAN, utc))
+    fun calendarDaysRespectTimezoneAndDaylightSaving() {
+        val zone = ZoneId.of("Europe/Warsaw")
+        val afterTransition = Instant.parse("2026-03-29T22:30:00Z").toEpochMilli()
+        val yesterday = assertNotNull(parseHistoryDate("Gestern", afterTransition, Locale.GERMAN, zone))
+        assertEquals(Instant.parse("2026-03-28T23:00:00Z").toEpochMilli(), yesterday.startMs)
+        assertEquals(yesterday, parseHistoryDate("vor 1 Tag", afterTransition, Locale.GERMAN, zone))
     }
 
     @Test
-    fun unknownHistoryDatesAreNotInvented() {
-        val now = 2_000_000_000_000L
+    fun relativeMonthsAndWeeksUseCalendarBoundaries() {
+        assertEquals(
+            Instant.parse("2026-10-01T00:00:00Z").toEpochMilli(),
+            parseHistoryDate("this month", now, Locale.UK, utc)?.startMs,
+        )
+        assertEquals("October 2026", parseHistoryDate("this month", now, Locale.UK, utc)?.label)
+        assertEquals(
+            Instant.parse("2026-09-21T00:00:00Z").toEpochMilli(),
+            parseHistoryDate("last week", now, Locale.UK, utc)?.startMs,
+        )
+        assertEquals(
+            parseHistoryDate("Today", now, Locale.ENGLISH, utc),
+            parseHistoryDate("2 minutes ago", now, Locale.ENGLISH, utc),
+        )
+    }
+
+    @Test
+    fun unknownAndFutureHistoryDatesAreNotInvented() {
         listOf(
             "",
             " ",
             "History",
             "Earlier",
-            "unrecognized date",
             "最近",
             "some day",
             "Today’s picks",
             "999999999999999999999 years ago",
             "9999999999 years ago",
+            "November 2026",
         ).forEach {
-            assertNull(estimateHistoryPlayedAtMs(it, 0, now, Locale.ENGLISH))
+            assertNull(parseHistoryDate(it, now, Locale.ENGLISH, utc))
         }
-        assertEquals(now - 1000L, estimateHistoryPlayedAtMs("Today", 1, now, Locale.ENGLISH))
-    }
-
-    @Test
-    fun relativeHistoryEstimatesRetainDesktopAndAndroidSharedSemantics() {
-        val now = 2_000_000_000_000L
-        assertEquals(now - 2 * 60_000L - 1000L, estimateHistoryPlayedAtMs("2 minutes ago", 1, now, Locale.ENGLISH))
-        assertEquals(now - 86_400_000L, estimateHistoryPlayedAtMs("yesterday", 0, now, Locale.ENGLISH))
-        assertEquals(now - 10 * 86_400_000L, estimateHistoryPlayedAtMs("last week", 0, now, Locale.ENGLISH))
-        assertEquals(now - 15 * 86_400_000L, estimateHistoryPlayedAtMs("this month", 0, now, Locale.ENGLISH))
     }
 }

@@ -51,7 +51,7 @@ internal class MobileHistoryLoader(
         val requestGeneration = generation
         loadingPage = true
         try {
-            val page = read(100, HistoryCursor(last.playedAt, last.id))
+            val page = read(100, HistoryCursor(last.playedAt, last.id, last.remoteOrder))
             if (requestGeneration != generation) return
             rows = rows + page
             hasMore = page.size == 100

@@ -47,6 +47,8 @@ const val DATABASE_VERSION = 60
 
 internal val MIGRATION_59_60_SQL =
     listOf(
+        "ALTER TABLE event ADD COLUMN remoteDateLabel TEXT",
+        "ALTER TABLE event ADD COLUMN remoteOrder INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE lyrics ADD COLUMN missLookupKey TEXT",
         "ALTER TABLE lyrics ADD COLUMN missExpiresAt INTEGER",
     )

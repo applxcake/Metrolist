@@ -7,6 +7,26 @@ import kotlin.time.Instant
 
 class HistoryPresentationTest {
     @Test
+    fun remoteBucketsNeverBecomeExactPlaybackTimesOrDifferentMonthGroups() {
+        val entry =
+            HistoryEntryUi(
+                "remote",
+                "song",
+                "Title",
+                "Artist",
+                null,
+                null,
+                now,
+                null,
+                remoteDateLabel = "September 2026",
+            )
+        assertEquals("September 2026", historyEntryTimeText(entry, HistorySortMode.NEWEST) { error("Remote time was estimated") })
+        val groups = groupHistory(listOf(entry), now, emptyMap(), { error("Remote month was inferred") }, utc)
+        assertEquals(listOf("September 2026"), groups.keys.toList())
+        assertEquals("local time", historyEntryTimeText(entry.copy(remoteDateLabel = null), HistorySortMode.NEWEST) { "local time" })
+    }
+
+    @Test
     fun groupingFormatsEachLocalMonthOnce() {
         val dates = listOf("2026-07-01T00:00:00Z", "2026-07-02T00:00:00Z", "2025-07-01T00:00:00Z")
         val entries =

@@ -18,6 +18,8 @@ data class HistoryEntryUi(
     val playedAt: Long,
     val remoteFeedbackToken: String?,
     val playTimeMs: Long? = null,
+    val remoteDateLabel: String? = null,
+    val remoteOrder: Int = 0,
 )
 
 fun <T> toggleDisplayedHistorySelection(
@@ -57,7 +59,7 @@ inline fun historyEntryTimeText(
     if (sortMode == HistorySortMode.PLAY_TIME && entry.playTimeMs != null) {
         formatDuration(entry.playTimeMs)
     } else {
-        formatRelativeTime()
+        entry.remoteDateLabel ?: formatRelativeTime()
     }
 
 fun HistoryEntryUi.toSongItem(): SongItem =
@@ -81,12 +83,13 @@ internal fun groupHistory(
     entries.forEach { entry ->
         val bucket = historyDateBucket(entry.playedAt, nowMs, timeZone)
         val title =
-            if (bucket == HistoryDateBucket.MONTH) {
-                val date = Instant.fromEpochMilliseconds(entry.playedAt).toLocalDateTime(timeZone).date
-                months.getOrPut(date.year to date.month) { formatMonth(entry.playedAt) }
-            } else {
-                bucketLabels.getValue(bucket)
-            }
+            entry.remoteDateLabel
+                ?: if (bucket == HistoryDateBucket.MONTH) {
+                    val date = Instant.fromEpochMilliseconds(entry.playedAt).toLocalDateTime(timeZone).date
+                    months.getOrPut(date.year to date.month) { formatMonth(entry.playedAt) }
+                } else {
+                    bucketLabels.getValue(bucket)
+                }
         groups.getOrPut(title) { mutableListOf() }.add(entry)
     }
     return groups

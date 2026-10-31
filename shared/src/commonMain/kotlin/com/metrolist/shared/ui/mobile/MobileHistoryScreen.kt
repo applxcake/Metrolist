@@ -90,6 +90,7 @@ internal fun MobileHistoryScreen(
                         HistoryEntryUi::playTimeMs,
                         checkCancelled = { context.ensureActive() },
                         direction = sortDirection,
+                        extractRemoteOrder = HistoryEntryUi::remoteOrder,
                     )
             }
         entries = result.first
@@ -203,4 +204,16 @@ internal fun MobileHistoryScreen(
 }
 
 private fun StoredHistoryRow.toHistoryEntry() =
-    HistoryEntryUi(id.toString(), songId, title, artists, album, thumbnailUrl, playedAt, remoteFeedbackToken, playTimeMs)
+    HistoryEntryUi(
+        id.toString(),
+        songId,
+        title,
+        artists,
+        album,
+        thumbnailUrl,
+        playedAt,
+        remoteFeedbackToken,
+        playTimeMs,
+        remoteDateLabel,
+        remoteOrder,
+    )

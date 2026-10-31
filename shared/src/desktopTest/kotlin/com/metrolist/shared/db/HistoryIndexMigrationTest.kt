@@ -33,6 +33,8 @@ class HistoryIndexMigrationTest {
             }
             JdbcSQLiteDriver().open(path.toString()).use { connection ->
                 fun exec(sql: String) = connection.prepare(sql).use { it.step() }
+                exec("ALTER TABLE event DROP COLUMN remoteDateLabel")
+                exec("ALTER TABLE event DROP COLUMN remoteOrder")
                 exec("ALTER TABLE lyrics DROP COLUMN isUserSelected")
                 exec("DROP INDEX index_playlist_browseId")
                 exec("DROP INDEX index_history_provenance_legacyId_songId")

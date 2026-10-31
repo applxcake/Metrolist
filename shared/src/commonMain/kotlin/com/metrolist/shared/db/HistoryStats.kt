@@ -521,7 +521,11 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
     return withContext(Dispatchers.Default) {
         withHistoryStatExclusions(sinceMs ?: Long.MIN_VALUE, minOf(untilMs ?: Long.MAX_VALUE, before?.playedAt ?: Long.MAX_VALUE)) {
             // Values here are typed integers; keep the range explicit so SQLite seeks to the cursor.
-            val cursor = before?.let { "AND e.timestamp <= ${it.playedAt} AND (e.timestamp < ${it.playedAt} OR e.id < ${it.id})" }.orEmpty()
+            val cursor =
+                before
+                    ?.let {
+                        "AND e.timestamp <= ${it.playedAt} AND (e.timestamp < ${it.playedAt} OR e.remoteOrder < ${it.remoteOrder} OR (e.remoteOrder = ${it.remoteOrder} AND e.id < ${it.id}))"
+                    }.orEmpty()
             val search = historySearch(query)
             val order = historyOrder(sortMode, direction)
             dao()
@@ -598,7 +602,8 @@ private fun historyOrder(
             HistorySortMode.PLAY_TIME -> "CASE WHEN e.playTimeKnown = 1 THEN e.playTime ELSE 0 END"
         }
     val order = if (direction == SortDirection.ASCENDING) "ASC" else "DESC"
-    return "$column $order, e.timestamp DESC, e.id DESC"
+    val dateOrder = if (sortMode == HistorySortMode.OLDEST || sortMode == HistorySortMode.NEWEST) order else "DESC"
+    return "$column $order, e.timestamp DESC, e.remoteOrder $dateOrder, e.id DESC"
 }
 
 suspend fun MusicDatabase.visibleHistoryPage(

@@ -368,15 +368,27 @@ class HistoryQueryTest {
         databaseTest { db ->
             val song = SongItem("song", "Song", null, emptyList(), null)
             val start = 1_765_000_000_000L
-            val id = requireNotNull(db.recordHistoryPlay(song, start, source = "YOUTUBE", token = "catalog-token", remoteSynced = true))
+            val id =
+                requireNotNull(
+                    db.recordHistoryPlay(
+                        song,
+                        start,
+                        source = "YOUTUBE",
+                        token = "catalog-token",
+                        remoteSynced = true,
+                        remoteDateLabel = "date",
+                    ),
+                )
             db.dao().insert(HistorySnapshot(id, "Snapshot", "", null, null, null, "snapshot-token"))
             val incoming = YouTubeHistoryEntry(song, "Today", "snapshot-token")
-            val index = db.historySyncIndex(listOf(incoming to start))
+            val index = db.historySyncIndex(listOf(incoming to RemoteHistoryDate(start, "date")))
             assertEquals(id, index.find("snapshot-token")?.id)
             assertNull(index.find("catalog-token"))
-            assertFalse(db.applyYouTubeHistoryEntry(incoming, start, index))
-            assertTrue(db.applyYouTubeHistoryEntry(incoming, start + 86_400_000, index))
-            assertTrue(db.applyYouTubeHistoryEntry(incoming.copy(feedbackToken = "other"), start + 86_400_000, index))
+            assertFalse(db.applyYouTubeHistoryEntry(incoming, RemoteHistoryDate(start, "date"), index))
+            assertTrue(db.applyYouTubeHistoryEntry(incoming, RemoteHistoryDate(start + 86_400_000, "date"), index))
+            assertTrue(
+                db.applyYouTubeHistoryEntry(incoming.copy(feedbackToken = "other"), RemoteHistoryDate(start + 86_400_000, "date"), index),
+            )
             assertEquals(2, db.dao().eventCount().first())
         }
 }

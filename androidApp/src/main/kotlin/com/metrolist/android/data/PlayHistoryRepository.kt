@@ -6,16 +6,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.metrolist.shared.db.HISTORY_SNAPSHOT_ARTIST_MATCH_SQL
 import com.metrolist.shared.db.HistoryCursor
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.RemoteHistoryDate
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.deleteHistoryEntries
 import com.metrolist.shared.db.entities.Event
-import com.metrolist.shared.db.estimateHistoryPlayedAtMs
 import com.metrolist.shared.db.historyAlbumStatistics
 import com.metrolist.shared.db.historyArtistStatistics
 import com.metrolist.shared.db.historySongStatistics
 import com.metrolist.shared.db.historyStatisticsSnapshot
 import com.metrolist.shared.db.historyStatisticsTotals
 import com.metrolist.shared.db.historyTimeBuckets
+import com.metrolist.shared.db.parseHistoryDate
 import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistoryEntry
@@ -51,6 +52,8 @@ data class HistoryEntry(
     val playedAt: Long,
     val source: String,
     val remoteFeedbackToken: String?,
+    val remoteDateLabel: String? = null,
+    val remoteOrder: Int = 0,
 )
 
 data class HistorySongStat(
@@ -154,6 +157,8 @@ class PlayHistoryRepository(
                     it.playedAt,
                     it.source,
                     it.remoteFeedbackToken,
+                    remoteDateLabel = it.remoteDateLabel,
+                    remoteOrder = it.remoteOrder,
                 )
             }
         }
@@ -178,6 +183,8 @@ class PlayHistoryRepository(
                 it.playedAt,
                 it.source,
                 it.remoteFeedbackToken,
+                remoteDateLabel = it.remoteDateLabel,
+                remoteOrder = it.remoteOrder,
             )
         }
 
@@ -255,10 +262,10 @@ class PlayHistoryRepository(
                e.playTime, e.timestamp as played_at_ms,
                e.source, e.remoteFeedbackToken, e.playTimeKnown,
                h.eventId, h.title, h.artists, h.album, h.duration, h.thumbnailUrl, h.remoteFeedbackToken,
-               (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)) AS catalogArtists
+               (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)) AS catalogArtists, e.remoteDateLabel, e.remoteOrder
                FROM event e LEFT JOIN song s ON e.songId = s.id LEFT JOIN history_snapshot h ON h.eventId = e.id
                WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
-               ORDER BY e.timestamp DESC LIMIT ?""",
+               ORDER BY e.timestamp DESC, e.remoteOrder DESC, e.id DESC LIMIT ?""",
                 (listOf<Any?>(sinceMs, untilMs) + filter.args + limit).toTypedArray(),
             ) { c -> buildList { while (c.moveToNext()) add(cursorToEntry(c)) } }
         }
@@ -348,7 +355,7 @@ class PlayHistoryRepository(
         database.updateHistoryEntry(id, title, artists, album)
     }
 
-    suspend fun syncFromYouTubeHistory() = withContext(Dispatchers.IO) { database.syncYouTubeHistory(::estimatePlayedAtMs) }
+    suspend fun syncFromYouTubeHistory() = withContext(Dispatchers.IO) { database.syncYouTubeHistory(::parseRemoteDate) }
 
     private fun <T> query(
         sql: String,
@@ -377,15 +384,17 @@ class PlayHistoryRepository(
             playTimeMs = c.getLong(6).takeIf { c.getInt(10) != 0 },
             playedAt = c.getLong(7),
             source = c.getString(8) ?: "LOCAL",
+            remoteDateLabel = c.getString(19),
+            remoteOrder = c.getInt(20),
             remoteFeedbackToken = if (hasSnapshot) c.getString(17) ?: c.getString(9) else c.getString(9),
         )
     }
 
-    private fun estimatePlayedAtMs(
+    private fun parseRemoteDate(
         playedText: String,
-        index: Int,
+        now: Long,
         contentLanguage: String,
-    ): Long? = estimateHistoryPlayedAtMs(playedText, index, System.currentTimeMillis(), Locale.forLanguageTag(contentLanguage))
+    ): RemoteHistoryDate? = parseHistoryDate(playedText, now, Locale.forLanguageTag(contentLanguage))
 
     private fun queryInt(
         sql: String,

@@ -190,7 +190,7 @@ interface HistoryDao {
     suspend fun finishLegacyHistoryImport()
 
     @Query(
-        "SELECT e.*, s.title AS title, s.albumName AS album, s.duration AS duration, s.thumbnailUrl AS thumbnailUrl, (SELECT GROUP_CONCAT(a.name, ', ') FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position) AS artists, h.eventId AS snapshotEventId, h.title AS snapshotTitle, h.artists AS snapshotArtists, h.album AS snapshotAlbum, h.duration AS snapshotDuration, h.thumbnailUrl AS snapshotThumbnailUrl, h.remoteFeedbackToken AS snapshotToken, h.artistNamesJson AS snapshotArtistNamesJson, h.albumId AS snapshotAlbumId, s.albumId AS catalogAlbumId FROM event e JOIN song s ON s.id = e.songId LEFT JOIN history_snapshot h ON h.eventId = e.id ORDER BY e.timestamp DESC, e.id DESC",
+        "SELECT e.*, s.title AS title, s.albumName AS album, s.duration AS duration, s.thumbnailUrl AS thumbnailUrl, (SELECT GROUP_CONCAT(a.name, ', ') FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position) AS artists, h.eventId AS snapshotEventId, h.title AS snapshotTitle, h.artists AS snapshotArtists, h.album AS snapshotAlbum, h.duration AS snapshotDuration, h.thumbnailUrl AS snapshotThumbnailUrl, h.remoteFeedbackToken AS snapshotToken, h.artistNamesJson AS snapshotArtistNamesJson, h.albumId AS snapshotAlbumId, s.albumId AS catalogAlbumId FROM event e JOIN song s ON s.id = e.songId LEFT JOIN history_snapshot h ON h.eventId = e.id ORDER BY e.timestamp DESC, e.remoteOrder DESC, e.id DESC",
     )
     suspend fun historyRows(): List<HistoryRow>
 
@@ -225,10 +225,12 @@ interface HistoryDao {
         remoteSynced: Boolean,
     )
 
-    @Query("UPDATE event SET timestamp = :timestamp, source = 'YOUTUBE', remoteSynced = 1 WHERE id = :id")
+    @Query("UPDATE event SET timestamp = :timestamp, remoteDateLabel = :label, remoteOrder = :remoteOrder, remoteSynced = 1 WHERE id = :id")
     suspend fun updateHistoryTimestamp(
         id: Long,
         timestamp: LocalDateTime,
+        label: String,
+        remoteOrder: Int,
     )
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

@@ -5,7 +5,6 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.StoredHistoryPlay
 import com.metrolist.shared.db.StoredHistoryRow
 import com.metrolist.shared.db.deleteHistoryEntries
-import com.metrolist.shared.db.estimateHistoryPlayedAtMs
 import com.metrolist.shared.db.historyAlbumStatistics
 import com.metrolist.shared.db.historyArtistStatistics
 import com.metrolist.shared.db.historySongStatistics
@@ -13,6 +12,7 @@ import com.metrolist.shared.db.historyStatisticsSnapshot
 import com.metrolist.shared.db.historyStatisticsTotals
 import com.metrolist.shared.db.historyTimeBuckets
 import com.metrolist.shared.db.importHistorySources
+import com.metrolist.shared.db.parseHistoryDate
 import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.db.syncYouTubeHistory
@@ -154,10 +154,26 @@ data class HistoryEntry(
     val source: String,
     val remoteFeedbackToken: String?,
     val playTimeMs: Long?,
+    val remoteDateLabel: String? = null,
+    val remoteOrder: Int = 0,
 )
 
 internal fun StoredHistoryRow.toHistoryEntry() =
-    HistoryEntry(id, songId, title, artists, album, duration, thumbnailUrl, playedAt, source, remoteFeedbackToken, playTimeMs)
+    HistoryEntry(
+        id,
+        songId,
+        title,
+        artists,
+        album,
+        duration,
+        thumbnailUrl,
+        playedAt,
+        source,
+        remoteFeedbackToken,
+        playTimeMs,
+        remoteDateLabel,
+        remoteOrder,
+    )
 
 data class HistoryStat(
     val songId: String,
@@ -327,8 +343,8 @@ object HistoryRepository {
 
     suspend fun syncFromYouTubeHistory(): Boolean {
         initialize()
-        return database.syncYouTubeHistory { text, index, language ->
-            estimateHistoryPlayedAtMs(text, index, System.currentTimeMillis(), Locale.forLanguageTag(language))
+        return database.syncYouTubeHistory { text, now, language ->
+            parseHistoryDate(text, now, Locale.forLanguageTag(language))
         }
     }
 

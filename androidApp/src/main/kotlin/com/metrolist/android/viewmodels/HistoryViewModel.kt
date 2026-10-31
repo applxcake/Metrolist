@@ -89,6 +89,8 @@ class HistoryViewModel internal constructor(
                         entry.playedAt,
                         entry.remoteFeedbackToken,
                         entry.playTimeMs,
+                        entry.remoteDateLabel,
+                        entry.remoteOrder,
                     )
                 }
             }

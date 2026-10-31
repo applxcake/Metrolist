@@ -1,11 +1,14 @@
 package com.metrolist.shared.db
 
+import android.icu.text.DateIntervalFormat
 import android.icu.text.DateTimePatternGenerator
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
 import android.icu.text.RelativeDateTimeFormatter.Direction
 import android.icu.text.RelativeDateTimeFormatter.RelativeDateTimeUnit
 import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
+import android.icu.util.DateInterval
+import android.icu.util.TimeZone
 import android.os.Build
 import java.util.Locale
 import kotlin.math.abs
@@ -64,3 +67,10 @@ private fun formatLegacy(
 }
 
 internal actual fun historyYearMonthPattern(locale: Locale): String = DateTimePatternGenerator.getInstance(locale).getBestPattern("yMMMM")
+
+internal actual fun historyDateRangeLabel(
+    start: Long,
+    end: Long,
+    locale: Locale,
+    zone: String,
+): String = DateIntervalFormat.getInstance("yMMMd", locale).apply { timeZone = TimeZone.getTimeZone(zone) }.format(DateInterval(start, end))

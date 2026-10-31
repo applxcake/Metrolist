@@ -88,6 +88,8 @@ class IosDatabaseMigrationTest {
                     original.close()
                 }
                 BundledSQLiteDriver().open(path).use { connection ->
+                    connection.execSQL("ALTER TABLE event DROP COLUMN remoteDateLabel")
+                    connection.execSQL("ALTER TABLE event DROP COLUMN remoteOrder")
                     connection.execSQL("ALTER TABLE lyrics DROP COLUMN isUserSelected")
                     // Version 56 only adds these indexes; removing them reconstructs the version 55 schema.
                     connection.execSQL("DROP INDEX index_playlist_browseId")
