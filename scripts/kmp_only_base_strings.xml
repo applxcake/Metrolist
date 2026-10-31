@@ -60,4 +60,5 @@
     <string name="hide_recent_searches">Hide “From recent searches”</string>
     <string name="scroll_carousel">Scroll carousel</string>
     <string name="back_again_to_exit">Press back again to exit</string>
+    <string name="system_equalizer_unavailable">System equalizer is unavailable. Start local playback and make sure an equalizer app is installed.</string>
 </resources>

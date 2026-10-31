@@ -8,6 +8,8 @@
 package com.metrolist.android.ui.menu
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +58,7 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playback.launchSystemEqualizer
 import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.db.MusicDatabase
@@ -90,6 +93,8 @@ import com.metrolist.shared.generated.resources.song_details
 import com.metrolist.shared.generated.resources.start_radio
 import com.metrolist.shared.generated.resources.suggest_to_host
 import com.metrolist.shared.generated.resources.suggested_to_host
+import com.metrolist.shared.generated.resources.system_equalizer
+import com.metrolist.shared.generated.resources.system_equalizer_unavailable
 import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
@@ -164,6 +169,8 @@ fun PlayerMenu(
 
     val isGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
 
+    val systemEqualizerUnavailable = stringResource(Res.string.system_equalizer_unavailable)
+    val systemEqualizerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val playerConnection = LocalPlayerConnection.current
     val currentPlaybackResource by playerConnection?.currentPlaybackResource?.collectAsState() ?: remember { mutableStateOf(null) }
 
@@ -552,6 +559,18 @@ fun PlayerMenu(
                                     title = stringResource(Res.string.equalizer),
                                     description = stringResource(Res.string.adjust_audio_equalizer),
                                     onClick = { showEqualizer = true },
+                                ),
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.Equalizer,
+                                    title = stringResource(Res.string.system_equalizer),
+                                    onClick = {
+                                        if (!launchSystemEqualizer(context, playerConnection?.audioSessionId ?: 0) {
+                                                systemEqualizerLauncher.launch(it)
+                                            }
+                                        ) {
+                                            Toast.makeText(context, systemEqualizerUnavailable, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
                                 ),
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Tune,

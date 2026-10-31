@@ -312,6 +312,7 @@ class ExoPlaybackPlayer(
             .build()
     private val silenceSupport = mutableMapOf<ExoPlayer, SilenceSkippingSupport>()
     private val normalizationProcessors = WeakHashMap<ExoPlayer, NormalizationAudioProcessor>()
+    private val systemAudioEffects = SystemAudioEffects(this.context)
     private var exo = createPlayer()
     private val _playbackState = MutableStateFlow(exo.playbackState)
     private val tempoPitchLock = Any()
@@ -341,10 +342,12 @@ class ExoPlaybackPlayer(
                 normalizationProcessors[this] = normalization
                 silenceSupport[this] = silence
                 silence.attach(this)
+                systemAudioEffects.attach(this)
             }
     }
 
     private fun releasePlayer(player: ExoPlayer) {
+        systemAudioEffects.detach(player)
         silenceSupport.remove(player)?.close()
         player.release()
     }

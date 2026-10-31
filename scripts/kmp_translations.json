@@ -59,7 +59,8 @@
     "tempo_pitch_delete_preset",
     "hide_recent_searches",
     "scroll_carousel",
-    "back_again_to_exit"
+    "back_again_to_exit",
+    "system_equalizer_unavailable"
   ],
   "translations": {
     "values-ar": [
@@ -110,6 +111,7 @@
       "سجلات الأعطال",
       "إعادة تشغيل التطبيق",
       "لا يُسمح مطلقًا بخفض إصدار قاعدة البيانات لأنه يؤدي إلى فقدان البيانات. ثبّت الإصدار الأحدث من Metrolist مجددًا.",
+      null,
       null,
       null,
       null,
@@ -184,6 +186,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-bg": [
@@ -234,6 +237,7 @@
       "Дневници на сривове",
       "Рестартиране на приложението",
       "Понижаването на версията на базата данни никога не се поддържа, защото би довело до загуба на данни. Инсталирайте отново по-новата версия на Metrolist.",
+      null,
       null,
       null,
       null,
@@ -308,6 +312,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-bn-rIN": [
@@ -358,6 +363,7 @@
       "ক্র্যাশ লগ",
       "অ্যাপ পুনরায় চালু করুন",
       "ডেটাবেসের সংস্করণ কমানো কখনোই সমর্থিত নয়, কারণ এতে ডেটা হারিয়ে যাবে। Metrolist-এর নতুন সংস্করণটি আবার ইনস্টল করুন।",
+      null,
       null,
       null,
       null,
@@ -432,6 +438,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-ca": [
@@ -482,6 +489,7 @@
       "Registres de fallades",
       "Reinicia l’aplicació",
       "No es permet mai tornar a una versió anterior de la base de dades perquè es perdrien dades. Torna a instal·lar la versió més nova de Metrolist.",
+      null,
       null,
       null,
       null,
@@ -556,6 +564,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-cs": [
@@ -606,6 +615,7 @@
       "Záznamy pádů",
       "Restartovat aplikaci",
       "Přechod na starší verzi databáze není nikdy podporován, protože by vedl ke ztrátě dat. Znovu nainstalujte novější verzi Metrolist.",
+      null,
       null,
       null,
       null,
@@ -680,6 +690,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-el": [
@@ -730,6 +741,7 @@
       "Αρχεία καταγραφής σφαλμάτων",
       "Επανεκκίνηση εφαρμογής",
       "Η υποβάθμιση της βάσης δεδομένων δεν υποστηρίζεται ποτέ, επειδή θα προκαλούσε απώλεια δεδομένων. Εγκαταστήστε ξανά τη νεότερη έκδοση του Metrolist.",
+      null,
       null,
       null,
       null,
@@ -804,6 +816,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-en-rCA": [
@@ -854,6 +867,7 @@
       "Crash logs",
       "Restart app",
       "Database downgrades are never supported because they would cause data loss. Install the newer version of Metrolist again.",
+      null,
       null,
       null,
       null,
@@ -928,6 +942,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-es-rUS": [
@@ -978,6 +993,7 @@
       "Registros de fallos",
       "Reiniciar aplicación",
       "Nunca se permite volver a una versión anterior de la base de datos porque se perderían datos. Vuelve a instalar la versión más reciente de Metrolist.",
+      null,
       null,
       null,
       null,
@@ -1052,6 +1068,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-fa": [
@@ -1102,6 +1119,7 @@
       "گزارش‌های خرابی",
       "راه‌اندازی دوبارهٔ برنامه",
       "کاهش نسخهٔ پایگاه داده هرگز پشتیبانی نمی‌شود، زیرا باعث از دست رفتن داده‌ها می‌شود. نسخهٔ جدیدتر Metrolist را دوباره نصب کنید.",
+      null,
       null,
       null,
       null,
@@ -1176,6 +1194,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-fil": [
@@ -1226,6 +1245,7 @@
       "Mga tala ng pag-crash",
       "I-restart ang app",
       "Hindi kailanman sinusuportahan ang pag-downgrade ng database dahil magdudulot ito ng pagkawala ng data. I-install muli ang mas bagong bersyon ng Metrolist.",
+      null,
       null,
       null,
       null,
@@ -1300,6 +1320,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-hi": [
@@ -1350,6 +1371,7 @@
       "क्रैश लॉग",
       "ऐप फिर शुरू करें",
       "डेटाबेस का संस्करण घटाना कभी समर्थित नहीं है, क्योंकि इससे डेटा खो जाएगा। Metrolist का नया संस्करण फिर से इंस्टॉल करें।",
+      null,
       null,
       null,
       null,
@@ -1424,6 +1446,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-hr": [
@@ -1474,6 +1497,7 @@
       "Zapisi o rušenjima",
       "Ponovno pokreni aplikaciju",
       "Vraćanje baze podataka na stariju verziju nikada nije podržano jer bi dovelo do gubitka podataka. Ponovno instalirajte noviju verziju aplikacije Metrolist.",
+      null,
       null,
       null,
       null,
@@ -1548,6 +1572,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-in": [
@@ -1598,6 +1623,7 @@
       "Log kerusakan",
       "Mulai ulang aplikasi",
       "Penurunan versi basis data tidak pernah didukung karena akan menyebabkan kehilangan data. Instal kembali versi Metrolist yang lebih baru.",
+      null,
       null,
       null,
       null,
@@ -1672,6 +1698,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-iw": [
@@ -1722,6 +1749,7 @@
       "יומני קריסה",
       "הפעלה מחדש של היישום",
       "שנמוך גרסת מסד הנתונים אינו נתמך לעולם, כי הוא יגרום לאובדן נתונים. יש להתקין שוב את הגרסה החדשה יותר של Metrolist.",
+      null,
       null,
       null,
       null,
@@ -1796,6 +1824,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-ko": [
@@ -1846,6 +1875,7 @@
       "충돌 로그",
       "앱 다시 시작",
       "데이터베이스 다운그레이드는 데이터 손실을 초래하므로 절대 지원되지 않습니다. 더 최신 버전의 Metrolist를 다시 설치하세요.",
+      null,
       null,
       null,
       null,
@@ -1920,6 +1950,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-lv": [
@@ -1970,6 +2001,7 @@
       "Avāriju žurnāli",
       "Restartēt lietotni",
       "Datu bāzes versijas pazemināšana nekad netiek atbalstīta, jo tā izraisītu datu zudumu. Atkārtoti instalējiet jaunāko Metrolist versiju.",
+      null,
       null,
       null,
       null,
@@ -2044,6 +2076,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-ms": [
@@ -2094,6 +2127,7 @@
       "Log ranap",
       "Mulakan semula aplikasi",
       "Penurunan versi pangkalan data tidak pernah disokong kerana akan menyebabkan kehilangan data. Pasang semula versi Metrolist yang lebih baharu.",
+      null,
       null,
       null,
       null,
@@ -2168,6 +2202,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-nb-rNO": [
@@ -2218,6 +2253,7 @@
       "Krasjlogger",
       "Start appen på nytt",
       "Nedgradering av databasen støttes aldri fordi det ville føre til tap av data. Installer den nyere versjonen av Metrolist på nytt.",
+      null,
       null,
       null,
       null,
@@ -2292,6 +2328,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-nn": [
@@ -2342,6 +2379,7 @@
       "Krasjloggar",
       "Start appen på nytt",
       "Nedgradering av databasen er aldri støtta fordi det ville føre til tap av data. Installer den nyare versjonen av Metrolist på nytt.",
+      null,
       null,
       null,
       null,
@@ -2416,6 +2454,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-pl": [
@@ -2466,6 +2505,7 @@
       "Dzienniki awarii",
       "Uruchom aplikację ponownie",
       "Obniżanie wersji bazy danych nigdy nie jest obsługiwane, ponieważ spowodowałoby utratę danych. Zainstaluj ponownie nowszą wersję Metrolist.",
+      null,
       null,
       null,
       null,
@@ -2540,6 +2580,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-pt-rBR": [
@@ -2590,6 +2631,7 @@
       "Registros de falhas",
       "Reiniciar aplicativo",
       "A mudança para uma versão anterior do banco de dados nunca é permitida, pois causaria perda de dados. Instale novamente a versão mais recente do Metrolist.",
+      null,
       null,
       null,
       null,
@@ -2664,6 +2706,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-ru": [
@@ -2714,6 +2757,7 @@
       "Журналы сбоев",
       "Перезапустить приложение",
       "Понижение версии базы данных никогда не поддерживается, поскольку приведёт к потере данных. Снова установите более новую версию Metrolist.",
+      null,
       null,
       null,
       null,
@@ -2788,6 +2832,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-sk": [
@@ -2838,6 +2883,7 @@
       "Záznamy pádov",
       "Reštartovať aplikáciu",
       "Prechod na staršiu verziu databázy nie je nikdy podporovaný, pretože by spôsobil stratu údajov. Znova nainštalujte novšiu verziu Metrolist.",
+      null,
       null,
       null,
       null,
@@ -2912,6 +2958,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-sr": [
@@ -2962,6 +3009,7 @@
       "Дневници рушења",
       "Поново покрени апликацију",
       "Враћање базе података на старију верзију никада није подржано јер би довело до губитка података. Поново инсталирајте новију верзију апликације Metrolist.",
+      null,
       null,
       null,
       null,
@@ -3036,6 +3084,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-ta": [
@@ -3086,6 +3135,7 @@
       "செயலிழப்புப் பதிவுகள்",
       "செயலியை மீண்டும் தொடங்கு",
       "தரவுத்தளத்தின் பதிப்பைக் குறைப்பது தரவு இழப்பை ஏற்படுத்தும் என்பதால் அது ஒருபோதும் ஆதரிக்கப்படாது. Metrolist இன் புதிய பதிப்பை மீண்டும் நிறுவவும்.",
+      null,
       null,
       null,
       null,
@@ -3160,6 +3210,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-th": [
@@ -3210,6 +3261,7 @@
       "บันทึกข้อขัดข้อง",
       "เริ่มแอปใหม่",
       "ไม่รองรับการลดเวอร์ชันฐานข้อมูลโดยเด็ดขาด เนื่องจากจะทำให้ข้อมูลสูญหาย โปรดติดตั้ง Metrolist เวอร์ชันใหม่กว่าอีกครั้ง",
+      null,
       null,
       null,
       null,
@@ -3284,6 +3336,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-uk": [
@@ -3334,6 +3387,7 @@
       "Журнали збоїв",
       "Перезапустити застосунок",
       "Зниження версії бази даних ніколи не підтримується, оскільки призведе до втрати даних. Знову встановіть новішу версію Metrolist.",
+      null,
       null,
       null,
       null,
@@ -3408,6 +3462,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-vi": [
@@ -3458,6 +3513,7 @@
       "Nhật ký sự cố",
       "Khởi động lại ứng dụng",
       "Không bao giờ hỗ trợ hạ phiên bản cơ sở dữ liệu vì sẽ gây mất dữ liệu. Hãy cài đặt lại phiên bản Metrolist mới hơn.",
+      null,
       null,
       null,
       null,
@@ -3532,6 +3588,7 @@
       null,
       null,
       null,
+      null,
       null
     ],
     "values-zh-rTW": [
@@ -3582,6 +3639,7 @@
       "當機記錄",
       "重新啟動應用程式",
       "資料庫降級會導致資料遺失，因此絕不支援。請重新安裝較新版本的 Metrolist。",
+      null,
       null,
       null,
       null,
