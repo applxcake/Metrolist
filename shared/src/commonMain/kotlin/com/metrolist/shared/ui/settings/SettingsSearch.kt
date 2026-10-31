@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.desktopArrowScroll
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -202,7 +204,12 @@ internal fun SettingsSearchResults(
         return
     }
     if (compact) {
-        LazyColumn(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val listState = rememberLazyListState()
+        LazyColumn(
+            state = listState,
+            modifier = modifier.fillMaxSize().desktopArrowScroll(listState),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             itemsIndexed(results, key = { _, result -> "${result.page.id}:${result.item?.id}" }) { index, result ->
                 SearchResultRow(
                     result = result,

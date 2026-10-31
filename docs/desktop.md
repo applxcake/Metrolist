@@ -6,6 +6,8 @@ Inline search history supports arrow-key selection, Enter to submit and Delete t
 
 Settings fades and scales in and out like the shortcuts overlay, remaining mounted until its exit transition finishes. Check opening, closing with Escape, the close button and the scrim, and reopening during the exit transition.
 
+Clicking a content list, grid or horizontal shelf gives it keyboard focus, including clicks on its empty space. Up/Down scroll the page; Left/Right scroll the selected horizontal shelf and follow its layout direction. Arrow scrolling keeps focus at list boundaries, and focused controls receive keys first. Playback seeking with Left/Right and volume adjustment with Up/Down apply only while the playback background has focus; the existing modified track-skip shortcuts remain global outside text input and dialogs. Verify clicks on Home background and New releases, held arrows, nested shelves, search fields and sliders on Windows and Linux/XWayland.
+
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
 
 Playlist artist names open the artist page when an artist ID and navigation callback are available, including in Liked Songs, reorder mode and suggestion rows. Check artist clicks in narrow and wide desktop windows, with reordering both off and on. Android and iOS playlist metadata remains non-clickable.

@@ -149,6 +149,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import com.metrolist.shared.utils.isPullToRefreshSupported
@@ -379,7 +380,7 @@ private fun ArtistScreenContent(
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
             contentPadding = contentPadding,
         ) {
             item(key = "artist_header") {

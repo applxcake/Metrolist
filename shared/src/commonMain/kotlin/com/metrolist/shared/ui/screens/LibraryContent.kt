@@ -131,6 +131,7 @@ import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.player.staticConnectedLeadingButtonShapes
 import com.metrolist.shared.ui.player.staticConnectedTrailingButtonShapes
+import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.viewmodels.LibraryPresentation
 import com.metrolist.shared.viewmodels.LibraryPresentationInput
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -332,7 +333,11 @@ fun LibraryContent(
                         GridCells.Adaptive((360f / gridColumns).dp)
                     },
                 state = scrollState,
-                modifier = Modifier.fillMaxSize().libraryGridPinch(isGridView && !useDesktopUi, useGridItemSize),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .desktopArrowScroll(scrollState)
+                        .libraryGridPinch(isGridView && !useDesktopUi, useGridItemSize),
                 contentPadding =
                     PaddingValues(
                         top = topPadding,

@@ -365,10 +365,12 @@ internal fun handleShortcut(
 
     // AWT dispatch precedes Compose focus navigation. Leave arrows to focused controls,
     // including at list boundaries; +/- remain available for volume outside text inputs.
-    val isVolumeArrow =
+    val isPlaybackArrow =
         keyCodeMatches(keyCode, Key.DirectionUp, AwtKeyEvent.VK_UP) ||
-            keyCodeMatches(keyCode, Key.DirectionDown, AwtKeyEvent.VK_DOWN)
-    if (isVolumeArrow && (!isPlaybackBackgroundFocused || ctrl || meta || shift || alt)) return false
+            keyCodeMatches(keyCode, Key.DirectionDown, AwtKeyEvent.VK_DOWN) ||
+            keyCodeMatches(keyCode, Key.DirectionLeft, AwtKeyEvent.VK_LEFT) ||
+            keyCodeMatches(keyCode, Key.DirectionRight, AwtKeyEvent.VK_RIGHT)
+    if (isPlaybackArrow && (!isPlaybackBackgroundFocused || ctrl || meta || shift || alt)) return false
 
     return when {
         !ctrl && !meta && !shift && keyCodeMatches(keyCode, Key.D, AwtKeyEvent.VK_D) -> {

@@ -59,6 +59,7 @@ import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
@@ -329,7 +330,14 @@ fun PlaylistContent(
                                     LazyColumn(
                                         state = listState,
                                         userScrollEnabled = !(reorderableState?.isAnyItemDragging == true),
-                                        modifier = Modifier.fillMaxSize().padding(end = 16.dp),
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .padding(end = 16.dp)
+                                                .desktopArrowScroll(
+                                                    listState,
+                                                    enabled = reorderableState?.isAnyItemDragging != true,
+                                                ),
                                     ) {
                                         itemsIndexed(displayedSongs, key = {
                                             index,
@@ -408,7 +416,13 @@ fun PlaylistContent(
                     LazyColumn(
                         state = listState,
                         userScrollEnabled = !(reorderableState?.isAnyItemDragging == true),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .desktopArrowScroll(
+                                    listState,
+                                    enabled = reorderableState?.isAnyItemDragging != true,
+                                ),
                         contentPadding = contentPadding,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {

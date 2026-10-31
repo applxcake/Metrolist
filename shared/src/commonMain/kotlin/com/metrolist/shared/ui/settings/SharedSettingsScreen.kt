@@ -112,6 +112,7 @@ import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
+import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -560,8 +561,10 @@ private fun SettingsNavigationPane(
         SettingsSearchField(query = query, onQueryChange = { query = it })
         Spacer(Modifier.height(16.dp))
         if (query.isBlank()) {
+            val navigationListState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = navigationListState,
+                modifier = Modifier.fillMaxSize().desktopArrowScroll(navigationListState),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 registry.rootGroups.filter { it.pages.isNotEmpty() }.forEach { group ->
@@ -611,7 +614,7 @@ private fun SettingsHomeList(
     val searchResults = rememberSettingsSearchResults(registry, query)
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) 16.dp else 4.dp),
     ) {
@@ -704,7 +707,7 @@ private fun SettingsPageList(
             }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.weight(1f).fillMaxWidth().desktopArrowScroll(listState),
                 contentPadding =
                     if (fixedPreview) {
                         PaddingValues(

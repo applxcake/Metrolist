@@ -95,5 +95,5 @@ fun Modifier.carouselScroll(
                 }
             }
         }
-    }
+    }.desktopArrowScroll(state, horizontal = true)
 }

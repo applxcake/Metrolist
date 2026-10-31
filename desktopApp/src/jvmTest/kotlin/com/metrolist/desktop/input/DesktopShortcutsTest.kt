@@ -298,6 +298,27 @@ class DesktopShortcutsTest {
     }
 
     @Test
+    fun seekArrowsFollowBackgroundFocusAndRemainAvailableToFocusedContent() {
+        for (key in listOf(Key.DirectionLeft, Key.DirectionRight, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT)) {
+            assertFalse(handleShortcut(false, false, false, key, false, {}, {}))
+            assertTrue(handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = true))
+            assertFalse(handleShortcut(false, false, false, key, false, {}, {}))
+        }
+    }
+
+    @Test
+    fun textInputModalsAndSelectionModifiersKeepSeekArrowsEvenWithBackgroundFocus() {
+        for (key in listOf(Key.DirectionLeft, Key.DirectionRight, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT)) {
+            assertFalse(handleShortcut(false, false, false, key, true, {}, {}, isPlaybackBackgroundFocused = true))
+            assertFalse(
+                handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = true, modalActive = true),
+            )
+            assertFalse(handleShortcut(false, false, true, key, false, {}, {}, isPlaybackBackgroundFocused = true))
+            assertFalse(handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = true, alt = true))
+        }
+    }
+
+    @Test
     fun returningToBackgroundFocusRestoresVolumeArrowsWithoutTakingThemFromControls() {
         val volume = PlayerState.volume
         try {

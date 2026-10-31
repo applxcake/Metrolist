@@ -145,6 +145,7 @@ import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
@@ -426,8 +427,10 @@ private fun SearchEmptyState(
         )
     }
 
+    val listState = rememberLazyListState()
     LazyColumn(
-        modifier = modifier.fillMaxWidth(),
+        state = listState,
+        modifier = modifier.fillMaxWidth().desktopArrowScroll(listState),
         contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
@@ -668,10 +671,13 @@ private fun SearchSuggestionsList(
     val querySuggestions = suggestions.queries.take(5)
     val recommendedItems = suggestions.recommendedItems.take(6)
 
+    val listState = rememberLazyListState()
     LazyColumn(
+        state = listState,
         modifier =
             modifier
                 .fillMaxWidth()
+                .desktopArrowScroll(listState)
                 .focusGroup()
                 .focusRestorer(),
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp + bottomContentPadding),
@@ -990,7 +996,8 @@ private fun SearchResultsList(
                 .fillMaxWidth()
                 .focusRequester(resultsFocusRequester)
                 .focusGroup()
-                .focusRestorer(),
+                .focusRestorer()
+                .desktopArrowScroll(listState),
         contentPadding = PaddingValues(bottom = 24.dp + bottomContentPadding),
     ) {
         item(key = "search_filter_top_safe_space") {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -113,6 +114,7 @@ import com.metrolist.shared.ui.menu.historySelectionMenuModel
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.selection.SelectionTopBar
 import com.metrolist.shared.ui.theme.MdSpacing
+import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.utils.isPullToRefreshSupported
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -259,8 +261,11 @@ fun HistoryContent(
                 else -> {
                     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                         val isWide = maxWidth >= 600.dp
+                        val listState = rememberLazyListState()
+                        val listModifier = if (isWide) Modifier.widthIn(max = 840.dp) else Modifier.fillMaxWidth()
                         LazyColumn(
-                            modifier = if (isWide) Modifier.widthIn(max = 840.dp) else Modifier.fillMaxWidth(),
+                            state = listState,
+                            modifier = listModifier.desktopArrowScroll(listState),
                             contentPadding =
                                 PaddingValues(
                                     start = if (isWide) 0.dp else MdSpacing.sm,
