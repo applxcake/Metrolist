@@ -240,7 +240,7 @@
     <string name="open_github_profile">Buka profil GitHub</string>
     <string name="sponsor_developer">Sponsor pengembang</string>
     <string name="credits_license_name">Lisensi</string>
-    <string name="credits_license_desc">Metrolist dilisensikan di bawah lisensi GPL-3.0</string>
+    <string name="credits_license_desc">Metrolist dilisensi di bawah GPL-3.0</string>
     <string name="yeah">Ya!</string>
     <string name="credits_collaborators_section">Kontributor</string>
     <string name="devmode_already_active" translatable="true">Mode pengembang sudah aktif</string>
@@ -1795,4 +1795,12 @@
     <string name="suggest_track">Sarankan Lagu</string>
     <string name="reconnect">Hubungkan Kembali</string>
     <string name="playlist_update_failed">Gagal memperbarui playlist</string>
+    <string name="subtitle_text_size">Ukuran teks subtitle</string>
+    <string name="background_color">Warna Latar</string>
+    <string name="text_color">Warna teks</string>
+    <string name="search_music">Cari musik</string>
+    <string name="crossfade">Crossfade</string>
+    <string name="customize_colors">Sesuaikan warna</string>
+    <string name="ai_translation_trigger_automatic_description">Deteksi bahasa, lalu terjemahkan hanya saat diperlukan</string>
+    <string name="album_charts">Album Teratas</string>
 </resources>
