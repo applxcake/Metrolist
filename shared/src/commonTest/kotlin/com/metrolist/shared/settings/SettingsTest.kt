@@ -3,8 +3,8 @@ package com.metrolist.shared.settings
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import com.metrolist.shared.constants.LibraryGridColumnsKey
-import com.metrolist.shared.constants.PlaylistSortType
 import com.metrolist.shared.constants.PlaylistSongSortingsKey
+import com.metrolist.shared.constants.PlaylistSortType
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.model.CollectionSort

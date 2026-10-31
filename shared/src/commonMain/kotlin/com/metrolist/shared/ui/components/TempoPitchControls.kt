@@ -154,7 +154,7 @@ fun TempoPitchControls(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
                         onClick = { preset.apply(speedEnabled, varispeed, onSpeedChange, onPitchChange) },
-                        enabled = preset.canApply(speedEnabled, varispeed),
+                        enabled = preset.canApply(speedEnabled, varispeed, onPitchChange != null),
                         modifier = Modifier.weight(1f),
                     ) { Text(preset.name) }
                     TextButton(onClick = { deletingPresetId = preset.id }) { Text(stringResource(Res.string.delete)) }

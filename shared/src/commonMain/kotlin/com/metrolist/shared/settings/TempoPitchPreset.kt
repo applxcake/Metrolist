@@ -18,17 +18,18 @@ data class TempoPitchPreset(
     fun canApply(
         speedEnabled: Boolean,
         varispeed: Boolean,
-    ): Boolean = isValid && speedEnabled && (!varispeed || speed == pitch)
+        pitchEnabled: Boolean = true,
+    ): Boolean = isValid && speedEnabled && (!varispeed || speed == pitch) && (pitchEnabled || pitch == 1f)
 
     fun apply(
         speedEnabled: Boolean,
         varispeed: Boolean,
         onSpeedChange: (Float) -> Unit,
-        onPitchChange: (Float) -> Unit,
+        onPitchChange: ((Float) -> Unit)?,
     ) {
-        if (!canApply(speedEnabled, varispeed)) return
+        if (!canApply(speedEnabled, varispeed, onPitchChange != null)) return
         onSpeedChange(speed)
-        onPitchChange(pitch)
+        onPitchChange?.invoke(pitch)
     }
 
     companion object {

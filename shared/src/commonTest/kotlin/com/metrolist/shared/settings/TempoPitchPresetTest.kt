@@ -53,6 +53,20 @@ class TempoPitchPresetTest {
     }
 
     @Test
+    fun speedOnlyPlaybackRejectsPresetsThatRequirePitchChanges() {
+        val preset = TempoPitchPreset("speed", "Speed only", 0.75f, 1f)
+        val speeds = mutableListOf<Float>()
+        assertTrue(preset.canApply(true, false, pitchEnabled = false))
+        preset.apply(true, false, speeds::add, null)
+        assertEquals(listOf(0.75f), speeds)
+        speeds.clear()
+        val pitched = preset.copy(pitch = 1.25f)
+        assertFalse(pitched.canApply(true, false, pitchEnabled = false))
+        pitched.apply(true, false, speeds::add, null)
+        assertTrue(speeds.isEmpty())
+    }
+
+    @Test
     fun applyingPresetChangesBothValuesAndHonorsPlaybackRestrictions() {
         val preset = TempoPitchPreset("test", "Independent", 0.75f, 1.25f)
         val speeds = mutableListOf<Float>()
