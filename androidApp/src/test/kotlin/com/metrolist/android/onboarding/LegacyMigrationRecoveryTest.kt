@@ -3,6 +3,7 @@ package com.metrolist.android.onboarding
 import android.database.sqlite.SQLiteDatabase
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.checkAndroidDatabaseVersion
+import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.runBlocking
@@ -20,6 +21,19 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])
 class LegacyMigrationRecoveryTest {
+    @Test
+    fun currentKmpDatabaseIsNotOfferedForLegacyMigration() {
+        val context = RuntimeEnvironment.getApplication()
+        val database = getDatabaseBuilder(context).build()
+        try {
+            database.openHelper.writableDatabase
+            assertFalse(LegacyInstallMigration(context).hasLegacyInstallation())
+        } finally {
+            database.close()
+            context.deleteDatabase("song.db")
+        }
+    }
+
     @Test
     fun unreadableLibraryCanBePreservedWhileSetupContinuesWithAnEmptyDatabase() =
         runBlocking {
