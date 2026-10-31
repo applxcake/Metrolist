@@ -12,6 +12,10 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -482,12 +486,13 @@ private fun <T> DesktopWideNavigationScaffold(
                                 modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                             ) {
                                 itemsIndexed(editingItems, key = { _, item -> item.key.toString() }) { _, item ->
-                                    ReorderableItem(reorderableState, key = item.key.toString()) {
+                                    ReorderableItem(reorderableState, key = item.key.toString()) { isDragging ->
                                         EditingSidebarNavItem(
                                             item = item,
                                             onToggleVisibility = { onToggleVisibility(item.key) },
                                             expanded = isSidebarExpanded,
-                                            modifier = Modifier.longPressDraggableHandle(),
+                                            isDragging = isDragging,
+                                            modifier = Modifier.draggableHandle(),
                                         )
                                     }
                                 }
@@ -637,16 +642,22 @@ private fun <T> EditingSidebarNavItem(
     item: AdaptiveNavigationItem<T>,
     onToggleVisibility: () -> Unit,
     expanded: Boolean,
+    isDragging: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val contentColor = if (item.visible) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f)
+    val handleInteractionSource = remember { MutableInteractionSource() }
+    val isHandleHovered by handleInteractionSource.collectIsHoveredAsState()
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .padding(start = if (expanded) 36.dp else 8.dp, end = if (expanded) 12.dp else 8.dp),
+                .background(
+                    color = if (isDragging) colorScheme.secondaryContainer else Color.Transparent,
+                    shape = MaterialTheme.shapes.small,
+                ).padding(start = if (expanded) 36.dp else 8.dp, end = if (expanded) 12.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (expanded) {
@@ -689,8 +700,12 @@ private fun <T> EditingSidebarNavItem(
         Icon(
             MetrolistIcons.Default.DragIndicator,
             contentDescription = stringResource(Res.string.drag_to_reorder_x, item.label),
-            tint = colorScheme.onSurface.copy(alpha = 0.4f),
-            modifier = modifier.size(24.dp).padding(start = if (expanded) 4.dp else 0.dp),
+            tint = if (isDragging || isHandleHovered) colorScheme.primary else colorScheme.onSurfaceVariant,
+            modifier =
+                modifier
+                    .hoverable(handleInteractionSource)
+                    .size(24.dp)
+                    .padding(start = if (expanded) 4.dp else 0.dp),
         )
     }
 }
