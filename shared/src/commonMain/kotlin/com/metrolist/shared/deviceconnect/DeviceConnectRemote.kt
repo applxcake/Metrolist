@@ -514,6 +514,7 @@ class DeviceConnectRemote(
                 durationMs = message.durationMs,
                 playing = message.playing,
                 speed = message.speed,
+                volume = message.volume,
                 repeatMode = message.repeatMode,
                 ready = message.ready,
                 scrobbleSession = if (clockCapable) message.scrobbleSession else current.playback.scrobbleSession,
@@ -605,6 +606,7 @@ class DeviceConnectRemote(
         val previous = canonical
         val adopted =
             snapshot.copy(
+                playback = snapshot.playback.copy(volume = port?.snapshot()?.volume ?: return),
                 sessionId = previous?.sessionId ?: snapshot.sessionId,
                 revision = (previous?.revision ?: 0L) + 1L,
                 queueRevision = (previous?.queueRevision ?: 0L) + 1L,
@@ -723,9 +725,13 @@ class DeviceConnectRemote(
             return
         }
         val seek = change.trackChanged || command.action in setOf(DcPlaybackAction.SEEK, DcPlaybackAction.PREVIOUS)
+        if (command.action == DcPlaybackAction.VOLUME) {
+            val target = port ?: return commandError(sender, DcSyncError.UNAVAILABLE)
+            target.setVolume(playback.volume)
+        }
         canonical = updated
         publishState()
-        applyCanonical(updated, seek = seek)
+        if (command.action != DcPlaybackAction.VOLUME) applyCanonical(updated, seek = seek)
         if (queueChanged) broadcastSnapshot() else broadcastUpdate(seek, trackChanged = change.trackChanged)
     }
 
@@ -756,7 +762,7 @@ class DeviceConnectRemote(
         }
         val changed =
             queueChanged || trackChanged || local.repeatMode != current.playback.repeatMode ||
-                local.title != current.playback.title || local.ready != current.playback.ready
+                local.title != current.playback.title || local.ready != current.playback.ready || local.volume != current.playback.volume
         if (!changed) {
             canonical =
                 current.copy(
@@ -1005,6 +1011,7 @@ class DeviceConnectRemote(
                 durationMs = current.playback.durationMs,
                 playing = current.playback.playing,
                 speed = current.playback.speed,
+                volume = current.playback.volume,
                 repeatMode = current.playback.repeatMode,
                 seek = seek,
                 ready = current.playback.ready,

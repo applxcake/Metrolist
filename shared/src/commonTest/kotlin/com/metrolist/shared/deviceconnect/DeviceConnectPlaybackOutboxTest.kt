@@ -82,10 +82,11 @@ class DeviceConnectPlaybackOutboxTest {
                 outbox.offer(DcSyncMessage(DcSyncMessageType.UPDATE, positionMs = 2))
                 outbox.offer(DcSyncMessage(DcSyncMessageType.UPDATE, positionMs = 3, seek = true))
                 outbox.offer(DcSyncMessage(DcSyncMessageType.UPDATE, positionMs = 4))
+                outbox.offer(DcSyncMessage(DcSyncMessageType.UPDATE, positionMs = 5, volume = 0.3f))
                 outbox.offer(DcSyncMessage(DcSyncMessageType.STATE, revision = 2))
                 gate.complete(Unit)
                 runCurrent()
-                assertEquals(listOf(0L, 2L, 3L, 4L, 0L), sent.map { it.positionMs })
+                assertEquals(listOf(0L, 2L, 3L, 4L, 5L, 0L), sent.map { it.positionMs })
                 assertEquals(2L, sent.last().revision)
             } finally {
                 outbox.close()

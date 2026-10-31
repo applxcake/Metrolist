@@ -11,6 +11,27 @@ import kotlin.test.assertTrue
 
 class DeviceConnectPlaybackReducerTest {
     @Test
+    fun volumeCommandsValidateBoundsAndLeavePlaybackUntouched() {
+        val state = DcLocalPlaybackState(positionMs = 1234L, speed = 1.25f, volume = 0.4f)
+        val command = DcPlaybackCommand(DcPlaybackAction.VOLUME)
+        assertNull(reduceDcPlayback(state, command))
+        for (volume in listOf(-0.1f, 1.1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertNull(reduceDcPlayback(state, command.copy(volume = volume)))
+            assertFalse(validDcPlayback(state.copy(volume = volume)))
+        }
+        for (volume in listOf(0f, 0.6f, 1f)) {
+            val change = reduceDcPlayback(state, command.copy(volume = volume))!!
+            assertEquals(state.copy(volume = volume), change.playback)
+            assertFalse(change.trackChanged)
+            assertTrue(validDcPlayback(change.playback))
+            assertEquals(
+                command.copy(volume = volume),
+                DcJson.decodeFromString<DcPlaybackCommand>(DcJson.encodeToString(command.copy(volume = volume))),
+            )
+        }
+    }
+
+    @Test
     fun shuffledReplacementPreservesCanonicalOrderAndSelectedOccurrence() {
         val duplicate = SongItem("same", "Same", null, emptyList(), null)
         val songs = listOf(duplicate, duplicate, SongItem("last", "Last", null, emptyList(), null))

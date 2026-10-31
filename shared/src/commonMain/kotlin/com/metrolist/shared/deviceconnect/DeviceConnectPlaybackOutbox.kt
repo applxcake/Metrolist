@@ -51,7 +51,7 @@ internal class DeviceConnectPlaybackOutbox(
                     message.revision == last.revision && message.queueRevision == last.queueRevision &&
                     message.trackRevision == last.trackRevision && message.index == last.index &&
                     message.playing == last.playing && message.ready == last.ready && message.speed == last.speed &&
-                    message.repeatMode == last.repeatMode && message.queueStateId == last.queueStateId
+                    message.volume == last.volume && message.repeatMode == last.repeatMode && message.queueStateId == last.queueStateId
                 ) {
                     pending.removeLast()
                 } else if (pending.size >= 16) {

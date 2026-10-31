@@ -2,6 +2,7 @@ package com.metrolist.shared.deviceconnect
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
@@ -16,6 +17,39 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceConnectRemoteTimingTest {
+    @Test
+    fun volumeCommandDoesNotCancelAnInFlightTrackLoad() =
+        runTest {
+            val loaded = CompletableDeferred<Unit>()
+            var loads = 0
+            val initial = snapshot().playback
+            val port =
+                DelayedPlaybackPort {
+                    loads++
+                    loaded.await()
+                }.apply { state = initial }
+            val remote = DeviceConnectRemote(this, { "target" }, { _, _ -> true })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("controller")
+                remote.onMessage("controller", DcSyncMessage(DcSyncMessageType.ATTACH))
+                runCurrent()
+                remote.intercept(DcPlaybackCommand(DcPlaybackAction.NEXT))
+                runCurrent()
+                assertEquals(1, loads)
+                remote.intercept(DcPlaybackCommand(DcPlaybackAction.VOLUME, volume = 0.2f))
+                runCurrent()
+                assertEquals(0.2f, port.state.volume)
+                loaded.complete(Unit)
+                runCurrent()
+                assertEquals(1, loads)
+                assertEquals(1, port.state.queue.currentIndex)
+                assertEquals(0.2f, port.state.volume)
+            } finally {
+                remote.close()
+            }
+        }
+
     @Test
     fun staleReleaseCannotEndANewerControllerSession() =
         runTest {
@@ -266,7 +300,7 @@ class DeviceConnectRemoteTimingTest {
     }
 
     private class DelayedPlaybackPort(
-        private val load: () -> Unit,
+        private val load: suspend () -> Unit,
     ) : DeviceConnectPlaybackPort {
         var state = DcLocalPlaybackState()
         val seeks = Channel<Long>(Channel.UNLIMITED)
@@ -279,7 +313,7 @@ class DeviceConnectRemoteTimingTest {
             shouldCommit: () -> Boolean,
         ) {
             load()
-            if (shouldCommit()) state = snapshot.playback.copy(positionMs = positionMs)
+            if (shouldCommit()) state = snapshot.playback.copy(positionMs = positionMs, volume = state.volume)
         }
 
         override suspend fun seekTo(positionMs: Long) {
@@ -300,6 +334,10 @@ class DeviceConnectRemoteTimingTest {
 
         override suspend fun setSpeed(speed: Float) {
             state = state.copy(speed = speed)
+        }
+
+        override suspend fun setVolume(volume: Float) {
+            state = state.copy(volume = volume)
         }
 
         override suspend fun setAudioOutputEnabled(enabled: Boolean) = Unit

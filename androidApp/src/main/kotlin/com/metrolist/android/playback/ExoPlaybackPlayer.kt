@@ -402,6 +402,7 @@ class ExoPlaybackPlayer(
     private val _isPlaying = MutableStateFlow(false)
     private val _wantsPlayback = MutableStateFlow(false)
     private val _volume = MutableStateFlow(1f)
+    private val displayVolumeState = MutableStateFlow(_volume.value)
     private val _playbackSpeed = MutableStateFlow(1f)
     private val _playbackPitch = MutableStateFlow(1f)
     private val _currentPosition = MutableStateFlow(0L)
@@ -422,7 +423,7 @@ class ExoPlaybackPlayer(
     }
 
     override val wantsPlaybackState: StateFlow<Boolean> = _wantsPlayback.asStateFlow()
-    override val volume: StateFlow<Float> = _volume.asStateFlow()
+    override val volume: StateFlow<Float> = displayVolumeState.asStateFlow()
     override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
     override val playbackPitch: StateFlow<Float> = _playbackPitch.asStateFlow()
     override val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
@@ -640,6 +641,7 @@ class ExoPlaybackPlayer(
             if (controllerClock == null) return
             _currentPosition.value = getRealtimePositionMs()
             controllerClock = null
+            displayVolumeState.value = _volume.value
             _isPlaying.value = false
             _wantsPlayback.value = false
             _playbackState.value = Player.STATE_IDLE
@@ -650,6 +652,7 @@ class ExoPlaybackPlayer(
             exo.clearMediaItems()
         }
         controllerClock = DeviceConnectControllerClock(playback)
+        displayVolumeState.value = playback.volume
         val song = playback.queue.displayedItems.getOrNull(playback.queue.currentIndex)
         currentSongValue = song
         _currentSong.value = song
@@ -681,6 +684,7 @@ class ExoPlaybackPlayer(
     override fun stop() {
         cancelScreenOffFocusRecovery()
         controllerClock = null
+        displayVolumeState.value = _volume.value
         requestCounter++
         playbackTransitions.clear()
         cancelNextInternal()
@@ -748,6 +752,7 @@ class ExoPlaybackPlayer(
 
     override fun setVolume(level: Float) {
         _volume.value = level.coerceIn(0f, 1f)
+        if (controllerClock == null) displayVolumeState.value = _volume.value
         applyPlaybackGains()
     }
 

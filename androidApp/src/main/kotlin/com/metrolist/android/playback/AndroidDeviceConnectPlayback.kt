@@ -70,6 +70,7 @@ internal class AndroidDeviceConnectPlayback(
                         positionMs = player.getRealtimePositionMs(),
                         durationMs = player.duration.value,
                         speed = player.playbackSpeed(),
+                        volume = player.volume.value,
                         ready =
                             player.isReady && syncTargetLoaded &&
                                 player.currentSong.value?.id ==
@@ -244,6 +245,11 @@ internal class AndroidDeviceConnectPlayback(
             override suspend fun seekTo(positionMs: Long) =
                 withContext(Dispatchers.Main.immediate) {
                     if (!playbackReleased) player.seekTo(positionMs)
+                }
+
+            override suspend fun setVolume(volume: Float) =
+                withContext(Dispatchers.Main.immediate) {
+                    if (!playbackReleased) player.setVolume(volume)
                 }
 
             override suspend fun setSpeed(speed: Float) =

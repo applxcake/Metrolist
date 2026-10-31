@@ -15,6 +15,66 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceConnectTopologyTest {
     @Test
+    fun targetVolumeIsSharedByAllControllersWithoutReloadingPlayback() =
+        runTest {
+            val devices = devices()
+            val a = devices.getValue("a")
+            val b = devices.getValue("b")
+            val c = devices.getValue("c")
+            b.port.setVolume(0.4f)
+            try {
+                a.remote.discoverPlayback()
+                c.remote.discoverPlayback()
+                runCurrent()
+                devices.values.forEach { assertEquals(0.4f, it.port.state.volume) }
+                val revision = b.remote.trackRevision
+                for ((sender, volume) in listOf(a to 0f, c to 0.6f, b to 1f)) {
+                    assertTrue(sender.remote.intercept(DcPlaybackCommand(DcPlaybackAction.VOLUME, volume = volume)))
+                    runCurrent()
+                    devices.values.forEach {
+                        assertEquals(volume, it.port.state.volume)
+                        assertEquals(0, it.port.mediaLoads)
+                        assertTrue(it.port.state.playing)
+                    }
+                    assertEquals(revision, b.remote.trackRevision)
+                    assertTrue(b.port.audioOutputEnabled)
+                    assertFalse(a.port.audioOutputEnabled)
+                    assertFalse(c.port.audioOutputEnabled)
+                }
+                // A target-side change outside command routing also reaches every controller.
+                b.port.setVolume(0.2f)
+                b.remote.localStateChanged()
+                runCurrent()
+                devices.values.forEach { assertEquals(0.2f, it.port.state.volume) }
+                assertTrue(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.VOLUME, volume = -1f)))
+                runCurrent()
+                assertEquals(DcSyncError.INVALID_MESSAGE, a.remote.state.value.error)
+                devices.values.forEach { assertEquals(0.2f, it.port.state.volume) }
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    @Test
+    fun transferPreservesTheReceivingDevicesVolume() =
+        runTest {
+            val devices = devices()
+            val a = devices.getValue("a")
+            val b = devices.getValue("b")
+            a.port.setVolume(0.3f)
+            b.port.setVolume(0.8f)
+            try {
+                b.remote.transferTo("a")
+                runCurrent()
+                assertEquals("a", b.remote.state.value.targetId)
+                assertEquals(0.3f, a.port.state.volume)
+                assertEquals(0.3f, b.port.state.volume)
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    @Test
     fun controllersSharePlaybackThroughTheirPairedTarget() =
         runTest {
             val devices = devices()
@@ -296,7 +356,7 @@ class DeviceConnectTopologyTest {
             val remote =
                 DeviceConnectRemote(this, { id }, { peer, message ->
                     if (peer in peers && !(rejectTransfers && message.type == DcSyncMessageType.TRANSFER)) {
-                        devices.getValue(peer).remote.onMessage(id, message)
+                        devices.getValue(peer).remote.onMessage(id, DcJson.decodeFromString(DcJson.encodeToString(message)))
                         true
                     } else {
                         false
@@ -363,6 +423,10 @@ class DeviceConnectTopologyTest {
 
         override suspend fun setSpeed(speed: Float) {
             state = state.copy(speed = speed)
+        }
+
+        override suspend fun setVolume(volume: Float) {
+            state = state.copy(volume = volume)
         }
 
         override suspend fun setAudioOutputEnabled(enabled: Boolean) {

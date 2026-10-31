@@ -493,6 +493,7 @@ object PlayerState {
                         positionMs = pendingResumePosition?.second ?: player.currentPlaybackPositionMs(),
                         durationMs = if (pendingResumePosition != null) playbackDuration.value else player.duration.value,
                         speed = if (deviceConnect.isActive) syncSession.baseSpeed else player.playbackSpeed(),
+                        volume = localVolume,
                         ready =
                             player.playbackReady && player.loadFailure.value == null &&
                                 (!deviceConnect.isActive || syncSession.ready),
@@ -539,6 +540,8 @@ object PlayerState {
                         desiredPlayback.value = false
                     }
                     controllerPlayback = playback
+                    remoteVolume = playback?.volume
+                    volumeState.value = volume
                     player.setControllerPlayback(playback)
                     if (playback !=
                         null
@@ -555,6 +558,11 @@ object PlayerState {
             override suspend fun seekTo(positionMs: Long) =
                 withContext(Dispatchers.Main) {
                     seekToPositionInternal(positionMs)
+                }
+
+            override suspend fun setVolume(volume: Float) =
+                withContext(Dispatchers.Main) {
+                    applyVolumeLevel(volume)
                 }
 
             override suspend fun setSpeed(speed: Float) =
@@ -681,7 +689,9 @@ object PlayerState {
     val playbackPosition = MutableStateFlow(0L)
     val playbackBufferedPosition = MutableStateFlow(0L)
     val playbackDuration = MutableStateFlow(0L)
-    var volume by Settings.shared::volume
+    private var localVolume by Settings.shared::volume
+    private var remoteVolume by mutableStateOf<Float?>(null)
+    val volume: Float get() = remoteVolume ?: localVolume
     internal val volumeState = MutableStateFlow(volume)
     var previousVolume by Settings.shared::previousVolume
     var crossfadeEnabled by Settings.shared::crossfadeEnabled
@@ -1440,7 +1450,7 @@ object PlayerState {
                             0f
                         }
                     val requestedVolume = castTimerVolume.requestedVolume(castState)
-                    volume = requestedVolume
+                    localVolume = requestedVolume
                     volumeState.value = requestedVolume
                 } else if (connectionLost) {
                     resumeLocalAfterCast(castState.positionMs, castState.isPlaying)
@@ -2130,8 +2140,14 @@ object PlayerState {
     }
 
     fun setVolumeLevel(level: Float) {
+        if (!level.isFinite()) return
         val volumeLevel = level.coerceIn(0f, 1f)
-        volume = volumeLevel
+        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.VOLUME, volume = volumeLevel))) return
+        applyVolumeLevel(volumeLevel)
+    }
+
+    private fun applyVolumeLevel(volumeLevel: Float) {
+        localVolume = volumeLevel
         volumeState.value = volumeLevel
         if (castManager.state.value.isConnected) {
             val outputVolume = castTimerVolume.setRequestedVolume(volumeLevel)

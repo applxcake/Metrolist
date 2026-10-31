@@ -62,6 +62,21 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
+    fun controllerVolumeFeedbackPreservesLocalOutputVolume() {
+        player.setVolume(0.3f)
+        player.setAudioOutputEnabled(false)
+        player.setControllerPlayback(DcLocalPlaybackState(volume = 0.8f))
+        assertEquals(0.8f, player.volume.value, 0f)
+        assertEquals(0f, underlyingPlayer().volume, 0f)
+        player.setControllerPlayback(DcLocalPlaybackState(volume = 0.6f))
+        assertEquals(0.6f, player.volume.value, 0f)
+        player.setControllerPlayback(null)
+        player.setAudioOutputEnabled(true)
+        assertEquals(0.3f, player.volume.value, 0f)
+        assertEquals(0.3f, underlyingPlayer().volume, 0f)
+    }
+
+    @Test
     fun connectedQueueTransitionsReplaceTheRetiredTrackWithoutWarmingAnotherPlayer() =
         runTest {
             val first = song().copy(id = "first")

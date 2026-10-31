@@ -405,7 +405,7 @@ class DeviceConnectManagerIntegrationTest {
                     settings = Settings(MapSettings()),
                     identityProvider = ::anonymousIdentity,
                     localInfoProvider = { RIGHT_INFO },
-                    advertisedPlaybackVersion = 1,
+                    advertisedPlaybackVersion = 3,
                 )
             try {
                 val link = connect(left, right)
@@ -1826,6 +1826,10 @@ private class MemoryPlaybackPort(
 
     override suspend fun setSpeed(speed: Float) {
         state.value = state.value.copy(speed = speed)
+    }
+
+    override suspend fun setVolume(volume: Float) {
+        state.value = state.value.copy(volume = volume)
     }
 
     override suspend fun setAudioOutputEnabled(enabled: Boolean) {

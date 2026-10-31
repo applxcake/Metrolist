@@ -885,6 +885,7 @@ class PlayerConnection(
     }
 
     override fun setVolume(volume: Float) {
+        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.VOLUME, volume = volume))) return
         if (deferUntilConnected { setVolume(volume) }) return
         val service = musicService ?: return
         if (_castState.value.isConnected) service.setCastVolume(volume) else service.player.setVolume(volume)

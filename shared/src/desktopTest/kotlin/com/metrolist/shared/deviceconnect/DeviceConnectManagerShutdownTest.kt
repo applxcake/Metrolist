@@ -398,5 +398,9 @@ private class ShutdownPlaybackPort : DeviceConnectPlaybackPort {
         state = state.copy(speed = speed)
     }
 
+    override suspend fun setVolume(volume: Float) {
+        state = state.copy(volume = volume)
+    }
+
     override suspend fun setAudioOutputEnabled(enabled: Boolean) = Unit
 }

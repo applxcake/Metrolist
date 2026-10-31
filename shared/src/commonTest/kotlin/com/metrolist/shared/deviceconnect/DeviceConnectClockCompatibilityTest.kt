@@ -15,6 +15,43 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceConnectClockCompatibilityTest {
     @Test
+    fun controllerRejectsInvalidVolumeInFullAndScalarState() =
+        runTest {
+            val port = ClockPort()
+            val sent = mutableListOf<DcSyncMessage>()
+            val remote =
+                DeviceConnectRemote(this, { "controller" }, { _, message ->
+                    sent += message
+                    true
+                })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("target", supportsPlaybackClock = true)
+                val initial = snapshot().copy(playback = playback().copy(volume = 0.3f))
+                remote.onMessage("target", DcSyncMessage(DcSyncMessageType.STATE, snapshot = initial))
+                runCurrent()
+                for (volume in listOf(-1f, 2f, Float.NaN, Float.POSITIVE_INFINITY)) {
+                    remote.onMessage("target", update().copy(revision = 2, volume = volume))
+                    runCurrent()
+                    assertEquals(DcSyncError.INVALID_MESSAGE, sent.last().error)
+                    assertEquals(0.3f, port.state.volume)
+                    remote.onMessage(
+                        "target",
+                        DcSyncMessage(
+                            DcSyncMessageType.STATE,
+                            snapshot = initial.copy(revision = 2, playback = initial.playback.copy(volume = volume)),
+                        ),
+                    )
+                    runCurrent()
+                    assertEquals(DcSyncError.INVALID_MESSAGE, sent.last().error)
+                    assertEquals(0.3f, port.state.volume)
+                }
+            } finally {
+                remote.close()
+            }
+        }
+
+    @Test
     fun targetSendsTrackUpdatesOnlyToCapablePeers() =
         runTest {
             val sent = mutableListOf<Pair<String, DcSyncMessage>>()
@@ -353,6 +390,10 @@ class DeviceConnectClockCompatibilityTest {
 
         override suspend fun setSpeed(speed: Float) {
             state = state.copy(speed = speed)
+        }
+
+        override suspend fun setVolume(volume: Float) {
+            state = state.copy(volume = volume)
         }
 
         override suspend fun setAudioOutputEnabled(enabled: Boolean) = Unit
