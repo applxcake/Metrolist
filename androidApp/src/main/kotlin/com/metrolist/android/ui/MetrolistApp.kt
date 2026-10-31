@@ -1489,6 +1489,11 @@ fun MetrolistApp(
                                                         }
                                                     // Scope the host default so dialogs can still resolve their own back dispatcher.
                                                     CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
+                                                        // Register before the routes so their handlers and overlays keep priority.
+                                                        RootExitBackHandler(
+                                                            enabled = !navigator.canGoBack && !playerHandlesBack,
+                                                            onExit = onExitApp,
+                                                        )
                                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                                             NavDisplay(
                                                                 modifier =
@@ -1505,9 +1510,9 @@ fun MetrolistApp(
                                                                         navEntryProvider,
                                                                     ),
                                                                 onBack = {
-                                                                    if (!navigator.goBack()) {
-                                                                        onExitApp()
-                                                                    } else if (!navigationState.topLevelRoute.isVisibleNavigationScreen()) {
+                                                                    if (navigator.goBack() &&
+                                                                        !navigationState.topLevelRoute.isVisibleNavigationScreen()
+                                                                    ) {
                                                                         val target = resolveAndPersistStartupScreen()
                                                                         navigationState.startRoute = target
                                                                         navigator.navigate(target)

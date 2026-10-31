@@ -88,6 +88,8 @@ On Android, Start radio turns repeat off before starting the seed so recommendat
 
 Android 15+ desktop windows place search and the existing account menu in the transparent system caption bar. The layout reserves the system-reported app-menu and window-control bounds; only interactive app controls exclude caption drag gestures. Check resize, light/dark themes, native minimize/maximize/close, caption dragging, search and account actions on Android desktop.
 
+Android requires a second completed Back gesture or button press within two seconds to exit from the start destination. In-app navigation and overlay dismissal still take one Back action. Leaving the start destination, expanding the player or pausing the activity clears a pending exit confirmation. Manually verify root exit, expired confirmation, cancelled predictive gestures, nested settings, search, library filters and player/menu dismissal.
+
 Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belong in `desktopApp/src/desktopMain/resources/`. The iOS Swift host is under `iosApp/`; its shared Compose entry point is `shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt`.
 
 Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. Shelves with additional pages show previous/next buttons, including access to the existing continuation loading and retry page. Mouse wheel, drag and touch paging remain available.
