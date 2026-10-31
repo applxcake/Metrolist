@@ -8,6 +8,8 @@ Settings fades and scales in and out like the shortcuts overlay, remaining mount
 
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
 
+In the wide Settings layout, Escape returns from a submenu to its parent tab before closing the modal. At the tab's top level, Escape closes Settings. Compact settings keep their page-by-page back navigation.
+
 Library retains its scroll position when navigating away and returning through Back or the Library navigation item, in both grid and list views. The desktop content host owns this state for the current session; it is not saved across app restarts.
 
 In sidebar edit mode, drag an item's handle to reorder it without holding first. The handle highlights on hover, and the row highlights while dragging. The order is saved when dragging ends.

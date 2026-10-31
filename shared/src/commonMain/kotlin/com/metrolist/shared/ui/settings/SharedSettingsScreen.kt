@@ -173,14 +173,14 @@ internal fun SharedSettingsRegistryScreen(
 
     fun openPage(
         pageId: SettingsPageId,
-        push: Boolean = false,
+        parentPageId: SettingsPageId? = null,
     ) {
         val page = registry[pageId] ?: return
         if (page.custom && pageId !in host.inlinePages) {
             host.onOpenPage(pageId)
         } else {
             highlightedItemId = null
-            pageStack = if (push && pageStack.isNotEmpty()) pageStack + pageId.name else listOf(pageId.name)
+            pageStack = settingsPageStackOnNavigate(pageStack, pageId, parentPageId)
         }
     }
 
@@ -224,7 +224,7 @@ internal fun SharedSettingsRegistryScreen(
     ) {
         val gestureBackProgress =
             NavigationBackHandler(
-                enabled = !expanded && selectedPageName != null && !isBackSettling,
+                enabled = canNavigateBackFromSettings(pageStack, expanded) && !isBackSettling,
                 onBackCancelled = {
                     if (latestBackProgress > 0f) settleBack(0f)
                 },
@@ -303,7 +303,7 @@ internal fun SharedSettingsRegistryScreen(
                                     listState = pageListStates.getValue(page.id),
                                     host = host,
                                     highlightedItemId = highlightedItemId,
-                                    onNavigate = ::openPage,
+                                    onNavigate = { openPage(it, parentPageId = page.id) },
                                     onSettingValueChanged = { settingsRevision++ },
                                 )
                             }
@@ -336,7 +336,7 @@ internal fun SharedSettingsRegistryScreen(
                             host = host,
                             highlightedItemId = itemId,
                             onBack = ::closePage,
-                            onNavigate = { openPage(it, push = true) },
+                            onNavigate = { openPage(it, parentPageId = page.id) },
                             onSettingValueChanged = { settingsRevision++ },
                         )
                     }
