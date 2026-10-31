@@ -59,6 +59,7 @@ import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
@@ -636,7 +637,7 @@ private fun LazyItemScope.PlaylistSongItem(
                 onArtistClick = onArtistClick,
                 trailingContent = trailingContent,
                 showThumbnail = true,
-                clickableMetadata = false,
+                clickableMetadata = isDesktop,
             )
         }
     } else {
@@ -663,7 +664,7 @@ private fun LazyItemScope.PlaylistSongItem(
                     trailingContent = trailingContent,
                     modifier = modifier,
                     showThumbnail = true,
-                    clickableMetadata = false,
+                    clickableMetadata = isDesktop,
                     longClickEnabled = false,
                     leadingContent = {
                         ReorderMenu(
@@ -755,7 +756,7 @@ private fun PlaylistSuggestionItemRow(
                 onShowMenu = { onTrackMenuClick(song, offset + index) },
                 onArtistClick = onArtistClick,
                 showThumbnail = true,
-                clickableMetadata = false,
+                clickableMetadata = isDesktop,
             )
         }
     }

@@ -8,6 +8,8 @@ Settings fades and scales in and out like the shortcuts overlay, remaining mount
 
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
 
+Playlist artist names open the artist page when an artist ID and navigation callback are available, including in Liked Songs, reorder mode and suggestion rows. Check artist clicks in narrow and wide desktop windows, with reordering both off and on. Android and iOS playlist metadata remains non-clickable.
+
 Storage settings fill the detail pane with 16 dp horizontal and 28 dp vertical content padding, matching the other desktop settings pages. The shared mobile Storage layout keeps its separate width limit and spacing.
 
 In the wide Settings layout, Escape returns from a submenu to its parent tab before closing the modal. At the tab's top level, Escape closes Settings. Compact settings keep their page-by-page back navigation.
