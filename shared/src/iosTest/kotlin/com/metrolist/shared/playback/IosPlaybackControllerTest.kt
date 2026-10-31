@@ -2148,6 +2148,8 @@ class IosPlaybackControllerTest {
                         repository
                     }
                 for (autoLoad in listOf(false, true)) {
+                    // History survives queue replacement, so each policy case needs unseen candidates.
+                    val firstId = "first-$autoLoad"
                     Settings.shared.autoLoadMore = autoLoad
                     requests = 0
                     responses.clear()
@@ -2155,8 +2157,8 @@ class IosPlaybackControllerTest {
                         listOf(
                             radioResponse(listOf("seed", "blocked"), "first-page"),
                             radioResponse(listOf("blocked"), "second-page"),
-                            radioResponse(listOf("first", "first"), "third-page"),
-                            radioResponse(listOf("seed", "first", "blocked"), "fourth-page"),
+                            radioResponse(listOf(firstId, firstId), "third-page"),
+                            radioResponse(listOf("seed", firstId, "blocked"), "fourth-page"),
                             radioResponse(emptyList(), "fifth-page"),
                             radioResponse(listOf("last"), null),
                         ),
@@ -2165,7 +2167,7 @@ class IosPlaybackControllerTest {
                     runCurrent()
                     assertEquals(3, requests)
                     assertEquals(
-                        listOf("first"),
+                        listOf(firstId),
                         controller.state.value.suggestedTracks
                             .map { it.id },
                     )
@@ -2175,7 +2177,7 @@ class IosPlaybackControllerTest {
                     )
                     assertFalse(controller.state.value.isQueueLoading)
                     assertTrue(controller.canSkipNext)
-                    controller.playSuggestedTrack(song("first"))
+                    controller.playSuggestedTrack(song(firstId))
                     runCurrent()
                     assertEquals(if (autoLoad) 6 else 3, requests)
                     assertEquals(
@@ -2204,6 +2206,69 @@ class IosPlaybackControllerTest {
                 )
                 assertFalse(controller.state.value.isQueueLoading)
                 assertFalse(controller.canSkipNext)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                client.close()
+                runCurrent()
+                database.close()
+            }
+        }
+
+    @Test
+    fun radioQueueReplacementsPreferFreshSuggestionsButAllowExhaustedRepeats() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            responseDecodeDispatcher = dispatcher
+            Settings.shared.autoLoadMore = false
+            val responses =
+                ArrayDeque(
+                    listOf(
+                        radioResponse(listOf("seed", "recent"), "fresh-page"),
+                        radioResponse(listOf("seed", "recent"), "fresh-page"),
+                        radioResponse(listOf("recent", "fresh", "fresh"), null),
+                        radioResponse(listOf("seed", "recent"), null),
+                    ),
+                )
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine.create {
+                        this.dispatcher = dispatcher
+                        addHandler {
+                            requests++
+                            respond(responses.removeFirst(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                        }
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val repository = YouTubeRepository(InnerTube(client))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = dispatcher,
+                    ) { repository }
+                for ((expectedId, expectedRequests) in listOf("recent" to 1, "fresh" to 3, "recent" to 4)) {
+                    controller.startRadio(song("seed"))
+                    runCurrent()
+                    assertEquals(expectedRequests, requests)
+                    assertEquals(
+                        listOf(expectedId),
+                        controller.state.value.suggestedTracks
+                            .map { it.id },
+                    )
+                    assertEquals(listOf("seed"), player.songQueue.value.map { it.id })
+                    assertFalse(controller.state.value.isQueueLoading)
+                }
+                assertTrue(responses.isEmpty())
             } finally {
                 backgroundScope.cancel()
                 player.release()
@@ -2330,14 +2395,12 @@ class IosPlaybackControllerTest {
                         } else {
                             respond(
                                 radioResponse(
-                                    if (request == 1 ||
-                                        request == 4
-                                    ) {
-                                        listOf("seed", "suggestion", "remaining", "picked")
-                                    } else if (request == 8) {
-                                        listOf("late-policy")
-                                    } else {
-                                        listOf("stale")
+                                    // Fresh IDs keep policy checks independent of recommendation history.
+                                    when (request) {
+                                        1 -> listOf("seed", "suggestion", "remaining", "picked")
+                                        4 -> listOf("seed", "station-suggestion", "station-remaining", "station-picked")
+                                        8 -> listOf("late-policy")
+                                        else -> listOf("recommendation-$request")
                                     },
                                     continuation = "next-page".takeIf { request <= 9 },
                                 ),
@@ -2366,11 +2429,12 @@ class IosPlaybackControllerTest {
                     }
                 controller.playQueue(listOf(song("seed")), 0, "station")
                 runCurrent()
-                assertEquals(
-                    listOf("suggestion", "remaining", "picked"),
+                // Playback must follow the published order, which radio intentionally shuffles.
+                val initialSuggestions =
                     controller.state.value.suggestedTracks
-                        .map { it.id },
-                )
+                        .map { it.id }
+                assertEquals(listOf("suggestion", "remaining", "picked").sorted(), initialSuggestions.sorted())
+                val (firstId, remainingId, pickedId) = initialSuggestions
                 assertTrue(
                     controller.state.value.queueChips
                         .isNotEmpty(),
@@ -2379,8 +2443,8 @@ class IosPlaybackControllerTest {
                 assertTrue(MPRemoteCommandCenter.sharedCommandCenter().nextTrackCommand.enabled)
                 player.notifyPlaybackEnded()
                 runCurrent()
-                assertEquals("suggestion", player.currentSong.value?.id)
-                assertEquals(listOf("seed", "suggestion"), player.songQueue.value.map { it.id })
+                assertEquals(firstId, player.currentSong.value?.id)
+                assertEquals(listOf("seed", firstId), player.songQueue.value.map { it.id })
                 assertEquals(2, requests)
                 assertTrue(
                     decodeQueuePlaybackState(
@@ -2396,20 +2460,20 @@ class IosPlaybackControllerTest {
                 runCurrent()
                 assertEquals(MPRemoteCommandHandlerStatusCommandFailed, player.handleRemoteSkip(next = true))
                 runCurrent()
-                assertEquals("suggestion", player.currentSong.value?.id)
-                assertEquals(listOf("seed", "suggestion"), player.songQueue.value.map { it.id })
+                assertEquals(firstId, player.currentSong.value?.id)
+                assertEquals(listOf("seed", firstId), player.songQueue.value.map { it.id })
                 assertEquals(
-                    listOf("remaining", "picked"),
+                    initialSuggestions.drop(1),
                     controller.state.value.suggestedTracks
                         .map { it.id },
                 )
                 assertEquals(2, requests)
                 Snapshot.withMutableSnapshot { Settings.shared.autoLoadMore = true }
                 val chips = controller.state.value.queueChips
-                controller.playSuggestedTrack(song("picked"))
+                controller.playSuggestedTrack(song(pickedId))
                 runCurrent()
-                assertEquals("picked", player.currentSong.value?.id)
-                assertEquals(listOf("seed", "suggestion", "picked"), player.songQueue.value.map { it.id })
+                assertEquals(pickedId, player.currentSong.value?.id)
+                assertEquals(listOf("seed", firstId, pickedId), player.songQueue.value.map { it.id })
                 assertTrue(
                     decodeQueuePlaybackState(
                         Settings.shared.persistentPlaybackState,
@@ -2417,7 +2481,7 @@ class IosPlaybackControllerTest {
                     ).radioQueueFinite,
                 )
                 assertEquals(
-                    listOf("remaining"),
+                    listOf(remainingId),
                     controller.state.value.suggestedTracks
                         .map { it.id },
                 )
@@ -2427,12 +2491,12 @@ class IosPlaybackControllerTest {
                 assertTrue(continuationStarted.isCompleted)
                 controller.playSuggestedTrack(song("not-suggested"))
                 runCurrent()
-                assertEquals("picked", player.currentSong.value?.id)
+                assertEquals(pickedId, player.currentSong.value?.id)
                 assertTrue(MPRemoteCommandCenter.sharedCommandCenter().nextTrackCommand.enabled)
                 assertEquals(MPRemoteCommandHandlerStatusSuccess, player.handleRemoteSkip(next = true))
                 runCurrent()
-                assertEquals("remaining", player.currentSong.value?.id)
-                assertEquals(listOf("seed", "suggestion", "picked", "remaining"), player.songQueue.value.map { it.id })
+                assertEquals(remainingId, player.currentSong.value?.id)
+                assertEquals(listOf("seed", firstId, pickedId, remainingId), player.songQueue.value.map { it.id })
                 assertEquals(3, requests)
 
                 val album = (0..3).map { song("album-$it") }
@@ -2466,10 +2530,10 @@ class IosPlaybackControllerTest {
                 controller.playQueue(listOf(song("seed")), 0, "station")
                 runCurrent()
                 assertEquals(4, requests)
-                assertTrue(
+                val stationSuggestions =
                     controller.state.value.suggestedTracks
-                        .isNotEmpty(),
-                )
+                        .map { it.id }
+                assertEquals(listOf("station-suggestion", "station-remaining", "station-picked").sorted(), stationSuggestions.sorted())
                 val previousStation =
                     persistedState(Settings.shared)
                 controller.selectQueueChip("other")
@@ -2477,19 +2541,19 @@ class IosPlaybackControllerTest {
                 assertTrue(controller.state.value.isQueueLoading)
                 assertEquals(chips, controller.state.value.queueChips)
                 assertEquals(
-                    listOf("suggestion", "remaining", "picked"),
+                    stationSuggestions,
                     controller.state.value.suggestedTracks
                         .map { it.id },
                 )
                 player.notifyPlaybackEnded()
                 runCurrent()
-                assertEquals("suggestion", player.currentSong.value?.id)
+                assertEquals(stationSuggestions.first(), player.currentSong.value?.id)
                 chipReply.complete(Unit)
                 runCurrent()
                 assertFalse(controller.state.value.isQueueLoading)
                 assertEquals(chips, controller.state.value.queueChips)
                 assertEquals(
-                    listOf("remaining", "picked"),
+                    stationSuggestions.drop(1),
                     controller.state.value.suggestedTracks
                         .map { it.id },
                 )
@@ -2509,7 +2573,7 @@ class IosPlaybackControllerTest {
                         .id,
                 )
                 assertEquals(
-                    listOf("stale"),
+                    listOf("recommendation-6"),
                     controller.state.value.suggestedTracks
                         .map { it.id },
                 )
@@ -2553,7 +2617,7 @@ class IosPlaybackControllerTest {
                 runCurrent()
                 assertEquals(7, requests)
                 assertEquals(
-                    listOf("stale"),
+                    listOf("recommendation-7"),
                     controller.state.value.suggestedTracks
                         .map { it.id },
                 )
@@ -2579,7 +2643,7 @@ class IosPlaybackControllerTest {
                 policyContinuationReply.complete(Unit)
                 runCurrent()
                 assertEquals(
-                    listOf("stale"),
+                    listOf("recommendation-7"),
                     controller.state.value.suggestedTracks
                         .map { it.id },
                 )
@@ -2590,7 +2654,7 @@ class IosPlaybackControllerTest {
                 assertTrue(controller.canSkipNext)
                 player.notifyPlaybackEnded()
                 runCurrent()
-                assertEquals(listOf("seed", "stale"), player.songQueue.value.map { it.id })
+                assertEquals(listOf("seed", "recommendation-9"), player.songQueue.value.map { it.id })
                 assertEquals(9, requests)
                 assertFalse(
                     decodeQueuePlaybackState(
@@ -2638,8 +2702,9 @@ class IosPlaybackControllerTest {
                     }
                     runCurrent()
                     assertEquals(previousRequests + 1, requests)
+                    val recommendationId = "recommendation-${previousRequests + 1}"
                     assertEquals(
-                        listOf("stale"),
+                        listOf(recommendationId),
                         controller.state.value.suggestedTracks
                             .map { it.id },
                     )
@@ -2655,8 +2720,8 @@ class IosPlaybackControllerTest {
                     runCurrent()
                     player.notifyPlaybackEnded()
                     runCurrent()
-                    assertEquals("stale", player.currentSong.value?.id)
-                    assertEquals(album.map { it.id } + "stale", player.songQueue.value.map { it.id })
+                    assertEquals(recommendationId, player.currentSong.value?.id)
+                    assertEquals(album.map { it.id } + recommendationId, player.songQueue.value.map { it.id })
                     assertEquals(previousRequests + 1, requests)
                 }
             } finally {
