@@ -4,10 +4,12 @@ import com.metrolist.desktop.state.playback.AttestationRecoveryScope
 import com.metrolist.desktop.state.playback.DesktopAttestationRecoveryTracker
 import com.metrolist.desktop.state.playback.canUseDesktopVideoResource
 import com.metrolist.desktop.state.playback.counterpartPlaybackPosition
+import com.metrolist.desktop.state.playback.desktopStreamRecoveryHints
 import com.metrolist.desktop.state.playback.directPlaybackQueue
 import com.metrolist.desktop.state.playback.directPlaybackRecoveryHints
 import com.metrolist.desktop.state.playback.hasFreshVideoResource
 import com.metrolist.desktop.state.playback.isCurrentDesktopVideoLoad
+import com.metrolist.desktop.state.playback.isTokenlessSabrAttestationFailure
 import com.metrolist.desktop.state.playback.originalAudioResource
 import com.metrolist.desktop.state.playback.shouldCommitVideoCounterpartResolution
 import com.metrolist.desktop.state.playback.shouldDisableSabrForRecovery
@@ -17,6 +19,8 @@ import com.metrolist.desktop.state.playback.shouldRequestDesktopVideo
 import com.metrolist.desktop.state.playback.shouldResolveOriginalAudio
 import com.metrolist.desktop.state.playback.shouldSwitchToCounterpartAudio
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.sabr.SabrBootstrap
+import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartSegment
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
@@ -200,6 +204,54 @@ class DesktopVideoPlaybackPolicyTest {
             ),
         )
         assertEquals(0, tracker.trackedRefreshCount)
+    }
+
+    @Test
+    fun tokenlessAttestationRecoveryExcludesTheFailedProfileAndAllowsAttestedSabr() {
+        val bootstrap =
+            SabrBootstrap(
+                videoId = "video",
+                serverAbrStreamingUrl = "https://example.com/sabr",
+                videoPlaybackUstreamerConfig = byteArrayOf(1),
+                clientName = 101,
+                clientVersion = "1.02",
+                audioFormat = SabrFormatId(251),
+                discardVideoFormat = SabrFormatId(160),
+                discardVideoHeight = 144,
+                durationMs = 74_000,
+                contentLengthBytes = null,
+                mimeType = "audio/webm",
+            )
+        val resource =
+            PlaybackResource(
+                "video",
+                "sabr://video",
+                emptyMap(),
+                null,
+                null,
+                profileId = "VISIONOS_SABR__nopo",
+                sabrBootstrap = bootstrap,
+            )
+        val category = PlaybackFailureCategory.SABR_ATTESTATION
+        val action = PlaybackRecoveryAction.REFRESH_TOKEN
+        val hints = ContentHints(playbackClientOverrideId = "VISIONOS_SABR", isExplicit = true)
+
+        for (token in listOf(null, byteArrayOf())) {
+            val tokenless = resource.copy(sabrBootstrap = bootstrap.copy(poToken = token))
+            assertTrue(isTokenlessSabrAttestationFailure(category, tokenless))
+            val retryHints = desktopStreamRecoveryHints(hints, tokenless, category, action)
+            assertNull(retryHints.playbackClientOverrideId)
+            assertTrue(retryHints.allowSabr)
+            assertTrue(retryHints.isExplicit == true)
+        }
+
+        val tokenized = resource.copy(profileId = "WEB_SABR__po", sabrBootstrap = bootstrap.copy(poToken = byteArrayOf(1)))
+        assertFalse(isTokenlessSabrAttestationFailure(category, tokenized))
+        assertEquals("WEB_SABR", desktopStreamRecoveryHints(hints, tokenized, category, action).playbackClientOverrideId)
+        assertFalse(isTokenlessSabrAttestationFailure(PlaybackFailureCategory.SABR_PROTOCOL, resource))
+        assertFalse(isTokenlessSabrAttestationFailure(category, resource.copy(sabrBootstrap = null)))
+        assertFalse(isTokenlessSabrAttestationFailure(category, null))
+        assertFalse(desktopStreamRecoveryHints(hints, tokenized, category, PlaybackRecoveryAction.RETRY_CLIENT).allowSabr)
     }
 
     @Test

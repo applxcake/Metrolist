@@ -108,9 +108,9 @@ class DesktopTokenProvider internal constructor(
     private var pageBoundIdleJob: Job? = null
 
     @Volatile
-    private var sidecarFailed = false
+    private var pageBoundFallbackActivated = false
     private val activePageBoundRuntime: DesktopPoTokenJavaScriptRuntime?
-        get() = pageBoundRuntime?.takeIf { endpoint.managed && it.available && (!preferSidecar || sidecarFailed) }
+        get() = pageBoundRuntime?.takeIf { endpoint.managed && it.available && (!preferSidecar || pageBoundFallbackActivated) }
     private val pageBoundTokens = linkedMapOf<String, CachedPageBoundToken>()
     private var cacheVisitorData: String? = null
     private var cacheCookie: String? = null
@@ -172,9 +172,13 @@ class DesktopTokenProvider internal constructor(
                     }
                     if (!ensureServerRunning()) {
                         sidecarFailureCooldown.recordFailure(visitorData, cookie)
-                        val fallback = pageBoundRuntime?.takeIf { preferSidecar && !sidecarFailed && endpoint.managed && it.available }
+                        val fallback =
+                            pageBoundRuntime?.takeIf {
+                                preferSidecar && !pageBoundFallbackActivated && endpoint.managed &&
+                                    it.available
+                            }
                         if (fallback == null) return@withLock null
-                        sidecarFailed = true
+                        pageBoundFallbackActivated = true
                         YtLogger.w(TAG, "PO token sidecar unavailable, falling back to the page-bound WebView")
                         return@withLock pageBoundToken(fallback, videoId, visitorData, cookie)
                     }
@@ -283,6 +287,8 @@ class DesktopTokenProvider internal constructor(
 
     override suspend fun invalidateAttestation() {
         mutex.withLock {
+            // A working sidecar can still mint tokens that fail stream attestation.
+            pageBoundFallbackActivated = true
             pageBoundIdleJob?.cancel()
             pageBoundTokens.clear()
             resetPageBoundMinter()

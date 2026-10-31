@@ -294,6 +294,32 @@ internal class DesktopAttestationRecoveryTracker(
     }
 }
 
+internal fun isTokenlessSabrAttestationFailure(
+    category: PlaybackFailureCategory,
+    resource: PlaybackResource?,
+): Boolean =
+    category == PlaybackFailureCategory.SABR_ATTESTATION &&
+        resource?.sabrBootstrap?.let { it.poToken?.isNotEmpty() != true } == true
+
+internal fun desktopStreamRecoveryHints(
+    hints: ContentHints,
+    resource: PlaybackResource?,
+    category: PlaybackFailureCategory,
+    action: PlaybackRecoveryAction,
+): ContentHints {
+    val retryHints =
+        hints.copy(
+            playbackClientOverrideId =
+                resource
+                    ?.profileId
+                    ?.let(PlaybackClientCatalog::manifestIdFromProfileId)
+                    ?.takeIf {
+                        action == PlaybackRecoveryAction.REFRESH_TOKEN && !isTokenlessSabrAttestationFailure(category, resource)
+                    },
+        )
+    return if (shouldDisableSabrForRecovery(category, action)) directPlaybackRecoveryHints(retryHints) else retryHints
+}
+
 internal fun shouldDisableSabrForRecovery(
     category: PlaybackFailureCategory,
     action: PlaybackRecoveryAction,
@@ -1273,6 +1299,7 @@ object PlayerState {
                         (
                             category == PlaybackFailureCategory.CDN_FORBIDDEN ||
                                 category == PlaybackFailureCategory.SABR_PROTOCOL ||
+                                isTokenlessSabrAttestationFailure(category, resource) ||
                                 action == PlaybackRecoveryAction.RETRY_CLIENT
                         )
                     ) {
@@ -1312,21 +1339,7 @@ object PlayerState {
                                 else -> {}
                             }
                             budget = budget.consumeRequest()
-                            val retryHints =
-                                hints
-                                    .copy(
-                                        playbackClientOverrideId =
-                                            resource
-                                                ?.profileId
-                                                ?.let(PlaybackClientCatalog::manifestIdFromProfileId)
-                                                ?.takeIf { action == PlaybackRecoveryAction.REFRESH_TOKEN },
-                                    ).let {
-                                        if (shouldDisableSabrForRecovery(category, action)) {
-                                            directPlaybackRecoveryHints(it)
-                                        } else {
-                                            it
-                                        }
-                                    }
+                            val retryHints = desktopStreamRecoveryHints(hints, resource, category, action)
                             try {
                                 withContext(Dispatchers.IO) {
                                     resolver.refresh(videoId, retryHints, playbackAudioQuality(), sourceSong = track)

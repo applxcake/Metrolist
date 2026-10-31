@@ -1,7 +1,10 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.potoken.PoTokenException
 import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
+import com.metrolist.innertubex.extraction.strategy.ClientSelectionRequest
+import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -24,6 +27,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -254,6 +258,77 @@ class DesktopTokenProviderTest {
             assertEquals("token-video", tokens.streamingDataToken)
             assertTrue(runtime.scripts.isEmpty())
             provider.close()
+        }
+
+    @Test
+    fun sidecarSuccessThenAttestationRejectionActivatesWebViewForRecoveryAndFollowingTracks() =
+        runBlocking {
+            val sidecarRequests = AtomicInteger()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        when {
+                            request.url.encodedPath == "/ping" -> {
+                                respond("pong")
+                            }
+
+                            request.url.encodedPath == "/get_pot" -> {
+                                sidecarRequests.incrementAndGet()
+                                val binding = if ("visitor" in (request.body as TextContent).text) "visitor" else "video"
+                                respond("""{"poToken":"token-$binding","contentBinding":"$binding"}""")
+                            }
+
+                            request.url.encodedPath == "/watch" -> {
+                                respond(pageAttestation())
+                            }
+
+                            request.url.host == "www.gstatic.com" -> {
+                                respond("interpreter-source")
+                            }
+
+                            request.url.encodedPath == "/api/jnn/v1/GenerateIT" -> {
+                                respond("[\"AQID\",1200]")
+                            }
+
+                            else -> {
+                                error("Unexpected request: ${request.url}")
+                            }
+                        }
+                    },
+                )
+            val runtime = ScriptedDesktopPoTokenRuntime()
+            val provider = DesktopTokenProvider(client, providerUrl = null, pageBoundRuntime = runtime, preferSidecar = true)
+            try {
+                assertEquals("token-video", provider.getPoToken("video", "visitor", null)?.streamingDataToken)
+                assertEquals(setOf(PoTokenProviderKind.WEB_BOTGUARD), provider.capabilities.providers)
+                assertTrue(runtime.scripts.isEmpty())
+
+                provider.invalidateAttestation()
+
+                assertTrue(PoTokenProviderKind.WEBPAGE_ATTESTATION in provider.capabilities.providers)
+                assertTrue(provider.capabilities.usesWebView)
+                val candidates =
+                    ContentAwareFallbackStrategy()
+                        .selectClients(
+                            ClientSelectionRequest(
+                                hints = ContentHints(isExplicit = true),
+                                authenticated = true,
+                                availablePoTokenProviders = provider.capabilities.providers,
+                                webViewAvailable = provider.capabilities.usesWebView,
+                                excludedClients = setOf("VISIONOS_SABR__nopo"),
+                            ),
+                        ).candidates
+                        .map { it.manifest?.id }
+                assertTrue("WEB_SABR" in candidates)
+                assertFalse("VISIONOS_SABR" in candidates)
+                assertEquals("BAUG", provider.getPoToken("video", "visitor", null)?.streamingDataToken)
+                assertEquals("BAUG", provider.getPoToken("next-video", "visitor", null)?.streamingDataToken)
+                assertEquals(2, sidecarRequests.get())
+                assertEquals(1, runtime.minterCount)
+            } finally {
+                provider.close()
+                client.close()
+            }
         }
 
     @Test
