@@ -17,6 +17,8 @@ import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
@@ -26,6 +28,7 @@ import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -204,6 +207,27 @@ object LyricsState {
                     currentLyricsOffsetMs = offsetMs
                     if (cachedMiss != null) return@launch
                     isLyricsLoading = true
+                    val publicationContext = currentCoroutineContext()
+
+                    suspend fun publishLyrics(result: LyricsWithProvider?): MlxDocument? {
+                        if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return null
+                        val document = withContext(Dispatchers.Default) { result?.lyrics?.let(LyricsUtils::parseMlxDocument) }
+                        val parsed =
+                            document?.lines
+                                ?: withContext(Dispatchers.Default) { result?.lyrics?.let(LyricsUtils::parseLyrics).orEmpty() }
+                        if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return null
+                        lyricsRetimingJob?.cancel()
+                        if (currentLyrics == null) currentLyricsOffsetMs = offsetMs
+                        currentLyrics = result?.lyrics
+                        currentLyricsAgents = document?.agents ?: emptyMap()
+                        val mlxSongwriters = document?.song?.songwriters.orEmpty()
+                        currentLyricsSongwriters = mlxSongwriters
+                        currentLyricsEntries = parsed
+                        currentLyricsProvider = result?.provider
+                        mvLyricsRetimed = false
+                        isLyricsLoading = false
+                        return document
+                    }
                     val result =
                         withContext(Dispatchers.IO) {
                             lyricsRepository.getLyrics(
@@ -215,6 +239,9 @@ object LyricsState {
                                 preferredProviders = preferred,
                                 skipCache = skipCache,
                                 isVideoContext = isVideoContext,
+                                onLyricsAvailable = { candidate ->
+                                    withContext(publicationContext) { publishLyrics(candidate) }
+                                },
                             )
                         }
 
@@ -227,19 +254,10 @@ object LyricsState {
                         return@launch
                     }
 
-                    val document = withContext(Dispatchers.Default) { result.lyrics.let(LyricsUtils::parseMlxDocument) }
-                    val parsed =
-                        document?.lines
-                            ?: withContext(Dispatchers.Default) { result.lyrics.let(LyricsUtils::parseLyrics) }
-                    if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
-                    currentLyrics = result.lyrics
-                    currentLyricsAgents = document?.agents ?: emptyMap()
+                    val document = publishLyrics(result)
+                    val parsed = currentLyricsEntries
                     val mlxSongwriters = document?.song?.songwriters.orEmpty()
-                    currentLyricsSongwriters = mlxSongwriters
-                    currentLyricsEntries = parsed
-                    currentLyricsProvider = result.provider
-                    currentLyricsOffsetMs = offsetMs
-                    mvLyricsRetimed = false
+                    if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
 
                     if (mlxSongwriters.isEmpty()) {
                         val ytSongwriters = withContext(Dispatchers.IO) { lyricsRepository.getSongwriters(song.id) }

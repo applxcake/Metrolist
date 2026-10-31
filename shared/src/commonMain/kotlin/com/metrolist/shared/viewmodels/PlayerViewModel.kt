@@ -32,6 +32,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
+import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
@@ -1343,6 +1344,42 @@ class PlayerViewModel(
                 try {
                     val currentSong = _uiState.value.currentSong
                     val isVideo = _uiState.value.isVideoModeActive || currentSong?.isVideoSong == true
+                    val publicationContext = currentCoroutineContext()
+                    val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
+                    val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
+
+                    suspend fun publishLyrics(result: LyricsWithProvider?): MlxDocument? {
+                        if (!isCurrentLyricsRequest(songId, requestId)) return null
+                        val rawLyrics = result?.lyrics
+                        val lyricsDoc =
+                            withContext(Dispatchers.Default) {
+                                rawLyrics?.let(LyricsUtils::parseMlxDocument)
+                            }
+                        val parsedLyrics = lyricsDoc?.lines.orEmpty()
+                        if (!isCurrentLyricsRequest(songId, requestId)) return null
+
+                        retimeLyricsJob?.cancel()
+                        val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
+                        _uiState.value =
+                            _uiState.value.copy(
+                                lyrics = parsedLyrics,
+                                lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
+                                lyricsSongwriters = mlxSongwriters,
+                                rawLyrics = rawLyrics,
+                                rawLyricsProvider = result?.provider,
+                                lyricsUserSelected = result?.isUserSelected == true,
+                                lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
+                                lyricsOffsetMs = if (loaded) _uiState.value.lyricsOffsetMs else lyricsOffsetMs,
+                                isLyricsLoading = false,
+                                manualAiTranslationEnabled = forceAiTranslation,
+                                mvLyricsRetimed = false,
+                            )
+                        loaded = parsedLyrics.isNotEmpty()
+                        return lyricsDoc
+                    }
+                    val onLyricsAvailable: suspend (LyricsWithProvider) -> Unit = { candidate ->
+                        withContext(publicationContext) { publishLyrics(candidate) }
+                    }
                     val result =
                         withContext(Dispatchers.Default) {
                             if (currentSong?.id == songId && currentSong.isVideoSong) {
@@ -1353,6 +1390,7 @@ class PlayerViewModel(
                                     duration = duration,
                                     album = album,
                                     skipCache = skipCache,
+                                    onLyricsAvailable = onLyricsAvailable,
                                 ) ?: lyricsRepository.getLyrics(
                                     videoId = songId,
                                     title = title,
@@ -1360,6 +1398,7 @@ class PlayerViewModel(
                                     duration = duration,
                                     album = album,
                                     skipCache = skipCache,
+                                    onLyricsAvailable = onLyricsAvailable,
                                     isVideoContext = true,
                                     preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong.musicVideoType, title),
                                 )
@@ -1371,39 +1410,16 @@ class PlayerViewModel(
                                     duration = duration,
                                     album = album,
                                     skipCache = skipCache,
+                                    onLyricsAvailable = onLyricsAvailable,
                                     isVideoContext = isVideo,
                                     preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title),
                                 )
                             }
                         }
-                    val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
-                    val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
-                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-
-                    val rawLyrics = result?.lyrics
-                    val lyricsDoc =
-                        withContext(Dispatchers.Default) {
-                            rawLyrics?.let(LyricsUtils::parseMlxDocument)
-                        }
+                    val lyricsDoc = publishLyrics(result)
                     val parsedLyrics = lyricsDoc?.lines.orEmpty()
-                    loaded = parsedLyrics.isNotEmpty()
-                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-
                     val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
-                    _uiState.value =
-                        _uiState.value.copy(
-                            lyrics = parsedLyrics,
-                            lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
-                            lyricsSongwriters = mlxSongwriters,
-                            rawLyrics = rawLyrics,
-                            rawLyricsProvider = result?.provider,
-                            lyricsUserSelected = result?.isUserSelected == true,
-                            lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
-                            lyricsOffsetMs = lyricsOffsetMs,
-                            isLyricsLoading = false,
-                            manualAiTranslationEnabled = forceAiTranslation,
-                            mvLyricsRetimed = false,
-                        )
+                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                     if (mlxSongwriters.isEmpty()) {
                         val ytWriters = lyricsRepository.getSongwriters(songId)
                         if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {

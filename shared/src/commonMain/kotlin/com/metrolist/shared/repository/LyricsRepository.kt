@@ -263,6 +263,7 @@ class LyricsRepository(
         skipCache: Boolean = false,
         isVideoContext: Boolean = false,
         preferVideoProviders: Boolean = false,
+        onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
     ): LyricsWithProviderModel? {
         val lookupKey = lyricsLookupKey(videoId, title, artist, duration, album, preferredProviders, isVideoContext, preferVideoProviders)
         val providers = lookupKey.providers
@@ -289,7 +290,7 @@ class LyricsRepository(
         var bestProviderIndex = Int.MAX_VALUE
         var hadProviderFailure = false
 
-        fun acceptFetch(
+        suspend fun acceptFetch(
             fetch: ProviderLyricsFetch,
             providerIndex: Int,
         ) {
@@ -307,6 +308,8 @@ class LyricsRepository(
                     finalResult = candidate
                     bestTimingKind = timingKind
                     bestProviderIndex = providerIndex
+                    currentCoroutineContext().ensureActive()
+                    onLyricsAvailable(candidate)
                 }
             }
         }
@@ -531,6 +534,7 @@ class LyricsRepository(
         duration: Long?,
         album: String? = null,
         skipCache: Boolean = false,
+        onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
     ): LyricsWithProviderModel? {
         if (!skipCache) {
             databaseDao
@@ -554,6 +558,8 @@ class LyricsRepository(
                 if (bestResult == null || timingKind > bestTimingKind) {
                     bestResult = result
                     bestTimingKind = timingKind
+                    currentCoroutineContext().ensureActive()
+                    onLyricsAvailable(result)
                 }
                 if (provider == LyricsProvider.YOUTUBESUBTITLE) return result
                 if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) return bestResult

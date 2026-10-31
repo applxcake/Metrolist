@@ -579,6 +579,148 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun automaticResultsArriveBeforeSlowerProvidersAndOnlyImprove() =
+        runTest {
+            val providers =
+                listOf(
+                    LyricsProvider.LRCLIB,
+                    LyricsProvider.SIMPMUSIC,
+                    LyricsProvider.KUGOU,
+                    LyricsProvider.BETTERLYRICS,
+                    LyricsProvider.LYRICSPLUS,
+                )
+            val results =
+                listOf(
+                    "[ar:Metadata without lyrics]",
+                    "Usable plain lyrics",
+                    "[00:01]Usable synced lyrics",
+                    "Another plain result",
+                    MlxBuilder()
+                        .meta("Words")
+                        .line(1_000, 2_000, words = listOf(MlxWord("Sung words", 1_000, 2_000)))
+                        .build(),
+                )
+            val updates = mutableListOf<Pair<Long, LyricsWithProvider>>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider {
+                        if (provider == LyricsProvider.LYRICSPLUS) {
+                            assertEquals(listOf(results[1], results[2]), updates.map { it.second.lyrics })
+                            delay(5_000)
+                        }
+                        return LyricsWithProvider(results[providers.indexOf(provider)], provider.name)
+                    }
+                }
+            HttpClient(MockEngine { error("No network expected") }).use { client ->
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        "video",
+                        "Title",
+                        "Artist",
+                        null,
+                        preferredProviders = providers,
+                        onLyricsAvailable = { updates += testScheduler.currentTime to it },
+                    )
+                assertEquals(listOf(0L, 0L, 5_000L), updates.map { it.first })
+                assertEquals(listOf(results[1], results[2], results[4]), updates.map { it.second.lyrics })
+                assertEquals(updates.last().second, result)
+            }
+        }
+
+    @Test
+    fun usableLyricsArePublishedBeforeTwoLaterProvidersTimeOut() =
+        runTest {
+            val updates = mutableListOf<LyricsWithProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider {
+                        if (provider == LyricsProvider.LRCLIB) return LyricsWithProvider("[00:01]Available lyrics", provider.name)
+                        assertEquals("[00:01]Available lyrics", updates.single().lyrics)
+                        awaitCancellation()
+                    }
+                }
+            HttpClient(MockEngine { error("No network expected") }).use { client ->
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        "video",
+                        "Title",
+                        "Artist",
+                        null,
+                        preferredProviders = listOf(LyricsProvider.LRCLIB, LyricsProvider.KUGOU, LyricsProvider.LYRICSPLUS),
+                        onLyricsAvailable = {
+                            assertEquals(0L, testScheduler.currentTime)
+                            updates += it
+                        },
+                    )
+                assertEquals(20_000L, testScheduler.currentTime)
+                assertEquals(updates.single(), result)
+            }
+        }
+
+    @Test
+    fun videoSpecificLyricsArePublishedBeforeLaterProvidersTimeOut() =
+        runTest {
+            val updates = mutableListOf<LyricsWithProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? =
+                        when (provider) {
+                            LyricsProvider.YOUTUBESUBTITLE -> {
+                                null
+                            }
+
+                            LyricsProvider.YOUTUBE -> {
+                                LyricsWithProvider("[00:01]Video lyrics", provider.name)
+                            }
+
+                            else -> {
+                                assertEquals("[00:01]Video lyrics", updates.single().lyrics)
+                                awaitCancellation()
+                            }
+                        }
+                }
+            HttpClient(MockEngine { error("No network expected") }).use { client ->
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getVideoSpecificLyrics(
+                        "video",
+                        "Title",
+                        "Artist",
+                        null,
+                        onLyricsAvailable = {
+                            assertEquals(0L, testScheduler.currentTime)
+                            updates += it
+                        },
+                    )
+                assertTrue(testScheduler.currentTime >= 10_000L)
+                assertEquals(updates.single(), result)
+            }
+        }
+
+    @Test
     fun explicitProviderSearchWaitsForEarlierProviderTimeout() =
         runTest {
             val lyrics = MlxBuilder().meta("Fallback").line(1_000, "Fallback").build()

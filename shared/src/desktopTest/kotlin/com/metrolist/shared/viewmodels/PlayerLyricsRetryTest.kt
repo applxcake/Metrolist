@@ -168,7 +168,13 @@ class PlayerLyricsRetryTest {
                         calls.incrementAndGet()
                         fetched.complete(Unit)
                         check(available.get()) { "Offline" }
-                        return LyricsWithProvider("[00:01.00]Recovered lyrics", provider.name)
+                        return LyricsWithProvider(
+                            MlxBuilder()
+                                .meta(provider.name)
+                                .line(1_000, 2_000, words = listOf(MlxWord("Recovered lyrics", 1_000, 2_000)))
+                                .build(),
+                            provider.name,
+                        )
                     }
                 }
             try {
@@ -510,7 +516,118 @@ class PlayerLyricsRetryTest {
             assertEquals(300, vm.uiState.value.lyricsOffsetMs)
         }
 
+    @Test
+    fun automaticLyricsDisplayBeforeLaterQualityUpgrade() {
+        val requested = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val words =
+            MlxBuilder()
+                .meta("Words")
+                .line(1_000, 2_000, words = listOf(MlxWord("Better words", 1_000, 2_000)))
+                .build()
+        withLyricsPlayer(
+            audioResponse = { provider ->
+                if (provider == LyricsProvider.LRCLIB) {
+                    LyricsWithProvider("[00:01]Early lyrics", "LRCLIB")
+                } else {
+                    requested.complete(Unit)
+                    release.await()
+                    LyricsWithProvider(words, "LYRICSPLUS")
+                }
+            },
+        ) { vm, controller, database, _ ->
+            val song = requireNotNull(controller.state.value.currentSong)
+            vm.loadLyrics(song.id, song.title)
+            withTimeout(5_000) { requested.await() }
+            assertEquals(
+                "Early lyrics",
+                vm.uiState.value.lyrics
+                    .single()
+                    .text,
+            )
+            assertFalse(vm.uiState.value.isLyricsLoading)
+            vm.setLyricsOffset(song.id, 450)
+            release.complete(Unit)
+            withTimeout(5_000) { vm.uiState.first { it.rawLyrics == words } }
+            withTimeout(5_000) { database.dao().lyrics(song.id).first { it?.lyrics == words } }
+            assertEquals(LyricsTimingKind.WORD_SYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
+            assertEquals(450, vm.uiState.value.lyricsOffsetMs)
+        }
+    }
+
+    @Test
+    fun manualSelectionCancelsAutomaticQualityUpgrade() {
+        val requested = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        withLyricsPlayer(
+            audioResponse = { provider ->
+                if (provider == LyricsProvider.LRCLIB) {
+                    LyricsWithProvider("[00:01]Early lyrics", "LRCLIB")
+                } else {
+                    requested.complete(Unit)
+                    withContext(NonCancellable) { release.await() }
+                    LyricsWithProvider(
+                        MlxBuilder()
+                            .meta("Late")
+                            .line(1_000, 2_000, words = listOf(MlxWord("Late automatic lyrics", 1_000, 2_000)))
+                            .build(),
+                        "LYRICSPLUS",
+                    )
+                }
+            },
+        ) { vm, controller, database, _ ->
+            val song = requireNotNull(controller.state.value.currentSong)
+            vm.loadLyrics(song.id, song.title)
+            withTimeout(5_000) { requested.await() }
+            assertEquals(
+                "Early lyrics",
+                vm.uiState.value.lyrics
+                    .single()
+                    .text,
+            )
+            vm.selectLyricsProviderResult(
+                song.id,
+                LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "My chosen lyrics", LyricsTimingKind.UNSYNCED),
+            )
+            release.complete(Unit)
+            withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == "My chosen lyrics" } }
+            assertEquals("My chosen lyrics", database.dao().cachedLyrics(song.id)?.lyrics)
+            assertEquals("Chosen", vm.uiState.value.lyricsProvider)
+        }
+    }
+
+    @Test
+    fun changingTracksCancelsAutomaticQualityUpgrade() {
+        val requested = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        withLyricsPlayer(
+            audioResponse = { provider ->
+                if (provider == LyricsProvider.LRCLIB) {
+                    LyricsWithProvider("[00:01]Early lyrics", "LRCLIB")
+                } else {
+                    requested.complete(Unit)
+                    withContext(NonCancellable) { release.await() }
+                    LyricsWithProvider("[00:02]Stale lyrics", "LYRICSPLUS")
+                }
+            },
+        ) { vm, controller, _, _ ->
+            val song = requireNotNull(controller.state.value.currentSong)
+            vm.loadLyrics(song.id, song.title)
+            withTimeout(5_000) { requested.await() }
+            controller.state.value = controller.state.value.copy(currentSong = song.copy(id = "other"))
+            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == "other" } }
+            release.complete(Unit)
+            vm.selectLyricsProviderResult(
+                "other",
+                LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "Other song lyrics", LyricsTimingKind.UNSYNCED),
+            )
+            withTimeout(5_000) { vm.uiState.first { it.rawLyrics == "Other song lyrics" } }
+            assertEquals("Chosen", vm.uiState.value.lyricsProvider)
+        }
+    }
+
     private fun withLyricsPlayer(
+        audioResponse: (suspend (LyricsProvider) -> LyricsWithProvider?)? = null,
         videoResponse: suspend () -> LyricsWithProvider = { LyricsWithProvider("[00:20]Automatic video lyrics", "SimpMusic") },
         block: suspend (PlayerViewModel, TestController, MusicDatabase, ConcurrentLinkedQueue<String>) -> Unit,
     ) = runBlocking {
@@ -518,6 +635,10 @@ class PlayerLyricsRetryTest {
         Settings.shared.enableAnimatedCovers = false
         Settings.shared.lyricsRomanizationEnabled = false
         Settings.shared.lyricsAiTranslationEnabled = false
+        if (audioResponse != null) {
+            Settings.shared.lyricsProviderOrder = "LRCLIB,LYRICSPLUS"
+            Settings.shared.lyricsEnabledProviders = "LRCLIB,LYRICSPLUS"
+        }
         val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         val client = HttpClient(MockEngine { error("Unexpected network request") })
@@ -538,12 +659,13 @@ class PlayerLyricsRetryTest {
                     isVideoContext: Boolean,
                 ): LyricsWithProvider? {
                     requests.add("$videoId:$provider")
+                    if (videoId == "song" && audioResponse != null) return audioResponse(provider)
                     return if (videoId == "video" && provider != LyricsProvider.UNISON) videoResponse() else null
                 }
             }
         try {
             val song = SongItem("song", "Song", null, emptyList(), AlbumTiny("album", "Album"), musicVideoType = "MUSIC_VIDEO_TYPE_ATV")
-            database.dao().saveLyrics(LyricsEntity(song.id, "[00:01]Automatic audio lyrics", "LRCLIB"))
+            if (audioResponse == null) database.dao().saveLyrics(LyricsEntity(song.id, "[00:01]Automatic audio lyrics", "LRCLIB"))
             val controller = TestController(song)
             val vm =
                 withContext(dispatcher) {
