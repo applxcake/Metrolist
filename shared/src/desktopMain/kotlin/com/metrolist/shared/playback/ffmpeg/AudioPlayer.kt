@@ -68,7 +68,7 @@ class AudioPlayer(
     private var acceptingSeeks = false
 
     @Volatile
-    private var frameQueue = LinkedBlockingQueue<QueuedAudioFrame>(15) // ~300ms frame buffer
+    private var frameQueue = LinkedBlockingQueue<QueuedAudioFrame>(DEFAULT_FRAME_QUEUE_CAPACITY)
 
     private data class QueuedAudioFrame(
         val data: ByteArray?,
@@ -157,7 +157,7 @@ class AudioPlayer(
     ): Boolean {
         close()
         closeStarted.set(false)
-        frameQueue = LinkedBlockingQueue(15)
+        frameQueue = LinkedBlockingQueue(DEFAULT_FRAME_QUEUE_CAPACITY)
         playbackFailed.set(false)
         lastPrepareFailure = null
         failureSource = null
@@ -758,7 +758,8 @@ class AudioPlayer(
     }
 }
 
-private const val DEFAULT_PREBUFFER_FRAMES = 3
+private const val DEFAULT_FRAME_QUEUE_CAPACITY = 150
+private const val DEFAULT_PREBUFFER_FRAMES = 25
 private const val PCM_BYTES_PER_SAMPLE = 2
 
 internal fun awaitAudioDrain(

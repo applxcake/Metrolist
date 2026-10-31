@@ -82,7 +82,7 @@ class AudioRenderer private constructor(
     private val safeLock = Object()
 
     init {
-        val latency = 0.15 // 150ms buffer for OS/GC protection
+        val latency = 0.4 // 400ms buffer for OS/GC protection
         val bufferSize = (latency * audioFormat.sampleRate * audioFormat.frameSize).toInt()
         line =
             lineFactory(audioFormat, bufferSize).apply {
