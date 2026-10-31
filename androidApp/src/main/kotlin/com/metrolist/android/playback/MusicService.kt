@@ -1910,6 +1910,7 @@ class MusicService :
         enqueueOrStartQueue(
             songs = songs,
             currentSong = player.currentSong.value,
+            preventDuplicates = Settings.shared.preventDuplicateTracksInQueue,
             startQueue = { additions, startPlaying ->
                 val prepared = additions.map(SongItem::asManuallyAddedQueueItem)
                 replaceQueueSession(prepared, 0, null, finite = true) {

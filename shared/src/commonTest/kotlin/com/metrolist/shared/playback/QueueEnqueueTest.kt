@@ -19,6 +19,7 @@ class QueueEnqueueTest {
                     enqueueOrStartQueue(
                         songs,
                         currentSong,
+                        preventDuplicates = true,
                         startQueue = { additions, startPlaying ->
                             queue.setQueue(additions)
                             currentSong = queue.currentSong()
@@ -60,6 +61,7 @@ class QueueEnqueueTest {
             enqueueOrStartQueue(
                 listOf(song("added")),
                 current,
+                preventDuplicates = false,
                 startQueue = { _, _ -> error("A paused, buffering, or playing current item must be retained") },
                 enqueue = { additions ->
                     if (playNext) queue.playNext(additions) else queue.addToQueue(additions)
@@ -79,9 +81,44 @@ class QueueEnqueueTest {
         enqueueOrStartQueue(
             emptyList(),
             null,
+            preventDuplicates = true,
             startQueue = { _, _ -> error("Empty input must not start a queue") },
             enqueue = { error("Empty input must not mutate a queue") },
         )
+    }
+
+    @Test
+    fun startingEmptyOrDismissedQueueRespectsDuplicatePreferenceForBothActions() {
+        val first = song("first")
+        val second = song("second")
+        val additions = listOf(first, first.copy(title = "repeated"), second, first, second)
+        for (retained in listOf(emptyList(), listOf(song("old"), first))) {
+            for (playNext in listOf(false, true)) {
+                for (preventDuplicates in listOf(false, true)) {
+                    val queue = MusicQueue().apply { setQueue(retained) }
+                    val requests = mutableListOf<Pair<SongItem, Boolean>>()
+                    enqueueOrStartQueue(
+                        additions,
+                        currentSong = null,
+                        preventDuplicates = preventDuplicates,
+                        startQueue = { songs, startPlaying ->
+                            queue.setQueue(songs)
+                            requests += assertNotNull(queue.currentSong()) to startPlaying
+                        },
+                        enqueue = { songs ->
+                            if (playNext) {
+                                queue.playNext(songs, preventDuplicates)
+                            } else {
+                                queue.addToQueue(songs, preventDuplicates)
+                            }
+                        },
+                    )
+                    assertEquals(if (preventDuplicates) listOf(first, second) else additions, queue.items.value)
+                    assertEquals(0, queue.currentIndex.value)
+                    assertEquals(first to false, requests.single())
+                }
+            }
+        }
     }
 
     private fun song(id: String) = SongItem(id = id, title = id, thumbnail = null, artists = emptyList(), album = null)

@@ -2964,6 +2964,7 @@ object PlayerState {
         enqueueOrStartQueue(
             songs = songs,
             currentSong = currentTrack,
+            preventDuplicates = Settings.shared.preventDuplicateTracksInQueue,
             startQueue = { additions, startPlaying ->
                 replaceQueue(additions)
                 val track = queue.currentItem() ?: return@enqueueOrStartQueue
