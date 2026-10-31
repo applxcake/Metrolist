@@ -4,8 +4,8 @@
     <string name="song_cache_location_custom">Custom folder</string>
     <!-- Translators: Supporting text beneath the custom download folder option in the storage settings. -->
     <string name="song_cache_location_custom_desc">Folder selected with the Storage Access Framework</string>
-    <string name="bitrate_value">%1$d kbps</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbps</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">This playlist contains local files or direct URLs that Android cannot access. Import a playlist containing YouTube links, or choose the local files on desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Local audio files can only be imported into a local playlist.</string>
     <string name="import_error_file_read_failed">Could not read the playlist file. Choose it again and grant file access.</string>
@@ -21,9 +21,9 @@
 <string name="audio_boost">Preamp</string>
 <string name="equalizer_usage_warning">The Metrolist team assumes no responsibility for your use of MetroEQ.</string>
 <string name="equalizer_create_custom">Create custom EQ</string>
-<string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
+<string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
 <string name="metroeq_q_value">Q: %1$s</string>
-<string name="metroeq_frequency_value">%1$s Hz</string>
+<string name="metroeq_frequency_value">%1$s Hz</string>
 <string name="metroeq_profiles">Saved profiles</string>
 <string name="metroeq_preset_treble">Treble boost</string>
 <string name="metroeq_preset_flat">Flat</string>
@@ -31,7 +31,7 @@
 <string name="metroeq_preset_v_shape">V-shaped</string>
 <string name="metroeq_profile_name">Profile name</string>
 <string name="metroeq_custom_profile">Custom profile</string>
-<string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
+<string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
 <string name="metroeq_preset_vocal">Vocals</string>
 <string name="metroeq">MetroEQ</string>
 <string name="metroeq_preset_rock">Rock</string>

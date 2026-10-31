@@ -82,7 +82,7 @@
     <string name="bitrate">Bithastighet</string>
     <string name="sample_rate">Samplingsfrekvens</string>
     <string name="loudness">Högljuddhet</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volym</string>
     <string name="file_size">Filstorlek</string>
     <string name="unknown">Okänd</string>
@@ -108,21 +108,21 @@
         <item quantity="other">%1$d album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d vecka</item>
-        <item quantity="other">%1$d veckor</item>
+        <item quantity="one">%1$d vecka</item>
+        <item quantity="other">%1$d veckor</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d månad</item>
-        <item quantity="other">%1$d månader</item>
+        <item quantity="one">%1$d månad</item>
+        <item quantity="other">%1$d månader</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d år</item>
-        <item quantity="other">%1$d år</item>
+        <item quantity="one">%1$d år</item>
+        <item quantity="other">%1$d år</item>
     </plurals>
     <string name="undo">Ångra</string>
     <string name="lyrics_not_found">Låttexten hittades inte</string>
     <string name="sleep_timer">Insomningstimer</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Slut på den aktuella låten</string>
     <string name="sleep_timer_fade_out">Tona ut ljudet</string>
     <string name="sleep_timer_fade_out_enabled">Ljudet tonas ner under den sista minuten.</string>
@@ -138,8 +138,8 @@
     <string name="queue_loading">Läser in kö…</string>
     <string name="calculating">Beräknar…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d spår · %2$s</item>
-        <item quantity="other">%1$d spår · %2$s</item>
+        <item quantity="one">%1$d spår · %2$s</item>
+        <item quantity="other">%1$d spår · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Förslag</string>
     <string name="playback_notification_channel_name">Uppspelning</string>
@@ -313,7 +313,7 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Appikon</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternativa ikoner av Kayé (@thy_k på Discord)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Använd ett genererat Material-färgschema</string>
@@ -338,14 +338,14 @@
     <string name="app_font_picker_desc">Välj en TTF- eller OTF-fil. Metrolist kopierar den till appens privata lagringsutrymme.</string>
     <string name="app_font_system">Systemets standardinställning</string>
     <string name="app_font_applied">Använder %1$s</string>
-    <string name="app_font_invalid">Det gick inte att använda det typsnittet. Välj en giltig TTF- eller OTF-fil som är mindre än 20 MB.</string>
+    <string name="app_font_invalid">Det gick inte att använda det typsnittet. Välj en giltig TTF- eller OTF-fil som är mindre än 20 MB.</string>
     <string name="app_font_downloads">Snabb nedladdning av typsnitt</string>
     <string name="app_font_checking">Kontrollerar installerat typsnitt…</string>
     <string name="app_font_reset">Återställ typsnitt</string>
     <string name="app_font_reset_description">Använd systemtypsnittet och ta bort det importerade typsnittet</string>
     <string name="app_font_downloading">Laddar ner %1$s…</string>
     <string name="app_font_active">Aktiv</string>
-    <string name="app_font_installed">Installerad · Tryck för att använda</string>
+    <string name="app_font_installed">Installerad · Tryck för att använda</string>
     <string name="app_font_download_and_use">Tryck för att ladda ner och använda</string>
     <string name="app_font_download_error">Det gick inte att ladda ned %1$s. Kontrollera anslutningen och försök igen.</string>
     <string name="app_font_import_custom">Importera en TTF- eller OTF-fil</string>
@@ -461,7 +461,7 @@
         <item quantity="one">%1$d spellista vald</item>
         <item quantity="other">%1$d spellistor valda</item>
     </plurals>
-    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d spellista</item>
         <item quantity="other">%1$d spellistor</item>
@@ -537,7 +537,7 @@
     <string name="hide_short_songs">Dölj korta låtar</string>
     <string name="hide_short_songs_desc">Dölj förhandsvisningar, ljud från Shorts och andra spår som understiger en viss längd.</string>
     <string name="minimum_song_duration">Minsta låtlängd</string>
-    <string name="minimum_song_duration_desc">Dölj låtar som är kortare än %1$d sekunder</string>
+    <string name="minimum_song_duration_desc">Dölj låtar som är kortare än %1$d sekunder</string>
     <string name="block_ai_slop_artists">Blockera kända AI-genererade artister</string>
     <string name="block_ai_slop_artists_desc">Dölj kanaler som listas av Override92/AiSList. Listan (licensierad under CC BY-NC 4.0) uppdateras dagligen och är tillgänglig även offline.</string>
     <string name="content_filters_artist_display">Artistvisning</string>
@@ -732,7 +732,7 @@
     <string name="full_screen">Helskärm</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Aktivera Bild-i-bild</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Aktivera helskärmsläge</string>
-    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Automatisk spellista</string>
     <string name="hidden_item_type_other">Annat</string>
     <string name="history_also_delete_from_youtube">Ta även bort från YouTube</string>
@@ -914,7 +914,7 @@
     <string name="statistics_listening_habits">Lyssningsvanor</string>
     <string name="statistics_overview">Översikt</string>
     <string name="statistics_period_summary">Under %1$s lyssnade du på %2$s, %3$s.</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">Uppdatera statistik</string>
     <string name="statistics_time">Tid</string>
     <string name="statistics_top_albums">Toppalbum</string>
@@ -988,8 +988,8 @@
         <item quantity="other">%1$d minuter sen</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$d timme</item>
-        <item quantity="other">%1$d timmar</item>
+        <item quantity="one">%1$d timme</item>
+        <item quantity="other">%1$d timmar</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">%1$s gång</item>
@@ -1004,12 +1004,12 @@
         <item quantity="other">Föreslå %1$d låtar till värden. Endast värden kan ersätta rumskön.</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="one">%1$d minut</item>
-        <item quantity="other">%1$d minuter</item>
+        <item quantity="one">%1$d minut</item>
+        <item quantity="other">%1$d minuter</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d spår</item>
@@ -1036,8 +1036,8 @@
         <item quantity="other">Tog bort %1$d låtar från spellista</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d sekund</item>
-        <item quantity="other">%1$d sekunder</item>
+        <item quantity="one">%1$d sekund</item>
+        <item quantity="other">%1$d sekunder</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">%1$d låt</item>
@@ -1104,8 +1104,8 @@
     <string name="subscribe">Prenumerera</string>
     <string name="subscribed">Prenumererad</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d sekund</item>
-        <item quantity="other">%1$d sekunder</item>
+        <item quantity="one">%1$d sekund</item>
+        <item quantity="other">%1$d sekunder</item>
     </plurals>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Övergång</string>
@@ -1271,7 +1271,7 @@
     <string name="cd_playback_position">Uppspelningsposition</string>
     <string name="cd_account_menu">Kontomeny</string>
     <string name="playback_error">Uppspelningsfel</string>
-    <string name="spotify_login_title">Logga in - Spotify</string>
+    <string name="spotify_login_title">Logga in - Spotify</string>
     <string name="spotify_login_unavailable">Spotify-inloggning ej tillgänglig</string>
     <string name="spotify_webview_not_writable">Spotify-inloggning kan inte startas eftersom dess WebView-profil inte är skrivbar.</string>
     <string name="spotify_session_read_failed">Kunde inte läsa Spotify-sessionen.</string>
@@ -1376,7 +1376,7 @@
     <string name="sign_in">Logga in</string>
     <string name="stats_for_nerds">Statistik för nördar</string>
     <string name="copy_debug_info">Kopiera debuggningsinfo</string>
-    <string name="offset_ms">%1$d ms</string>
+    <string name="offset_ms">%1$d ms</string>
     <string name="start_login_process">Starta inloggning</string>
     <string name="complete_sign_in">Slutför inloggning</string>
     <string name="confirm_delete_stored_audio">De valda sparade ljudfilerna kommer tas bort.</string>
@@ -1423,11 +1423,11 @@
     <string name="or">eller</string>
     <string name="shortcuts_volume">Volym</string>
     <string name="shortcuts_music_video">Musikvideo</string>
-    <string name="shortcut_play_pause">Spela / Pausa</string>
-    <string name="shortcut_seek_backward_forward">Hoppa 5 s bakåt / framåt</string>
+    <string name="shortcut_play_pause">Spela / Pausa</string>
+    <string name="shortcut_seek_backward_forward">Hoppa 5 s bakåt / framåt</string>
     <string name="shortcut_next_track">Nästa låt</string>
     <string name="shortcut_previous_track">Föregående låt</string>
-    <string name="shortcut_volume_up_down">Volym upp / ner 10\u0025</string>
+    <string name="shortcut_volume_up_down">Volym upp / ner 10\u0025</string>
     <string name="shortcut_open_search">Öppna sök</string>
     <string name="shortcut_open_settings">Öppna inställningar</string>
     <string name="shortcut_reload_app">Ladda om appen</string>
@@ -1459,8 +1459,8 @@
     <string name="backup_created">Säkerhetskopia skapad</string>
     <string name="backup_failed">Säkerhetskopiering misslyckades: %1$s</string>
     <string name="could_not_open_file_picker">Kunde inte öppna filväljare: %1$s</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Den här spellistan innehåller lokala filer eller direktlänkar som Android inte kan komma åt. Importera en spellista med YouTube-länkar eller välj de lokala filerna på datorn.</string>
     <string name="import_error_local_files_require_local_playlist">Lokala ljudfiler kan bara importeras till en lokal spellista.</string>
     <string name="import_error_file_read_failed">Det gick inte att läsa spellistefilen. Välj den igen och ge åtkomst till filen.</string>
@@ -1524,8 +1524,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Bearbetat %1$d av %2$d spår</string>
     <string name="playlist_add_stopped">%1$d spår har lagts till eller finns redan; det är ännu inte bekräftat om %2$d spår har lagts till. Tillagda spår har behållits.</string>
@@ -1533,7 +1533,7 @@
     <string name="upload_sign_in_required">Logga in på YouTube Music innan du laddar upp låtar.</string>
     <string name="upload_unsupported_type">Filtypen stöds inte. Använd mp3, m4a, wma, flac eller ogg.</string>
     <string name="upload_empty_file">Den valda filen är tom eller så är storleken inte tillgänglig.</string>
-    <string name="upload_too_large">Filer som laddas upp till YouTube Music måste vara mindre än 300 MB.</string>
+    <string name="upload_too_large">Filer som laddas upp till YouTube Music måste vara mindre än 300 MB.</string>
     <string name="upload_http_error">Uppladdningen misslyckades (%1$d).</string>
     <string name="upload_already_exists">Den här låten finns redan bland dina uppladdningar i YouTube Music.</string>
     <string name="delete_upload">Radera uppladdning</string>
@@ -1582,13 +1582,13 @@
     <string name="webkit_install_command">Installera med:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage-versioner använder också systemets WebKitGTK-bibliotek för inloggning.</string>
     <string name="search_history_keyboard_hint">Använd ↑/↓ för att välja, Retur för att söka eller Delete för att ta bort.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Optimal: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominellt</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d tappade (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Ljud: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominellt</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d tappade (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Ljud: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Volym: %2$s</string>
     <string name="download_folder_unavailable">Det gick inte att använda den här mappen. Välj en skrivbar mapp som systemet eller sandlådan ger Metrolist åtkomst till.</string>
     <string name="window_maximize">Maximera</string>
@@ -1646,7 +1646,7 @@
     <string name="search_history_removal_failed">Det gick inte att rensa kontots sökhistorik. Försök igen när du är ansluten.</string>
     <string name="ios_song_cache_transfer_description">Ladda ner en separat kopia för offlineuppspelning när en låt har spelats klart. Detta använder extra data.</string>
     <string name="top_period_all_time">Hela tiden</string>
-    <string name="top_period_past_24_hours">Senaste 24 timmarna</string>
+    <string name="top_period_past_24_hours">Senaste 24 timmarna</string>
     <string name="top_period_past_week">Senaste veckan</string>
     <string name="top_period_past_month">Senaste månaden</string>
     <string name="top_period_past_year">Senaste året</string>
@@ -1656,7 +1656,7 @@
     <string name="new_badge">Nytt</string>
     <string name="onboarding_notification_new_releases">Notifieringar om nya utgåvor (kommer snart)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (poddar)</string>
     <string name="sponsorblock_podcasts_description">Hoppa över sponsorer, egenreklam och uppmaningar till interaktion endast i poddavsnitt. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklamsegment överhoppat</string>

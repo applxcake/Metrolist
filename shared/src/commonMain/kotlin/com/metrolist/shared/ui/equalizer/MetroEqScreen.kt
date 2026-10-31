@@ -959,7 +959,7 @@ private fun AutoEqPage(
                                     .removeSurrounding("(", ")")
                             AutoEqRow(
                                 title = entry.source,
-                                supporting = listOfNotNull(variant.ifEmpty { null }, entry.rig).joinToString(" · ").ifEmpty { null },
+                                supporting = listOfNotNull(variant.ifEmpty { null }, entry.rig).joinToString(" ·\u00a0").ifEmpty { null },
                                 loading = loadingEntry == entry,
                                 showChevron = false,
                             ) { add(entry) }
@@ -1002,7 +1002,7 @@ private fun AutoEqPage(
     }
 }
 
-private fun AutoEqEntry.describe() = listOfNotNull(source, rig).joinToString(" · ")
+private fun AutoEqEntry.describe() = listOfNotNull(source, rig).joinToString(" ·\u00a0")
 
 @Composable
 private fun AutoEqRow(

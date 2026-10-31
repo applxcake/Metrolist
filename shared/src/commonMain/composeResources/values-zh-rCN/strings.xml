@@ -56,7 +56,7 @@
     <string name="completed_downloads">已完成下载</string>
     <string name="download_completion_summary">%1$d 已下载，%2$d 失败</string>
     <plurals name="download_notification_progress">
-        <item quantity="other">已下载 %1$d / %2$d 首歌曲，%3$d 首失败</item>
+        <item quantity="other">已下载 %1$d / %2$d 首歌曲，%3$d 首失败</item>
     </plurals>
     <string name="download_pause_all">全部暂停</string>
     <string name="download_resume_all">全部继续</string>
@@ -80,7 +80,7 @@
     <string name="bitrate">比特率</string>
     <string name="sample_rate">采样率</string>
     <string name="loudness">响度</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">音量</string>
     <string name="file_size">文件大小</string>
     <string name="unknown">未知</string>
@@ -104,18 +104,18 @@
         <item quantity="other">%1$d 张专辑</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="other">%1$d 周</item>
+        <item quantity="other">%1$d 周</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="other">%1$d 月</item>
+        <item quantity="other">%1$d 月</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="other">%1$d 年</item>
+        <item quantity="other">%1$d 年</item>
     </plurals>
     <string name="undo">撤销</string>
     <string name="lyrics_not_found">未找到歌词</string>
     <string name="sleep_timer">睡眠定时器</string>
-    <string name="sleep_timer_minutes">%1$d 分钟</string>
+    <string name="sleep_timer_minutes">%1$d 分钟</string>
     <string name="sleep_timer_end_current_song">当前歌曲结束</string>
     <string name="sleep_timer_fade_out">音频淡出</string>
     <string name="sleep_timer_fade_out_enabled">音频将在最后一分钟淡出。</string>
@@ -131,7 +131,7 @@
     <string name="queue_loading">正在加载队列…</string>
     <string name="calculating">正在计算…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="other">%1$d 首 · %2$s</item>
+        <item quantity="other">%1$d 首 · %2$s</item>
     </plurals>
     <string name="suggested_tracks">推荐</string>
     <string name="playback_notification_channel_name">播放</string>
@@ -298,14 +298,14 @@
     <string name="app_font_picker_desc">选择 TTF 或 OTF 文件。Metrolist 将其复制到应用私有存储。</string>
     <string name="app_font_system">系统默认</string>
     <string name="app_font_applied">使用 %1$s</string>
-    <string name="app_font_invalid">无法使用该字体。请选择有效的 TTF 或 OTF 文件，大小小于 20 MB。</string>
+    <string name="app_font_invalid">无法使用该字体。请选择有效的 TTF 或 OTF 文件，大小小于 20 MB。</string>
     <string name="app_font_downloads">快速字体下载</string>
     <string name="app_font_checking">正在检查已安装字体…</string>
     <string name="app_font_reset">重置字体</string>
     <string name="app_font_reset_description">使用系统字体并移除导入的字体</string>
     <string name="app_font_downloading">正在下载 %1$s…</string>
     <string name="app_font_active">激活</string>
-    <string name="app_font_installed">已安装 · 点击使用</string>
+    <string name="app_font_installed">已安装 · 点击使用</string>
     <string name="app_font_download_and_use">点击下载并使用</string>
     <string name="app_font_download_error">无法下载 %1$s。请检查连接并重试。</string>
     <string name="app_font_import_custom">导入 TTF 或 OTF 文件</string>
@@ -391,7 +391,7 @@
     </plurals>
     <string name="android_auto_pinned_playlists">已置顶驾驶播放列表</string>
     <string name="android_auto_pinned_playlists_desc">选择最多六个播放列表，在车载主页优先显示，以便一键播放。选择顺序将保留。</string>
-    <string name="android_auto_pinned_playlists_count">已固定：%1$d / %2$d</string>
+    <string name="android_auto_pinned_playlists_count">已固定：%1$d / %2$d</string>
     <string name="android_auto_choose_pinned_playlists">选择驾驶播放列表</string>
     <string name="android_auto_pinned_playlist_mode">播放列表播放</string>
     <string name="android_auto_pinned_playlist_mode_desc">选择置顶驾驶播放列表的启动方式。</string>
@@ -416,8 +416,8 @@
     <string name="remove_from_playlist">从播放列表中移除</string>
     <string name="radio">电台</string>
     <string name="imported_playlist">已导入的播放列表</string>
-    <string name="bitrate_value">%1$d 千比特/秒</string>
-    <string name="sample_rate_value">%1$d 赫兹</string>
+    <string name="bitrate_value">%1$d 千比特/秒</string>
+    <string name="sample_rate_value">%1$d 赫兹</string>
     <string name="import_error_unsupported_playlist_entries">此播放列表包含 Android 无法访问的本地文件或直接链接。请导入包含 YouTube 链接的播放列表，或在桌面端选择本地文件。</string>
     <string name="import_error_local_files_require_local_playlist">本地音频文件只能导入本地播放列表。</string>
     <string name="import_error_file_read_failed">无法读取播放列表文件。请重新选择并授予文件访问权限。</string>
@@ -543,8 +543,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d 毫秒</string>
-    <string name="lyrics_offset_increase">+%1$d 毫秒</string>
+    <string name="lyrics_offset_decrease">−%1$d 毫秒</string>
+    <string name="lyrics_offset_increase">+%1$d 毫秒</string>
     <string name="milliseconds_unit">毫秒</string>
     <string name="playlist_add_progress">已处理 %1$d 首歌曲，共 %2$d 首</string>
     <string name="playlist_add_stopped">%1$d 首歌曲已添加或已存在；%2$d 首歌曲的添加状态仍未确认。已添加的歌曲已保留。</string>
@@ -552,7 +552,7 @@
     <string name="upload_sign_in_required">上传歌曲前请先登录 YouTube Music。</string>
     <string name="upload_unsupported_type">不支持此文件类型。请使用 mp3、m4a、wma、flac 或 ogg。</string>
     <string name="upload_empty_file">所选文件为空或无法获取其大小。</string>
-    <string name="upload_too_large">上传到 YouTube Music 的文件必须小于 300 MB。</string>
+    <string name="upload_too_large">上传到 YouTube Music 的文件必须小于 300 MB。</string>
     <string name="upload_http_error">上传失败（%1$d）。</string>
     <string name="upload_already_exists">这首歌曲已在你的 YouTube Music 上传内容中。</string>
     <string name="delete_upload">删除上传内容</string>
@@ -603,13 +603,13 @@
     <string name="webkit_install_command">使用以下命令安装：\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage 版本也使用系统的 WebKitGTK 库进行登录。</string>
     <string name="search_history_keyboard_hint">使用 ↑/↓ 选择，按回车键搜索，按 Delete 键移除。</string>
-    <string name="video_stats_codec_bitrate_value">%1$s（%2$d kbps）</string>
+    <string name="video_stats_codec_bitrate_value">%1$s（%2$d kbps）</string>
     <string name="video_stats_resolution_optimal_value">%1$s（最佳：%2$s）</string>
-    <string name="video_stats_fps_value">%1$s / %2$s（标称）</string>
-    <string name="video_stats_dropped_frames_value">已丢弃 %1$d / %2$d 帧（%3$s%）</string>
-    <string name="video_stats_av_sync_value">%1$s ms（PTS：%2$s | 音频：%3$s）</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB（%3$s%）</string>
+    <string name="video_stats_fps_value">%1$s / %2$s（标称）</string>
+    <string name="video_stats_dropped_frames_value">已丢弃 %1$d / %2$d 帧（%3$s%）</string>
+    <string name="video_stats_av_sync_value">%1$s ms（PTS：%2$s | 音频：%3$s）</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB（%3$s%）</string>
     <string name="video_stats_position_volume_value">%1$s | 音量：%2$s</string>
     <string name="download_folder_unavailable">无法使用此文件夹。请选择一个可写入且系统或沙盒允许 Metrolist 访问的文件夹。</string>
     <string name="window_maximize">最大化</string>
@@ -647,7 +647,7 @@
     <string name="ios_screen_privacy">隐藏屏幕预览和录屏内容</string>
     <string name="ios_screen_privacy_description">在应用切换器中，以及录屏或屏幕镜像期间隐藏应用内容。iOS 仍允许截屏。</string>
     <string name="speed_dial_surprise_action">随机打开一个项目</string>
-    <string name="playback_position_time">%1$s / %2$s</string>
+    <string name="playback_position_time">%1$s / %2$s</string>
     <string name="listen_together_invitation_leave_message">您当前在房间 %1$s。是否离开并打开房间 %2$s 的加入表单？</string>
     <string name="onboarding_privacy_open_failed">无法打开隐私政策。您可以复制下方地址并在浏览器中打开。</string>
     <string name="deselect_track_by_artist">取消选择 %2$s 的《%1$s》</string>
@@ -702,7 +702,7 @@
     <string name="start_typing_to_search_music">开始输入以搜索 YouTube Music</string>
     <string name="filter_episodes">单集</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s 赫兹</string>
+    <string name="metroeq_frequency_value">%1$s 赫兹</string>
     <string name="sponsorblock_podcasts">SponsorBlock（播客）</string>
     <string name="sponsorblock_podcasts_description">仅在播客单集中跳过赞助、自我推广和互动请求片段。 (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">已跳过推广片段</string>

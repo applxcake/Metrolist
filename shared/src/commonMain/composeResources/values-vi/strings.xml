@@ -80,13 +80,13 @@
         <item quantity="other">%1$d album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="other">%1$d tuần</item>
+        <item quantity="other">%1$d tuần</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="other">%1$d tháng</item>
+        <item quantity="other">%1$d tháng</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="other">%1$d năm</item>
+        <item quantity="other">%1$d năm</item>
     </plurals>
     <string name="undo">Hoàn tác</string>
     <string name="lyrics_not_found">Không tìm thấy lời bài hát</string>
@@ -164,8 +164,8 @@
     <string name="remove_from_playlist">Xoá khỏi danh sách phát</string>
     <string name="radio">Đài phát</string>
     <string name="imported_playlist">Đã nhập danh sách phát</string>
-    <string name="bitrate_value">%1$d kbit/giây</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/giây</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Danh sách phát này chứa tệp cục bộ hoặc liên kết trực tiếp mà Android không thể truy cập. Hãy nhập danh sách phát có liên kết YouTube hoặc chọn tệp cục bộ trên máy tính.</string>
     <string name="import_error_local_files_require_local_playlist">Chỉ có thể nhập tệp âm thanh cục bộ vào danh sách phát cục bộ.</string>
     <string name="import_error_file_read_failed">Không thể đọc tệp danh sách phát. Hãy chọn lại và cấp quyền truy cập tệp.</string>
@@ -266,8 +266,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Đã xử lý %1$d trên %2$d bài hát</string>
     <string name="playlist_add_stopped">%1$d bài hát đã được thêm hoặc đã có sẵn; việc thêm %2$d bài hát vẫn chưa được xác nhận. Các bài hát đã thêm được giữ lại.</string>
@@ -275,7 +275,7 @@
     <string name="upload_sign_in_required">Đăng nhập vào YouTube Music trước khi tải bài hát lên.</string>
     <string name="upload_unsupported_type">Loại tệp không được hỗ trợ. Hãy dùng mp3, m4a, wma, flac hoặc ogg.</string>
     <string name="upload_empty_file">Tệp đã chọn trống hoặc không thể xác định kích thước.</string>
-    <string name="upload_too_large">Các tệp tải lên YouTube Music phải nhỏ hơn 300 MB.</string>
+    <string name="upload_too_large">Các tệp tải lên YouTube Music phải nhỏ hơn 300 MB.</string>
     <string name="upload_http_error">Tải lên không thành công (%1$d).</string>
     <string name="upload_already_exists">Bài hát này đã có trong nội dung tải lên YouTube Music của bạn.</string>
     <string name="delete_upload">Xóa nội dung tải lên</string>
@@ -326,13 +326,13 @@
     <string name="webkit_install_command">Cài đặt bằng lệnh:\n%1$s</string>
     <string name="webkit_appimage_hint">Các bản AppImage cũng sử dụng thư viện WebKitGTK của hệ thống để đăng nhập.</string>
     <string name="search_history_keyboard_hint">Dùng ↑/↓ để chọn, Enter để tìm kiếm hoặc Delete để xóa.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Tối ưu: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s danh định</string>
-    <string name="video_stats_dropped_frames_value">Đã bỏ %1$d / %2$d khung hình (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Âm thanh: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s danh định</string>
+    <string name="video_stats_dropped_frames_value">Đã bỏ %1$d / %2$d khung hình (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Âm thanh: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Âm lượng: %2$s</string>
     <string name="download_folder_unavailable">Không thể dùng thư mục này. Hãy chọn thư mục có quyền ghi mà hệ thống hoặc môi trường cách ly cho phép Metrolist truy cập.</string>
     <string name="window_maximize">Phóng to</string>
@@ -389,7 +389,7 @@
     <string name="search_history_removal_failed">Không thể xóa lịch sử tìm kiếm của tài khoản. Vui lòng thử lại khi có kết nối.</string>
     <string name="ios_song_cache_transfer_description">Sau khi bài hát kết thúc, tải xuống một bản sao riêng để phát ngoại tuyến. Việc này sử dụng thêm dữ liệu.</string>
     <string name="top_period_all_time">Toàn bộ thời gian</string>
-    <string name="top_period_past_24_hours">24 giờ qua</string>
+    <string name="top_period_past_24_hours">24 giờ qua</string>
     <string name="top_period_past_week">Tuần qua</string>
     <string name="top_period_past_month">Tháng qua</string>
     <string name="top_period_past_year">Năm qua</string>
@@ -425,7 +425,7 @@
     <string name="start_typing_to_search_music">Bắt đầu nhập để tìm kiếm trên YouTube Music</string>
     <string name="filter_episodes">Các tập</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcast)</string>
     <string name="sponsorblock_podcasts_description">Chỉ bỏ qua nhà tài trợ, tự quảng bá và lời kêu gọi tương tác trong các tập podcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Đã bỏ qua đoạn quảng bá</string>

@@ -82,7 +82,7 @@
     <string name="bitrate">Bitikiirus</string>
     <string name="sample_rate">Diskreetimissagedus</string>
     <string name="loudness">Valjus</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Helitugevus</string>
     <string name="file_size">Faili suurus</string>
     <string name="unknown">Teadmata</string>
@@ -108,21 +108,21 @@
         <item quantity="other">%1$d albumit</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d nädal</item>
-        <item quantity="other">%1$d nädalat</item>
+        <item quantity="one">%1$d nädal</item>
+        <item quantity="other">%1$d nädalat</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d kuu</item>
-        <item quantity="other">%1$d kuud</item>
+        <item quantity="one">%1$d kuu</item>
+        <item quantity="other">%1$d kuud</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d aasta</item>
-        <item quantity="other">%1$d aastat</item>
+        <item quantity="one">%1$d aasta</item>
+        <item quantity="other">%1$d aastat</item>
     </plurals>
     <string name="undo">Pööra tegevus tagasi</string>
     <string name="lyrics_not_found">Laulusõnu ei leidu</string>
     <string name="sleep_timer">Unetaimer</string>
-    <string name="sleep_timer_minutes">%1$d minutit</string>
+    <string name="sleep_timer_minutes">%1$d minutit</string>
     <string name="sleep_timer_end_current_song">Praeguse laulu lõpp</string>
     <string name="sleep_timer_fade_out">Hajuta heli välja</string>
     <string name="sleep_timer_fade_out_enabled">Audio hajub välja viimase minuti jooksul.</string>
@@ -319,8 +319,8 @@
     <string name="remove_from_playlist">Eemalda esitusloendist</string>
     <string name="radio">Raadio</string>
     <string name="imported_playlist">Imporditud esitusloend</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">See esitusloend sisaldab kohalikke faile või otselinke, millele Android ei pääse juurde. Impordi YouTube’i linkidega esitusloend või vali kohalikud failid arvutis.</string>
     <string name="import_error_local_files_require_local_playlist">Kohalikke helifaile saab importida ainult kohalikku esitusloendisse.</string>
     <string name="import_error_file_read_failed">Esitusloendi faili ei õnnestunud lugeda. Vali see uuesti ja anna failile juurdepääs.</string>
@@ -404,8 +404,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Töödeldud %1$d lugu %2$d-st</string>
     <string name="playlist_add_stopped">%1$d lugu on lisatud või juba olemas; %2$d loo lisamine on veel kinnitamata. Lisatud lood säilitati.</string>
@@ -413,7 +413,7 @@
     <string name="upload_sign_in_required">Enne lugude üleslaadimist logi YouTube Musicusse sisse.</string>
     <string name="upload_unsupported_type">Toetamata failitüüp. Kasuta vormingut mp3, m4a, wma, flac või ogg.</string>
     <string name="upload_empty_file">Valitud fail on tühi või selle suurus pole saadaval.</string>
-    <string name="upload_too_large">YouTube Musicusse üleslaaditavad failid peavad olema väiksemad kui 300 MB.</string>
+    <string name="upload_too_large">YouTube Musicusse üleslaaditavad failid peavad olema väiksemad kui 300 MB.</string>
     <string name="upload_http_error">Üleslaadimine ebaõnnestus (%1$d).</string>
     <string name="upload_already_exists">See lugu on juba sinu YouTube Musicu üleslaadimiste hulgas.</string>
     <string name="delete_upload">Kustuta üleslaadimine</string>
@@ -464,13 +464,13 @@
     <string name="webkit_install_command">Paigalda käsuga:\n%1$s</string>
     <string name="webkit_appimage_hint">Ka AppImage'i järgud kasutavad sisselogimiseks süsteemi WebKitGTK teeke.</string>
     <string name="search_history_keyboard_hint">Vali klahvidega ↑/↓, otsi klahviga Enter või eemalda klahviga Delete.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (optimaalne: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nimiväärtus</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d kaadrit vahele jäetud (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | heli: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nimiväärtus</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d kaadrit vahele jäetud (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | heli: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Helitugevus: %2$s</string>
     <string name="download_folder_unavailable">Seda kausta ei saa kasutada. Vali kirjutatav kaust, millele süsteem või liivakast lubab rakendusel Metrolist juurde pääseda.</string>
     <string name="window_maximize">Maksimeeri</string>
@@ -509,7 +509,7 @@
     <string name="ios_screen_privacy">Peida ekraani eelvaated ja salvestised</string>
     <string name="ios_screen_privacy_description">Peida rakenduse sisu rakenduste vahetajas ning ekraani salvestamisel või peegeldamisel. iOS lubab endiselt kuvatõmmiseid.</string>
     <string name="speed_dial_surprise_action">Ava juhuslik üksus</string>
-    <string name="playback_position_time">%1$s / %2$s</string>
+    <string name="playback_position_time">%1$s / %2$s</string>
     <string name="listen_together_invitation_leave_message">Oled ruumis %1$s. Kas lahkuda sellest, et avada ruumi %2$s liitumisvorm?</string>
     <string name="onboarding_privacy_open_failed">Privaatsuspoliitikat ei õnnestunud avada. Võid alloleva aadressi kopeerida ja brauseris avada.</string>
     <string name="deselect_track_by_artist">Tühista loo %1$s esitajalt %2$s valik</string>
@@ -528,7 +528,7 @@
     <string name="search_history_removal_failed">Konto otsinguajalugu ei õnnestunud kustutada. Proovi uuesti, kui võrguühendus on olemas.</string>
     <string name="ios_song_cache_transfer_description">Pärast loo lõppu laaditakse võrguühenduseta esitamiseks alla eraldi koopia. See kasutab täiendavat andmemahtu.</string>
     <string name="top_period_all_time">Kogu aeg</string>
-    <string name="top_period_past_24_hours">Viimased 24 tundi</string>
+    <string name="top_period_past_24_hours">Viimased 24 tundi</string>
     <string name="top_period_past_week">Viimane nädal</string>
     <string name="top_period_past_month">Viimane kuu</string>
     <string name="top_period_past_year">Viimane aasta</string>
@@ -564,7 +564,7 @@
     <string name="start_typing_to_search_music">Alusta kirjutamist, et otsida YouTube Musicust</string>
     <string name="filter_episodes">Jaod</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (taskuhäälingud)</string>
     <string name="sponsorblock_podcasts_description">Jäta sponsorid, enesereklaam ja suhtluskutsed vahele ainult taskuhäälingu osades. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklaamilõik jäeti vahele</string>

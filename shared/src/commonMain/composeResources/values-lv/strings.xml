@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Šajā atskaņošanas sarakstā ir lokāli faili vai tiešas saites, kam Android nevar piekļūt. Importējiet sarakstu ar YouTube saitēm vai izvēlieties lokālos failus datorā.</string>
     <string name="import_error_local_files_require_local_playlist">Lokālus audiofailus var importēt tikai lokālā atskaņošanas sarakstā.</string>
     <string name="import_error_file_read_failed">Neizdevās nolasīt atskaņošanas saraksta failu. Izvēlieties to vēlreiz un piešķiriet piekļuvi failam.</string>
@@ -97,8 +97,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Apstrādātas %1$d no %2$d dziesmām</string>
     <string name="playlist_add_stopped">Pievienotas vai jau sarakstā esošas dziesmas: %1$d; dziesmas, kuru pievienošana vēl nav apstiprināta: %2$d. Pievienotās dziesmas ir saglabātas.</string>
@@ -106,7 +106,7 @@
     <string name="upload_sign_in_required">Pirms dziesmu augšupielādes pierakstieties pakalpojumā YouTube Music.</string>
     <string name="upload_unsupported_type">Neatbalstīts faila tips. Izmantojiet mp3, m4a, wma, flac vai ogg.</string>
     <string name="upload_empty_file">Atlasītais fails ir tukšs vai tā izmērs nav pieejams.</string>
-    <string name="upload_too_large">Pakalpojumā YouTube Music augšupielādētajiem failiem jābūt mazākiem par 300 MB.</string>
+    <string name="upload_too_large">Pakalpojumā YouTube Music augšupielādētajiem failiem jābūt mazākiem par 300 MB.</string>
     <string name="upload_http_error">Augšupielāde neizdevās (%1$d).</string>
     <string name="upload_already_exists">Šī dziesma jau ir jūsu YouTube Music augšupielādēs.</string>
     <string name="delete_upload">Dzēst augšupielādi</string>
@@ -155,13 +155,13 @@
     <string name="webkit_install_command">Instalējiet ar komandu:\n%1$s</string>
     <string name="webkit_appimage_hint">Arī AppImage versijās pierakstīšanai tiek izmantotas sistēmas WebKitGTK bibliotēkas.</string>
     <string name="search_history_keyboard_hint">Izmantojiet ↑/↓, lai atlasītu, Enter, lai meklētu, vai Delete, lai noņemtu.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (optimālā: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nomināli</string>
-    <string name="video_stats_dropped_frames_value">Izlaisti %1$d / %2$d (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nomināli</string>
+    <string name="video_stats_dropped_frames_value">Izlaisti %1$d / %2$d (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Skaļums: %2$s</string>
     <string name="download_folder_unavailable">Neizdevās izmantot šo mapi. Izvēlieties mapi ar rakstīšanas piekļuvi, kurai sistēma vai izolētā vide ļauj piekļūt lietotnei Metrolist.</string>
     <string name="window_maximize">Maksimizēt</string>
@@ -220,7 +220,7 @@
     <string name="search_history_removal_failed">Neizdevās notīrīt konta meklēšanas vēsturi. Mēģiniet vēlreiz, kad ir savienojums ar internetu.</string>
     <string name="ios_song_cache_transfer_description">Pēc dziesmas beigām lejupielādēt atsevišķu kopiju atskaņošanai bezsaistē. Tas patērē papildu datus.</string>
     <string name="top_period_all_time">Visā laikā</string>
-    <string name="top_period_past_24_hours">Pēdējās 24 stundas</string>
+    <string name="top_period_past_24_hours">Pēdējās 24 stundas</string>
     <string name="top_period_past_week">Pēdējā nedēļa</string>
     <string name="top_period_past_month">Pēdējais mēnesis</string>
     <string name="top_period_past_year">Pēdējais gads</string>
@@ -256,7 +256,7 @@
     <string name="start_typing_to_search_music">Sāciet rakstīt, lai meklētu pakalpojumā YouTube Music</string>
     <string name="filter_episodes">Sērijas</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (raidieraksti)</string>
     <string name="sponsorblock_podcasts_description">Izlaist sponsorus, pašreklāmu un aicinājumus iesaistīties tikai raidierakstu epizodēs. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklāmas segments izlaists</string>

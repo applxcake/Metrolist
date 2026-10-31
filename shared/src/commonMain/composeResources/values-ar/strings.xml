@@ -90,7 +90,7 @@
     <string name="bitrate">معدل البتات</string>
     <string name="sample_rate">معدل أخذ العينات</string>
     <string name="loudness">شدة الصوت</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">مستوى الصوت</string>
     <string name="file_size">حجم الملف</string>
     <string name="unknown">غير معروف</string>
@@ -124,33 +124,33 @@
         <item quantity="other">%1$d ألبوم</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="zero">%1$d من الأسابيع</item>
+        <item quantity="zero">%1$d من الأسابيع</item>
         <item quantity="one">أسبوع</item>
         <item quantity="two">أسبوعان</item>
-        <item quantity="few">%1$d أسابيع</item>
-        <item quantity="many">%1$d أسبوع</item>
-        <item quantity="other">%1$d أسبوع</item>
+        <item quantity="few">%1$d أسابيع</item>
+        <item quantity="many">%1$d أسبوع</item>
+        <item quantity="other">%1$d أسبوع</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="zero">%1$d من الشهور</item>
+        <item quantity="zero">%1$d من الشهور</item>
         <item quantity="one">شهر</item>
         <item quantity="two">شهران</item>
-        <item quantity="few">%1$d شهور</item>
-        <item quantity="many">%1$d شهر</item>
-        <item quantity="other">%1$d شهر</item>
+        <item quantity="few">%1$d شهور</item>
+        <item quantity="many">%1$d شهر</item>
+        <item quantity="other">%1$d شهر</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="zero">%1$d أعوام</item>
+        <item quantity="zero">%1$d أعوام</item>
         <item quantity="one">عام</item>
         <item quantity="two">عامان</item>
-        <item quantity="few">%1$d أعوام</item>
-        <item quantity="many">%1$d عام</item>
-        <item quantity="other">%1$d عام</item>
+        <item quantity="few">%1$d أعوام</item>
+        <item quantity="many">%1$d عام</item>
+        <item quantity="other">%1$d عام</item>
     </plurals>
     <string name="undo">تراجع</string>
     <string name="lyrics_not_found">لم يتم العثور على كلمات</string>
     <string name="sleep_timer">مؤقت النوم</string>
-    <string name="sleep_timer_minutes">%1$d من الدقائق</string>
+    <string name="sleep_timer_minutes">%1$d من الدقائق</string>
     <string name="sleep_timer_end_current_song">نهايه الأغنية الحالية</string>
     <string name="sleep_timer_fade_out">تخفيت الصوت تدريجياً</string>
     <string name="sleep_timer_fade_out_enabled">سيتم تخفيت الصوت في الدقيقة الأخيرة</string>
@@ -166,12 +166,12 @@
     <string name="queue_loading">جارٍ تحميل قائمة الانتظار…</string>
     <string name="calculating">جاري الحساب…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="zero">%1$d اغنيه · %2$s</item>
-        <item quantity="one">%1$d اغنية · %2$s</item>
-        <item quantity="two">%1$d اغنية · %2$s</item>
-        <item quantity="few">%1$d اغاني · %2$s</item>
-        <item quantity="many">%1$d اغاني · %2$s</item>
-        <item quantity="other">%1$d اغنية · %2$s</item>
+        <item quantity="zero">%1$d اغنيه · %2$s</item>
+        <item quantity="one">%1$d اغنية · %2$s</item>
+        <item quantity="two">%1$d اغنية · %2$s</item>
+        <item quantity="few">%1$d اغاني · %2$s</item>
+        <item quantity="many">%1$d اغاني · %2$s</item>
+        <item quantity="other">%1$d اغنية · %2$s</item>
     </plurals>
     <string name="suggested_tracks">ترشيحات</string>
     <string name="playback_notification_channel_name">التشغيل</string>
@@ -283,8 +283,8 @@
     <string name="remove_from_playlist">امسح من قائمة الأغاني</string>
     <string name="radio">راديو</string>
     <string name="imported_playlist">قائمة أغاني مستوردة</string>
-    <string name="bitrate_value">%1$d كيلوبت/ث</string>
-    <string name="sample_rate_value">%1$d هرتز</string>
+    <string name="bitrate_value">%1$d كيلوبت/ث</string>
+    <string name="sample_rate_value">%1$d هرتز</string>
     <string name="import_error_unsupported_playlist_entries">تحتوي قائمة التشغيل هذه على ملفات محلية أو روابط مباشرة لا يستطيع Android الوصول إليها. استورد قائمة تشغيل تحتوي على روابط YouTube، أو اختر الملفات المحلية على سطح المكتب.</string>
     <string name="import_error_local_files_require_local_playlist">لا يمكن استيراد ملفات الصوت المحلية إلا إلى قائمة تشغيل محلية.</string>
     <string name="import_error_file_read_failed">تعذرت قراءة ملف قائمة التشغيل. اختره مرة أخرى وامنح إذن الوصول إلى الملف.</string>
@@ -390,8 +390,8 @@
     <string name="file_size_unit_terabyte">تيرابايت</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d مللي ثانية</string>
-    <string name="lyrics_offset_increase">+%1$d مللي ثانية</string>
+    <string name="lyrics_offset_decrease">−%1$d مللي ثانية</string>
+    <string name="lyrics_offset_increase">+%1$d مللي ثانية</string>
     <string name="milliseconds_unit">مللي ثانية</string>
     <string name="playlist_add_progress">تمت معالجة %1$d من أصل %2$d أغنية</string>
     <string name="playlist_add_stopped">تمت إضافة %1$d أغنية أو كانت موجودة بالفعل؛ لا تزال إضافة %2$d أغنية غير مؤكدة. تم الاحتفاظ بالأغاني التي أُضيفت.</string>
@@ -399,7 +399,7 @@
     <string name="upload_sign_in_required">سجّل الدخول إلى YouTube Music قبل رفع الأغاني.</string>
     <string name="upload_unsupported_type">نوع الملف غير مدعوم. استخدم mp3 أو m4a أو wma أو flac أو ogg.</string>
     <string name="upload_empty_file">الملف المحدد فارغ أو لا يمكن معرفة حجمه.</string>
-    <string name="upload_too_large">يجب أن يكون حجم الملفات المرفوعة إلى YouTube Music أقل من 300 م.ب.</string>
+    <string name="upload_too_large">يجب أن يكون حجم الملفات المرفوعة إلى YouTube Music أقل من 300 م.ب.</string>
     <string name="upload_http_error">فشل الرفع (%1$d).</string>
     <string name="upload_already_exists">هذه الأغنية موجودة بالفعل في ملفاتك المرفوعة على YouTube Music.</string>
     <string name="delete_upload">حذف الملف المرفوع</string>
@@ -450,13 +450,13 @@
     <string name="webkit_install_command">ثبّته باستخدام:\n%1$s</string>
     <string name="webkit_appimage_hint">تستخدم إصدارات AppImage أيضًا مكتبات WebKitGTK في النظام لتسجيل الدخول.</string>
     <string name="search_history_keyboard_hint">استخدم ↑/↓ للتحديد، وEnter للبحث، وDelete للإزالة.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d كيلوبت/ث)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d كيلوبت/ث)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (المثلى: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s اسميًا</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d إطارًا مفقودًا (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s مللي ثانية (PTS: %2$s | الصوت: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s مللي ثانية</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s ميغابايت (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s اسميًا</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d إطارًا مفقودًا (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s مللي ثانية (PTS: %2$s | الصوت: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s مللي ثانية</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s ميغابايت (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | مستوى الصوت: %2$s</string>
     <string name="download_folder_unavailable">تعذر استخدام هذا المجلد. اختر مجلدًا قابلًا للكتابة يسمح النظام أو بيئة العزل لتطبيق Metrolist بالوصول إليه.</string>
     <string name="window_maximize">تكبير</string>
@@ -518,7 +518,7 @@
     <string name="search_history_removal_failed">تعذر مسح سجل البحث في الحساب. حاول مجددًا عند الاتصال.</string>
     <string name="ios_song_cache_transfer_description">بعد انتهاء الأغنية، تُنزّل نسخة منفصلة للتشغيل دون اتصال. يستهلك هذا بيانات إضافية.</string>
     <string name="top_period_all_time">كل الوقت</string>
-    <string name="top_period_past_24_hours">آخر 24 ساعة</string>
+    <string name="top_period_past_24_hours">آخر 24 ساعة</string>
     <string name="top_period_past_week">الأسبوع الماضي</string>
     <string name="top_period_past_month">الشهر الماضي</string>
     <string name="top_period_past_year">السنة الماضية</string>
@@ -554,7 +554,7 @@
     <string name="start_typing_to_search_music">ابدأ الكتابة للبحث في YouTube Music</string>
     <string name="filter_episodes">الحلقات</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s هرتز</string>
+    <string name="metroeq_frequency_value">%1$s هرتز</string>
     <string name="sponsorblock_podcasts">SponsorBlock (البودكاست)</string>
     <string name="sponsorblock_podcasts_description">تخطي الرعاية والترويج الذاتي وطلبات التفاعل في حلقات البودكاست فقط. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">تم تخطي مقطع ترويجي</string>

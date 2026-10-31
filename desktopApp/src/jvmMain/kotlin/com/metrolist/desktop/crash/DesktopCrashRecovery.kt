@@ -156,7 +156,7 @@ object DesktopCrashRecovery {
                         when {
                             result.isFailure -> label(Res.string.updates_error)
                             release == null -> label(Res.string.updates_no_updates)
-                            else -> "${label(Res.string.updates_action)} · ${release.version}"
+                            else -> "${label(Res.string.updates_action)} ·\u00a0${release.version}"
                         }
                     update.isEnabled = release != null
                     if (release != null) {

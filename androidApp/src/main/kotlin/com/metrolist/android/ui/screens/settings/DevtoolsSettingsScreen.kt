@@ -110,7 +110,7 @@ fun DevtoolsSettingsScreen(
                 ClientRow(
                     id = option.id,
                     title = option.displayName,
-                    description = "${option.client.clientName} · ${option.client.clientVersion}",
+                    description = "${option.client.clientName} ·\u00a0${option.client.clientVersion}",
                     manifest = option.manifest,
                     isSabr = option.client.useSabr,
                 )

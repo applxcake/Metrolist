@@ -479,7 +479,7 @@ fun ListenTogetherSettingsScreen(
                 listOf(
                     SettingsSubScreenItem(
                         title = stringResource(Res.string.listen_together_server),
-                        description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
+                        description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} -\u00a0${it.location}" } ?: serverUrl,
                         onClick = onNavigateToServer,
                     ),
                     SwitchSettingsItem(
@@ -2170,7 +2170,7 @@ private fun ServerRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(server.name, style = MaterialTheme.typography.titleMedium)
             Text(
-                "${server.location} - ${server.operator}",
+                "${server.location} -\u00a0${server.operator}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

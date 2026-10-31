@@ -75,16 +75,16 @@
         <item quantity="other">%1$d অ্যালবাম</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d সপ্তাহ</item>
-        <item quantity="other">%1$d সপ্তাহ</item>
+        <item quantity="one">%1$d সপ্তাহ</item>
+        <item quantity="other">%1$d সপ্তাহ</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d মাস</item>
-        <item quantity="other">%1$d মাস</item>
+        <item quantity="one">%1$d মাস</item>
+        <item quantity="other">%1$d মাস</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d বছর</item>
-        <item quantity="other">%1$d বছর</item>
+        <item quantity="one">%1$d বছর</item>
+        <item quantity="other">%1$d বছর</item>
     </plurals>
     <string name="undo">বাতিল করুন</string>
     <string name="lyrics_not_found">গানের কথা পাওয়া যায়নি</string>
@@ -141,8 +141,8 @@
     <string name="downloading">ডাউনলোড হচ্ছে</string>
     <string name="radio">বেতার</string>
     <string name="imported_playlist">আমদানি করা প্লেলিস্ট</string>
-    <string name="bitrate_value">%1$d কিলোবিট/সেকেন্ড</string>
-    <string name="sample_rate_value">%1$d হার্টজ</string>
+    <string name="bitrate_value">%1$d কিলোবিট/সেকেন্ড</string>
+    <string name="sample_rate_value">%1$d হার্টজ</string>
     <string name="import_error_unsupported_playlist_entries">এই প্লেলিস্টে এমন স্থানীয় ফাইল বা সরাসরি লিংক আছে যা Android ব্যবহার করতে পারে না। YouTube লিংকসহ একটি প্লেলিস্ট আমদানি করুন, অথবা ডেস্কটপে স্থানীয় ফাইলগুলো বেছে নিন।</string>
     <string name="import_error_local_files_require_local_playlist">স্থানীয় অডিও ফাইল শুধু স্থানীয় প্লেলিস্টে আমদানি করা যায়।</string>
     <string name="import_error_file_read_failed">প্লেলিস্ট ফাইলটি পড়া যায়নি। আবার ফাইলটি বেছে নিয়ে প্রবেশাধিকার দিন।</string>
@@ -231,8 +231,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d মিলিসেকেন্ড</string>
-    <string name="lyrics_offset_increase">+%1$d মিলিসেকেন্ড</string>
+    <string name="lyrics_offset_decrease">−%1$d মিলিসেকেন্ড</string>
+    <string name="lyrics_offset_increase">+%1$d মিলিসেকেন্ড</string>
     <string name="milliseconds_unit">মিলিসেকেন্ড</string>
     <string name="playlist_add_progress">%2$dটি গানের মধ্যে %1$dটি প্রক্রিয়া করা হয়েছে</string>
     <string name="playlist_add_stopped">%1$dটি গান যোগ করা হয়েছে বা আগে থেকেই আছে; %2$dটি গান যোগ হয়েছে কি না তা এখনও নিশ্চিত নয়। যোগ করা গানগুলি রাখা হয়েছে।</string>
@@ -240,7 +240,7 @@
     <string name="upload_sign_in_required">গান আপলোড করার আগে YouTube Music-এ সাইন ইন করুন।</string>
     <string name="upload_unsupported_type">এই ধরনের ফাইল সমর্থিত নয়। mp3, m4a, wma, flac অথবা ogg ব্যবহার করুন।</string>
     <string name="upload_empty_file">নির্বাচিত ফাইলটি খালি অথবা এর আকার জানা যাচ্ছে না।</string>
-    <string name="upload_too_large">YouTube Music-এ আপলোড করা ফাইলের আকার 300 MB-এর কম হতে হবে।</string>
+    <string name="upload_too_large">YouTube Music-এ আপলোড করা ফাইলের আকার 300 MB-এর কম হতে হবে।</string>
     <string name="upload_http_error">আপলোড ব্যর্থ হয়েছে (%1$d)।</string>
     <string name="upload_already_exists">এই গানটি ইতিমধ্যেই আপনার YouTube Music আপলোডে আছে।</string>
     <string name="delete_upload">আপলোড মুছুন</string>
@@ -289,13 +289,13 @@
     <string name="webkit_install_command">এই কমান্ড দিয়ে ইনস্টল করুন:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage সংস্করণগুলিও সাইন ইন করতে সিস্টেমের WebKitGTK লাইব্রেরি ব্যবহার করে।</string>
     <string name="search_history_keyboard_hint">বেছে নিতে ↑/↓, খুঁজতে Enter বা সরাতে Delete ব্যবহার করুন।</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d কিলোবিট/সে)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d কিলোবিট/সে)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (সর্বোত্তম: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s নামমাত্র</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d বাদ পড়েছে (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s মি.সে. (PTS: %2$s | অডিও: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s মি.সে.</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s এমবি (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s নামমাত্র</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d বাদ পড়েছে (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s মি.সে. (PTS: %2$s | অডিও: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s মি.সে.</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s এমবি (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | ভলিউম: %2$s</string>
     <string name="download_folder_unavailable">এই ফোল্ডার ব্যবহার করা যায়নি। এমন লেখার উপযোগী ফোল্ডার বেছে নিন যাতে সিস্টেম বা স্যান্ডবক্স Metrolist-কে প্রবেশ করতে দেয়।</string>
     <string name="window_maximize">সর্বাধিক বড় করুন</string>
@@ -353,7 +353,7 @@
     <string name="search_history_removal_failed">অ্যাকাউন্টের খোঁজার ইতিহাস মোছা যায়নি। সংযোগ হলে আবার চেষ্টা করুন।</string>
     <string name="ios_song_cache_transfer_description">গান শেষ হলে অফলাইনে শোনার জন্য আলাদা একটি কপি ডাউনলোড করুন। এতে অতিরিক্ত ডেটা খরচ হয়।</string>
     <string name="top_period_all_time">শুরু থেকে</string>
-    <string name="top_period_past_24_hours">গত ২৪ ঘণ্টা</string>
+    <string name="top_period_past_24_hours">গত ২৪ ঘণ্টা</string>
     <string name="top_period_past_week">গত সপ্তাহ</string>
     <string name="top_period_past_month">গত মাস</string>
     <string name="top_period_past_year">গত বছর</string>
@@ -389,7 +389,7 @@
     <string name="start_typing_to_search_music">YouTube Music-এ খুঁজতে টাইপ করা শুরু করুন</string>
     <string name="filter_episodes">পর্বগুলি</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s হার্টজ</string>
+    <string name="metroeq_frequency_value">%1$s হার্টজ</string>
     <string name="sponsorblock_podcasts">SponsorBlock (পডকাস্ট)</string>
     <string name="sponsorblock_podcasts_description">শুধু পডকাস্ট পর্বে স্পনসর, আত্মপ্রচার এবং প্রতিক্রিয়ার অনুরোধ এড়িয়ে যান। (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে</string>

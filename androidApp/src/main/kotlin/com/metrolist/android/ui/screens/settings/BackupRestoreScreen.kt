@@ -1201,7 +1201,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         ) {
                             items(unimported) { track ->
                                 Text(
-                                    text = "• ${track.artist.ifBlank { unknownText }} - ${track.title}",
+                                    text = "• ${track.artist.ifBlank { unknownText }} -\u00a0${track.title}",
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(vertical = 2.dp),
                                 )

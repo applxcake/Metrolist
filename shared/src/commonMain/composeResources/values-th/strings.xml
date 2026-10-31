@@ -80,13 +80,13 @@
         <item quantity="other">%1$d อัลบั้ม</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="other">%1$d สัปดาห์</item>
+        <item quantity="other">%1$d สัปดาห์</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="other">%1$d เดือน</item>
+        <item quantity="other">%1$d เดือน</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="other">%1$d ปี</item>
+        <item quantity="other">%1$d ปี</item>
     </plurals>
     <string name="undo">เลิกทำ</string>
     <string name="lyrics_not_found">ไม่พบเนื้อเพลง</string>
@@ -164,8 +164,8 @@
     <string name="remove_from_playlist">ลบออกจากเพลย์ลิสต์</string>
     <string name="radio">วิทยุ</string>
     <string name="imported_playlist">เพลย์ลิสต์ที่นำเข้า</string>
-    <string name="bitrate_value">%1$d กิโลบิต/วินาที</string>
-    <string name="sample_rate_value">%1$d เฮิรตซ์</string>
+    <string name="bitrate_value">%1$d กิโลบิต/วินาที</string>
+    <string name="sample_rate_value">%1$d เฮิรตซ์</string>
     <string name="import_error_unsupported_playlist_entries">เพลย์ลิสต์นี้มีไฟล์ในเครื่องหรือลิงก์โดยตรงที่ Android เข้าถึงไม่ได้ โปรดนำเข้าเพลย์ลิสต์ที่มีลิงก์ YouTube หรือเลือกไฟล์ในเครื่องบนเดสก์ท็อป</string>
     <string name="import_error_local_files_require_local_playlist">ไฟล์เสียงในเครื่องสามารถนำเข้าได้เฉพาะในเพลย์ลิสต์ในเครื่องเท่านั้น</string>
     <string name="import_error_file_read_failed">ไม่สามารถอ่านไฟล์เพลย์ลิสต์ได้ โปรดเลือกอีกครั้งและอนุญาตการเข้าถึงไฟล์</string>
@@ -266,8 +266,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d มิลลิวินาที</string>
-    <string name="lyrics_offset_increase">+%1$d มิลลิวินาที</string>
+    <string name="lyrics_offset_decrease">−%1$d มิลลิวินาที</string>
+    <string name="lyrics_offset_increase">+%1$d มิลลิวินาที</string>
     <string name="milliseconds_unit">มิลลิวินาที</string>
     <string name="playlist_add_progress">ประมวลผลแล้ว %1$d จาก %2$d เพลง</string>
     <string name="playlist_add_stopped">เพิ่มแล้วหรือมีอยู่แล้ว %1$d เพลง และยังยืนยันการเพิ่มอีก %2$d เพลงไม่ได้ เพลงที่เพิ่มสำเร็จยังคงอยู่</string>
@@ -275,7 +275,7 @@
     <string name="upload_sign_in_required">เข้าสู่ระบบ YouTube Music ก่อนอัปโหลดเพลง</string>
     <string name="upload_unsupported_type">ไม่รองรับไฟล์ประเภทนี้ โปรดใช้ mp3, m4a, wma, flac หรือ ogg</string>
     <string name="upload_empty_file">ไฟล์ที่เลือกว่างเปล่าหรือไม่สามารถระบุขนาดได้</string>
-    <string name="upload_too_large">ไฟล์ที่อัปโหลดไปยัง YouTube Music ต้องมีขนาดเล็กกว่า 300 MB</string>
+    <string name="upload_too_large">ไฟล์ที่อัปโหลดไปยัง YouTube Music ต้องมีขนาดเล็กกว่า 300 MB</string>
     <string name="upload_http_error">อัปโหลดไม่สำเร็จ (%1$d)</string>
     <string name="upload_already_exists">เพลงนี้อยู่ในรายการอัปโหลดของคุณใน YouTube Music แล้ว</string>
     <string name="delete_upload">ลบการอัปโหลด</string>
@@ -326,13 +326,13 @@
     <string name="webkit_install_command">ติดตั้งด้วยคำสั่ง:\n%1$s</string>
     <string name="webkit_appimage_hint">รุ่น AppImage ก็ใช้ไลบรารี WebKitGTK ของระบบในการลงชื่อเข้าใช้เช่นกัน</string>
     <string name="search_history_keyboard_hint">ใช้ ↑/↓ เพื่อเลือก, Enter เพื่อค้นหา หรือ Delete เพื่อลบ</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d กิโลบิต/วินาที)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d กิโลบิต/วินาที)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (เหมาะสมที่สุด: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s ตามที่กำหนด</string>
-    <string name="video_stats_dropped_frames_value">ตกหล่น %1$d / %2$d เฟรม (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s มิลลิวินาที (PTS: %2$s | เสียง: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s มิลลิวินาที</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s เมกะไบต์ (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s ตามที่กำหนด</string>
+    <string name="video_stats_dropped_frames_value">ตกหล่น %1$d / %2$d เฟรม (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s มิลลิวินาที (PTS: %2$s | เสียง: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s มิลลิวินาที</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s เมกะไบต์ (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | ระดับเสียง: %2$s</string>
     <string name="download_folder_unavailable">ใช้โฟลเดอร์นี้ไม่ได้ เลือกโฟลเดอร์ที่เขียนได้และระบบหรือแซนด์บ็อกซ์อนุญาตให้ Metrolist เข้าถึง</string>
     <string name="window_maximize">ขยายใหญ่สุด</string>
@@ -389,7 +389,7 @@
     <string name="search_history_removal_failed">ล้างประวัติการค้นหาของบัญชีไม่ได้ โปรดลองอีกครั้งเมื่อเชื่อมต่อแล้ว</string>
     <string name="ios_song_cache_transfer_description">เมื่อเพลงจบ ให้ดาวน์โหลดสำเนาแยกไว้สำหรับเล่นออฟไลน์ ซึ่งจะใช้ข้อมูลอินเทอร์เน็ตเพิ่มเติม</string>
     <string name="top_period_all_time">ตลอดเวลา</string>
-    <string name="top_period_past_24_hours">24 ชั่วโมงที่ผ่านมา</string>
+    <string name="top_period_past_24_hours">24 ชั่วโมงที่ผ่านมา</string>
     <string name="top_period_past_week">สัปดาห์ที่ผ่านมา</string>
     <string name="top_period_past_month">เดือนที่ผ่านมา</string>
     <string name="top_period_past_year">ปีที่ผ่านมา</string>
@@ -425,7 +425,7 @@
     <string name="start_typing_to_search_music">เริ่มพิมพ์เพื่อค้นหาใน YouTube Music</string>
     <string name="filter_episodes">ตอน</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s เฮิรตซ์</string>
+    <string name="metroeq_frequency_value">%1$s เฮิรตซ์</string>
     <string name="sponsorblock_podcasts">SponsorBlock (พอดแคสต์)</string>
     <string name="sponsorblock_podcasts_description">ข้ามผู้สนับสนุน การโปรโมตตนเอง และคำขอให้มีส่วนร่วมเฉพาะในตอนของพอดแคสต์เท่านั้น (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">ข้ามช่วงโปรโมตแล้ว</string>

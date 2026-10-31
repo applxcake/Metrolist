@@ -2350,6 +2350,35 @@ def encode_android_compose_escapes(value: str) -> str:
     return re.sub(literal_percent, lambda _: r"\u0025", value)
 
 
+MEASUREMENT_RESOURCES = {
+    "ai_model_speed", "loudness_value", "offset_ms", "bitrate_value", "sample_rate_value",
+    "cached_songs_subtitle", "app_font_invalid", "upload_too_large",
+    "loudness_level_aggressive", "loudness_level_loud", "loudness_level_balanced", "loudness_level_quiet",
+    "lyrics_offset_decrease", "lyrics_offset_increase", "equalizer_band_gain",
+    "metroeq_frequency_value", "metroeq_peak_reduction", "video_stats_codec_bitrate_value",
+    "video_stats_av_sync_value", "video_stats_latency_value", "video_stats_media_stream_value",
+    "hours", "minutes", "minutes_short", "seconds", "seconds_short", "seek_feedback_seconds",
+    "sleep_timer_minutes", "settings_seconds_value", "episode_duration_hours", "episode_duration_minutes",
+    "n_week", "n_month", "n_year", "minimum_song_duration_desc", "top_period_past_24_hours",
+    "skip_silence_instant_desc", "menu_seek_forward", "menu_seek_backward", "shortcut_seek_backward_forward",
+}
+
+
+def non_breaking_spacing(value: str, resource_name: str | None = None) -> str:
+    # Keep a separator with the following item, and a measurement with its unit.
+    value = re.sub(r" ([/·-]) ", lambda match: " " + match[1] + "\u00a0", value)
+    # These templates contain measurements, including units translated into other scripts.
+    unit = (
+        r"[^\W\d_]" if resource_name in MEASUREMENT_RESOURCES
+        else r"(?:dB|ms|hr|min|seconds?|minutes?|hours?|weeks?|months?|years?|kbps|Hz|[KMGT]?i?B)\b"
+    )
+    return re.sub(
+        r"(\d|%\d+\$(?:[.\d]+)?[dsf]) (?=" + unit + ")",
+        lambda match: match[1] + "\u00a0",
+        value,
+    )
+
+
 def transform_text_tree(element: ElementTree.Element, transform: Callable[[str], str]) -> None:
     element.text = transform(element.text or "") or None
     for child in element:
@@ -2413,8 +2442,12 @@ def signature(element: ElementTree.Element) -> tuple[object, ...]:
             if name not in {"name", "translatable"}
         )
     )
-    children = tuple((normalize_android_escapes(child.tail or ""), signature(child)) for child in element)
-    return element.tag, attributes, normalize_android_escapes(element.text or ""), children
+    children = tuple(
+        (non_breaking_spacing(normalize_android_escapes(child.tail or "")), signature(child))
+        for child in element
+    )
+    content = non_breaking_spacing(normalize_android_escapes(element.text or ""), element.get("name"))
+    return element.tag, attributes, content, children
 
 
 def decoded_text(element: ElementTree.Element) -> str:
@@ -2553,6 +2586,7 @@ def render_locale(
                 SOURCE_TRANSLATION_CORRECTIONS.get((name, value), value),
             ),
         )
+        transform_text_tree(translated, lambda value: non_breaking_spacing(value, name))
         rewrite_cross_platform_percent(name, translated)
         encode_element(translated)
         translated.attrib["name"] = name

@@ -84,7 +84,7 @@
     <string name="bitrate">Taxa de dados</string>
     <string name="sample_rate">Frequência</string>
     <string name="loudness">Sonoridade</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volume</string>
     <string name="file_size">Tamanho do ficheiro</string>
     <string name="unknown">Desconhecido</string>
@@ -112,24 +112,24 @@
         <item quantity="other">%1$d álbuns</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d semana</item>
-        <item quantity="many">%1$d semanas</item>
-        <item quantity="other">%1$d semanas</item>
+        <item quantity="one">%1$d semana</item>
+        <item quantity="many">%1$d semanas</item>
+        <item quantity="other">%1$d semanas</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d mês</item>
-        <item quantity="many">%1$d meses</item>
-        <item quantity="other">%1$d meses</item>
+        <item quantity="one">%1$d mês</item>
+        <item quantity="many">%1$d meses</item>
+        <item quantity="other">%1$d meses</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d ano</item>
-        <item quantity="many">%1$d anos</item>
-        <item quantity="other">%1$d anos</item>
+        <item quantity="one">%1$d ano</item>
+        <item quantity="many">%1$d anos</item>
+        <item quantity="other">%1$d anos</item>
     </plurals>
     <string name="undo">Anular</string>
     <string name="lyrics_not_found">Letra não encontrada</string>
     <string name="sleep_timer">Temporizador</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Fim da música atual</string>
     <string name="sleep_timer_fade_out">Desvanecer áudio</string>
     <string name="sleep_timer_fade_out_enabled">O áudio irá diminuir gradualmente durante o último minuto.</string>
@@ -145,9 +145,9 @@
     <string name="queue_loading">A carregar fila…</string>
     <string name="calculating">A calcular…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d faixa · %2$s</item>
-        <item quantity="many">%1$d faixas · %2$s</item>
-        <item quantity="other">%1$d faixas · %2$s</item>
+        <item quantity="one">%1$d faixa · %2$s</item>
+        <item quantity="many">%1$d faixas · %2$s</item>
+        <item quantity="other">%1$d faixas · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Sugeridas</string>
     <string name="playback_notification_channel_name">Reprodução</string>
@@ -342,14 +342,14 @@
     <string name="app_font_picker_desc">Selecione um ficheiro TTF ou OTF. O Metrolist copia-o para o armazenamento privado da aplicação.</string>
     <string name="app_font_system">Predefinição do sistema</string>
     <string name="app_font_applied">A usar %1$s</string>
-    <string name="app_font_invalid">Não foi possível utilizar esse tipo de letra. Escolha um ficheiro TTF ou OTF válido com menos de 20 MB.</string>
+    <string name="app_font_invalid">Não foi possível utilizar esse tipo de letra. Escolha um ficheiro TTF ou OTF válido com menos de 20 MB.</string>
     <string name="app_font_downloads">Transferir tipos de letra rapidamente</string>
     <string name="app_font_checking">A verificar o tipo de letra instalado…</string>
     <string name="app_font_reset">Repor tipo de letra</string>
     <string name="app_font_reset_description">Usar o tipo de letra do sistema e remover o tipo de letra importado</string>
     <string name="app_font_downloading">A transferir %1$s…</string>
     <string name="app_font_active">Ativo</string>
-    <string name="app_font_installed">Instalado · Toque para usar</string>
+    <string name="app_font_installed">Instalado · Toque para usar</string>
     <string name="app_font_download_and_use">Toque para transferir e usar</string>
     <string name="app_font_download_error">Não foi possível transferir %1$s. Verifique a sua ligação e tente novamente.</string>
     <string name="app_font_import_custom">Importar um ficheiro TTF ou OTF</string>
@@ -490,7 +490,7 @@
     <string name="hide_short_songs">Ocultar músicas curtas</string>
     <string name="hide_short_songs_desc">Ocultar pré-visualizações, áudio de Shorts e outras faixas com duração inferior ao limite definido.</string>
     <string name="minimum_song_duration">Duração mínima da música</string>
-    <string name="minimum_song_duration_desc">Ocultar músicas com menos de %1$d segundos</string>
+    <string name="minimum_song_duration_desc">Ocultar músicas com menos de %1$d segundos</string>
     <string name="block_ai_slop_artists">Bloquear artistas identificados como gerados por IA</string>
     <string name="block_ai_slop_artists_desc">Ocultar os canais listados por Override92/AiSList. A lista CC BY-NC 4.0 é atualizada diariamente e continua disponível sem ligação à Internet.</string>
     <string name="show_subscriber_count">Mostrar o número de subscritores</string>
@@ -594,8 +594,8 @@
     <string name="remove_from_playlist">Remover da lista de reprodução</string>
     <string name="radio">Rádio</string>
     <string name="imported_playlist">Lista de reprodução importada</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Esta lista de reprodução contém ficheiros locais ou ligações diretas a que o Android não consegue aceder. Importe uma lista com ligações do YouTube ou escolha os ficheiros locais no computador.</string>
     <string name="import_error_local_files_require_local_playlist">Os ficheiros de áudio locais só podem ser importados para uma lista de reprodução local.</string>
     <string name="import_error_file_read_failed">Não foi possível ler o ficheiro da lista de reprodução. Escolha-o novamente e conceda acesso ao ficheiro.</string>
@@ -700,8 +700,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Processadas %1$d de %2$d músicas</string>
     <string name="playlist_add_stopped">%1$d músicas adicionadas ou já presentes; a adição de %2$d músicas continua por confirmar. As músicas adicionadas foram mantidas.</string>
@@ -709,7 +709,7 @@
     <string name="upload_sign_in_required">Inicie sessão no YouTube Music antes de carregar músicas.</string>
     <string name="upload_unsupported_type">Tipo de ficheiro não suportado. Utilize mp3, m4a, wma, flac ou ogg.</string>
     <string name="upload_empty_file">O ficheiro selecionado está vazio ou o seu tamanho não está disponível.</string>
-    <string name="upload_too_large">Os ficheiros carregados para o YouTube Music devem ter menos de 300 MB.</string>
+    <string name="upload_too_large">Os ficheiros carregados para o YouTube Music devem ter menos de 300 MB.</string>
     <string name="upload_http_error">O carregamento falhou (%1$d).</string>
     <string name="upload_already_exists">Esta música já está nos seus carregamentos do YouTube Music.</string>
     <string name="delete_upload">Eliminar carregamento</string>
@@ -760,13 +760,13 @@
     <string name="webkit_install_command">Instala-o com:\n%1$s</string>
     <string name="webkit_appimage_hint">As versões AppImage também usam as bibliotecas WebKitGTK do sistema para iniciar sessão.</string>
     <string name="search_history_keyboard_hint">Usa ↑/↓ para selecionar, Enter para pesquisar ou Delete para remover.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Ideal: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominais</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d perdidos (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Áudio: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominais</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d perdidos (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Áudio: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Vol: %2$s</string>
     <string name="download_folder_unavailable">Não foi possível usar esta pasta. Escolhe uma pasta com permissão de escrita à qual o sistema ou o ambiente isolado permita o acesso do Metrolist.</string>
     <string name="window_maximize">Maximizar</string>
@@ -825,7 +825,7 @@
     <string name="search_history_removal_failed">Não foi possível limpar o histórico de pesquisa da conta. Tenta novamente quando tiveres ligação.</string>
     <string name="ios_song_cache_transfer_description">Quando uma música termina, transfere uma cópia separada para reprodução sem ligação. Isto consome dados adicionais.</string>
     <string name="top_period_all_time">Desde o início</string>
-    <string name="top_period_past_24_hours">Últimas 24 horas</string>
+    <string name="top_period_past_24_hours">Últimas 24 horas</string>
     <string name="top_period_past_week">Última semana</string>
     <string name="top_period_past_month">Último mês</string>
     <string name="top_period_past_year">Último ano</string>
@@ -861,7 +861,7 @@
     <string name="start_typing_to_search_music">Começa a escrever para pesquisar no YouTube Music</string>
     <string name="filter_episodes">Episódios</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcasts)</string>
     <string name="sponsorblock_podcasts_description">Ignorar patrocinadores, autopromoção e pedidos de interação apenas em episódios de podcasts. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segmento promocional ignorado</string>

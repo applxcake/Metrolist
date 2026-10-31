@@ -304,12 +304,12 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
                                             failedAssertions.joinToString(),
                                         ),
                                     )
-                                    result.failureCategory?.let { append(" · ").append(it) }
-                                    result.failureType?.let { append(" · ").append(it) }
+                                    result.failureCategory?.let { append(" ·\u00a0").append(it) }
+                                    result.failureType?.let { append(" ·\u00a0").append(it) }
                                 }
                             }
                         BenchmarkResultRow(
-                            title = "${result.profileId} · ${result.case.displayName()} · ${result.sampleId}",
+                            title = "${result.profileId} ·\u00a0${result.case.displayName()} ·\u00a0${result.sampleId}",
                             metrics = metrics,
                             status = status,
                             passed = failedAssertions.isEmpty(),
@@ -414,7 +414,7 @@ private fun BenchmarkClientRow(
                 ClientAccessLabel(option.manifest.authentication, color = muted)
             }
             Text(
-                "${option.client.clientName} · ${option.client.clientVersion}",
+                "${option.client.clientName} ·\u00a0${option.client.clientVersion}",
                 style = MaterialTheme.typography.labelMedium,
                 color = muted,
             )

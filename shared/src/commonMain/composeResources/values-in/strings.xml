@@ -80,7 +80,7 @@
     <string name="bitrate">Laju bit</string>
     <string name="sample_rate">Laju sampel</string>
     <string name="loudness">Kelantangan</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volume</string>
     <string name="file_size">Ukuran file</string>
     <string name="unknown">Tidak diketahui</string>
@@ -104,18 +104,18 @@
         <item quantity="other">%1$d album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="other">%1$d minggu</item>
+        <item quantity="other">%1$d minggu</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="other">%1$d bulan</item>
+        <item quantity="other">%1$d bulan</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="other">%1$d tahun</item>
+        <item quantity="other">%1$d tahun</item>
     </plurals>
     <string name="undo">Batal</string>
     <string name="lyrics_not_found">Lirik tidak ditemukan</string>
     <string name="sleep_timer">Waktu tidur</string>
-    <string name="sleep_timer_minutes">%1$d menit</string>
+    <string name="sleep_timer_minutes">%1$d menit</string>
     <string name="sleep_timer_end_current_song">Akhir lagu saat ini</string>
     <string name="sleep_timer_fade_out">Pudarkan audio</string>
     <string name="sleep_timer_fade_out_enabled">Audio akan pudar selama menit terakhir.</string>
@@ -131,7 +131,7 @@
     <string name="queue_loading">Memuat antrean…</string>
     <string name="calculating">Menghitung…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="other">%1$d lagu · %2$s</item>
+        <item quantity="other">%1$d lagu · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Direkomendasikan</string>
     <string name="playback_notification_channel_name">Pemutaran</string>
@@ -294,7 +294,7 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Gaya</string>
     <string name="appearance_app_icon">Ikon aplikasi</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Gunakan skema warna Material yang dihasilkan</string>
     <string name="song_artwork_colors">Warna dari sampul lagu</string>
@@ -309,13 +309,13 @@
     <string name="app_font_picker_desc">Pilih file TTF atau OTF. Metrolist akan menyalinnya ke penyimpanan aplikasi pribadi.</string>
     <string name="app_font_system">Bawaan sistem</string>
     <string name="app_font_applied">Menggunakan %1$s</string>
-    <string name="app_font_invalid">Tidak dapat menggunakan font tersebut. Pilih TTF atau OTF yang valid dengan ukuran dibawah 20 MB.</string>
+    <string name="app_font_invalid">Tidak dapat menggunakan font tersebut. Pilih TTF atau OTF yang valid dengan ukuran dibawah 20 MB.</string>
     <string name="app_font_checking">Memeriksa font yang terinstal…</string>
     <string name="app_font_reset">Atur ulang font</string>
     <string name="app_font_reset_description">Gunakan font sistem dan hapus font yang diimpor</string>
     <string name="app_font_downloading">Mengunduh %1$s…</string>
     <string name="app_font_active">Aktif</string>
-    <string name="app_font_installed">Terinstal · Tekan untuk menggunakan</string>
+    <string name="app_font_installed">Terinstal · Tekan untuk menggunakan</string>
     <string name="app_font_download_and_use">Tekan untuk mengunduh dan menggunakan</string>
     <string name="app_font_download_error">Tidak dapat mengunduh %1$s. Cek koneksi lalu coba lagi.</string>
     <string name="app_font_import_custom">Impor file TTF atau OTF</string>
@@ -403,7 +403,7 @@
     <plurals name="spotify_selected_playlist_count">
         <item quantity="other">%1$d playlist dipilih</item>
     </plurals>
-    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="other">%1$d playlist</item>
     </plurals>
@@ -463,7 +463,7 @@
     <string name="hide_short_songs">Sembunyikan lagu pendek</string>
     <string name="hide_short_songs_desc">Sembunyikan pratinjau, audio Shorts, dan lagu lainnya di bawah ambang durasi</string>
     <string name="minimum_song_duration">Durasi lagu minimum</string>
-    <string name="minimum_song_duration_desc">Sembunyikan lagu lebih pendek dari %1$d detik</string>
+    <string name="minimum_song_duration_desc">Sembunyikan lagu lebih pendek dari %1$d detik</string>
     <string name="content_filters_artist_display">Tampilan artis</string>
     <string name="show_subscriber_count">Tampilkan jumlah pelanggan</string>
     <string name="show_subscriber_count_desc">Tampilkan jumlah pelanggan YouTube di halaman artis</string>
@@ -626,7 +626,7 @@
     <string name="full_screen">Layar penuh</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Masuk ke Picture-in-Picture</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Masuk ke layar penuh</string>
-    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Playlist otomatis</string>
     <string name="hidden_item_type_other">Lainnya</string>
     <string name="history_delete_item_title">Hapus riwayat item?</string>
@@ -766,7 +766,7 @@
     <string name="statistics_duration_minutes">%1$dmnt</string>
     <string name="statistics_listening_habits">Kebiasaan mendengarkan</string>
     <string name="statistics_overview">Ringkasan</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">Muat ulang statistik</string>
     <string name="statistics_time">Waktu</string>
     <string name="statistics_top_albums">Album teratas</string>
@@ -824,7 +824,7 @@
         <item quantity="other">%1$d menit yang lalu</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="other">%1$d jam</item>
+        <item quantity="other">%1$d jam</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="other">%1$s kali</item>
@@ -833,10 +833,10 @@
         <item quantity="other">Tambahkan %1$d lagu ke antrean ruang atau ganti antrean saat ini.</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="other">%1$d menit</item>
+        <item quantity="other">%1$d menit</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="other">%1$d mnt</item>
+        <item quantity="other">%1$d mnt</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="other">%1$d lagu</item>
@@ -851,7 +851,7 @@
         <item quantity="other">%1$d lagu dihapus dari playlist</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="other">%1$d dtk</item>
+        <item quantity="other">%1$d dtk</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="other">%1$d lagu</item>
@@ -898,7 +898,7 @@
     <string name="account_downloading_update">Mengunduh v%1$s</string>
     <string name="account_update_available">v%1$s tersedia</string>
     <string name="cd_account_menu">Menu akun</string>
-    <string name="spotify_login_title">Masuk - Spotify</string>
+    <string name="spotify_login_title">Masuk - Spotify</string>
     <string name="spotify_login_unavailable">Login Spotify tidak tersedia</string>
     <string name="spotify_session_read_failed">Tidak dapat membaca sesi Spotify.</string>
     <string name="spotify_session_sign_in">Masuk ke Spotify untuk melanjutkan</string>
@@ -955,7 +955,7 @@
     <string name="import_error_invalid_youtube_url">URL playlist YouTube tidak valid</string>
     <string name="import_error_no_tracks_recognized">Tidak ada lagu yang dapat dikenali dari teks atau tautan yang diberikan</string>
     <string name="import_default_imported_playlist_title">Playlist yang diimpor</string>
-    <string name="import_source_text_file">Teks / File</string>
+    <string name="import_source_text_file">Teks / File</string>
     <string name="import_error_no_tracks_to_import">Tidak ada lagu untuk diimpor</string>
     <string name="import_error_generic">Impor gagal</string>
     <string name="import_source_youtube_music">YouTube Music</string>
@@ -963,7 +963,7 @@
     <string name="subtitles">Subtitles</string>
     <string name="open_miniplayer">Buka pemutar mini</string>
     <string name="active">Aktif</string>
-    <string name="video_stats_video_id_cpn">ID Video / CPN</string>
+    <string name="video_stats_video_id_cpn">ID Video / CPN</string>
     <string name="video_stats_na">Tidak tersedia</string>
     <string name="video_stats_mv_source">Sumber MV</string>
     <string name="video_stats_video_codec">Kodek video</string>
@@ -979,8 +979,8 @@
     <string name="playlist_type">Playlist</string>
     <string name="favorites">Favorit</string>
     <string name="user">Pengguna</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Playlist ini berisi file lokal atau tautan langsung yang tidak dapat diakses Android. Impor playlist berisi tautan YouTube, atau pilih file lokal di desktop.</string>
     <string name="import_error_local_files_require_local_playlist">File audio lokal hanya dapat diimpor ke playlist lokal.</string>
     <string name="import_error_file_read_failed">File playlist tidak dapat dibaca. Pilih lagi dan berikan akses file.</string>
@@ -1100,7 +1100,7 @@
     <string name="subscribe">Langganan</string>
     <string name="subscribed">Berlangganan</string>
     <plurals name="seconds">
-        <item quantity="other">%1$d detik</item>
+        <item quantity="other">%1$d detik</item>
     </plurals>
     <string name="simple_style">Simpel</string>
     <string name="lyrics_text_size">Ukuran teks lirik</string>
@@ -1131,7 +1131,7 @@
     <string name="downloaded_songs_title">Lagu yang diunduh</string>
     <string name="downloaded_songs_subtitle">Tersedia offline</string>
     <string name="downloaded_songs_empty">Tidak ada lagu yang diunduh</string>
-    <string name="cached_songs_subtitle">%1$s MB di-cache ketika streaming</string>
+    <string name="cached_songs_subtitle">%1$s MB di-cache ketika streaming</string>
     <string name="cached_songs_empty">Tidak ada lagu di-cache</string>
     <string name="uploaded_songs_title">Lagu yang diunggah</string>
     <string name="uploaded_songs_subtitle">Lagu yang Anda unggah ke YouTube Music</string>
@@ -1167,8 +1167,8 @@
     <string name="video_stats_close">[x]</string>
     <string name="import_amazon_selected_count">%1$d dipilih</string>
     <string name="import_notifier_title">Mengimpor playlist</string>
-    <string name="import_status_fetching_tracks">Memuat trek: %1$d / %2$s…</string>
-    <string name="import_status_saving_tracks">Menyimpan ke koleksi: %1$d / %2$d…</string>
+    <string name="import_status_fetching_tracks">Memuat trek: %1$d / %2$s…</string>
+    <string name="import_status_saving_tracks">Menyimpan ke koleksi: %1$d / %2$d…</string>
     <string name="import_status_failed">Impor gagal</string>
     <string name="import_notification_in_progress">Mengimpor \u0022%1$s\u0022</string>
     <string name="device_connect_pair">Sambung</string>
@@ -1190,7 +1190,7 @@
     <string name="device_connect_device_type_wear_os">Wear OS</string>
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_device_type_unknown">Perangkat tak dikenali</string>
-    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
     <string name="device_connect_picker_title">Hubungkan ke perangkat</string>
     <string name="device_connect_available">Tersedia</string>
     <string name="clear_section">Hapus %1$s</string>
@@ -1305,7 +1305,7 @@
     <string name="sign_in">Masuk</string>
     <string name="copy_debug_info">Salin info debug</string>
     <string name="copy_url_at_current_time">Salin URL diwaktu yang sama</string>
-    <string name="offset_ms">%1$d ms</string>
+    <string name="offset_ms">%1$d ms</string>
     <string name="playlist_unavailable">Playlist tidak tersedia</string>
     <string name="play_pause">Putar/Jeda</string>
     <string name="lastfm_logged_in_as">Masuk sebagai %1$s</string>
@@ -1349,15 +1349,15 @@
     <string name="shortcuts_volume">Volume</string>
     <string name="shortcuts_music_video">Video musik</string>
     <string name="shortcuts_navigation_interface">Navigasi &amp; antarmuka</string>
-    <string name="shortcut_play_pause">Putar / Jeda</string>
+    <string name="shortcut_play_pause">Putar / Jeda</string>
     <string name="shortcut_next_track">Lagu selanjutnya</string>
     <string name="shortcut_previous_track">Lagu sebelumnya</string>
     <string name="shortcut_toggle_shuffle">Aktifkan/nonaktifkan mode acak</string>
     <string name="shortcut_cycle_repeat">Mode pengulangan siklus</string>
     <string name="shortcut_volume_up_down">Volume naik/turun 10%</string>
-    <string name="shortcut_volume_step">Naikkan / turunkan volume</string>
-    <string name="shortcut_mute_unmute">Bisukan / Bunyikan</string>
-    <string name="shortcut_toggle_video">Mode video / penampil</string>
+    <string name="shortcut_volume_step">Naikkan / turunkan volume</string>
+    <string name="shortcut_mute_unmute">Bisukan / Bunyikan</string>
+    <string name="shortcut_toggle_video">Mode video / penampil</string>
     <string name="tempo_and_pitch">Tempo dan nada</string>
     <string name="playback_pitch">Nada (semiton)</string>
     <string name="widget_recognizer_name">Pengenal musik</string>
@@ -1408,7 +1408,7 @@
     <string name="share_as_text">Bagikan sebagai teks</string>
     <string name="share_lyrics">Bagikan lirik</string>
     <string name="settings_view_application_logs">Lihat log aplikasi</string>
-    <string name="settings_seconds_value">%1$d detik</string>
+    <string name="settings_seconds_value">%1$d detik</string>
     <string name="settings_solid">Padat</string>
     <string name="settings_open_log_folder">Buka folder log</string>
     <string name="settings_color_hex">Warna hex</string>
@@ -1446,8 +1446,8 @@
     <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Apakah Anda yakin untuk menghapus semua cache resolusi video musik?</string>
     <string name="clear_image_cache_dialog">Apakah Anda yakin untuk menghapus semua cache gambar?</string>
     <string name="make_available_offline">Sediakan untuk pemutaran offline</string>
-    <string name="lyrics_share_selected_count">%1$d / %2$d dipilih</string>
-    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
+    <string name="lyrics_share_selected_count">%1$d / %2$d dipilih</string>
+    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
     <string name="lyrics_share_save_image">Simpan PNG</string>
     <string name="lyrics_romanize_title">Romanisasi</string>
     <string name="lyrics_share_text_size">Ukuran teks: %1$d%</string>
@@ -1533,9 +1533,9 @@
     <string name="ai_model_same_as_translation">Sama dengan model terjemahan</string>
     <string name="ai_model_search">Cari model</string>
     <string name="ai_model_custom_id">Gunakan ID model kustom</string>
-    <string name="ai_model_price">%1$s masuk / %2$s keluar per 1M token</string>
+    <string name="ai_model_price">%1$s masuk / %2$s keluar per 1M token</string>
     <string name="ai_model_free">Gratis</string>
-    <string name="ai_model_speed">~%1$s token/s</string>
+    <string name="ai_model_speed">~%1$s token/s</string>
     <string name="ai_model_load_failed">Tidak dapat memuat model</string>
     <string name="ai_model_api_key_needed">Tambahkan kunci API untuk memuat daftar model</string>
     <string name="ai_model_none_found">Tidak ada model yang sesuai dengan pencarian Anda</string>
@@ -1557,14 +1557,14 @@
     <string name="onboarding_no_saved_accounts">Tidak ada akun terhubung yang ditemukan.</string>
     <string name="cached_audio">Audio ter-cache</string>
     <string name="shortcut_toggle_fullscreen_video">Video layar penuh</string>
-    <string name="shortcut_seek_backward_forward">Lompat mundur / maju 5s</string>
-    <string name="shortcut_toggle_captions">Caption / subtitle</string>
-    <string name="shortcut_toggle_lyrics">Panel lirik / drawer</string>
-    <string name="shortcut_toggle_queue">Panel antrian / drawer</string>
+    <string name="shortcut_seek_backward_forward">Lompat mundur / maju 5s</string>
+    <string name="shortcut_toggle_captions">Caption / subtitle</string>
+    <string name="shortcut_toggle_lyrics">Panel lirik / drawer</string>
+    <string name="shortcut_toggle_queue">Panel antrian / drawer</string>
     <string name="shortcut_toggle_device_connect">Panel Device Connect</string>
     <string name="shortcut_open_settings">Buka pengaturan</string>
     <string name="shortcut_developer_log">Penampil log pengembang</string>
-    <string name="shortcut_dismiss_dialogs">Tutup / keluar dari dialog atau layar penuh</string>
+    <string name="shortcut_dismiss_dialogs">Tutup / keluar dari dialog atau layar penuh</string>
     <string name="shortcut_reload_app">Muat ulang aplikasi</string>
     <string name="add_romanization_below_lyrics">Tambahkan romanisasi di bawah lirik</string>
     <string name="ai_translation">Terjemahan AI</string>
@@ -1607,8 +1607,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d md</string>
-    <string name="lyrics_offset_increase">+%1$d md</string>
+    <string name="lyrics_offset_decrease">−%1$d md</string>
+    <string name="lyrics_offset_increase">+%1$d md</string>
     <string name="milliseconds_unit">md</string>
     <string name="playlist_add_progress">%1$d dari %2$d lagu telah diproses</string>
     <string name="playlist_add_stopped">%1$d lagu telah ditambahkan atau sudah ada; penambahan %2$d lagu belum dikonfirmasi. Lagu yang berhasil ditambahkan tetap disimpan.</string>
@@ -1616,7 +1616,7 @@
     <string name="upload_sign_in_required">Masuk ke YouTube Music sebelum mengunggah lagu.</string>
     <string name="upload_unsupported_type">Jenis file tidak didukung. Gunakan mp3, m4a, wma, flac, atau ogg.</string>
     <string name="upload_empty_file">File yang dipilih kosong atau ukurannya tidak tersedia.</string>
-    <string name="upload_too_large">File yang diunggah ke YouTube Music harus berukuran kurang dari 300 MB.</string>
+    <string name="upload_too_large">File yang diunggah ke YouTube Music harus berukuran kurang dari 300 MB.</string>
     <string name="upload_http_error">Gagal mengunggah (%1$d).</string>
     <string name="upload_already_exists">Lagu ini sudah ada di upload YouTube Music Anda.</string>
     <string name="delete_upload">Hapus upload</string>
@@ -1667,13 +1667,13 @@
     <string name="webkit_install_command">Instal dengan:\n%1$s</string>
     <string name="webkit_appimage_hint">Versi AppImage juga menggunakan pustaka WebKitGTK sistem untuk login.</string>
     <string name="search_history_keyboard_hint">Gunakan ↑/↓ untuk memilih, Enter untuk mencari, atau Delete untuk menghapus.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Optimal: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d bingkai terlewat (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d bingkai terlewat (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Volume: %2$s</string>
     <string name="download_folder_unavailable">Folder ini tidak dapat digunakan. Pilih folder yang dapat ditulisi dan diizinkan oleh sistem atau lingkungan terisolasi untuk diakses Metrolist.</string>
     <string name="window_maximize">Maksimalkan</string>
@@ -1730,7 +1730,7 @@
     <string name="search_history_removal_failed">Tidak dapat menghapus riwayat penelusuran akun. Silakan coba lagi saat terhubung.</string>
     <string name="ios_song_cache_transfer_description">Setelah lagu selesai, unduh salinan terpisah untuk diputar offline. Ini menggunakan data tambahan.</string>
     <string name="top_period_all_time">Sepanjang waktu</string>
-    <string name="top_period_past_24_hours">24 jam terakhir</string>
+    <string name="top_period_past_24_hours">24 jam terakhir</string>
     <string name="top_period_past_week">Seminggu terakhir</string>
     <string name="top_period_past_month">Sebulan terakhir</string>
     <string name="top_period_past_year">Setahun terakhir</string>
@@ -1752,7 +1752,7 @@
     <string name="new_badge">Baru</string>
     <string name="onboarding_notification_new_releases">Notifikasi rilis baru (akan segera hadir)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcast)</string>
     <string name="sponsorblock_podcasts_description">Lewati sponsor, promosi diri, dan ajakan berinteraksi hanya dalam episode podcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segmen promosi dilewati</string>

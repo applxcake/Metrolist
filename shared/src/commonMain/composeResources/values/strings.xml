@@ -9,7 +9,7 @@
     <!-- Bottom navigation -->
     <!-- Translators: Label for app name in the multiple app screens. -->
     <string name="app_name" translatable="false">Metrolist</string>
-    <string name="account_menu_license" translatable="false">© Metrolist · GPL-3.0 licensed</string>
+    <string name="account_menu_license" translatable="false">© Metrolist · GPL-3.0 licensed</string>
     <!-- Translators: Apple mobile platform name displayed in application information. -->
     <!-- Translators: Navigation label for home in the multiple app screens. -->
     <string name="home">Home</string>
@@ -217,7 +217,7 @@
     <!-- Translators: Label for loudness in the song details. -->
     <string name="loudness">Loudness</string>
     <!-- Translators: Label for loudness value in the song details. %1$s is the loudness value. -->
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <!-- Translators: Label for volume in the multiple app screens. -->
     <string name="volume">Volume</string>
     <!-- Translators: Label for file size in the Home and browse screens and song details. -->
@@ -283,18 +283,18 @@
     </plurals>
     <!-- Translators: Pluralized count or status for week in the listening statistics. %1$d is the week count. -->
     <plurals name="n_week">
-        <item quantity="one">%1$d week</item>
-        <item quantity="other">%1$d weeks</item>
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
     </plurals>
     <!-- Translators: Pluralized count or status for month in the listening statistics. %1$d is the month count. -->
     <plurals name="n_month">
-        <item quantity="one">%1$d month</item>
-        <item quantity="other">%1$d months</item>
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
     </plurals>
     <!-- Translators: Pluralized count or status for year in the listening statistics. %1$d is the year count. -->
     <plurals name="n_year">
-        <item quantity="one">%1$d year</item>
-        <item quantity="other">%1$d years</item>
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
     </plurals>
 
     <!-- Snackbar -->
@@ -307,7 +307,7 @@
     <!-- Translators: Label for sleep timer in the multiple app screens. -->
     <string name="sleep_timer">Sleep timer</string>
     <!-- Translators: Label for minutes in the sleep timer. %1$d is the minute count. -->
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <!-- Translators: Label for end current song in the sleep timer. -->
     <string name="sleep_timer_end_current_song">End of current song</string>
     <!-- Translators: Label for fade out in the sleep timer. -->
@@ -330,7 +330,7 @@
     <!-- Translators: Option or section label for profiles in the playback benchmark settings. -->
     <string name="devtools_playback_benchmark_profiles" translatable="false">Client profiles</string>
     <!-- Translators: Supporting text beneath the profiles option in the playback benchmark settings. %1$d is the selected client count; %2$d is the total client count; %3$d is the test-case count. -->
-    <string name="devtools_playback_benchmark_profiles_description" translatable="false">%1$d of %2$d clients selected · %3$d cases. Each client runs two normal, two explicit, and two kids tracks.</string>
+    <string name="devtools_playback_benchmark_profiles_description" translatable="false">%1$d of %2$d clients selected · %3$d cases. Each client runs two normal, two explicit, and two kids tracks.</string>
     <!-- Translators: Imperative action label for select automatic in the playback benchmark settings. -->
     <string name="devtools_playback_benchmark_select_automatic" translatable="false">Select automatic clients</string>
     <!-- Translators: Imperative action label for select direct in the playback benchmark settings. -->
@@ -354,21 +354,21 @@
     <!-- Translators: Supporting text beneath the anonymous session option in the playback benchmark settings. -->
     <string name="devtools_playback_benchmark_anonymous_session_description" translatable="false">Strip cookies, authorization, and account identity for the entire run, then restore the saved session</string>
     <!-- Translators: Supporting text beneath the run option in the playback benchmark settings. %1$d is the test-case count; %2$d is the estimated minimum duration in minutes. -->
-    <string name="devtools_playback_benchmark_run_description" translatable="false">%1$d cases with 90-second playback and seek checks. Estimated minimum: %2$d minutes.</string>
+    <string name="devtools_playback_benchmark_run_description" translatable="false">%1$d cases with 90-second playback and seek checks. Estimated minimum: %2$d minutes.</string>
     <!-- Translators: Imperative action label for start in the playback benchmark settings. -->
     <string name="devtools_playback_benchmark_start" translatable="false">Start benchmark</string>
     <!-- Translators: Imperative action label for cancel in the playback benchmark settings. -->
     <string name="devtools_playback_benchmark_cancel" translatable="false">Cancel benchmark</string>
     <!-- Translators: Option or section label for active in the playback benchmark settings. %1$s is the client name; %2$s is the test-case type; %3$d is the current case number; %4$d is the total case count. -->
-    <string name="devtools_playback_benchmark_active" translatable="false">%1$s · %2$s · case %3$d of %4$d</string>
+    <string name="devtools_playback_benchmark_active" translatable="false">%1$s · %2$s · case %3$d of %4$d</string>
     <!-- Translators: Option or section label for results in the playback benchmark settings. -->
     <string name="devtools_playback_benchmark_results" translatable="false">Results</string>
     <!-- Translators: Option or section label for results summary in the playback benchmark settings. %1$d is the passing case count; %2$d is the total case count. -->
     <string name="devtools_playback_benchmark_results_summary" translatable="false">%1$d of %2$d cases passed every assertion</string>
     <!-- Translators: Option or section label for results summary anonymous in the playback benchmark settings. %1$d is the passing case count; %2$d is the total case count. -->
-    <string name="devtools_playback_benchmark_results_summary_anonymous" translatable="false">Anonymous session · %1$d of %2$d cases passed every assertion</string>
+    <string name="devtools_playback_benchmark_results_summary_anonymous" translatable="false">Anonymous session · %1$d of %2$d cases passed every assertion</string>
     <!-- Translators: Option or section label for metrics in the playback benchmark settings. %1$s is the resolution duration; %2$s is the first-media duration; %3$s is the ready offset; %4$s is the playback duration; %5$s is the media progress; %6$s is the media duration; %7$s is the seek result; %8$s is the PO-token state; %9$s is the authenticated-watch state; %10$d is the attempt count; %11$d is the redirect-hop count. -->
-    <string name="devtools_playback_benchmark_metrics" translatable="false">resolve %1$s · first media %2$s · ready +%3$s · playback %4$s\n%5$s / %6$s · %7$s · PO=%8$s · auth watch=%9$s · attempts=%10$d · hops=%11$d</string>
+    <string name="devtools_playback_benchmark_metrics" translatable="false">resolve %1$s · first media %2$s · ready +%3$s · playback %4$s\n%5$s / %6$s · %7$s · PO=%8$s · auth watch=%9$s · attempts=%10$d · hops=%11$d</string>
     <!-- Translators: Option or section label for passed in the playback benchmark settings. -->
     <string name="devtools_playback_benchmark_passed" translatable="false">Passed every assertion</string>
     <!-- Translators: Error message about failed assertions in the playback benchmark settings. %1$s is the failure details. -->
@@ -423,8 +423,8 @@
     <string name="percent_symbol" translatable="false">\u0025</string>
     <!-- Translators: Pluralized count or status for track count duration in the playback queue. %1$d is the track count; %2$s is the queue duration. -->
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d track · %2$s</item>
-        <item quantity="other">%1$d tracks · %2$s</item>
+        <item quantity="one">%1$d track · %2$s</item>
+        <item quantity="other">%1$d tracks · %2$s</item>
     </plurals>
     <!-- Translators: Label for suggested tracks in the playback queue. -->
     <string name="suggested_tracks">Suggested</string>
@@ -887,7 +887,7 @@
     <!-- Translators: Label for client legend in the playback developer tools. -->
     <string name="devtools_playback_client_legend" translatable="false">Client capability key</string>
     <!-- Translators: Label for client legend content in the playback developer tools. -->
-    <string name="devtools_playback_client_legend_content" translatable="false">Normal · Explicit · Kids</string>
+    <string name="devtools_playback_client_legend_content" translatable="false">Normal · Explicit · Kids</string>
     <string name="devtools_capability_normal" translatable="false">Normal</string>
     <string name="devtools_capability_explicit" translatable="false">Explicit</string>
     <string name="devtools_capability_kids" translatable="false">Kids</string>
@@ -937,7 +937,7 @@
     <!-- Translators: Option or section label for app icon in the Appearance settings. -->
     <string name="appearance_app_icon">App icon</string>
     <!-- Translators: App-icon settings summary. %1$s is the icon name; %2$s is the icon style/status. Keep the separator. -->
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <!-- Translators: Option or section label for app icon credit in the Appearance settings. -->
     <string name="appearance_app_icon_credit">Alternate icons by Kayé (@thy_k on Discord)</string>
     <!-- Translators: Option or section label for material you in the settings. -->
@@ -993,7 +993,7 @@
     <!-- Translators: Option or section label for applied in the font settings. %1$s is the font family name. -->
     <string name="app_font_applied">Using %1$s</string>
     <!-- Translators: Option or section label for invalid in the font settings. -->
-    <string name="app_font_invalid">Could not use that font. Choose a valid TTF or OTF file smaller than 20 MB.</string>
+    <string name="app_font_invalid">Could not use that font. Choose a valid TTF or OTF file smaller than 20 MB.</string>
     <!-- Translators: Option or section label for downloads in the font settings. -->
     <string name="app_font_downloads">Quick font downloads</string>
     <!-- Translators: Progress or status message for checking in the font settings. -->
@@ -1007,7 +1007,7 @@
     <!-- Translators: Option or section label for active in the font settings. -->
     <string name="app_font_active">Active</string>
     <!-- Translators: Option or section label for installed in the font settings. -->
-    <string name="app_font_installed">Installed · Tap to use</string>
+    <string name="app_font_installed">Installed · Tap to use</string>
     <!-- Translators: Option or section label for download and use in the font settings. -->
     <string name="app_font_download_and_use">Tap to download and use</string>
     <!-- Translators: Error message about download in the font settings. %1$s is the font family name. -->
@@ -1278,7 +1278,7 @@
         <item quantity="other">%1$d playlists selected</item>
     </plurals>
     <!-- Translators: Label for preview summary in the Spotify playlist import. %1$s is the matched-song summary; %2$s is the playlist summary. -->
-    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <!-- Translators: Pluralized count or status for playlist count in the Spotify playlist import. %1$d is the playlist count. -->
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d playlist</item>
@@ -1463,7 +1463,7 @@
     <!-- Translators: Option or section label for minimum song duration in the settings. -->
     <string name="minimum_song_duration">Minimum song duration</string>
     <!-- Translators: Supporting text beneath the minimum song duration option in the settings. %1$d is the minimum duration in seconds. -->
-    <string name="minimum_song_duration_desc">Hide songs shorter than %1$d seconds</string>
+    <string name="minimum_song_duration_desc">Hide songs shorter than %1$d seconds</string>
     <!-- Translators: Imperative action label for block AI slop artists in the settings. -->
     <string name="block_ai_slop_artists">Block known AI-generated artists</string>
     <!-- Translators: Supporting text beneath the block AI slop artists option in the settings. -->
@@ -1653,7 +1653,7 @@
     <!-- Translators: Option or section label for date in the update settings. -->
     <string name="updates_date">Date</string>
     <!-- Release date and platform-localized relative age; no translatable text. -->
-    <string name="updates_release_date_age" translatable="false">%1$s · %2$s</string>
+    <string name="updates_release_date_age" translatable="false">%1$s · %2$s</string>
     <!-- Translators: Option or section label for changelog in the update settings. -->
     <string name="updates_changelog">Changelog</string>
     <!-- Translators: Option or section label for install in the update settings. -->
@@ -1749,7 +1749,7 @@
     <string name="device_connect_device_type_wear_os">Wear OS</string>
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_device_type_unknown">Unknown device</string>
-    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
     <string name="device_connect_picker_title">Connect to a device</string>
     <string name="device_connect_available">Available</string>
 
@@ -1818,9 +1818,9 @@
     <string name="ai_model_same_as_translation">Same as translation model</string>
     <string name="ai_model_search">Search models</string>
     <string name="ai_model_custom_id">Use custom model ID</string>
-    <string name="ai_model_price">%1$s in / %2$s out per 1M tokens</string>
+    <string name="ai_model_price">%1$s in / %2$s out per 1M tokens</string>
     <string name="ai_model_free">Free</string>
-    <string name="ai_model_speed">~%1$s tokens/s</string>
+    <string name="ai_model_speed">~%1$s tokens/s</string>
     <string name="ai_model_load_failed">Could not load models</string>
     <string name="ai_model_api_key_needed">Add an API key to load the model list</string>
     <string name="ai_model_none_found">No models match your search</string>
@@ -2094,7 +2094,7 @@
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Enter fullscreen</string>
     <!-- Translators: Label for genre; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Option or section label for hidden item fallback in the settings. %1$s is the hidden item title; %2$s is the hidden item type. -->
-    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <!-- Translators: Media-type label for a hidden app-generated playlist in Privacy settings. -->
     <string name="hidden_item_type_auto">Automatic playlist</string>
     <!-- Translators: Option or section label for hidden item type other in the settings. -->
@@ -2532,7 +2532,7 @@
     <!-- Translators: Message explaining period summary in the listening statistics. %1$s is the selected period; %2$s is the localized play count; %3$s is the listening duration. -->
     <string name="statistics_period_summary">In %1$s you listened to %2$s for %3$s.</string>
     <!-- Translators: Statistics summary. %1$s is a localized play count; %2$s is a listening duration. Keep the separator. -->
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <!-- Translators: Imperative action label for refresh in the listening statistics. -->
     <string name="statistics_refresh">Refresh statistics</string>
     <!-- Translators: Label for time in the listening statistics. -->
@@ -2643,7 +2643,7 @@
     <!-- Translators: Label for the listening period that covers the whole listening history in the My top playlist. -->
     <string name="top_period_all_time">All time</string>
     <!-- Translators: Label for the listening period of the last 24 hours in the My top playlist. -->
-    <string name="top_period_past_24_hours">Past 24 hours</string>
+    <string name="top_period_past_24_hours">Past 24 hours</string>
     <!-- Translators: Label for the listening period of the last week in the My top playlist. -->
     <string name="top_period_past_week">Past week</string>
     <!-- Translators: Label for the listening period of the last month in the My top playlist. -->
@@ -2690,8 +2690,8 @@
     </plurals>
     <!-- Translators: Pluralized count or status for hours in the song details. %1$d is the hour count. -->
     <plurals name="hours">
-        <item quantity="one">%1$d hour</item>
-        <item quantity="other">%1$d hours</item>
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
     </plurals>
     <!-- Translators: Pluralized count or status for listening times in the listening statistics and song details. %1$s is the formatted time. -->
     <plurals name="listening_times">
@@ -2710,13 +2710,13 @@
     </plurals>
     <!-- Translators: Pluralized count or status for minutes in the Android app. %1$d is the minute count. -->
     <plurals name="minutes">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="other">%1$d minutes</item>
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
     </plurals>
     <!-- Translators: Pluralized count or status for minutes short in the song details. %1$d is the minute count. -->
     <plurals name="minutes_short">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <!-- Translators: Pluralized count or status for track in the Home screen. %1$d is the track count. -->
     <plurals name="n_track">
@@ -2750,8 +2750,8 @@
     </plurals>
     <!-- Translators: Pluralized count or status for seconds short in the song details. %1$d is the second count. -->
     <plurals name="seconds_short">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
     </plurals>
     <!-- Translators: Pluralized count or status for song count in the Home and browse screens and player menu. %1$d is the song count. -->
     <plurals name="song_count">
@@ -2814,7 +2814,7 @@
     <!-- Translators: Supporting text beneath the seek duration option in the settings on iOS. -->
     <string name="seek_duration_description_skip_controls">Seconds to skip with the skip controls</string>
     <!-- Translators: Short overlay label showing how many seconds the player skipped. -->
-    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
     <!-- Translators: Option label that makes each successive double-tap seek skip further. -->
     <string name="seek_seconds_addup">Progressive seek</string>
     <!-- Translators: Supporting text beneath the progressive seek option in the settings. -->
@@ -2832,7 +2832,7 @@
     <!-- Translators: Supporting text beneath the skip silence option in the settings. -->
     <string name="skip_silence_desc">Fast forward through silent parts of songs</string>
     <string name="skip_silence_instant">Instant silence skip</string>
-    <string name="skip_silence_instant_desc">After 2 seconds of silence, jump forward up to 15 seconds. May skip quiet audio.</string>
+    <string name="skip_silence_instant_desc">After 2 seconds of silence, jump forward up to 15 seconds. May skip quiet audio.</string>
 
     <!-- Translators: Heading for token login in the advanced YouTube sign-in. -->
     <string name="token_login_title">Advanced sign-in</string>
@@ -2911,8 +2911,8 @@
     <string name="subscribed">Subscribed</string>
     <!-- Translators: Pluralized count or status for seconds in the integration settings. %1$d is the second count. -->
     <plurals name="seconds">
-        <item quantity="one">%1$d second</item>
-        <item quantity="other">%1$d seconds</item>
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
     </plurals>
 
     <!-- Sleep timer -->
@@ -3548,7 +3548,7 @@
     <!-- Translators: Option or section label for artist source custom in the settings. -->
     <string name="settings_artist_source_custom">Custom</string>
     <!-- Translators: Option or section label for seconds value in the settings. %1$d is the second count. -->
-    <string name="settings_seconds_value">%1$d seconds</string>
+    <string name="settings_seconds_value">%1$d seconds</string>
     <!-- Translators: Option or section label for speed locked listen together in the settings. -->
     <string name="settings_playback_speed_locked_listen_together">Playback speed is fixed while using Listen Together</string>
     <!-- Translators: Option or section label for diagnostic logging in the settings. -->
@@ -3748,7 +3748,7 @@
     <!-- Translators: Imperative action label for copy URL at current time in the music video player. -->
     <string name="copy_url_at_current_time">Copy URL at current time</string>
     <!-- Translators: Label for offset ms in the player menu. %1$d is the lyrics timing offset in milliseconds. -->
-    <string name="offset_ms">%1$d ms</string>
+    <string name="offset_ms">%1$d ms</string>
     <!-- Translators: Label for positive values delay lyrics in the player menu. -->
     <!-- Translators: Progress or status message for loading provider results in the player menu. -->
     <string name="loading_provider_results">Loading provider results…</string>
@@ -4034,9 +4034,9 @@
     <!-- Translators: Label for shortcuts navigation interface in the desktop app. -->
     <string name="shortcuts_navigation_interface">Navigation &amp; interface</string>
     <!-- Translators: Imperative action label for play pause in the desktop keyboard shortcuts. -->
-    <string name="shortcut_play_pause">Play / pause</string>
+    <string name="shortcut_play_pause">Play / pause</string>
     <!-- Translators: Label for seek backward forward in the desktop keyboard shortcuts. -->
-    <string name="shortcut_seek_backward_forward">Seek backward / forward 5s</string>
+    <string name="shortcut_seek_backward_forward">Seek backward / forward 5s</string>
     <!-- Translators: Label for jump percent in the desktop keyboard shortcuts. -->
     <string name="shortcut_jump_percent" formatted="false">Jump to 0\u0025 – 90\u0025</string>
     <!-- Translators: Imperative action label for next track in the desktop keyboard shortcuts. -->
@@ -4048,23 +4048,23 @@
     <!-- Translators: Label for cycle repeat in the desktop keyboard shortcuts. -->
     <string name="shortcut_cycle_repeat">Cycle repeat mode</string>
     <!-- Translators: Label for volume up down in the desktop keyboard shortcuts. -->
-    <string name="shortcut_volume_up_down">Volume up / down 10\u0025</string>
+    <string name="shortcut_volume_up_down">Volume up / down 10\u0025</string>
     <!-- Translators: Label for volume step in the desktop keyboard shortcuts. -->
-    <string name="shortcut_volume_step">Volume step up / down</string>
+    <string name="shortcut_volume_step">Volume step up / down</string>
     <!-- Translators: Label for mute unmute in the desktop keyboard shortcuts. -->
-    <string name="shortcut_mute_unmute">Mute / unmute</string>
+    <string name="shortcut_mute_unmute">Mute / unmute</string>
     <!-- Translators: Imperative action label for toggle video in the desktop keyboard shortcuts. -->
-    <string name="shortcut_toggle_video">Toggle video mode / viewer</string>
+    <string name="shortcut_toggle_video">Toggle video mode / viewer</string>
     <!-- Translators: Imperative action label for toggle fullscreen video in the desktop keyboard shortcuts. -->
     <string name="shortcut_toggle_fullscreen_video">Toggle fullscreen video</string>
     <!-- Translators: Imperative action label for toggle captions in the desktop keyboard shortcuts. -->
-    <string name="shortcut_toggle_captions">Toggle captions / subtitles</string>
+    <string name="shortcut_toggle_captions">Toggle captions / subtitles</string>
     <!-- Translators: Imperative action label for open search in the desktop keyboard shortcuts. -->
     <string name="shortcut_open_search">Open search</string>
     <!-- Translators: Imperative action label for toggle lyrics in the desktop keyboard shortcuts. -->
-    <string name="shortcut_toggle_lyrics">Toggle lyrics panel / drawer</string>
+    <string name="shortcut_toggle_lyrics">Toggle lyrics panel / drawer</string>
     <!-- Translators: Imperative action label for toggle queue in the desktop keyboard shortcuts. -->
-    <string name="shortcut_toggle_queue">Toggle queue panel / drawer</string>
+    <string name="shortcut_toggle_queue">Toggle queue panel / drawer</string>
     <!-- Translators: Imperative action label for showing or hiding the Device Connect panel. -->
     <string name="shortcut_toggle_device_connect">Toggle Device Connect panel</string>
     <!-- Translators: Imperative action label for open settings in the desktop keyboard shortcuts. -->
@@ -4074,7 +4074,7 @@
     <!-- Translators: Label for developer log in the desktop keyboard shortcuts. -->
     <string name="shortcut_developer_log">Developer log viewer</string>
     <!-- Translators: Imperative action label for dismiss dialogs in the desktop keyboard shortcuts. -->
-    <string name="shortcut_dismiss_dialogs">Dismiss / close dialogs or fullscreen</string>
+    <string name="shortcut_dismiss_dialogs">Dismiss / close dialogs or fullscreen</string>
     <!-- Translators: Label for reload app in the desktop keyboard shortcuts. -->
     <string name="shortcut_reload_app">Reload application</string>
 
@@ -4378,7 +4378,7 @@
     <!-- Translators: Heading for cached songs in the playlist screen. -->
     <string name="cached_songs_title">Cached songs</string>
     <!-- Translators: Supporting label for cached songs subtitle in the playlist screen. %1$s is the cache size in megabytes. -->
-    <string name="cached_songs_subtitle">%1$s MB cached while streaming</string>
+    <string name="cached_songs_subtitle">%1$s MB cached while streaming</string>
     <!-- Translators: Empty-state message for cached songs empty in the playlist screen. -->
     <string name="cached_songs_empty">No cached songs</string>
     <!-- Translators: Empty-state guidance for cached songs in the playlist screen. -->
@@ -4409,13 +4409,13 @@
     <string name="no_episode_description">No description available for this episode.</string>
     <!-- Translators: Episode duration hours component, e.g. "2 hr". %1$d is the number of hours. -->
     <plurals name="episode_duration_hours">
-        <item quantity="one">%1$d hr</item>
-        <item quantity="other">%1$d hr</item>
+        <item quantity="one">%1$d hr</item>
+        <item quantity="other">%1$d hr</item>
     </plurals>
     <!-- Translators: Episode duration minutes component, e.g. "45 min". %1$d is the number of minutes. -->
     <plurals name="episode_duration_minutes">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <!-- Translators: Accessibility label for the episode actions control; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for save episode; retained for translation compatibility but not currently referenced by app code. -->
@@ -4707,12 +4707,12 @@
     <!-- Translators: Progress or status message for fetching metadata in the playlist import. -->
     <string name="import_status_fetching_metadata">Fetching playlist metadata…</string>
     <!-- Translators: Progress or status message for fetching tracks in the playlist import. %1$d is the loaded track count; %2$s is the total-track summary. -->
-    <string name="import_status_fetching_tracks">Loading tracks: %1$d / %2$s…</string>
+    <string name="import_status_fetching_tracks">Loading tracks: %1$d / %2$s…</string>
     <!-- Translators: Progress or status message for matching tracks in the playlist import. %1$d is the current track number; %2$d is the total track count; %3$s is the track title. -->
     <!-- Translators: Progress or status message for matching tracks short in the playlist import. %1$d is the current track number; %2$d is the total track count. -->
     <string name="import_status_matching_tracks_short">Matching %1$d of %2$d…</string>
     <!-- Translators: Progress or status message for saving tracks in the playlist import. %1$d is the saved track count; %2$d is the total track count. -->
-    <string name="import_status_saving_tracks">Saving to library: %1$d / %2$d…</string>
+    <string name="import_status_saving_tracks">Saving to library: %1$d / %2$d…</string>
     <!-- Translators: Confirmation message about completed in the playlist import. -->
     <string name="import_status_completed">Import completed</string>
     <!-- Translators: Error message about status in the playlist import. -->
@@ -4772,7 +4772,7 @@
     <!-- Translators: Heading for default imported playlist in the playlist import. -->
     <string name="import_default_imported_playlist_title">Imported playlist</string>
     <!-- Translators: Label for source text file in the playlist import. -->
-    <string name="import_source_text_file">Text / file</string>
+    <string name="import_source_text_file">Text / file</string>
     <!-- Translators: Error message about no tracks to import in the playlist import. -->
     <string name="import_error_no_tracks_to_import">No tracks to import</string>
     <!-- Translators: Error message about no library matches in the playlist import. -->
@@ -4798,7 +4798,7 @@
 
     <!-- Video stats for nerds labels -->
     <!-- Translators: Label for stats video ID cpn in the music video playback. -->
-    <string name="video_stats_video_id_cpn">Video ID / CPN</string>
+    <string name="video_stats_video_id_cpn">Video ID / CPN</string>
     <!-- Translators: Label for stats na in the music video playback. -->
     <string name="video_stats_na">N/A</string>
     <!-- Translators: Label for stats close in the music video playback. -->
@@ -4826,7 +4826,7 @@
     <!-- Translators: Label for stats media stream in the music video playback. -->
     <string name="video_stats_media_stream">Media stream</string>
     <!-- Translators: Label for stats position vol in the music video playback. -->
-    <string name="video_stats_position_vol">Position / volume</string>
+    <string name="video_stats_position_vol">Position / volume</string>
     <!-- Translators: Label for stats date in the music video playback. -->
     <string name="video_stats_date">Date</string>
 
@@ -4846,8 +4846,8 @@
     <!-- Translators: Label for user in the macOS application menu and desktop application menu. -->
     <string name="user">User</string>
     <!-- Translators: Label for ms unit in the Android app. -->
-    <string name="bitrate_value">%1$d kbps</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbps</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">This playlist contains local files or direct URLs that Android cannot access. Import a playlist containing YouTube links, or choose the local files on desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Local audio files can only be imported into a local playlist.</string>
     <string name="import_error_file_read_failed">Could not read the playlist file. Choose it again and grant file access.</string>
@@ -4887,7 +4887,7 @@
     <string name="lyrics_share_failed">Could not create or export the image. Try again.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Save PNG</string>
-    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
+    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
     <string name="lyrics_share_filename" translatable="false">lyrics.png</string>
     <string name="edit_artist">Edit artist</string>
     <string name="artist_name">Artist name</string>
@@ -4910,12 +4910,12 @@
     <string name="density_very_compact">Very compact (65%)</string>
     <string name="density_ultra_compact">Ultra compact (55%)</string>
     <string name="loudness_level">Loudness level</string>
-    <string name="loudness_level_aggressive">Aggressive (-7 dB)</string>
-    <string name="loudness_level_loud">Loud (-11 dB)</string>
-    <string name="loudness_level_balanced">Balanced (-14 dB)</string>
-    <string name="loudness_level_quiet">Quiet (-19 dB)</string>
+    <string name="loudness_level_aggressive">Aggressive (-7 dB)</string>
+    <string name="loudness_level_loud">Loud (-11 dB)</string>
+    <string name="loudness_level_balanced">Balanced (-14 dB)</string>
+    <string name="loudness_level_quiet">Quiet (-19 dB)</string>
     <string name="lyrics_share_limit">You can select up to %1$d lines.</string>
-    <string name="lyrics_share_selected_count">%1$d / %2$d selected</string>
+    <string name="lyrics_share_selected_count">%1$d / %2$d selected</string>
     <string name="lyrics_share_text_size">Text size: %1$d%</string>
     <string name="lyrics_share_content_scale">Content scale: %1$d%</string>
     <string name="lyrics_share_auto_fit">Reset to auto-fit</string>
@@ -4942,7 +4942,7 @@
     <string name="statistics_chart_more">More</string>
     <string name="statistics_chart_hour">Hour</string>
     <string name="statistics_chart_range" translatable="false">%1$s–%2$s</string>
-    <string name="statistics_chart_detail" translatable="false">%1$s · %2$s: %3$s</string>
+    <string name="statistics_chart_detail" translatable="false">%1$s · %2$s: %3$s</string>
     <string name="collection_sort_most_played">Most played</string>
     <string name="grid_cell_size">Grid cell size</string>
     <string name="small">Small</string>
@@ -4995,8 +4995,8 @@
     <string name="no_recognized_songs_hint">Songs you identify will show up here.</string>
     <string name="recognition_history_earlier">Earlier</string>
     <string name="recognition_no_match_message">We could not identify this song.</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Processed %1$d of %2$d tracks</string>
     <string name="playlist_add_stopped">%1$d tracks completed or already present; %2$d tracks remain unconfirmed. Completed additions were kept.</string>
@@ -5004,7 +5004,7 @@
     <string name="upload_sign_in_required">Sign in to YouTube Music before uploading songs.</string>
     <string name="upload_unsupported_type">Unsupported file type. Use mp3, m4a, wma, flac, or ogg.</string>
     <string name="upload_empty_file">The selected file is empty or its size is unavailable.</string>
-    <string name="upload_too_large">YouTube Music uploads must be smaller than 300 MB.</string>
+    <string name="upload_too_large">YouTube Music uploads must be smaller than 300 MB.</string>
     <string name="upload_http_error">Upload failed (%1$d).</string>
     <string name="upload_already_exists">This song is already in your YouTube Music uploads.</string>
     <string name="delete_upload">Delete upload</string>
@@ -5055,9 +5055,9 @@
 <string name="together">Together</string>
 <string name="listen_together_join_room_title">Join a room</string>
 <string name="equalizer_create_custom">Create custom EQ</string>
-<string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
+<string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
 <string name="metroeq_q_value">Q: %1$s</string>
-<string name="metroeq_frequency_value">%1$s Hz</string>
+<string name="metroeq_frequency_value">%1$s Hz</string>
 <string name="api_key">API key</string>
 <string name="credits">Credits</string>
 <string name="genre">Genre</string>
@@ -5134,7 +5134,7 @@
 <string name="metroeq_preset_v_shape">V-shaped</string>
 <string name="metroeq_profile_name">Profile name</string>
 <string name="metroeq_custom_profile">Custom profile</string>
-<string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
+<string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
 <string name="metroeq_preset_vocal">Vocals</string>
 <string name="metroeq">MetroEQ</string>
 <string name="metroeq_preset_rock">Rock</string>
@@ -5180,13 +5180,13 @@
     <string name="webkit_install_command">Install it with:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage builds also use the system WebKitGTK libraries for sign-in.</string>
     <string name="search_history_keyboard_hint">Use ↑/↓ to select, Enter to search, or Delete to remove.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Optimal: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d dropped (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d dropped (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Vol: %2$s</string>
     <string name="download_folder_unavailable">Could not use this folder. Choose a writable folder that your system or sandbox allows Metrolist to access.</string>
     <string name="window_maximize">Maximize</string>

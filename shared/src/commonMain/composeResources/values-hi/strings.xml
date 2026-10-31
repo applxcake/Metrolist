@@ -82,7 +82,7 @@
     <string name="bitrate">बिटदर</string>
     <string name="sample_rate">नमूनाकरण दर</string>
     <string name="loudness">तीव्रता</string>
-    <string name="loudness_value">%1$s दी बी</string>
+    <string name="loudness_value">%1$s दी बी</string>
     <string name="volume">आवाज़</string>
     <string name="file_size">फाइल की साइज</string>
     <string name="unknown">अनजान</string>
@@ -108,21 +108,21 @@
         <item quantity="other">%1$d एलबमें</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d हफ्ता</item>
-        <item quantity="other">%1$d हफ्ते</item>
+        <item quantity="one">%1$d हफ्ता</item>
+        <item quantity="other">%1$d हफ्ते</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d महीना</item>
-        <item quantity="other">%1$d महीने</item>
+        <item quantity="one">%1$d महीना</item>
+        <item quantity="other">%1$d महीने</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d साल</item>
-        <item quantity="other">%1$d साल</item>
+        <item quantity="one">%1$d साल</item>
+        <item quantity="other">%1$d साल</item>
     </plurals>
     <string name="undo">पहले जैसा करें</string>
     <string name="lyrics_not_found">लीरिक्स नहीं मिला</string>
     <string name="sleep_timer">सोने की टाइमर</string>
-    <string name="sleep_timer_minutes">%1$d मिनट</string>
+    <string name="sleep_timer_minutes">%1$d मिनट</string>
     <string name="sleep_timer_end_current_song">अभी चल रहे गाने के अंत में</string>
     <string name="sleep_timer_fade_out">ऑडियो धीरे-धीरे कम करें</string>
     <string name="sleep_timer_fade_out_enabled">ऑडियो अंतिम मिनट में धीरे-धीरे कम होगा</string>
@@ -138,8 +138,8 @@
     <string name="queue_loading">कतार लोड हो रही है…</string>
     <string name="calculating">गणना हो रही है…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d गाना · %2$s</item>
-        <item quantity="other">%1$d गाने · %2$s</item>
+        <item quantity="one">%1$d गाना · %2$s</item>
+        <item quantity="other">%1$d गाने · %2$s</item>
     </plurals>
     <string name="suggested_tracks">सुझाया गया</string>
     <string name="playback_notification_channel_name">प्लेबैक</string>
@@ -313,7 +313,7 @@
     <string name="appearance_theme">थीम</string>
     <string name="appearance_style">स्टाइल</string>
     <string name="appearance_app_icon">ऐप आइकन</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Kayé द्वारा वैकल्पिक आइकन (@thy_k on Discord)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">एक जनरेटेड मटीरियल कलर स्कीम का उपयोग करें</string>
@@ -338,14 +338,14 @@
     <string name="app_font_picker_desc">TTF या OTF फ़ाइल चुनें। Metrolist इसे प्राइवेट ऐप स्टोरेज में कॉपी करता है।</string>
     <string name="app_font_system">सिस्टम डिफ़ॉल्ट</string>
     <string name="app_font_applied">%1$s का उपयोग हो रहा है</string>
-    <string name="app_font_invalid">उस फ़ॉन्ट का उपयोग नहीं किया जा सका। 20 MB से छोटी मान्य TTF या OTF फ़ाइल चुनें।</string>
+    <string name="app_font_invalid">उस फ़ॉन्ट का उपयोग नहीं किया जा सका। 20 MB से छोटी मान्य TTF या OTF फ़ाइल चुनें।</string>
     <string name="app_font_downloads">तेज़ फ़ॉन्ट डाउनलोड</string>
     <string name="app_font_checking">स्थापित फ़ॉन्ट की जाँच की जा रही है…</string>
     <string name="app_font_reset">फ़ॉन्ट रीसेट करें</string>
     <string name="app_font_reset_description">सिस्टम फ़ॉन्ट का उपयोग करें और आयातित फ़ॉन्ट हटा दें</string>
     <string name="app_font_downloading">डाउनलोडिंग %1$s…</string>
     <string name="app_font_active">सक्रिय</string>
-    <string name="app_font_installed">इंस्टॉल · उपयोग के लिए टैप करें</string>
+    <string name="app_font_installed">इंस्टॉल · उपयोग के लिए टैप करें</string>
     <string name="app_font_download_and_use">डाउनलोड और उपयोग करने के लिए टैप करें</string>
     <string name="app_font_download_error">डाउनलोड नहीं कर पाए %1$s. कृपया कनेक्शन जाँचें और पुनः प्रयास करें।</string>
     <string name="app_font_import_custom">TTF या OTF फ़ाइल को इनपोर्ट करें</string>
@@ -534,7 +534,7 @@
     <string name="hide_short_songs">छोटे गाने छिपाएं</string>
     <string name="hide_short_songs_desc">प्रीव्यू, Shorts ऑडियो, और समय सीमा से कम अन्य ट्रैक छिपाएं।</string>
     <string name="minimum_song_duration">न्यूनतम गाने की अवधि</string>
-    <string name="minimum_song_duration_desc">%1$d सेकंड से कम लंबाई वाले गाने छिपाएं</string>
+    <string name="minimum_song_duration_desc">%1$d सेकंड से कम लंबाई वाले गाने छिपाएं</string>
     <string name="block_ai_slop_artists">ज्ञात AI-जनित कलाकारों को रोकें</string>
     <string name="block_ai_slop_artists_desc">Override92/AiSList द्वारा सूचीबद्ध चैनलों को छिपाएं। CC BY-NC 4.0 सूची रोजाना अपडेट होती है और ऑफलाइन उपलब्ध रहती है।</string>
     <string name="content_filters_artist_display">कलाकार प्रदर्शन</string>
@@ -764,7 +764,7 @@
     <string name="song_already_in_playlist">%1$s इस प्लेलिस्ट में पहले से मौजूद है।</string>
     <string name="song_already_in_named_playlist">%1$s पहले से ही %2$s में मौजूद है।</string>
     <string name="song_saved_to_library_description">आपकी लाइब्रेरी में सहेज दिया गया</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="subscribers">सदस्य</string>
     <string name="title">शीर्षक</string>
     <string name="tracks">ट्रैक्स</string>
@@ -900,8 +900,8 @@
     <string name="startup_error_title">Metrolist शुरू करने में गड़बड़ी</string>
     <string name="artist_type">कलाकार</string>
     <string name="playlist_type">प्लेलिस्ट</string>
-    <string name="bitrate_value">%1$d किलोबिट/सेकंड</string>
-    <string name="sample_rate_value">%1$d हर्ट्ज़</string>
+    <string name="bitrate_value">%1$d किलोबिट/सेकंड</string>
+    <string name="sample_rate_value">%1$d हर्ट्ज़</string>
     <string name="import_error_unsupported_playlist_entries">इस प्लेलिस्ट में स्थानीय फ़ाइलें या सीधे लिंक हैं जिन्हें Android खोल नहीं सकता। YouTube लिंक वाली प्लेलिस्ट आयात करें या डेस्कटॉप पर स्थानीय फ़ाइलें चुनें।</string>
     <string name="import_error_local_files_require_local_playlist">स्थानीय ऑडियो फ़ाइलें केवल स्थानीय प्लेलिस्ट में आयात की जा सकती हैं।</string>
     <string name="import_error_file_read_failed">प्लेलिस्ट फ़ाइल पढ़ी नहीं जा सकी। इसे फिर से चुनें और फ़ाइल की अनुमति दें।</string>
@@ -981,8 +981,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d मिलीसेकंड</string>
-    <string name="lyrics_offset_increase">+%1$d मिलीसेकंड</string>
+    <string name="lyrics_offset_decrease">−%1$d मिलीसेकंड</string>
+    <string name="lyrics_offset_increase">+%1$d मिलीसेकंड</string>
     <string name="milliseconds_unit">मिलीसेकंड</string>
     <string name="playlist_add_progress">%2$d में से %1$d ट्रैक्स संसाधित किए गए</string>
     <string name="playlist_add_stopped">%1$d ट्रैक्स जोड़ दिए गए हैं या पहले से मौजूद हैं; %2$d ट्रैक्स जोड़े जाने की पुष्टि अभी बाकी है। जोड़े गए ट्रैक्स सुरक्षित रखे गए हैं।</string>
@@ -990,7 +990,7 @@
     <string name="upload_sign_in_required">गाने अपलोड करने से पहले YouTube Music में लॉगिन करें।</string>
     <string name="upload_unsupported_type">यह फ़ाइल प्रकार समर्थित नहीं है। mp3, m4a, wma, flac या ogg का इस्तेमाल करें।</string>
     <string name="upload_empty_file">चुनी गई फ़ाइल खाली है या उसका आकार उपलब्ध नहीं है।</string>
-    <string name="upload_too_large">YouTube Music पर अपलोड की जाने वाली फ़ाइलों का आकार 300 MB से कम होना चाहिए।</string>
+    <string name="upload_too_large">YouTube Music पर अपलोड की जाने वाली फ़ाइलों का आकार 300 MB से कम होना चाहिए।</string>
     <string name="upload_http_error">अपलोड विफल हुआ (%1$d)।</string>
     <string name="upload_already_exists">यह गाना पहले से आपके YouTube Music अपलोड में है।</string>
     <string name="delete_upload">अपलोड मिटाएं</string>
@@ -1039,13 +1039,13 @@
     <string name="webkit_install_command">इस कमांड से इंस्टॉल करें:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage संस्करण भी साइन इन के लिए सिस्टम की WebKitGTK लाइब्रेरी इस्तेमाल करते हैं।</string>
     <string name="search_history_keyboard_hint">चुनने के लिए ↑/↓, खोजने के लिए Enter और हटाने के लिए Delete दबाएँ।</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d किलोबिट/सेकंड)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d किलोबिट/सेकंड)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (सर्वोत्तम: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s नाममात्र</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d फ़्रेम छूटे (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s मिलीसेकंड (PTS: %2$s | ऑडियो: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s मिलीसेकंड</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s एमबी (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s नाममात्र</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d फ़्रेम छूटे (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s मिलीसेकंड (PTS: %2$s | ऑडियो: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s मिलीसेकंड</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s एमबी (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | वॉल्यूम: %2$s</string>
     <string name="download_folder_unavailable">इस फ़ोल्डर का इस्तेमाल नहीं हो सका। ऐसा लिखने योग्य फ़ोल्डर चुनें जिसे आपका सिस्टम या सैंडबॉक्स Metrolist को खोलने दे।</string>
     <string name="window_maximize">अधिकतम बड़ा करें</string>
@@ -1103,7 +1103,7 @@
     <string name="search_history_removal_failed">अकाउंट का खोज इतिहास साफ़ नहीं हो सका। इंटरनेट से जुड़ने पर दोबारा कोशिश करें।</string>
     <string name="ios_song_cache_transfer_description">गाना खत्म होने के बाद ऑफ़लाइन सुनने के लिए अलग कॉपी डाउनलोड करें। इसमें अतिरिक्त डेटा इस्तेमाल होता है।</string>
     <string name="top_period_all_time">अब तक</string>
-    <string name="top_period_past_24_hours">पिछले 24 घंटे</string>
+    <string name="top_period_past_24_hours">पिछले 24 घंटे</string>
     <string name="top_period_past_week">पिछला सप्ताह</string>
     <string name="top_period_past_month">पिछला महीना</string>
     <string name="top_period_past_year">पिछला साल</string>
@@ -1136,7 +1136,7 @@
     <string name="start_typing_to_search_music">YouTube Music पर खोजने के लिए टाइप करना शुरू करें</string>
     <string name="filter_episodes">एपिसोड</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s हर्ट्ज़</string>
+    <string name="metroeq_frequency_value">%1$s हर्ट्ज़</string>
     <string name="sponsorblock_podcasts">SponsorBlock (पॉडकास्ट)</string>
     <string name="sponsorblock_podcasts_description">केवल पॉडकास्ट एपिसोड में प्रायोजक, आत्म-प्रचार और सहभागिता के अनुरोध छोड़ें। (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">प्रचार वाला हिस्सा छोड़ा गया</string>

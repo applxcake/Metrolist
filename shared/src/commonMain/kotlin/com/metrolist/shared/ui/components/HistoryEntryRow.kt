@@ -140,7 +140,7 @@ fun HistoryEntryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${artists}${if (album != null) " · $album" else ""}",
+                    "${artists}${if (album != null) " ·\u00a0$album" else ""}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

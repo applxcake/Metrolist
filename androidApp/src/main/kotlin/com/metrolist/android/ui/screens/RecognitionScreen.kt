@@ -626,7 +626,7 @@ private fun RecognitionHistoryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${entry.artist}${entry.album?.let { " · $it" }.orEmpty()}",
+                    text = "${entry.artist}${entry.album?.let { " ·\u00a0$it" }.orEmpty()}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

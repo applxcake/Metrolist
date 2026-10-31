@@ -112,24 +112,24 @@
         <item quantity="other">%1$d albums</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d semaine</item>
-        <item quantity="many">%1$d semaines</item>
-        <item quantity="other">%1$d semaines</item>
+        <item quantity="one">%1$d semaine</item>
+        <item quantity="many">%1$d semaines</item>
+        <item quantity="other">%1$d semaines</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d mois</item>
-        <item quantity="many">%1$d mois</item>
-        <item quantity="other">%1$d mois</item>
+        <item quantity="one">%1$d mois</item>
+        <item quantity="many">%1$d mois</item>
+        <item quantity="other">%1$d mois</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d an</item>
-        <item quantity="many">%1$d ans</item>
-        <item quantity="other">%1$d ans</item>
+        <item quantity="one">%1$d an</item>
+        <item quantity="many">%1$d ans</item>
+        <item quantity="other">%1$d ans</item>
     </plurals>
     <string name="undo">Annuler</string>
     <string name="lyrics_not_found">Paroles introuvables</string>
     <string name="sleep_timer">Minuteur de veille</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Fin du titre en cours</string>
     <string name="sleep_timer_fade_out">Fondu de fin</string>
     <string name="sleep_timer_fade_out_enabled">Le volume va diminuer progressivement pendant la dernière minute.</string>
@@ -344,7 +344,7 @@
     <string name="app_font_picker_desc">Sélectionnez un fichier TTF ou OTF. Metrolist le copiera dans l\u0027espace de stockage privé de l\u0027application.</string>
     <string name="app_font_system">Police par défaut</string>
     <string name="app_font_applied">Police utilisée : %1$s</string>
-    <string name="app_font_invalid">Impossible d\u0027utiliser cette police. Veuillez sélectionner un fichier TTF ou OTF valide de moins de 20 Mo.</string>
+    <string name="app_font_invalid">Impossible d\u0027utiliser cette police. Veuillez sélectionner un fichier TTF ou OTF valide de moins de 20 Mo.</string>
     <string name="app_font_downloads">Télécharger des polices</string>
     <string name="app_font_checking">Vérification des polices installées…</string>
     <string name="app_font_reset">Réinitialiser la police</string>
@@ -572,7 +572,7 @@
     <string name="hide_short_songs">Masquer les titres courts</string>
     <string name="hide_short_songs_desc">Masque les Shorts, les aperçus, et tout contenu audio de durée inférieure au seuil défini</string>
     <string name="minimum_song_duration">Durée minimale des titres</string>
-    <string name="minimum_song_duration_desc">Masque les titres de durée inférieure à %1$d s</string>
+    <string name="minimum_song_duration_desc">Masque les titres de durée inférieure à %1$d s</string>
     <string name="block_ai_slop_artists">Bloquer les artistes connus comme étant générés par IA</string>
     <string name="block_ai_slop_artists_desc">Masque les chaînes listées par Override92/AiSList (licence CC BY-NC 4.0). La liste est rafraîchie chaque jour et reste disponible hors connexion.</string>
     <string name="content_filters_artist_display">Pages des artistes</string>
@@ -769,16 +769,16 @@
     <string name="app_language">Langue de l\u0027application</string>
     <string name="fonts">Police</string>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d s</item>
-        <item quantity="many">%1$d s</item>
-        <item quantity="other">%1$d s</item>
+        <item quantity="one">%1$d s</item>
+        <item quantity="many">%1$d s</item>
+        <item quantity="other">%1$d s</item>
     </plurals>
     <plurals name="seconds">
-        <item quantity="one">%1$d seconde</item>
-        <item quantity="many">%1$d secondes</item>
-        <item quantity="other">%1$d secondes</item>
+        <item quantity="one">%1$d seconde</item>
+        <item quantity="many">%1$d secondes</item>
+        <item quantity="other">%1$d secondes</item>
     </plurals>
-    <string name="settings_seconds_value">%1$d secondes</string>
+    <string name="settings_seconds_value">%1$d secondes</string>
     <string name="crossfade">Fondu enchaîné</string>
     <string name="crossfade_duration">Durée du fondu enchaîné</string>
     <string name="persistent_shuffle_title">Lecture aléatoire persistante</string>
@@ -1045,7 +1045,7 @@
     <string name="history_duration">Durée minimale pour ajouter à l\u0027historique</string>
     <string name="information">Informations</string>
     <string name="thumbnail">Pochette</string>
-    <string name="cached_songs_subtitle">%1$s Mo mis en cache pendant la diffusion</string>
+    <string name="cached_songs_subtitle">%1$s Mo mis en cache pendant la diffusion</string>
     <string name="playlist_imports_title">Importer des playlists</string>
     <string name="playlist_imports_description">Importez des playlists depuis Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube, ou un fichier</string>
     <string name="spotify_import_picker_title">Sélectionnez des playlists Spotify</string>
@@ -1257,24 +1257,24 @@
         <item quantity="other">Il y a %1$d h</item>
     </plurals>
     <plurals name="history_minutes_ago">
-        <item quantity="one">Il y a %1$d min</item>
-        <item quantity="many">Il y a %1$d min</item>
-        <item quantity="other">Il y a %1$d min</item>
+        <item quantity="one">Il y a %1$d min</item>
+        <item quantity="many">Il y a %1$d min</item>
+        <item quantity="other">Il y a %1$d min</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$d heure</item>
-        <item quantity="many">%1$d heures</item>
-        <item quantity="other">%1$d heures</item>
+        <item quantity="one">%1$d heure</item>
+        <item quantity="many">%1$d heures</item>
+        <item quantity="other">%1$d heures</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="many">%1$d minutes</item>
-        <item quantity="other">%1$d minutes</item>
+        <item quantity="one">%1$d minute</item>
+        <item quantity="many">%1$d minutes</item>
+        <item quantity="other">%1$d minutes</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="one">%1$d min</item>
-        <item quantity="many">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="many">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d titre</item>
@@ -1449,7 +1449,7 @@
     <string name="share_as_text">Partager en tant que texte</string>
     <string name="share_lyrics">Partager les paroles</string>
     <string name="seek_feedback_description">%1$s, %2$s</string>
-    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="keep_screen_on">Garder l\u0027écran allumé</string>
     <string name="device_connect_unshareable_queue">La file d\u0027attente contient des fichiers locaux et ne peut être partagée.</string>
@@ -1578,7 +1578,7 @@
     <string name="unknown_artist">Artiste inconnu·e</string>
     <string name="unlike">Retirer des favoris</string>
     <string name="skip_silence_instant">Passer instantanément les silences</string>
-    <string name="skip_silence_instant_desc">Après 2 secondes de silence, saute jusqu\u0027à 15 secondes. Peut parfois passer des sections dont le volume est faible.</string>
+    <string name="skip_silence_instant_desc">Après 2 secondes de silence, saute jusqu\u0027à 15 secondes. Peut parfois passer des sections dont le volume est faible.</string>
     <string name="cast">Écouter sur un téléviseur ou des enceintes</string>
     <string name="discord_activity_playing">Joue</string>
     <string name="discord_activity_listening">Écoute</string>
@@ -1749,7 +1749,7 @@
     <string name="shortcuts_music_video">Vidéo</string>
     <string name="shortcuts_navigation_interface">Interface et navigation</string>
     <string name="shortcut_play_pause">Lecture / pause</string>
-    <string name="shortcut_seek_backward_forward">Avancer / reculer de 5 secondes</string>
+    <string name="shortcut_seek_backward_forward">Avancer / reculer de 5 secondes</string>
     <string name="shortcut_next_track">Titre suivant</string>
     <string name="shortcut_previous_track">Titre précédent</string>
     <string name="shortcut_toggle_shuffle">Activer la lecture aléatoire</string>
@@ -1822,7 +1822,7 @@
     <string name="ai_model_custom_id">Utiliser un identifiant de modèle personnalisé</string>
     <string name="ai_model_price">%1$s input / %2$s output par 1M de tokens</string>
     <string name="ai_model_free">Gratuit</string>
-    <string name="ai_model_speed">~%1$s tokens/s</string>
+    <string name="ai_model_speed">~%1$s tokens/s</string>
     <string name="ai_model_load_failed">Impossible de charger les modèles</string>
     <string name="ai_model_api_key_needed">Ajoutez une clé API pour charger la liste de modèles</string>
     <string name="ai_model_none_found">Aucun modèle ne correspond à votre recherche</string>
@@ -2066,8 +2066,8 @@
     <string name="file_size_unit_terabyte">To</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">%1$d titres traités sur %2$d</string>
     <string name="playlist_add_stopped">%1$d titres ajoutés ou déjà présents ; l'ajout de %2$d titres reste à confirmer. Les titres ajoutés ont été conservés.</string>
@@ -2075,7 +2075,7 @@
     <string name="upload_sign_in_required">Connectez-vous à YouTube Music avant de téléverser des titres.</string>
     <string name="upload_unsupported_type">Type de fichier non pris en charge. Utilisez mp3, m4a, wma, flac ou ogg.</string>
     <string name="upload_empty_file">Le fichier sélectionné est vide ou sa taille est indisponible.</string>
-    <string name="upload_too_large">Les fichiers téléversés sur YouTube Music doivent faire moins de 300 Mo.</string>
+    <string name="upload_too_large">Les fichiers téléversés sur YouTube Music doivent faire moins de 300 Mo.</string>
     <string name="upload_http_error">Échec du téléversement (%1$d).</string>
     <string name="upload_already_exists">Ce titre figure déjà dans vos importations YouTube Music.</string>
     <string name="delete_upload">Supprimer l'importation</string>
@@ -2135,13 +2135,13 @@
     <string name="webkit_install_command">Installez-le avec :\n%1$s</string>
     <string name="webkit_appimage_hint">Les versions AppImage utilisent aussi les bibliothèques WebKitGTK du système pour la connexion.</string>
     <string name="search_history_keyboard_hint">Utilisez ↑/↓ pour sélectionner, Entrée pour rechercher ou Suppr pour supprimer.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Optimale : %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d images perdues (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS : %2$s | Audio : %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s Mo (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d images perdues (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS : %2$s | Audio : %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s Mo (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Vol : %2$s</string>
     <string name="download_folder_unavailable">Impossible d'utiliser ce dossier. Choisissez un dossier accessible en écriture auquel votre système ou votre bac à sable autorise Metrolist à accéder.</string>
     <string name="window_maximize">Agrandir</string>
@@ -2200,14 +2200,14 @@
     <string name="search_history_removal_failed">Impossible d'effacer l'historique de recherche du compte. Veuillez réessayer une fois connecté·e.</string>
     <string name="ios_song_cache_transfer_description">À la fin d'un titre, télécharger une copie distincte pour l'écoute hors ligne. Cela consomme des données supplémentaires.</string>
     <string name="top_period_all_time">Depuis toujours</string>
-    <string name="top_period_past_24_hours">Dernières 24 heures</string>
+    <string name="top_period_past_24_hours">Dernières 24 heures</string>
     <string name="top_period_past_week">Dernière semaine</string>
     <string name="top_period_past_month">Dernier mois</string>
     <string name="top_period_past_year">Dernière année</string>
     <string name="new_badge">Nouveau</string>
     <string name="onboarding_notification_new_releases">Nouvelles sorties (bientôt)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcasts)</string>
     <string name="sponsorblock_podcasts_description">Ignorer les sponsors, l’autopromotion et les appels à interagir uniquement dans les épisodes de podcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segment promotionnel ignoré</string>

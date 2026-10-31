@@ -164,8 +164,8 @@
     <string name="remove_from_playlist">재생목록에서 제거</string>
     <string name="radio">라디오</string>
     <string name="imported_playlist">가져온 재생목록</string>
-    <string name="bitrate_value">%1$d kbps</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbps</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">이 재생목록에는 Android에서 접근할 수 없는 로컬 파일이나 직접 링크가 있습니다. YouTube 링크가 포함된 재생목록을 가져오거나 데스크톱에서 로컬 파일을 선택하세요.</string>
     <string name="import_error_local_files_require_local_playlist">로컬 오디오 파일은 로컬 재생목록으로만 가져올 수 있습니다.</string>
     <string name="import_error_file_read_failed">재생목록 파일을 읽을 수 없습니다. 파일을 다시 선택하고 접근 권한을 허용하세요.</string>
@@ -266,8 +266,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d 밀리초</string>
-    <string name="lyrics_offset_increase">+%1$d 밀리초</string>
+    <string name="lyrics_offset_decrease">−%1$d 밀리초</string>
+    <string name="lyrics_offset_increase">+%1$d 밀리초</string>
     <string name="milliseconds_unit">밀리초</string>
     <string name="playlist_add_progress">%2$d곡 중 %1$d곡 처리됨</string>
     <string name="playlist_add_stopped">%1$d곡은 추가되었거나 이미 재생목록에 있습니다. %2$d곡은 추가 여부가 아직 확인되지 않았습니다. 추가된 곡은 유지됩니다.</string>
@@ -275,7 +275,7 @@
     <string name="upload_sign_in_required">노래를 업로드하기 전에 YouTube Music에 로그인하세요.</string>
     <string name="upload_unsupported_type">지원하지 않는 파일 형식입니다. mp3, m4a, wma, flac 또는 ogg를 사용하세요.</string>
     <string name="upload_empty_file">선택한 파일이 비어 있거나 크기를 확인할 수 없습니다.</string>
-    <string name="upload_too_large">YouTube Music에 업로드하는 파일은 300 MB보다 작아야 합니다.</string>
+    <string name="upload_too_large">YouTube Music에 업로드하는 파일은 300 MB보다 작아야 합니다.</string>
     <string name="upload_http_error">업로드하지 못했습니다(%1$d).</string>
     <string name="upload_already_exists">이 노래는 이미 YouTube Music 업로드에 있습니다.</string>
     <string name="delete_upload">업로드 삭제</string>
@@ -326,13 +326,13 @@
     <string name="webkit_install_command">다음 명령으로 설치하세요:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage 버전도 로그인에 시스템의 WebKitGTK 라이브러리를 사용합니다.</string>
     <string name="search_history_keyboard_hint">↑/↓로 선택하고, Enter로 검색하거나 Delete로 삭제하세요.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (최적: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s 명목값</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d 프레임 누락 (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | 오디오: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s 명목값</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d 프레임 누락 (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | 오디오: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | 음량: %2$s</string>
     <string name="download_folder_unavailable">이 폴더를 사용할 수 없습니다. 시스템이나 샌드박스에서 Metrolist의 접근을 허용하는 쓰기 가능한 폴더를 선택하세요.</string>
     <string name="window_maximize">최대화</string>
@@ -370,7 +370,7 @@
     <string name="ios_screen_privacy">화면 미리보기 및 녹화 숨기기</string>
     <string name="ios_screen_privacy_description">앱 전환기와 화면 녹화 또는 미러링 중에 앱 콘텐츠를 숨깁니다. iOS에서는 여전히 스크린샷을 찍을 수 있습니다.</string>
     <string name="speed_dial_surprise_action">임의의 항목 열기</string>
-    <string name="playback_position_time">%1$s / %2$s</string>
+    <string name="playback_position_time">%1$s / %2$s</string>
     <string name="listen_together_invitation_leave_message">현재 %1$s 방에 있습니다. 이 방을 나가고 %2$s 방의 참가 양식을 열까요?</string>
     <string name="onboarding_privacy_open_failed">개인정보 처리방침을 열지 못했습니다. 아래 주소를 복사해 브라우저에서 열 수 있습니다.</string>
     <string name="deselect_track_by_artist">%2$s의 %1$s 선택 해제</string>
@@ -410,7 +410,7 @@
     <string name="onboarding_privacy_policy">개인정보 처리방침 읽기</string>
     <string name="onboarding_notification_downloads">다운로드 진행 상황</string>
     <string name="onboarding_notification_playback">안정적인 백그라운드 재생</string>
-    <string name="onboarding_step_of">%1$d / %2$d단계</string>
+    <string name="onboarding_step_of">%1$d / %2$d단계</string>
     <string name="onboarding_finish_title">모든 준비가 끝났습니다</string>
     <string name="onboarding_finish_description">설정이 완료되었습니다. 음악을 듣거나 먼저 계정과 데이터를 가져오세요.</string>
     <string name="onboarding_restore_backup">백업에서 복원</string>
@@ -425,7 +425,7 @@
     <string name="start_typing_to_search_music">YouTube Music에서 검색하려면 입력하세요</string>
     <string name="filter_episodes">에피소드</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (팟캐스트)</string>
     <string name="sponsorblock_podcasts_description">팟캐스트 에피소드에서만 스폰서, 자기 홍보 및 참여 요청 구간을 건너뜁니다. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">홍보 구간을 건너뛰었습니다</string>

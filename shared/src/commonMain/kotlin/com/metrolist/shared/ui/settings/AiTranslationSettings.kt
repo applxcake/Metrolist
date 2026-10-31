@@ -340,7 +340,7 @@ private fun AiModelDetails(
             }
         val tps = speed?.let { stringResource(Res.string.ai_model_speed, it.roundToInt().toString()) }
         listOfNotNull(price, tps).takeIf { it.isNotEmpty() }?.let {
-            Text(it.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Text(it.joinToString("  ·\u00a0\u00a0"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

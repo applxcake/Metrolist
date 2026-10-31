@@ -153,7 +153,7 @@ private fun HistoryAlbumStat.toStatisticsItem(index: Int) =
     StatisticsItem(
         id = "album:$index:$name",
         title = "${index + 1}. $name",
-        subtitle = "$artists · ${formatDuration(totalPlayTimeMs)}",
+        subtitle = "$artists ·\u00a0${formatDuration(totalPlayTimeMs)}",
         thumbnailUrl = thumbnailUrl,
     )
 

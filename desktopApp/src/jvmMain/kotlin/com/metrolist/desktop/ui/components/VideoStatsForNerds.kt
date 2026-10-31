@@ -129,7 +129,7 @@ fun VideoStatsForNerdsOverlay(
                     stringResource(
                         Res.string.video_stats_na,
                     )
-                }} / ${stats.cpn.ifBlank { stringResource(Res.string.video_stats_na) }}",
+                }} /\u00a0${stats.cpn.ifBlank { stringResource(Res.string.video_stats_na) }}",
                 trailingContent = {
                     Text(
                         text = stringResource(Res.string.video_stats_close),
@@ -251,7 +251,7 @@ fun VideoStatsForNerdsOverlay(
 
             // Row 12: Position / Volume
             val currentPosMs = stats.audioClockMs
-            val posStr = "${formatDuration(currentPosMs)} / ${formatDuration(totalDurationMs)}"
+            val posStr = "${formatDuration(currentPosMs)} /\u00a0${formatDuration(totalDurationMs)}"
             val volumeStr = "${(stats.volume * 100).roundToInt()}%"
             StatRow(
                 stringResource(Res.string.video_stats_position_vol),

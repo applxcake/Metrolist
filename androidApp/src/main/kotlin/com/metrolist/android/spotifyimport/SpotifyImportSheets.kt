@@ -179,8 +179,8 @@ internal fun SpotifyPlaylistPickerSheet(
                                             pluralStringResource(Res.plurals.spotify_playlist_track_count, it, it)
                                         },
                                         playlist.owner?.takeIf(String::isNotBlank),
-                                        playlist.folderPath.takeIf(List<String>::isNotEmpty)?.joinToString(" / "),
-                                    ).joinToString(" / ")
+                                        playlist.folderPath.takeIf(List<String>::isNotEmpty)?.joinToString(" /\u00a0"),
+                                    ).joinToString(" /\u00a0")
                                 if (details.isNotBlank()) {
                                     Text(
                                         details,

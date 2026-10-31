@@ -809,7 +809,7 @@ private fun DiscordPresencePreview(
                 )
                 if (playback.durationMs > 0) {
                     Text(
-                        "${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}",
+                        "${formatDuration(playback.positionMs)} /\u00a0${formatDuration(playback.durationMs)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -642,7 +642,13 @@ internal object YouTubeItemParser {
     private fun JsonArray?.firstText(): String? = this?.getOrNull(0)?.jsonObject?.string("text")
 
     private fun JsonArray?.subtitleText(): String? =
-        this?.joinToString("") { it.jsonObject.string("text").orEmpty() }?.trim()?.takeIf(String::isNotEmpty)
+        this
+            ?.joinToString("") { it.jsonObject.string("text").orEmpty() }
+            ?.trim()
+            // API subtitles contain their own separators, outside the UI's metadata joins.
+            ?.replace(" • ", " •\u00a0")
+            ?.replace(" · ", " ·\u00a0")
+            ?.takeIf(String::isNotEmpty)
 
     private fun JsonArray?.collectionCountText(): String? {
         val last = this?.lastOrNull()?.jsonObject ?: return null

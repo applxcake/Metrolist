@@ -193,7 +193,7 @@ internal fun SpotifyPlaylistPickerDialog(
                                             playlist.trackCount.takeIf { it > 0 }?.let {
                                                 pluralStringResource(Res.plurals.spotify_playlist_track_count, it, it)
                                             },
-                                        ).joinToString(" / ").ifBlank { stringResource(Res.string.spotify_import_playlist_label) },
+                                        ).joinToString(" /\u00a0").ifBlank { stringResource(Res.string.spotify_import_playlist_label) },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,

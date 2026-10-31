@@ -79,7 +79,7 @@
     <string name="bitrate">位元速率</string>
     <string name="sample_rate">取樣率</string>
     <string name="loudness">響度</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">音量</string>
     <string name="file_size">檔案大小</string>
     <string name="unknown">未知</string>
@@ -103,13 +103,13 @@
         <item quantity="other">%1$d 張專輯</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="other">%1$d 週</item>
+        <item quantity="other">%1$d 週</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="other">%1$d 個月</item>
+        <item quantity="other">%1$d 個月</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="other">%1$d 年</item>
+        <item quantity="other">%1$d 年</item>
     </plurals>
     <string name="undo">復原</string>
     <string name="lyrics_not_found">沒有歌詞</string>
@@ -130,7 +130,7 @@
     <string name="queue_loading">載入佇列…</string>
     <string name="calculating">計算中…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="other">%1$d 首 · %2$s</item>
+        <item quantity="other">%1$d 首 · %2$s</item>
     </plurals>
     <string name="suggested_tracks">推薦</string>
     <string name="playback_notification_channel_name">播放</string>
@@ -288,7 +288,7 @@
     <string name="appearance_theme">主題</string>
     <string name="app_font_system">系統預設</string>
     <string name="app_font_applied">正在使用%1$s</string>
-    <string name="app_font_invalid">無法使用此字型。請選擇小於 20 MB 的有效 TTF 或 OTF 字型檔案。</string>
+    <string name="app_font_invalid">無法使用此字型。請選擇小於 20 MB 的有效 TTF 或 OTF 字型檔案。</string>
     <string name="app_font_downloads">快速字體下載</string>
     <string name="app_font_checking">正在檢查已下載字體…</string>
     <string name="app_font_reset">重設字體</string>
@@ -341,8 +341,8 @@
     <string name="remove_from_playlist">從播放清單中移除</string>
     <string name="radio">電台</string>
     <string name="imported_playlist">已匯入的播放清單</string>
-    <string name="bitrate_value">%1$d 千位元/秒</string>
-    <string name="sample_rate_value">%1$d 赫茲</string>
+    <string name="bitrate_value">%1$d 千位元/秒</string>
+    <string name="sample_rate_value">%1$d 赫茲</string>
     <string name="import_error_unsupported_playlist_entries">此播放清單包含 Android 無法存取的本機檔案或直接連結。請匯入包含 YouTube 連結的播放清單，或在桌面版選擇本機檔案。</string>
     <string name="import_error_local_files_require_local_playlist">本機音訊檔案只能匯入本機播放清單。</string>
     <string name="import_error_file_read_failed">無法讀取播放清單檔案。請重新選擇並授予檔案存取權限。</string>
@@ -435,8 +435,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d 毫秒</string>
-    <string name="lyrics_offset_increase">+%1$d 毫秒</string>
+    <string name="lyrics_offset_decrease">−%1$d 毫秒</string>
+    <string name="lyrics_offset_increase">+%1$d 毫秒</string>
     <string name="milliseconds_unit">毫秒</string>
     <string name="playlist_add_progress">已處理 %1$d 首歌曲，共 %2$d 首</string>
     <string name="playlist_add_stopped">%1$d 首歌曲已加入或已存在；%2$d 首歌曲是否已加入仍未確認。已加入的歌曲皆已保留。</string>
@@ -444,7 +444,7 @@
     <string name="upload_sign_in_required">上傳歌曲前請先登入 YouTube Music。</string>
     <string name="upload_unsupported_type">不支援此檔案類型。請使用 mp3、m4a、wma、flac 或 ogg。</string>
     <string name="upload_empty_file">所選檔案為空或無法取得其大小。</string>
-    <string name="upload_too_large">上傳至 YouTube Music 的檔案必須小於 300 MB。</string>
+    <string name="upload_too_large">上傳至 YouTube Music 的檔案必須小於 300 MB。</string>
     <string name="upload_http_error">上傳失敗（%1$d）。</string>
     <string name="upload_already_exists">這首歌曲已在你的 YouTube Music 上傳內容中。</string>
     <string name="delete_upload">刪除上傳內容</string>
@@ -495,13 +495,13 @@
     <string name="webkit_install_command">使用以下指令安裝：\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage 版本也會使用系統的 WebKitGTK 程式庫進行登入。</string>
     <string name="search_history_keyboard_hint">使用 ↑/↓ 選取、Enter 搜尋，或 Delete 移除。</string>
-    <string name="video_stats_codec_bitrate_value">%1$s（%2$d kbps）</string>
+    <string name="video_stats_codec_bitrate_value">%1$s（%2$d kbps）</string>
     <string name="video_stats_resolution_optimal_value">%1$s（最佳：%2$s）</string>
-    <string name="video_stats_fps_value">%1$s / %2$s 標稱值</string>
-    <string name="video_stats_dropped_frames_value">掉格 %1$d / %2$d（%3$s%）</string>
-    <string name="video_stats_av_sync_value">%1$s 毫秒（PTS：%2$s | 音訊：%3$s）</string>
-    <string name="video_stats_latency_value">%1$s 毫秒</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB（%3$s%）</string>
+    <string name="video_stats_fps_value">%1$s / %2$s 標稱值</string>
+    <string name="video_stats_dropped_frames_value">掉格 %1$d / %2$d（%3$s%）</string>
+    <string name="video_stats_av_sync_value">%1$s 毫秒（PTS：%2$s | 音訊：%3$s）</string>
+    <string name="video_stats_latency_value">%1$s 毫秒</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB（%3$s%）</string>
     <string name="video_stats_position_volume_value">%1$s | 音量：%2$s</string>
     <string name="download_folder_unavailable">無法使用此資料夾。請選擇可寫入，且系統或沙箱允許 Metrolist 存取的資料夾。</string>
     <string name="window_maximize">最大化</string>
@@ -539,7 +539,7 @@
     <string name="ios_screen_privacy">隱藏螢幕預覽與錄製內容</string>
     <string name="ios_screen_privacy_description">在應用程式切換器，以及螢幕錄影或鏡像輸出時隱藏應用程式內容。iOS 仍允許擷取螢幕截圖。</string>
     <string name="speed_dial_surprise_action">開啟隨機項目</string>
-    <string name="playback_position_time">%1$s / %2$s</string>
+    <string name="playback_position_time">%1$s / %2$s</string>
     <string name="listen_together_invitation_leave_message">您目前在房間 %1$s。要離開並開啟房間 %2$s 的加入表單嗎？</string>
     <string name="onboarding_privacy_open_failed">無法開啟隱私權政策。您可以複製下方網址並在瀏覽器中開啟。</string>
     <string name="deselect_track_by_artist">取消選取 %2$s 的 %1$s</string>
@@ -594,7 +594,7 @@
     <string name="start_typing_to_search_music">開始輸入以搜尋 YouTube Music</string>
     <string name="filter_episodes">單集</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s 赫茲</string>
+    <string name="metroeq_frequency_value">%1$s 赫茲</string>
     <string name="sponsorblock_podcasts">SponsorBlock（播客）</string>
     <string name="sponsorblock_podcasts_description">僅在播客單集中略過贊助、自我推廣及互動請求片段。 (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">已略過推廣片段</string>

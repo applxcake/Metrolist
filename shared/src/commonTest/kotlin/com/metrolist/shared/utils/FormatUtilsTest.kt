@@ -53,18 +53,18 @@ class FormatUtilsTest {
         val units = FileSizeUnits("o", "ko", "Mo", "Go", "To")
         val cases =
             listOf(
-                0L to "0 o",
-                1L to "1 o",
-                1023L to "1023 o",
-                1024L to "1 ko",
-                1024L * 1024 to "1 Mo",
-                1024L * 1024 * 1024 to "1 Go",
-                1024L * 1024 * 1024 * 1024 to "1 To",
-                1536L to "1${localeDecimalSeparator()}5 ko",
-                -1536L to "-1${localeDecimalSeparator()}5 ko",
-                -500L to "-500 o",
-                Long.MIN_VALUE to "-8388608 To",
-                Long.MAX_VALUE to "8388608 To",
+                0L to "0\u00a0o",
+                1L to "1\u00a0o",
+                1023L to "1023\u00a0o",
+                1024L to "1\u00a0ko",
+                1024L * 1024 to "1\u00a0Mo",
+                1024L * 1024 * 1024 to "1\u00a0Go",
+                1024L * 1024 * 1024 * 1024 to "1\u00a0To",
+                1536L to "1${localeDecimalSeparator()}5\u00a0ko",
+                -1536L to "-1${localeDecimalSeparator()}5\u00a0ko",
+                -500L to "-500\u00a0o",
+                Long.MIN_VALUE to "-8388608\u00a0To",
+                Long.MAX_VALUE to "8388608\u00a0To",
             )
         cases.forEach { (bytes, expected) -> assertEquals(expected, formatFileSize(bytes, units)) }
     }
@@ -72,9 +72,9 @@ class FormatUtilsTest {
     @Test
     fun fileSizeRoundsToOneDecimalAndOmitsTrailingZeros() {
         val units = FileSizeUnits("Б", "кБ", "МБ", "ГБ", "ТБ")
-        assertEquals("1${localeDecimalSeparator()}1 кБ", formatFileSize(1126L, units))
-        assertEquals("2 кБ", formatFileSize(2048L, units))
-        assertEquals("1${localeDecimalSeparator()}3 кБ", formatFileSize(1280L, units))
-        assertEquals("-1${localeDecimalSeparator()}3 кБ", formatFileSize(-1280L, units))
+        assertEquals("1${localeDecimalSeparator()}1\u00a0кБ", formatFileSize(1126L, units))
+        assertEquals("2\u00a0кБ", formatFileSize(2048L, units))
+        assertEquals("1${localeDecimalSeparator()}3\u00a0кБ", formatFileSize(1280L, units))
+        assertEquals("-1${localeDecimalSeparator()}3\u00a0кБ", formatFileSize(-1280L, units))
     }
 }

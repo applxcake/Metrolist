@@ -102,7 +102,7 @@ internal fun MobileStatisticsScreen(
                             id = "album:$index",
                             isClickable = album.id != null,
                             title = "${index + 1}. ${album.name}",
-                            subtitle = "${album.artists} · ${pluralStringResource(
+                            subtitle = "${album.artists} ·\u00a0${pluralStringResource(
                                 Res.plurals.listening_times,
                                 count,
                                 count,

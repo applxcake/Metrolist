@@ -42,6 +42,8 @@ python3 scripts/import_official_translations.py --source ../Metrolist --check  #
 - `RENAMED_RESOURCES` and `COMPATIBLE_CHANGED_RESOURCES` in the script map official keys onto KMP keys whose meaning did not change.
 - Every generated file carries a header with the source revision and a pointer to the attribution. Keep those headers.
 
+The importer preserves wording while making spaces after spaced `/`, `·` and `-` separators non-breaking, and keeping numeric values attached to measurement symbols such as `dB`, `ms`, `Hz` and file-size units. Keep the same spacing in the base catalog and runtime formatting.
+
 Reviewed wording corrections live in `SOURCE_TRANSLATION_CORRECTIONS` in the import script. Keys of `(locale directory, resource name, old normalized text)` apply only to that locale and exact text, including individual plural items. Keep placeholders and command syntax intact. A correction for one old spelling does not replace newer Weblate wording.
 
 `scripts/test_import_official_translations.py` covers the generator without an official-app checkout, and it runs in repository checks and iOS CI.

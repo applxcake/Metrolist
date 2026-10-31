@@ -82,7 +82,7 @@
     <string name="bitrate">Bit dar</string>
     <string name="sample_rate">Sample dar</string>
     <string name="loudness">Teewrta</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Aawaz</string>
     <string name="file_size">File ki aakar</string>
     <string name="unknown">Anjaan</string>
@@ -108,21 +108,21 @@
         <item quantity="other">%1$d albumein</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d hafta</item>
-        <item quantity="other">%1$d hafte</item>
+        <item quantity="one">%1$d hafta</item>
+        <item quantity="other">%1$d hafte</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d mahina</item>
-        <item quantity="other">%1$d mahine</item>
+        <item quantity="one">%1$d mahina</item>
+        <item quantity="other">%1$d mahine</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d saal</item>
-        <item quantity="other">%1$d saale</item>
+        <item quantity="one">%1$d saal</item>
+        <item quantity="other">%1$d saale</item>
     </plurals>
     <string name="undo">Pehle jaisa kare</string>
     <string name="lyrics_not_found">Lyrics nahi mile</string>
     <string name="sleep_timer">Sone ki timer</string>
-    <string name="sleep_timer_minutes">%1$d mint</string>
+    <string name="sleep_timer_minutes">%1$d mint</string>
     <string name="sleep_timer_end_current_song">Chal rahe gaane ka ant</string>
     <string name="sleep_timer_fade_out">Audio dheere-dheere kam hona</string>
     <string name="sleep_timer_fade_out_enabled">Audio ant ke minute me dheere-dheere kam hoga.</string>
@@ -138,8 +138,8 @@
     <string name="queue_loading">Kataar load ho rahi hai…</string>
     <string name="calculating">Joda ja raha…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d gaana · %2$s</item>
-        <item quantity="other">%1$d gaane · %2$s</item>
+        <item quantity="one">%1$d gaana · %2$s</item>
+        <item quantity="other">%1$d gaane · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Sujhaya gaya</string>
     <string name="playback_notification_channel_name">Gaana chal raha hai</string>
@@ -313,7 +313,7 @@
     <string name="appearance_theme">Theme</string>
     <string name="appearance_style">Shaili</string>
     <string name="appearance_app_icon">App ki chinh</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Kayé (Discord par @thy_k) ke dwara dusre chinh</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Apne aap banayi gayi roop yojna istmaal kare</string>
@@ -338,14 +338,14 @@
     <string name="app_font_picker_desc">Koi TTF ya OTF file chune. Metrolist ise niji app storage me copy karta hai.</string>
     <string name="app_font_system">System ki akshar</string>
     <string name="app_font_applied">%1$s ka upyog kiya ja raha</string>
-    <string name="app_font_invalid">Us akshar ka prayog nahi kar sakte. Kisi 20 MB se chhoti manya TTF ya OTF file ko chune.</string>
+    <string name="app_font_invalid">Us akshar ka prayog nahi kar sakte. Kisi 20 MB se chhoti manya TTF ya OTF file ko chune.</string>
     <string name="app_font_downloads">Jhatpat akshar ke downloads</string>
     <string name="app_font_checking">Download kiye gaye akshar dekhe ja rahe…</string>
     <string name="app_font_reset">Akshar pehli jaisi kare</string>
     <string name="app_font_reset_description">System ki akshar ka prayog kare aur aayat kiye gaye akshar hataye</string>
     <string name="app_font_downloading">%1$s downlaod kiye ja rahe…</string>
     <string name="app_font_active">Chalu</string>
-    <string name="app_font_installed">Download ho chuka - prayog ke liye dabaye</string>
+    <string name="app_font_installed">Download ho chuka - prayog ke liye dabaye</string>
     <string name="app_font_download_and_use">Download aur prayog karne ke liye dabaye</string>
     <string name="app_font_download_error">%1$s download nahi ho paya. Apna network dekhe aur dubara koshish kare.</string>
     <string name="app_font_import_custom">TTF ya OTF file aayat kare</string>
@@ -535,7 +535,7 @@
     <string name="hide_short_songs">Chhote gaano ko chupaye</string>
     <string name="hide_short_songs_desc">Ek tay samay seema se kam wale jhalak, chhote aawaz, aur anya gaano ko chupaye.</string>
     <string name="minimum_song_duration">Kam se kam gaane ki lambai</string>
-    <string name="minimum_song_duration_desc">%1$d seconds se chhote gaano ko chupaye</string>
+    <string name="minimum_song_duration_desc">%1$d seconds se chhote gaano ko chupaye</string>
     <string name="block_ai_slop_artists">Jaane pehchane AI se banaye gaye kalakaro ko chupaye</string>
     <string name="block_ai_slop_artists_desc">Override92/AiSList ke dwara jaari kiye gaye channelo ko chupaye. CC BY-NC 4.0 ki suchi har roz taazi hoti hai aur bina network ke bhi rahte hai.</string>
     <string name="content_filters_artist_display">Kalakar pradarshan</string>
@@ -638,8 +638,8 @@
     <string name="ai_provider_default">Nirdharit pradata</string>
     <string name="ai_provider_compatible">%1$s sangat</string>
     <string name="ai_provider_keyless">%1$s (chabhiheen)</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Is geet suchi me sthaniy file ya seedhe link hain jinhe Android khol nahi sakta. YouTube link wali geet suchi aayat kare, ya desktop par sthaniy file chune.</string>
     <string name="import_error_local_files_require_local_playlist">Sthaniy aawaz ki file sirf sthaniy geet suchi mein aayat ki ja sakti hain.</string>
     <string name="import_error_file_read_failed">Geet suchi file padhi nahi ja saki. Ise dobara chune aur file ki anumati de.</string>
@@ -723,8 +723,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d millisecond</string>
-    <string name="lyrics_offset_increase">+%1$d millisecond</string>
+    <string name="lyrics_offset_decrease">−%1$d millisecond</string>
+    <string name="lyrics_offset_increase">+%1$d millisecond</string>
     <string name="milliseconds_unit">Millisecond</string>
     <string name="playlist_add_progress">%2$d mein se %1$d gaanon par kaam ho gaya</string>
     <string name="playlist_add_stopped">%1$d gaane jod diye gaye ya pehle se maujood hain; %2$d gaanon ke judne ki pushti abhi baaki hai. Jode gaye gaane rakhe gaye hain.</string>
@@ -732,7 +732,7 @@
     <string name="upload_sign_in_required">Gaane bhejne se pehle YouTube Music mein login karein.</string>
     <string name="upload_unsupported_type">Is tarah ki file samarthit nahi hai. mp3, m4a, wma, flac ya ogg ka istemal karein.</string>
     <string name="upload_empty_file">Chuni gayi file khaali hai ya uska aakar uplabdh nahi hai.</string>
-    <string name="upload_too_large">YouTube Music par bheji jaane waali file ka aakar 300 MB se chhota hona chahiye.</string>
+    <string name="upload_too_large">YouTube Music par bheji jaane waali file ka aakar 300 MB se chhota hona chahiye.</string>
     <string name="upload_http_error">File bhejna asafal raha (%1$d).</string>
     <string name="upload_already_exists">Yeh gaana pehle se aapke YouTube Music uploads mein hai.</string>
     <string name="delete_upload">Upload delete karein</string>
@@ -781,13 +781,13 @@
     <string name="webkit_install_command">Is command se install karein:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage version bhi sign in ke liye system ki WebKitGTK libraries istemaal karte hain.</string>
     <string name="search_history_keyboard_hint">Chunne ke liye ↑/↓, khojne ke liye Enter, ya hatane ke liye Delete dabayein.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Behtareen: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nirdharit</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d chhoote (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Awaaz: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nirdharit</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d chhoote (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Awaaz: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Awaaz: %2$s</string>
     <string name="download_folder_unavailable">Yeh folder istemaal nahi ho saka. Aisa folder chunein jismein likha ja sake aur system ya sandbox Metrolist ko access de.</string>
     <string name="window_maximize">Sabse bada karein</string>
@@ -845,7 +845,7 @@
     <string name="search_history_removal_failed">Account ka khoj itihaas saaf nahi ho saka. Internet se judne par dobara koshish karein.</string>
     <string name="ios_song_cache_transfer_description">Gaana khatm hone par offline sunne ke liye ek alag copy download karein. Isse zyada data istemaal hota hai.</string>
     <string name="top_period_all_time">Ab tak</string>
-    <string name="top_period_past_24_hours">Pichhle 24 ghante</string>
+    <string name="top_period_past_24_hours">Pichhle 24 ghante</string>
     <string name="top_period_past_week">Pichhla hafta</string>
     <string name="top_period_past_month">Pichhla mahina</string>
     <string name="top_period_past_year">Pichhla saal</string>
@@ -881,7 +881,7 @@
     <string name="start_typing_to_search_music">YouTube Music par khojne ke liye type karna shuru karein</string>
     <string name="filter_episodes">Kadiyan</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcast)</string>
     <string name="sponsorblock_podcasts_description">Sirf podcast episode mein sponsor, khud ka prachar aur pratikriya ke anurodh chhodein. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Prachar wala hissa chhod diya</string>

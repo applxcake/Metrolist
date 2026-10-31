@@ -141,7 +141,7 @@ fun StatsScreen() {
                         StatisticsItem(
                             id = "album:$index:${item.name}",
                             title = "${index + 1}. ${item.name}",
-                            subtitle = "${item.artists} · ${pluralStringResource(
+                            subtitle = "${item.artists} ·\u00a0${pluralStringResource(
                                 Res.plurals.listening_times,
                                 item.playCount,
                                 item.playCount,

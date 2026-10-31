@@ -84,7 +84,7 @@
     <string name="bitrate">Brzina prijenosa</string>
     <string name="sample_rate">Frekvencija</string>
     <string name="loudness">Glasnoća</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Glasnoća</string>
     <string name="file_size">Veličina datoteke</string>
     <string name="unknown">Nepoznato</string>
@@ -112,24 +112,24 @@
         <item quantity="other">%1$d albuma</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d tjedan</item>
-        <item quantity="few">%1$d tjedna</item>
-        <item quantity="other">%1$d tjedana</item>
+        <item quantity="one">%1$d tjedan</item>
+        <item quantity="few">%1$d tjedna</item>
+        <item quantity="other">%1$d tjedana</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d mjesec</item>
-        <item quantity="few">%1$d mjeseca</item>
-        <item quantity="other">%1$d mjeseci</item>
+        <item quantity="one">%1$d mjesec</item>
+        <item quantity="few">%1$d mjeseca</item>
+        <item quantity="other">%1$d mjeseci</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d godina</item>
-        <item quantity="few">%1$d godine</item>
-        <item quantity="other">%1$d godina</item>
+        <item quantity="one">%1$d godina</item>
+        <item quantity="few">%1$d godine</item>
+        <item quantity="other">%1$d godina</item>
     </plurals>
     <string name="undo">Poništi</string>
     <string name="lyrics_not_found">Tekst pjesama nije pronađen</string>
     <string name="sleep_timer">Spavanje</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Kraj trenutačne pjesme</string>
     <string name="sleep_timer_fade_out">Stišavanje zvuka</string>
     <string name="sleep_timer_fade_out_enabled">Jačina zvuka će se postupno stišavati tokom zadnje minute.</string>
@@ -145,9 +145,9 @@
     <string name="queue_loading">Učitavanje reda čekanja…</string>
     <string name="calculating">Izračunavanje…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d pjesma · %2$s</item>
-        <item quantity="few">%1$d pjesme · %2$s</item>
-        <item quantity="other">%1$d pjesama · %2$s</item>
+        <item quantity="one">%1$d pjesma · %2$s</item>
+        <item quantity="few">%1$d pjesme · %2$s</item>
+        <item quantity="other">%1$d pjesama · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Predloženo</string>
     <string name="playback_notification_channel_name">Reprodukcija</string>
@@ -257,7 +257,7 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Ikona aplikacije</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternativne ikone od Kayé (@thy_k na Discordu)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Koristi generiranu Material šemu boja</string>
@@ -269,14 +269,14 @@
     <string name="app_font_picker_desc">Odaberi TTF ili OTF datoteku. Metrolist će ju kopirati u privatni prostor za pohranu aplikacije.</string>
     <string name="app_font_system">Zadano sustavom</string>
     <string name="app_font_applied">Koristi se: %1$s</string>
-    <string name="app_font_invalid">Nije moguća upotreba odabranog fonta. Odaberite ispravnu TTF ili OTF datoteku manju od 20 MB.</string>
+    <string name="app_font_invalid">Nije moguća upotreba odabranog fonta. Odaberite ispravnu TTF ili OTF datoteku manju od 20 MB.</string>
     <string name="app_font_downloads">Brzo preuzimanje fontova</string>
     <string name="app_font_checking">Pregledavanje instaliranog fonta…</string>
     <string name="app_font_reset">Vrati zadani font</string>
     <string name="app_font_reset_description">Upotrijebi font sistema i ukloni uvezeni font</string>
     <string name="app_font_downloading">Preuzima se %1$s…</string>
     <string name="app_font_active">Aktivan</string>
-    <string name="app_font_installed">Instalirano · Pritisni za korištenje</string>
+    <string name="app_font_installed">Instalirano · Pritisni za korištenje</string>
     <string name="app_font_download_and_use">Pritisni za preuzimanje i korištenje</string>
     <string name="app_font_download_error">Nije bilo moguće preuzeti %1$s. Provjerite svoju vezu i pokušajte ponovno.</string>
     <string name="app_font_import_custom">Uvezi TTF ili OTF datoteku</string>
@@ -338,8 +338,8 @@
     <string name="remove_from_playlist">Ukloni iz playliste</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Uvezena playlista</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Ovaj popis za reprodukciju sadrži lokalne datoteke ili izravne poveznice kojima Android ne može pristupiti. Uvezite popis s poveznicama na YouTube ili odaberite lokalne datoteke na računalu.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne audiodatoteke mogu se uvesti samo u lokalni popis za reprodukciju.</string>
     <string name="import_error_file_read_failed">Datoteku popisa za reprodukciju nije moguće pročitati. Odaberite je ponovno i dopustite pristup datoteci.</string>
@@ -425,8 +425,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Obrađeno %1$d od %2$d pjesama</string>
     <string name="playlist_add_stopped">Dodane ili već prisutne pjesme: %1$d; pjesme čije dodavanje još nije potvrđeno: %2$d. Uspješno dodane pjesme su zadržane.</string>
@@ -434,7 +434,7 @@
     <string name="upload_sign_in_required">Prijavite se na YouTube Music prije prijenosa pjesama.</string>
     <string name="upload_unsupported_type">Nepodržana vrsta datoteke. Upotrijebite mp3, m4a, wma, flac ili ogg.</string>
     <string name="upload_empty_file">Odabrana datoteka je prazna ili njezina veličina nije dostupna.</string>
-    <string name="upload_too_large">Datoteke za prijenos na YouTube Music moraju biti manje od 300 MB.</string>
+    <string name="upload_too_large">Datoteke za prijenos na YouTube Music moraju biti manje od 300 MB.</string>
     <string name="upload_http_error">Prijenos nije uspio (%1$d).</string>
     <string name="upload_already_exists">Ova je pjesma već među vašim prijenosima na YouTube Music.</string>
     <string name="delete_upload">Izbriši prijenos</string>
@@ -485,13 +485,13 @@
     <string name="webkit_install_command">Instalirajte naredbom:\n%1$s</string>
     <string name="webkit_appimage_hint">Izdanja AppImage također koriste biblioteke WebKitGTK sustava za prijavu.</string>
     <string name="search_history_keyboard_hint">Koristite ↑/↓ za odabir, Enter za pretraživanje ili Delete za uklanjanje.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kb/s)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kb/s)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (optimalno: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nazivno</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d ispušteno (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Zvuk: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nazivno</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d ispušteno (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Zvuk: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Glasnoća: %2$s</string>
     <string name="download_folder_unavailable">Nije moguće koristiti ovu mapu. Odaberite mapu u koju je moguće pisati i kojoj sustav ili izolirano okruženje dopušta pristup aplikaciji Metrolist.</string>
     <string name="window_maximize">Maksimiziraj</string>
@@ -550,7 +550,7 @@
     <string name="search_history_removal_failed">Nije moguće izbrisati povijest pretraživanja računa. Pokušajte ponovno kada se povežete s internetom.</string>
     <string name="ios_song_cache_transfer_description">Nakon završetka pjesme preuzmi zasebnu kopiju za reprodukciju bez interneta. To troši dodatne podatke.</string>
     <string name="top_period_all_time">Sve vrijeme</string>
-    <string name="top_period_past_24_hours">Posljednja 24 sata</string>
+    <string name="top_period_past_24_hours">Posljednja 24 sata</string>
     <string name="top_period_past_week">Posljednji tjedan</string>
     <string name="top_period_past_month">Posljednji mjesec</string>
     <string name="top_period_past_year">Posljednja godina</string>
@@ -586,7 +586,7 @@
     <string name="start_typing_to_search_music">Počni pisati za pretraživanje na YouTube Musicu</string>
     <string name="filter_episodes">Epizode</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcasti)</string>
     <string name="sponsorblock_podcasts_description">Preskoči sponzore, samopromociju i pozive na interakciju samo u epizodama podcasta. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Promotivni segment preskočen</string>

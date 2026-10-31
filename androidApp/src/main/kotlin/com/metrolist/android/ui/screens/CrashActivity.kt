@@ -517,7 +517,7 @@ private fun CrashUpdateButton(onUpdate: () -> Unit) {
     TextButton(onClick = onUpdate) {
         Text(
             when {
-                release != null -> "${stringResource(Res.string.updates_action)} · ${release.version}"
+                release != null -> "${stringResource(Res.string.updates_action)} ·\u00a0${release.version}"
                 state is AppUpdateState.Checking -> stringResource(Res.string.updates_checking)
                 state is AppUpdateState.Error -> stringResource(Res.string.updates_error)
                 state is AppUpdateState.UpToDate -> stringResource(Res.string.updates_no_updates)

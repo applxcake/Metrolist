@@ -51,7 +51,7 @@ fun formatFileSize(
             else -> (magnitude / (1024.0 * 1024.0 * 1024.0 * 1024.0)).format(1) to units.terabyte
         }
     val sign = if (bytes < 0) "-" else ""
-    return "$sign$value $unit"
+    return "$sign$value\u00a0$unit"
 }
 
 private fun Double.formatFixed(digits: Int): String {

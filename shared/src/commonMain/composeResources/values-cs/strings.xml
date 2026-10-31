@@ -86,7 +86,7 @@
     <string name="bitrate">Přenosová rychlost</string>
     <string name="sample_rate">Vzorkovací frekvence</string>
     <string name="loudness">Hlučnost</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Hlasitost</string>
     <string name="file_size">Velikost souboru</string>
     <string name="unknown">Neznámé</string>
@@ -116,27 +116,27 @@
         <item quantity="other">%1$d alb</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d týden</item>
-        <item quantity="few">%1$d týdny</item>
-        <item quantity="many">%1$d týdnů</item>
-        <item quantity="other">%1$d týdnů</item>
+        <item quantity="one">%1$d týden</item>
+        <item quantity="few">%1$d týdny</item>
+        <item quantity="many">%1$d týdnů</item>
+        <item quantity="other">%1$d týdnů</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d měsíc</item>
-        <item quantity="few">%1$d měsíce</item>
-        <item quantity="many">%1$d měsíců</item>
-        <item quantity="other">%1$d měsíců</item>
+        <item quantity="one">%1$d měsíc</item>
+        <item quantity="few">%1$d měsíce</item>
+        <item quantity="many">%1$d měsíců</item>
+        <item quantity="other">%1$d měsíců</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d rok</item>
-        <item quantity="few">%1$d roky</item>
-        <item quantity="many">%1$d let</item>
-        <item quantity="other">%1$d let</item>
+        <item quantity="one">%1$d rok</item>
+        <item quantity="few">%1$d roky</item>
+        <item quantity="many">%1$d let</item>
+        <item quantity="other">%1$d let</item>
     </plurals>
     <string name="undo">Zrušit</string>
     <string name="lyrics_not_found">Texty nenalezeny</string>
     <string name="sleep_timer">Časovač spánku</string>
-    <string name="sleep_timer_minutes">%1$d minut</string>
+    <string name="sleep_timer_minutes">%1$d minut</string>
     <string name="sleep_timer_end_current_song">Konec současné skladby</string>
     <string name="sleep_timer_fade_out">Postupné doznívání zvuku</string>
     <string name="sleep_timer_fade_out_enabled">Zvuk se postupně zeslabí při poslední minutě.</string>
@@ -152,10 +152,10 @@
     <string name="queue_loading">Načítání fronty…</string>
     <string name="calculating">Vypočítavám…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d skladba · %2$s</item>
-        <item quantity="few">%1$d skladby · %2$s</item>
-        <item quantity="many">%1$d skladeb · %2$s</item>
-        <item quantity="other">%1$d skladeb · %2$s</item>
+        <item quantity="one">%1$d skladba · %2$s</item>
+        <item quantity="few">%1$d skladby · %2$s</item>
+        <item quantity="many">%1$d skladeb · %2$s</item>
+        <item quantity="other">%1$d skladeb · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Navrhované</string>
     <string name="playback_notification_channel_name">Přehrávání</string>
@@ -291,10 +291,10 @@
     <string name="discord_error_invalid_scope">Neplatný rozsah oprávnění. Přihlas se znovu.</string>
     <string name="discord_error_timeout">Autorizace vypršela. Zkus to znovu.</string>
     <string name="discord_error_missing_code">Chybí autorizační kód v odpovědi z Discordu.</string>
-    <string name="discord_button1_label">Tlačítko 1 - Název</string>
-    <string name="discord_button1_url">Tlačítko 1 - URL</string>
-    <string name="discord_button2_label">Tlačítko 2 - Název</string>
-    <string name="discord_button2_url">Tlačítko 2 - URL</string>
+    <string name="discord_button1_label">Tlačítko 1 - Název</string>
+    <string name="discord_button1_url">Tlačítko 1 - URL</string>
+    <string name="discord_button2_label">Tlačítko 2 - Název</string>
+    <string name="discord_button2_url">Tlačítko 2 - URL</string>
     <string name="discord_refresh_rpc">Obnovit Rich Presence (RPC)</string>
     <string name="discord_refresh_rpc_description">Znovu poslat současný Rich Presence na Discord</string>
     <string name="discord_refresh_success">Rich Presence obnovena</string>
@@ -330,7 +330,7 @@
     <string name="appearance_theme">Motiv</string>
     <string name="appearance_style">Styl</string>
     <string name="appearance_app_icon">Ikona aplikace</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternativní ikony od Kayé (@thy_k na Discordu)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Použít vygenerované Material barevné schéma</string>
@@ -355,14 +355,14 @@
     <string name="app_font_picker_desc">Vybrat TTF nebo OTF soubor. Metrolist ho zkopíruje do soukromého úložiště aplikace.</string>
     <string name="app_font_system">Podle systému</string>
     <string name="app_font_applied">Používá se %1$s</string>
-    <string name="app_font_invalid">Nepodařilo se použít toto písmo. Vyber platný TTF nebo OTF soubor menší než 20 MB.</string>
+    <string name="app_font_invalid">Nepodařilo se použít toto písmo. Vyber platný TTF nebo OTF soubor menší než 20 MB.</string>
     <string name="app_font_downloads">Rychlé stahování písem</string>
     <string name="app_font_checking">Kontrola nainstalovaného písma…</string>
     <string name="app_font_reset">Resetovat písmo</string>
     <string name="app_font_reset_description">Použít systémové písmo a odstranit importované písmo</string>
     <string name="app_font_downloading">Stahování %1$s…</string>
     <string name="app_font_active">Aktivní</string>
-    <string name="app_font_installed">Nainstalované · Klepni pro použití</string>
+    <string name="app_font_installed">Nainstalované · Klepni pro použití</string>
     <string name="app_font_download_and_use">Klepni pro stáhnutí a použití</string>
     <string name="app_font_download_error">Nepodařilo se stáhnout %1$s. Zkontroluj své připojení a zkus to znovu.</string>
     <string name="app_font_import_custom">Importovat TTF nebo OTF soubor</string>
@@ -481,7 +481,7 @@
         <item quantity="many">%1$d playlistů vybráno</item>
         <item quantity="other">%1$d playlistů vybráno</item>
     </plurals>
-    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d playlist</item>
         <item quantity="few">%1$d playlisty</item>
@@ -563,7 +563,7 @@
     <string name="hide_short_songs">Skrýt krátké skladby</string>
     <string name="hide_short_songs_desc">Skrýt náhledy, Shorts audio a ostatní skladby kratší než stanovený limit</string>
     <string name="minimum_song_duration">Minimální délka skladby</string>
-    <string name="minimum_song_duration_desc">Skrýt skladby kratší než %1$d sekund</string>
+    <string name="minimum_song_duration_desc">Skrýt skladby kratší než %1$d sekund</string>
     <string name="block_ai_slop_artists">Zablokovat známé AI generované umělce</string>
     <string name="block_ai_slop_artists_desc">Skrýt kanály ze seznamu Override92/AiSList. CC BY-NC 4.0 seznam se aktualizuje denně a zůstavá dostupný offline.</string>
     <string name="content_filters_artist_display">Zobrazení umělců</string>
@@ -936,7 +936,7 @@
     <string name="statistics_listening_habits">Posluchačské zvyky</string>
     <string name="statistics_overview">Přehled</string>
     <string name="statistics_period_summary">Během %1$s jsi poslouchal %2$s, %3$s.</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">Obnovit statistiky</string>
     <string name="statistics_time">Čas</string>
     <string name="statistics_top_albums">Top alba</string>
@@ -1020,10 +1020,10 @@
         <item quantity="other">Před %1$d minutami</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$d hodina</item>
-        <item quantity="few">%1$d hodiny</item>
-        <item quantity="many">%1$d hodin</item>
-        <item quantity="other">%1$d hodin</item>
+        <item quantity="one">%1$d hodina</item>
+        <item quantity="few">%1$d hodiny</item>
+        <item quantity="many">%1$d hodin</item>
+        <item quantity="other">%1$d hodin</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">%1$skrát</item>
@@ -1044,16 +1044,16 @@
         <item quantity="other">Navrhni %1$d skladeb hostovi. Jenom host muže nahradit frontu.</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="one">%1$d minuta</item>
-        <item quantity="few">%1$d minuty</item>
-        <item quantity="many">%1$d minut</item>
-        <item quantity="other">%1$d minut</item>
+        <item quantity="one">%1$d minuta</item>
+        <item quantity="few">%1$d minuty</item>
+        <item quantity="many">%1$d minut</item>
+        <item quantity="other">%1$d minut</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="one">%1$d min</item>
-        <item quantity="few">%1$d min</item>
-        <item quantity="many">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="few">%1$d min</item>
+        <item quantity="many">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d skladba</item>
@@ -1092,10 +1092,10 @@
         <item quantity="other">Odstraněno %1$d skladeb z playlistu</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d s</item>
-        <item quantity="few">%1$d s</item>
-        <item quantity="many">%1$d s</item>
-        <item quantity="other">%1$d s</item>
+        <item quantity="one">%1$d s</item>
+        <item quantity="few">%1$d s</item>
+        <item quantity="many">%1$d s</item>
+        <item quantity="other">%1$d s</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">%1$d skladba</item>
@@ -1170,10 +1170,10 @@
     <string name="subscribe">Odebírat</string>
     <string name="subscribed">Odebíráno</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d sekunda</item>
-        <item quantity="few">%1$d sekundy</item>
-        <item quantity="many">%1$d sekund</item>
-        <item quantity="other">%1$d sekund</item>
+        <item quantity="one">%1$d sekunda</item>
+        <item quantity="few">%1$d sekundy</item>
+        <item quantity="many">%1$d sekund</item>
+        <item quantity="other">%1$d sekund</item>
     </plurals>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Plynulý přechod</string>
@@ -1340,7 +1340,7 @@
     <string name="cd_playback_position">Poloha přehrávaní</string>
     <string name="cd_account_menu">Menu účtu</string>
     <string name="playback_error">Chyba přehrávání</string>
-    <string name="spotify_login_title">Přihlášení - Spotify</string>
+    <string name="spotify_login_title">Přihlášení - Spotify</string>
     <string name="spotify_login_unavailable">Spotify přihlášení je nedostupné</string>
     <string name="spotify_webview_not_writable">Přihlášení do Spotify nemohlo začít, jelikož do Webview profilu nelze zapisovat.</string>
     <string name="spotify_session_read_failed">Nepodařilo se načíst Spotify relaci.</string>
@@ -1404,7 +1404,7 @@
     <string name="settings_artist_banner_source">Zdroj banneru umělce</string>
     <string name="settings_artist_banner_source_description">Vyberte zdroj, který se bude používat pro bannery umělců</string>
     <string name="settings_artist_source_custom">Vlastní</string>
-    <string name="settings_seconds_value">%1$d sekund</string>
+    <string name="settings_seconds_value">%1$d sekund</string>
     <string name="settings_playback_speed_locked_listen_together">Rychlost přehrávání je pevný při používání Poslouchat společně</string>
     <string name="settings_diagnostic_logging">Diagnostické záznamy</string>
     <string name="settings_diagnostic_logging_description">Zapsat diagnostiku aplikace do lokálního záznamu v souboru</string>
@@ -1498,7 +1498,7 @@
     <string name="stats_for_nerds">Statistiky pro experty</string>
     <string name="copy_debug_info">Zkopírovat debug informace</string>
     <string name="copy_url_at_current_time">Zkopírovat URL v aktuálním čase</string>
-    <string name="offset_ms">%1$d milisekund</string>
+    <string name="offset_ms">%1$d milisekund</string>
     <string name="loading_provider_results">Načítám výsledky poskytovatelů…</string>
     <string name="retry_cleanup">Opakovat čištění</string>
     <string name="windows_login_helper">Pomocník přihlášení Windows</string>
@@ -1526,7 +1526,7 @@
     <string name="or">nebo</string>
     <string name="no_lyrics_for_this_track">Žádné texty pro tuto skladbu</string>
     <string name="shortcuts_volume">Hlasitost</string>
-    <string name="shortcut_play_pause">Přehrát / Pozastavit</string>
+    <string name="shortcut_play_pause">Přehrát / Pozastavit</string>
     <string name="shortcut_next_track">Další skladba</string>
     <string name="shortcut_previous_track">Předchozí skladba</string>
     <string name="remove_from_playlist">Odstranit z playlistu</string>
@@ -1576,7 +1576,7 @@
     <string name="import_destination_favorites">Oblíbené</string>
     <string name="import_error_invalid_youtube_url">Neplatný URL YouTube playlistu</string>
     <string name="import_default_imported_playlist_title">Importovaný playlist</string>
-    <string name="import_source_text_file">Text / Soubor</string>
+    <string name="import_source_text_file">Text / Soubor</string>
     <string name="import_error_generic">Import selhal</string>
     <string name="import_source_youtube_music">YouTube Music</string>
     <string name="subtitles">Titulky</string>
@@ -1597,8 +1597,8 @@
     <string name="playlist_type">Playlist</string>
     <string name="favorites">Oblíbené</string>
     <string name="user">Uživatel</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Tento playlist obsahuje místní soubory nebo přímé odkazy, ke kterým Android nemá přístup. Importujte playlist s odkazy na YouTube nebo vyberte místní soubory na počítači.</string>
     <string name="import_error_local_files_require_local_playlist">Místní zvukové soubory lze importovat pouze do místního playlistu.</string>
     <string name="import_error_file_read_failed">Soubor playlistu se nepodařilo přečíst. Vyberte jej znovu a povolte přístup k souboru.</string>
@@ -1683,7 +1683,7 @@
     <string name="device_connect_device_type_desktop">Počítač</string>
     <string name="device_connect_device_type_android_auto">Android Auto</string>
     <string name="device_connect_device_type_unknown">Neznámé zařízení</string>
-    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
     <string name="settings_disable_wayland_fix">Vypnout Wayland opravu měřítka (Wayland scale fix)</string>
     <string name="device_connect_forget_title">Zapomenout %1$s?</string>
     <string name="device_connect_pair_code_message">Ověřte, zda se tento kód shoduje na zařízení %1$s, potom potvrďte na obou zařízeních.</string>
@@ -1711,9 +1711,9 @@
     <string name="shortcut_jump_percent" formatted="false">Přejít na 0\u0025 – 90\u0025</string>
     <string name="shortcut_toggle_shuffle">Přepnout náhodné přehrávání</string>
     <string name="shortcut_cycle_repeat">Procházet režim opakování</string>
-    <string name="shortcut_volume_up_down">Zvýšení / snížení hlasitosti o 10 \u0025</string>
-    <string name="shortcut_volume_step">Zvýšení / Snížení hlasitosti o krok</string>
-    <string name="shortcut_mute_unmute">Ztlumit / Zrušit ztlumení</string>
+    <string name="shortcut_volume_up_down">Zvýšení / snížení hlasitosti o 10 \u0025</string>
+    <string name="shortcut_volume_step">Zvýšení / Snížení hlasitosti o krok</string>
+    <string name="shortcut_mute_unmute">Ztlumit / Zrušit ztlumení</string>
     <string name="shortcut_toggle_captions">Přepnout titulky</string>
     <string name="show_queue">Zobrazit frontu</string>
     <string name="sleep_label">Časovač vypnutí</string>
@@ -1786,9 +1786,9 @@
     <string name="tray_show_miniplayer">Zobrazit mini přehrávač</string>
     <string name="tray_settings">Nastavení</string>
     <string name="tray_quit_metrolist">Ukončit Metrolist</string>
-    <string name="sign_in_discord">Přihlásit se - Discord</string>
+    <string name="sign_in_discord">Přihlásit se - Discord</string>
     <string name="discord_sign_in_unavailable">Přihlášení přes Discord není dostupné</string>
-    <string name="sign_in_youtube_music">Přihlásit se - YouTube Music</string>
+    <string name="sign_in_youtube_music">Přihlásit se - YouTube Music</string>
     <string name="youtube_signin_unavailable">Přihlášení přes YouTube není dostupné</string>
     <string name="privacy_policy">Přečtěte si naše zásady ochrany osobních údajů</string>
     <string name="log_in">Přihlásit se</string>
@@ -1846,14 +1846,14 @@
     <string name="import_error_no_tracks_to_import">Žádné skladby k importu</string>
     <string name="import_error_no_library_matches">Nepodařilo se spárovat žádné skladby k knihovně hudby</string>
     <string name="video_viewer">Video prohlízeč</string>
-    <string name="video_stats_video_id_cpn">ID videa / CPN</string>
+    <string name="video_stats_video_id_cpn">ID videa / CPN</string>
     <string name="video_stats_na">Neznámé</string>
     <string name="video_stats_close">[x]</string>
     <string name="video_stats_mv_source">Zdroj MV</string>
     <string name="video_stats_container_format">Formát kontejneru</string>
     <string name="video_stats_resolution">Rozlišení</string>
     <string name="video_stats_current_fps">Aktuální FPS</string>
-    <string name="video_stats_position_vol">Pozice / Hlasitost</string>
+    <string name="video_stats_position_vol">Pozice / Hlasitost</string>
     <string name="device_connect_sync_conflict">Zastavit přehrávání na dálku před synchronizací.</string>
     <string name="device_connect_sync_stale_queue">Fronta se změnila. Zkus to znovu.</string>
     <string name="device_connect_sync_too_large">Fronta je příliš velká na synchronizaci.</string>
@@ -1873,7 +1873,7 @@
     <string name="tray_tooltip_playing">Přehrávání: %1$s • %2$s</string>
     <string name="tray_tooltip_paused">Pozastaveno: %1$s • %2$s</string>
     <string name="ready_to_start_login">Připraveno pro zahájení přihlášení.</string>
-    <string name="shortcut_toggle_video">Přepnout režim videa / prohlížeč</string>
+    <string name="shortcut_toggle_video">Přepnout režim videa / prohlížeč</string>
     <string name="shortcut_toggle_fullscreen_video">Přepnout video do celé obrazovky</string>
     <string name="shortcut_developer_log">Prohlížeč vývojářských záznamu</string>
     <string name="restore_replaces_data">Tohle vám nahradí vaše stávající nastavení, údaje, účty a data v knihovně. Metrolist se restartuje automaticky.</string>
@@ -1890,8 +1890,8 @@
     <string name="login_window_closed_unfinished">Okno s přihlášením se zavřelo před koncem.</string>
     <string name="login_helper_failed">Pomocník selhal: %1$s</string>
     <string name="error_with_message">Chyba: %1$s</string>
-    <string name="shortcut_toggle_lyrics">Přepnout panel / výsuvným panelem pro text písně</string>
-    <string name="shortcut_toggle_queue">Přepnout panel / výsuvným panelem pro frontu</string>
+    <string name="shortcut_toggle_lyrics">Přepnout panel / výsuvným panelem pro text písně</string>
+    <string name="shortcut_toggle_queue">Přepnout panel / výsuvným panelem pro frontu</string>
     <string name="shortcut_dismiss_dialogs">Zavřít dialogová okna nebo režim celé obrazovky</string>
     <string name="romanize_track">Převést skladbu do latinky</string>
     <string name="select_to_cancel">Kliknutím zrušíte</string>
@@ -1899,7 +1899,7 @@
     <string name="lastfm_invalid_credentials">Neplatné uživatelské jméno nebo heslo. Zkontrolujte své přihlašovací údaje Last.fm.</string>
     <string name="lastfm_login_session_invalid">Neplatná odpověď relace</string>
     <string name="downloaded_songs_empty_hint">Kliknutím u libovolné skladby na tlačítko Stáhnout ji uložíte pro přehrávání v režimu offline.</string>
-    <string name="cached_songs_subtitle">Uložilo se %1$s MB do mezipaměti během streamování</string>
+    <string name="cached_songs_subtitle">Uložilo se %1$s MB do mezipaměti během streamování</string>
     <string name="webview_cleanup_failed">Přihlašovací profil pro Webview se nepodařilo odstranit.</string>
     <string name="cached_songs_empty_hint">Zde se objeví skladby uložené v mezipaměti během přehrávání.</string>
     <string name="clearing_signin_session">Vymazávání neukončené relace přihlášení…</string>
@@ -1946,7 +1946,7 @@
     <string name="shortcut_toggle_shortcuts">Přepnout panel zkratek</string>
     <string name="seek_duration_description_android">Počet sekund posunu při dvojitém klepnutí na obal nebo použití ovládacích prvků posunu</string>
     <string name="seek_duration_description_skip_controls">Počet sekund posunu při použití ovládacích prvků posunu</string>
-    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
     <string name="seek_feedback_description">%2$s, %1$s</string>
     <string name="keep_screen_on">Nechat zapnutý displej</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
@@ -2010,7 +2010,7 @@
     <string name="equalizer_invalid_profile">Tento soubor není parametrický EQ profil</string>
     <string name="equalizer_autoeq_unavailable">Nepodařilo se načíst AutoEQ profily</string>
     <string name="skip_silence_instant">Okamžité přeskočení ticha</string>
-    <string name="skip_silence_instant_desc">Po 2 sekundách ticha přeskočí až o 15 sekund. Může přeskočit tiché části zvuku.</string>
+    <string name="skip_silence_instant_desc">Po 2 sekundách ticha přeskočí až o 15 sekund. Může přeskočit tiché části zvuku.</string>
     <string name="share_lyrics">Sdílet text písně</string>
     <string name="share_as_text">Sdílet jako text</string>
     <string name="customize_colors">Přizpůsobit barvy</string>
@@ -2021,7 +2021,7 @@
     <string name="lyrics_share_failed">Nepodařilo se vytvořit či exportovat obrázek. Zkuste to znovu.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Uložit jako PNG</string>
-    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
+    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
     <string name="edit_artist">Upravit umělce</string>
     <string name="artist_name">Jméno umělce</string>
     <string name="clear_artist_alias">Smazat přezdívku umělce</string>
@@ -2043,10 +2043,10 @@
     <string name="density_very_compact">Hodně kompaktní (65%)</string>
     <string name="density_ultra_compact">Ultra kompaktní (55%)</string>
     <string name="loudness_level">Úroveň hlasitosti</string>
-    <string name="loudness_level_aggressive">Agresivní (-7 dB)</string>
-    <string name="loudness_level_loud">Hlasité (-11 dB)</string>
-    <string name="loudness_level_balanced">Vyvážené (-14 dB)</string>
-    <string name="loudness_level_quiet">Tiché (-19 dB)</string>
+    <string name="loudness_level_aggressive">Agresivní (-7 dB)</string>
+    <string name="loudness_level_loud">Hlasité (-11 dB)</string>
+    <string name="loudness_level_balanced">Vyvážené (-14 dB)</string>
+    <string name="loudness_level_quiet">Tiché (-19 dB)</string>
     <string name="lyrics_share_limit">Můžeš vybrat až %1$d řádků.</string>
     <string name="lyrics_share_selected_count">Vybráno %1$d z %2$d</string>
     <string name="lyrics_share_text_size">Velikost textu: %1$d%</string>
@@ -2068,7 +2068,7 @@
     <string name="ai_provider_group_direct">Přímí poskytovatelé</string>
     <string name="ai_provider_group_custom">Vlastní endpointy</string>
     <string name="ai_model_free">Zdarma</string>
-    <string name="ai_model_speed">~%1$s tokenu/s</string>
+    <string name="ai_model_speed">~%1$s tokenu/s</string>
     <string name="lyrics_translation_unavailable">Překlad textu písně je nedostupný</string>
     <string name="export_as_format">Exportovat jako \"%1$s\"</string>
     <string name="exporting_collection">Exportuji %1$s</string>
@@ -2091,7 +2091,7 @@
     <string name="ai_model_same_as_translation">Stejný jako překladový model</string>
     <string name="ai_model_search">Vyhledávání modelů</string>
     <string name="ai_model_custom_id">Použít vlastní ID modelu</string>
-    <string name="ai_model_price">%1$s dovnitř / %2$s ven na 1M tokenů</string>
+    <string name="ai_model_price">%1$s dovnitř / %2$s ven na 1M tokenů</string>
     <string name="ai_model_load_failed">Nepodařilo se načíst modely</string>
     <string name="ai_model_api_key_needed">Přidejte API klíč, aby se načetl seznam modelů</string>
     <string name="ai_model_none_found">Žádné modely neodpovídají vašemu vyhledávání</string>
@@ -2122,8 +2122,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Zpracováno %1$d z %2$d skladeb</string>
     <string name="playlist_add_stopped">Přidáno nebo již přítomno: %1$d skladeb; přidání %2$d skladeb zůstává nepotvrzené. Úspěšně přidané skladby byly zachovány.</string>
@@ -2131,7 +2131,7 @@
     <string name="upload_sign_in_required">Před nahráváním skladeb se přihlas do YouTube Music.</string>
     <string name="upload_unsupported_type">Nepodporovaný typ souboru. Použij mp3, m4a, wma, flac nebo ogg.</string>
     <string name="upload_empty_file">Vybraný soubor je prázdný nebo jeho velikost není dostupná.</string>
-    <string name="upload_too_large">Soubory nahrávané do YouTube Music musí být menší než 300 MB.</string>
+    <string name="upload_too_large">Soubory nahrávané do YouTube Music musí být menší než 300 MB.</string>
     <string name="upload_http_error">Nahrávání selhalo (%1$d).</string>
     <string name="upload_already_exists">Tato skladba už je mezi vašimi nahranými soubory v YouTube Music.</string>
     <string name="delete_upload">Smazat nahraný soubor</string>
@@ -2168,16 +2168,16 @@
     <string name="pause_music_when_media_is_muted_desc">Pozastavit přehrávání, když je hlasitost médií zařízení ztlumena, a obnovit, když je obnovena</string>
     <string name="no_episode_description">Popis této epizody není k dispozici.</string>
     <plurals name="episode_duration_hours">
-        <item quantity="one">%1$d hod</item>
-        <item quantity="few">%1$d hod</item>
-        <item quantity="many">%1$d hod</item>
-        <item quantity="other">%1$d hod</item>
+        <item quantity="one">%1$d hod</item>
+        <item quantity="few">%1$d hod</item>
+        <item quantity="many">%1$d hod</item>
+        <item quantity="other">%1$d hod</item>
     </plurals>
     <plurals name="episode_duration_minutes">
-        <item quantity="one">%1$d min</item>
-        <item quantity="few">%1$d min</item>
-        <item quantity="many">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="few">%1$d min</item>
+        <item quantity="many">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <string name="database_newer_version">Tvoje knihovna byla vytvořena novější verzí Metrolist (databáze %1$d; tato aplikace podporuje %2$d). Nainstaluj novější aplikaci pro její otevření. Tvoje knihovna nebyla změněna.</string>
     <string name="varispeed">Povolit variabilní rychlost (varispeed)</string>
@@ -2234,13 +2234,13 @@
     <string name="webkit_install_command">Nainstalujte jej příkazem:\n%1$s</string>
     <string name="webkit_appimage_hint">Sestavení AppImage také používají pro přihlášení systémové knihovny WebKitGTK.</string>
     <string name="search_history_keyboard_hint">Pomocí ↑/↓ vyberte položku, klávesou Enter ji vyhledejte a klávesou Delete odstraňte.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kb/s)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kb/s)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (optimální: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominálně</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d vynechaných snímků (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | zvuk: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominálně</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d vynechaných snímků (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | zvuk: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Hlasitost: %2$s</string>
     <string name="download_folder_unavailable">Tuto složku nelze použít. Vyberte složku s možností zápisu, ke které systém nebo izolované prostředí povoluje aplikaci Metrolist přístup.</string>
     <string name="window_maximize">Maximalizovat</string>
@@ -2300,14 +2300,14 @@
     <string name="search_history_removal_failed">Nepodařilo se vymazat historii vyhledávání účtu. Zkuste to znovu po připojení.</string>
     <string name="ios_song_cache_transfer_description">Po skončení skladby se stáhne samostatná kopie pro přehrávání offline. Tím se spotřebují další data.</string>
     <string name="top_period_all_time">Za celou dobu</string>
-    <string name="top_period_past_24_hours">Posledních 24 hodin</string>
+    <string name="top_period_past_24_hours">Posledních 24 hodin</string>
     <string name="top_period_past_week">Poslední týden</string>
     <string name="top_period_past_month">Poslední měsíc</string>
     <string name="top_period_past_year">Poslední rok</string>
     <string name="new_badge">Nové</string>
     <string name="onboarding_notification_new_releases">Upozornění na nové vydání (již brzy)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcasty)</string>
     <string name="sponsorblock_podcasts_description">Přeskakovat sponzory, vlastní propagaci a výzvy k interakci pouze v epizodách podcastů. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Propagační úsek přeskočen</string>

@@ -82,7 +82,7 @@
     <string name="bitrate">Bittinopeus</string>
     <string name="sample_rate">Näytteenottonopeus</string>
     <string name="loudness">Äänekkyys</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Äänenvoimakkuus</string>
     <string name="file_size">Tiedoston koko</string>
     <string name="unknown">Tuntematon</string>
@@ -108,21 +108,21 @@
         <item quantity="other">%1$d albumia</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d viikko</item>
-        <item quantity="other">%1$d viikkoa</item>
+        <item quantity="one">%1$d viikko</item>
+        <item quantity="other">%1$d viikkoa</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d kuukausi</item>
-        <item quantity="other">%1$d kuukautta</item>
+        <item quantity="one">%1$d kuukausi</item>
+        <item quantity="other">%1$d kuukautta</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d vuosi</item>
-        <item quantity="other">%1$d vuotta</item>
+        <item quantity="one">%1$d vuosi</item>
+        <item quantity="other">%1$d vuotta</item>
     </plurals>
     <string name="undo">Kumoa</string>
     <string name="lyrics_not_found">Sanoitusta ei löytynyt</string>
     <string name="sleep_timer">Uniajastin</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Nykyisen kappaleen loppu</string>
     <string name="sleep_timer_fade_out">Uloshäivytä ääni</string>
     <string name="sleep_timer_fade_out_enabled">Ääni häivytetään ulos viimeisen minuutin aikana.</string>
@@ -138,8 +138,8 @@
     <string name="queue_loading">Ladataan jonoa…</string>
     <string name="calculating">Lasketaan…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d kappale · %2$s</item>
-        <item quantity="other">%1$d kappaletta · %2$s</item>
+        <item quantity="one">%1$d kappale · %2$s</item>
+        <item quantity="other">%1$d kappaletta · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Ehdotettu</string>
     <string name="playback_notification_channel_name">Toisto</string>
@@ -313,7 +313,7 @@
     <string name="appearance_theme">Teema</string>
     <string name="appearance_style">Tyyli</string>
     <string name="appearance_app_icon">Sovelluskuvake</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Vaihtoehtoiset kuvakkeet on luonut Kayé (@thy_k Discordissa)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Luo Material-väripaletti</string>
@@ -338,14 +338,14 @@
     <string name="app_font_picker_desc">Valitse TTF- tai OTF-tiedosto. Metrolist kopioi sen omaan sovellustallennustilaansa.</string>
     <string name="app_font_system">Järjestelmän oletus</string>
     <string name="app_font_applied">Käytössä: %1$s</string>
-    <string name="app_font_invalid">Fonttia ei voi käyttää. Valitse kelvollinen TTF- tai OTF-tiedosto, joka on pienempi kuin 20 MB.</string>
+    <string name="app_font_invalid">Fonttia ei voi käyttää. Valitse kelvollinen TTF- tai OTF-tiedosto, joka on pienempi kuin 20 MB.</string>
     <string name="app_font_downloads">Nopeat fonttilataukset</string>
     <string name="app_font_checking">Tarkistetaan asennettua fonttia…</string>
     <string name="app_font_reset">Nollaa fontti</string>
     <string name="app_font_reset_description">Poista tuotu fontti ja käytä järjestelmän fonttia</string>
     <string name="app_font_downloading">Ladataan %1$s…</string>
     <string name="app_font_active">Aktiivinen</string>
-    <string name="app_font_installed">Asennettu · Klikkaa käyttääksesi</string>
+    <string name="app_font_installed">Asennettu · Klikkaa käyttääksesi</string>
     <string name="app_font_download_and_use">Klikkaa ladataksesi ja ottaaksesi käyttöön</string>
     <string name="app_font_download_error">Fonttia %1$s ei voitu ladata. Tarkista verkkoyhteytesi ja yritä uudelleen.</string>
     <string name="app_font_import_custom">Tuo TTF- tai OTF-tiedosto</string>
@@ -537,7 +537,7 @@
     <string name="hide_short_songs">Piilota lyhyet kappaleet</string>
     <string name="hide_short_songs_desc">Piilota esikatselut, Shortsit ja muut lyhyet kappaleet alle tietyn keston.</string>
     <string name="minimum_song_duration">Kappaleen minimikesto</string>
-    <string name="minimum_song_duration_desc">Piilota alle %1$d sekunnin kappaleet</string>
+    <string name="minimum_song_duration_desc">Piilota alle %1$d sekunnin kappaleet</string>
     <string name="block_ai_slop_artists">Piilota tunnetut tekoälyartistit</string>
     <string name="block_ai_slop_artists_desc">Piilota Override92:en/AiSList:in merkitsemät artistit. CC BY-NC 4.0 -lisensoitu lista päivitetään joka päivä ja toimii offline-tilassa.</string>
     <string name="content_filters_artist_display">Artistinäkymä</string>
@@ -907,7 +907,7 @@
     <string name="statistics_listening_habits">Kuuntelutottumukset</string>
     <string name="statistics_overview">Tiivistelmä</string>
     <string name="statistics_period_summary">Ajassa %1$s kuuntelit %2$s eli %3$s.</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">Päivitä tilastot</string>
     <string name="statistics_time">Aika</string>
     <string name="statistics_top_albums">Suosikkialbumit</string>
@@ -977,12 +977,12 @@
         <item quantity="other">%1$d tuntia sitten</item>
     </plurals>
     <plurals name="history_minutes_ago">
-        <item quantity="one">%1$d min sitten</item>
-        <item quantity="other">%1$d min sitten</item>
+        <item quantity="one">%1$d min sitten</item>
+        <item quantity="other">%1$d min sitten</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$d tunti</item>
-        <item quantity="other">%1$d tuntia</item>
+        <item quantity="one">%1$d tunti</item>
+        <item quantity="other">%1$d tuntia</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">%1$s kerta</item>
@@ -997,12 +997,12 @@
         <item quantity="other">Ehdota %1$d kappaletta ylläpitäjälle. Vain ylläpitäjä voi korvata huoneen jonon.</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="one">%1$d minuutti</item>
-        <item quantity="other">%1$d minuuttia</item>
+        <item quantity="one">%1$d minuutti</item>
+        <item quantity="other">%1$d minuuttia</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d kappale</item>
@@ -1029,8 +1029,8 @@
         <item quantity="other">Poistettu %1$d kappaletta soittolistasta</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">%1$d kappale</item>
@@ -1097,8 +1097,8 @@
     <string name="subscribe">Tilaa</string>
     <string name="subscribed">Tilattu</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d sekunti</item>
-        <item quantity="other">%1$d sekuntia</item>
+        <item quantity="one">%1$d sekunti</item>
+        <item quantity="other">%1$d sekuntia</item>
     </plurals>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Ristihäivytys</string>
@@ -1115,8 +1115,8 @@
     <string name="dislike_this_song_on_youtube_music">Lisää Ei-tykkäys YouTube Musiciin</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Tuotu soittolista</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Tämä soittolista sisältää paikallisia tiedostoja tai suoria linkkejä, joita Android ei voi käyttää. Tuo YouTube-linkkejä sisältävä soittolista tai valitse paikalliset tiedostot tietokoneella.</string>
     <string name="import_error_local_files_require_local_playlist">Paikallisia äänitiedostoja voi tuoda vain paikalliseen soittolistaan.</string>
     <string name="import_error_file_read_failed">Soittolistatiedostoa ei voitu lukea. Valitse se uudelleen ja myönnä tiedoston käyttöoikeus.</string>
@@ -1280,7 +1280,7 @@
     <string name="cd_playback_position">Toiston sijainti</string>
     <string name="cd_account_menu">Tilivalikko</string>
     <string name="playback_error">Virhe toistossa</string>
-    <string name="spotify_login_title">Kirjaudu sisään - Spotify</string>
+    <string name="spotify_login_title">Kirjaudu sisään - Spotify</string>
     <string name="spotify_webview_not_writable">Spotifyhin ei voida kirjautua, sillä sen WebView-profiili ei ole kirjoitettavissa.</string>
     <string name="filter_channels">Kanavat</string>
     <string name="app_language">Sovelluksen kieli</string>
@@ -1329,7 +1329,7 @@
     <string name="device_connect_device_type_wear_os">Wear OS</string>
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_device_type_unknown">Tuntematon laite</string>
-    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
     <string name="device_connect_picker_title">Yhdistä laitteeseen</string>
     <string name="device_connect_available">Saatavilla</string>
     <plurals name="spotify_import_skipped_playlists">
@@ -1362,14 +1362,14 @@
     <string name="settings_solid">Kiinteä</string>
     <string name="settings_swap_player_controls">Vaihda soittimen painikkeiden ja kappaleen tietojen paikkaa</string>
     <string name="settings_swap_player_controls_description">Laita soittimen ohjaimet keskelle ja siirrä kappaleen tiedot vasemmalle</string>
-    <string name="settings_rounded_play_button_description">Käytä pyöristettyä suorakulmiota toisto- / pysäytysnappina</string>
+    <string name="settings_rounded_play_button_description">Käytä pyöristettyä suorakulmiota toisto- / pysäytysnappina</string>
     <string name="settings_artist_sources">Artistien kuvien lähteet</string>
     <string name="settings_artist_icon_source">Artistien kuvakkeiden lähteet</string>
     <string name="settings_artist_icon_source_description">Valitse artistien kuvakkeiden lähteet</string>
     <string name="settings_artist_banner_source">Artistien bannerien lähteet</string>
     <string name="settings_artist_banner_source_description">Valitse artistien bannerikuvien lähde</string>
     <string name="settings_artist_source_custom">Mukautettu</string>
-    <string name="settings_seconds_value">%1$d sekuntia</string>
+    <string name="settings_seconds_value">%1$d sekuntia</string>
     <string name="settings_playback_speed_locked_listen_together">Listen Together lukitsee toistonopeuden</string>
     <string name="settings_diagnostic_logging">Vianmäärityksen lokit</string>
     <string name="settings_diagnostic_logging_description">Kirjoita tietoja sovelluksen toiminnasta paikalliseen lokitiedostoon</string>
@@ -1479,7 +1479,7 @@
     <string name="stats_for_nerds">Tietoja nörteille</string>
     <string name="copy_debug_info">Kopioi virheenkorjaustiedot</string>
     <string name="copy_url_at_current_time">Kopioi nykyisen kohdan URL-osoite</string>
-    <string name="offset_ms">%1$d ms</string>
+    <string name="offset_ms">%1$d ms</string>
     <string name="loading_provider_results">Ladataan tarjoajien tuloksia…</string>
     <string name="retry_cleanup">Siivoa uudelleen</string>
     <string name="windows_login_helper">Windows-kirjautumisapuri</string>
@@ -1565,17 +1565,17 @@
     <string name="shortcuts_volume">Äänenvoimakkuus</string>
     <string name="shortcuts_music_video">Musiikkivideo</string>
     <string name="shortcuts_navigation_interface">Navigaatio ja käyttöliittymä</string>
-    <string name="shortcut_play_pause">Toista / Pysäytä</string>
-    <string name="shortcut_seek_backward_forward">Hyppää 5s eteen- / taaksepäin</string>
+    <string name="shortcut_play_pause">Toista / Pysäytä</string>
+    <string name="shortcut_seek_backward_forward">Hyppää 5s eteen- / taaksepäin</string>
     <string name="shortcut_jump_percent" formatted="false">Hyppää 0\u0025 – 90 \u0025:iin</string>
     <string name="shortcut_next_track">Seuraava kappale</string>
     <string name="shortcut_previous_track">Edellinen kappale</string>
     <string name="shortcut_toggle_shuffle">Laita sekoitus päälle/pois</string>
     <string name="shortcut_volume_up_down">Nosta tai laske äänenvoimakkuutta 10\u0025</string>
     <string name="shortcut_volume_step">Äänenvoimakkuuden askellus</string>
-    <string name="shortcut_mute_unmute">Mykistä / poista mykistys</string>
+    <string name="shortcut_mute_unmute">Mykistä / poista mykistys</string>
     <string name="shortcut_toggle_video">Vaihda videon tilaa</string>
-    <string name="shortcut_toggle_fullscreen_video">Siirry / poistu koko näytöstä</string>
+    <string name="shortcut_toggle_fullscreen_video">Siirry / poistu koko näytöstä</string>
     <string name="shortcut_toggle_captions">Laita tekstitykset päälle/pois</string>
     <string name="shortcut_open_search">Avaa haku</string>
     <string name="shortcut_toggle_lyrics">Avaa/sulje sanoitusnäkymä</string>
@@ -1584,7 +1584,7 @@
     <string name="shortcut_open_settings">Avaa asetukset</string>
     <string name="shortcut_toggle_shortcuts">Avaa/sulje pikanäppäimien lista</string>
     <string name="shortcut_developer_log">Lokien katseluohjelma</string>
-    <string name="shortcut_dismiss_dialogs">Sulje kysymykset / koko näyttö</string>
+    <string name="shortcut_dismiss_dialogs">Sulje kysymykset / koko näyttö</string>
     <string name="shortcut_reload_app">Lataa sovellus uudelleen</string>
     <string name="add_romanization_below_lyrics">Lisää sanoitusten alle latinalaistettu versio</string>
     <string name="ai_translation">Tekoälykäännökset</string>
@@ -1681,7 +1681,7 @@
     <string name="downloaded_songs_empty">Ei ladattuja kappaleita</string>
     <string name="downloaded_songs_empty_hint">Lataa kappale offline-kuuntelua varten sen Lataa-painikkeella.</string>
     <string name="cached_songs_title">Välimuistissa olevat kappaleet</string>
-    <string name="cached_songs_subtitle">%1$s MB tallennettu välimuistiin</string>
+    <string name="cached_songs_subtitle">%1$s MB tallennettu välimuistiin</string>
     <string name="cached_songs_empty">Ei kappaleita välimuistissa</string>
     <string name="cached_songs_empty_hint">Kappaleet, jotka tallentuvat välimuistiin niiden toistamisen myötä näkyvät tässä.</string>
     <string name="uploaded_songs_title">Lähetetyt kappaleet</string>
@@ -1708,9 +1708,9 @@
     <string name="tray_show_miniplayer">Näytä minisoitin</string>
     <string name="tray_settings">Asetukset</string>
     <string name="tray_quit_metrolist">Sulje Metrolist</string>
-    <string name="sign_in_discord">Kirjaudu sisään - Discord</string>
+    <string name="sign_in_discord">Kirjaudu sisään - Discord</string>
     <string name="discord_sign_in_unavailable">Discord-kirjautuminen ei ole saatavilla</string>
-    <string name="sign_in_youtube_music">Kirjaudu sisään - Youtube Music</string>
+    <string name="sign_in_youtube_music">Kirjaudu sisään - Youtube Music</string>
     <string name="webview_cleanup_failed">WebView-kirjautumisprofiilia ei voitu poistaa.</string>
     <string name="clearing_signin_session">Tyhjennetään keskeytettyä kirjautumisprofiilia…</string>
     <string name="signin_cleanup_failed">Kirjautumissession tyhjentäminen epäonnistui.</string>
@@ -1793,9 +1793,9 @@
     <string name="amazon_music_login_failed">Amazon Music -kirjautuminen epäonnistui</string>
     <string name="import_notifier_title">Tuodaan soittolistaa</string>
     <string name="import_status_fetching_metadata">Luetaan soittolistan metatietoja…</string>
-    <string name="import_status_fetching_tracks">Ladataan kappaleita %1$d / %2$s…</string>
-    <string name="import_status_matching_tracks_short">Etsitään kappaletta %1$d / %2$d…</string>
-    <string name="import_status_saving_tracks">Lisätään kirjastoon: %1$d / %2$d…</string>
+    <string name="import_status_fetching_tracks">Ladataan kappaleita %1$d / %2$s…</string>
+    <string name="import_status_matching_tracks_short">Etsitään kappaletta %1$d / %2$d…</string>
+    <string name="import_status_saving_tracks">Lisätään kirjastoon: %1$d / %2$d…</string>
     <string name="import_status_completed">Tuonti valmistui</string>
     <string name="import_status_failed">Tuonti epäonnistui</string>
     <string name="import_notification_channel_name">Soittolistojen tuonti</string>
@@ -1823,7 +1823,7 @@
     <string name="import_error_invalid_youtube_url">Virheellinen YouTube-soittolistan URL-osoite</string>
     <string name="import_error_no_tracks_recognized">Annetusta tekstistä tai linkistä ei löytynyt kappaleita</string>
     <string name="import_default_imported_playlist_title">Soittolista tuotu</string>
-    <string name="import_source_text_file">Teksti / Tiedosto</string>
+    <string name="import_source_text_file">Teksti / Tiedosto</string>
     <string name="import_error_no_tracks_to_import">Ei tuotavia kappaleita</string>
     <string name="import_error_no_library_matches">Yhdellekään kappaleelle ei löytynyt vastaavuuksia</string>
     <string name="import_error_generic">Tuonti epäonnistui</string>
@@ -1832,7 +1832,7 @@
     <string name="subtitles">Tekstitykset</string>
     <string name="open_miniplayer">Avaa minisoitin</string>
     <string name="active">Aktiivinen</string>
-    <string name="video_stats_video_id_cpn">Videon tunnus / CPN</string>
+    <string name="video_stats_video_id_cpn">Videon tunnus / CPN</string>
     <string name="video_stats_na">Ei saatavilla</string>
     <string name="video_stats_close">[x]</string>
     <string name="video_stats_mv_source">Musiikkivideon lähde</string>
@@ -1846,7 +1846,7 @@
     <string name="video_stats_color_space">Väriavaruus</string>
     <string name="video_stats_stream_source">Striimin lähde</string>
     <string name="video_stats_media_stream">Mediastriimi</string>
-    <string name="video_stats_position_vol">Sijainti / Vol</string>
+    <string name="video_stats_position_vol">Sijainti / Vol</string>
     <string name="video_stats_date">Päivämäärä</string>
     <string name="album_type">Albumi</string>
     <string name="music_video_type">Musiikkivideo</string>
@@ -1864,7 +1864,7 @@
     <string name="keep_screen_on_both">%1$s + %2$s</string>
     <string name="seek_duration_description_android">Kaksoisnapauttamalla tai näppäimillä hypättävä aika</string>
     <string name="seek_duration_description_skip_controls">Näppäimillä hypättävä aika</string>
-    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="openrouter_auth_instruction">Liitä OpenRouterin selaimessa näyttämä valtuutuskoodi.</string>
     <string name="openrouter_auth_code">Valtuutuskoodi</string>
@@ -1913,7 +1913,7 @@
     <string name="equalizer_invalid_profile">Tämä tiedosto ei ole parametrinen taajuuskorjaintiedosto</string>
     <string name="equalizer_autoeq_unavailable">AutoEQ-profiilien lataaminen epäonnistui</string>
     <string name="skip_silence_instant">Ohita hiljaisuus välittömästi</string>
-    <string name="skip_silence_instant_desc">2 sekunnin hiljaisuuden jälkeen hyppää jopa 15 sekuntia eteenpäin. Hiljainen audio saatetaan ohittaa.</string>
+    <string name="skip_silence_instant_desc">2 sekunnin hiljaisuuden jälkeen hyppää jopa 15 sekuntia eteenpäin. Hiljainen audio saatetaan ohittaa.</string>
     <string name="widget_recognizer_name">Musiikintunnistus</string>
     <string name="widget_recognizer_description">Tunnista ympärilläsi soivat kappaleet suoraan kotinäytöltäsi</string>
     <string name="widget_recognizer_tap_to_search">Napauta tunnistaaksesi</string>
@@ -1933,7 +1933,7 @@
     <string name="lyrics_share_failed">Kuvan luonti tai vienti epäonnistui. Yritä uudelleen.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Tallenna PNG</string>
-    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
+    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
     <string name="edit_artist">Muokkaa artistia</string>
     <string name="artist_name">Artistin nimi</string>
     <string name="clear_artist_alias">Poista artistin alias</string>
@@ -1955,12 +1955,12 @@
     <string name="density_very_compact">Hyvin kompakti (65%)</string>
     <string name="density_ultra_compact">Erittäin kompakti (55%)</string>
     <string name="loudness_level">Äänen taso</string>
-    <string name="loudness_level_aggressive">Aggressiivinen (-7 dB)</string>
-    <string name="loudness_level_loud">Äänekäs (-11 dB)</string>
-    <string name="loudness_level_balanced">Tasapainoinen (-14 dB)</string>
-    <string name="loudness_level_quiet">Hiljainen (-19 dB)</string>
+    <string name="loudness_level_aggressive">Aggressiivinen (-7 dB)</string>
+    <string name="loudness_level_loud">Äänekäs (-11 dB)</string>
+    <string name="loudness_level_balanced">Tasapainoinen (-14 dB)</string>
+    <string name="loudness_level_quiet">Hiljainen (-19 dB)</string>
     <string name="lyrics_share_limit">Voit valita jopa %1$d säettä.</string>
-    <string name="lyrics_share_selected_count">%1$d / %2$d valittu</string>
+    <string name="lyrics_share_selected_count">%1$d / %2$d valittu</string>
     <string name="lyrics_share_text_size">Tekstin koko: %1$d%</string>
     <string name="lyrics_share_content_scale">Sisällön skaalaus: %1$d%</string>
     <string name="lyrics_share_auto_fit">Palaa automaattiseen</string>
@@ -1982,8 +1982,8 @@
     <string name="file_size_unit_terabyte">Tt</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Käsitelty %1$d/%2$d kappaletta</string>
     <string name="playlist_add_stopped">%1$d kappaletta on lisätty tai jo soittolistalla; %2$d kappaleen lisäystä ei ole vielä vahvistettu. Lisätyt kappaleet säilytettiin.</string>
@@ -1991,7 +1991,7 @@
     <string name="upload_sign_in_required">Kirjaudu sisään YouTube Musiciin ennen kappaleiden lähettämistä.</string>
     <string name="upload_unsupported_type">Tiedostotyyppiä ei tueta. Käytä mp3-, m4a-, wma-, flac- tai ogg-muotoa.</string>
     <string name="upload_empty_file">Valittu tiedosto on tyhjä tai sen koko ei ole saatavilla.</string>
-    <string name="upload_too_large">YouTube Musiciin lähetettävien tiedostojen on oltava pienempiä kuin 300 Mt.</string>
+    <string name="upload_too_large">YouTube Musiciin lähetettävien tiedostojen on oltava pienempiä kuin 300 Mt.</string>
     <string name="upload_http_error">Lähettäminen epäonnistui (%1$d).</string>
     <string name="upload_already_exists">Tämä kappale on jo YouTube Music -latauksissasi.</string>
     <string name="delete_upload">Poista lataus</string>
@@ -2039,9 +2039,9 @@
     <string name="ai_model_same_as_translation">Sama kuin käännösmalli</string>
     <string name="ai_model_search">Hae malleja</string>
     <string name="ai_model_custom_id">Käytä mukautettua mallin tunnusta (ID)</string>
-    <string name="ai_model_price">%1$s sisään / %2$s ulos per 1M tokenia</string>
+    <string name="ai_model_price">%1$s sisään / %2$s ulos per 1M tokenia</string>
     <string name="ai_model_free">Ilmainen</string>
-    <string name="ai_model_speed">~%1$s tokenia/s</string>
+    <string name="ai_model_speed">~%1$s tokenia/s</string>
     <string name="ai_model_load_failed">Mallien lataaminen epäonnistui</string>
     <string name="ai_model_api_key_needed">Anna API-avain ladataksesi listan malleista</string>
     <string name="ai_model_none_found">Vastaavia malleja ei löytynyt</string>
@@ -2067,12 +2067,12 @@
     <string name="pause_music_when_media_is_muted_desc">Keskeytä toisto kun media mykistetään ja jatka toistoa lisätessä äänenvoimakkuutta</string>
     <string name="no_episode_description">Tälle jaksolle ei löydy kuvausta.</string>
     <plurals name="episode_duration_hours">
-        <item quantity="one">%1$d h</item>
-        <item quantity="other">%1$d h</item>
+        <item quantity="one">%1$d h</item>
+        <item quantity="other">%1$d h</item>
     </plurals>
     <plurals name="episode_duration_minutes">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <string name="database_newer_version">Kirjastosi on luotu uudemmassa Metrolist-versiossa. (versio %1$d; sovelluksen tukema versio on %2$d). Asenna uusi sovellus avataksesi kirjaston. Sitä ei muokattu.</string>
     <string name="device_connect_pair_hint">Lisätäksesi uuden laitteen, avaa \"Integraatiot\" asetuksista.</string>
@@ -2124,13 +2124,13 @@
     <string name="webkit_install_command">Asenna komennolla:\n%1$s</string>
     <string name="webkit_appimage_hint">Myös AppImage-versiot käyttävät kirjautumiseen järjestelmän WebKitGTK-kirjastoja.</string>
     <string name="search_history_keyboard_hint">Valitse näppäimillä ↑/↓, hae Enterillä tai poista Deletellä.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (optimaalinen: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nimellinen</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d pudotettu (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Ääni: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s Mt (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nimellinen</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d pudotettu (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Ääni: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s Mt (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Voimakkuus: %2$s</string>
     <string name="download_folder_unavailable">Tätä kansiota ei voitu käyttää. Valitse kirjoitettava kansio, johon järjestelmä tai hiekkalaatikko sallii Metrolistin pääsyn.</string>
     <string name="window_maximize">Suurenna</string>
@@ -2169,7 +2169,7 @@
     <string name="ios_screen_privacy">Piilota näytön esikatselut ja tallenteet</string>
     <string name="ios_screen_privacy_description">Piilota sovelluksen sisältö sovellusvaihtajassa sekä näytön tallennuksen tai peilauksen aikana. iOS sallii silti näyttökuvat.</string>
     <string name="speed_dial_surprise_action">Avaa satunnainen kohde</string>
-    <string name="playback_position_time">%1$s / %2$s</string>
+    <string name="playback_position_time">%1$s / %2$s</string>
     <string name="listen_together_invitation_leave_message">Olet huoneessa %1$s. Poistutaanko siitä ja avataanko huoneen %2$s liittymislomake?</string>
     <string name="onboarding_privacy_open_failed">Tietosuojakäytäntöä ei voitu avata. Voit kopioida alla olevan osoitteen ja avata sen selaimessa.</string>
     <string name="deselect_track_by_artist">Poista kappaleen %1$s valinta, esittäjä %2$s</string>
@@ -2188,14 +2188,14 @@
     <string name="search_history_removal_failed">Tilin hakuhistoriaa ei voitu tyhjentää. Yritä uudelleen, kun verkkoyhteys on käytettävissä.</string>
     <string name="ios_song_cache_transfer_description">Lataa kappaleen päätyttyä erillinen kopio offline-toistoa varten. Tämä kuluttaa lisää dataa.</string>
     <string name="top_period_all_time">Koko ajalta</string>
-    <string name="top_period_past_24_hours">Viimeiset 24 tuntia</string>
+    <string name="top_period_past_24_hours">Viimeiset 24 tuntia</string>
     <string name="top_period_past_week">Viimeinen viikko</string>
     <string name="top_period_past_month">Viimeinen kuukausi</string>
     <string name="top_period_past_year">Viimeinen vuosi</string>
     <string name="new_badge">Uusi</string>
     <string name="onboarding_notification_new_releases">Ilmoitukset uusista julkaisuista (tulossa pian)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcastit)</string>
     <string name="sponsorblock_podcasts_description">Ohita sponsorit, oma mainonta ja vuorovaikutuspyynnöt vain podcast-jaksoissa. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Mainosjakso ohitettu</string>

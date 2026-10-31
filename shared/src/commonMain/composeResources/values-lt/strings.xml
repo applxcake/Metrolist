@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Šiame grojaraštyje yra vietinių failų arba tiesioginių nuorodų, kurių „Android“ negali pasiekti. Importuokite grojaraštį su „YouTube“ nuorodomis arba pasirinkite vietinius failus kompiuteryje.</string>
     <string name="import_error_local_files_require_local_playlist">Vietinius garso failus galima importuoti tik į vietinį grojaraštį.</string>
     <string name="import_error_file_read_failed">Nepavyko perskaityti grojaraščio failo. Pasirinkite jį dar kartą ir suteikite prieigą prie failo.</string>
@@ -99,8 +99,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Apdorota %1$d iš %2$d dainų</string>
     <string name="playlist_add_stopped">Pridėta arba jau yra %1$d dainų; %2$d dainų pridėjimas dar nepatvirtintas. Sėkmingai pridėtos dainos išsaugotos.</string>
@@ -108,7 +108,7 @@
     <string name="upload_sign_in_required">Prieš įkeldami dainas, prisijunkite prie „YouTube Music“.</string>
     <string name="upload_unsupported_type">Nepalaikomas failo tipas. Naudokite mp3, m4a, wma, flac arba ogg.</string>
     <string name="upload_empty_file">Pasirinktas failas tuščias arba jo dydis nežinomas.</string>
-    <string name="upload_too_large">Į „YouTube Music“ įkeliami failai turi būti mažesni nei 300 MB.</string>
+    <string name="upload_too_large">Į „YouTube Music“ įkeliami failai turi būti mažesni nei 300 MB.</string>
     <string name="upload_http_error">Įkelti nepavyko (%1$d).</string>
     <string name="upload_already_exists">Ši daina jau yra jūsų YouTube Music įkėlimuose.</string>
     <string name="delete_upload">Ištrinti įkėlimą</string>
@@ -159,13 +159,13 @@
     <string name="webkit_install_command">Įdiekite naudodami komandą:\n%1$s</string>
     <string name="webkit_appimage_hint">„AppImage“ versijos taip pat naudoja sistemos „WebKitGTK“ bibliotekas prisijungimui.</string>
     <string name="search_history_keyboard_hint">Pasirinkite naudodami ↑/↓, ieškokite paspaudę Enter arba pašalinkite paspaudę Delete.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbit/s)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (optimali: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominalus</string>
-    <string name="video_stats_dropped_frames_value">Praleista %1$d / %2$d (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Garsas: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominalus</string>
+    <string name="video_stats_dropped_frames_value">Praleista %1$d / %2$d (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Garsas: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Garsumas: %2$s</string>
     <string name="download_folder_unavailable">Nepavyko naudoti šio aplanko. Pasirinkite įrašomą aplanką, kurį sistema ar izoliuota aplinka leidžia pasiekti „Metrolist“.</string>
     <string name="window_maximize">Išdidinti</string>
@@ -225,7 +225,7 @@
     <string name="search_history_removal_failed">Nepavyko išvalyti paskyros paieškos istorijos. Prisijungę prie interneto bandykite dar kartą.</string>
     <string name="ios_song_cache_transfer_description">Pasibaigus dainai atsisiųsti atskirą kopiją klausymuisi be interneto. Tam naudojama papildomai duomenų.</string>
     <string name="top_period_all_time">Visas laikotarpis</string>
-    <string name="top_period_past_24_hours">Pastarosios 24 valandos</string>
+    <string name="top_period_past_24_hours">Pastarosios 24 valandos</string>
     <string name="top_period_past_week">Pastaroji savaitė</string>
     <string name="top_period_past_month">Pastarasis mėnuo</string>
     <string name="top_period_past_year">Pastarieji metai</string>
@@ -261,7 +261,7 @@
     <string name="start_typing_to_search_music">Pradėkite rašyti, kad ieškotumėte „YouTube Music“</string>
     <string name="filter_episodes">Epizodai</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (tinklalaidės)</string>
     <string name="sponsorblock_podcasts_description">Praleisti rėmėjus, savireklamą ir raginimus bendrauti tik tinklalaidžių epizoduose. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklaminis segmentas praleistas</string>

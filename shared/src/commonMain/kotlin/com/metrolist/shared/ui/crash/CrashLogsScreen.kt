@@ -65,7 +65,7 @@ fun CrashLogsScreen(
             DragScrollableColumn {
                 items(reports, key = { it.id }) { entry ->
                     TextButton(onClick = { selected = entry }) {
-                        Text("${Instant.fromEpochMilliseconds(entry.timestamp)} · ${entry.version}")
+                        Text("${Instant.fromEpochMilliseconds(entry.timestamp)} ·\u00a0${entry.version}")
                     }
                 }
             }

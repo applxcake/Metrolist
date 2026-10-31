@@ -87,18 +87,18 @@
     </plurals>
     <plurals name="n_week">
         <item quantity="one">שבוע %1$d</item>
-        <item quantity="two">%1$d שבועות</item>
-        <item quantity="other">%1$d שבועות</item>
+        <item quantity="two">%1$d שבועות</item>
+        <item quantity="other">%1$d שבועות</item>
     </plurals>
     <plurals name="n_month">
         <item quantity="one">חודש %1$d</item>
-        <item quantity="two">%1$d חודשים</item>
-        <item quantity="other">%1$d חודשים</item>
+        <item quantity="two">%1$d חודשים</item>
+        <item quantity="other">%1$d חודשים</item>
     </plurals>
     <plurals name="n_year">
         <item quantity="one">שנה %1$d</item>
-        <item quantity="two">%1$d שנים</item>
-        <item quantity="other">%1$d שנים</item>
+        <item quantity="two">%1$d שנים</item>
+        <item quantity="other">%1$d שנים</item>
     </plurals>
     <string name="undo">בטל</string>
     <string name="lyrics_not_found">מילות השיר לא נמצאו</string>
@@ -176,8 +176,8 @@
     <string name="remove_from_playlist">הסר מהפלייליסט</string>
     <string name="radio">רדיו</string>
     <string name="imported_playlist">רשימת השמעה מיובאת</string>
-    <string name="bitrate_value">%1$d קילוביט/שנייה</string>
-    <string name="sample_rate_value">%1$d הרץ</string>
+    <string name="bitrate_value">%1$d קילוביט/שנייה</string>
+    <string name="sample_rate_value">%1$d הרץ</string>
     <string name="import_error_unsupported_playlist_entries">רשימת ההשמעה הזו מכילה קבצים מקומיים או קישורים ישירים שאין ל-Android גישה אליהם. יש לייבא רשימה עם קישורי YouTube או לבחור את הקבצים המקומיים במחשב.</string>
     <string name="import_error_local_files_require_local_playlist">אפשר לייבא קובצי שמע מקומיים רק לרשימת השמעה מקומית.</string>
     <string name="import_error_file_read_failed">לא ניתן לקרוא את קובץ רשימת ההשמעה. יש לבחור אותו שוב ולהעניק גישה לקובץ.</string>
@@ -279,8 +279,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d מ״ש</string>
-    <string name="lyrics_offset_increase">+%1$d מ״ש</string>
+    <string name="lyrics_offset_decrease">−%1$d מ״ש</string>
+    <string name="lyrics_offset_increase">+%1$d מ״ש</string>
     <string name="milliseconds_unit">מ״ש</string>
     <string name="playlist_add_progress">עובדו %1$d מתוך %2$d שירים</string>
     <string name="playlist_add_stopped">%1$d שירים נוספו או כבר קיימים; ההוספה של %2$d שירים עדיין לא אושרה. השירים שנוספו נשמרו.</string>
@@ -288,7 +288,7 @@
     <string name="upload_sign_in_required">יש להתחבר ל-YouTube Music לפני העלאת שירים.</string>
     <string name="upload_unsupported_type">סוג הקובץ אינו נתמך. יש להשתמש ב-mp3, m4a, wma, flac או ogg.</string>
     <string name="upload_empty_file">הקובץ שנבחר ריק או שגודלו אינו זמין.</string>
-    <string name="upload_too_large">גודל הקבצים שמועלים ל-YouTube Music חייב להיות קטן מ-300 MB.</string>
+    <string name="upload_too_large">גודל הקבצים שמועלים ל-YouTube Music חייב להיות קטן מ-300 MB.</string>
     <string name="upload_http_error">ההעלאה נכשלה (%1$d).</string>
     <string name="upload_already_exists">השיר הזה כבר נמצא בהעלאות שלך ב-YouTube Music.</string>
     <string name="delete_upload">מחיקת ההעלאה</string>
@@ -339,13 +339,13 @@
     <string name="webkit_install_command">התקן באמצעות:\n%1$s</string>
     <string name="webkit_appimage_hint">גם גרסאות AppImage משתמשות בספריות WebKitGTK של המערכת לצורך כניסה.</string>
     <string name="search_history_keyboard_hint">השתמש ב-↑/↓ לבחירה, ב-Enter לחיפוש או ב-Delete להסרה.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d קילוביט/שנייה)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d קילוביט/שנייה)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (מיטבי: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s נומינלי</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d הושמטו (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s מילישניות (PTS: %2$s | שמע: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s מילישניות</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s מגה-בתים (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s נומינלי</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d הושמטו (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s מילישניות (PTS: %2$s | שמע: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s מילישניות</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s מגה-בתים (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | עוצמה: %2$s</string>
     <string name="download_folder_unavailable">לא ניתן להשתמש בתיקייה הזו. בחר תיקייה הניתנת לכתיבה שהמערכת או ארגז החול מאפשרים ל-Metrolist לגשת אליה.</string>
     <string name="window_maximize">הגדל</string>
@@ -404,7 +404,7 @@
     <string name="search_history_removal_failed">לא ניתן למחוק את היסטוריית החיפוש של החשבון. נסה שוב לאחר התחברות לאינטרנט.</string>
     <string name="ios_song_cache_transfer_description">לאחר סיום שיר, הורדת עותק נפרד לניגון ללא חיבור לאינטרנט. פעולה זו צורכת נתונים נוספים.</string>
     <string name="top_period_all_time">כל הזמנים</string>
-    <string name="top_period_past_24_hours">24 השעות האחרונות</string>
+    <string name="top_period_past_24_hours">24 השעות האחרונות</string>
     <string name="top_period_past_week">השבוע האחרון</string>
     <string name="top_period_past_month">החודש האחרון</string>
     <string name="top_period_past_year">השנה האחרונה</string>
@@ -440,7 +440,7 @@
     <string name="start_typing_to_search_music">יש להתחיל להקליד כדי לחפש ב-YouTube Music</string>
     <string name="filter_episodes">פרקים</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s הרץ</string>
+    <string name="metroeq_frequency_value">%1$s הרץ</string>
     <string name="sponsorblock_podcasts">SponsorBlock (פודקאסטים)</string>
     <string name="sponsorblock_podcasts_description">דילוג על חסויות, קידום עצמי ובקשות למעורבות בפרקי פודקאסט בלבד. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">קטע קידום דולג</string>

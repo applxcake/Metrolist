@@ -84,7 +84,7 @@
     <string name="bitrate">Velocitat de bits</string>
     <string name="sample_rate">Velocitat de mostratge</string>
     <string name="loudness">Sonoritat</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volum</string>
     <string name="file_size">Mida del fitxer</string>
     <string name="unknown">Desconegut</string>
@@ -112,24 +112,24 @@
         <item quantity="other">%1$d àlbums</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d setmana</item>
-        <item quantity="many">%1$d de setmanes</item>
-        <item quantity="other">%1$d setmanes</item>
+        <item quantity="one">%1$d setmana</item>
+        <item quantity="many">%1$d de setmanes</item>
+        <item quantity="other">%1$d setmanes</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d mes</item>
-        <item quantity="many">%1$d de mesos</item>
-        <item quantity="other">%1$d mesos</item>
+        <item quantity="one">%1$d mes</item>
+        <item quantity="many">%1$d de mesos</item>
+        <item quantity="other">%1$d mesos</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d any</item>
-        <item quantity="many">%1$d d’anys</item>
-        <item quantity="other">%1$d anys</item>
+        <item quantity="one">%1$d any</item>
+        <item quantity="many">%1$d d’anys</item>
+        <item quantity="other">%1$d anys</item>
     </plurals>
     <string name="undo">Desfés</string>
     <string name="lyrics_not_found">No s’ha trobat la lletra</string>
     <string name="sleep_timer">Temporitzador</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Fi de la cançó actual</string>
     <string name="sleep_timer_fade_out">Desvaneix l\u0027àudio</string>
     <string name="sleep_timer_fade_out_enabled">L\u0027àudio es desvaneix durant l\u0027últim minut.</string>
@@ -145,7 +145,7 @@
     <string name="queue_loading">Carregant la cua…</string>
     <string name="calculating">Calculant…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="other">%1$d pistes · %2$s</item>
+        <item quantity="other">%1$d pistes · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Suggerits</string>
     <string name="playback_notification_channel_name">Reproducció</string>
@@ -319,7 +319,7 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Estil</string>
     <string name="appearance_app_icon">Icona de l\u0027aplicació</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Icones alternatives de Kayé (@thy_k a Discord)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Fes servir un esquema de color de material generat</string>
@@ -344,14 +344,14 @@
     <string name="app_font_picker_desc">Selecciona un fitxer TTF o OTF. Metrolist el copia a l\u0027emmagatzematge privat de l\u0027aplicació.</string>
     <string name="app_font_system">Valor per defecte del sistema</string>
     <string name="app_font_applied">Fent servir %1$s</string>
-    <string name="app_font_invalid">No s\u0027ha pogut fer servir aquesta font. Selecciona un fitxer TTF o OTF vàlid de menys de 20 MB.</string>
+    <string name="app_font_invalid">No s\u0027ha pogut fer servir aquesta font. Selecciona un fitxer TTF o OTF vàlid de menys de 20 MB.</string>
     <string name="app_font_downloads">Descàrregues de fonts ràpides</string>
     <string name="app_font_checking">Comprovant font instal·lada…</string>
     <string name="app_font_reset">Restableix la font</string>
     <string name="app_font_reset_description">Fes servir la font del sistema i elimina la font importada</string>
     <string name="app_font_downloading">Baixant %1$s…</string>
     <string name="app_font_active">Actiu</string>
-    <string name="app_font_installed">Instal·lat · Toca per utilitzar</string>
+    <string name="app_font_installed">Instal·lat · Toca per utilitzar</string>
     <string name="app_font_download_and_use">Toca per descarregar i utilitzar</string>
     <string name="app_font_download_error">No s\u0027ha pogut descarregar %1$s. Comprova la connexió i torna a intentar-ho.</string>
     <string name="app_font_import_custom">Importa un fitxer TTF o OTF</string>
@@ -546,7 +546,7 @@
     <string name="hide_short_songs">Amaga cançons curtes</string>
     <string name="hide_short_songs_desc">Amaga mostres, àudio Shorts i altres pistes amb una durada inferior al llindar</string>
     <string name="minimum_song_duration">Durada mínima de cançó</string>
-    <string name="minimum_song_duration_desc">Amaga les cançons més curtes que %1$d segons</string>
+    <string name="minimum_song_duration_desc">Amaga les cançons més curtes que %1$d segons</string>
     <string name="block_ai_slop_artists">Bloqueja els artistes coneguts generats per IA</string>
     <string name="block_ai_slop_artists_desc">Amaga els canals llistats per Override92/AiSList. La llista CC BY-NC 4.0 s\u0027actualitza diàriament i roman disponible offline.</string>
     <string name="content_filters_artist_display">Visualització de l\u0027artista</string>
@@ -917,7 +917,7 @@
     <string name="statistics_listening_habits">Hàbits d\u0027escolta</string>
     <string name="statistics_overview">Visió general</string>
     <string name="statistics_period_summary">En %1$s vas escoltar per %2$s, %3$s.</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">Actualitza les estadístiques</string>
     <string name="statistics_time">Temps</string>
     <string name="statistics_top_albums">Àlbums destacats</string>
@@ -987,12 +987,12 @@
         <item quantity="other">Fa %1$d hores</item>
     </plurals>
     <plurals name="history_minutes_ago">
-        <item quantity="one">Fa %1$d min</item>
+        <item quantity="one">Fa %1$d min</item>
         <item quantity="other">Fa %1$d minuts</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$d hora</item>
-        <item quantity="other">%1$d hores</item>
+        <item quantity="one">%1$d hora</item>
+        <item quantity="other">%1$d hores</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">%1$s vegada</item>
@@ -1007,12 +1007,12 @@
         <item quantity="other">Suggeix %1$d pistes a l\u0027amfitrió. Només l\u0027amfitrió pot substituir la cua de la sala.</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="one">%1$d minut</item>
-        <item quantity="other">%1$d minuts</item>
+        <item quantity="one">%1$d minut</item>
+        <item quantity="other">%1$d minuts</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d pista</item>
@@ -1039,8 +1039,8 @@
         <item quantity="other">Eliminades %1$d cançons de la llista</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">%1$d cançó</item>
@@ -1107,8 +1107,8 @@
     <string name="subscribe">Subscriu-te</string>
     <string name="subscribed">Subscrit</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d segon</item>
-        <item quantity="other">%1$d segons</item>
+        <item quantity="one">%1$d segon</item>
+        <item quantity="other">%1$d segons</item>
     </plurals>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Fon creuat</string>
@@ -1274,7 +1274,7 @@
     <string name="cd_playback_position">Posició de reproducció</string>
     <string name="cd_account_menu">Menú de compte</string>
     <string name="playback_error">Error de reproducció</string>
-    <string name="spotify_login_title">Inicia sessió - Spotify</string>
+    <string name="spotify_login_title">Inicia sessió - Spotify</string>
     <string name="spotify_login_unavailable">Inici de sessió de Spotify no disponible</string>
     <string name="spotify_webview_not_writable">L\u0027inici de sessió de Spotify no es pot iniciar perquè el seu perfil WebView no és escrivible.</string>
     <string name="spotify_session_read_failed">No s\u0027ha pogut llegir la sessió de Spotify.</string>
@@ -1336,7 +1336,7 @@
     <string name="settings_artist_banner_source">Font de la capçalera de l\u0027artista</string>
     <string name="settings_artist_banner_source_description">Trieu la font utilitzada per les capçaleres de l\u0027artista</string>
     <string name="settings_artist_source_custom">Personalitzat</string>
-    <string name="settings_seconds_value">%1$d segons</string>
+    <string name="settings_seconds_value">%1$d segons</string>
     <string name="settings_playback_speed_locked_listen_together">La velocitat de reproducció està fixada mentre s\u0027utilitza Listen Together</string>
     <string name="settings_diagnostic_logging">Registre de diagnòstic</string>
     <string name="settings_diagnostic_logging_description">Escriu els informes de diagnòstic de l\u0027aplicació al fitxer de registre local</string>
@@ -1430,7 +1430,7 @@
     <string name="stats_for_nerds">Estadístiques per als experts</string>
     <string name="copy_debug_info">Còpia informació de depuració</string>
     <string name="copy_url_at_current_time">Copia URL en el moment actual</string>
-    <string name="offset_ms">%1$d ms</string>
+    <string name="offset_ms">%1$d ms</string>
     <string name="loading_provider_results">Carregant resultats del proveïdor…</string>
     <string name="retry_cleanup">Torna a intentar la neteja</string>
     <string name="windows_login_helper">Assistent d\u0027inici de sessió de Windows</string>
@@ -1517,26 +1517,26 @@
     <string name="shortcuts_volume">Volum</string>
     <string name="shortcuts_music_video">Vídeo musical</string>
     <string name="shortcuts_navigation_interface">Navegació &amp; Interfície</string>
-    <string name="shortcut_play_pause">Reproduir / Pausa</string>
-    <string name="shortcut_seek_backward_forward">Retrocedir / avançar 5s</string>
+    <string name="shortcut_play_pause">Reproduir / Pausa</string>
+    <string name="shortcut_seek_backward_forward">Retrocedir / avançar 5s</string>
     <string name="shortcut_jump_percent" formatted="false">Salta al 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Pista següent</string>
     <string name="shortcut_previous_track">Pista anterior</string>
     <string name="shortcut_toggle_shuffle">Commuta l\u0027aleatori</string>
     <string name="shortcut_cycle_repeat">Canvia el mode de repetició</string>
-    <string name="shortcut_volume_up_down">Volum amunt / avall 10\u0025</string>
-    <string name="shortcut_volume_step">Pas de volum amunt / avall</string>
-    <string name="shortcut_mute_unmute">Silencia / Desmuta</string>
-    <string name="shortcut_toggle_video">Canvia mode de vídeo / visor</string>
+    <string name="shortcut_volume_up_down">Volum amunt / avall 10\u0025</string>
+    <string name="shortcut_volume_step">Pas de volum amunt / avall</string>
+    <string name="shortcut_mute_unmute">Silencia / Desmuta</string>
+    <string name="shortcut_toggle_video">Canvia mode de vídeo / visor</string>
     <string name="shortcut_toggle_fullscreen_video">Commuta vídeo en pantalla completa</string>
-    <string name="shortcut_toggle_captions">Commuta llegendes / subtítols</string>
+    <string name="shortcut_toggle_captions">Commuta llegendes / subtítols</string>
     <string name="shortcut_open_search">Obre cerca</string>
-    <string name="shortcut_toggle_lyrics">Commuta el panell / calaix de lletra</string>
-    <string name="shortcut_toggle_queue">Commuta el panell / calaix de la cua</string>
+    <string name="shortcut_toggle_lyrics">Commuta el panell / calaix de lletra</string>
+    <string name="shortcut_toggle_queue">Commuta el panell / calaix de la cua</string>
     <string name="shortcut_open_settings">Obre configuració</string>
     <string name="shortcut_toggle_shortcuts">Commuta el panell de dreceres</string>
     <string name="shortcut_developer_log">Visor de registre de desenvolupador</string>
-    <string name="shortcut_dismiss_dialogs">Descarta / tanca diàlegs o pantalla completa</string>
+    <string name="shortcut_dismiss_dialogs">Descarta / tanca diàlegs o pantalla completa</string>
     <string name="shortcut_reload_app">Recarregar l\u0027aplicació</string>
     <string name="add_romanization_below_lyrics">Afegeix la romanització sota la lletra</string>
     <string name="ai_translation">Traducció IA</string>
@@ -1635,7 +1635,7 @@
     <string name="downloaded_songs_empty">Cap cançó descarregada</string>
     <string name="downloaded_songs_empty_hint">Fes clic al botó de descàrrega de qualsevol cançó per guardar-la per escoltar-la sense connexió.</string>
     <string name="cached_songs_title">Cançons emmagatzemades</string>
-    <string name="cached_songs_subtitle">%1$s MB emmagatzemats mentre es reprodueix en línia</string>
+    <string name="cached_songs_subtitle">%1$s MB emmagatzemats mentre es reprodueix en línia</string>
     <string name="cached_songs_empty">Cap cançó emmagatzemada</string>
     <string name="cached_songs_empty_hint">Les cançons desades a la memòria cau durant la reproducció apareixeran aquí.</string>
     <string name="uploaded_songs_title">Cançons carregades</string>
@@ -1662,9 +1662,9 @@
     <string name="tray_show_miniplayer">Mostra el reproductor mini</string>
     <string name="tray_settings">Paràmetres</string>
     <string name="tray_quit_metrolist">Tanca Metrolist</string>
-    <string name="sign_in_discord">Inicia sessió - Discord</string>
+    <string name="sign_in_discord">Inicia sessió - Discord</string>
     <string name="discord_sign_in_unavailable">Inici de sessió de Discord no disponible</string>
-    <string name="sign_in_youtube_music">Inicia sessió - YouTube Music</string>
+    <string name="sign_in_youtube_music">Inicia sessió - YouTube Music</string>
     <string name="webview_cleanup_failed">No s\u0027ha pogut eliminar el perfil d\u0027inici de sessió de WebView.</string>
     <string name="clearing_signin_session">S\u0027està netejant la sessió d\u0027inici de sessió incompleta…</string>
     <string name="signin_cleanup_failed">Ha fallat la neteja de la sessió d\u0027inici de sessió.</string>
@@ -1754,9 +1754,9 @@
     <string name="amazon_music_login_failed">L\u0027inici de sessió d\u0027Amazon Music ha fallat</string>
     <string name="import_notifier_title">S\u0027està important la llista de reproducció</string>
     <string name="import_status_fetching_metadata">S\u0027està obtenint les metadades de la llista de reproducció…</string>
-    <string name="import_status_fetching_tracks">Carregant pistes: %1$d / %2$s…</string>
+    <string name="import_status_fetching_tracks">Carregant pistes: %1$d / %2$s…</string>
     <string name="import_status_matching_tracks_short">Coincidint %1$d de %2$d…</string>
-    <string name="import_status_saving_tracks">Guardant a la biblioteca: %1$d / %2$d…</string>
+    <string name="import_status_saving_tracks">Guardant a la biblioteca: %1$d / %2$d…</string>
     <string name="import_status_completed">Importació completada</string>
     <string name="import_status_failed">Importació fallida</string>
     <string name="import_notification_channel_name">Importacions de llistes de reproducció</string>
@@ -1784,7 +1784,7 @@
     <string name="import_error_invalid_youtube_url">URL de llista de reproducció de YouTube no vàlida</string>
     <string name="import_error_no_tracks_recognized">No s\u0027han pogut reconèixer les pistes del text o enllaç proporcionat</string>
     <string name="import_default_imported_playlist_title">Llista de reproducció importada</string>
-    <string name="import_source_text_file">Text / Fitxer</string>
+    <string name="import_source_text_file">Text / Fitxer</string>
     <string name="import_error_no_tracks_to_import">No hi ha pistes per importar</string>
     <string name="import_error_no_library_matches">No s\u0027han pogut associar cap pista a la biblioteca de música</string>
     <string name="import_error_generic">Importació fallida</string>
@@ -1794,7 +1794,7 @@
     <string name="subtitles">Subtítols</string>
     <string name="open_miniplayer">Obre el miniplay</string>
     <string name="active">Actiu</string>
-    <string name="video_stats_video_id_cpn">ID del vídeo / CPN</string>
+    <string name="video_stats_video_id_cpn">ID del vídeo / CPN</string>
     <string name="video_stats_na">No disponible</string>
     <string name="video_stats_close">[x]</string>
     <string name="video_stats_mv_source">MV Origen</string>
@@ -1808,7 +1808,7 @@
     <string name="video_stats_color_space">Espai de color</string>
     <string name="video_stats_stream_source">Font del flux</string>
     <string name="video_stats_media_stream">Flux multimèdia</string>
-    <string name="video_stats_position_vol">Posició / Volum</string>
+    <string name="video_stats_position_vol">Posició / Volum</string>
     <string name="video_stats_date">Data</string>
     <string name="album_type">Àlbum</string>
     <string name="music_video_type">Vídeo musical</string>
@@ -1817,8 +1817,8 @@
     <string name="playlist_type">Llista de reproducció</string>
     <string name="favorites">Preferits</string>
     <string name="user">Usuari</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Aquesta llista de reproducció conté fitxers locals o enllaços directes als quals Android no pot accedir. Importeu una llista amb enllaços de YouTube o trieu els fitxers locals a l’ordinador.</string>
     <string name="import_error_local_files_require_local_playlist">Els fitxers d’àudio locals només es poden importar a una llista de reproducció local.</string>
     <string name="import_error_file_read_failed">No s’ha pogut llegir el fitxer de la llista de reproducció. Torneu-lo a triar i concediu accés al fitxer.</string>
@@ -1849,7 +1849,7 @@
     <string name="device_connect_device_type_wear_os">Wear OS</string>
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_device_type_unknown">Dispositiu desconegut</string>
-    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
     <string name="device_connect_picker_title">Connecta\u0027t a un dispositiu</string>
     <string name="device_connect_available">Disponible</string>
     <string name="settings_disable_wayland_fix">Desactivar la correcció d\u0027escala de Wayland</string>
@@ -1873,7 +1873,7 @@
     <string name="canvas_source_youtube_music_video">Vídeo musical de YouTube</string>
     <string name="seek_duration_description_android">Segons a saltar amb doble toc a la portada o mitjançant els controls de salt</string>
     <string name="seek_duration_description_skip_controls">Segons a saltar amb els controls de salt</string>
-    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="keep_screen_on">Mantén la pantalla encesa</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
@@ -1933,7 +1933,7 @@
     <string name="equalizer_invalid_profile">Aquest fitxer no és un perfil d\u0027EQ paramètric</string>
     <string name="equalizer_autoeq_unavailable">No s\u0027han pogut carregar els perfils d\u0027AutoEQ</string>
     <string name="skip_silence_instant">Salt instantani de silenci</string>
-    <string name="skip_silence_instant_desc">Després de 2 segons de silenci, salta endavant fins a 15 segons. Pot saltar àudio de volum baix.</string>
+    <string name="skip_silence_instant_desc">Després de 2 segons de silenci, salta endavant fins a 15 segons. Pot saltar àudio de volum baix.</string>
     <string name="share_lyrics">Comparteix la lletra</string>
     <string name="share_as_text">Comparteix com a text</string>
     <string name="customize_colors">Personalitza colors</string>
@@ -1944,7 +1944,7 @@
     <string name="lyrics_share_failed">No s\u0027ha pogut crear ni exportar la imatge. Torna-ho a provar.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Desa PNG</string>
-    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
+    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
     <string name="edit_artist">Editar artista</string>
     <string name="artist_name">Nom de l\u0027artista</string>
     <string name="clear_artist_alias">Esborrar àlies de l\u0027artista</string>
@@ -1966,12 +1966,12 @@
     <string name="density_very_compact">Molt compacte (65\u0025)</string>
     <string name="density_ultra_compact">Ultra compacte (55\u0025)</string>
     <string name="loudness_level">Nivell de sonoritat</string>
-    <string name="loudness_level_aggressive">Agressiu (-7 dB)</string>
-    <string name="loudness_level_loud">Fort (-11 dB)</string>
-    <string name="loudness_level_balanced">Equilibrat (-14 dB)</string>
-    <string name="loudness_level_quiet">Silenciós (-19 dB)</string>
+    <string name="loudness_level_aggressive">Agressiu (-7 dB)</string>
+    <string name="loudness_level_loud">Fort (-11 dB)</string>
+    <string name="loudness_level_balanced">Equilibrat (-14 dB)</string>
+    <string name="loudness_level_quiet">Silenciós (-19 dB)</string>
     <string name="lyrics_share_limit">Pots seleccionar fins a %1$d línies.</string>
-    <string name="lyrics_share_selected_count">%1$d / %2$d seleccionats</string>
+    <string name="lyrics_share_selected_count">%1$d / %2$d seleccionats</string>
     <string name="lyrics_share_text_size">Mida de text: %1$d%</string>
     <string name="lyrics_share_content_scale">Escala de contingut: %1$d%</string>
     <string name="lyrics_share_auto_fit">Restableix a l\u0027ajust automàtic</string>
@@ -1994,8 +1994,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">S'han processat %1$d de %2$d pistes</string>
     <string name="playlist_add_stopped">S'han afegit %1$d pistes o ja hi eren; queda per confirmar l'addició de %2$d pistes. S'han conservat les pistes afegides.</string>
@@ -2003,7 +2003,7 @@
     <string name="upload_sign_in_required">Inicia sessió a YouTube Music abans de pujar cançons.</string>
     <string name="upload_unsupported_type">Tipus de fitxer no compatible. Utilitza mp3, m4a, wma, flac o ogg.</string>
     <string name="upload_empty_file">El fitxer seleccionat és buit o no se'n pot determinar la mida.</string>
-    <string name="upload_too_large">Els fitxers que pugis a YouTube Music han de tenir una mida inferior a 300 MB.</string>
+    <string name="upload_too_large">Els fitxers que pugis a YouTube Music han de tenir una mida inferior a 300 MB.</string>
     <string name="upload_http_error">Ha fallat la pujada (%1$d).</string>
     <string name="upload_already_exists">Aquesta cançó ja és a les teves pujades de YouTube Music.</string>
     <string name="delete_upload">Suprimeix la pujada</string>
@@ -2051,9 +2051,9 @@
     <string name="ai_model_same_as_translation">El mateix que el model de traducció</string>
     <string name="ai_model_search">Cerca models</string>
     <string name="ai_model_custom_id">Utilitza l\u0027ID del model personalitzat</string>
-    <string name="ai_model_price">%1$s entrada / %2$s sortida per 1M tokens</string>
+    <string name="ai_model_price">%1$s entrada / %2$s sortida per 1M tokens</string>
     <string name="ai_model_free">Gratuït</string>
-    <string name="ai_model_speed">~%1$s tokens/s</string>
+    <string name="ai_model_speed">~%1$s tokens/s</string>
     <string name="ai_model_load_failed">No s\u0027han pogut carregar els models</string>
     <string name="ai_model_api_key_needed">Afegeix una clau API per carregar la llista de models</string>
     <string name="ai_model_none_found">Cap model coincideix amb la teva cerca</string>
@@ -2078,11 +2078,11 @@
     <string name="pause_music_when_media_is_muted_desc">Pausa la reproducció quan el volum de mitjans del dispositiu està silenciat i reprèn quan es restaura</string>
     <string name="no_episode_description">No hi ha descripció disponible per a aquest episodi.</string>
     <plurals name="episode_duration_hours">
-        <item quantity="other">%1$d hores</item>
+        <item quantity="other">%1$d hores</item>
     </plurals>
     <plurals name="episode_duration_minutes">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <string name="database_newer_version">La teva biblioteca va ser creada per una versió més nova de Metrolist (base de dades %1$d; aquesta aplicació admet %2$d). Instal·la l\u0027aplicació més nova per obrir-la. La teva biblioteca no ha estat modificada.</string>
     <string name="device_connect_pair_hint">Per emparellar un dispositiu nou, obre Integracions a Configuració.</string>
@@ -2149,13 +2149,13 @@
     <string name="webkit_install_command">Instal·la'l amb:\n%1$s</string>
     <string name="webkit_appimage_hint">Les versions AppImage també fan servir les biblioteques WebKitGTK del sistema per iniciar sessió.</string>
     <string name="search_history_keyboard_hint">Fes servir ↑/↓ per seleccionar, Retorn per cercar o Supr per eliminar.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Òptima: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominals</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d perduts (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Àudio: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominals</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d perduts (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Àudio: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Volum: %2$s</string>
     <string name="download_folder_unavailable">No s'ha pogut fer servir aquesta carpeta. Tria una carpeta amb permís d'escriptura a la qual el sistema o l'entorn aïllat permeti accedir a Metrolist.</string>
     <string name="window_maximize">Maximitza</string>
@@ -2214,14 +2214,14 @@
     <string name="search_history_removal_failed">No s'ha pogut esborrar l'historial de cerques del compte. Torna-ho a intentar quan tinguis connexió.</string>
     <string name="ios_song_cache_transfer_description">Quan s'acaba una cançó, baixa'n una còpia independent per reproduir-la sense connexió. Això consumeix dades addicionals.</string>
     <string name="top_period_all_time">Tot el temps</string>
-    <string name="top_period_past_24_hours">Últimes 24 hores</string>
+    <string name="top_period_past_24_hours">Últimes 24 hores</string>
     <string name="top_period_past_week">Última setmana</string>
     <string name="top_period_past_month">Últim mes</string>
     <string name="top_period_past_year">Últim any</string>
     <string name="new_badge">Nou</string>
     <string name="onboarding_notification_new_releases">Alertes de noves versions (pròximament)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (pòdcasts)</string>
     <string name="sponsorblock_podcasts_description">Omet els patrocinadors, l’autopromoció i les peticions d’interacció només als episodis de pòdcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">S’ha omès un segment promocional</string>

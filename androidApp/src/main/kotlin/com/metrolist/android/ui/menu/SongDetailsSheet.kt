@@ -54,6 +54,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.bitrate
+import com.metrolist.shared.generated.resources.bitrate_value
 import com.metrolist.shared.generated.resources.cached_audio
 import com.metrolist.shared.generated.resources.client
 import com.metrolist.shared.generated.resources.codecs
@@ -78,6 +79,7 @@ import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.no_song_selected
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.sample_rate
+import com.metrolist.shared.generated.resources.sample_rate_value
 import com.metrolist.shared.generated.resources.seconds_short
 import com.metrolist.shared.generated.resources.source
 import com.metrolist.shared.generated.resources.statistics
@@ -201,10 +203,10 @@ fun SongDetailsSheet(
                     add(stringResource(Res.string.codecs) to it)
                 }
                 (runtimeResource?.bitrate ?: storedFormat?.bitrate)?.takeIf { it > 0 }?.let {
-                    add(stringResource(Res.string.bitrate) to "${it / 1000} Kbps")
+                    add(stringResource(Res.string.bitrate) to stringResource(Res.string.bitrate_value, it / 1000))
                 }
                 (runtimeResource?.sampleRate ?: storedFormat?.sampleRate)?.takeIf { it > 0 }?.let {
-                    add(stringResource(Res.string.sample_rate) to "$it Hz")
+                    add(stringResource(Res.string.sample_rate) to stringResource(Res.string.sample_rate_value, it))
                 }
                 loudnessDb?.let {
                     add(

@@ -89,22 +89,22 @@
         <item quantity="other">%1$d альбомів</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d тиждень</item>
-        <item quantity="few">%1$d тижні</item>
-        <item quantity="many">%1$d тижнів</item>
-        <item quantity="other">%1$d тижнів</item>
+        <item quantity="one">%1$d тиждень</item>
+        <item quantity="few">%1$d тижні</item>
+        <item quantity="many">%1$d тижнів</item>
+        <item quantity="other">%1$d тижнів</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d місяць</item>
-        <item quantity="few">%1$d місяці</item>
-        <item quantity="many">%1$d місяців</item>
-        <item quantity="other">%1$d місяців</item>
+        <item quantity="one">%1$d місяць</item>
+        <item quantity="few">%1$d місяці</item>
+        <item quantity="many">%1$d місяців</item>
+        <item quantity="other">%1$d місяців</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d рік</item>
-        <item quantity="few">%1$d роки</item>
-        <item quantity="many">%1$d років</item>
-        <item quantity="other">%1$d років</item>
+        <item quantity="one">%1$d рік</item>
+        <item quantity="few">%1$d роки</item>
+        <item quantity="many">%1$d років</item>
+        <item quantity="other">%1$d років</item>
     </plurals>
     <string name="undo">Скасувати</string>
     <string name="lyrics_not_found">Текст пісні не знайдено</string>
@@ -182,8 +182,8 @@
     <string name="remove_from_playlist">Видалити з плейлиста</string>
     <string name="radio">Радіо</string>
     <string name="imported_playlist">Імпортований плейлист</string>
-    <string name="bitrate_value">%1$d кбіт/с</string>
-    <string name="sample_rate_value">%1$d Гц</string>
+    <string name="bitrate_value">%1$d кбіт/с</string>
+    <string name="sample_rate_value">%1$d Гц</string>
     <string name="import_error_unsupported_playlist_entries">Цей плейліст містить локальні файли або прямі посилання, до яких Android не має доступу. Імпортуйте плейліст із посиланнями YouTube або виберіть локальні файли на комп’ютері.</string>
     <string name="import_error_local_files_require_local_playlist">Локальні аудіофайли можна імпортувати лише до локального плейліста.</string>
     <string name="import_error_file_read_failed">Не вдалося прочитати файл плейліста. Виберіть його ще раз і надайте доступ до файлу.</string>
@@ -287,8 +287,8 @@
     <string name="file_size_unit_terabyte">ТБ</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d мс</string>
-    <string name="lyrics_offset_increase">+%1$d мс</string>
+    <string name="lyrics_offset_decrease">−%1$d мс</string>
+    <string name="lyrics_offset_increase">+%1$d мс</string>
     <string name="milliseconds_unit">мс</string>
     <string name="playlist_add_progress">Оброблено %1$d з %2$d композицій</string>
     <string name="playlist_add_stopped">Додано або вже наявні: %1$d композицій; додавання %2$d композицій залишається непідтвердженим. Додані композиції збережено.</string>
@@ -296,7 +296,7 @@
     <string name="upload_sign_in_required">Увійдіть у YouTube Music, перш ніж завантажувати музику.</string>
     <string name="upload_unsupported_type">Непідтримуваний тип файлу. Використовуйте mp3, m4a, wma, flac або ogg.</string>
     <string name="upload_empty_file">Вибраний файл порожній або його розмір недоступний.</string>
-    <string name="upload_too_large">Розмір файлів для завантаження в YouTube Music має бути меншим за 300 МБ.</string>
+    <string name="upload_too_large">Розмір файлів для завантаження в YouTube Music має бути меншим за 300 МБ.</string>
     <string name="upload_http_error">Не вдалося завантажити файл (%1$d).</string>
     <string name="upload_already_exists">Ця пісня вже є у ваших завантаженнях YouTube Music.</string>
     <string name="delete_upload">Видалити завантаження</string>
@@ -347,13 +347,13 @@
     <string name="webkit_install_command">Установіть за допомогою команди:\n%1$s</string>
     <string name="webkit_appimage_hint">Збірки AppImage також використовують системні бібліотеки WebKitGTK для входу.</string>
     <string name="search_history_keyboard_hint">Використовуйте ↑/↓ для вибору, Enter для пошуку або Delete для видалення.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d кбіт/с)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d кбіт/с)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Оптимальна: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s номінально</string>
-    <string name="video_stats_dropped_frames_value">Пропущено %1$d / %2$d кадрів (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s мс (PTS: %2$s | Аудіо: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s мс</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s МБ (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s номінально</string>
+    <string name="video_stats_dropped_frames_value">Пропущено %1$d / %2$d кадрів (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s мс (PTS: %2$s | Аудіо: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s мс</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s МБ (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Гучність: %2$s</string>
     <string name="download_folder_unavailable">Не вдалося використати цю папку. Виберіть папку, доступну для запису, до якої система або ізольоване середовище дозволяє Metrolist доступ.</string>
     <string name="window_maximize">Розгорнути</string>
@@ -413,7 +413,7 @@
     <string name="search_history_removal_failed">Не вдалося очистити історію пошуку облікового запису. Повторіть спробу за наявності з'єднання.</string>
     <string name="ios_song_cache_transfer_description">Після завершення треку завантажувати окрему копію для відтворення офлайн. Це потребує додаткового трафіку.</string>
     <string name="top_period_all_time">За весь час</string>
-    <string name="top_period_past_24_hours">За останні 24 години</string>
+    <string name="top_period_past_24_hours">За останні 24 години</string>
     <string name="top_period_past_week">За останній тиждень</string>
     <string name="top_period_past_month">За останній місяць</string>
     <string name="top_period_past_year">За останній рік</string>
@@ -449,7 +449,7 @@
     <string name="start_typing_to_search_music">Почніть вводити текст для пошуку в YouTube Music</string>
     <string name="filter_episodes">Епізоди</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Гц</string>
+    <string name="metroeq_frequency_value">%1$s Гц</string>
     <string name="sponsorblock_podcasts">SponsorBlock (подкасти)</string>
     <string name="sponsorblock_podcasts_description">Пропускати спонсорські вставки, саморекламу та заклики до взаємодії лише в епізодах подкастів. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Рекламний сегмент пропущено</string>

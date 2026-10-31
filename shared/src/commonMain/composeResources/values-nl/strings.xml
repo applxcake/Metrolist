@@ -82,7 +82,7 @@
     <string name="bitrate">Bitsnelheid</string>
     <string name="sample_rate">Samplefrequentie</string>
     <string name="loudness">Luidheid</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volume</string>
     <string name="file_size">Bestandsgrootte</string>
     <string name="unknown">Onbekend</string>
@@ -108,21 +108,21 @@
         <item quantity="other">%1$d albums</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d week</item>
-        <item quantity="other">%1$d weken</item>
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weken</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d maand</item>
-        <item quantity="other">%1$d maanden</item>
+        <item quantity="one">%1$d maand</item>
+        <item quantity="other">%1$d maanden</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d jaar</item>
-        <item quantity="other">%1$d jaren</item>
+        <item quantity="one">%1$d jaar</item>
+        <item quantity="other">%1$d jaren</item>
     </plurals>
     <string name="undo">Ongedaan maken</string>
     <string name="lyrics_not_found">Songtekst niet gevonden</string>
     <string name="sleep_timer">Slaap timer</string>
-    <string name="sleep_timer_minutes">%1$d minuut</string>
+    <string name="sleep_timer_minutes">%1$d minuut</string>
     <string name="sleep_timer_end_current_song">Einde van het huidige nummer</string>
     <string name="sleep_timer_fade_out">Verzacht de muziek</string>
     <string name="sleep_timer_fade_out_enabled">Het geluid wordt tijdens de laatste minuut geleidelijk zachter.</string>
@@ -333,14 +333,14 @@
     <string name="app_font_picker_desc">Selecteer een TTF- of OTF-bestand. Metrolist kopieert het naar de eigen appopslag.</string>
     <string name="app_font_system">Systeemstandaard</string>
     <string name="app_font_applied">Gebruik %1$s</string>
-    <string name="app_font_invalid">Dit lettertype kan niet worden gebruikt. Kies een geldig TTF- of OTF-bestand dat kleiner is dan 20 MB.</string>
+    <string name="app_font_invalid">Dit lettertype kan niet worden gebruikt. Kies een geldig TTF- of OTF-bestand dat kleiner is dan 20 MB.</string>
     <string name="app_font_downloads">Snelle font downloads</string>
     <string name="app_font_checking">Controleert geïnstalleerde font…</string>
     <string name="app_font_reset">Herstel font</string>
     <string name="app_font_reset_description">Gebruik het systeem font en verwijder de geïmporteerde font</string>
     <string name="app_font_downloading">%1$s downloaden…</string>
     <string name="app_font_active">Actief</string>
-    <string name="app_font_installed">Geïnstalleerd · Tik om te gebruiken</string>
+    <string name="app_font_installed">Geïnstalleerd · Tik om te gebruiken</string>
     <string name="app_font_download_and_use">Tik om te downloaden en te gebruiken</string>
     <string name="app_font_download_error">Kan %1$s niet downloaden. Check je verbinding en probeer opnieuw.</string>
     <string name="app_font_import_custom">Importeer een TTF of OTF bestand</string>
@@ -747,8 +747,8 @@
         <item quantity="other">%1$dm geleden</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$d uur</item>
-        <item quantity="other">%1$d uren</item>
+        <item quantity="one">%1$d uur</item>
+        <item quantity="other">%1$d uren</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">%1$s keer</item>
@@ -763,8 +763,8 @@
         <item quantity="other">Raad %1$d nummers aan aan de host. alleen de host kan de wachtrij van de kamer vervangen.</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="one">%1$d minuut</item>
-        <item quantity="other">%1$d minuten</item>
+        <item quantity="one">%1$d minuut</item>
+        <item quantity="other">%1$d minuten</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d nummer</item>
@@ -854,8 +854,8 @@
     <string name="subscribe">Abonneer</string>
     <string name="subscribed">Geabonneerd</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d seconde</item>
-        <item quantity="other">%1$d seconden</item>
+        <item quantity="one">%1$d seconde</item>
+        <item quantity="other">%1$d seconden</item>
     </plurals>
     <string name="crossfade_duration">Duur van crossfade</string>
     <string name="crossfade_gapless">Uitschakelen voor albums zonder pauzes</string>
@@ -1013,7 +1013,7 @@
     <string name="account_update_available">v%1$s is beschikbaar</string>
     <string name="cd_playback_position">Afspeel positie</string>
     <string name="playback_error">Afspeel fout</string>
-    <string name="spotify_login_title">Aanmelden - Spotify</string>
+    <string name="spotify_login_title">Aanmelden - Spotify</string>
     <string name="spotify_login_unavailable">Aanmelden met Spotify is niet beschikbaar</string>
     <string name="spotify_webview_not_writable">Aanmelden met Spotify kan niet starten omdat het WebView-profiel niet beschrijfbaar is.</string>
     <string name="spotify_session_read_failed">Kon de Spotify sessie niet lezen.</string>
@@ -1080,8 +1080,8 @@
     <string name="playlist_type">Afspeellijst</string>
     <string name="favorites">Favorieten</string>
     <string name="user">Gebruiker</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Deze afspeellijst bevat lokale bestanden of rechtstreekse links die Android niet kan openen. Importeer een afspeellijst met YouTube-links of kies de lokale bestanden op de desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale audiobestanden kunnen alleen in een lokale afspeellijst worden geïmporteerd.</string>
     <string name="import_error_file_read_failed">Het afspeellijstbestand kon niet worden gelezen. Kies het opnieuw en verleen toegang tot het bestand.</string>
@@ -1155,8 +1155,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">%1$d van %2$d nummers verwerkt</string>
     <string name="playlist_add_stopped">%1$d nummers toegevoegd of al aanwezig; het toevoegen van %2$d nummers is nog niet bevestigd. Toegevoegde nummers zijn behouden.</string>
@@ -1164,7 +1164,7 @@
     <string name="upload_sign_in_required">Log in bij YouTube Music voordat je nummers uploadt.</string>
     <string name="upload_unsupported_type">Niet-ondersteund bestandstype. Gebruik mp3, m4a, wma, flac of ogg.</string>
     <string name="upload_empty_file">Het geselecteerde bestand is leeg of de grootte is niet beschikbaar.</string>
-    <string name="upload_too_large">Bestanden die je naar YouTube Music uploadt, moeten kleiner zijn dan 300 MB.</string>
+    <string name="upload_too_large">Bestanden die je naar YouTube Music uploadt, moeten kleiner zijn dan 300 MB.</string>
     <string name="upload_http_error">Uploaden mislukt (%1$d).</string>
     <string name="upload_already_exists">Dit nummer staat al in je YouTube Music-uploads.</string>
     <string name="delete_upload">Upload verwijderen</string>
@@ -1215,13 +1215,13 @@
     <string name="webkit_install_command">Installeer dit met:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage-versies gebruiken ook de WebKitGTK-bibliotheken van het systeem om in te loggen.</string>
     <string name="search_history_keyboard_hint">Gebruik ↑/↓ om te selecteren, Enter om te zoeken of Delete om te verwijderen.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Optimaal: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominaal</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d frames overgeslagen (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominaal</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d frames overgeslagen (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Volume: %2$s</string>
     <string name="download_folder_unavailable">Deze map kon niet worden gebruikt. Kies een beschrijfbare map waartoe je systeem of sandbox Metrolist toegang geeft.</string>
     <string name="window_maximize">Maximaliseren</string>
@@ -1279,7 +1279,7 @@
     <string name="search_history_removal_failed">De zoekgeschiedenis van je account kon niet worden gewist. Probeer het opnieuw wanneer je verbonden bent.</string>
     <string name="ios_song_cache_transfer_description">Download na afloop van een nummer een aparte kopie om offline af te spelen. Dit verbruikt extra data.</string>
     <string name="top_period_all_time">Altijd</string>
-    <string name="top_period_past_24_hours">Afgelopen 24 uur</string>
+    <string name="top_period_past_24_hours">Afgelopen 24 uur</string>
     <string name="top_period_past_week">Afgelopen week</string>
     <string name="top_period_past_month">Afgelopen maand</string>
     <string name="top_period_past_year">Afgelopen jaar</string>
@@ -1292,7 +1292,7 @@
     <string name="new_badge">Nieuw</string>
     <string name="onboarding_notification_new_releases">Meldingen over nieuwe releases (binnenkort beschikbaar)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcasts)</string>
     <string name="sponsorblock_podcasts_description">Sla sponsors, zelfpromotie en oproepen tot interactie alleen in podcastafleveringen over. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Promotiesegment overgeslagen</string>

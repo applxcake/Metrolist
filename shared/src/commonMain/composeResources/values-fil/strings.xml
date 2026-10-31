@@ -82,7 +82,7 @@
     <string name="bitrate">Bitrate</string>
     <string name="sample_rate">Sample rate</string>
     <string name="loudness">Kalakasan</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volume</string>
     <string name="file_size">Sukat ng file</string>
     <string name="unknown">Hindi kilala</string>
@@ -108,21 +108,21 @@
         <item quantity="other">%1$d mga album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d linggo</item>
-        <item quantity="other">%1$d mga linggo</item>
+        <item quantity="one">%1$d linggo</item>
+        <item quantity="other">%1$d mga linggo</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d buwan</item>
-        <item quantity="other">%1$d mga buwan</item>
+        <item quantity="one">%1$d buwan</item>
+        <item quantity="other">%1$d mga buwan</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d taon</item>
-        <item quantity="other">%1$d mga taon</item>
+        <item quantity="one">%1$d taon</item>
+        <item quantity="other">%1$d mga taon</item>
     </plurals>
     <string name="undo">Ipawalang-bisa</string>
     <string name="lyrics_not_found">Hindi mahanap ang liriko</string>
     <string name="sleep_timer">Oras ng pagtulog</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Sa katapusan ng kanta</string>
     <string name="sleep_timer_fade_out">I-fade out ang audio</string>
     <string name="sleep_timer_fade_out_enabled">Unti-unting hihina ang audio sa huling minuto.</string>
@@ -138,8 +138,8 @@
     <string name="queue_loading">Naglo-load ng queue…</string>
     <string name="calculating">Kino-compute…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d kanta · %2$s</item>
-        <item quantity="other">%1$d kanta · %2$s</item>
+        <item quantity="one">%1$d kanta · %2$s</item>
+        <item quantity="other">%1$d kanta · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Suggested na mga kanta</string>
     <string name="playback_notification_channel_name">Playback</string>
@@ -336,14 +336,14 @@
     <string name="app_font_picker_desc">Pumili ng TTF o OTF file. Kokopyahin ito ng Metrolist sa pribadong storage ng app.</string>
     <string name="app_font_system">Default ng sistema</string>
     <string name="app_font_applied">Ginagamit ang %1$s</string>
-    <string name="app_font_invalid">Hindi magamit ang font na iyon. Pumili ng valid na TTF o OTF file na mas maliit sa 20 MB.</string>
+    <string name="app_font_invalid">Hindi magamit ang font na iyon. Pumili ng valid na TTF o OTF file na mas maliit sa 20 MB.</string>
     <string name="app_font_downloads">Mabilisang pag-download ng font</string>
     <string name="app_font_checking">Sinusuri ang naka-install na font…</string>
     <string name="app_font_reset">I-reset ang font</string>
     <string name="app_font_reset_description">Gamitin ang system font at alisin ang imported na font</string>
     <string name="app_font_downloading">Downloading %1$s…</string>
     <string name="app_font_active">Active</string>
-    <string name="app_font_installed">Installed · I-tap para gamitin</string>
+    <string name="app_font_installed">Installed · I-tap para gamitin</string>
     <string name="app_font_download_and_use">I-tap para i-download at gamitin</string>
     <string name="app_font_download_error">Hindi ma-download ang %1$s. Suriin ang iyong koneksyon at subukan muli.</string>
     <string name="app_font_import_custom">Mag-import ng TTF o OTF file</string>
@@ -533,7 +533,7 @@
     <string name="hide_short_songs">Itago ang maiikling kanta</string>
     <string name="hide_short_songs_desc">Itago ang mga preview, Shorts audio, at ibang kantang mas maikli sa itinakdang haba.</string>
     <string name="minimum_song_duration">Pinakamaikling tagal ng kanta</string>
-    <string name="minimum_song_duration_desc">Itago ang mga kantang mas maikli sa %1$d segundo</string>
+    <string name="minimum_song_duration_desc">Itago ang mga kantang mas maikli sa %1$d segundo</string>
     <string name="block_ai_slop_artists">Harangin ang mga kilalang artist na gawa ng AI</string>
     <string name="block_ai_slop_artists_desc">Itago ang mga channel na nakalista sa Override92/AiSList. Araw-araw ina-update ang listahang CC BY-NC 4.0 at available pa rin offline.</string>
     <string name="content_filters_artist_display">Display ng artist</string>
@@ -903,7 +903,7 @@
     <string name="statistics_listening_habits">Gawi sa pakikinig</string>
     <string name="statistics_overview">Pangkalahatang-ideya</string>
     <string name="statistics_period_summary">Sa %1$s, nakinig ka ng %2$s, %3$s.</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">I-refresh ang mga istatistika</string>
     <string name="statistics_time">Oras</string>
     <string name="statistics_top_albums">Nangungunang album</string>
@@ -977,8 +977,8 @@
         <item quantity="other">%1$dm ago</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$d na oras</item>
-        <item quantity="other">%1$d na oras</item>
+        <item quantity="one">%1$d na oras</item>
+        <item quantity="other">%1$d na oras</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">%1$s na beses</item>
@@ -993,12 +993,12 @@
         <item quantity="other">Imungkahi ang %1$d track sa host. Host lang ang puwedeng magpalit ng pila ng room.</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="one">%1$d na minuto</item>
-        <item quantity="other">%1$d na minuto</item>
+        <item quantity="one">%1$d na minuto</item>
+        <item quantity="other">%1$d na minuto</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d track</item>
@@ -1025,8 +1025,8 @@
         <item quantity="other">Inalis ang %1$d kanta mula sa playlist</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">%1$d kanta</item>
@@ -1062,7 +1062,7 @@
     <string name="remove_from_playlist">Alisin mula sa playlist</string>
     <string name="radio">Radyo</string>
     <string name="imported_playlist">Na-import na playlist</string>
-    <string name="import_source_text_file">Text / file</string>
+    <string name="import_source_text_file">Text / file</string>
     <string name="import_error_no_tracks_to_import">Walang track na mai-import</string>
     <string name="import_error_no_library_matches">Walang nahanap na katugmang kanta sa music library</string>
     <string name="import_error_generic">Hindi na-import</string>
@@ -1075,8 +1075,8 @@
     <string name="playlist_type">Playlist</string>
     <string name="favorites">Mga paborito</string>
     <string name="user">User</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">May mga lokal na file o direktang link ang playlist na ito na hindi maa-access ng Android. Mag-import ng playlist na may mga link sa YouTube, o piliin ang mga lokal na file sa desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Sa lokal na playlist lang maaaring i-import ang mga lokal na audio file.</string>
     <string name="import_error_file_read_failed">Hindi mabasa ang file ng playlist. Piliin itong muli at payagan ang pag-access sa file.</string>
@@ -1105,7 +1105,7 @@
     <string name="device_connect_device_type_wear_os">Wear OS</string>
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_device_type_unknown">Hindi kilalang device</string>
-    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
     <string name="device_connect_picker_title">Ikonekta sa device</string>
     <string name="device_connect_available">Magagamit</string>
     <string name="statistics_lifetime">Lifetime</string>
@@ -1146,8 +1146,8 @@
     <string name="subscribe">Mag-subscribe</string>
     <string name="subscribed">Naka-subscribe</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d second</item>
-        <item quantity="other">%1$d seconds</item>
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
     </plurals>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Crossfade</string>
@@ -1329,7 +1329,7 @@
     <string name="cd_playback_position">Posisyon ng playback</string>
     <string name="cd_account_menu">Menu ng account</string>
     <string name="playback_error">Error sa playback</string>
-    <string name="spotify_login_title">Sign in - Spotify</string>
+    <string name="spotify_login_title">Sign in - Spotify</string>
     <string name="spotify_login_unavailable">Hindi available ang Spotify sign-in</string>
     <string name="spotify_webview_not_writable">Hindi masimulan ang Spotify sign-in dahil hindi maaaring sulatan ang WebView profile nito.</string>
     <string name="spotify_session_read_failed">Hindi mabasa ang Spotify session.</string>
@@ -1393,7 +1393,7 @@
     <string name="settings_artist_banner_source">Source ng banner ng artist</string>
     <string name="settings_artist_banner_source_description">Piliin ang source na gagamitin para sa mga banner ng artist</string>
     <string name="settings_artist_source_custom">Pasadya</string>
-    <string name="settings_seconds_value">%1$d segundo</string>
+    <string name="settings_seconds_value">%1$d segundo</string>
     <string name="settings_playback_speed_locked_listen_together">Nakatakda ang bilis ng playback habang ginagamit ang Listen Together</string>
     <string name="settings_diagnostic_logging">Pagtatala para sa pagsusuri ng mga problema</string>
     <string name="settings_diagnostic_logging_description">Isulat ang mga diagnostic ng application sa lokal na log file</string>
@@ -1487,7 +1487,7 @@
     <string name="stats_for_nerds">Stats para sa mga nerds</string>
     <string name="copy_debug_info">I-kopya ang debug info</string>
     <string name="copy_url_at_current_time">I-kopya ang URL sa kasalukuyang oras</string>
-    <string name="offset_ms">%1$d ms</string>
+    <string name="offset_ms">%1$d ms</string>
     <string name="loading_provider_results">Naglo-load ng provider results…</string>
     <string name="retry_cleanup">Subukang maglinis muli</string>
     <string name="windows_login_helper">Windows Login Helper</string>
@@ -1573,22 +1573,22 @@
     <string name="shortcuts_volume">Volume</string>
     <string name="shortcuts_music_video">Music video</string>
     <string name="shortcuts_navigation_interface">Nabigasyon at interface</string>
-    <string name="shortcut_play_pause">Play / Pause</string>
-    <string name="shortcut_seek_backward_forward">Umatras / umabante nang 5s</string>
+    <string name="shortcut_play_pause">Play / Pause</string>
+    <string name="shortcut_seek_backward_forward">Umatras / umabante nang 5s</string>
     <string name="shortcut_jump_percent" formatted="false">Tumalon sa 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Susunod na track</string>
     <string name="shortcut_previous_track">Nakaraang track</string>
     <string name="shortcut_toggle_shuffle">I-toggle ang shuffle</string>
     <string name="shortcut_cycle_repeat">Palit-palitin ang repeat mode</string>
-    <string name="shortcut_volume_up_down">Lakasan / hinaan ang volume ng 10\u0025</string>
-    <string name="shortcut_volume_step">Lakasan / hinaan ang volume</string>
-    <string name="shortcut_mute_unmute">I-mute / I-unmute</string>
-    <string name="shortcut_toggle_video">I-toggle ang video mode / viewer</string>
+    <string name="shortcut_volume_up_down">Lakasan / hinaan ang volume ng 10\u0025</string>
+    <string name="shortcut_volume_step">Lakasan / hinaan ang volume</string>
+    <string name="shortcut_mute_unmute">I-mute / I-unmute</string>
+    <string name="shortcut_toggle_video">I-toggle ang video mode / viewer</string>
     <string name="shortcut_toggle_fullscreen_video">I-toggle ang fullscreen video</string>
-    <string name="shortcut_toggle_captions">I-toggle ang mga caption / subtitle</string>
+    <string name="shortcut_toggle_captions">I-toggle ang mga caption / subtitle</string>
     <string name="shortcut_open_search">Buksan ang paghahanap</string>
-    <string name="shortcut_toggle_lyrics">I-toggle ang panel / drawer ng lyrics</string>
-    <string name="shortcut_toggle_queue">I-toggle ang panel / drawer ng pila</string>
+    <string name="shortcut_toggle_lyrics">I-toggle ang panel / drawer ng lyrics</string>
+    <string name="shortcut_toggle_queue">I-toggle ang panel / drawer ng pila</string>
     <string name="shortcut_toggle_device_connect">I-toggle ang panel ng Pagkonekta ng Device</string>
     <string name="shortcut_open_settings">Buksan ang mga setting</string>
     <string name="shortcut_toggle_shortcuts">I-toggle ang sheet ng mga shortcut</string>
@@ -1691,7 +1691,7 @@
     <string name="downloaded_songs_empty">Walang na-download na kanta</string>
     <string name="downloaded_songs_empty_hint">Pindutin ang button na \u0022download\u0022 sa isang kanta para i-save ito para sa offline playback.</string>
     <string name="cached_songs_title">Cached na kanta</string>
-    <string name="cached_songs_subtitle">%1$s MB na-cache habang nag-stream</string>
+    <string name="cached_songs_subtitle">%1$s MB na-cache habang nag-stream</string>
     <string name="cached_songs_empty">Walang naka-cache na mga kanta</string>
     <string name="cached_songs_empty_hint">Lalabas dito ang mga kantang na-cache habang pinapatugtog.</string>
     <string name="uploaded_songs_title">Mga na-upload na kanta</string>
@@ -1708,7 +1708,7 @@
     <string name="openrouter_auth_code">Kodigo ng pahintulot</string>
     <string name="seek_duration_description_android">Ilang segundo ang lalaktawan kapag nag-double-tap sa artwork o ginamit ang skip controls</string>
     <string name="seek_duration_description_skip_controls">Ilang segundo ang lalaktawan kapag ginagamit ang skip controls</string>
-    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="keep_screen_on">Huwag patayin ang screen</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
@@ -1811,9 +1811,9 @@
     <string name="amazon_music_login_failed">Nabigo ang pag-sign in sa Amazon Music</string>
     <string name="import_notifier_title">Ini-import ang playlist</string>
     <string name="import_status_fetching_metadata">Kinukuha ang metadata ng playlist…</string>
-    <string name="import_status_fetching_tracks">Naglo-load ng mga track: %1$d / %2$s…</string>
+    <string name="import_status_fetching_tracks">Naglo-load ng mga track: %1$d / %2$s…</string>
     <string name="import_status_matching_tracks_short">Katugma ang %1$d ng %2$d…</string>
-    <string name="import_status_saving_tracks">Sine-save sa library: %1$d / %2$d…</string>
+    <string name="import_status_saving_tracks">Sine-save sa library: %1$d / %2$d…</string>
     <string name="import_status_completed">Tapos na ang pag-import</string>
     <string name="import_status_failed">Nabigo ang pag-import</string>
     <string name="import_notification_channel_name">Mga pag-import ng playlist</string>
@@ -1843,7 +1843,7 @@
     <string name="import_default_imported_playlist_title">Na-import na playlist</string>
     <string name="open_miniplayer">Buksan ang miniplayer</string>
     <string name="active">Aktibo</string>
-    <string name="video_stats_video_id_cpn">Video ID / CPN</string>
+    <string name="video_stats_video_id_cpn">Video ID / CPN</string>
     <string name="video_stats_na">N/A</string>
     <string name="video_stats_close">[x]</string>
     <string name="video_stats_mv_source">MV Source</string>
@@ -1857,7 +1857,7 @@
     <string name="video_stats_color_space">Color Space</string>
     <string name="video_stats_stream_source">Stream Source</string>
     <string name="video_stats_media_stream">Media Stream</string>
-    <string name="video_stats_position_vol">Posisyon / Vol</string>
+    <string name="video_stats_position_vol">Posisyon / Vol</string>
     <string name="video_stats_date">Petsa</string>
     <string name="album_type">Album</string>
     <string name="music_video_type">Music video</string>
@@ -1921,8 +1921,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Naproseso na ang %1$d sa %2$d na track</string>
     <string name="playlist_add_stopped">Naidagdag na o naroon na ang %1$d na track; hindi pa kumpirmado ang pagdagdag ng %2$d na track. Napanatili ang mga naidagdag na track.</string>
@@ -1930,7 +1930,7 @@
     <string name="upload_sign_in_required">Mag-sign in sa YouTube Music bago mag-upload ng mga kanta.</string>
     <string name="upload_unsupported_type">Hindi suportadong uri ng file. Gumamit ng mp3, m4a, wma, flac, o ogg.</string>
     <string name="upload_empty_file">Walang laman ang napiling file o hindi makuha ang laki nito.</string>
-    <string name="upload_too_large">Dapat mas maliit sa 300 MB ang mga file na ia-upload sa YouTube Music.</string>
+    <string name="upload_too_large">Dapat mas maliit sa 300 MB ang mga file na ia-upload sa YouTube Music.</string>
     <string name="upload_http_error">Nabigo ang pag-upload (%1$d).</string>
     <string name="upload_already_exists">Nasa mga upload mo na sa YouTube Music ang kantang ito.</string>
     <string name="delete_upload">I-delete ang upload</string>
@@ -1988,13 +1988,13 @@
     <string name="webkit_install_command">I-install gamit ang:\n%1$s</string>
     <string name="webkit_appimage_hint">Ginagamit din ng mga bersyong AppImage ang mga library ng WebKitGTK sa system para sa pag-sign in.</string>
     <string name="search_history_keyboard_hint">Gamitin ang ↑/↓ para pumili, Enter para maghanap, o Delete para mag-alis.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Pinakamainam: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d frame ang nalaktawan (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Tunog: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d frame ang nalaktawan (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Tunog: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Lakas ng tunog: %2$s</string>
     <string name="download_folder_unavailable">Hindi magamit ang folder na ito. Pumili ng folder na puwedeng sulatan at pinapayagan ng system o sandbox na ma-access ng Metrolist.</string>
     <string name="window_maximize">Lakihan</string>
@@ -2052,14 +2052,14 @@
     <string name="search_history_removal_failed">Hindi mabura ang kasaysayan ng paghahanap ng account. Pakisubukan muli kapag nakakonekta.</string>
     <string name="ios_song_cache_transfer_description">Pagkatapos ng isang kanta, mag-download ng hiwalay na kopya para mapatugtog offline. Gumagamit ito ng dagdag na data.</string>
     <string name="top_period_all_time">Mula sa simula</string>
-    <string name="top_period_past_24_hours">Nakaraang 24 na oras</string>
+    <string name="top_period_past_24_hours">Nakaraang 24 na oras</string>
     <string name="top_period_past_week">Nakaraang linggo</string>
     <string name="top_period_past_month">Nakaraang buwan</string>
     <string name="top_period_past_year">Nakaraang taon</string>
     <string name="new_badge">Bago</string>
     <string name="onboarding_notification_new_releases">Mga alert sa bagong release (paparating)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (mga podcast)</string>
     <string name="sponsorblock_podcasts_description">Laktawan ang mga sponsor, sariling promosyon at mga paanyayang makipag-ugnayan sa mga episode ng podcast lamang. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Nilaktawan ang bahaging pampromosyon</string>

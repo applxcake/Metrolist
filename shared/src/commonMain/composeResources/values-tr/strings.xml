@@ -82,7 +82,7 @@
     <string name="bitrate">Bit hızı</string>
     <string name="sample_rate">Örnekleme hızı</string>
     <string name="loudness">Ses şiddeti</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Ses yüksekliği</string>
     <string name="file_size">Dosya boyutu</string>
     <string name="unknown">Bilinmiyor</string>
@@ -108,21 +108,21 @@
         <item quantity="other">%1$d albüm</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d hafta</item>
-        <item quantity="other">%1$d hafta</item>
+        <item quantity="one">%1$d hafta</item>
+        <item quantity="other">%1$d hafta</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d ay</item>
-        <item quantity="other">%1$d ay</item>
+        <item quantity="one">%1$d ay</item>
+        <item quantity="other">%1$d ay</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d yıl</item>
-        <item quantity="other">%1$d yıl</item>
+        <item quantity="one">%1$d yıl</item>
+        <item quantity="other">%1$d yıl</item>
     </plurals>
     <string name="undo">Geri al</string>
     <string name="lyrics_not_found">Şarkı sözleri bulunamadı</string>
     <string name="sleep_timer">Uyku zamanlayıcısı</string>
-    <string name="sleep_timer_minutes">%1$d dak</string>
+    <string name="sleep_timer_minutes">%1$d dak</string>
     <string name="sleep_timer_end_current_song">Çalan şarkının sonu</string>
     <string name="sleep_timer_fade_out">Sesi yavaşça azalt</string>
     <string name="sleep_timer_fade_out_enabled">Ses son dakika içinde yavaşça azalacak.</string>
@@ -138,8 +138,8 @@
     <string name="queue_loading">Sıra yükleniyor…</string>
     <string name="calculating">Hesaplanıyor…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d parça · %2$s</item>
-        <item quantity="other">%1$d parça · %2$s</item>
+        <item quantity="one">%1$d parça · %2$s</item>
+        <item quantity="other">%1$d parça · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Önerilenler</string>
     <string name="playback_notification_channel_name">Oynatma</string>
@@ -317,7 +317,7 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Uygulama simgesi</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternatif simgeler: Kayé (Discord: @thy_k)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Oluşturulan dinamik Material renk düzenini kullan</string>
@@ -342,14 +342,14 @@
     <string name="app_font_picker_desc">Bir TTF veya OTF dosyası seçin. Metrolist bunu uygulamanın özel depolamasına kopyalar.</string>
     <string name="app_font_system">Sistem varsayılanı</string>
     <string name="app_font_applied">%1$s kullanılıyor</string>
-    <string name="app_font_invalid">Bu yazı tipi kullanılamadı. 20 MB’tan küçük geçerli bir TTF veya OTF dosyası seçin.</string>
+    <string name="app_font_invalid">Bu yazı tipi kullanılamadı. 20 MB’tan küçük geçerli bir TTF veya OTF dosyası seçin.</string>
     <string name="app_font_downloads">Hızlı yazı tipi indirmeleri</string>
     <string name="app_font_checking">Yüklü yazı tipi kontrol ediliyor…</string>
     <string name="app_font_reset">Yazı tipini sıfırla</string>
     <string name="app_font_reset_description">Sistem yazı tipini kullan ve içe aktarılan yazı tipini kaldır</string>
     <string name="app_font_downloading">%1$s indiriliyor…</string>
     <string name="app_font_active">Etkin</string>
-    <string name="app_font_installed">Yüklendi · Kullanmak için dokunun</string>
+    <string name="app_font_installed">Yüklendi · Kullanmak için dokunun</string>
     <string name="app_font_download_and_use">İndirip kullanmak için dokunun</string>
     <string name="app_font_download_error">%1$s indirilemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="app_font_import_custom">TTF veya OTF dosyası içe aktar</string>
@@ -437,7 +437,7 @@
     </plurals>
     <string name="android_auto_pinned_playlists">Sabitlenmiş sürüş listeleri</string>
     <string name="android_auto_pinned_playlists_desc">Tek dokunuşla oynatma için araç ana ekranında ilk sırada gösterilecek en fazla altı çalma listesi seçin. Seçim sırası korunur.</string>
-    <string name="android_auto_pinned_playlists_count">Sabitlendi: %1$d / %2$d</string>
+    <string name="android_auto_pinned_playlists_count">Sabitlendi: %1$d / %2$d</string>
     <string name="android_auto_choose_pinned_playlists">Sürüş listelerini seçin</string>
     <string name="android_auto_pinned_playlist_mode">Çalma listesi oynatma</string>
     <string name="android_auto_pinned_playlist_mode_desc">Sabitlenmiş sürüş listelerinin nasıl başlayacağını seçin.</string>
@@ -465,7 +465,7 @@
         <item quantity="one">%1$d çalma listesi seçildi</item>
         <item quantity="other">%1$d çalma listesi seçildi</item>
     </plurals>
-    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d çalma listesi</item>
         <item quantity="other">%1$d çalma listesi</item>
@@ -541,7 +541,7 @@
     <string name="hide_short_songs">Kısa şarkıları gizle</string>
     <string name="hide_short_songs_desc">Önizlemeleri, Shorts seslerini ve süre sınırının altındaki diğer parçaları gizle.</string>
     <string name="minimum_song_duration">Minimum şarkı süresi</string>
-    <string name="minimum_song_duration_desc">%1$d saniyeden kısa şarkıları gizle</string>
+    <string name="minimum_song_duration_desc">%1$d saniyeden kısa şarkıları gizle</string>
     <string name="block_ai_slop_artists">Bilinen yapay zekâ sanatçılarını engelle</string>
     <string name="block_ai_slop_artists_desc">Override92/AiSList tarafından listelenen kanalları gizle. CC BY-NC 4.0 listesi günlük yenilenir ve çevrimdışı kullanılabilir.</string>
     <string name="content_filters_artist_display">Sanatçı görünümü</string>
@@ -736,7 +736,7 @@
     <string name="full_screen">Tam ekran</string>
     <string name="enter_pip">Resim içinde Resim moduna geç</string>
     <string name="enter_fullscreen">Tam ekrana geç</string>
-    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Otomatik çalma listesi</string>
     <string name="hidden_item_type_other">Diğer</string>
     <string name="history_also_delete_from_youtube">YouTube’dan da sil</string>
@@ -918,7 +918,7 @@
     <string name="statistics_listening_habits">Dinleme alışkanlıkları</string>
     <string name="statistics_overview">Genel bakış</string>
     <string name="statistics_period_summary">%1$s döneminde %2$s, %3$s dinlediniz.</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">İstatistikleri yenile</string>
     <string name="statistics_time">Zaman</string>
     <string name="statistics_top_albums">En popüler albümler</string>
@@ -992,8 +992,8 @@
         <item quantity="other">%1$d dk önce</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$d saat</item>
-        <item quantity="other">%1$d saat</item>
+        <item quantity="one">%1$d saat</item>
+        <item quantity="other">%1$d saat</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">%1$s kez</item>
@@ -1008,12 +1008,12 @@
         <item quantity="other">Oda sahibine %1$d parça önerin. Yalnızca oda sahibi oda sırasını değiştirebilir.</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="one">%1$d dakika</item>
-        <item quantity="other">%1$d dakika</item>
+        <item quantity="one">%1$d dakika</item>
+        <item quantity="other">%1$d dakika</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="one">%1$d dak</item>
-        <item quantity="other">%1$d dak</item>
+        <item quantity="one">%1$d dak</item>
+        <item quantity="other">%1$d dak</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d parça</item>
@@ -1040,8 +1040,8 @@
         <item quantity="other">%1$d şarkı çalma listesinden kaldırıldı</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d sn</item>
-        <item quantity="other">%1$d sn</item>
+        <item quantity="one">%1$d sn</item>
+        <item quantity="other">%1$d sn</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">%1$d şarkı</item>
@@ -1108,8 +1108,8 @@
     <string name="subscribe">Abone ol</string>
     <string name="subscribed">Abone olundu</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d saniye</item>
-        <item quantity="other">%1$d saniye</item>
+        <item quantity="one">%1$d saniye</item>
+        <item quantity="other">%1$d saniye</item>
     </plurals>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Çapraz geçiş</string>
@@ -1241,7 +1241,7 @@
     <string name="onboarding_privacy_policy">Gizlilik politikamızı okuyun</string>
     <string name="onboarding_notification_downloads">İndirme ilerlemesi</string>
     <string name="onboarding_notification_playback">Güvenilir arka plan oynatma</string>
-    <string name="onboarding_step_of">Adım %1$d / %2$d</string>
+    <string name="onboarding_step_of">Adım %1$d / %2$d</string>
     <string name="onboarding_finish_title">Her şey hazır</string>
     <string name="onboarding_finish_description">Kurulum tamamlandı. Dinlemeye başlayın veya önce hesabınızı ve verilerinizi getirin.</string>
     <string name="finish">Bitir</string>
@@ -1338,7 +1338,7 @@
     <string name="settings_artist_banner_source">Sanatçı afişi kaynağı</string>
     <string name="settings_artist_banner_source_description">Sanatçı afişleri için kullanılan kaynağı seçin</string>
     <string name="settings_artist_source_custom">Özel</string>
-    <string name="settings_seconds_value">%1$d saniye</string>
+    <string name="settings_seconds_value">%1$d saniye</string>
     <string name="settings_playback_speed_locked_listen_together">Birlikte Dinle kullanılırken çalma hızı sabittir</string>
     <string name="settings_diagnostic_logging">Tanılama günlüğü</string>
     <string name="settings_diagnostic_logging_description">Uygulama tanılamalarını yerel günlük dosyasına yaz</string>
@@ -1432,7 +1432,7 @@
     <string name="stats_for_nerds">Meraklısı için istatistikler</string>
     <string name="copy_debug_info">Hata ayıklama bilgisini kopyala</string>
     <string name="copy_url_at_current_time">Geçerli zamandaki URL’yi kopyala</string>
-    <string name="offset_ms">%1$d ms</string>
+    <string name="offset_ms">%1$d ms</string>
     <string name="loading_provider_results">Sağlayıcı sonuçları yükleniyor…</string>
     <string name="retry_cleanup">Temizlemeyi tekrar dene</string>
     <string name="windows_login_helper">Windows giriş yardımcısı</string>
@@ -1519,17 +1519,17 @@
     <string name="shortcuts_volume">Ses seviyesi</string>
     <string name="shortcuts_music_video">Müzik videosu</string>
     <string name="shortcuts_navigation_interface">Gezinme ve arayüz</string>
-    <string name="shortcut_play_pause">Oynat / Duraklat</string>
-    <string name="shortcut_seek_backward_forward">5 sn geri / ileri sar</string>
+    <string name="shortcut_play_pause">Oynat / Duraklat</string>
+    <string name="shortcut_seek_backward_forward">5 sn geri / ileri sar</string>
     <string name="shortcut_jump_percent">Şuraya atla: 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Sonraki parça</string>
     <string name="shortcut_previous_track">Önceki parça</string>
     <string name="shortcut_toggle_shuffle">Karıştırmayı aç/kapat</string>
     <string name="shortcut_cycle_repeat">Tekrarlama modunu değiştir</string>
-    <string name="shortcut_volume_up_down">Sesi artır / azalt 10\u0025</string>
-    <string name="shortcut_volume_step">Sesi kademeli artır / azalt</string>
-    <string name="shortcut_mute_unmute">Sesi kapat / aç</string>
-    <string name="shortcut_toggle_video">Video modunu / oynatıcıyı aç/kapat</string>
+    <string name="shortcut_volume_up_down">Sesi artır / azalt 10\u0025</string>
+    <string name="shortcut_volume_step">Sesi kademeli artır / azalt</string>
+    <string name="shortcut_mute_unmute">Sesi kapat / aç</string>
+    <string name="shortcut_toggle_video">Video modunu / oynatıcıyı aç/kapat</string>
     <string name="shortcut_toggle_fullscreen_video">Tam ekran videoyu aç/kapat</string>
     <string name="shortcut_toggle_captions">Altyazıları aç/kapat</string>
     <string name="shortcut_open_search">Aramayı aç</string>
@@ -1640,7 +1640,7 @@
     <string name="downloaded_songs_empty">İndirilen şarkı yok</string>
     <string name="downloaded_songs_empty_hint">Çevrimdışı dinlemek için bir şarkının indirme düğmesine tıklayın.</string>
     <string name="cached_songs_title">Önbelleğe alınan şarkılar</string>
-    <string name="cached_songs_subtitle">Çalınırken %1$s MB önbelleğe alındı</string>
+    <string name="cached_songs_subtitle">Çalınırken %1$s MB önbelleğe alındı</string>
     <string name="cached_songs_empty">Önbelleğe alınan şarkı yok</string>
     <string name="cached_songs_empty_hint">Dinlerken önbelleğe alınan şarkılar burada görünür.</string>
     <string name="uploaded_songs_title">Yüklenen şarkılar</string>
@@ -1771,8 +1771,8 @@
     <string name="amazon_music_login_failed">Amazon Music\u0027te oturum açma işlemi başarısız oldu</string>
     <string name="import_notifier_title">Çalma listesi içe aktarılıyor</string>
     <string name="import_status_fetching_metadata">Çalma listesi meta verileri alınıyor…</string>
-    <string name="import_status_fetching_tracks">Parçalar yükleniyor: %1$d / %2$s…</string>
-    <string name="import_status_matching_tracks_short">%1$d / %2$d eşleştiriliyor…</string>
+    <string name="import_status_fetching_tracks">Parçalar yükleniyor: %1$d / %2$s…</string>
+    <string name="import_status_matching_tracks_short">%1$d / %2$d eşleştiriliyor…</string>
     <string name="import_status_saving_tracks">Kütüphaneye kaydediliyor: %1$d /%2$d…</string>
     <string name="import_status_completed">İçe aktarma tamamlandı</string>
     <string name="import_status_failed">İçe aktarma başarısız oldu</string>
@@ -1801,7 +1801,7 @@
     <string name="import_error_invalid_youtube_url">Geçersiz YouTube çalma listesi URL\u0027si</string>
     <string name="import_error_no_tracks_recognized">Verilen metin veya bağlantıda parça bulunamadı</string>
     <string name="import_default_imported_playlist_title">İçe aktarılan çalma listesi</string>
-    <string name="import_source_text_file">Metin / Dosya</string>
+    <string name="import_source_text_file">Metin / Dosya</string>
     <string name="import_error_no_tracks_to_import">İçe aktarılacak parça yok</string>
     <string name="import_error_no_library_matches">Müzik kitaplığıyla eşleşen parça bulunamadı</string>
     <string name="import_error_generic">İçe aktarma başarısız oldu</string>
@@ -1811,7 +1811,7 @@
     <string name="subtitles">Altyazılar</string>
     <string name="open_miniplayer">Mini oynatıcıyı aç</string>
     <string name="active">Aktif</string>
-    <string name="video_stats_video_id_cpn">Video kimliği / CPN</string>
+    <string name="video_stats_video_id_cpn">Video kimliği / CPN</string>
     <string name="video_stats_na">N/A</string>
     <string name="video_stats_close">[x]</string>
     <string name="video_stats_mv_source">MV kaynağı</string>
@@ -1825,7 +1825,7 @@
     <string name="video_stats_color_space">Renk uzayı</string>
     <string name="video_stats_stream_source">Akış kaynağı</string>
     <string name="video_stats_media_stream">Medya akışı</string>
-    <string name="video_stats_position_vol">Konum / ses seviyesi</string>
+    <string name="video_stats_position_vol">Konum / ses seviyesi</string>
     <string name="video_stats_date">Tarih</string>
     <string name="album_type">Albüm</string>
     <string name="music_video_type">Müzik videosu</string>
@@ -1834,8 +1834,8 @@
     <string name="playlist_type">Çalma listesi</string>
     <string name="favorites">Favoriler</string>
     <string name="user">Kullanıcı</string>
-    <string name="bitrate_value">%1$d kbit/sn</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/sn</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Bu çalma listesi, Android’in erişemediği yerel dosyalar veya doğrudan bağlantılar içeriyor. YouTube bağlantıları içeren bir çalma listesi aktarın ya da masaüstünde yerel dosyaları seçin.</string>
     <string name="import_error_local_files_require_local_playlist">Yerel ses dosyaları yalnızca yerel bir çalma listesine aktarılabilir.</string>
     <string name="import_error_file_read_failed">Çalma listesi dosyası okunamadı. Dosyayı yeniden seçip erişim izni verin.</string>
@@ -1902,8 +1902,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">%2$d parçadan %1$d tanesi işlendi</string>
     <string name="playlist_add_stopped">%1$d parça eklendi veya zaten mevcut; %2$d parçanın eklendiği henüz doğrulanmadı. Eklenen parçalar korundu.</string>
@@ -1911,7 +1911,7 @@
     <string name="upload_sign_in_required">Şarkı yüklemeden önce YouTube Music'te oturum açın.</string>
     <string name="upload_unsupported_type">Desteklenmeyen dosya türü. mp3, m4a, wma, flac veya ogg kullanın.</string>
     <string name="upload_empty_file">Seçilen dosya boş veya boyutu alınamıyor.</string>
-    <string name="upload_too_large">YouTube Music'e yüklenen dosyalar 300 MB'tan küçük olmalıdır.</string>
+    <string name="upload_too_large">YouTube Music'e yüklenen dosyalar 300 MB'tan küçük olmalıdır.</string>
     <string name="upload_http_error">Yükleme başarısız oldu (%1$d).</string>
     <string name="upload_already_exists">Bu şarkı zaten YouTube Music yüklemelerinizde var.</string>
     <string name="delete_upload">Yüklemeyi sil</string>
@@ -1962,13 +1962,13 @@
     <string name="webkit_install_command">Şu komutla yükleyin:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage sürümleri de oturum açmak için sistemdeki WebKitGTK kütüphanelerini kullanır.</string>
     <string name="search_history_keyboard_hint">Seçmek için ↑/↓, aramak için Enter, kaldırmak için Delete tuşlarını kullanın.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (En uygun: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d kare atlandı (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Ses: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d kare atlandı (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Ses: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Ses düzeyi: %2$s</string>
     <string name="download_folder_unavailable">Bu klasör kullanılamadı. Sisteminizin veya korumalı alanın Metrolist'in erişmesine izin verdiği, yazılabilir bir klasör seçin.</string>
     <string name="window_maximize">Ekranı kapla</string>
@@ -2007,7 +2007,7 @@
     <string name="ios_screen_privacy">Ekran önizlemelerinde ve kayıtlarında içeriği gizle</string>
     <string name="ios_screen_privacy_description">Uygulama değiştiricide ve ekran kaydı veya yansıtma sırasında uygulama içeriğini gizler. iOS ekran görüntülerine izin vermeye devam eder.</string>
     <string name="speed_dial_surprise_action">Rastgele bir öğe aç</string>
-    <string name="playback_position_time">%1$s / %2$s</string>
+    <string name="playback_position_time">%1$s / %2$s</string>
     <string name="listen_together_invitation_leave_message">%1$s odasındasınız. Bu odadan ayrılıp %2$s odasının katılma formunu açmak ister misiniz?</string>
     <string name="onboarding_privacy_open_failed">Gizlilik politikası açılamadı. Aşağıdaki adresi kopyalayıp tarayıcınızda açabilirsiniz.</string>
     <string name="deselect_track_by_artist">%2$s sanatçısının %1$s parçasının seçimini kaldır</string>
@@ -2026,14 +2026,14 @@
     <string name="search_history_removal_failed">Hesabın arama geçmişi temizlenemedi. Bağlantı kurulduğunda lütfen yeniden deneyin.</string>
     <string name="ios_song_cache_transfer_description">Bir şarkı bittikten sonra çevrimdışı oynatmak için ayrı bir kopya indirir. Bu işlem ek veri kullanır.</string>
     <string name="top_period_all_time">Tüm zamanlar</string>
-    <string name="top_period_past_24_hours">Son 24 saat</string>
+    <string name="top_period_past_24_hours">Son 24 saat</string>
     <string name="top_period_past_week">Son hafta</string>
     <string name="top_period_past_month">Son ay</string>
     <string name="top_period_past_year">Son yıl</string>
     <string name="new_badge">Yeni</string>
     <string name="onboarding_notification_new_releases">Yeni çıkan uyarıları (yakında)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcastler)</string>
     <string name="sponsorblock_podcasts_description">Sponsorları, öz tanıtımı ve etkileşim çağrılarını yalnızca podcast bölümlerinde atla. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Tanıtım bölümü atlandı</string>

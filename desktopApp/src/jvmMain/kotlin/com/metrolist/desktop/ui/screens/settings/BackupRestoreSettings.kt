@@ -1253,7 +1253,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         DragScrollableColumn(modifier = Modifier.heightIn(max = 200.dp)) {
                             items(failedTracks) { track ->
                                 Text(
-                                    "• ${track.title} - ${track.artist}",
+                                    "• ${track.title} -\u00a0${track.artist}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colorScheme.onSurfaceVariant,
                                 )

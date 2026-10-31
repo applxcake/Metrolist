@@ -80,7 +80,7 @@
     <string name="bitrate">Rýchlosť prenosu</string>
     <string name="sample_rate">Vzorkovacia frekvencia</string>
     <string name="loudness">Hlasitosť</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Úroveň hlasitosti</string>
     <string name="file_size">Veľkosť súboru</string>
     <string name="unknown">Neznámy</string>
@@ -110,27 +110,27 @@
         <item quantity="other">%1$d albumov</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d týždeň</item>
-        <item quantity="few">%1$d týždne</item>
-        <item quantity="many">%1$d týždňov</item>
-        <item quantity="other">%1$d týždňov</item>
+        <item quantity="one">%1$d týždeň</item>
+        <item quantity="few">%1$d týždne</item>
+        <item quantity="many">%1$d týždňov</item>
+        <item quantity="other">%1$d týždňov</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d mesiac</item>
-        <item quantity="few">%1$d mesiace</item>
-        <item quantity="many">%1$d mesiacov</item>
-        <item quantity="other">%1$d mesiacov</item>
+        <item quantity="one">%1$d mesiac</item>
+        <item quantity="few">%1$d mesiace</item>
+        <item quantity="many">%1$d mesiacov</item>
+        <item quantity="other">%1$d mesiacov</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d rok</item>
-        <item quantity="few">%1$d roky</item>
-        <item quantity="many">%1$d rokov</item>
-        <item quantity="other">%1$d rokov</item>
+        <item quantity="one">%1$d rok</item>
+        <item quantity="few">%1$d roky</item>
+        <item quantity="many">%1$d rokov</item>
+        <item quantity="other">%1$d rokov</item>
     </plurals>
     <string name="undo">Vrátiť späť</string>
     <string name="lyrics_not_found">Text piesne sa nenašiel</string>
     <string name="sleep_timer">Časovač vypnutia</string>
-    <string name="sleep_timer_minutes">%1$d minút</string>
+    <string name="sleep_timer_minutes">%1$d minút</string>
     <string name="sleep_timer_end_current_song">Koniec aktuálnej skladby</string>
     <string name="sleep_timer_fade_out">Postupné stlmenie zvuku</string>
     <string name="sleep_timer_fade_out_enabled">Zvuk počas poslednej minúty postupne zoslabne.</string>
@@ -310,7 +310,7 @@
     <string name="song_artwork_colors_description">Nahradiť farby aplikácie grafikou aktuálnej skladby, ak je k dispozícii</string>
     <string name="app_icon_original">Originál</string>
     <string name="app_font_system">Predvolené systémom</string>
-    <string name="app_font_invalid">Toto písmo sa nepodarilo použiť. Vyberte platný súbor TTF alebo OTF menší ako 20 MB.</string>
+    <string name="app_font_invalid">Toto písmo sa nepodarilo použiť. Vyberte platný súbor TTF alebo OTF menší ako 20 MB.</string>
     <string name="app_font_downloads">Rýchle sťahovanie písiem</string>
     <string name="app_font_checking">Kontrola nainštalovaného fontu…</string>
     <string name="app_font_reset">Obnoviť písmo</string>
@@ -430,15 +430,15 @@
     <string name="music_video_type">Hudobné video</string>
     <string name="video_type">Video</string>
     <string name="playlist_type">Playlist</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Tento playlist obsahuje miestne súbory alebo priame odkazy, ku ktorým Android nemá prístup. Importujte playlist s odkazmi na YouTube alebo vyberte miestne súbory v počítači.</string>
     <string name="import_error_local_files_require_local_playlist">Miestne zvukové súbory možno importovať iba do miestneho playlistu.</string>
     <string name="import_error_file_read_failed">Súbor playlistu sa nepodarilo prečítať. Vyberte ho znova a povoľte prístup k súboru.</string>
     <string name="lyrics_source_preference">Preferovaný zdroj textov piesní</string>
     <string name="discord_refresh_rpc">Obnoviť RPC</string>
     <string name="discord_refresh_rate_limited">Pred opätovným obnovením stránky chvíľu počkajte</string>
-    <string name="app_font_installed">Nainštalované · Kliknutím použijete</string>
+    <string name="app_font_installed">Nainštalované · Kliknutím použijete</string>
     <string name="app_font_import_custom">Importovať súbor TTF alebo OTF</string>
     <string name="appearance_mini_player">Mini prehrávač</string>
     <string name="immersive_player_description">Skryť systémové lišty, keď je prehrávač rozšírený</string>
@@ -555,7 +555,7 @@
     <string name="hide_non_musical_videos">Skryť videá, ktoré nie sú hudobné</string>
     <string name="hide_podcasts">Skryť podcasty</string>
     <string name="minimum_song_duration">Minimálna dĺžka skladby</string>
-    <string name="minimum_song_duration_desc">Skryť skladby kratšie ako %1$d sekúnd</string>
+    <string name="minimum_song_duration_desc">Skryť skladby kratšie ako %1$d sekúnd</string>
     <string name="block_ai_slop_artists">Blokovať známych umelcov tvoriacich pomocou AI</string>
     <string name="show_subscriber_count">Zobraziť počet odberateľov</string>
     <string name="show_subscriber_count_desc">Zobraziť počet odberateľov na YouTube na stránkach interpretov</string>
@@ -760,8 +760,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Spracovaných %1$d z %2$d piesní</string>
     <string name="playlist_add_stopped">Pridaných alebo už prítomných: %1$d piesní; pridanie %2$d piesní zostáva nepotvrdené. Úspešne pridané piesne boli zachované.</string>
@@ -769,7 +769,7 @@
     <string name="upload_sign_in_required">Pred nahrávaním piesní sa prihláste do YouTube Music.</string>
     <string name="upload_unsupported_type">Nepodporovaný typ súboru. Použite mp3, m4a, wma, flac alebo ogg.</string>
     <string name="upload_empty_file">Vybraný súbor je prázdny alebo jeho veľkosť nie je dostupná.</string>
-    <string name="upload_too_large">Súbory nahrávané do YouTube Music musia byť menšie ako 300 MB.</string>
+    <string name="upload_too_large">Súbory nahrávané do YouTube Music musia byť menšie ako 300 MB.</string>
     <string name="upload_http_error">Nahrávanie zlyhalo (%1$d).</string>
     <string name="upload_already_exists">Táto skladba už je medzi vašimi nahranými súbormi v YouTube Music.</string>
     <string name="delete_upload">Odstrániť nahraný súbor</string>
@@ -846,13 +846,13 @@
     <string name="webkit_install_command">Nainštalujte ho príkazom:\n%1$s</string>
     <string name="webkit_appimage_hint">Verzie AppImage tiež používajú na prihlásenie systémové knižnice WebKitGTK.</string>
     <string name="search_history_keyboard_hint">Pomocou ↑/↓ vyberajte, klávesom Enter vyhľadávajte a klávesom Delete odstraňujte.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kb/s)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kb/s)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Optimálne: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominálne</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d vynechaných snímok (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Zvuk: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominálne</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d vynechaných snímok (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Zvuk: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Hlasitosť: %2$s</string>
     <string name="download_folder_unavailable">Tento priečinok sa nedá použiť. Vyberte priečinok s povoleným zápisom, ku ktorému systém alebo izolované prostredie umožňuje aplikácii Metrolist prístup.</string>
     <string name="window_maximize">Maximalizovať</string>
@@ -912,7 +912,7 @@
     <string name="search_history_removal_failed">Históriu vyhľadávania účtu sa nepodarilo vymazať. Skúste to znova po pripojení.</string>
     <string name="ios_song_cache_transfer_description">Po skončení skladby stiahnuť samostatnú kópiu na prehrávanie offline. Spotrebuje to ďalšie dáta.</string>
     <string name="top_period_all_time">Za celý čas</string>
-    <string name="top_period_past_24_hours">Posledných 24 hodín</string>
+    <string name="top_period_past_24_hours">Posledných 24 hodín</string>
     <string name="top_period_past_week">Posledný týždeň</string>
     <string name="top_period_past_month">Posledný mesiac</string>
     <string name="top_period_past_year">Posledný rok</string>
@@ -945,7 +945,7 @@
     <string name="start_typing_to_search_music">Začnite písať a vyhľadávajte v YouTube Music</string>
     <string name="filter_episodes">Epizódy</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcasty)</string>
     <string name="sponsorblock_podcasts_description">Preskakovať sponzorov, vlastnú propagáciu a výzvy na interakciu iba v epizódach podcastov. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Propagačný úsek preskočený</string>

@@ -81,7 +81,7 @@
     <string name="bitrate">نرخ‌ذره</string>
     <string name="sample_rate">نرخ نمونه</string>
     <string name="loudness">بلندی</string>
-    <string name="loudness_value">%1$s دسی‌بل</string>
+    <string name="loudness_value">%1$s دسی‌بل</string>
     <string name="volume">بلندی‌صدا</string>
     <string name="file_size">اندازه‌ی فایل</string>
     <string name="unknown">ناشناخته</string>
@@ -107,21 +107,21 @@
         <item quantity="other">%1$d مجموعه‌ها</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d هفته</item>
-        <item quantity="other">%1$d هفته‌ها</item>
+        <item quantity="one">%1$d هفته</item>
+        <item quantity="other">%1$d هفته‌ها</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d ماه</item>
-        <item quantity="other">%1$d ماه‌ها</item>
+        <item quantity="one">%1$d ماه</item>
+        <item quantity="other">%1$d ماه‌ها</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d سال</item>
-        <item quantity="other">%1$d سال‌ها</item>
+        <item quantity="one">%1$d سال</item>
+        <item quantity="other">%1$d سال‌ها</item>
     </plurals>
     <string name="undo">واگرد</string>
     <string name="lyrics_not_found">متن‌ترانه پیدا نشد</string>
     <string name="sleep_timer">تایمر خواب</string>
-    <string name="sleep_timer_minutes">%1$d دقیقه</string>
+    <string name="sleep_timer_minutes">%1$d دقیقه</string>
     <string name="sleep_timer_end_current_song">پایان این ترانه</string>
     <string name="sleep_timer_fade_out">محو صدا</string>
     <string name="sleep_timer_fade_out_enabled">صدا در دقیقه آخر محو خواهد شد.</string>
@@ -204,8 +204,8 @@
     <string name="remove_from_playlist">حذف از لیست پخش</string>
     <string name="radio">رادیو</string>
     <string name="imported_playlist">فهرست‌پخش واردشد</string>
-    <string name="bitrate_value">%1$d کیلوبیت/ثانیه</string>
-    <string name="sample_rate_value">%1$d هرتز</string>
+    <string name="bitrate_value">%1$d کیلوبیت/ثانیه</string>
+    <string name="sample_rate_value">%1$d هرتز</string>
     <string name="import_error_unsupported_playlist_entries">این فهرست پخش دارای پرونده‌های محلی یا پیوندهای مستقیمی است که Android نمی‌تواند به آن‌ها دسترسی داشته باشد. فهرستی با پیوندهای YouTube وارد کنید یا پرونده‌های محلی را در رایانه انتخاب کنید.</string>
     <string name="import_error_local_files_require_local_playlist">پرونده‌های صوتی محلی فقط در فهرست پخش محلی قابل وارد کردن هستند.</string>
     <string name="import_error_file_read_failed">پروندهٔ فهرست پخش خوانده نشد. دوباره آن را انتخاب کنید و اجازهٔ دسترسی به پرونده را بدهید.</string>
@@ -290,10 +290,10 @@
     <string name="discord_error_invalid_scope">خطای دسترسی. لطفاً مجدداً وارد حساب کاربری خود شوید.</string>
     <string name="discord_error_timeout">مهلت زمان اتصال به دیسکورد به پایان رسید. دوباره تلاش کنید.</string>
     <string name="discord_error_missing_code">کد مجوز مورد نیاز در پاسخ دریافتی از دیسکورد یافت نشد.</string>
-    <string name="discord_button1_label">دکمه 1 - واژه</string>
-    <string name="discord_button1_url">دکمه 1 - آدرس اینترنتی</string>
-    <string name="discord_button2_label">دکمه 2 - واژه</string>
-    <string name="discord_button2_url">دکمه 2 - آدرس اینترنتی</string>
+    <string name="discord_button1_label">دکمه 1 - واژه</string>
+    <string name="discord_button1_url">دکمه 1 - آدرس اینترنتی</string>
+    <string name="discord_button2_label">دکمه 2 - واژه</string>
+    <string name="discord_button2_url">دکمه 2 - آدرس اینترنتی</string>
     <string name="discord_refresh_rpc_description">ارسال مجدد وضعیت فعلی به دیسکورد</string>
     <string name="discord_refresh_success">حضور بروزرسانی شد</string>
     <string name="discord_refresh_rate_limited">لطفاً برای به‌روزرسانی بعدی لحظه‌ای صبر کنید</string>
@@ -368,8 +368,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d میلی‌ثانیه</string>
-    <string name="lyrics_offset_increase">+%1$d میلی‌ثانیه</string>
+    <string name="lyrics_offset_decrease">−%1$d میلی‌ثانیه</string>
+    <string name="lyrics_offset_increase">+%1$d میلی‌ثانیه</string>
     <string name="milliseconds_unit">میلی‌ثانیه</string>
     <string name="playlist_add_progress">%1$d آهنگ از %2$d آهنگ پردازش شد</string>
     <string name="playlist_add_stopped">%1$d آهنگ اضافه شده یا از قبل موجود است؛ اضافه‌شدن %2$d آهنگ هنوز تأیید نشده است. آهنگ‌های اضافه‌شده حفظ شدند.</string>
@@ -377,7 +377,7 @@
     <string name="upload_sign_in_required">پیش از بارگذاری آهنگ‌ها، وارد حساب خود در YouTube Music شوید.</string>
     <string name="upload_unsupported_type">نوع فایل پشتیبانی نمی‌شود. از mp3، m4a، wma، flac یا ogg استفاده کنید.</string>
     <string name="upload_empty_file">فایل انتخاب‌شده خالی است یا اندازهٔ آن در دسترس نیست.</string>
-    <string name="upload_too_large">اندازهٔ فایل‌های بارگذاری‌شده در YouTube Music باید کمتر از 300 MB باشد.</string>
+    <string name="upload_too_large">اندازهٔ فایل‌های بارگذاری‌شده در YouTube Music باید کمتر از 300 MB باشد.</string>
     <string name="upload_http_error">بارگذاری ناموفق بود (%1$d).</string>
     <string name="upload_already_exists">این آهنگ از قبل در بارگذاری‌های YouTube Music شما وجود دارد.</string>
     <string name="delete_upload">حذف بارگذاری</string>
@@ -428,13 +428,13 @@
     <string name="webkit_install_command">با این دستور نصب کنید:\n%1$s</string>
     <string name="webkit_appimage_hint">نسخه‌های AppImage هم برای ورود از کتابخانه‌های WebKitGTK سیستم استفاده می‌کنند.</string>
     <string name="search_history_keyboard_hint">برای انتخاب از ↑/↓، برای جستجو از Enter و برای حذف از Delete استفاده کنید.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d کیلوبیت‌برثانیه)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d کیلوبیت‌برثانیه)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (بهینه: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s اسمی</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d ازدست‌رفته (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s میلی‌ثانیه (PTS: %2$s | صدا: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s میلی‌ثانیه</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s مگابایت (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s اسمی</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d ازدست‌رفته (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s میلی‌ثانیه (PTS: %2$s | صدا: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s میلی‌ثانیه</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s مگابایت (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | بلندی صدا: %2$s</string>
     <string name="download_folder_unavailable">استفاده از این پوشه ممکن نشد. پوشه‌ای قابل‌نوشتن انتخاب کنید که سیستم یا محیط ایزوله اجازهٔ دسترسی Metrolist به آن را بدهد.</string>
     <string name="window_maximize">بیشینه کردن</string>
@@ -492,7 +492,7 @@
     <string name="search_history_removal_failed">پاک کردن سابقهٔ جستجوی حساب ممکن نشد. پس از اتصال دوباره تلاش کنید.</string>
     <string name="ios_song_cache_transfer_description">پس از پایان هر آهنگ، یک نسخهٔ جداگانه برای پخش آفلاین دانلود شود. این کار دادهٔ بیشتری مصرف می‌کند.</string>
     <string name="top_period_all_time">همهٔ زمان‌ها</string>
-    <string name="top_period_past_24_hours">۲۴ ساعت گذشته</string>
+    <string name="top_period_past_24_hours">۲۴ ساعت گذشته</string>
     <string name="top_period_past_week">هفتهٔ گذشته</string>
     <string name="top_period_past_month">ماه گذشته</string>
     <string name="top_period_past_year">سال گذشته</string>
@@ -528,7 +528,7 @@
     <string name="start_typing_to_search_music">برای جستجو در YouTube Music شروع به تایپ کنید</string>
     <string name="filter_episodes">قسمت‌ها</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s هرتز</string>
+    <string name="metroeq_frequency_value">%1$s هرتز</string>
     <string name="sponsorblock_podcasts">SponsorBlock (پادکست‌ها)</string>
     <string name="sponsorblock_podcasts_description">رد کردن حامیان مالی، تبلیغ شخصی و درخواست‌های تعامل فقط در قسمت‌های پادکست. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">بخش تبلیغاتی رد شد</string>

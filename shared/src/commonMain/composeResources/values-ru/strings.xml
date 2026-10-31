@@ -86,7 +86,7 @@
     <string name="bitrate">Битрейт</string>
     <string name="sample_rate">Частота дискретизации</string>
     <string name="loudness">Громкость</string>
-    <string name="loudness_value">%1$s дБ</string>
+    <string name="loudness_value">%1$s дБ</string>
     <string name="volume">Громкость</string>
     <string name="file_size">Размер файла</string>
     <string name="unknown">Неизвестно</string>
@@ -116,27 +116,27 @@
         <item quantity="other">%1$d альбомов</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d неделя</item>
-        <item quantity="few">%1$d недели</item>
-        <item quantity="many">%1$d недель</item>
-        <item quantity="other">%1$d недель</item>
+        <item quantity="one">%1$d неделя</item>
+        <item quantity="few">%1$d недели</item>
+        <item quantity="many">%1$d недель</item>
+        <item quantity="other">%1$d недель</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d месяц</item>
-        <item quantity="few">%1$d месяца</item>
-        <item quantity="many">%1$d месяцев</item>
-        <item quantity="other">%1$d месяцев</item>
+        <item quantity="one">%1$d месяц</item>
+        <item quantity="few">%1$d месяца</item>
+        <item quantity="many">%1$d месяцев</item>
+        <item quantity="other">%1$d месяцев</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d год</item>
-        <item quantity="few">%1$d года</item>
-        <item quantity="many">%1$d лет</item>
-        <item quantity="other">%1$d лет</item>
+        <item quantity="one">%1$d год</item>
+        <item quantity="few">%1$d года</item>
+        <item quantity="many">%1$d лет</item>
+        <item quantity="other">%1$d лет</item>
     </plurals>
     <string name="undo">Отменить</string>
     <string name="lyrics_not_found">Текст песни не найден</string>
     <string name="sleep_timer">Таймер сна</string>
-    <string name="sleep_timer_minutes">%1$d мин</string>
+    <string name="sleep_timer_minutes">%1$d мин</string>
     <string name="sleep_timer_end_current_song">Конец текущей песни</string>
     <string name="sleep_timer_fade_out">Плавное затухание звука</string>
     <string name="sleep_timer_fade_out_enabled">Звук будет постепенно затихать в течение последней минуты.</string>
@@ -152,10 +152,10 @@
     <string name="queue_loading">Загрузка очереди…</string>
     <string name="calculating">Вычисление…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d песня · %2$s</item>
-        <item quantity="few">%1$d песни · %2$s</item>
-        <item quantity="many">%1$d песен · %2$s</item>
-        <item quantity="other">%1$d песен · %2$s</item>
+        <item quantity="one">%1$d песня · %2$s</item>
+        <item quantity="few">%1$d песни · %2$s</item>
+        <item quantity="many">%1$d песен · %2$s</item>
+        <item quantity="other">%1$d песен · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Предложенное</string>
     <string name="playback_notification_channel_name">Воспроизведение</string>
@@ -290,10 +290,10 @@
     <string name="discord_error_invalid_scope">Неверная область доступа. Войдите снова.</string>
     <string name="discord_error_timeout">Срок авторизации истёк. Повторите попытку.</string>
     <string name="discord_error_missing_code">В ответе Discord отсутствует код авторизации.</string>
-    <string name="discord_button1_label">Кнопка 1 - Надпись</string>
-    <string name="discord_button1_url">Кнопка 1 - URL</string>
-    <string name="discord_button2_label">Кнопка 2 - Надпись</string>
-    <string name="discord_button2_url">Кнопка 2 - URL</string>
+    <string name="discord_button1_label">Кнопка 1 - Надпись</string>
+    <string name="discord_button1_url">Кнопка 1 - URL</string>
+    <string name="discord_button2_label">Кнопка 2 - Надпись</string>
+    <string name="discord_button2_url">Кнопка 2 - URL</string>
     <string name="discord_refresh_rpc">Обновить RPC</string>
     <string name="discord_refresh_rpc_description">Повторно отправить текущий статус в Discord</string>
     <string name="discord_refresh_success">Presence обновлён</string>
@@ -329,7 +329,7 @@
     <string name="appearance_theme">Тема</string>
     <string name="appearance_style">Стиль</string>
     <string name="appearance_app_icon">Иконка приложения</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Альтернативные иконки от Kayé (@thy_k в Discord)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Использовать сгенерированную цветовую схему Material</string>
@@ -354,14 +354,14 @@
     <string name="app_font_picker_desc">Выберите TTF или OTF файл. Metrolist копирует его в приватное хранилище приложения.</string>
     <string name="app_font_system">По умолчанию системы</string>
     <string name="app_font_applied">Используется %1$s</string>
-    <string name="app_font_invalid">Не удалось использовать этот шрифт. Выберите корректный TTF или OTF файл менее 20 МБ.</string>
+    <string name="app_font_invalid">Не удалось использовать этот шрифт. Выберите корректный TTF или OTF файл менее 20 МБ.</string>
     <string name="app_font_downloads">Быстрая загрузка шрифтов</string>
     <string name="app_font_checking">Проверка установленного шрифта…</string>
     <string name="app_font_reset">Сбросить шрифт</string>
     <string name="app_font_reset_description">Использовать системный шрифт и удалить импортированный шрифт</string>
     <string name="app_font_downloading">Скачивание %1$s…</string>
     <string name="app_font_active">Активен</string>
-    <string name="app_font_installed">Установлено · Нажмите для использования</string>
+    <string name="app_font_installed">Установлено · Нажмите для использования</string>
     <string name="app_font_download_and_use">Нажмите чтобы скачать и использовать</string>
     <string name="app_font_download_error">Не удалось скачать %1$s. Проверьте ваше подключение и повторите попытку.</string>
     <string name="app_font_import_custom">Импортировать TTF или OTF файл</string>
@@ -563,7 +563,7 @@
     <string name="hide_short_songs">Скрыть короткие песни</string>
     <string name="hide_short_songs_desc">Скрывает превью, аудио Shorts, и другие треки длительностью ниже порога.</string>
     <string name="minimum_song_duration">Мин. длительность песни</string>
-    <string name="minimum_song_duration_desc">Скрывает песни короче %1$d секунд</string>
+    <string name="minimum_song_duration_desc">Скрывает песни короче %1$d секунд</string>
     <string name="block_ai_slop_artists">Заблокировать известных AI-сгенерированных исполнителей</string>
     <string name="block_ai_slop_artists_desc">Скрывает каналы, указанные в списке Override92/AiSList. Список CC BY-NC 4.0 обновляется ежедневно и доступен офлайн.</string>
     <string name="content_filters_artist_display">Отображение исполнителя</string>
@@ -615,7 +615,7 @@
     <string name="updates_title">Обновление приложения</string>
     <string name="updates_check">Проверить на наличие обновлений</string>
     <string name="updates_checking">Проверка обновлений…</string>
-    <string name="updates_no_updates">Ваша версия - актуальная</string>
+    <string name="updates_no_updates">Ваша версия - актуальная</string>
     <string name="updates_error">Не удалось проверить на наличие обновлений</string>
     <string name="updates_status_current">Обновлено до Metrolist %1$s</string>
     <string name="updates_auto_check">Автоматически проверять на наличие обновлений</string>
@@ -758,7 +758,7 @@
     <string name="full_screen">На весь экран</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Войти в Picture-in-Picture</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Войти в полный экран</string>
-    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Автоматический плейлист</string>
     <string name="hidden_item_type_other">Другое</string>
     <string name="history_also_delete_from_youtube">Также удалить из YouTube</string>
@@ -940,7 +940,7 @@
     <string name="statistics_listening_habits">Привычки прослушивания</string>
     <string name="statistics_overview">Обзор</string>
     <string name="statistics_period_summary">В %1$s вы прослушали %2$s, %3$s.</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">Обновить статистику</string>
     <string name="statistics_time">Время</string>
     <string name="statistics_top_albums">Топ альбомы</string>
@@ -1024,10 +1024,10 @@
         <item quantity="other">%1$dм назад</item>
     </plurals>
     <plurals name="hours">
-        <item quantity="one">%1$d час</item>
-        <item quantity="few">%1$d часа</item>
-        <item quantity="many">%1$d часов</item>
-        <item quantity="other">%1$d часов</item>
+        <item quantity="one">%1$d час</item>
+        <item quantity="few">%1$d часа</item>
+        <item quantity="many">%1$d часов</item>
+        <item quantity="other">%1$d часов</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">%1$s раз</item>
@@ -1048,16 +1048,16 @@
         <item quantity="other">Предложить %1$d треков хосту. Только хост может заменить очередь комнаты.</item>
     </plurals>
     <plurals name="minutes">
-        <item quantity="one">%1$d минута</item>
-        <item quantity="few">%1$d минуты</item>
-        <item quantity="many">%1$d минут</item>
-        <item quantity="other">%1$d минут</item>
+        <item quantity="one">%1$d минута</item>
+        <item quantity="few">%1$d минуты</item>
+        <item quantity="many">%1$d минут</item>
+        <item quantity="other">%1$d минут</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="one">%1$d мин</item>
-        <item quantity="few">%1$d мин</item>
-        <item quantity="many">%1$d мин</item>
-        <item quantity="other">%1$d мин</item>
+        <item quantity="one">%1$d мин</item>
+        <item quantity="few">%1$d мин</item>
+        <item quantity="many">%1$d мин</item>
+        <item quantity="other">%1$d мин</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d трек</item>
@@ -1096,10 +1096,10 @@
         <item quantity="other">Удалено %1$d песен из плейлиста</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d с</item>
-        <item quantity="few">%1$d с</item>
-        <item quantity="many">%1$d с</item>
-        <item quantity="other">%1$d с</item>
+        <item quantity="one">%1$d с</item>
+        <item quantity="few">%1$d с</item>
+        <item quantity="many">%1$d с</item>
+        <item quantity="other">%1$d с</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">%1$d песня</item>
@@ -1174,10 +1174,10 @@
     <string name="subscribe">Подписаться</string>
     <string name="subscribed">Вы подписаны</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d секунда</item>
-        <item quantity="few">%1$d секунды</item>
-        <item quantity="many">%1$d секунд</item>
-        <item quantity="other">%1$d секунд</item>
+        <item quantity="one">%1$d секунда</item>
+        <item quantity="few">%1$d секунды</item>
+        <item quantity="many">%1$d секунд</item>
+        <item quantity="other">%1$d секунд</item>
     </plurals>
     <string name="beta_tag">[БЕТА]</string>
     <string name="crossfade">Кроссфейд</string>
@@ -1345,7 +1345,7 @@
     <string name="cd_playback_position">Позиция воспроизведения</string>
     <string name="cd_account_menu">Меню аккаунта</string>
     <string name="playback_error">Ошибка воспроизведения</string>
-    <string name="spotify_login_title">Вход - Spotify</string>
+    <string name="spotify_login_title">Вход - Spotify</string>
     <string name="spotify_login_unavailable">Авторизация Spotify недоступна</string>
     <string name="spotify_webview_not_writable">Авторизация Spotify не может начаться, так как профиль WebView недоступен для записи.</string>
     <string name="spotify_session_read_failed">Не удалось прочесть сессию Spotify.</string>
@@ -1401,7 +1401,7 @@
     <string name="settings_crop_album_art_description">Обрезать обложку альбома под интерфейс плеера</string>
     <string name="settings_solid">Однотонный</string>
     <string name="settings_swap_player_controls">Поменять местами кнопки плеера и информации песни</string>
-    <string name="settings_swap_player_controls_description">Ставит элементы управления плеером в центре, а информацию о песне - слева</string>
+    <string name="settings_swap_player_controls_description">Ставит элементы управления плеером в центре, а информацию о песне - слева</string>
     <string name="settings_rounded_play_button_description">Использует скругленный прямоугольник для основной кнопки проигрывания и паузы</string>
     <string name="settings_artist_sources">Источники изображений исполнителя</string>
     <string name="settings_artist_icon_source">Источник иконки исполнителя</string>
@@ -1409,7 +1409,7 @@
     <string name="settings_artist_banner_source">Источник баннера исполнителя</string>
     <string name="settings_artist_banner_source_description">Выберите источник, используемый для баннера исполнителя</string>
     <string name="settings_artist_source_custom">Пользовательский</string>
-    <string name="settings_seconds_value">%1$d секунд</string>
+    <string name="settings_seconds_value">%1$d секунд</string>
     <string name="settings_playback_speed_locked_listen_together">Скорость воспроизведения фиксирована при использовании Слушать Вместе</string>
     <string name="settings_diagnostic_logging">Диагностическое логирование</string>
     <string name="settings_diagnostic_logging_description">Записывать диагностики приложения в локальный файл лога</string>
@@ -1503,7 +1503,7 @@
     <string name="stats_for_nerds">Статистика для гиков</string>
     <string name="copy_debug_info">Скопировать информацию отладки</string>
     <string name="copy_url_at_current_time">Скопировать URL с текущим временем</string>
-    <string name="offset_ms">%1$d мс</string>
+    <string name="offset_ms">%1$d мс</string>
     <string name="loading_provider_results">Загрузка результатов провайдера…</string>
     <string name="retry_cleanup">Повторить очистку</string>
     <string name="windows_login_helper">Помощник Авторизации Windows</string>
@@ -1592,22 +1592,22 @@
     <string name="shortcuts_volume">Громкость</string>
     <string name="shortcuts_music_video">Клип</string>
     <string name="shortcuts_navigation_interface">Навигация и интерфейс</string>
-    <string name="shortcut_play_pause">Играть / Пауза</string>
-    <string name="shortcut_seek_backward_forward">Перемотать назад / вперед на 5с</string>
+    <string name="shortcut_play_pause">Играть / Пауза</string>
+    <string name="shortcut_seek_backward_forward">Перемотать назад / вперед на 5с</string>
     <string name="shortcut_jump_percent" formatted="false">Перейти к 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Следующий трек</string>
     <string name="shortcut_previous_track">Предыдущий трек</string>
     <string name="shortcut_toggle_shuffle">Переключить перемешивание</string>
     <string name="shortcut_cycle_repeat">Режим цикличного повтора</string>
-    <string name="shortcut_volume_up_down">Увеличение / уменьшение громкости на 10\u0025</string>
-    <string name="shortcut_volume_step">Увеличение / уменьшение шага громкости</string>
-    <string name="shortcut_mute_unmute">Выкл. звук / Вкл. звук</string>
-    <string name="shortcut_toggle_video">Переключить режим видео / просмотра</string>
+    <string name="shortcut_volume_up_down">Увеличение / уменьшение громкости на 10\u0025</string>
+    <string name="shortcut_volume_step">Увеличение / уменьшение шага громкости</string>
+    <string name="shortcut_mute_unmute">Выкл. звук / Вкл. звук</string>
+    <string name="shortcut_toggle_video">Переключить режим видео / просмотра</string>
     <string name="shortcut_toggle_fullscreen_video">Переключить полноэкранное видео</string>
     <string name="shortcut_toggle_captions">Переключить субтитры</string>
     <string name="shortcut_open_search">Открыть поиск</string>
-    <string name="shortcut_toggle_lyrics">Переключить панель / шторку текста</string>
-    <string name="shortcut_toggle_queue">Переключить панель / шторку очереди</string>
+    <string name="shortcut_toggle_lyrics">Переключить панель / шторку текста</string>
+    <string name="shortcut_toggle_queue">Переключить панель / шторку очереди</string>
     <string name="shortcut_open_settings">Открыть настройки</string>
     <string name="shortcut_toggle_shortcuts">Переключить список сочетаний клавиш</string>
     <string name="shortcut_developer_log">Просмотр лога разработчика</string>
@@ -1712,7 +1712,7 @@
     <string name="downloaded_songs_empty">Нет скачанных песен</string>
     <string name="downloaded_songs_empty_hint">Нажмите на кнопку скачивания под любой песней, чтобы сохранить её для офлайн-воспроизведения.</string>
     <string name="cached_songs_title">Кэшированные песни</string>
-    <string name="cached_songs_subtitle">%1$s МБ кэшировано при потоковой передаче</string>
+    <string name="cached_songs_subtitle">%1$s МБ кэшировано при потоковой передаче</string>
     <string name="cached_songs_empty">Нет кэшированных песен</string>
     <string name="cached_songs_empty_hint">Песни закэшированные при воспроизведении появятся здесь.</string>
     <string name="uploaded_songs_title">Загруженные песни</string>
@@ -1739,9 +1739,9 @@
     <string name="tray_show_miniplayer">Показать мини-плеер</string>
     <string name="tray_settings">Настройки</string>
     <string name="tray_quit_metrolist">Выйти из Metrolist</string>
-    <string name="sign_in_discord">Войти - Discord</string>
+    <string name="sign_in_discord">Войти - Discord</string>
     <string name="discord_sign_in_unavailable">Вход в Discord недоступен</string>
-    <string name="sign_in_youtube_music">Войти - YouTube Music</string>
+    <string name="sign_in_youtube_music">Войти - YouTube Music</string>
     <string name="webview_cleanup_failed">Не удалось удалить профиль входа WebView.</string>
     <string name="clearing_signin_session">Очистка незавершенной сессии входа…</string>
     <string name="signin_cleanup_failed">Очистка сессии входа не удалась.</string>
@@ -1831,9 +1831,9 @@
     <string name="amazon_music_login_failed">Ошибка входа в Amazon Music</string>
     <string name="import_notifier_title">Импортирование плейлиста</string>
     <string name="import_status_fetching_metadata">Запрос метаданных плейлиста…</string>
-    <string name="import_status_fetching_tracks">Загрузка треков: %1$d / %2$s…</string>
+    <string name="import_status_fetching_tracks">Загрузка треков: %1$d / %2$s…</string>
     <string name="import_status_matching_tracks_short">Сопоставление %1$d из %2$d…</string>
-    <string name="import_status_saving_tracks">Сохранение в библиотеку: %1$d / %2$d…</string>
+    <string name="import_status_saving_tracks">Сохранение в библиотеку: %1$d / %2$d…</string>
     <string name="import_status_completed">Импорт успешно завершен</string>
     <string name="import_status_failed">Импорт не удался</string>
     <string name="import_notification_channel_name">Импорты плейлиста</string>
@@ -1861,7 +1861,7 @@
     <string name="import_error_invalid_youtube_url">Неверный URL плейлиста YouTube</string>
     <string name="import_error_no_tracks_recognized">Не удалось распознать треки по предоставленному тексту или ссылке</string>
     <string name="import_default_imported_playlist_title">Импортированный плейлист</string>
-    <string name="import_source_text_file">Текст / Файл</string>
+    <string name="import_source_text_file">Текст / Файл</string>
     <string name="import_error_no_tracks_to_import">Нет треков для импорта</string>
     <string name="import_error_no_library_matches">Не удалось сопоставить треки с музыкальной библиотекой</string>
     <string name="import_error_generic">Ошибка импорта</string>
@@ -1871,7 +1871,7 @@
     <string name="subtitles">Субтитры</string>
     <string name="open_miniplayer">Открыть мини-плеер</string>
     <string name="active">Активно</string>
-    <string name="video_stats_video_id_cpn">ID видео / CPN</string>
+    <string name="video_stats_video_id_cpn">ID видео / CPN</string>
     <string name="video_stats_na">Не указано</string>
     <string name="video_stats_close">[x]</string>
     <string name="video_stats_mv_source">Источник клипа</string>
@@ -1885,7 +1885,7 @@
     <string name="video_stats_color_space">Цветовое пространство</string>
     <string name="video_stats_stream_source">Источник потока</string>
     <string name="video_stats_media_stream">Медиапоток</string>
-    <string name="video_stats_position_vol">Позиция / Громкость</string>
+    <string name="video_stats_position_vol">Позиция / Громкость</string>
     <string name="video_stats_date">Дата</string>
     <string name="album_type">Альбом</string>
     <string name="music_video_type">Клип</string>
@@ -1894,8 +1894,8 @@
     <string name="playlist_type">Плейлист</string>
     <string name="favorites">Любимые</string>
     <string name="user">Пользователь</string>
-    <string name="bitrate_value">%1$d кбит/с</string>
-    <string name="sample_rate_value">%1$d Гц</string>
+    <string name="bitrate_value">%1$d кбит/с</string>
+    <string name="sample_rate_value">%1$d Гц</string>
     <string name="import_error_unsupported_playlist_entries">Этот плейлист содержит локальные файлы или прямые ссылки, к которым Android не может получить доступ. Импортируйте плейлист со ссылками YouTube или выберите локальные файлы на компьютере.</string>
     <string name="import_error_local_files_require_local_playlist">Локальные аудиофайлы можно импортировать только в локальный плейлист.</string>
     <string name="import_error_file_read_failed">Не удалось прочитать файл плейлиста. Выберите его снова и предоставьте доступ к файлу.</string>
@@ -1922,7 +1922,7 @@
     <string name="device_connect_device_type_android_auto">Android Auto</string>
     <string name="device_connect_device_type_wear_os">Wear OS</string>
     <string name="device_connect_device_type_ios">iOS</string>
-    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
     <string name="device_connect_available">Доступно</string>
     <string name="settings_disable_wayland_fix_description">Выключает автоматическое определение масштабирования для сессий Wayland. Требуется перезапуск.</string>
     <string name="device_connect_signed_out_pairing">Вышли: сравните код сопряжения на обоих устройствах перед подтверждением.</string>
@@ -1947,7 +1947,7 @@
     <string name="canvas_source_youtube_music_video">YouTube клип</string>
     <string name="seek_duration_description_android">Количество секунд перемотки при двойном нажатии на обложку или использовании кнопок перемотки</string>
     <string name="seek_duration_description_skip_controls">Количество секунд перемотки при использовании кнопок перемотки</string>
-    <string name="seek_feedback_seconds">%1$d с</string>
+    <string name="seek_feedback_seconds">%1$d с</string>
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="keep_screen_on">Не гасить экран</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
@@ -2002,8 +2002,8 @@
     <string name="file_size_unit_terabyte">ТБ</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d мс</string>
-    <string name="lyrics_offset_increase">+%1$d мс</string>
+    <string name="lyrics_offset_decrease">−%1$d мс</string>
+    <string name="lyrics_offset_increase">+%1$d мс</string>
     <string name="milliseconds_unit">мс</string>
     <string name="playlist_add_progress">Обработано %1$d из %2$d треков</string>
     <string name="playlist_add_stopped">Добавлено или уже присутствует: %1$d треков; добавление %2$d треков остаётся неподтверждённым. Добавленные треки сохранены.</string>
@@ -2011,7 +2011,7 @@
     <string name="upload_sign_in_required">Войдите в YouTube Music перед загрузкой песен.</string>
     <string name="upload_unsupported_type">Неподдерживаемый тип файла. Используйте mp3, m4a, wma, flac или ogg.</string>
     <string name="upload_empty_file">Выбранный файл пуст или его размер недоступен.</string>
-    <string name="upload_too_large">Размер файлов для загрузки в YouTube Music должен быть меньше 300 МБ.</string>
+    <string name="upload_too_large">Размер файлов для загрузки в YouTube Music должен быть меньше 300 МБ.</string>
     <string name="upload_http_error">Загрузка не удалась (%1$d).</string>
     <string name="upload_already_exists">Эта песня уже есть в ваших загрузках YouTube Music.</string>
     <string name="delete_upload">Удалить загрузку</string>
@@ -2062,13 +2062,13 @@
     <string name="webkit_install_command">Установите командой:\n%1$s</string>
     <string name="webkit_appimage_hint">Сборки AppImage также используют системные библиотеки WebKitGTK для входа.</string>
     <string name="search_history_keyboard_hint">Выбирайте с помощью ↑/↓, нажмите Enter для поиска или Delete для удаления.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d кбит/с)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d кбит/с)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (оптимальное: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s номинально</string>
-    <string name="video_stats_dropped_frames_value">Пропущено %1$d / %2$d (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s мс (PTS: %2$s | Аудио: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s мс</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s МБ (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s номинально</string>
+    <string name="video_stats_dropped_frames_value">Пропущено %1$d / %2$d (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s мс (PTS: %2$s | Аудио: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s мс</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s МБ (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Громкость: %2$s</string>
     <string name="download_folder_unavailable">Не удалось использовать эту папку. Выберите папку с правом записи, к которой система или песочница разрешает доступ Metrolist.</string>
     <string name="window_maximize">Развернуть</string>
@@ -2128,14 +2128,14 @@
     <string name="search_history_removal_failed">Не удалось очистить историю поиска аккаунта. Повторите попытку после подключения к сети.</string>
     <string name="ios_song_cache_transfer_description">После окончания песни скачивать отдельную копию для воспроизведения не в сети. Это расходует дополнительный трафик.</string>
     <string name="top_period_all_time">За всё время</string>
-    <string name="top_period_past_24_hours">За последние 24 часа</string>
+    <string name="top_period_past_24_hours">За последние 24 часа</string>
     <string name="top_period_past_week">За последнюю неделю</string>
     <string name="top_period_past_month">За последний месяц</string>
     <string name="top_period_past_year">За последний год</string>
     <string name="new_badge">Новое</string>
     <string name="onboarding_notification_new_releases">Новые уведомления о релизах (скоро)</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Гц</string>
+    <string name="metroeq_frequency_value">%1$s Гц</string>
     <string name="sponsorblock_podcasts">SponsorBlock (подкасты)</string>
     <string name="sponsorblock_podcasts_description">Пропускать спонсорские вставки, саморекламу и призывы к взаимодействию только в эпизодах подкастов. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Рекламный сегмент пропущен</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="bitrate_value">%1$d کلو بٹ/سیکنڈ</string>
-    <string name="sample_rate_value">%1$d ہرٹز</string>
+    <string name="bitrate_value">%1$d کلو بٹ/سیکنڈ</string>
+    <string name="sample_rate_value">%1$d ہرٹز</string>
     <string name="import_error_unsupported_playlist_entries">اس پلے لسٹ میں مقامی فائلیں یا براہ راست روابط ہیں جن تک Android رسائی حاصل نہیں کر سکتا۔ YouTube روابط والی پلے لسٹ درآمد کریں، یا ڈیسک ٹاپ پر مقامی فائلیں منتخب کریں۔</string>
     <string name="import_error_local_files_require_local_playlist">مقامی آڈیو فائلیں صرف مقامی پلے لسٹ میں درآمد کی جا سکتی ہیں۔</string>
     <string name="import_error_file_read_failed">پلے لسٹ فائل پڑھی نہیں جا سکی۔ اسے دوبارہ منتخب کریں اور فائل تک رسائی کی اجازت دیں۔</string>
@@ -96,8 +96,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ملی سیکنڈ</string>
-    <string name="lyrics_offset_increase">+%1$d ملی سیکنڈ</string>
+    <string name="lyrics_offset_decrease">−%1$d ملی سیکنڈ</string>
+    <string name="lyrics_offset_increase">+%1$d ملی سیکنڈ</string>
     <string name="milliseconds_unit">ملی سیکنڈ</string>
     <string name="playlist_add_progress">%2$d میں سے %1$d گانوں پر کارروائی مکمل ہوئی</string>
     <string name="playlist_add_stopped">%1$d گانے شامل ہو گئے ہیں یا پہلے سے موجود ہیں؛ %2$d گانوں کے شامل ہونے کی ابھی تصدیق نہیں ہوئی۔ شامل کیے گئے گانے برقرار ہیں۔</string>
@@ -105,7 +105,7 @@
     <string name="upload_sign_in_required">گانے اپ لوڈ کرنے سے پہلے YouTube Music میں سائن ان کریں۔</string>
     <string name="upload_unsupported_type">اس قسم کی فائل کی معاونت نہیں ہے۔ mp3، m4a، wma، flac یا ogg استعمال کریں۔</string>
     <string name="upload_empty_file">منتخب فائل خالی ہے یا اس کا حجم دستیاب نہیں ہے۔</string>
-    <string name="upload_too_large">YouTube Music پر اپ لوڈ کی جانے والی فائلوں کا حجم 300 MB سے کم ہونا چاہیے۔</string>
+    <string name="upload_too_large">YouTube Music پر اپ لوڈ کی جانے والی فائلوں کا حجم 300 MB سے کم ہونا چاہیے۔</string>
     <string name="upload_http_error">اپ لوڈ ناکام ہو گیا (%1$d)۔</string>
     <string name="upload_already_exists">یہ گانا پہلے ہی آپ کے YouTube Music اپ لوڈز میں موجود ہے۔</string>
     <string name="delete_upload">اپ لوڈ حذف کریں</string>
@@ -154,13 +154,13 @@
     <string name="webkit_install_command">اس کمانڈ سے انسٹال کریں:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage ورژن بھی سائن ان کے لیے سسٹم کی WebKitGTK لائبریریاں استعمال کرتے ہیں۔</string>
     <string name="search_history_keyboard_hint">منتخب کرنے کے لیے ↑/↓، تلاش کے لیے Enter یا ہٹانے کے لیے Delete استعمال کریں۔</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d کلو بٹ/سیکنڈ)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d کلو بٹ/سیکنڈ)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (بہترین: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s اسمی</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d فریم چھوٹ گئے (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ملی سیکنڈ (PTS: %2$s | آڈیو: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ملی سیکنڈ</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s ایم بی (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s اسمی</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d فریم چھوٹ گئے (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ملی سیکنڈ (PTS: %2$s | آڈیو: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ملی سیکنڈ</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s ایم بی (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | آواز: %2$s</string>
     <string name="download_folder_unavailable">یہ فولڈر استعمال نہیں ہو سکا۔ لکھنے کی اجازت والا ایسا فولڈر منتخب کریں جس تک سسٹم یا سینڈ باکس Metrolist کو رسائی دیتا ہو۔</string>
     <string name="window_maximize">زیادہ سے زیادہ بڑا کریں</string>
@@ -218,7 +218,7 @@
     <string name="search_history_removal_failed">اکاؤنٹ کی تلاش کی سرگزشت صاف نہیں ہو سکی۔ انٹرنیٹ سے جڑ کر دوبارہ کوشش کریں۔</string>
     <string name="ios_song_cache_transfer_description">گانا ختم ہونے کے بعد آف لائن سننے کے لیے الگ نقل ڈاؤن لوڈ کریں۔ اس میں اضافی ڈیٹا استعمال ہوتا ہے۔</string>
     <string name="top_period_all_time">اب تک</string>
-    <string name="top_period_past_24_hours">گزشتہ 24 گھنٹے</string>
+    <string name="top_period_past_24_hours">گزشتہ 24 گھنٹے</string>
     <string name="top_period_past_week">گزشتہ ہفتہ</string>
     <string name="top_period_past_month">گزشتہ مہینہ</string>
     <string name="top_period_past_year">گزشتہ سال</string>
@@ -254,7 +254,7 @@
     <string name="start_typing_to_search_music">YouTube Music پر تلاش کرنے کے لیے ٹائپ کرنا شروع کریں</string>
     <string name="filter_episodes">اقساط</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s ہرٹز</string>
+    <string name="metroeq_frequency_value">%1$s ہرٹز</string>
     <string name="sponsorblock_podcasts">SponsorBlock (پوڈکاسٹ)</string>
     <string name="sponsorblock_podcasts_description">صرف پوڈکاسٹ اقساط میں اسپانسرز، ذاتی تشہیر اور ردعمل کی درخواستیں چھوڑیں۔ (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">تشہیری حصہ چھوڑ دیا گیا</string>

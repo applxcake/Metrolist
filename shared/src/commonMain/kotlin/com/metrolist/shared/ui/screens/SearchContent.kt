@@ -2103,14 +2103,14 @@ private fun searchItemSubtitle(
                 item.artists.joinToString(", ") { it.displayName }.takeIf { it.isNotBlank() },
                 item.duration?.let { formatDuration(it * 1000) },
                 item.playCountText,
-            ).joinToString(" · ")
+            ).joinToString(" ·\u00a0")
         }
 
         is AlbumItem -> {
             listOfNotNull(
                 item.artists.joinToString(", ") { it.displayName }.takeIf { it.isNotBlank() },
                 item.year,
-            ).joinToString(" · ")
+            ).joinToString(" ·\u00a0")
         }
 
         is ArtistItem -> {
@@ -2118,11 +2118,11 @@ private fun searchItemSubtitle(
         }
 
         is PlaylistItem -> {
-            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount).joinToString(" · ")
+            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount).joinToString(" ·\u00a0")
         }
 
         is PodcastItem -> {
-            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.episodeCount).joinToString(" · ")
+            listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.episodeCount).joinToString(" ·\u00a0")
         }
 
         is EpisodeItem -> {
@@ -2130,7 +2130,7 @@ private fun searchItemSubtitle(
                 item.author?.displayName,
                 item.publishDateText,
                 item.duration?.let { formatDuration(it * 1000) },
-            ).joinToString(" · ")
+            ).joinToString(" ·\u00a0")
         }
 
         else -> {
@@ -2152,7 +2152,7 @@ private fun quickSearchItemSubtitle(
             is EpisodeItem -> text.episode
             else -> null
         }
-    return listOfNotNull(type, searchItemSubtitle(item, text).takeIf { it.isNotBlank() }).joinToString(" · ")
+    return listOfNotNull(type, searchItemSubtitle(item, text).takeIf { it.isNotBlank() }).joinToString(" ·\u00a0")
 }
 
 @Composable

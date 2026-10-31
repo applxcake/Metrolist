@@ -83,16 +83,16 @@
         <item quantity="other">%1$d албуми</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d седмица</item>
-        <item quantity="other">%1$d седмици</item>
+        <item quantity="one">%1$d седмица</item>
+        <item quantity="other">%1$d седмици</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d месец</item>
-        <item quantity="other">%1$d месеци</item>
+        <item quantity="one">%1$d месец</item>
+        <item quantity="other">%1$d месеци</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d година</item>
-        <item quantity="other">%1$d години</item>
+        <item quantity="one">%1$d година</item>
+        <item quantity="other">%1$d години</item>
     </plurals>
     <string name="undo">Отмяна</string>
     <string name="lyrics_not_found">Текстът не е намерен</string>
@@ -170,8 +170,8 @@
     <string name="remove_from_playlist">Премахни от плейлиста</string>
     <string name="radio">Радио</string>
     <string name="imported_playlist">Внесен плейлист</string>
-    <string name="bitrate_value">%1$d кбит/с</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d кбит/с</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Този плейлист съдържа локални файлове или директни връзки, до които Android няма достъп. Импортирайте плейлист с връзки към YouTube или изберете локалните файлове на настолен компютър.</string>
     <string name="import_error_local_files_require_local_playlist">Локалните аудиофайлове могат да се импортират само в локален плейлист.</string>
     <string name="import_error_file_read_failed">Файлът на плейлиста не можа да бъде прочетен. Изберете го отново и разрешете достъп до файла.</string>
@@ -273,8 +273,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d мс</string>
-    <string name="lyrics_offset_increase">+%1$d мс</string>
+    <string name="lyrics_offset_decrease">−%1$d мс</string>
+    <string name="lyrics_offset_increase">+%1$d мс</string>
     <string name="milliseconds_unit">мс</string>
     <string name="playlist_add_progress">Обработени са %1$d от %2$d песни</string>
     <string name="playlist_add_stopped">Добавени или вече налични: %1$d песни; добавянето на %2$d песни остава непотвърдено. Успешно добавените песни са запазени.</string>
@@ -282,7 +282,7 @@
     <string name="upload_sign_in_required">Влезте в YouTube Music, преди да качвате песни.</string>
     <string name="upload_unsupported_type">Неподдържан тип файл. Използвайте mp3, m4a, wma, flac или ogg.</string>
     <string name="upload_empty_file">Избраният файл е празен или размерът му е недостъпен.</string>
-    <string name="upload_too_large">Файловете за качване в YouTube Music трябва да са по-малки от 300 MB.</string>
+    <string name="upload_too_large">Файловете за качване в YouTube Music трябва да са по-малки от 300 MB.</string>
     <string name="upload_http_error">Качването е неуспешно (%1$d).</string>
     <string name="upload_already_exists">Тази песен вече е във вашите качвания в YouTube Music.</string>
     <string name="delete_upload">Изтриване на качването</string>
@@ -333,13 +333,13 @@
     <string name="webkit_install_command">Инсталирайте с:\n%1$s</string>
     <string name="webkit_appimage_hint">Версиите AppImage също използват системните библиотеки WebKitGTK за влизане.</string>
     <string name="search_history_keyboard_hint">Използвайте ↑/↓ за избор, Enter за търсене или Delete за премахване.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d кбит/с)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d кбит/с)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (оптимална: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s номинални</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d пропуснати (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s мс (PTS: %2$s | Звук: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s мс</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s МБ (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s номинални</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d пропуснати (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s мс (PTS: %2$s | Звук: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s мс</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s МБ (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Сила на звука: %2$s</string>
     <string name="download_folder_unavailable">Тази папка не може да се използва. Изберете папка с право на запис, до която системата или изолираната среда позволява достъп на Metrolist.</string>
     <string name="window_maximize">Увеличаване</string>
@@ -397,7 +397,7 @@
     <string name="search_history_removal_failed">Историята на търсене в профила не можа да бъде изчистена. Опитайте отново, когато имате връзка.</string>
     <string name="ios_song_cache_transfer_description">След края на песента изтегля отделно копие за слушане без интернет. Това използва допълнителен трафик.</string>
     <string name="top_period_all_time">За цялото време</string>
-    <string name="top_period_past_24_hours">Последните 24 часа</string>
+    <string name="top_period_past_24_hours">Последните 24 часа</string>
     <string name="top_period_past_week">Последната седмица</string>
     <string name="top_period_past_month">Последния месец</string>
     <string name="top_period_past_year">Последната година</string>
@@ -433,7 +433,7 @@
     <string name="start_typing_to_search_music">Започнете да пишете, за да търсите в YouTube Music</string>
     <string name="filter_episodes">Епизоди</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (подкасти)</string>
     <string name="sponsorblock_podcasts_description">Пропускане на спонсори, самореклама и призиви за взаимодействие само в епизоди на подкасти. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Промоционалният сегмент е пропуснат</string>

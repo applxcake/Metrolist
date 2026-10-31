@@ -77,7 +77,7 @@
     <string name="bitrate">Kadar bit</string>
     <string name="sample_rate">Kadar sampel</string>
     <string name="loudness">Kelantangan</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Kelantangan</string>
     <string name="file_size">Saiz fail</string>
     <string name="unknown">Tidak diketahui</string>
@@ -101,18 +101,18 @@
         <item quantity="other">%1$d album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="other">%1$d minggu</item>
+        <item quantity="other">%1$d minggu</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="other">%1$d bulan</item>
+        <item quantity="other">%1$d bulan</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="other">%1$d tahun</item>
+        <item quantity="other">%1$d tahun</item>
     </plurals>
     <string name="undo">Buat asal</string>
     <string name="lyrics_not_found">Lirik tidak ditemui</string>
     <string name="sleep_timer">Pemasa tidur</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Tamat lagu semasa</string>
     <string name="sleep_timer_fade_out">Audio pudar</string>
     <string name="sleep_timer_fade_out_enabled">Audio akan pudar pada minit terakhir</string>
@@ -128,7 +128,7 @@
     <string name="queue_loading">Memuatkan giliran…</string>
     <string name="calculating">Mengira…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="other">%1$d trek · %2$s</item>
+        <item quantity="other">%1$d trek · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Dicadangkan</string>
     <string name="playback_notification_channel_name">Main balik</string>
@@ -298,7 +298,7 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Gaya</string>
     <string name="appearance_app_icon">Ikon aplikasi</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Ikon alternatif oleh Kayé (@thy_k di Discord)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Gunakan skema warna Material yang dijana</string>
@@ -323,14 +323,14 @@
     <string name="app_font_picker_desc">Pilih fail TTF atau OTF. Metrolist menyalinnya ke storan aplikasi peribadi.</string>
     <string name="app_font_system">Sistem lalai</string>
     <string name="app_font_applied">Menggunakan %1$s</string>
-    <string name="app_font_invalid">Tidak dapat menggunakan fon itu. Pilih fail TTF atau OTF yang sah yang lebih kecil daripada 20 MB.</string>
+    <string name="app_font_invalid">Tidak dapat menggunakan fon itu. Pilih fail TTF atau OTF yang sah yang lebih kecil daripada 20 MB.</string>
     <string name="app_font_downloads">Muat turun fon pantas</string>
     <string name="app_font_checking">Memeriksa fon yang dipasang…</string>
     <string name="app_font_reset">Tetapkan semula fon</string>
     <string name="app_font_reset_description">Gunakan fon sistem dan alih keluar fon yang diimport</string>
     <string name="app_font_downloading">Memuat turun %1$s…</string>
     <string name="app_font_active">Aktif</string>
-    <string name="app_font_installed">Dipasang · Ketik untuk digunakan</string>
+    <string name="app_font_installed">Dipasang · Ketik untuk digunakan</string>
     <string name="app_font_download_and_use">Ketik untuk memuat turun dan menggunakan</string>
     <string name="app_font_download_error">Tidak dapat memuat turun %1$s. Semak sambungan anda dan cuba lagi.</string>
     <string name="app_font_import_custom">Import fail TTF atau OTF</string>
@@ -438,7 +438,7 @@
     <string name="spotify_sign_in">Log masuk ke Spotify</string>
     <string name="spotify_sign_in_again">Log masuk semula</string>
     <string name="spotify_choose_playlists_supporting">Pilih senarai main yang ingin anda masukkan ke dalam Metrolist.</string>
-    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <string name="spotify_track_limit_warning">Import Spotify dihadkan kepada 5,000 trek pertama dalam setiap senarai main.</string>
     <string name="spotify_login_page_failed">Tidak dapat memuatkan daftar masuk Spotify: %1$s</string>
     <string name="import_playlist">Import senarai lagu</string>
@@ -502,7 +502,7 @@
     <string name="hide_short_songs">Sembunyikan lagu pendek</string>
     <string name="hide_short_songs_desc">Sembunyikan pratonton, audio Shorts dan trek lain di bawah ambang tempoh.</string>
     <string name="minimum_song_duration">Tempoh minimum lagu</string>
-    <string name="minimum_song_duration_desc">Sembunyikan lagu yang lebih pendek daripada %1$d saat</string>
+    <string name="minimum_song_duration_desc">Sembunyikan lagu yang lebih pendek daripada %1$d saat</string>
     <string name="block_ai_slop_artists">Sekat artis yang dijana AI yang diketahui</string>
     <string name="block_ai_slop_artists_desc">Sembunyikan saluran yang disenaraikan oleh Override92/AiSList. Senarai CC BY-NC 4.0 disegarkan setiap hari dan kekal tersedia di luar talian.</string>
     <string name="content_filters_artist_display">Paparan artis</string>
@@ -695,7 +695,7 @@
     <string name="full_screen">Skrin penuh</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Masukkan Gambar-dalam-Gambar</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Masuk ke skrin penuh</string>
-    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Senarai main automatik</string>
     <string name="hidden_item_type_other">Lain-lain</string>
     <string name="history_also_delete_from_youtube">Padam juga dari YouTube</string>
@@ -904,8 +904,8 @@
     <string name="token_adv_login_description">Gunakan ini hanya jika log masuk YouTube standard tidak berfungsi. Tampalkan token InnerTube yang lengkap untuk log masuk atau gantikan token yang disimpan pada peranti ini.</string>
     <string name="downloading">Memuat turun</string>
     <string name="remove_from_playlist">Buang dari senarai lagu</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Senarai main ini mengandungi fail setempat atau pautan terus yang tidak dapat dicapai oleh Android. Import senarai main dengan pautan YouTube atau pilih fail setempat pada desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Fail audio setempat hanya boleh diimport ke senarai main setempat.</string>
     <string name="import_error_file_read_failed">Fail senarai main tidak dapat dibaca. Pilih sekali lagi dan benarkan akses fail.</string>
@@ -985,8 +985,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">%1$d daripada %2$d trek telah diproses</string>
     <string name="playlist_add_stopped">%1$d trek telah ditambah atau sudah ada; penambahan %2$d trek masih belum disahkan. Trek yang berjaya ditambah telah dikekalkan.</string>
@@ -994,7 +994,7 @@
     <string name="upload_sign_in_required">Log masuk ke YouTube Music sebelum memuat naik lagu.</string>
     <string name="upload_unsupported_type">Jenis fail tidak disokong. Gunakan mp3, m4a, wma, flac atau ogg.</string>
     <string name="upload_empty_file">Fail yang dipilih kosong atau saiznya tidak tersedia.</string>
-    <string name="upload_too_large">Fail yang dimuat naik ke YouTube Music mestilah lebih kecil daripada 300 MB.</string>
+    <string name="upload_too_large">Fail yang dimuat naik ke YouTube Music mestilah lebih kecil daripada 300 MB.</string>
     <string name="upload_http_error">Muat naik gagal (%1$d).</string>
     <string name="upload_already_exists">Lagu ini sudah ada dalam muat naik YouTube Music anda.</string>
     <string name="delete_upload">Padam muat naik</string>
@@ -1045,13 +1045,13 @@
     <string name="webkit_install_command">Pasang dengan:\n%1$s</string>
     <string name="webkit_appimage_hint">Binaan AppImage juga menggunakan pustaka WebKitGTK sistem untuk log masuk.</string>
     <string name="search_history_keyboard_hint">Gunakan ↑/↓ untuk memilih, Enter untuk mencari, atau Delete untuk membuang.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Optimum: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d bingkai digugurkan (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d bingkai digugurkan (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Kelantangan: %2$s</string>
     <string name="download_folder_unavailable">Tidak dapat menggunakan folder ini. Pilih folder boleh tulis yang dibenarkan oleh sistem atau persekitaran terasing untuk diakses oleh Metrolist.</string>
     <string name="window_maximize">Maksimumkan</string>
@@ -1108,7 +1108,7 @@
     <string name="search_history_removal_failed">Tidak dapat memadam sejarah carian akaun. Sila cuba lagi apabila disambungkan.</string>
     <string name="ios_song_cache_transfer_description">Selepas lagu tamat, muat turun salinan berasingan untuk main balik luar talian. Ini menggunakan data tambahan.</string>
     <string name="top_period_all_time">Sepanjang masa</string>
-    <string name="top_period_past_24_hours">24 jam lalu</string>
+    <string name="top_period_past_24_hours">24 jam lalu</string>
     <string name="top_period_past_week">Minggu lalu</string>
     <string name="top_period_past_month">Bulan lalu</string>
     <string name="top_period_past_year">Tahun lalu</string>
@@ -1144,7 +1144,7 @@
     <string name="start_typing_to_search_music">Mula menaip untuk mencari di YouTube Music</string>
     <string name="filter_episodes">Episod</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcast)</string>
     <string name="sponsorblock_podcasts_description">Langkau penaja, promosi diri dan ajakan berinteraksi dalam episod podcast sahaja. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Segmen promosi dilangkau</string>

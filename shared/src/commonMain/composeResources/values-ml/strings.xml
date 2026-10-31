@@ -83,16 +83,16 @@
         <item quantity="other">%1$d ആൽബങ്ങൾ</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d ആഴ്ച</item>
-        <item quantity="other">%1$d ആഴ്ചകൾ</item>
+        <item quantity="one">%1$d ആഴ്ച</item>
+        <item quantity="other">%1$d ആഴ്ചകൾ</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d മാസം</item>
-        <item quantity="other">%1$d മാസങ്ങൾ</item>
+        <item quantity="one">%1$d മാസം</item>
+        <item quantity="other">%1$d മാസങ്ങൾ</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d വർഷം</item>
-        <item quantity="other">%1$d വർഷങ്ങൾ</item>
+        <item quantity="one">%1$d വർഷം</item>
+        <item quantity="other">%1$d വർഷങ്ങൾ</item>
     </plurals>
     <string name="undo">പഴയപടിയാക്കുക</string>
     <string name="lyrics_not_found">വരികൾ കണ്ടുപിടിക്കാനായില്ല</string>
@@ -170,8 +170,8 @@
     <string name="remove_from_playlist">പ്ലേലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യുക</string>
     <string name="radio">റേഡിയോ</string>
     <string name="imported_playlist">കൊണ്ടുവന്ന പ്ലേലിസ്റ്റ്</string>
-    <string name="bitrate_value">%1$d കിലോബിറ്റ്/സെക്കൻഡ്</string>
-    <string name="sample_rate_value">%1$d ഹെർട്സ്</string>
+    <string name="bitrate_value">%1$d കിലോബിറ്റ്/സെക്കൻഡ്</string>
+    <string name="sample_rate_value">%1$d ഹെർട്സ്</string>
     <string name="import_error_unsupported_playlist_entries">Android-ന് ആക്‌സസ് ചെയ്യാനാകാത്ത ലോക്കൽ ഫയലുകളോ നേരിട്ടുള്ള ലിങ്കുകളോ ഈ പ്ലേലിസ്റ്റിലുണ്ട്. YouTube ലിങ്കുകളുള്ള പ്ലേലിസ്റ്റ് ഇറക്കുമതി ചെയ്യുക, അല്ലെങ്കിൽ ഡെസ്‌ക്‌ടോപ്പിൽ ലോക്കൽ ഫയലുകൾ തിരഞ്ഞെടുക്കുക.</string>
     <string name="import_error_local_files_require_local_playlist">ലോക്കൽ ഓഡിയോ ഫയലുകൾ ഒരു ലോക്കൽ പ്ലേലിസ്റ്റിലേക്ക് മാത്രമേ ഇറക്കുമതി ചെയ്യാനാകൂ.</string>
     <string name="import_error_file_read_failed">പ്ലേലിസ്റ്റ് ഫയൽ വായിക്കാനായില്ല. അത് വീണ്ടും തിരഞ്ഞെടുത്ത് ഫയൽ ആക്‌സസ് അനുവദിക്കുക.</string>
@@ -263,8 +263,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d മില്ലിസെക്കൻഡ്</string>
-    <string name="lyrics_offset_increase">+%1$d മില്ലിസെക്കൻഡ്</string>
+    <string name="lyrics_offset_decrease">−%1$d മില്ലിസെക്കൻഡ്</string>
+    <string name="lyrics_offset_increase">+%1$d മില്ലിസെക്കൻഡ്</string>
     <string name="milliseconds_unit">മില്ലിസെക്കൻഡ്</string>
     <string name="playlist_add_progress">%2$d പാട്ടുകളിൽ %1$d എണ്ണം പ്രോസസ്സ് ചെയ്തു</string>
     <string name="playlist_add_stopped">%1$d പാട്ടുകൾ ചേർത്തു അല്ലെങ്കിൽ നേരത്തേ തന്നെ ഉണ്ട്; %2$d പാട്ടുകൾ ചേർത്തതായി ഇനിയും സ്ഥിരീകരിച്ചിട്ടില്ല. ചേർത്ത പാട്ടുകൾ നിലനിർത്തിയിട്ടുണ്ട്.</string>
@@ -272,7 +272,7 @@
     <string name="upload_sign_in_required">പാട്ടുകൾ അപ്‌ലോഡ് ചെയ്യുന്നതിന് മുമ്പ് YouTube Music-ൽ ലോഗിൻ ചെയ്യുക.</string>
     <string name="upload_unsupported_type">ഈ ഫയൽ തരം പിന്തുണയ്ക്കുന്നില്ല. mp3, m4a, wma, flac അല്ലെങ്കിൽ ogg ഉപയോഗിക്കുക.</string>
     <string name="upload_empty_file">തിരഞ്ഞെടുത്ത ഫയൽ ശൂന്യമാണ് അല്ലെങ്കിൽ അതിന്റെ വലുപ്പം ലഭ്യമല്ല.</string>
-    <string name="upload_too_large">YouTube Music-ലേക്ക് അപ്‌ലോഡ് ചെയ്യുന്ന ഫയലുകളുടെ വലുപ്പം 300 MB-യിൽ കുറവായിരിക്കണം.</string>
+    <string name="upload_too_large">YouTube Music-ലേക്ക് അപ്‌ലോഡ് ചെയ്യുന്ന ഫയലുകളുടെ വലുപ്പം 300 MB-യിൽ കുറവായിരിക്കണം.</string>
     <string name="upload_http_error">അപ്‌ലോഡ് പരാജയപ്പെട്ടു (%1$d).</string>
     <string name="upload_already_exists">ഈ ഗാനം ഇതിനകം നിങ്ങളുടെ YouTube Music അപ്‌ലോഡുകളിൽ ഉണ്ട്.</string>
     <string name="delete_upload">അപ്‌ലോഡ് ഇല്ലാതാക്കുക</string>
@@ -321,13 +321,13 @@
     <string name="webkit_install_command">ഇത് ഉപയോഗിച്ച് ഇൻസ്റ്റാൾ ചെയ്യുക:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage പതിപ്പുകളും പ്രവേശനത്തിനായി സിസ്റ്റത്തിലെ WebKitGTK ലൈബ്രറികൾ ഉപയോഗിക്കുന്നു.</string>
     <string name="search_history_keyboard_hint">തിരഞ്ഞെടുക്കാൻ ↑/↓, തിരയാൻ Enter, നീക്കാൻ Delete എന്നിവ ഉപയോഗിക്കുക.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (ഏറ്റവും അനുയോജ്യം: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s നാമമാത്രം</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d നഷ്ടപ്പെട്ടു (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | ഓഡിയോ: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s നാമമാത്രം</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d നഷ്ടപ്പെട്ടു (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | ഓഡിയോ: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | ശബ്ദനില: %2$s</string>
     <string name="download_folder_unavailable">ഈ ഫോൾഡർ ഉപയോഗിക്കാനായില്ല. Metrolist-ന് പ്രവേശിക്കാൻ സിസ്റ്റമോ ഒറ്റപ്പെട്ട പ്രവർത്തനപരിസരമോ അനുവദിക്കുന്ന, എഴുതാൻ കഴിയുന്ന ഫോൾഡർ തിരഞ്ഞെടുക്കുക.</string>
     <string name="window_maximize">വലുതാക്കുക</string>
@@ -385,7 +385,7 @@
     <string name="search_history_removal_failed">അക്കൗണ്ടിന്റെ തിരയൽ ചരിത്രം മായ്ക്കാനായില്ല. ഇന്റർനെറ്റിൽ കണക്റ്റ് ചെയ്തശേഷം വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="ios_song_cache_transfer_description">ഒരു പാട്ട് കഴിഞ്ഞാൽ, ഓഫ്‌ലൈനിൽ പ്ലേ ചെയ്യാൻ ഒരു പ്രത്യേക പകർപ്പ് ഡൗൺലോഡ് ചെയ്യുക. ഇതിന് അധിക ഡാറ്റ ഉപയോഗിക്കും.</string>
     <string name="top_period_all_time">എല്ലാ കാലത്തെയും</string>
-    <string name="top_period_past_24_hours">കഴിഞ്ഞ 24 മണിക്കൂർ</string>
+    <string name="top_period_past_24_hours">കഴിഞ്ഞ 24 മണിക്കൂർ</string>
     <string name="top_period_past_week">കഴിഞ്ഞ ആഴ്‌ച</string>
     <string name="top_period_past_month">കഴിഞ്ഞ മാസം</string>
     <string name="top_period_past_year">കഴിഞ്ഞ വർഷം</string>
@@ -421,7 +421,7 @@
     <string name="start_typing_to_search_music">YouTube Music-ൽ തിരയാൻ ടൈപ്പ് ചെയ്യാൻ തുടങ്ങുക</string>
     <string name="filter_episodes">എപ്പിസോഡുകൾ</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s ഹെർട്സ്</string>
+    <string name="metroeq_frequency_value">%1$s ഹെർട്സ്</string>
     <string name="sponsorblock_podcasts">SponsorBlock (പോഡ്‌കാസ്റ്റുകൾ)</string>
     <string name="sponsorblock_podcasts_description">പോഡ്‌കാസ്റ്റ് എപ്പിസോഡുകളിൽ മാത്രം സ്പോൺസർമാർ, സ്വയംപ്രചാരണം, പ്രതികരണ അഭ്യർത്ഥനകൾ എന്നിവ ഒഴിവാക്കുക. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">പ്രചാരണ ഭാഗം ഒഴിവാക്കി</string>

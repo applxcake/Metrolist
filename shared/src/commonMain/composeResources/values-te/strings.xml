@@ -82,7 +82,7 @@
     <string name="bitrate">బిట్రేట్</string>
     <string name="sample_rate">మాదిరి రేటు</string>
     <string name="loudness">ధ్వని తీవ్రత</string>
-    <string name="loudness_value">%1$s డిబి</string>
+    <string name="loudness_value">%1$s డిబి</string>
     <string name="volume">ధ్వని</string>
     <string name="file_size">ఫైల్ పరిమాణం</string>
     <string name="unknown">తెలియనిది</string>
@@ -108,21 +108,21 @@
         <item quantity="other">%1$d సంకలనాలు</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d వారం</item>
-        <item quantity="other">%1$d వారాలు</item>
+        <item quantity="one">%1$d వారం</item>
+        <item quantity="other">%1$d వారాలు</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d నెల</item>
-        <item quantity="other">%1$d నెలలు</item>
+        <item quantity="one">%1$d నెల</item>
+        <item quantity="other">%1$d నెలలు</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d సంవత్సరం</item>
-        <item quantity="other">%1$d ఏళ్లు</item>
+        <item quantity="one">%1$d సంవత్సరం</item>
+        <item quantity="other">%1$d ఏళ్లు</item>
     </plurals>
     <string name="undo">అన్డు</string>
     <string name="lyrics_not_found">సాహిత్యం కనుగొనబడలేదు</string>
     <string name="sleep_timer">నిద్ర టైమర్</string>
-    <string name="sleep_timer_minutes">%1$d నిమిషం</string>
+    <string name="sleep_timer_minutes">%1$d నిమిషం</string>
     <string name="sleep_timer_end_current_song">ప్రస్తుత పాట చివరిలో</string>
     <string name="sleep_timer_fade_out">ఆడియోను క్రమంగా తగ్గించండి</string>
     <string name="sleep_timer_fade_out_enabled">చివరి నిమిషంలో ఆడియో క్రమంగా తగ్గుతుంది.</string>
@@ -333,14 +333,14 @@
     <string name="app_font_picker_desc">TTF లేకపోతే OTF ఫైల్‌ను ఎంచుకోండి. Metrolist దినిని సొంత యాప్ నిల్వలోకు కాపీ చేస్తుంది.</string>
     <string name="app_font_system">సిస్టమ్ డిఫాల్ట్</string>
     <string name="app_font_applied">%1$s వాడుతు</string>
-    <string name="app_font_invalid">ఈ ఫాంట్‌ను వాడలేకపోయేము. 20 MB కన్న తక్కు వేద్య TTF లేదా OTF ఫైల్‌ను ఎంచుకోండి.</string>
+    <string name="app_font_invalid">ఈ ఫాంట్‌ను వాడలేకపోయేము. 20 MB కన్న తక్కు వేద్య TTF లేదా OTF ఫైల్‌ను ఎంచుకోండి.</string>
     <string name="app_font_downloads">తొందర ఫాంట్‌ డౌన్‌లోడ్‌లు</string>
     <string name="app_font_checking">ఉన్న ఫాంట్‌ను తనిఖీ చేస్తున్నాము…</string>
     <string name="app_font_reset">ఫాంటను ముందు ఉన్న స్థితికి మార్చండి</string>
     <string name="app_font_reset_description">దిగుమతైన ఫాంట్‌ను తీసేసి సిస్టమ్ ఫాంట్‌ వాడండి</string>
     <string name="app_font_downloading">డౌన్‌లోడ్ అవుతున్నది %1$s…</string>
     <string name="app_font_active">సక్రియం</string>
-    <string name="app_font_installed">ఇన్‌స్టాల్ అయ్యింది · ఉపయోగించడానికి నొక్కండి</string>
+    <string name="app_font_installed">ఇన్‌స్టాల్ అయ్యింది · ఉపయోగించడానికి నొక్కండి</string>
     <string name="app_font_download_and_use">డౌన్లోడ్ చేసి ఉపయోగించడానికి నొక్కండి</string>
     <string name="app_font_download_error">%1$s డౌంలోడ్ చేయలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్ళీ ప్రయత్నించండి.</string>
     <string name="app_font_import_custom">TTF లేదా OTF ఫైల్‌ను దిగుమతి చేయండి</string>
@@ -386,8 +386,8 @@
     <string name="remove_from_playlist">ప్లేలిస్ట్ నుండి తీసివేయండి</string>
     <string name="radio">ఆకాశవాణి</string>
     <string name="imported_playlist">ప్లేజాబితా దిగుమతి చేయబడింది</string>
-    <string name="bitrate_value">%1$d కిలోబిట్/సెకను</string>
-    <string name="sample_rate_value">%1$d హెర్ట్జ్</string>
+    <string name="bitrate_value">%1$d కిలోబిట్/సెకను</string>
+    <string name="sample_rate_value">%1$d హెర్ట్జ్</string>
     <string name="import_error_unsupported_playlist_entries">ఈ ప్లేలిస్ట్‌లో Android యాక్సెస్ చేయలేని స్థానిక ఫైళ్లు లేదా ప్రత్యక్ష లింకులు ఉన్నాయి. YouTube లింకులు ఉన్న ప్లేలిస్ట్‌ను దిగుమతి చేయండి లేదా డెస్క్‌టాప్‌లో స్థానిక ఫైళ్లను ఎంచుకోండి.</string>
     <string name="import_error_local_files_require_local_playlist">స్థానిక ఆడియో ఫైళ్లను స్థానిక ప్లేలిస్ట్‌లోకి మాత్రమే దిగుమతి చేయవచ్చు.</string>
     <string name="import_error_file_read_failed">ప్లేలిస్ట్ ఫైల్‌ను చదవలేకపోయాము. దాన్ని మళ్లీ ఎంచుకుని ఫైల్ యాక్సెస్‌ను అనుమతించండి.</string>
@@ -493,8 +493,8 @@
     <string name="file_size_unit_terabyte">టీబీ</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d మిల్లీసెకన్లు</string>
-    <string name="lyrics_offset_increase">+%1$d మిల్లీసెకన్లు</string>
+    <string name="lyrics_offset_decrease">−%1$d మిల్లీసెకన్లు</string>
+    <string name="lyrics_offset_increase">+%1$d మిల్లీసెకన్లు</string>
     <string name="milliseconds_unit">మిల్లీసెకన్లు</string>
     <string name="playlist_add_progress">%2$d పాటల్లో %1$d పాటలు ప్రాసెస్ చేయబడ్డాయి</string>
     <string name="playlist_add_stopped">%1$d పాటలు జోడించబడ్డాయి లేదా ఇప్పటికే ఉన్నాయి; %2$d పాటలు జోడించబడినట్లు ఇంకా నిర్ధారణ కాలేదు. జోడించిన పాటలు అలాగే ఉంచబడ్డాయి.</string>
@@ -502,7 +502,7 @@
     <string name="upload_sign_in_required">పాటలను అప్‌లోడ్ చేసే ముందు YouTube Musicలో లాగిన్ అవ్వండి.</string>
     <string name="upload_unsupported_type">ఈ ఫైల్ రకానికి మద్దతు లేదు. mp3, m4a, wma, flac లేదా ogg ఉపయోగించండి.</string>
     <string name="upload_empty_file">ఎంచుకున్న ఫైల్ ఖాళీగా ఉంది లేదా దాని పరిమాణం అందుబాటులో లేదు.</string>
-    <string name="upload_too_large">YouTube Musicకు అప్‌లోడ్ చేసే ఫైళ్లు 300 ఎమ్‌బి కంటే చిన్నవిగా ఉండాలి.</string>
+    <string name="upload_too_large">YouTube Musicకు అప్‌లోడ్ చేసే ఫైళ్లు 300 ఎమ్‌బి కంటే చిన్నవిగా ఉండాలి.</string>
     <string name="upload_http_error">అప్‌లోడ్ విఫలమైంది (%1$d).</string>
     <string name="upload_already_exists">ఈ పాట ఇప్పటికే మీ YouTube Music అప్‌లోడ్‌లలో ఉంది.</string>
     <string name="delete_upload">అప్‌లోడ్‌ను తొలగించు</string>
@@ -553,13 +553,13 @@
     <string name="webkit_install_command">ఈ ఆదేశంతో ఇన్‌స్టాల్ చేయండి:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage సంస్కరణలు కూడా సైన్ ఇన్ కోసం సిస్టమ్ WebKitGTK లైబ్రరీలను ఉపయోగిస్తాయి.</string>
     <string name="search_history_keyboard_hint">ఎంచుకోవడానికి ↑/↓, వెతకడానికి Enter, తీసివేయడానికి Delete ఉపయోగించండి.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (ఉత్తమం: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s నిర్దేశితం</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d తప్పిపోయాయి (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | ఆడియో: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s నిర్దేశితం</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d తప్పిపోయాయి (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | ఆడియో: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | ధ్వని స్థాయి: %2$s</string>
     <string name="download_folder_unavailable">ఈ ఫోల్డర్‌ను ఉపయోగించలేకపోయాము. మీ సిస్టమ్ లేదా శాండ్‌బాక్స్ Metrolist‌కు యాక్సెస్ ఇచ్చే, రాయగలిగే ఫోల్డర్‌ను ఎంచుకోండి.</string>
     <string name="window_maximize">గరిష్ఠ పరిమాణానికి పెంచండి</string>
@@ -617,7 +617,7 @@
     <string name="search_history_removal_failed">ఖాతా శోధన చరిత్రను తొలగించలేకపోయాము. కనెక్షన్ ఉన్నప్పుడు మళ్లీ ప్రయత్నించండి.</string>
     <string name="ios_song_cache_transfer_description">పాట ముగిసిన తర్వాత, ఆఫ్‌లైన్‌లో వినడానికి విడిగా ఒక కాపీని డౌన్‌లోడ్ చేయండి. దీనివల్ల అదనపు డేటా వినియోగమవుతుంది.</string>
     <string name="top_period_all_time">మొత్తం కాలం</string>
-    <string name="top_period_past_24_hours">గత 24 గంటలు</string>
+    <string name="top_period_past_24_hours">గత 24 గంటలు</string>
     <string name="top_period_past_week">గత వారం</string>
     <string name="top_period_past_month">గత నెల</string>
     <string name="top_period_past_year">గత సంవత్సరం</string>
@@ -653,7 +653,7 @@
     <string name="start_typing_to_search_music">YouTube Musicలో వెతకడానికి టైప్ చేయడం ప్రారంభించండి</string>
     <string name="filter_episodes">ఎపిసోడ్‌లు</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s హెర్ట్జ్</string>
+    <string name="metroeq_frequency_value">%1$s హెర్ట్జ్</string>
     <string name="sponsorblock_podcasts">SponsorBlock (పాడ్‌కాస్ట్‌లు)</string>
     <string name="sponsorblock_podcasts_description">పాడ్‌కాస్ట్ ఎపిసోడ్‌లలో మాత్రమే స్పాన్సర్లు, స్వీయ ప్రచారం మరియు ప్రతిస్పందన అభ్యర్థనలను దాటవేయండి. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">ప్రచార భాగం దాటవేయబడింది</string>

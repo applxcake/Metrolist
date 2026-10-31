@@ -14,6 +14,7 @@ from import_official_translations import (
     TARGET_RESOURCES,
     encode_android_compose_escapes,
     normalize_android_escapes,
+    non_breaking_spacing,
     render_locale,
     resource_map,
     SOURCE_TRANSLATION_CORRECTIONS,
@@ -23,6 +24,20 @@ from import_official_translations import (
 
 
 def main() -> None:
+    spacing_cases = {
+        "Play / pause · title - artist": "Play /\u00a0pause ·\u00a0title -\u00a0artist",
+        "%1$s ms · %2$d Hz / %3$s MB": "%1$s\u00a0ms ·\u00a0%2$d\u00a0Hz /\u00a0%3$s\u00a0MB",
+        "-14 dB, 20 MB, %1$.2f kbps": "-14\u00a0dB, 20\u00a0MB, %1$.2f\u00a0kbps",
+        "https://host/path -14 %1$s model %2$d tracks": "https://host/path -14 %1$s model %2$d tracks",
+        "10 o posterior, 100 ko, 4.0 s'actualitza": "10 o posterior, 100 ko, 4.0 s'actualitza",
+        "line\nnext\tms": "line\nnext\tms",
+    }
+    for original, expected in spacing_cases.items():
+        assert non_breaking_spacing(original) == expected
+        assert non_breaking_spacing(expected) == expected
+    assert non_breaking_spacing("%1$d كيلوبت/ث", "bitrate_value") == "%1$d\u00a0كيلوبت/ث"
+    assert non_breaking_spacing("%1$s дБ", "loudness_value") == "%1$s\u00a0дБ"
+    assert non_breaking_spacing("%1$s (%2$d kbit/s)", "video_stats_codec_bitrate_value") == "%1$s (%2$d\u00a0kbit/s)"
     assert target_values_directory("values-hin") == "values-b+hi+Latn"
     assert "values-b+hi+Latn" in KMP_TRANSLATIONS["translations"]
     assert "values-hin" not in KMP_TRANSLATIONS["translations"]
@@ -102,7 +117,7 @@ def main() -> None:
                     (path.parent.name, name, translations[index]),
                     SOURCE_TRANSLATION_CORRECTIONS.get((name, translations[index]), translations[index]),
                 )
-                assert item.text == encode_android_compose_escapes(expected)
+                assert item.text == encode_android_compose_escapes(non_breaking_spacing(expected, name))
                 assert sorted(re.findall(r"%\d+\$[dsf]", translations[index])) == sorted(
                     re.findall(r"%\d+\$[dsf]", resources[name].text)
                 ), f"Format arguments changed in {path.parent.name}/{name}"
@@ -165,6 +180,22 @@ def main() -> None:
             corrected = ElementTree.fromstring(rendered)
             assert corrected.find("./string[@name='retry']").text == expected_retry
             assert [item.text for item in corrected.find("./plurals[@name='song_count']")] == expected_plural
+    spacing_inputs = ElementTree.fromstring(
+        '<resources><string name="loudness_value">%1$s дБ</string>'
+        '<plurals name="seconds"><item quantity="other">%1$d секунд</item></plurals>'
+        '<string name="shortcut_play_pause">Lire / <b>pause</b> · reprendre</string></resources>'
+    )
+    rendered, _, _ = render_locale(
+        {}, base, set(), "test", {element.get("name"): element for element in spacing_inputs}, "values-fr",
+    )
+    spaced = ElementTree.fromstring(rendered)
+    assert spaced.find("./string[@name='loudness_value']").text == "%1$s\u00a0дБ"
+    assert spaced.find("./plurals[@name='seconds']/item").text == "%1$d\u00a0секунд"
+    shortcut = spaced.find("./string[@name='shortcut_play_pause']")
+    assert shortcut.text == "Lire /\u00a0"
+    assert shortcut.find("b").text == "pause"
+    assert shortcut.find("b").tail == " ·\u00a0reprendre"
+    assert spacing_inputs.find("./string").text == "%1$s дБ"
     assert correction_inputs.find("./string").text == "Shared wording"
     assert correction_inputs.find("./plurals/item").text == "%1$d sample"
 

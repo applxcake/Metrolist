@@ -83,16 +83,16 @@
         <item quantity="other">%1$d album</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d uke</item>
-        <item quantity="other">%1$d uker</item>
+        <item quantity="one">%1$d uke</item>
+        <item quantity="other">%1$d uker</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d måned</item>
-        <item quantity="other">%1$d måneder</item>
+        <item quantity="one">%1$d måned</item>
+        <item quantity="other">%1$d måneder</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d år</item>
-        <item quantity="other">%1$d år</item>
+        <item quantity="one">%1$d år</item>
+        <item quantity="other">%1$d år</item>
     </plurals>
     <string name="undo">Angre</string>
     <string name="lyrics_not_found">Fant ingen sangtekster</string>
@@ -169,8 +169,8 @@
     <string name="remove_from_playlist">Fjern fra spilleliste</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Spilleliste importert</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Denne spillelisten inneholder lokale filer eller direktekoblinger som Android ikke har tilgang til. Importer en spilleliste med YouTube-koblinger, eller velg de lokale filene på en datamaskin.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale lydfiler kan bare importeres til en lokal spilleliste.</string>
     <string name="import_error_file_read_failed">Kunne ikke lese spillelistefilen. Velg den på nytt og gi tilgang til filen.</string>
@@ -263,8 +263,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Behandlet %1$d av %2$d sanger</string>
     <string name="playlist_add_stopped">%1$d sanger er lagt til eller finnes allerede; det er fortsatt ikke bekreftet om %2$d sanger er lagt til. Sangene som ble lagt til, er beholdt.</string>
@@ -272,7 +272,7 @@
     <string name="upload_sign_in_required">Logg inn på YouTube Music før du laster opp sanger.</string>
     <string name="upload_unsupported_type">Filtypen støttes ikke. Bruk mp3, m4a, wma, flac eller ogg.</string>
     <string name="upload_empty_file">Den valgte filen er tom, eller størrelsen er utilgjengelig.</string>
-    <string name="upload_too_large">Filer som lastes opp til YouTube Music, må være mindre enn 300 MB.</string>
+    <string name="upload_too_large">Filer som lastes opp til YouTube Music, må være mindre enn 300 MB.</string>
     <string name="upload_http_error">Opplastingen mislyktes (%1$d).</string>
     <string name="upload_already_exists">Denne sangen er allerede blant opplastingene dine i YouTube Music.</string>
     <string name="delete_upload">Slett opplasting</string>
@@ -323,13 +323,13 @@
     <string name="webkit_install_command">Installer det med:\n%1$s</string>
     <string name="webkit_appimage_hint">AppImage-versjoner bruker også systemets WebKitGTK-biblioteker til innlogging.</string>
     <string name="search_history_keyboard_hint">Bruk ↑/↓ for å velge, Enter for å søke eller Delete for å fjerne.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Optimal: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nominelt</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d hoppet over (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Lyd: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominelt</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d hoppet over (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Lyd: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Volum: %2$s</string>
     <string name="download_folder_unavailable">Kunne ikke bruke denne mappen. Velg en skrivbar mappe som systemet eller sandkassen gir Metrolist tilgang til.</string>
     <string name="window_maximize">Maksimer</string>
@@ -387,7 +387,7 @@
     <string name="search_history_removal_failed">Kunne ikke tømme kontoens søkehistorikk. Prøv igjen når du er tilkoblet.</string>
     <string name="ios_song_cache_transfer_description">Last ned en egen kopi for frakoblet avspilling når en sang er ferdig. Dette bruker mer data.</string>
     <string name="top_period_all_time">Hele perioden</string>
-    <string name="top_period_past_24_hours">Siste 24 timer</string>
+    <string name="top_period_past_24_hours">Siste 24 timer</string>
     <string name="top_period_past_week">Siste uke</string>
     <string name="top_period_past_month">Siste måned</string>
     <string name="top_period_past_year">Siste år</string>
@@ -423,7 +423,7 @@
     <string name="start_typing_to_search_music">Begynn å skrive for å søke på YouTube Music</string>
     <string name="filter_episodes">Episoder</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podkaster)</string>
     <string name="sponsorblock_podcasts_description">Hopp over sponsorer, egenreklame og oppfordringer til samhandling bare i podkastepisoder. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Reklamesegment hoppet over</string>

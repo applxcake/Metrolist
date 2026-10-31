@@ -86,7 +86,7 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                         id = option.id,
                         title = option.displayName,
                         description =
-                            "${option.client.clientName} · ${option.client.clientVersion} · " +
+                            "${option.client.clientName} ·\u00a0${option.client.clientVersion} ·\u00a0" +
                                 if (option.client.useSabr) "SABR" else "Direct",
                         manifest = option.manifest,
                     )

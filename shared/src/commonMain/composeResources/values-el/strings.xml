@@ -88,16 +88,16 @@
         <item quantity="other">%1$d άλμπουμ</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d εβδομάδα</item>
-        <item quantity="other">%1$d εβδομάδες</item>
+        <item quantity="one">%1$d εβδομάδα</item>
+        <item quantity="other">%1$d εβδομάδες</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d μήνας</item>
-        <item quantity="other">%1$d μήνες</item>
+        <item quantity="one">%1$d μήνας</item>
+        <item quantity="other">%1$d μήνες</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d έτος</item>
-        <item quantity="other">%1$d χρόνια</item>
+        <item quantity="one">%1$d έτος</item>
+        <item quantity="other">%1$d χρόνια</item>
     </plurals>
     <string name="undo">Αναίρεση</string>
     <string name="lyrics_not_found">Δεν βρέθηκαν στίχοι</string>
@@ -175,8 +175,8 @@
     <string name="remove_from_playlist">Αφαίρεση από λίστα</string>
     <string name="radio">Ραδιόφωνο</string>
     <string name="imported_playlist">Έγινε εισαγωγή της λίστας</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Αυτή η λίστα αναπαραγωγής περιέχει τοπικά αρχεία ή άμεσους συνδέσμους στους οποίους δεν έχει πρόσβαση το Android. Εισαγάγετε μια λίστα με συνδέσμους YouTube ή επιλέξτε τα τοπικά αρχεία σε υπολογιστή.</string>
     <string name="import_error_local_files_require_local_playlist">Τα τοπικά αρχεία ήχου μπορούν να εισαχθούν μόνο σε τοπική λίστα αναπαραγωγής.</string>
     <string name="import_error_file_read_failed">Δεν ήταν δυνατή η ανάγνωση του αρχείου λίστας αναπαραγωγής. Επιλέξτε το ξανά και παραχωρήστε πρόσβαση στο αρχείο.</string>
@@ -269,8 +269,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Έγινε επεξεργασία %1$d από %2$d τραγούδια</string>
     <string name="playlist_add_stopped">%1$d τραγούδια προστέθηκαν ή υπήρχαν ήδη· η προσθήκη %2$d τραγουδιών παραμένει ανεπιβεβαίωτη. Τα τραγούδια που προστέθηκαν διατηρήθηκαν.</string>
@@ -278,7 +278,7 @@
     <string name="upload_sign_in_required">Συνδεθείτε στο YouTube Music πριν ανεβάσετε τραγούδια.</string>
     <string name="upload_unsupported_type">Μη υποστηριζόμενος τύπος αρχείου. Χρησιμοποιήστε mp3, m4a, wma, flac ή ogg.</string>
     <string name="upload_empty_file">Το επιλεγμένο αρχείο είναι κενό ή το μέγεθός του δεν είναι διαθέσιμο.</string>
-    <string name="upload_too_large">Τα αρχεία που ανεβάζετε στο YouTube Music πρέπει να είναι μικρότερα από 300 MB.</string>
+    <string name="upload_too_large">Τα αρχεία που ανεβάζετε στο YouTube Music πρέπει να είναι μικρότερα από 300 MB.</string>
     <string name="upload_http_error">Η μεταφόρτωση απέτυχε (%1$d).</string>
     <string name="upload_already_exists">Αυτό το τραγούδι υπάρχει ήδη στις μεταφορτώσεις σας στο YouTube Music.</string>
     <string name="delete_upload">Διαγραφή μεταφόρτωσης</string>
@@ -329,13 +329,13 @@
     <string name="webkit_install_command">Εγκαταστήστε το με:\n%1$s</string>
     <string name="webkit_appimage_hint">Οι εκδόσεις AppImage χρησιμοποιούν επίσης τις βιβλιοθήκες WebKitGTK του συστήματος για τη σύνδεση.</string>
     <string name="search_history_keyboard_hint">Χρησιμοποιήστε ↑/↓ για επιλογή, Enter για αναζήτηση ή Delete για αφαίρεση.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (Βέλτιστη: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s ονομαστικά</string>
-    <string name="video_stats_dropped_frames_value">%1$d / %2$d χαμένα καρέ (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Ήχος: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s ονομαστικά</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d χαμένα καρέ (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Ήχος: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Ένταση: %2$s</string>
     <string name="download_folder_unavailable">Δεν ήταν δυνατή η χρήση αυτού του φακέλου. Επιλέξτε έναν εγγράψιμο φάκελο στον οποίο το σύστημα ή το απομονωμένο περιβάλλον επιτρέπει την πρόσβαση του Metrolist.</string>
     <string name="window_maximize">Μεγιστοποίηση</string>
@@ -393,7 +393,7 @@
     <string name="search_history_removal_failed">Δεν ήταν δυνατή η εκκαθάριση του ιστορικού αναζήτησης του λογαριασμού. Δοκιμάστε ξανά όταν συνδεθείτε.</string>
     <string name="ios_song_cache_transfer_description">Μετά το τέλος ενός τραγουδιού, γίνεται λήψη ξεχωριστού αντιγράφου για αναπαραγωγή εκτός σύνδεσης. Αυτό καταναλώνει επιπλέον δεδομένα.</string>
     <string name="top_period_all_time">Όλο το διάστημα</string>
-    <string name="top_period_past_24_hours">Τελευταίες 24 ώρες</string>
+    <string name="top_period_past_24_hours">Τελευταίες 24 ώρες</string>
     <string name="top_period_past_week">Τελευταία εβδομάδα</string>
     <string name="top_period_past_month">Τελευταίος μήνας</string>
     <string name="top_period_past_year">Τελευταίο έτος</string>
@@ -429,7 +429,7 @@
     <string name="start_typing_to_search_music">Αρχίστε να πληκτρολογείτε για αναζήτηση στο YouTube Music</string>
     <string name="filter_episodes">Επεισόδια</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podcast)</string>
     <string name="sponsorblock_podcasts_description">Παράλειψη χορηγών, αυτοπροβολής και προτροπών αλληλεπίδρασης μόνο σε επεισόδια podcast. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Παραλείφθηκε προωθητικό τμήμα</string>

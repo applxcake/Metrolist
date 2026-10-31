@@ -86,7 +86,7 @@
     <string name="bitrate">Bitna hitrost</string>
     <string name="sample_rate">Vzorčna frekvenca</string>
     <string name="loudness">Glasnost</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Glasnost</string>
     <string name="file_size">Velikost datoteke</string>
     <string name="unknown">Neznano</string>
@@ -116,27 +116,27 @@
         <item quantity="other">%1$d albumov</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d teden</item>
-        <item quantity="two">%1$d tedna</item>
-        <item quantity="few">%1$d tedni</item>
-        <item quantity="other">%1$d tednov</item>
+        <item quantity="one">%1$d teden</item>
+        <item quantity="two">%1$d tedna</item>
+        <item quantity="few">%1$d tedni</item>
+        <item quantity="other">%1$d tednov</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d mesec</item>
-        <item quantity="two">%1$d meseca</item>
-        <item quantity="few">%1$d meseci</item>
-        <item quantity="other">%1$d mesecev</item>
+        <item quantity="one">%1$d mesec</item>
+        <item quantity="two">%1$d meseca</item>
+        <item quantity="few">%1$d meseci</item>
+        <item quantity="other">%1$d mesecev</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d leto</item>
-        <item quantity="two">%1$d leta</item>
-        <item quantity="few">%1$d leta</item>
-        <item quantity="other">%1$d let</item>
+        <item quantity="one">%1$d leto</item>
+        <item quantity="two">%1$d leta</item>
+        <item quantity="few">%1$d leta</item>
+        <item quantity="other">%1$d let</item>
     </plurals>
     <string name="undo">Razveljavi</string>
     <string name="lyrics_not_found">Besedilo ni bilo najdeno</string>
     <string name="sleep_timer">Časovnik za spanje</string>
-    <string name="sleep_timer_minutes">%1$d minut</string>
+    <string name="sleep_timer_minutes">%1$d minut</string>
     <string name="sleep_timer_end_current_song">Konec trenutne skladbe</string>
     <string name="sleep_timer_fade_out">Postopno utišanje zvoka</string>
     <string name="sleep_timer_fade_out_enabled">Zvok bo v zadnji minuti pojenjal.</string>
@@ -152,10 +152,10 @@
     <string name="queue_loading">Nalaganje čakalne vrste…</string>
     <string name="calculating">Računanje…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d skladba · %2$s</item>
-        <item quantity="two">%1$d skladbi · %2$s</item>
-        <item quantity="few">%1$d skladbe · %2$s</item>
-        <item quantity="other">%1$d skladb · %2$s</item>
+        <item quantity="one">%1$d skladba · %2$s</item>
+        <item quantity="two">%1$d skladbi · %2$s</item>
+        <item quantity="few">%1$d skladbe · %2$s</item>
+        <item quantity="other">%1$d skladb · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Priporočeno</string>
     <string name="playback_notification_channel_name">Predvajanje</string>
@@ -299,8 +299,8 @@
     <string name="downloading">Prenašanje</string>
     <string name="remove_from_playlist">Odstrani iz seznama predvajanja</string>
     <string name="radio">Radio</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Ta seznam predvajanja vsebuje lokalne datoteke ali neposredne povezave, do katerih Android ne more dostopati. Uvozite seznam s povezavami YouTube ali izberite lokalne datoteke v računalniku.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne zvočne datoteke je mogoče uvoziti samo v lokalni seznam predvajanja.</string>
     <string name="import_error_file_read_failed">Datoteke seznama predvajanja ni bilo mogoče prebrati. Izberite jo znova in dovolite dostop do datoteke.</string>
@@ -382,8 +382,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Obdelanih %1$d od %2$d skladb</string>
     <string name="playlist_add_stopped">Dodanih ali že prisotnih: %1$d skladb; dodajanje %2$d skladb še ni potrjeno. Uspešno dodane skladbe so bile ohranjene.</string>
@@ -391,7 +391,7 @@
     <string name="upload_sign_in_required">Pred nalaganjem skladb se prijavite v YouTube Music.</string>
     <string name="upload_unsupported_type">Nepodprta vrsta datoteke. Uporabite mp3, m4a, wma, flac ali ogg.</string>
     <string name="upload_empty_file">Izbrana datoteka je prazna ali njena velikost ni na voljo.</string>
-    <string name="upload_too_large">Datoteke za nalaganje v YouTube Music morajo biti manjše od 300 MB.</string>
+    <string name="upload_too_large">Datoteke za nalaganje v YouTube Music morajo biti manjše od 300 MB.</string>
     <string name="upload_http_error">Nalaganje ni uspelo (%1$d).</string>
     <string name="upload_already_exists">Ta skladba je že med vašimi naloženimi datotekami v YouTube Music.</string>
     <string name="delete_upload">Izbriši naloženo datoteko</string>
@@ -442,13 +442,13 @@
     <string name="webkit_install_command">Namestite ga z ukazom:\n%1$s</string>
     <string name="webkit_appimage_hint">Tudi različice AppImage za prijavo uporabljajo sistemske knjižnice WebKitGTK.</string>
     <string name="search_history_keyboard_hint">Za izbiro uporabite ↑/↓, za iskanje Enter, za odstranitev pa Delete.</string>
-    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kb/s)</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kb/s)</string>
     <string name="video_stats_resolution_optimal_value">%1$s (optimalno: %2$s)</string>
-    <string name="video_stats_fps_value">%1$s / %2$s nazivno</string>
-    <string name="video_stats_dropped_frames_value">Izpuščenih %1$d / %2$d (%3$s%)</string>
-    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Zvok: %3$s)</string>
-    <string name="video_stats_latency_value">%1$s ms</string>
-    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nazivno</string>
+    <string name="video_stats_dropped_frames_value">Izpuščenih %1$d / %2$d (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Zvok: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Glasnost: %2$s</string>
     <string name="download_folder_unavailable">Te mape ni bilo mogoče uporabiti. Izberite zapisljivo mapo, do katere sistem ali peskovnik dovoljuje dostop aplikaciji Metrolist.</string>
     <string name="window_maximize">Povečaj</string>
@@ -508,7 +508,7 @@
     <string name="search_history_removal_failed">Zgodovine iskanja računa ni bilo mogoče počistiti. Poskusite znova, ko boste povezani.</string>
     <string name="ios_song_cache_transfer_description">Po koncu skladbe prenesi ločeno kopijo za predvajanje brez povezave. To porabi dodatne podatke.</string>
     <string name="top_period_all_time">Ves čas</string>
-    <string name="top_period_past_24_hours">Zadnjih 24 ur</string>
+    <string name="top_period_past_24_hours">Zadnjih 24 ur</string>
     <string name="top_period_past_week">Zadnji teden</string>
     <string name="top_period_past_month">Zadnji mesec</string>
     <string name="top_period_past_year">Zadnje leto</string>
@@ -544,7 +544,7 @@
     <string name="start_typing_to_search_music">Začni pisati za iskanje v YouTube Music</string>
     <string name="filter_episodes">Epizode</string>
     <string name="metroeq_q_value">Q: %1$s</string>
-    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
     <string name="sponsorblock_podcasts">SponsorBlock (podkasti)</string>
     <string name="sponsorblock_podcasts_description">Preskoči sponzorje, samopromocijo in pozive k sodelovanju samo v epizodah podkastov. (https://sponsor.ajay.app)</string>
     <string name="sponsorblock_skipped">Promocijski odsek preskočen</string>

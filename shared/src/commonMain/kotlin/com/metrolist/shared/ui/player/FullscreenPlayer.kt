@@ -488,7 +488,7 @@ private fun FullscreenControlsOverlay(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(
-                            text = "${formatDuration(currentSecond * 1_000L)} / ${formatDuration(duration)}",
+                            text = "${formatDuration(currentSecond * 1_000L)} /\u00a0${formatDuration(duration)}",
                             style = MaterialTheme.typography.labelLarge,
                             color = Color.White.copy(alpha = 0.8f),
                             modifier = Modifier.padding(bottom = 4.dp),
