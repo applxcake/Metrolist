@@ -248,9 +248,11 @@ class SettingsTest {
                         )
                 }.toMap()
         expected.forEach { (filter, sorting) -> settings.setLibrarySorting(filter, sorting) }
+        settings.libraryFilter = LibraryFilterType.TRACKS
         val restored = Settings(MapSettings())
         restored.importBackupSettings(settings.exportBackupSettings())
         for (loaded in listOf(Settings(backing), restored)) {
+            assertEquals(LibraryFilterType.TRACKS, loaded.libraryFilter)
             expected.forEach { (filter, sorting) -> assertEquals(sorting, loaded.librarySorting(filter)) }
             assertEquals(expected.getValue(LibraryFilterType.ALL), loaded.librarySorting(LibraryFilterType.DEFAULT))
         }

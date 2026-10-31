@@ -3,6 +3,7 @@ package com.metrolist.shared.db
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.LIBRARY_SEARCH_PAGE_SIZE
 import com.metrolist.shared.viewmodels.LibraryViewModel
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import java.nio.file.Files
 import kotlin.test.Test
@@ -23,6 +25,53 @@ import kotlin.test.assertEquals
 import kotlin.time.Clock
 
 class LibraryContentSearchTest {
+    @Test
+    fun tracksLoadSavedSongsAndObserveLibraryMembershipChanges() =
+        runBlocking {
+            Settings.replaceSharedForTest(
+                Settings(MapSettings()).apply { lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds() },
+            )
+            val path = Files.createTempFile("library-tracks", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val job = Job()
+            try {
+                val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+                val saved = SongEntity("saved", "Original", customTitle = "Renamed", inLibrary = now)
+                database.withDatabaseTransaction {
+                    val dao = database.dao()
+                    dao.upsert(saved)
+                    dao.upsert(SongEntity("history", "History only"))
+                    dao.upsert(SongEntity("episode", "Podcast episode", isEpisode = true, inLibrary = now))
+                }
+                val viewModel = LibraryViewModel(CoroutineScope(coroutineContext + job), database)
+                val initial =
+                    withTimeout(10_000) {
+                        viewModel.uiState.first { state -> state.items.any { it is SongItem && it.id == "saved" } }
+                    }.items.filterIsInstance<SongItem>()
+                assertEquals(listOf("saved"), initial.map { it.id })
+                assertEquals("Renamed", initial.single().title)
+                assertEquals(now.toInstant(TimeZone.UTC).toEpochMilliseconds(), initial.single().libraryAddedAt)
+                assertEquals(initial.single().libraryAddedAt, initial.single().libraryUpdatedAt)
+
+                database.dao().upsert(SongEntity("added", "Newly saved", isLocal = true, inLibrary = now))
+                withTimeout(10_000) {
+                    viewModel.uiState.first { state -> state.items.filterIsInstance<SongItem>().size == 2 }
+                }
+                database.dao().upsert(saved.copy(inLibrary = null))
+                val remaining =
+                    withTimeout(10_000) {
+                        viewModel.uiState.first { state -> state.items.filterIsInstance<SongItem>().map { it.id } == listOf("added") }
+                    }
+                assertEquals(listOf("added"), remaining.items.filterIsInstance<SongItem>().map { it.id })
+            } finally {
+                job.cancelAndJoin()
+                database.close()
+                Files.deleteIfExists(path)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun viewModelLoadsOnlyRequestedPagesAndRestartsSupersededSearches() =
         runBlocking {

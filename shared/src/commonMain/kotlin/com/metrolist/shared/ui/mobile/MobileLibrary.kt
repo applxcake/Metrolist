@@ -206,6 +206,10 @@ internal fun MobileLibrary(
                     null
                 }
 
+                LibraryFilterType.TRACKS -> {
+                    LibraryFilter.TRACKS
+                }
+
                 LibraryFilterType.PLAYLISTS -> {
                     LibraryFilter.PLAYLISTS
                 }
@@ -313,6 +317,7 @@ internal fun MobileLibrary(
                         Settings.shared.libraryFilter =
                             when (filter) {
                                 null -> LibraryFilterType.ALL
+                                LibraryFilter.TRACKS -> LibraryFilterType.TRACKS
                                 LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
                                 LibraryFilter.OWNED -> LibraryFilterType.OWNED
                                 LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS

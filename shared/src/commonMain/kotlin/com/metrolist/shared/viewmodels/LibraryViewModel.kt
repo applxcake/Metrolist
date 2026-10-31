@@ -258,6 +258,11 @@ class LibraryViewModel(
             }
         }
         scope.launch {
+            database?.dao()?.songsByCreateDateAsc()?.distinctUntilChanged()?.collect {
+                localReloads.trySend(Unit)
+            }
+        }
+        scope.launch {
             database?.dao()?.allPlaylists()?.distinctUntilChanged()?.collect {
                 localReloads.trySend(Unit)
             }
@@ -536,6 +541,13 @@ class LibraryViewModel(
                     customThumbnail = entity.customThumbnailUrl,
                 )
             }
+        val songs =
+            dao.songsByCreateDateAsc().first().filterNot { it.song.isEpisode }.map { song ->
+                song.toSongItem().copy(
+                    libraryAddedAt = song.song.inLibrary.toEpochMilliseconds(),
+                    libraryUpdatedAt = song.song.inLibrary.toEpochMilliseconds(),
+                )
+            }
         val episodes =
             dao.savedPodcastEpisodesByCreateDateAsc().first().asReversed().map { song ->
                 EpisodeItem(
@@ -603,7 +615,7 @@ class LibraryViewModel(
                     libraryUpdatedAt = it.lastUpdateTime.toEpochMilliseconds(),
                 )
             }
-        return (playlists + episodes + artists + albums + podcasts).distinctBy(::libraryItemKey)
+        return (playlists + songs + episodes + artists + albums + podcasts).distinctBy(::libraryItemKey)
     }
 
     private suspend fun synchronizeRemote(

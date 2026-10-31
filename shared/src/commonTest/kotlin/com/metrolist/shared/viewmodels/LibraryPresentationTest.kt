@@ -98,6 +98,8 @@ class LibraryPresentationTest {
                     hiddenItemKeys = setOf(HiddenLibraryItemKey(HiddenLibraryItemType.OTHER, hidden.id)),
                     contentMatchedSongs = listOf(visible, blocked, hidden, explicit),
                 )
+            val tracks = search.copy(items = search.contentMatchedSongs, filter = LibraryFilter.TRACKS, searchQuery = "")
+            assertEquals(listOf(visible), presentation.prepare(tracks))
             assertEquals(listOf(visible), presentation.prepare(search))
             Settings.shared.setSongBlocked(blocked.id, false)
             assertEquals(listOf(visible, blocked), presentation.prepare(search.copy(contentFilterVersion = 1)))

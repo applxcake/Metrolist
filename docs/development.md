@@ -104,6 +104,8 @@ The shared mobile player shows only the song/video toggle spinner during a visib
 
 The song Save action in search's top result opens the existing playlist picker on Android, desktop and iOS. The three-dot action opens the song menu. Verify both actions in compact and wide layouts.
 
+The shared Library screen offers a Tracks category for saved local and synced library songs. It excludes podcast episodes and collection shortcuts, remembers its selection and sorting, and uses the existing song playback and menu actions. The unfiltered library continues to show collections; library search can also return matching songs.
+
 ## Make and check a change
 
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.

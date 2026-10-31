@@ -163,6 +163,7 @@ fun libraryContentText() =
     LibraryContentText(
         filterLabels =
             mapOf(
+                LibraryFilter.TRACKS to stringResource(Res.string.tracks),
                 LibraryFilter.PLAYLISTS to stringResource(Res.string.playlists),
                 LibraryFilter.OWNED to stringResource(Res.string.library_filter_owned),
                 LibraryFilter.ARTISTS to stringResource(Res.string.artists),

@@ -83,6 +83,7 @@ enum class LibraryViewType {
 enum class LibraryFilterType {
     DEFAULT,
     ALL,
+    TRACKS,
     PLAYLISTS,
     OWNED,
     ARTISTS,

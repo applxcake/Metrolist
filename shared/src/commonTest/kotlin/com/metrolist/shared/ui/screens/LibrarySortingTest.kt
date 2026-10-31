@@ -8,8 +8,10 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.settings.swapLibraryItems
 import com.metrolist.shared.viewmodels.libraryAccountKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,6 +74,7 @@ class LibrarySortingTest {
         assertEquals(listOf(newerSong, playlist, olderSong), prepare(null, LibrarySortType.NAME))
         assertEquals(listOf(newerSong, playlist, olderSong), prepare(null, LibrarySortType.RECENTLY_ADDED))
         assertEquals(listOf(playlist), prepare(LibraryFilter.PLAYLISTS, LibrarySortType.NAME))
+        assertEquals(listOf(newerSong, olderSong), prepare(LibraryFilter.TRACKS, LibrarySortType.NAME))
         listOf(LibraryFilter.ALBUMS, LibraryFilter.ARTISTS, LibraryFilter.OWNED, LibraryFilter.PODCASTS).forEach {
             assertEquals(emptyList(), prepare(it, LibrarySortType.NAME))
         }
@@ -79,6 +82,55 @@ class LibrarySortingTest {
             listOf(playlist, olderSong),
             prepare(null, LibrarySortType.NAME, setOf(HiddenLibraryItemKey(HiddenLibraryItemType.OTHER, "new"))),
         )
+    }
+
+    @Test
+    fun tracksShowsOnlyLibrarySongsAndKeepsOrdinaryBrowsingCollectionOnly() {
+        val older = SongItem("older", "Alpha", null, emptyList(), null, libraryAddedAt = 10)
+        val newer = older.copy(id = "newer", title = "Zulu", libraryAddedAt = 20)
+        val episodeSong = older.copy(id = "episode-song", musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")
+        val playlist = playlist("playlist", "Playlist")
+        val items = listOf(older, newer, older, episodeSong, EpisodeItem("episode", "Episode", null), playlist)
+
+        fun prepare(
+            filter: LibraryFilter?,
+            hidden: Set<HiddenLibraryItemKey> = emptySet(),
+        ) = prepareLibraryItems(
+            items,
+            filter,
+            hidden,
+            LibrarySortType.RECENTLY_ADDED,
+            "",
+            SortDirection.DESCENDING,
+            "",
+            listOf(older.copy(id = "search-only")),
+        )
+        assertEquals(listOf(newer, older), prepare(LibraryFilter.TRACKS))
+        assertEquals(listOf(playlist), prepare(null))
+        assertEquals(
+            listOf(older),
+            prepare(LibraryFilter.TRACKS, setOf(HiddenLibraryItemKey(HiddenLibraryItemType.OTHER, newer.id))),
+        )
+        assertEquals(
+            emptyList(),
+            listOf(episodeSong).filterForLibrary(LibraryFilter.TRACKS, emptySet()),
+        )
+    }
+
+    @Test
+    fun manualTrackOrderRetainsCollectionOrder() {
+        val first = SongItem("first", "First", null, emptyList(), null)
+        val second = first.copy(id = "second", title = "Second")
+        val playlists = listOf(playlist("a", "Alpha"), playlist("b", "Beta"))
+        val items = playlists + listOf(first, second)
+        val collectionOrder =
+            swapLibraryItems(items, "", HiddenLibraryItem.from(playlists[0]).key, HiddenLibraryItem.from(playlists[1]).key)
+        val trackOrder = swapLibraryItems(items, collectionOrder, HiddenLibraryItem.from(first).key, HiddenLibraryItem.from(second).key)
+
+        fun prepare(filter: LibraryFilter?) =
+            prepareLibraryItems(items, filter, emptySet(), LibrarySortType.MANUAL, trackOrder, SortDirection.ASCENDING, "", emptyList())
+        assertEquals(listOf(second, first), prepare(LibraryFilter.TRACKS))
+        assertEquals(playlists.reversed(), prepare(null))
     }
 
     @Test

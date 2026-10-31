@@ -225,6 +225,10 @@ fun LibraryScreen(
                         null
                     }
 
+                    LibraryFilterType.TRACKS -> {
+                        LibraryFilter.TRACKS
+                    }
+
                     LibraryFilterType.PLAYLISTS -> {
                         LibraryFilter.PLAYLISTS
                     }
@@ -444,6 +448,7 @@ fun LibraryScreen(
         Settings.shared.libraryFilter =
             when (it) {
                 null -> LibraryFilterType.ALL
+                LibraryFilter.TRACKS -> LibraryFilterType.TRACKS
                 LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
                 LibraryFilter.OWNED -> LibraryFilterType.OWNED
                 LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS

@@ -98,6 +98,7 @@ import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.filterForLibrarySearch
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isSystemPlaylist
 import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
@@ -136,6 +137,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 
 enum class LibraryFilter {
+    TRACKS,
     PLAYLISTS,
     OWNED,
     ARTISTS,
@@ -236,7 +238,11 @@ fun LibraryContent(
     val effectiveSortType = sortType.takeIf { it.isAvailableFor(effectiveFilter) } ?: LibrarySortType.RECENTLY_ADDED
     val orderableItems =
         remember(items, effectiveSortType) {
-            if (effectiveSortType == LibrarySortType.MANUAL) items.filterNot { it is SongItem || it is EpisodeItem } else emptyList()
+            if (effectiveSortType == LibrarySortType.MANUAL) {
+                items.filterNot { it is EpisodeItem || (it is SongItem && it.isPodcast) }
+            } else {
+                emptyList()
+            }
         }
     val presentationInput =
         LibraryPresentationInput(
@@ -259,7 +265,8 @@ fun LibraryContent(
         onSearchDescendingChange(effectiveSortType == LibrarySortType.NAME && sortDirection == SortDirection.DESCENDING)
     }
     LaunchedEffect(scrollState, preparedItems, contentMatchedSongs.size, contentSearchHasMore, rootActive, searchQuery, effectiveFilter) {
-        if (!rootActive || effectiveFilter != null || searchQuery.trim().length < 2 || !contentSearchHasMore ||
+        val searchesSongs = effectiveFilter == null || effectiveFilter == LibraryFilter.TRACKS
+        if (!rootActive || !searchesSongs || searchQuery.trim().length < 2 || !contentSearchHasMore ||
             preparedItems == null
         ) {
             return@LaunchedEffect
@@ -273,7 +280,7 @@ fun LibraryContent(
     }
     val visibleAutoPlaylists =
         remember(autoPlaylists, hiddenItemKeys, effectiveFilter, contentFilterVersion) {
-            if (effectiveFilter in setOf(LibraryFilter.ARTISTS, LibraryFilter.ALBUMS, LibraryFilter.PODCASTS)) {
+            if (effectiveFilter in setOf(LibraryFilter.TRACKS, LibraryFilter.ARTISTS, LibraryFilter.ALBUMS, LibraryFilter.PODCASTS)) {
                 emptyList()
             } else {
                 autoPlaylists.filterNot {
@@ -971,6 +978,10 @@ internal fun List<YTItem>.filterForLibrary(
     filter { item -> (item !is PlaylistItem || !item.isSystemPlaylist()) && HiddenLibraryItem.from(item).key !in hiddenItemKeys }
         .let { visible ->
             when (filter) {
+                LibraryFilter.TRACKS -> {
+                    visible.filterIsInstance<SongItem>().filterNot { it.isPodcast }
+                }
+
                 LibraryFilter.PLAYLISTS -> {
                     visible.filterIsInstance<PlaylistItem>()
                 }
@@ -1109,12 +1120,15 @@ internal fun prepareLibraryItems(
     query: String,
     contentMatchedSongs: List<SongItem>,
 ): List<YTItem> {
-    val collections = items.filterNot { it is SongItem || it is EpisodeItem }.filterForLibrary(filter, hiddenItemKeys)
+    val visibleItems =
+        items
+            .filterNot { it is EpisodeItem || (it is SongItem && filter != LibraryFilter.TRACKS) }
+            .filterForLibrary(filter, hiddenItemKeys)
     val matches =
         if (query.isBlank()) {
-            collections
+            visibleItems
         } else {
-            collections.filterForLibrarySearch(query) + contentMatchedSongs.filterForLibrary(filter, hiddenItemKeys)
+            visibleItems.filterForLibrarySearch(query) + contentMatchedSongs.filterForLibrary(filter, hiddenItemKeys)
         }
     return sortLibraryItems(matches.distinctBy { it::class to it.id }, sort, manualOrder, direction)
 }
