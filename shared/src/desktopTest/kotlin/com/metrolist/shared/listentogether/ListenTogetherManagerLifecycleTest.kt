@@ -663,6 +663,130 @@ class ListenTogetherManagerLifecycleTest {
         }
 
     @Test
+    fun `changing server replaces an active room without sending its session to the new server`() =
+        runBlocking {
+            val oldServer = HandoffTestServer()
+            val newServer = HandoffTestServer()
+            val oldUrl = "wss://127.0.0.1:${oldServer.port()}/ws"
+            val newUrl = "wss://127.0.0.1:${newServer.port()}/ws"
+            val client = loopbackClient(oldServer.port(), newServer.port())
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
+            val manager = handoffManager(caller, client, sessionPersistenceEnabled = true)
+            try {
+                manager.setServerUrl(oldUrl)
+                assertEquals(ListenTogetherConnectionState.DISCONNECTED, manager.connectionState.value)
+                assertTrue(manager.createRoom("Listener"))
+                withTimeout(5_000L.milliseconds) { manager.isInRoom.first { it } }
+                assertTrue(manager.hasPersistedSession)
+
+                manager.setServerUrl(" $oldUrl ")
+                manager.setServerUrl("http://invalid.example/ws")
+                assertEquals(oldUrl, manager.serverUrl.value)
+                assertTrue(manager.isInRoom.value)
+
+                manager.setServerUrl(newUrl)
+                withTimeout(5_000L.milliseconds) {
+                    newServer.connections.first { it == 1 }
+                    manager.connectionState.first { it == ListenTogetherConnectionState.CONNECTED }
+                    oldServer.sessionDisconnects.first { it == 1 }
+                }
+                assertFalse(manager.hasActiveOrPendingRoom)
+                assertFalse(manager.hasPersistedSession)
+                assertNull(manager.roomState.value)
+                assertNull(manager.userId.value)
+                assertEquals(ListenTogetherRoomRole.NONE, manager.role.value)
+                assertEquals("", Settings.shared.listenTogetherDesktopSession)
+                assertEquals(newUrl, Settings.shared.listenTogetherServerUrl)
+                assertEquals(0, newServer.reconnectRequests.value)
+                assertTrue(manager.createRoom("Listener"))
+                withTimeout(5_000L.milliseconds) { manager.isInRoom.first { it } }
+                assertEquals(0, newServer.reconnectRequests.value)
+            } finally {
+                manager.close()
+                client.close()
+                caller.cancel()
+                oldServer.stop()
+                newServer.stop()
+            }
+        }
+
+    @Test
+    fun `changing server interrupts reconnect backoff and discards the pending join`() =
+        runBlocking {
+            val oldServer = HandoffTestServer(closeOnJoin = true)
+            val newServer = HandoffTestServer()
+            val client = loopbackClient(oldServer.port(), newServer.port())
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
+            val manager = handoffManager(caller, client, sessionPersistenceEnabled = false, reconnectDelayMillis = 60_000L)
+            try {
+                manager.setServerUrl("wss://127.0.0.1:${oldServer.port()}/ws")
+                assertTrue(manager.joinRoom("ROOM1234", "Listener"))
+                withTimeout(5_000L.milliseconds) {
+                    manager.connectionState.first { it == ListenTogetherConnectionState.RECONNECTING }
+                }
+                assertTrue(manager.joinRequestPending.value)
+
+                manager.setServerUrl("wss://127.0.0.1:${newServer.port()}/ws")
+                withTimeout(5_000L.milliseconds) {
+                    newServer.connections.first { it == 1 }
+                    manager.connectionState.first { it == ListenTogetherConnectionState.CONNECTED }
+                }
+                assertFalse(manager.hasActiveOrPendingRoom)
+                assertFalse(manager.joinRequestPending.value)
+                assertFalse(manager.joinRequestSubmitted.value)
+                assertNull(manager.pendingRoomCode)
+                assertEquals(0, newServer.joinRequests.get())
+                assertEquals(0, newServer.reconnectRequests.value)
+                assertTrue(manager.createRoom("Listener"))
+                withTimeout(5_000L.milliseconds) { manager.isInRoom.first { it } }
+                assertEquals(1, oldServer.connections.value)
+            } finally {
+                manager.close()
+                client.close()
+                caller.cancel()
+                oldServer.stop()
+                newServer.stop()
+            }
+        }
+
+    @Test
+    fun `changing server cancels capability negotiation on the old transport`() =
+        runBlocking {
+            val capabilitiesGate = CompletableDeferred<Unit>()
+            val oldServer = HandoffTestServer(capabilitiesGate = capabilitiesGate)
+            val newServer = HandoffTestServer()
+            val client = loopbackClient(oldServer.port(), newServer.port())
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
+            val manager = handoffManager(caller, client, sessionPersistenceEnabled = false)
+            try {
+                manager.setServerUrl("wss://127.0.0.1:${oldServer.port()}/ws")
+                assertTrue(manager.createRoom("Listener"))
+                withTimeout(5_000L.milliseconds) { oldServer.connections.first { it == 1 } }
+                assertEquals(ListenTogetherConnectionState.CONNECTING, manager.connectionState.value)
+
+                manager.setServerUrl("wss://127.0.0.1:${newServer.port()}/ws")
+                withTimeout(5_000L.milliseconds) {
+                    newServer.connections.first { it == 1 }
+                    manager.connectionState.first { it == ListenTogetherConnectionState.CONNECTED }
+                }
+                capabilitiesGate.complete(Unit)
+                withTimeout(5_000L.milliseconds) { oldServer.transportDisconnects.first { it == 1 } }
+                assertFalse(manager.hasActiveOrPendingRoom)
+                assertEquals(ListenTogetherConnectionState.CONNECTED, manager.connectionState.value)
+                assertTrue(manager.createRoom("Listener"))
+                withTimeout(5_000L.milliseconds) { manager.isInRoom.first { it } }
+                assertEquals(0, newServer.reconnectRequests.value)
+            } finally {
+                capabilitiesGate.complete(Unit)
+                manager.close()
+                client.close()
+                caller.cancel()
+                oldServer.stop()
+                newServer.stop()
+            }
+        }
+
+    @Test
     fun `restored session clears persisted state after fifteen server rejections`() =
         runBlocking {
             val server = HandoffTestServer()
@@ -904,11 +1028,11 @@ class ListenTogetherManagerLifecycleTest {
             }
         }
 
-    private fun loopbackClient(port: Int): HttpClient =
+    private fun loopbackClient(vararg ports: Int): HttpClient =
         HttpClient(CIO) { install(WebSockets) }.also { client ->
             // Only the injected test client uses cleartext loopback; production URL policy stays intact.
             client.requestPipeline.intercept(HttpRequestPipeline.Before) {
-                check(context.url.host == "127.0.0.1" && context.url.port == port)
+                check(context.url.host == "127.0.0.1" && context.url.port in ports)
                 context.url.protocol = URLProtocol.WS
             }
         }
@@ -936,9 +1060,14 @@ class ListenTogetherManagerLifecycleTest {
         private val reconnectAsHost: Boolean = false,
         private val reconnectGate: CompletableDeferred<Unit>? = null,
         private val alwaysPending: Boolean = false,
+        private val closeOnJoin: Boolean = false,
+        private val capabilitiesGate: CompletableDeferred<Unit>? = null,
     ) {
         private val activeSession = AtomicBoolean(false)
         private val resumableSession = AtomicBoolean(false)
+        val connections = MutableStateFlow(0)
+        val transportDisconnects = MutableStateFlow(0)
+        val joinRequests = AtomicInteger(0)
         val reconnectRequests = MutableStateFlow(0)
         val sessionDisconnects = MutableStateFlow(0)
         val leaveRequests = AtomicInteger(0)
@@ -971,6 +1100,8 @@ class ListenTogetherManagerLifecycleTest {
                     val type = codec.decode(frame.data).first
                     when (type) {
                         MessageTypes.CLIENT_CAPABILITIES -> {
+                            connections.value += 1
+                            capabilitiesGate?.await()
                             session.sendProtocol(
                                 codec,
                                 MessageTypes.SERVER_CAPABILITIES,
@@ -991,6 +1122,14 @@ class ListenTogetherManagerLifecycleTest {
                                 MessageTypes.ROOM_CREATED,
                                 RoomCreatedPayload("ROOM123", "room-user", "handoff-session"),
                             )
+                        }
+
+                        MessageTypes.JOIN_ROOM -> {
+                            joinRequests.incrementAndGet()
+                            if (closeOnJoin) {
+                                session.close()
+                                break
+                            }
                         }
 
                         MessageTypes.RECONNECT -> {
@@ -1022,6 +1161,7 @@ class ListenTogetherManagerLifecycleTest {
                     }
                 }
             } finally {
+                transportDisconnects.value += 1
                 if (ownsSession) {
                     activeSession.set(false)
                     resumableSession.set(true)

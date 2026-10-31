@@ -336,8 +336,10 @@ class ListenTogetherManager(
         connectJob =
             scope.launch {
                 var protocolRejected = false
+                var transport: DefaultClientWebSocketSession? = null
                 try {
                     val session = httpClient.webSocketSession { url(_serverUrl.value) }
+                    transport = session
                     if (closed || generation != connectionGeneration) {
                         session.close()
                         return@launch
@@ -359,6 +361,7 @@ class ListenTogetherManager(
                             val frame = session.incoming.receive() as? Frame.Binary ?: return@withTimeoutOrNull null
                             runCatching { codec.decodeServerCapabilities(frame.data) }.getOrNull()
                         }
+                    if (closed || generation != connectionGeneration) return@launch
                     if (serverCapabilities?.supportsProtobuf != true) {
                         protocolRejected = true
                         clearRoomRequest()
@@ -394,6 +397,7 @@ class ListenTogetherManager(
                 } catch (_: Exception) {
                     log(ListenTogetherLogLevel.ERROR, "Transport connection failed")
                 } finally {
+                    transport?.cancel()
                     if (generation == connectionGeneration) {
                         connectJob = null
                         if (!protocolRejected) handleDisconnect(generation)
@@ -602,8 +606,28 @@ class ListenTogetherManager(
     fun setServerUrl(value: String) {
         val normalized = value.trim().ifBlank { DEFAULT_SERVER_URL }
         if (!isAllowedListenTogetherServerUrl(normalized)) return
-        _serverUrl.value = normalized
-        Settings.shared.listenTogetherServerUrl = normalized
+        synchronized(participationLock) {
+            if (closed || normalized == _serverUrl.value) return
+            val reconnect = socket != null || connectJob?.isActive == true || hasActiveOrPendingRoom
+            val session = socket
+            val connection = connectJob
+            ++connectionGeneration
+            socket = null
+            connectJob = null
+            pingJob?.cancel()
+            pingJob = null
+            cleanupRoom(clearSession = true)
+            serverFeatures = emptySet()
+            requestTypes.clear()
+            outstandingPings.clear()
+            restartDelayMs = null
+            _connectionState.value = ListenTogetherConnectionState.DISCONNECTED
+            _serverUrl.value = normalized
+            Settings.shared.listenTogetherServerUrl = normalized
+            session?.cancel()
+            connection?.cancel()
+            if (reconnect) connect()
+        }
     }
 
     fun addCustomServer(value: String) {

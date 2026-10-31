@@ -29,6 +29,8 @@ Pending joins can be cancelled and are resubmitted after a transport reconnect. 
 
 Leaving a room unlocks local playback. Reconnecting a host on the same track resumes publication without a new track barrier. Reconcile disconnected queue/volume edits against the server snapshot before publishing them again.
 
+Changing servers replaces an active or reconnecting connection immediately. It cancels pending room requests and clears the previous server's room and saved session; rooms are not transferred between servers. Selecting a server while disconnected only saves the selection.
+
 On Android, reading guest-lock state must not construct the network manager. Room entry and recovery request playback binding on demand; see [Android startup](android-startup.md). Read the playback position when synchronizing instead of forwarding an idle UI position clock.
 
 ## Invitation links
