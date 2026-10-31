@@ -811,6 +811,12 @@ fun PlayerScreen(
             }
             val queueCoversPlayer = !useLandscapeLayout && queueSheetState.isSettledExpanded
             val contentActive = playerContentState.isActive && !queueCoversPlayer
+            val hasVisibleVideoTransitionIndicator =
+                isVideoModeResolving &&
+                    showVideoButton &&
+                    !uiState.isFullscreen &&
+                    (useLandscapeLayout || !uiState.isLyricsVisible) &&
+                    !canvasMinimalUi
             val artworkCrossfade = if (contentActive) platform.artworkCrossfade(currentSong?.id) else PlayerArtworkCrossfade()
             val crossfadeNextArtworkUrl = artworkCrossfade.nextArtworkUrl
             val artworkCrossfadeProgress = artworkCrossfade.progressProvider
@@ -1918,6 +1924,7 @@ fun PlayerScreen(
                                                             ),
                                                         isPlaying = isPlaying,
                                                         isLoading = isPlaybackLoading && contentActive,
+                                                        showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
                                                         repeatMode = repeatMode,
                                                         isLiked = isLiked,
                                                         onToggleRepeat = {
@@ -1960,6 +1967,7 @@ fun PlayerScreen(
                                                         text = vintagePlayerControlsText(),
                                                         isPlaying = isPlaying,
                                                         isLoading = isPlaybackLoading && contentActive,
+                                                        showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
                                                         onSkipPrevious = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen previous click")
                                                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -1987,6 +1995,7 @@ fun PlayerScreen(
                                                     PlayerPrimaryControls(
                                                         isPlaying = isPlaying,
                                                         isLoading = isPlaybackLoading && contentActive,
+                                                        showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
                                                         playText = stringResource(Res.string.play),
                                                         pauseText = stringResource(Res.string.pause),
                                                         onSkipPrevious = {
@@ -2191,12 +2200,6 @@ fun PlayerScreen(
                         }
                     }
 
-                    val hasVisibleVideoTransitionIndicator =
-                        isVideoModeResolving &&
-                            showVideoButton &&
-                            !uiState.isFullscreen &&
-                            (useLandscapeLayout || !uiState.isLyricsVisible) &&
-                            !canvasMinimalUi
                     // The play button already shows its own loading indicator while the controls are on screen.
                     val hasVisibleControlsLoadingIndicator = controlsVisible && !canvasMinimalUi && !isListenTogetherGuest
                     if (

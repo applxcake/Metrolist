@@ -93,6 +93,7 @@ fun VintageClassicControls(
     buttonColor: Color,
     onButtonColor: Color,
     modifier: Modifier = Modifier,
+    showLoadingIndicator: Boolean = true,
 ) {
     val playPauseRoundness by animateDpAsState(
         targetValue = if (isPlaying) 24.dp else 36.dp,
@@ -153,7 +154,7 @@ fun VintageClassicControls(
                     .semantics { contentDescription = playPauseDescription }
                     .clickable(enabled = !isLoading, role = Role.Button, onClick = onTogglePlay),
         ) {
-            if (isLoading) {
+            if (isLoading && showLoadingIndicator) {
                 val loadingText = stringResource(Res.string.loading)
                 LoadingIndicator(
                     modifier = Modifier.size(36.dp).semantics { contentDescription = loadingText },

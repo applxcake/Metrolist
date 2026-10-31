@@ -479,6 +479,7 @@ internal fun TabletPlayerContent(
                                             text = vintagePlayerControlsText(),
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
+                                            showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
                                             onSkipPrevious = {
                                                 Logger.d("Haptics", "Trigger PlayerScreen previous click")
                                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -501,6 +502,7 @@ internal fun TabletPlayerContent(
                                         PlayerPrimaryControls(
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
+                                            showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
                                             playText = stringResource(Res.string.play),
                                             pauseText = stringResource(Res.string.pause),
                                             onSkipPrevious = {
@@ -1243,6 +1245,7 @@ internal fun LandscapePlayerContent(
                                                 ),
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
+                                            showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
                                             repeatMode = repeatMode,
                                             isLiked = isLiked,
                                             onToggleRepeat = {
@@ -1282,6 +1285,7 @@ internal fun LandscapePlayerContent(
                                             text = vintagePlayerControlsText(),
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
+                                            showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
                                             onSkipPrevious = {
                                                 Logger.d("Haptics", "Trigger PlayerScreen previous click")
                                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -1306,6 +1310,7 @@ internal fun LandscapePlayerContent(
                                         PlayerPrimaryControls(
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
+                                            showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
                                             playText = stringResource(Res.string.play),
                                             pauseText = stringResource(Res.string.pause),
                                             onSkipPrevious = {

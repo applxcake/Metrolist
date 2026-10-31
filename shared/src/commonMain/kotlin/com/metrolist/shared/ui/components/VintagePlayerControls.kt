@@ -75,6 +75,7 @@ fun VintagePlayerControls(
     playButtonSize: Dp = buttonSize,
     playIconSize: Dp = iconSize,
     spacing: Dp = 28.dp,
+    showLoadingIndicator: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -151,7 +152,7 @@ fun VintagePlayerControls(
                 interactionSource = interactionSource,
                 shapes = IconButtonDefaults.shapes(),
             ) {
-                if (isLoading) {
+                if (isLoading && showLoadingIndicator) {
                     val loadingText = stringResource(Res.string.loading)
                     LoadingIndicator(
                         modifier =

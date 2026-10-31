@@ -92,6 +92,8 @@ Song edits on Android and desktop keep the editor open until metadata persistenc
 
 Android and iOS share the add-to-playlist sheet. Select destination playlists, then tap **Add** to submit the same song batch to each. Completed destinations stay marked while failed destinations retain their progress for retry. Duplicate prompts apply to one song occurrence in one destination; **Skip** continues the batch without adding that occurrence.
 
+The shared mobile player shows only the song/video toggle spinner during a visible video-mode transition; the play button remains disabled while playback loads. When the toggle is hidden, loading stays on the playback controls or the existing overlay. Verify portrait, landscape and tablet layouts with each player style.
+
 ## Make and check a change
 
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.

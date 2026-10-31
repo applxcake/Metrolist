@@ -111,6 +111,7 @@ fun PlayerPrimaryControls(
     playPauseFocusRequester: FocusRequester? = null,
     previousText: String = stringResource(Res.string.previous),
     nextText: String = stringResource(Res.string.next),
+    showLoadingIndicator: Boolean = true,
 ) {
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -240,7 +241,7 @@ fun PlayerPrimaryControls(
                         },
                     ),
         ) {
-            if (isLoading) {
+            if (isLoading && showLoadingIndicator) {
                 LoadingIndicator(
                     modifier =
                         Modifier.size(if (isCompact) 20.dp else 28.dp).semantics {
