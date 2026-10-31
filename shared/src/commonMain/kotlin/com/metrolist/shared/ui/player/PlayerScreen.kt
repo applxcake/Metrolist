@@ -197,6 +197,7 @@ import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.rememberBottomSheetState
+import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -1738,10 +1739,14 @@ fun PlayerScreen(
                                                         Modifier
                                                             .clickable(enabled = currentSong?.albumId != null) {
                                                                 currentSong?.albumId?.let(onNavigateToAlbum)
-                                                            }.basicMarquee(
-                                                                iterations = if (LocalPlayerContentActive.current) Int.MAX_VALUE else 0,
-                                                                initialDelayMillis = 3000,
-                                                                velocity = 30.dp,
+                                                            }.then(
+                                                                currentSong?.let { song ->
+                                                                    rememberTrackMarquee(
+                                                                        trackId = song.id,
+                                                                        enabled = LocalPlayerContentActive.current,
+                                                                        initialDelayMillis = 3000L,
+                                                                    )
+                                                                } ?: Modifier,
                                                             ).then(
                                                                 if (usesFullscreenThumbnail) {
                                                                     Modifier.onGloballyPositioned { coordinates ->

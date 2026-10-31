@@ -149,6 +149,7 @@ import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
+import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -408,10 +409,14 @@ internal fun TabletPlayerContent(
                                         .fillMaxWidth()
                                         .clickable(enabled = currentSong?.albumId != null) {
                                             currentSong?.albumId?.let(onNavigateToAlbum)
-                                        }.basicMarquee(
-                                            iterations = if (LocalPlayerContentActive.current) Int.MAX_VALUE else 0,
-                                            initialDelayMillis = 3000,
-                                            velocity = 30.dp,
+                                        }.then(
+                                            currentSong?.let { song ->
+                                                rememberTrackMarquee(
+                                                    trackId = song.id,
+                                                    enabled = LocalPlayerContentActive.current,
+                                                    initialDelayMillis = 3000L,
+                                                )
+                                            } ?: Modifier,
                                         ),
                             )
 
@@ -1138,10 +1143,14 @@ internal fun LandscapePlayerContent(
                                     Modifier
                                         .clickable(enabled = currentSong?.albumId != null) {
                                             currentSong?.albumId?.let(onNavigateToAlbum)
-                                        }.basicMarquee(
-                                            iterations = if (LocalPlayerContentActive.current) Int.MAX_VALUE else 0,
-                                            initialDelayMillis = 3000,
-                                            velocity = 30.dp,
+                                        }.then(
+                                            currentSong?.let { song ->
+                                                rememberTrackMarquee(
+                                                    trackId = song.id,
+                                                    enabled = LocalPlayerContentActive.current,
+                                                    initialDelayMillis = 3000L,
+                                                )
+                                            } ?: Modifier,
                                         ),
                             )
                             Text(

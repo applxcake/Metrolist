@@ -16,7 +16,7 @@ Previous artwork previews are displayed only while replacement artwork is loadin
 
 Desktop player surfaces share the current track's largest displayed static cover as a loading preview, so opening fullscreen retains the visible thumbnail while the larger request loads. Changing the track or artwork URL clears that association; failed requests keep the existing error display.
 
-Expanded player titles stay on one line and continuously marquee when they exceed the available width, including while playback is paused. Hidden players stop the marquee.
+Shared expanded player titles stay on one line and scroll once per track after a three-second delay when they exceed the available width, including while playback is paused. The existing track marquee helper stops scrolling when the player is hidden or the app leaves the resumed lifecycle state, without restarting an attempted pass when it returns. Verify LTPO refresh behavior on a device during stationary lyrics, word highlighting, title scrolling and after the title stops.
 
 When lyrics replace the large cover in the shared landscape player, a 48 dp artwork thumbnail appears beside the title, matching portrait lyrics mode. It follows track crossfades and is omitted when the song has no artwork.
 
