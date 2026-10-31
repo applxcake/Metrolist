@@ -15,6 +15,7 @@ import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.network.sharedHttpEngine
 import com.metrolist.shared.playback.PlaybackPreCache
 import com.metrolist.shared.playback.canReuseCachedAudio
@@ -76,7 +77,7 @@ data class CachedSongEntry(
     val codecs: String? = null,
     val lastAccessedAt: Long = cachedAt,
 ) {
-    fun toPlaybackResource(): PlaybackResource =
+    fun toPlaybackResource(song: SongItem?): PlaybackResource =
         PlaybackResource(
             videoId = songId,
             url = filePath,
@@ -85,6 +86,8 @@ data class CachedSongEntry(
             perceptualLoudnessDb = perceptualLoudnessDb,
             expiresAt = null,
             clientName = "local",
+            allowPlaybackTrackingFallback =
+                song != null && song.id == songId && !song.isLocal && !song.isUploaded && !song.isPodcast && !songId.startsWith("local_"),
             profileId = "cached-audio",
             contentLengthBytes = fileSize,
             itag = itag,
@@ -287,25 +290,31 @@ object SongCacheManager {
             .find { it.songId == songId }
             ?.takeIf { entry -> safeFile(entry.filePath)?.let { it.isFile && it.length() >= 1024L } == true }
 
-    fun getCachedPlaybackResource(songId: String): PlaybackResource? =
-        synchronized(indexLock) {
-            val entry =
-                entriesById[songId]
-                    ?.takeIf { safeFile(it.filePath)?.let { file -> file.isFile && file.length() >= 1024L } == true }
-                    ?: return@synchronized null
-            accessTimes.record(songId, System.currentTimeMillis())
-            if (accessSaveJob?.isActive != true) {
-                accessSaveJob =
-                    scope.launch {
-                        delay(60_000)
-                        synchronized(indexLock) {
-                            flushAccessTimes()
-                            accessSaveJob = null
+    suspend fun getCachedPlaybackResource(
+        songId: String,
+        song: SongItem?,
+    ): PlaybackResource? {
+        val entry =
+            synchronized(indexLock) {
+                val entry =
+                    entriesById[songId]
+                        ?.takeIf { safeFile(it.filePath)?.let { file -> file.isFile && file.length() >= 1024L } == true }
+                        ?: return@synchronized null
+                accessTimes.record(songId, System.currentTimeMillis())
+                if (accessSaveJob?.isActive != true) {
+                    accessSaveJob =
+                        scope.launch {
+                            delay(60_000)
+                            synchronized(indexLock) {
+                                flushAccessTimes()
+                                accessSaveJob = null
+                            }
                         }
-                    }
-            }
-            entry.toPlaybackResource()
-        }
+                }
+                entry
+            } ?: return null
+        return entry.toPlaybackResource(storedAudioReportingSong(song, database))
+    }
 
     fun getCacheSizeBytes(): Long = _cacheSizeBytes.value
 
@@ -417,7 +426,7 @@ object SongCacheManager {
     suspend fun prefetchPlayback(resource: PlaybackResource) {
         try {
             if (!automaticCachingEnabled()) return
-            if (getCachedPlaybackResource(resource.musicVideoId ?: resource.videoId) != null) return
+            if (getCachedPlaybackResource(resource.musicVideoId ?: resource.videoId, song = null) != null) return
             val budget = playbackCacheBudget()
             if (budget < 1024L) return
             val size = resource.contentLengthBytes ?: return

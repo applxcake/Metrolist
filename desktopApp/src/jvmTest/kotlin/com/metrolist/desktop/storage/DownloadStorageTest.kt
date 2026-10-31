@@ -248,8 +248,8 @@ class DownloadStorageTest {
             DownloadedFile("song", "Title", "Artist", null, "/audio", null, null, 0, loudnessDb = 2.0, perceptualLoudnessDb = -17.0)
         val resources =
             listOf(
-                Json.decodeFromString<CachedSongEntry>(Json.encodeToString(cached)).toPlaybackResource(),
-                Json.decodeFromString<DownloadedFile>(Json.encodeToString(download)).toPlaybackResource(),
+                Json.decodeFromString<CachedSongEntry>(Json.encodeToString(cached)).toPlaybackResource(song = null),
+                Json.decodeFromString<DownloadedFile>(Json.encodeToString(download)).toPlaybackResource(song = null),
             )
         resources.forEach {
             assertEquals(2.0, it.loudnessDb)
@@ -260,8 +260,8 @@ class DownloadStorageTest {
         val oldDownloadJson = Json.encodeToString(download.copy(loudnessDb = null, perceptualLoudnessDb = null))
         assertFalse(oldCacheJson.contains("loudnessDb"))
         assertFalse(oldDownloadJson.contains("loudnessDb"))
-        assertEquals(null, Json.decodeFromString<CachedSongEntry>(oldCacheJson).toPlaybackResource().perceptualLoudnessDb)
-        assertEquals(null, Json.decodeFromString<DownloadedFile>(oldDownloadJson).toPlaybackResource().perceptualLoudnessDb)
+        assertEquals(null, Json.decodeFromString<CachedSongEntry>(oldCacheJson).toPlaybackResource(song = null).perceptualLoudnessDb)
+        assertEquals(null, Json.decodeFromString<DownloadedFile>(oldDownloadJson).toPlaybackResource(song = null).perceptualLoudnessDb)
     }
 
     @Test

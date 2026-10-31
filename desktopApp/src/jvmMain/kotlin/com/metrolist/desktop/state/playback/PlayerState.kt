@@ -2503,13 +2503,13 @@ object PlayerState {
                 val forcedClientId = forcedPlaybackClientId()
                 val localResource =
                     withContext(Dispatchers.IO) {
-                        if (forcedClientId == null) DownloadManager.getLocalPlaybackResource(playableTrack.id) else null
+                        if (forcedClientId == null) DownloadManager.getLocalPlaybackResource(playableTrack.id, playableTrack) else null
                     }
                 val cachedResource =
                     if (forcedClientId == null && localResource == null) {
                         withContext(
                             Dispatchers.IO,
-                        ) { runCatching { SongCacheManager.getCachedPlaybackResource(playableTrack.id) }.getOrNull() }
+                        ) { runCatching { SongCacheManager.getCachedPlaybackResource(playableTrack.id, playableTrack) }.getOrNull() }
                     } else {
                         null
                     }
@@ -2632,11 +2632,13 @@ object PlayerState {
             val forcedClientId = forcedPlaybackClientId()
             val localResource =
                 withContext(Dispatchers.IO) {
-                    if (forcedClientId == null) DownloadManager.getLocalPlaybackResource(playableTrack.id) else null
+                    if (forcedClientId == null) DownloadManager.getLocalPlaybackResource(playableTrack.id, playableTrack) else null
                 }
             val cachedResource =
                 if (forcedClientId == null && localResource == null) {
-                    withContext(Dispatchers.IO) { runCatching { SongCacheManager.getCachedPlaybackResource(playableTrack.id) }.getOrNull() }
+                    withContext(
+                        Dispatchers.IO,
+                    ) { runCatching { SongCacheManager.getCachedPlaybackResource(playableTrack.id, playableTrack) }.getOrNull() }
                 } else {
                     null
                 }

@@ -57,7 +57,7 @@ class DownloadStreamingTest {
                 val index = SongCacheManager.cacheDir.resolve("cache_index_v1.json")
                 val savedIndex = index.readText()
                 val published = SongCacheManager.cachedSongs.value
-                repeat(20) { assertNotNull(SongCacheManager.getCachedPlaybackResource(oldId)) }
+                repeat(20) { assertNotNull(SongCacheManager.getCachedPlaybackResource(oldId, song = null)) }
                 assertEquals(savedIndex, index.readText())
                 assertSame(published, SongCacheManager.cachedSongs.value)
 

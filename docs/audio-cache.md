@@ -40,6 +40,8 @@ Desktop direct HTTP failures enter recovery once through the prepare/decoder err
 
 Network interface changes leave cached, downloaded and device-file audio playing on desktop. Remote audio still enters network-change recovery. Android retries on network changes only when a remote source has already failed and playback is still requested. A failed read of a downloaded or cached YouTube track uses remote stream resolution during recovery without deleting the saved file. Device-local songs retain local recovery.
 
+Desktop cached and downloaded YouTube songs use the shared history reporter to fetch fresh tracking data when playback starts. Eligibility uses current and saved song metadata so storage collection rows retain content-type exclusions; local files, uploads, podcasts and resources without matching song metadata do not enable this fallback. History privacy settings and the optional offline report queue still apply.
+
 ## Downloads and replacement safety
 
 Android retains downloaded covers in private app storage independently of Coil's disposable image cache, including when image caching is disabled. Missing covers are retried when downloading an existing song and when the app starts online or reconnects. Failed artwork fetches leave audio available and remain eligible for repair. Removing downloads or reconciling storage prunes covers no longer referenced by any download; cached-only songs continue to use the ordinary image cache.

@@ -15,6 +15,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.network.sharedHttpEngine
 import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.repository.LyricsRepository
@@ -125,7 +126,7 @@ data class DownloadedFile(
     val loudnessDb: Double? = null,
     val perceptualLoudnessDb: Double? = null,
 ) {
-    fun toPlaybackResource(): PlaybackResource =
+    fun toPlaybackResource(song: SongItem?): PlaybackResource =
         PlaybackResource(
             videoId = songId,
             url = audioFilePath,
@@ -134,6 +135,8 @@ data class DownloadedFile(
             perceptualLoudnessDb = perceptualLoudnessDb,
             expiresAt = null,
             clientName = "local",
+            allowPlaybackTrackingFallback =
+                song != null && song.id == songId && !song.isLocal && !song.isUploaded && !song.isPodcast && !songId.startsWith("local_"),
             profileId = "downloaded-audio",
         )
 
@@ -601,9 +604,12 @@ object DownloadManager {
             safePersistedFile(metadata.audioFilePath)?.takeIf { it.isFile && it.length() >= MIN_AUDIO_BYTES }?.absolutePath
         }
 
-    fun getLocalPlaybackResource(songId: String): PlaybackResource? {
+    suspend fun getLocalPlaybackResource(
+        songId: String,
+        song: SongItem?,
+    ): PlaybackResource? {
         val path = getLocalAudioPath(songId) ?: return null
-        return getDownloadMetadata(songId)?.toPlaybackResource()?.copy(url = path)
+        return getDownloadMetadata(songId)?.toPlaybackResource(storedAudioReportingSong(song, database))?.copy(url = path)
     }
 
     private fun resolveAudioQuality(): AudioQuality =
