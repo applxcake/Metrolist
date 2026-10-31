@@ -940,9 +940,16 @@ fun M3ExpressiveSearchBar(
                     .border(BorderStroke(1.dp, borderColor), CircleShape)
                     .onFocusChanged {
                         if (Settings.shared.floatingSearch && it.isFocused) {
+                            // Guard against focus bouncing back here when FloatingSearchOverlay
+                            // calls clearFocus() during dismissal — only open if the overlay is
+                            // fully closed already.
                             if (!UiState.showFloatingSearch) {
                                 UiState.showFloatingSearch = true
                             }
+                            // Immediately release focus back so the TopBar field is never stuck
+                            // focused while the overlay is open, which would prevent re-opening
+                            // on subsequent clicks (onFocusChanged wouldn't fire again).
+                            requestBackgroundFocus()
                         } else {
                             isSearchFocused = it.isFocused
                             onSearchFocusChange(it.isFocused)

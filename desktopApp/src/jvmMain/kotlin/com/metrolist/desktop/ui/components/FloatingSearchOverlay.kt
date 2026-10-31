@@ -66,6 +66,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -74,6 +76,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.BrowseState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
@@ -107,6 +110,8 @@ fun FloatingSearchOverlay(
     onDismiss: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
     val queryState = rememberTextFieldState()
     val query = queryState.text.toString()
     var selectedIndex by remember { mutableIntStateOf(-1) }
@@ -117,8 +122,13 @@ fun FloatingSearchOverlay(
         }
     }
 
-    // Internal state to trigger exit animations before actual dismissal
+    // Internal state to trigger exit animations before actual dismissal.
+    // Start false; LaunchedEffect(Unit) sets it true in the first frame.
     var isVisible by remember { mutableStateOf(false) }
+    // Track whether the overlay has ever become visible so the exit path of
+    // LaunchedEffect(isVisible) doesn't fire onDismiss on the initial frame
+    // before LaunchedEffect(Unit) has had a chance to set isVisible = true.
+    var hasBeenVisible by remember { mutableStateOf(false) }
 
     val items = SearchState.searchHistory
     val remoteSuggestions = SearchState.searchSuggestions
@@ -160,7 +170,9 @@ fun FloatingSearchOverlay(
 
     LaunchedEffect(selectedIndex) {
         if (selectedIndex >= 0) {
-            val targetPx = (selectedIndex * 48).coerceAtMost(scrollState.maxValue)
+            // Convert the per-row height estimate to real pixels for the current display density.
+            val rowHeightPx = with(density) { 40.dp.roundToPx() }
+            val targetPx = (selectedIndex * rowHeightPx).coerceAtMost(scrollState.maxValue)
             scrollState.animateScrollTo(targetPx)
         } else {
             scrollState.animateScrollTo(0)
@@ -170,6 +182,7 @@ fun FloatingSearchOverlay(
     // Trigger entrance animation and focus
     LaunchedEffect(Unit) {
         isVisible = true
+        hasBeenVisible = true
         SearchState.refreshSearchHistory()
     }
 
@@ -178,14 +191,30 @@ fun FloatingSearchOverlay(
         if (isVisible) {
             delay(100.milliseconds) // Small delay to ensure TextField is ready for focus
             focusRequester.requestFocus()
-        } else {
+        } else if (hasBeenVisible) {
+            // Only run the dismiss path after the overlay has actually appeared,
+            // preventing a phantom onDismiss() call on the initial frame.
             delay(220.milliseconds) // Wait for scrim + card exit animations to fully complete
             onDismiss()
         }
     }
 
     val animateDismiss = {
+        focusManager.clearFocus()
         isVisible = false
+    }
+
+    // When external code (shortcuts, Esc from global handler) sets showFloatingSearch = false
+    // directly, intercept it here and run the proper animated dismissal instead of an
+    // instant removal from composition.
+    LaunchedEffect(UiState.showFloatingSearch) {
+        if (!UiState.showFloatingSearch && isVisible) {
+            animateDismiss()
+            // Restore the flag so the `if (UiState.showFloatingSearch)` in Main.kt keeps this
+            // composable in the tree long enough for the exit animation to complete.
+            // onDismiss() will set it to false again after the delay.
+            UiState.showFloatingSearch = true
+        }
     }
 
     val performSubmitSearch = {

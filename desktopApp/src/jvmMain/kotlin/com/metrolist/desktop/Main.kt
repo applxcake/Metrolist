@@ -549,13 +549,7 @@ private fun WindowScope.AppContent(
             SnackbarHost(AppState.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
         }
 
-        AnimatedVisibility(
-            visible = UiState.showFloatingSearch,
-            enter =
-                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 1.05f, animationSpec = tween(280, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.95f, animationSpec = tween(120)),
-        ) {
+        if (UiState.showFloatingSearch) {
             FloatingSearchOverlay(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showFloatingSearch = false },
