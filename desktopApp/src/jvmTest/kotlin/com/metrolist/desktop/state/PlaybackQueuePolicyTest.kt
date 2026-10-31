@@ -3,7 +3,6 @@ package com.metrolist.desktop.state
 import com.metrolist.desktop.state.playback.PlaybackQueueAction
 import com.metrolist.desktop.state.playback.decidePlaybackQueueTransition
 import com.metrolist.desktop.state.playback.replacesCastMedia
-import com.metrolist.desktop.state.playback.selectFreshRecommendations
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.RepeatMode
@@ -23,22 +22,6 @@ class PlaybackQueuePolicyTest {
             duration = 180,
             thumbnail = "https://example.com/thumb.jpg",
         )
-
-    @Test
-    fun recommendationsPreferSongsOutsideThePreviousBatch() {
-        val songs = listOf(createSong("1"), createSong("2"), createSong("3"))
-
-        val selected =
-            selectFreshRecommendations(
-                songs = songs,
-                excludedIds = emptySet(),
-                previousIds = setOf("1", "2"),
-                limit = 2,
-                isBlocked = { false },
-            )
-
-        assertEquals(listOf("3", "1"), selected.map(SongItem::id))
-    }
 
     @Test
     fun repeatOneReplaysCurrentSongOnEof() {

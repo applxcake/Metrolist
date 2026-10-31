@@ -5,7 +5,8 @@ import com.metrolist.shared.model.RadioQueuePage
 internal suspend fun bootstrapRadioQueue(
     loadPage: suspend (String?) -> RadioQueuePage,
     isCurrent: () -> Boolean,
-    applyPage: (RadioQueuePage, initial: Boolean) -> Boolean,
+    applyPage: suspend (RadioQueuePage, initial: Boolean) -> Boolean,
+    nextContinuation: (RadioQueuePage) -> String? = { it.continuation },
 ) {
     var continuation: String? = null
     val seenContinuations = mutableSetOf<String>()
@@ -15,11 +16,12 @@ internal suspend fun bootstrapRadioQueue(
         val page = loadPage(continuation)
         if (!isCurrent()) return
         val appended = applyPage(page, initial)
+        if (!isCurrent()) return
         if (appended) {
             if (!initial) return
             initial = false
         }
         // Seed-only and filtered pages can still lead to playable recommendations.
-        continuation = page.continuation?.takeIf(seenContinuations::add) ?: return
+        continuation = nextContinuation(page)?.takeIf(seenContinuations::add) ?: return
     }
 }

@@ -15,6 +15,26 @@ import org.junit.Test
 
 class RadioQueueBootstrapTest {
     @Test
+    fun bootstrapContinuesAfterPagesConsumedWhileSelectingFreshSongs() =
+        runTest {
+            val requests = mutableListOf<String?>()
+            var selectedContinuation: String? = null
+            bootstrapRadioQueue(
+                loadPage = { token ->
+                    requests += token
+                    page(listOf("song"), "original")
+                },
+                isCurrent = { true },
+                applyPage = { _, _ ->
+                    selectedContinuation = "after-fresh-page"
+                    true
+                },
+                nextContinuation = { selectedContinuation },
+            )
+            assertEquals(listOf(null, "after-fresh-page"), requests)
+        }
+
+    @Test
     fun ordinaryPlaybackRespectsAutoLoadWhileExplicitRadioCanBootstrap() {
         assertFalse(shouldBootstrapQueueRecommendations(finiteQueue = true, autoLoadMore = false, hasMorePlaylistPages = false))
         assertTrue(shouldBootstrapQueueRecommendations(finiteQueue = true, autoLoadMore = true, hasMorePlaylistPages = false))

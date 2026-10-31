@@ -13,10 +13,12 @@ import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.RadioQueuePage
+import com.metrolist.shared.model.RadioRecommendationHistory
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
+import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.selectRadioQueueChip
-import com.metrolist.shared.model.varyRadioRecommendations
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
@@ -82,6 +84,7 @@ internal class AndroidQueueCoordinator(
     private var radioQueueParams: String? = null
     private var isRadioQueue = false
     private val queuedSongIds = linkedSetOf<String>()
+    private val recommendationHistory = RadioRecommendationHistory()
     private val queueSessionLock = Any()
     var isFiniteQueue = false
         private set
@@ -437,9 +440,10 @@ internal class AndroidQueueCoordinator(
                                 !AndroidDeviceConnect.manager.remote.isFollowing &&
                                 !AndroidListenTogetherManager.isGuestPlaybackLocked
                         },
+                        nextContinuation = { radioQueueContinuation },
                         applyPage = { page, initial ->
                             applyMixPage(
-                                page = page,
+                                firstPage = page,
                                 expectedSessionId = sessionId,
                                 expectedRequestGeneration = requestGeneration,
                                 replaceGeneratedSongs = false,
@@ -456,6 +460,33 @@ internal class AndroidQueueCoordinator(
                 }
             }
     }
+
+    private suspend fun freshRadioPage(
+        page: RadioQueuePage,
+        replaceGeneratedSongs: Boolean = false,
+        isCurrent: () -> Boolean,
+    ): RadioQueuePage? =
+        recommendationHistory.select(
+            firstPage = page,
+            filter = { songs ->
+                val currentIndex = player.currentMediaItemIndex.value
+                val retainedIds =
+                    player.songQueue.value
+                        .filterIndexed { index, song ->
+                            !replaceGeneratedSongs || index == currentIndex || !song.queueSourceTitle.isRecommendationGeneratedQueueSource()
+                        }.mapTo(mutableSetOf(), SongItem::id)
+                songs.filter { song ->
+                    song.id !in retainedIds && !isSongBlocked(song.id) &&
+                        (!player.queueSnapshots.value.recommendationsSongsOnly || (!song.isVideoSong && !song.isPodcast))
+                }
+            },
+            isCurrent = isCurrent,
+            loadMore = { token ->
+                withQueueLoading {
+                    withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.continueRadioQueue(token) }
+                }
+            },
+        )
 
     private fun canBootstrapRecommendations(): Boolean =
         shouldBootstrapQueueRecommendations(isFiniteQueue, Settings.shared.autoLoadMore, playlistPage?.hasMore == true)
@@ -482,7 +513,7 @@ internal class AndroidQueueCoordinator(
                             }
                         }
                     applyMixPage(
-                        page = page,
+                        firstPage = page,
                         expectedSessionId = sessionId,
                         expectedRequestGeneration = requestGeneration,
                         replaceGeneratedSongs = true,
@@ -499,8 +530,8 @@ internal class AndroidQueueCoordinator(
             }
     }
 
-    private fun applyMixPage(
-        page: RadioQueuePage,
+    private suspend fun applyMixPage(
+        firstPage: RadioQueuePage,
         expectedSessionId: Long,
         expectedRequestGeneration: Long,
         replaceGeneratedSongs: Boolean,
@@ -510,20 +541,19 @@ internal class AndroidQueueCoordinator(
         params: String? = null,
         limit: Int? = null,
     ): Boolean {
-        if (
-            !PlaybackNetworkStateStore.current.connected ||
-            repeatMode.value != Player.REPEAT_MODE_OFF ||
-            AndroidDeviceConnect.manager.remote.isFollowing ||
-            AndroidListenTogetherManager.isGuestPlaybackLocked ||
-            !isCurrentRecommendationRequest(
-                expectedSessionId,
-                expectedRequestGeneration,
-                queueSessionId,
-                recommendationRequestGeneration,
-            ) || !canBootstrapRecommendations()
-        ) {
-            return false
-        }
+        fun isCurrent() =
+            PlaybackNetworkStateStore.current.connected &&
+                repeatMode.value == Player.REPEAT_MODE_OFF &&
+                !AndroidDeviceConnect.manager.remote.isFollowing &&
+                !AndroidListenTogetherManager.isGuestPlaybackLocked &&
+                isCurrentRecommendationRequest(
+                    expectedSessionId,
+                    expectedRequestGeneration,
+                    queueSessionId,
+                    recommendationRequestGeneration,
+                ) && canBootstrapRecommendations()
+
+        val page = freshRadioPage(firstPage, replaceGeneratedSongs, ::isCurrent) ?: return false
 
         val currentIndex = player.currentMediaItemIndex.value
         val currentQueue = player.songQueue.value
@@ -542,7 +572,7 @@ internal class AndroidQueueCoordinator(
                 .mapTo(linkedSetOf(), SongItem::id)
         val rawAdditions =
             buildRadioQueueRecommendations(
-                songs = varyRadioRecommendations(page.songs),
+                songs = page.songs,
                 queuedSongIds = retainedIds,
                 generatedQueueSourceTitle = generatedQueueSourceTitle,
                 isBlocked = { song -> isSongBlocked(song.id) },
@@ -563,6 +593,7 @@ internal class AndroidQueueCoordinator(
         transitions.cancelNextTrackPreload()
         generatedIndices.asReversed().forEach(player::removeQueueItem)
         player.addToQueue(additions)
+        recommendationHistory.remember(additions)
         queuedSongIds.clear()
         queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
         isFiniteQueue = false
@@ -703,7 +734,7 @@ internal class AndroidQueueCoordinator(
                         }
                     }
                 applyMixPage(
-                    page = page,
+                    firstPage = page,
                     expectedSessionId = sessionId,
                     expectedRequestGeneration = requestGeneration,
                     replaceGeneratedSongs = false,
@@ -776,11 +807,17 @@ internal class AndroidQueueCoordinator(
             return false
         }
 
+        page = freshRadioPage(page) {
+            PlaybackNetworkStateStore.current.connected && sessionId == queueSessionId &&
+                repeatMode.value == Player.REPEAT_MODE_OFF && canBootstrapRecommendations() &&
+                !AndroidDeviceConnect.manager.remote.isFollowing && !AndroidListenTogetherManager.isGuestPlaybackLocked
+        } ?: return false
+
         val currentQueue = player.songQueue.value
         val retainedIds = currentQueue.mapTo(linkedSetOf(), SongItem::id)
         val rawAdditions =
             buildRadioQueueRecommendations(
-                songs = varyRadioRecommendations(page.songs),
+                songs = page.songs,
                 queuedSongIds = retainedIds,
                 generatedQueueSourceTitle = QUEUE_SOURCE_RECOMMENDED,
                 isBlocked = { song -> isSongBlocked(song.id) },
@@ -802,6 +839,7 @@ internal class AndroidQueueCoordinator(
 
         transitions.cancelNextTrackPreload()
         player.addToQueue(toQueue + toSuggest)
+        recommendationHistory.remember(rawAdditions)
         queuedSongIds.clear()
         queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
         isFiniteQueue = false
@@ -934,7 +972,7 @@ internal class AndroidQueueCoordinator(
             if (!isCurrent()) return false
             val appended =
                 applyMixPage(
-                    page = page,
+                    firstPage = page,
                     expectedSessionId = sessionId,
                     expectedRequestGeneration = requestGeneration,
                     replaceGeneratedSongs = false,
@@ -942,7 +980,7 @@ internal class AndroidQueueCoordinator(
                     params = radioQueueParams,
                 )
             if (appended) return player.currentMediaItemIndex.value < player.songQueue.value.lastIndex
-            continuation = page.continuation ?: break
+            continuation = radioQueueContinuation ?: break
         }
         return false
     }

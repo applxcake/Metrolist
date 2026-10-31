@@ -1,9 +1,9 @@
 package com.metrolist.desktop.state.playback
 
 import com.metrolist.shared.model.RadioQueuePage
+import com.metrolist.shared.model.RadioRecommendationHistory
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
-import com.metrolist.shared.model.varyRadioRecommendations
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.settings.BlockedContent
@@ -26,16 +26,15 @@ internal class DesktopQueueRadio(
     private val isBlocked: (SongItem) -> Boolean = BlockedContent::isBlocked,
     private val continueRadio: suspend (String) -> RadioQueuePage = { GlobalYouTubeRepository.instance.continueRadioQueue(it) },
     private val autoLoadMore: () -> Boolean = { Settings.shared.autoLoadMore },
+    private val recommendationHistory: RadioRecommendationHistory = RadioRecommendationHistory(),
 ) {
     private val mutex = Mutex()
     private var prefetchJob: Job? = null
     private val queuedIds = linkedSetOf<String>()
-    private var recentIds = emptySet<String>()
     private var continuation: String? = null
 
     fun reset() {
         cancelPrefetch()
-        recentIds = emptySet()
         continuation = null
     }
 
@@ -85,44 +84,36 @@ internal class DesktopQueueRadio(
             }
             if (seed.id.isBlank()) return@withLock null
             try {
-                val seenContinuations = mutableSetOf<String>()
-                repeat(10) {
-                    val token = continuation
-                    if (token != null && !seenContinuations.add(token)) return@withLock null
-                    val page = if (token == null) radio(seed.id) else continueRadio(token)
-                    if (!canLoad()) return@withLock null
-                    continuation = page.continuation
-                    val candidates =
-                        selectFreshRecommendations(
+                val token = continuation
+                val firstPage = if (token == null) radio(seed.id) else continueRadio(token)
+                val page =
+                    recommendationHistory.select(
+                        firstPage = firstPage,
+                        filter = { songs ->
                             buildRadioQueueRecommendations(
-                                varyRadioRecommendations(page.songs),
-                                queuedIds,
+                                songs,
+                                queue.items.value.mapTo(mutableSetOf(), SongItem::id) + queuedIds + seed.id,
                                 QUEUE_SOURCE_AUTO_MIX,
                                 isBlocked,
                                 songsOnly = queue.recommendationsSongsOnly,
-                            ),
-                            queuedIds,
-                            recentIds,
-                            limit,
-                            isBlocked,
-                        )
-                    if (candidates.isEmpty()) {
-                        if (continuation == null) return@withLock null
-                        return@repeat
-                    }
-                    recentIds = candidates.mapTo(mutableSetOf(), SongItem::id)
-                    var changed = false
-                    for (song in candidates) {
-                        if (song.id in queuedIds || queue.items.value.any { it.id == song.id }) continue
-                        queue.addToQueue(song.copy(queueSourceTitle = QUEUE_SOURCE_AUTO_MIX))
-                        queuedIds.add(song.id)
-                        changed = true
-                    }
-                    val next = if (playImmediately) queue.getNext() else null
-                    if (changed || next != null) onQueueChanged()
-                    return@withLock next
+                            )
+                        },
+                        isCurrent = ::canLoad,
+                        loadMore = continueRadio,
+                    ) ?: return@withLock null
+                continuation = page.continuation
+                val candidates = page.songs.take(limit)
+                var changed = false
+                for (song in candidates) {
+                    if (song.id in queuedIds || queue.items.value.any { it.id == song.id }) continue
+                    queue.addToQueue(song.copy(queueSourceTitle = QUEUE_SOURCE_AUTO_MIX))
+                    queuedIds.add(song.id)
+                    changed = true
                 }
-                null
+                recommendationHistory.remember(candidates)
+                val next = if (playImmediately) queue.getNext() else null
+                if (changed || next != null) onQueueChanged()
+                next
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

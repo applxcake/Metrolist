@@ -25,6 +25,36 @@ class DesktopQueueRadioTest {
     ) = RadioQueuePage(songs, emptyList(), continuation)
 
     @Test
+    fun replacingQueueRetainsHistoryAndFollowsContinuationForTheSameSeed() =
+        runTest {
+            val seed = song("seed")
+            val queue = MusicQueue().apply { setQueue(listOf(seed)) }
+            val requests = mutableListOf<String>()
+            val radio =
+                DesktopQueueRadio(
+                    this,
+                    queue,
+                    {},
+                    { page(listOf(seed, song("old")), "more") },
+                    { false },
+                    continueRadio = { token ->
+                        requests += token
+                        page(listOf(song("new")), "later")
+                    },
+                    autoLoadMore = { true },
+                )
+            radio.syncQueue()
+            radio.load(4, seed, false) { true }
+            assertEquals(listOf("seed", "old"), queue.items.value.map(SongItem::id))
+            queue.setQueue(listOf(seed))
+            radio.reset()
+            radio.syncQueue()
+            radio.load(4, seed, false) { true }
+            assertEquals(listOf("seed", "new"), queue.items.value.map(SongItem::id))
+            assertEquals(listOf("more"), requests)
+        }
+
+    @Test
     fun artistQueueFiltersVideosFromEveryRecommendationBatch() =
         runBlocking {
             val seed = song("seed")

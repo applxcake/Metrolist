@@ -60,6 +60,7 @@ import com.metrolist.shared.generated.resources.sponsorblock_skipped
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
+import com.metrolist.shared.model.RadioRecommendationHistory
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
@@ -320,23 +321,6 @@ internal fun directPlaybackQueue(
                 .filterNot { it.id == target.id || isBlocked(it) }
                 .distinctBy(SongItem::id),
         )
-
-internal fun selectFreshRecommendations(
-    songs: List<SongItem>,
-    excludedIds: Set<String>,
-    previousIds: Set<String>,
-    limit: Int,
-    isBlocked: (SongItem) -> Boolean,
-): List<SongItem> {
-    val eligible =
-        songs
-            .asSequence()
-            .filter { it.id.isNotBlank() && it.id !in excludedIds }
-            .filterNot(isBlocked)
-            .distinctBy(SongItem::id)
-            .toList()
-    return (eligible.filterNot { it.id in previousIds } + eligible.filter { it.id in previousIds }).take(limit)
-}
 
 internal fun retainedAnimatedCoverUrl(
     previousSongId: String?,
@@ -1023,7 +1007,8 @@ object PlayerState {
         isExpanded = false
     }
 
-    private val radio = DesktopQueueRadio(scope, queue, ::queueChanged)
+    private val recommendationHistory = RadioRecommendationHistory()
+    private val radio = DesktopQueueRadio(scope, queue, ::queueChanged, recommendationHistory = recommendationHistory)
 
     var swapPlayerControls by Settings.shared::swapPlayerControls
     var animatedGradient by Settings.shared::animatedGradient
@@ -3078,7 +3063,7 @@ object PlayerState {
                 val recommendations =
                     async(Dispatchers.IO) {
                         try {
-                            GlobalYouTubeRepository.instance.startRadio(song.id)
+                            freshRadioRecommendations(song.id, generation)
                         } catch (error: CancellationException) {
                             throw error
                         } catch (_: Exception) {
@@ -3094,6 +3079,23 @@ object PlayerState {
             }
     }
 
+    private suspend fun freshRadioRecommendations(
+        seedId: String,
+        generation: Long,
+    ): List<SongItem> {
+        val repository = GlobalYouTubeRepository.instance
+        val firstPage = repository.startRadioQueue(seedId)
+        val page =
+            recommendationHistory.select(
+                firstPage = firstPage,
+                filter = { songs -> songs.filter { it.id != seedId && !isSongBlocked(it) } },
+                isCurrent = { isCurrentPlaybackTransition(generation) },
+                loadMore = { repository.continueRadioQueue(it) },
+            ) ?: return emptyList()
+        // Direct URL playback can still resolve seed metadata from the radio response.
+        return firstPage.songs.filter { it.id == seedId } + page.songs
+    }
+
     private fun appendRadioRecommendations(
         songs: List<SongItem>,
         generation: Long,
@@ -3102,9 +3104,10 @@ object PlayerState {
         initialRecommendationsGeneration = null
         val blocked = BlockedContent.snapshot()
         val existing = queue.items.value.mapTo(mutableSetOf()) { it.id }
-        val additions = varyRadioRecommendations(songs).filter { !blocked.isBlocked(it) && existing.add(it.id) }
+        val additions = songs.filter { !blocked.isBlocked(it) && existing.add(it.id) }
         if (additions.isNotEmpty()) {
             queue.addToQueue(additions)
+            recommendationHistory.remember(additions)
             queueChanged()
         }
     }
@@ -3129,7 +3132,7 @@ object PlayerState {
                         async(Dispatchers.IO) {
                             if (!Settings.shared.autoLoadMore) return@async emptyList()
                             try {
-                                GlobalYouTubeRepository.instance.startRadio(videoId)
+                                freshRadioRecommendations(videoId, generation)
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {

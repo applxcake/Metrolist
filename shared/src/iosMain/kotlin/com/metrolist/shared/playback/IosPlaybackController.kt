@@ -11,6 +11,7 @@ import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.RadioQueuePage
+import com.metrolist.shared.model.RadioRecommendationHistory
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
@@ -298,6 +299,7 @@ internal class IosPlaybackController(
     private var resolveJob: Job? = null
     private var audioQualityReloadJob: Job? = null
     private var preResolveJob: Job? = null
+    private val recommendationHistory = RadioRecommendationHistory()
     private var radioJob: Job? = null
     private var radioContinuation: String? = null
     private var deferredRadioBootstrap = false
@@ -1077,6 +1079,7 @@ internal class IosPlaybackController(
                     if (selectedChipId != null) isFiniteQueue = false
                     deferredRadioBootstrap = false
                     suggestedTracks.value = page.songs
+                    recommendationHistory.remember(page.songs)
                     radioContinuation = page.continuation
                     val chips =
                         if (selectedChipId != null) {
@@ -1108,6 +1111,7 @@ internal class IosPlaybackController(
                         loadRadioRecommendations(repository().continueRadioQueue(continuation), seedSongId, isBootstrap = false)
                             ?: return@launch
                     suggestedTracks.value += page.songs
+                    recommendationHistory.remember(page.songs)
                     radioContinuation = page.continuation
                 } catch (e: CancellationException) {
                     throw e
@@ -1124,34 +1128,29 @@ internal class IosPlaybackController(
         seedSongId: String,
         isBootstrap: Boolean,
         finiteQueue: Boolean = isFiniteQueue,
-    ): RadioQueuePage? {
-        var page = firstPage
-        val seenContinuations = setOfNotNull(radioContinuation.takeUnless { isBootstrap }).toMutableSet()
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            if (!canAutoLoadMore && (!isBootstrap || finiteQueue)) {
-                if (isBootstrap) deferredRadioBootstrap = true
-                return null
-            }
-            val retainedSuggestions = if (isBootstrap) emptyList() else suggestedTracks.value
-            val excludedIds =
-                (player.songQueue.value + activeQueue + retainedSuggestions).mapTo(mutableSetOf()) { it.id } +
-                    setOfNotNull(seedSongId, player.currentSong.value?.id, pendingPlayback.value?.song?.id)
-            val recommendations =
+    ): RadioQueuePage? =
+        recommendationHistory.select(
+            firstPage = firstPage,
+            isCurrent = {
+                val allowed = canAutoLoadMore || (isBootstrap && !finiteQueue)
+                if (!allowed && isBootstrap) deferredRadioBootstrap = true
+                allowed
+            },
+            filter = { songs ->
+                val retainedSuggestions = if (isBootstrap) emptyList() else suggestedTracks.value
+                val excludedIds =
+                    (player.songQueue.value + activeQueue + retainedSuggestions).mapTo(mutableSetOf()) { it.id } +
+                        setOfNotNull(seedSongId, player.currentSong.value?.id, pendingPlayback.value?.song?.id)
                 buildRadioQueueRecommendations(
-                    page.songs,
+                    songs,
                     excludedIds,
                     QUEUE_SOURCE_AUTO_MIX,
                     { false },
                     songsOnly = recommendationsSongsOnly,
                 )
-            val continuation = page.continuation?.takeIf(seenContinuations::add)
-            if (recommendations.isNotEmpty() || continuation == null) {
-                return firstPage.copy(songs = recommendations, continuation = continuation)
-            }
-            page = repository().continueRadioQueue(continuation)
-        }
-    }
+            },
+            loadMore = { repository().continueRadioQueue(it) },
+        )
 
     internal fun updateListeningPlayback(
         instance: Pair<Long, SongItem>?,
