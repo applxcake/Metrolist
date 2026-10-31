@@ -42,12 +42,12 @@ class HistoryPresentationTest {
     }
 
     @Test
-    fun selectingAndDeselectingDisplayedHistoryPreservesHiddenSelections() {
+    fun deselectingAllHistoryClearsHiddenSelections() {
         val selected = setOf("hidden", "first")
         val displayed = setOf("first", "second")
         val all = toggleDisplayedHistorySelection(selected, displayed)
         assertEquals(setOf("hidden", "first", "second"), all)
-        assertEquals(setOf("hidden"), toggleDisplayedHistorySelection(all, displayed))
+        assertEquals(emptySet<String>(), toggleDisplayedHistorySelection(all, displayed))
         assertEquals(emptySet<String>(), toggleDisplayedHistorySelection(emptySet(), emptySet()))
     }
 

@@ -3,6 +3,7 @@ package com.metrolist.android.viewmodels
 import com.metrolist.android.data.HistoryEntry
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.toggleDisplayedHistorySelection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -146,6 +147,52 @@ class HistoryViewModelTest {
                 model.uiState.first { it.uiDisplayedEntries.size == 200 }
                 assertEquals(200, model.uiState.value.uiDisplayedEntries.size)
                 assertTrue(calls.all { it[0] == 100 })
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun deselectAllClearsSelectedEntriesBeyondLoadedPage() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val entries = (1L..101L).map(::entry)
+                val allIds = entries.mapTo(mutableSetOf()) { it.id }
+                var selectionReads = 0
+                val model =
+                    HistoryViewModel(
+                        { limit, offset, _, _, _ -> entries.drop(offset).take(limit) },
+                        {
+                            selectionReads++
+                            allIds
+                        },
+                        { _, _ -> },
+                        { _, _, _, _ -> },
+                        { false },
+                        { true },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading }
+                val displayedIds =
+                    model.uiState.value.uiDisplayedEntries
+                        .mapTo(mutableSetOf()) { it.id }
+                val onSelectAll: (Set<String>) -> Unit = { model.selectAll(it.mapTo(mutableSetOf(), String::toLong)) }
+                onSelectAll(toggleDisplayedHistorySelection(emptySet(), displayedIds))
+                advanceUntilIdle()
+                assertEquals(allIds, model.uiState.value.selectedIds)
+                assertEquals(100, displayedIds.size)
+                assertTrue(model.uiState.value.hasMore)
+
+                val selectedIds =
+                    model.uiState.value.selectedIds
+                        .mapTo(mutableSetOf(), Long::toString)
+                onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds))
+                advanceUntilIdle()
+                assertEquals(emptySet<Long>(), model.uiState.value.selectedIds)
+                assertEquals(1, selectionReads)
+                assertEquals(100, model.uiState.value.uiDisplayedEntries.size)
+                assertTrue(model.uiState.value.hasMore)
             } finally {
                 Dispatchers.resetMain()
             }

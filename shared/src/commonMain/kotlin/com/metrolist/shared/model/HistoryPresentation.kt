@@ -23,7 +23,7 @@ data class HistoryEntryUi(
 fun <T> toggleDisplayedHistorySelection(
     selected: Set<T>,
     displayed: Set<T>,
-): Set<T> = if (displayed.isNotEmpty() && selected.containsAll(displayed)) selected - displayed else selected + displayed
+): Set<T> = if (displayed.isNotEmpty() && selected.containsAll(displayed)) emptySet() else selected + displayed
 
 enum class HistoryDateBucket {
     TODAY,
