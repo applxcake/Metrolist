@@ -92,6 +92,8 @@ On Android, Start radio turns repeat off before starting the seed so recommendat
 
 Android 15+ desktop windows place search and the existing account menu in the transparent system caption bar. The layout reserves the system-reported app-menu and window-control bounds; only interactive app controls exclude caption drag gestures. Check resize, light/dark themes, native minimize/maximize/close, caption dragging, search and account actions on Android desktop.
 
+Casting on Android and desktop uses the shared JVM sessions under `shared/src/jvmSharedMain/kotlin/com/metrolist/shared/cast/`. Connecting and replacing media preserve receiver volume for Google Cast, DLNA/Sonos and FCast; volume commands belong to explicit adjustments, not media loading. Receiver reports supply remote volume state. Verify connection, track changes and volume controls on receivers after changing these sessions.
+
 Android requires a second completed Back gesture or button press within two seconds to exit from the start destination. In-app navigation and overlay dismissal still take one Back action. Leaving the start destination, expanding the player or pausing the activity clears a pending exit confirmation. Manually verify root exit, expired confirmation, cancelled predictive gestures, nested settings, search, library filters and player/menu dismissal.
 
 Player-driven keyboard suppression in Android search uses actual expansion; transient sheet progress during keyboard resizing must not dismiss it. TV navigation focus remains blocked while the player is expanding. Verify opening search and typing with a mini-player present, then expanding and collapsing the player.

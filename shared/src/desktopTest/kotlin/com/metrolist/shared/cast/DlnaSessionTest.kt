@@ -30,16 +30,49 @@ import kotlin.test.assertTrue
 
 class DlnaSessionTest {
     @Test
-    fun loadAppliesVolumeAndOptionalVolumeFailuresDoNotEndPlayback() =
+    fun loadingPreservesDlnaReceiverVolumeUntilExplicitAdjustment() = verifyReceiverVolume(CastProtocol.DLNA)
+
+    @Test
+    fun loadingPreservesSonosReceiverVolumeUntilExplicitAdjustment() = verifyReceiverVolume(CastProtocol.SONOS)
+
+    private fun verifyReceiverVolume(protocol: CastProtocol) =
+        runBlocking {
+            Receiver(protocol).use { receiver ->
+                receiver.volume = 20
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val manager = manager(scope, Settings(MapSettings()))
+                try {
+                    assertTrue(manager.cast(receiver.device, media, 0L, true, 1f))
+                    assertEquals(20, receiver.volume)
+                    assertEquals(0.2f, manager.state.value.volume)
+                    assertTrue(manager.replaceMedia(media, 0L, true, 0.8f))
+                    assertEquals(20, receiver.volume)
+                    assertEquals(0.2f, manager.state.value.volume)
+                    assertFalse("SetVolume" in receiver.actions)
+                    manager.setVolume(0.5f)
+                    assertEquals(50, receiver.volume)
+                    assertEquals(1, receiver.actions.count { it == "SetVolume" })
+                } finally {
+                    manager.release()
+                    scope.cancel()
+                }
+            }
+        }
+
+    @Test
+    fun loadPreservesVolumeAndOptionalVolumeFailuresDoNotEndPlayback() =
         runBlocking {
             Receiver().use { receiver ->
                 val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
                 val manager = manager(scope, Settings(MapSettings()))
                 try {
                     assertTrue(manager.cast(receiver.device, media, 42_000L, true, 0.376f))
+                    assertEquals(80, receiver.volume)
+                    assertFalse("SetVolume" in receiver.actions)
+                    assertEquals(0.8f, manager.state.value.volume)
+                    manager.setVolume(0.376f)
                     assertEquals(37, receiver.volume)
-                    assertTrue(receiver.actions.indexOf("SetVolume") < receiver.actions.indexOf("Play"))
-                    assertEquals(0.37f, manager.state.value.volume)
+                    withTimeout(3_000L) { manager.state.first { it.volume == 0.37f } }
                     receiver.failVolume = true
                     manager.setVolume(0.9f)
                     assertTrue(manager.state.value.isConnected)
@@ -151,7 +184,9 @@ class DlnaSessionTest {
         settings,
     )
 
-    private class Receiver : AutoCloseable {
+    private class Receiver(
+        protocol: CastProtocol = CastProtocol.DLNA,
+    ) : AutoCloseable {
         private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val actions = CopyOnWriteArrayList<String>()
         val failedVolumePolls = AtomicInteger()
@@ -169,7 +204,7 @@ class DlnaSessionTest {
             CastDevice(
                 "dlna:test",
                 "Receiver",
-                CastProtocol.DLNA,
+                protocol,
                 "127.0.0.1",
                 server.address.port,
                 "http://127.0.0.1:${server.address.port}/descriptor",
@@ -187,7 +222,7 @@ class DlnaSessionTest {
                 val failed = failVolume && action in listOf("SetVolume", "GetVolume")
                 val response =
                     if (action == null) {
-                        """<root><device><friendlyName>Receiver</friendlyName><UDN>test</UDN><serviceList>
+                        """<root><device><friendlyName>Receiver</friendlyName><UDN>test</UDN><manufacturer>${if (protocol == CastProtocol.SONOS) "Sonos" else "DLNA"}</manufacturer><serviceList>
                     <service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
                     <controlURL>/transport</controlURL></service>
                     <service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType>

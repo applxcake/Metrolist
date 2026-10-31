@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.InetAddress
@@ -18,7 +19,7 @@ import kotlin.test.assertTrue
 
 class FcastSessionTest {
     @Test
-    fun handoffSendsRequestedVolumeBeforePlaying() =
+    fun loadingPreservesReceiverVolumeUntilExplicitAdjustment() =
         runBlocking {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
@@ -34,19 +35,21 @@ class FcastSessionTest {
                                 val opcode = input.read()
                                 frames += opcode to input.readUpTo(length - 1).toString(Charsets.UTF_8)
                                 if (opcode == 11) {
-                                    val version = """{"version":3}""".toByteArray()
-                                    output.write(
-                                        ByteBuffer
-                                            .allocate(4)
-                                            .order(ByteOrder.LITTLE_ENDIAN)
-                                            .putInt(version.size + 1)
-                                            .array(),
-                                    )
-                                    output.write(11)
-                                    output.write(version)
-                                    output.flush()
+                                    for ((responseOpcode, body) in listOf(7 to """{"volume":0.2}""", 11 to """{"version":3}""")) {
+                                        val bytes = body.toByteArray()
+                                        output.write(
+                                            ByteBuffer
+                                                .allocate(4)
+                                                .order(ByteOrder.LITTLE_ENDIAN)
+                                                .putInt(bytes.size + 1)
+                                                .array(),
+                                        )
+                                        output.write(responseOpcode)
+                                        output.write(bytes)
+                                        output.flush()
+                                    }
                                 }
-                                if (opcode == 1) break
+                                if (opcode == 5) break
                             }
                             frames
                         }
@@ -68,10 +71,16 @@ class FcastSessionTest {
                             ),
                             180_000L,
                         )
-                    session.load("http://127.0.0.1/audio", media, 0L, true, 0.5f, 1L)
+                    session.load("http://127.0.0.1/audio", media, 0L, true, 1f, 1L)
+                    withTimeout(5_000L) { session.state.first { it.volume == 0.2f } }
+                    session.load("http://127.0.0.1/next", media, 0L, true, 0.8f, 2L)
+                    assertEquals(0.2f, session.state.value.volume)
+                    session.setVolume(0.5f)
+                    session.seekTo(1_000L)
                     val frames = withTimeout(5_000L) { received.await() }
+                    assertEquals(2, frames.count { it.first == 1 })
                     assertEquals("""{"volume":0.5}""", frames.single { it.first == 8 }.second)
-                    assertTrue(frames.indexOfFirst { it.first == 8 } < frames.indexOfFirst { it.first == 1 })
+                    assertTrue(frames.indexOfFirst { it.first == 8 } > frames.indexOfLast { it.first == 1 })
                 } finally {
                     session.close()
                     scope.cancel()

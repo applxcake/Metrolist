@@ -128,7 +128,7 @@ internal class DlnaSession(
         if (positionMs > 0L) {
             seekTo(positionMs)
         }
-        setVolume(volume)
+        // Loading media must preserve the receiver's volume, not apply the local player's gain.
         if (autoplay) play()
         _state.value =
             CastSessionState(
