@@ -156,6 +156,8 @@ The Android/iOS Add-to-playlist chooser shades and labels playlists containing a
 
 Android and desktop **Add to queue** and **Play next** respect **Prevent duplicate tracks in queue** when starting an empty or dismissed queue. With prevention enabled, the first occurrence of each track is retained in batch order; otherwise repeated tracks are preserved. The first track is prepared paused.
 
+The shared Last.fm and ListenBrainz login dialogs offer a **Create account** action that opens the provider’s registration flow in the browser. ListenBrainz also links to its user-token settings page.
+
 Statistics can export a PNG preview with the selected period, listening totals, and the top three tracks, albums and artists from local history. Desktop saves the image through the file chooser; Android and iOS open the system share sheet. Export is unavailable while statistics are loading, after a load failure, or for an empty period. The preview keeps the snapshot selected when it was opened.
 
 ## Troubleshooting

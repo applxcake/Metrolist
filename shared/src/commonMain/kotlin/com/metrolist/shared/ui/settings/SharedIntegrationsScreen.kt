@@ -894,6 +894,22 @@ private fun ScrobbleLoginDialog(
                         Icon(MetrolistIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.open_website))
                     }
                 }
+                TextButton(
+                    onClick = {
+                        onOpenUrl(
+                            if (isLastFm) {
+                                "https://www.last.fm/join"
+                            } else {
+                                "https://listenbrainz.org/login/musicbrainz/?login_hint=register"
+                            },
+                        )
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(Res.string.scrobble_create_account))
+                    Spacer(Modifier.width(8.dp))
+                    Icon(MetrolistIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.open_website))
+                }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
