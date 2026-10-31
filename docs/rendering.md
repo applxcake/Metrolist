@@ -32,7 +32,7 @@ Speed Dial fills recommendations up to 26 media items, reserving the 27th tile f
 
 `ArtworkBackgroundShader.kt` supplies AGSL/SkSL for liquid, blurred and mirrored artwork and artist headers. Android uses `RuntimeShader` from API 33; desktop and iOS use Skia `RuntimeEffect`. On compilation or drawing failure, disable the renderer for that composition and use the CPU compositor or native blur fallback. On Android 7–11, player artwork backgrounds preblur a reduced-resolution texture off the UI thread because render-effect blur is unavailable.
 
-Renderers cache bounded, reduced-resolution, preblurred textures. Rotation must reuse them rather than blur or read pixels back on every frame. Preserve aspect ratio, edge treatment and separate shader sample temporaries. Keep artist video scrims outside the static artwork shader so video appearance does not change.
+Renderers cache bounded, reduced-resolution, preblurred textures. On Android 7–11, retain the completed blur for the same artwork while a changed radius is computed, then replace it directly so lyrics toggles do not briefly show unblurred artwork. Rotation must reuse them rather than blur or read pixels back on every frame. Preserve aspect ratio, edge treatment and separate shader sample temporaries. Keep artist video scrims outside the static artwork shader so video appearance does not change.
 
 Liquid rotation follows playback and visibility. Pause must preserve its angle; crossfades remain independent. Keep connected-button shapes valid during rapid toggles rather than using a spring morph that can produce negative corner sizes.
 

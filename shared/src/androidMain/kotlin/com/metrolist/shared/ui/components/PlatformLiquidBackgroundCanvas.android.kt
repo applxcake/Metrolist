@@ -638,7 +638,8 @@ internal actual fun PlatformArtworkBackgroundCanvas(
             val imageSide = max(bitmap.width, bitmap.height)
             val scaledHeight = (ARTWORK_TEXTURE_SIZE.toFloat() * bitmap.height / imageSide).roundToInt().coerceAtLeast(1)
             val radius = artworkLegacyBlurRadius(style.blurRadiusPx, cropHeight, scaledHeight)
-            var blurred by remember(artwork, radius) { mutableStateOf<ImageBitmap?>(null) }
+            // Keep the completed blur visible while a new radius is computed for the same artwork.
+            var blurred by remember(artwork) { mutableStateOf<ImageBitmap?>(null) }
             LaunchedEffect(artwork, radius) {
                 blurred =
                     withContext(Dispatchers.Default) {
