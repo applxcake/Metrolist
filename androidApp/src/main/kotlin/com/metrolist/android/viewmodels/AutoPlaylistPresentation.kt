@@ -10,6 +10,7 @@ import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.model.sortedForTopPlaylist
+import com.metrolist.shared.viewmodels.DownloadPlaylistFilterState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +28,7 @@ internal data class AutoPlaylistPresentationInput(
     val playlistDirection: SortDirection,
     val topDirection: SortDirection,
     val reorder: Boolean,
+    val downloadFilter: DownloadPlaylistFilterState = DownloadPlaylistFilterState(),
 )
 
 internal suspend fun prepareAutoPlaylistSongs(
@@ -38,7 +40,8 @@ internal suspend fun prepareAutoPlaylistSongs(
             when (type) {
                 "downloaded", "cached" -> {
                     val entries = collectionEntries.associateBy(CachedAudioEntity::songId)
-                    songs.presentCollection(query, collectionSort, collectionDirection) { song ->
+                    val filtered = if (type == "downloaded") downloadFilter.apply(songs) else songs
+                    filtered.presentCollection(query, collectionSort, collectionDirection) { song ->
                         entries[song.id]?.let { entry ->
                             CollectionMeta(
                                 timestamp = entry.cachedAt,

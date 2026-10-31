@@ -164,8 +164,10 @@ class IncrementalPlaylistTest {
                 assertFailsWith<InnerTubeHttpException> { repository.completePlaylistPage(first, false) }
                 assertTrue(repository.getPlaylistResult("PLsource", allowOfflineFallback = false).isFailure)
                 assertEquals(100, first.songs.size)
+                assertFailsWith<InnerTubeHttpException> { repository.playlistSongIds("PLsource", allowOfflineFallback = false) }
                 fail = false
                 assertEquals(200, repository.completePlaylistPage(first, false).songs.size)
+                assertEquals(setOf("song"), repository.playlistSongIds("PLsource", allowOfflineFallback = false))
             } finally {
                 client.close()
             }

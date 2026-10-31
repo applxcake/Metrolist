@@ -120,6 +120,7 @@ import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.remove_all
 import com.metrolist.shared.generated.resources.remove_from_device
 import com.metrolist.shared.generated.resources.remove_selected_count
+import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.generated.resources.stored_clear_cache_title
 import com.metrolist.shared.generated.resources.stored_clear_collection
@@ -160,12 +161,14 @@ import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.DetailArtGallery
 import com.metrolist.shared.ui.components.DetailGalleryItem
+import com.metrolist.shared.ui.components.DownloadPlaylistFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.TopPlaylistOrderControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.libraryCover
+import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.localizedErrorMessage
@@ -357,6 +360,10 @@ fun AutoPlaylistScreen(
     var likedReorderMode by remember { mutableStateOf(false) }
     val addToPlaylist = LocalPlaylistAdder.current
     val selection = rememberSelectionState(currentType)
+    val downloadFilter = rememberDownloadPlaylistFilter(database)
+    val downloadFilterState by downloadFilter.state.collectAsState()
+    LaunchedEffect(currentType) { downloadFilter.select(null) }
+    LaunchedEffect(downloadFilterState) { selection.exit() }
     var showSelectedRemovalConfirmation by remember { mutableStateOf(false) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     val downloadedSongIds by remember(
@@ -396,17 +403,31 @@ fun AutoPlaylistScreen(
             playlistDirection = playlistSortDirection,
             topDirection = topDirection,
             reorder = likedReorderMode,
+            downloadFilter = downloadFilterState,
         )
 
     var preparedSongs by remember(currentType) { mutableStateOf<List<SongItem>>(emptyList()) }
+    var preparedDownloadFilter by remember(currentType) { mutableStateOf(downloadFilterState) }
     LaunchedEffect(currentType) {
         snapshotFlow { presentationInput() }.collectLatest { input ->
             val prepared = prepareAutoPlaylistSongs(input)
-            if (presentationInput() == input) preparedSongs = prepared
+            if (presentationInput() == input) {
+                preparedSongs = prepared
+                preparedDownloadFilter = input.downloadFilter
+            }
         }
     }
     // Drag moves must be visible on the next frame, before background preparation catches up.
-    val displayedSongs = if (isLikedCollection && likedReorderMode && collectionQuery.isBlank()) songs else preparedSongs
+    val displayedSongs =
+        if (currentType == "downloaded" &&
+            (downloadFilterState.loading || downloadFilterState.failed || preparedDownloadFilter != downloadFilterState)
+        ) {
+            emptyList()
+        } else if (isLikedCollection && likedReorderMode && collectionQuery.isBlank()) {
+            songs
+        } else {
+            preparedSongs
+        }
     val selectedSongs =
         remember(displayedSongs, selection.selectedIds) {
             if (selection.selectedIds.isEmpty()) emptyList() else displayedSongs.filter { selection.isSelected(it.id) }
@@ -740,6 +761,16 @@ fun AutoPlaylistScreen(
                             title = autoPlaylistTitle(currentType),
                             thumbnail = null,
                         ),
+                    emptyContent =
+                        if (currentType == "downloaded" && downloadFilterState.playlist != null) {
+                            {
+                                if (!downloadFilterState.loading && !downloadFilterState.failed) {
+                                    Text(stringResource(Res.string.search_no_results), modifier = Modifier.padding(16.dp))
+                                }
+                            }
+                        } else {
+                            null
+                        },
                     songs = displayedSongs,
                     downloadedSongIds = downloadedSongIds,
                     text = playlistContentText(useTrackCount = currentType in setOf("podcasts", "SE")),
@@ -822,6 +853,11 @@ fun AutoPlaylistScreen(
                                             manager = songDownloadManager,
                                             onSeeAll = onOpenDownloadQueue,
                                             modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                        )
+                                        DownloadPlaylistFilterBar(
+                                            filter = downloadFilter,
+                                            database = database,
+                                            modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding),
                                         )
                                     }
                                     CollectionFilterBar(

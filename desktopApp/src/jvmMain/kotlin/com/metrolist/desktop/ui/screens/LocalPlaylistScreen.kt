@@ -391,6 +391,7 @@ private fun LocalPlaylistLayout(
             subtitle = subtitle,
             icon = icon,
             songs = songs,
+            downloadFilterDatabase = database.takeIf { type == "downloaded" },
             emptyContent = { EmptyState(icon, emptyMessage, emptyHint, onEmptyRetry) },
             listState = HomeState.rememberListState("local_$type"),
             onCollectionMenu = {

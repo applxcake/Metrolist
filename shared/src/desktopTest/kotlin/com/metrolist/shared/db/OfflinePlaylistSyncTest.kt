@@ -7,6 +7,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.viewmodels.DownloadPlaylistFilter
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
@@ -20,12 +21,14 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -70,6 +73,7 @@ class OfflinePlaylistSyncTest {
                     PlaybackNetworkStateStore.publish(previousNetwork.copy(connected = connected))
                     assertTrue(repository.getPlaylistPageData("PLtest").isOffline)
                     assertTrue(repository.getPlaylistResult("PLtest", allowOfflineFallback = false).isFailure)
+                    assertFailsWith<IllegalStateException> { repository.playlistSongIds("PLtest", allowOfflineFallback = false) }
                     val result = database.loadAndCachePlaylist(repository, "PLtest")
 
                     assertEquals(listOf(songs.first().id), result.playlistSongs().map { it.id })
@@ -92,6 +96,76 @@ class OfflinePlaylistSyncTest {
                     )
                     assertEquals(connected, requests > 0)
                 }
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun unavailableRemotePlaylistDoesNotClassifyCachedDownloadsAsNonMembers() =
+        runBlocking {
+            val path = Files.createTempFile("unavailable-playlist-filter", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var response = "{}"
+            val client =
+                HttpClient(
+                    MockEngine { respond(response, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                PlaybackNetworkStateStore.publish(previousNetwork.copy(connected = true))
+                val downloads = (1..4).map { SongItem("song-$it", "Song $it", null, emptyList(), null) }
+                database.cacheRemotePlaylist("PLtest", PlaylistItem("PLtest", "Playlist", null), downloads)
+                val playlist = checkNotNull(database.dao().findPlaylistEntity("PLtest"))
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}), databaseProvider = { database })
+                val filter =
+                    DownloadPlaylistFilter(
+                        this,
+                        localMembership = { error("Remote membership must not use the cached page") },
+                        remoteMembership = { repository.playlistSongIds(it, allowOfflineFallback = false) },
+                    )
+
+                for (body in listOf("{}", """{"alerts":[{"alertRenderer":{"type":"ERROR","text":{"simpleText":"Unavailable"}}}]}""")) {
+                    response = body
+                    filter.select(playlist)
+                    val failed = withTimeout(5_000) { filter.state.first { !it.loading } }
+                    assertTrue(failed.failed)
+                    assertTrue(failed.apply(downloads).isEmpty())
+                    filter.setExcluded(true)
+                    assertTrue(
+                        filter.state.value
+                            .apply(downloads)
+                            .isEmpty(),
+                    )
+                    assertEquals(downloads.map { it.id }, database.cachedRemotePlaylistSections("PLtest")?.playlistSongs()?.map { it.id })
+                }
+
+                val header = """"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Playlist"}}}"""
+                val rows =
+                    downloads.joinToString(",") { song ->
+                        """{"musicResponsiveListItemRenderer":{
+                      "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"${song.title}"}]}}}],
+                      "playlistItemData":{"videoId":"${song.id}"}
+                    }}"""
+                    }
+                response =
+                    """{$header,"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[$rows]}}]}}}"""
+                filter.refresh()
+                val loaded = withTimeout(5_000) { filter.state.first { !it.loading } }
+                assertFalse(loaded.failed)
+                assertTrue(loaded.apply(downloads).isEmpty())
+                filter.setExcluded(false)
+                assertEquals(downloads, filter.state.value.apply(downloads))
+
+                response = """{$header}"""
+                filter.refresh()
+                val empty = withTimeout(5_000) { filter.state.first { !it.loading } }
+                assertFalse(empty.failed)
+                assertTrue(empty.apply(downloads).isEmpty())
+                filter.setExcluded(true)
+                assertEquals(downloads, filter.state.value.apply(downloads))
             } finally {
                 client.close()
                 database.close()

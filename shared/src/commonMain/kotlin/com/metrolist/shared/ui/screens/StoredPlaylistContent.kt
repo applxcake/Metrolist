@@ -3,6 +3,7 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
@@ -39,6 +41,7 @@ import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.remove_from_device_desc
 import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.remove_songs_from_device_confirm
+import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistItem
@@ -57,9 +60,11 @@ import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.moveLikedSong
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
+import com.metrolist.shared.ui.components.DownloadPlaylistFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.libraryCover
+import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.listState
@@ -84,6 +89,7 @@ fun StoredPlaylistContent(
     extraInfo: (@Composable (Int, SongItem) -> Unit)? = null,
     headerAction: (@Composable () -> Unit)? = null,
     collectionMetadata: Map<String, CollectionMeta>? = null,
+    downloadFilterDatabase: MusicDatabase? = null,
     playCounts: Map<String, Int> = emptyMap(),
     onCollectionSortChange: (CollectionSort) -> Unit = {},
     onRemoveSongs: ((Set<String>) -> Unit)? = null,
@@ -132,12 +138,16 @@ fun StoredPlaylistContent(
     var playlistSortDirection by remember(id) { mutableStateOf(defaultPlaylistSorting.direction) }
     var reorderMode by remember(id) { mutableStateOf(false) }
     val selection = rememberSelectionState(id)
+    val downloadFilter = downloadFilterDatabase?.let { rememberDownloadPlaylistFilter(it) }
+    val downloadFilterState = downloadFilter?.state?.collectAsState()?.value
+    LaunchedEffect(downloadFilterState) { selection.exit() }
     var pendingRemoval by remember(id) { mutableStateOf<Set<String>?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     val metadataRevision by SongMetadataState.revision.collectAsState()
     val displayedSongs =
         remember(
             songs,
+            downloadFilterState,
             metadataRevision,
             collectionMetadata,
             playCounts,
@@ -150,7 +160,7 @@ fun StoredPlaylistContent(
         ) {
             when {
                 collectionMetadata != null -> {
-                    songs.presentCollection(query, collectionSort, collectionDirection) { song ->
+                    (downloadFilterState?.apply(songs) ?: songs).presentCollection(query, collectionSort, collectionDirection) { song ->
                         collectionMetadata[song.id]?.copy(playCount = playCounts[song.id] ?: 0)
                     }
                 }
@@ -276,30 +286,35 @@ fun StoredPlaylistContent(
             when {
                 selectionEnabled -> {
                     {
-                        CollectionFilterBar(
-                            text = collectionFilterBarText(includeClear = true),
-                            query = query,
-                            onQueryChange = { query = it },
-                            sort = collectionSort,
-                            onSortChange = {
-                                collectionSort = it
-                                collectionDirection = it.defaultDirection
-                                Settings.shared.setPlaylistCollectionSorting(
-                                    playlistSortingKey,
-                                    SavedPlaylistCollectionSorting(it, it.defaultDirection),
-                                )
-                            },
-                            sortDirection = collectionDirection,
-                            onSortDirectionChange = {
-                                collectionDirection = it
-                                Settings.shared.setPlaylistCollectionSorting(
-                                    playlistSortingKey,
-                                    SavedPlaylistCollectionSorting(collectionSort, it),
-                                )
-                            },
-                            onClear = { confirmClear = true },
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
+                        Column {
+                            if (downloadFilter != null) {
+                                DownloadPlaylistFilterBar(downloadFilter, downloadFilterDatabase, Modifier.padding(horizontal = 8.dp))
+                            }
+                            CollectionFilterBar(
+                                text = collectionFilterBarText(includeClear = true),
+                                query = query,
+                                onQueryChange = { query = it },
+                                sort = collectionSort,
+                                onSortChange = {
+                                    collectionSort = it
+                                    collectionDirection = it.defaultDirection
+                                    Settings.shared.setPlaylistCollectionSorting(
+                                        playlistSortingKey,
+                                        SavedPlaylistCollectionSorting(it, it.defaultDirection),
+                                    )
+                                },
+                                sortDirection = collectionDirection,
+                                onSortDirectionChange = {
+                                    collectionDirection = it
+                                    Settings.shared.setPlaylistCollectionSorting(
+                                        playlistSortingKey,
+                                        SavedPlaylistCollectionSorting(collectionSort, it),
+                                    )
+                                },
+                                onClear = { confirmClear = true },
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
                     }
                 }
 
@@ -346,7 +361,15 @@ fun StoredPlaylistContent(
                 onReorderSongs?.invoke(moveLikedSong(songs, from.id, to.id))
             }
         },
-        emptyContent = emptyContent,
+        emptyContent = {
+            if (downloadFilterState?.playlist != null) {
+                if (!downloadFilterState.loading && !downloadFilterState.failed) {
+                    Text(stringResource(Res.string.search_no_results), modifier = Modifier.padding(16.dp))
+                }
+            } else {
+                emptyContent()
+            }
+        },
         trackTrailingContent =
             if (selectionEnabled || selection.active || extraInfo != null) {
                 { song, index ->

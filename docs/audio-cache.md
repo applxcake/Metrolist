@@ -87,3 +87,9 @@ For direct streams that AVPlayer reads without a local file, iOS finishes at the
 Run shared backend tests and the affected platform's [checks](checks.md#platform-checks). On devices, test completed cold-cache playback, seeks, crossfades, cache clearing during capture, low disk space, migration failure and every configured download destination. On iOS, verify that a throttled transfer neither blocks unrelated playback nor republishes after cache clear.
 
 The storage summary reports total app usage without a combined disk capacity, because downloads and caches may live on different volumes. Individual cache rows use their configured limits; the Android download row uses the download directory capacity when available.
+
+## Filter downloads by playlist
+
+Android and desktop downloaded-song collections offer a library playlist selector with **In playlist** and **Not in playlist** modes. Filtering precedes search and sorting; selection, playback and selected-download removal use the visible results. Choose **All** in the playlist selector to clear the filter.
+
+Local playlist membership updates from the database. Remote membership is fetched through every page without content filtering or offline fallback when selected or refreshed. A response without a playlist header is unavailable, even when HTTP succeeds; it must not be treated as an empty playlist. Until loading succeeds, no downloads are classified or offered as matching results. Use Refresh after editing a remote playlist on another device, or Retry after a loading failure. Filtering never deletes downloads automatically.

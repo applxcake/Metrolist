@@ -810,10 +810,17 @@ class YouTubeRepository(
         )
     }
 
-    suspend fun playlistSongIds(playlistId: String): Set<String> {
+    suspend fun playlistSongIds(
+        playlistId: String,
+        allowOfflineFallback: Boolean = true,
+    ): Set<String> {
+        val initial = getPlaylistPageData(playlistId, applyContentFilters = false)
+        // An unavailable playlist can return HTTP 200 without a playlist header.
+        check(initial.sections["header"]?.firstOrNull() is PlaylistItem) { "Playlist is unavailable" }
         val namedIds = mutableSetOf<String>()
         val fallbackIds = mutableSetOf<String>()
-        getPlaylistPages(playlistId, applyContentFilters = false).collect { page ->
+        playlistPages(initial, applyContentFilters = false).collect { page ->
+            check(!page.isOffline || allowOfflineFallback) { "Playlist is only available offline" }
             val named = page.sections.filterKeys { it == "Tracks" || it == "Continuation" }.playlistSongs()
             named.mapTo(namedIds) { it.id }
             if (namedIds.isEmpty()) page.songs.mapTo(fallbackIds) { it.id }

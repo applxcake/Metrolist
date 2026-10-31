@@ -61,4 +61,7 @@
     <string name="scroll_carousel">Scroll carousel</string>
     <string name="back_again_to_exit">Press back again to exit</string>
     <string name="system_equalizer_unavailable">System equalizer is unavailable. Start local playback and make sure an equalizer app is installed.</string>
+    <string name="download_filter_in_playlist">In playlist</string>
+    <string name="download_filter_not_in_playlist">Not in playlist</string>
+    <string name="download_filter_unavailable">Could not load the complete playlist. Connect to the internet and retry before filtering downloads.</string>
 </resources>

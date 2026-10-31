@@ -1,10 +1,12 @@
 package com.metrolist.android.viewmodels
 
 import com.metrolist.shared.db.entities.CachedAudioEntity
+import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.viewmodels.DownloadPlaylistFilterState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -87,6 +89,33 @@ class AutoPlaylistPresentationTest {
                     ),
                 )
             }
+        }
+
+    @Test
+    fun downloadMembershipFiltersBeforeSortingAndSearchWithoutAffectingCache() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val filter = DownloadPlaylistFilterState(PlaylistEntity(id = "p", name = "Playlist"), songIds = setOf("a"))
+            val downloaded =
+                input.copy(
+                    type = "downloaded",
+                    downloadFilter = filter,
+                    collectionSort = CollectionSort.TITLE,
+                    collectionDirection = SortDirection.ASCENDING,
+                )
+            assertEquals(songs.drop(1), prepareAutoPlaylistSongs(downloaded, dispatcher))
+            assertEquals(
+                songs.take(1),
+                prepareAutoPlaylistSongs(downloaded.copy(downloadFilter = filter.copy(exclude = true)), dispatcher),
+            )
+            assertTrue(prepareAutoPlaylistSongs(downloaded.copy(query = "Zulu"), dispatcher).isEmpty())
+            assertTrue(
+                prepareAutoPlaylistSongs(
+                    downloaded.copy(downloadFilter = filter.copy(songIds = null, exclude = true)),
+                    dispatcher,
+                ).isEmpty(),
+            )
+            assertEquals(listOf(songs[1], songs[2], songs[0]), prepareAutoPlaylistSongs(downloaded.copy(type = "cached"), dispatcher))
         }
 
     @Test
