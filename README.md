@@ -151,6 +151,9 @@ DO NOT REMOVE THIS SECTION, I WANT TO ADD IT LATER!!!
       <h2>Linux</h2>
       <p>x86_64 · AppImage or packages</p>
       <p>
+        <a href="docs/desktop.md#linux-audio-setup">Audio setup and ALSA dependencies</a>
+      </p>
+      <p>
         <a href="https://github.com/MetrolistGroup/Metrolist/releases/latest">
           <img alt="Download the x86_64 Linux AppImage" src="assets/badges/platform/linux-appimage.svg">
         </a>

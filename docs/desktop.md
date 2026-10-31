@@ -40,6 +40,12 @@ Changing the default clears the saved library filter so the selected category op
 
 Desktop playlist and album song rows link artist names to their artist pages. The mini-player links artists in both layouts and the album in its standard layout, bringing the main window forward to show the destination. Links use only the label text as their click target; metadata without a destination ID remains plain text. Mobile playlist and album rows retain their existing playback interaction.
 
+## Linux audio setup
+
+Desktop playback decodes audio with bundled FFmpeg libraries and sends it through Java Sound, which uses ALSA on Linux. Metrolist prefers ALSA's default output when available. To route that output through PipeWire or PulseAudio, the system needs the corresponding ALSA plugin and default-output configuration; bundled FFmpeg libraries do not provide that system integration.
+
+If playback progresses but no sound is heard, check that ALSA's default output routes to your active audio server. On affected PipeWire installations, install your distribution's ALSA integration package and restart Metrolist. Arch Linux provides this as [`pipewire-alsa`](https://archlinux.org/packages/extra/x86_64/pipewire-alsa/); installing it resolved the silence reported in [issue #682](https://github.com/MetrolistGroup/metrolist-kmp-issues/issues/682#issuecomment-6138875398). Package names and setup differ by distribution. For PulseAudio installations, use your distribution's ALSA-to-PulseAudio integration instead.
+
 ## Linux login and window integration
 
 Linux launchers default GTK to X11 (`GDK_BACKEND=x11`), including on Wayland through XWayland, because embedded login windows are children of AWT X11 windows. Explicit environment overrides are preserved.
