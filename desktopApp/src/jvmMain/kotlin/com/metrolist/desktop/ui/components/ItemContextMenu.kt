@@ -185,6 +185,7 @@ import com.metrolist.shared.utils.CollectionExportFormat
 import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -219,9 +220,12 @@ fun SongContextMenu(
                     ?.name
                     .orEmpty(),
             onSave = { title, artist ->
-                AppState.scope.launch(Dispatchers.IO) {
-                    editSongMetadata(GlobalContext.get().get<MusicDatabase>(), song, title, artist)
-                }
+                AppState.scope
+                    .async(Dispatchers.IO) {
+                        editSongMetadata(GlobalContext.get().get<MusicDatabase>(), song, title, artist)
+                    }.await()
+            },
+            onSaved = {
                 showEditDialog = false
                 onDismiss()
             },

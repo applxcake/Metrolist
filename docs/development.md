@@ -82,6 +82,8 @@ Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belo
 
 Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. Shelves with additional pages show previous/next buttons, including access to the existing continuation loading and retry page. Mouse wheel, drag and touch paging remain available.
 
+Song edits on Android and desktop keep the editor open until metadata persistence succeeds. While saving, dismissal and repeat submissions are disabled; failures retain the entered title and artist for retry.
+
 ## Make and check a change
 
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.

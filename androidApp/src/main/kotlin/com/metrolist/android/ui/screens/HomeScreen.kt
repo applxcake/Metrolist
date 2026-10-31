@@ -108,7 +108,6 @@ import com.metrolist.shared.generated.resources.share_playlist
 import com.metrolist.shared.generated.resources.share_podcast
 import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.shuffle
-import com.metrolist.shared.generated.resources.song_updated
 import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.model.AlbumItem
@@ -118,7 +117,6 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.refetchSongMetadata
 import com.metrolist.shared.model.toSongItem
@@ -555,12 +553,6 @@ fun HomeScreen(
                                     getString(if (refreshed != null) Res.string.metadata_refreshed else Res.string.no_newer_metadata),
                                     Toast.LENGTH_SHORT,
                                 ).show()
-                        }
-                    },
-                    onEdit = { title, artist ->
-                        scope.launch {
-                            editSongMetadata(database, song, title, artist)
-                            Toast.makeText(context, getString(Res.string.song_updated), Toast.LENGTH_SHORT).show()
                         }
                     },
                 )
