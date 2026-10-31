@@ -537,7 +537,13 @@ private fun WindowScope.AppContent(
                     LoadingScreen()
                 }
             }
-            if (UiState.showSettings) {
+            AnimatedVisibility(
+                visible = UiState.showSettings,
+                enter =
+                    fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.96f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f, animationSpec = tween(120)),
+            ) {
                 SettingsOverlay(colorScheme)
             }
             SnackbarHost(AppState.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))

@@ -4,6 +4,8 @@ For a first build, follow [development.md](development.md). This page covers pla
 
 Inline search history supports arrow-key selection, Enter to submit and Delete to remove the selected entry. Inline search is disabled and its history hidden while the expanded player covers it; the search shortcut remains available for opening floating search over the player.
 
+Settings fades and scales in and out like the shortcuts overlay, remaining mounted until its exit transition finishes. Check opening, closing with Escape, the close button and the scrim, and reopening during the exit transition.
+
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
 
 Library retains its scroll position when navigating away and returning through Back or the Library navigation item, in both grid and list views. The desktop content host owns this state for the current session; it is not saved across app restarts.
