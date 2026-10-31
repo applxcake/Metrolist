@@ -68,7 +68,7 @@ object SystemMediaManager {
                     systemMediaPlaybackUpdates(
                         merge(changes, PlayerState.mediaPositionDiscontinuities.map(::state)),
                         PlayerState.playbackPosition,
-                        PlayerState::currentMediaPositionMs,
+                        currentPositionMs = PlayerState::currentMediaPositionMs,
                     ).collect { playback ->
                         withContext(Dispatchers.IO) {
                             mutex.withLock { MediaControlService.setPlaybackState(playback) }

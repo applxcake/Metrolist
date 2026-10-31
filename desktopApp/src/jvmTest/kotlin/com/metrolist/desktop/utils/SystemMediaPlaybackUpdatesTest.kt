@@ -15,14 +15,15 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class SystemMediaPlaybackUpdatesTest {
     @Test
-    fun positionsArePublishedOncePerSecondButSeeksAndTransportAreImmediate() =
+    fun nonLinuxPositionsArePublishedOncePerSecondButSeeksAndTransportAreImmediate() =
         runTest {
             val changes = MutableSharedFlow<MediaPlaybackState>()
             val positions = MutableStateFlow(0L)
             val updates = mutableListOf<MediaPlaybackState>()
             var livePosition: Long? = null
             backgroundScope.launch {
-                systemMediaPlaybackUpdates(changes, positions) { livePosition ?: positions.value }.collect { updates += it }
+                systemMediaPlaybackUpdates(changes, positions, isLinux = false) { livePosition ?: positions.value }
+                    .collect { updates += it }
             }
             runCurrent()
             changes.emit(MediaPlaybackState(MediaPlaybackStatus.PLAYING, 0L))
@@ -61,5 +62,64 @@ class SystemMediaPlaybackUpdatesTest {
             changes.emit(MediaPlaybackState(MediaPlaybackStatus.PAUSED, 0L))
             runCurrent()
             assertEquals(0L, updates.last().positionMs, "A paused track change is immediate")
+        }
+
+    @Test
+    fun linuxPositionsReadTheLiveClockEveryQuarterSecondWithoutUiSamples() =
+        runTest {
+            val changes = MutableSharedFlow<MediaPlaybackState>()
+            val positions = MutableStateFlow(137L)
+            val updates = mutableListOf<MediaPlaybackState>()
+            var livePosition = 137L
+            backgroundScope.launch {
+                systemMediaPlaybackUpdates(changes, positions, isLinux = true) { livePosition }
+                    .collect { updates += it }
+            }
+            runCurrent()
+            changes.emit(MediaPlaybackState(MediaPlaybackStatus.PLAYING, livePosition))
+            runCurrent()
+            repeat(4) {
+                advanceTimeBy(249L)
+                runCurrent()
+                assertEquals(it + 1, updates.size)
+                livePosition += 500L // The live clock advances at 2x speed; UI positions remain unchanged.
+                advanceTimeBy(1L)
+                runCurrent()
+                assertEquals(livePosition, updates.last().positionMs)
+            }
+            assertEquals(listOf(137L, 637L, 1_137L, 1_637L, 2_137L), updates.map { it.positionMs })
+
+            advanceTimeBy(100L)
+            livePosition = 40_123L
+            changes.emit(MediaPlaybackState(MediaPlaybackStatus.PLAYING, livePosition))
+            runCurrent()
+            assertEquals(livePosition, updates.last().positionMs, "Seeks publish immediately between ticks")
+            changes.emit(MediaPlaybackState(MediaPlaybackStatus.PAUSED, livePosition))
+            runCurrent()
+            assertEquals(MediaPlaybackStatus.PAUSED, updates.last().status)
+            val pausedCount = updates.size
+            advanceTimeBy(60_000L)
+            runCurrent()
+            assertEquals(pausedCount, updates.size)
+
+            livePosition = 50_123L
+            positions.value = livePosition
+            runCurrent()
+            assertEquals(livePosition, updates.last().positionMs, "Paused position changes publish immediately")
+            changes.emit(MediaPlaybackState(MediaPlaybackStatus.PLAYING, livePosition))
+            runCurrent()
+            assertEquals(MediaPlaybackStatus.PLAYING, updates.last().status)
+            livePosition += 250L
+            advanceTimeBy(250L)
+            runCurrent()
+            assertEquals(livePosition, updates.last().positionMs, "Resume restarts the live clock updates")
+
+            changes.emit(MediaPlaybackState(MediaPlaybackStatus.STOPPED, 0L))
+            runCurrent()
+            assertEquals(MediaPlaybackState(MediaPlaybackStatus.STOPPED, 0L), updates.last())
+            val stoppedCount = updates.size
+            advanceTimeBy(60_000L)
+            runCurrent()
+            assertEquals(stoppedCount, updates.size)
         }
 }
