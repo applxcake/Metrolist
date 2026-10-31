@@ -88,6 +88,7 @@ internal fun SettingsSliderDialog(
             )
             val sliderState = rememberSliderState(value = value, steps = item.sliderSteps, trackRange = range)
             sliderState.value = value
+            item.sliderPreview?.invoke(value)
             Slider(
                 state = sliderState,
                 onValueChange = { value = it },

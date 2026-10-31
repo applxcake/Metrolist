@@ -12,9 +12,11 @@
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
@@ -539,6 +541,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     range = 2f..10f,
                     steps = 7,
                     valueFormatter = { it.roundToInt().toString() },
+                    preview = { thickness ->
+                        SliderStylePreview(
+                            style = selectedSliderStyle,
+                            modifier = Modifier.fillMaxWidth(),
+                            trackThicknessDp = thickness,
+                        )
+                    },
                 ) { settings.sliderTrackThicknessDp = it }
                 choice(
                     id = "playerBackground",
@@ -755,6 +764,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     range = 2f..10f,
                     steps = 7,
                     valueFormatter = { it.roundToInt().toString() },
+                    preview = { thickness ->
+                        SliderStylePreview(
+                            style = selectedSliderStyle,
+                            modifier = Modifier.fillMaxWidth(),
+                            trackThicknessDp = thickness,
+                        )
+                    },
                 ) { settings.sliderTrackThicknessDp = it }
             }
         }

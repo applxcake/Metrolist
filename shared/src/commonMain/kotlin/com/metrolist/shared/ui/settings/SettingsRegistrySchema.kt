@@ -163,6 +163,7 @@ data class SettingsItemRegistration(
     val sliderRange: ClosedFloatingPointRange<Float>? = null,
     val sliderSteps: Int = 0,
     val sliderValueFormatter: (@Composable (Float) -> String)? = null,
+    val sliderPreview: (@Composable (Float) -> Unit)? = null,
     val textValue: String? = null,
     val textPlaceholder: String? = null,
     val secret: Boolean = false,
@@ -305,6 +306,7 @@ class SettingsGroupRegistryBuilder internal constructor(
         steps: Int,
         enabled: Boolean = true,
         valueFormatter: (@Composable (Float) -> String)? = null,
+        preview: (@Composable (Float) -> Unit)? = null,
         onValueChange: (Float) -> Unit,
     ) {
         items +=
@@ -319,6 +321,7 @@ class SettingsGroupRegistryBuilder internal constructor(
                 sliderRange = range,
                 sliderSteps = steps,
                 sliderValueFormatter = valueFormatter,
+                sliderPreview = preview,
                 onSliderChanged = onValueChange,
             )
     }

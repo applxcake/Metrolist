@@ -64,6 +64,7 @@ fun PlaybackProgressSlider(
     colors: SliderColors = SliderDefaults.colors(),
     bufferedFraction: Float = 0f,
     animate: Boolean = true,
+    trackThicknessDp: Float = Settings.shared.sliderTrackThicknessDp,
     valueProvider: () -> Float = { value },
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -86,6 +87,7 @@ fun PlaybackProgressSlider(
         }
     }
 
+    val trackThickness = trackThicknessDp.coerceIn(2f, 10f).dp
     if (style == SliderStyle.DEFAULT) {
         Slider(
             state = sliderState,
@@ -94,6 +96,14 @@ fun PlaybackProgressSlider(
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
             interactionSource = interactionSource,
+            track = { state ->
+                SliderDefaults.Track(
+                    sliderState = state,
+                    modifier = Modifier.height(trackThickness),
+                    colors = colors,
+                    enabled = enabled,
+                )
+            },
             thumb = {
                 SliderDefaults.Thumb(
                     interactionSource = interactionSource,
@@ -118,10 +128,6 @@ fun PlaybackProgressSlider(
         return
     }
 
-    val trackThickness =
-        Settings.shared.sliderTrackThicknessDp
-            .coerceIn(2f, 10f)
-            .dp
     val dragging by interactionSource.collectIsDraggedAsState()
     val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
     val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor

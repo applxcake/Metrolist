@@ -370,7 +370,8 @@ internal fun sliderStyleChoices(): List<SettingsChoice> =
 @Composable
 internal fun SliderStylePreview(
     style: SliderStyle,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.width(72.dp),
+    trackThicknessDp: Float = Settings.shared.sliderTrackThicknessDp,
 ) {
     val defaultColors = SliderDefaults.colors()
     val colors =
@@ -385,11 +386,11 @@ internal fun SliderStylePreview(
         value = 0.6f,
         onValueChange = {},
         onValueChangeFinished = {},
-        modifier = modifier.width(72.dp).clearAndSetSemantics {},
+        modifier = modifier.clearAndSetSemantics {},
         style = style,
         colors = colors,
         isPlaying = true,
-        animate = false,
+        trackThicknessDp = trackThicknessDp,
         enabled = false,
     )
 }
