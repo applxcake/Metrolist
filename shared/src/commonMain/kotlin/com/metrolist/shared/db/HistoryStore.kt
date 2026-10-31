@@ -313,6 +313,9 @@ suspend fun MusicDatabase.recordHistoryPlay(
                 ),
             )
         if (id > 0) {
+            if (source == "LOCAL" && playTimeMs != null && playTimeMs > 0) {
+                dao.incrementTotalPlayTime(song.id, playTimeMs)
+            }
             dao.insert(
                 HistorySnapshot(
                     id,

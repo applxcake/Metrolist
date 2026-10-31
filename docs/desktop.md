@@ -54,6 +54,8 @@ Linux MPRIS volume should update both the in-app slider and D-Bus readback. With
 
 ## Playback scheduling
 
+Accepted local plays update cumulative song listening time in the same transaction as history, feeding artist, album and playlist Playtime sorting. When the desktop database opens, retained events with measured listening time repair totals that are below their sum. Larger imported totals are preserved, so restarting or restoring a backup does not add the same history twice. Deleted events and legacy plays without measured durations cannot be reconstructed; overlapping imported totals and old desktop plays provide only a lower bound for past listening.
+
 Desktop audio samples progress every 50 ms while a playback window is visible, during startup/buffering and active crossfades, and near pending crossfade, end-of-song fade or SponsorBlock boundaries. Other background playback samples at most once per second between boundaries. Window minimization, closing and Hyprland's off-workspace Skia-layer visibility are observed through AWT events across the main window and mini-player; focus alone does not determine visibility. Transport, seek, speed and sampling-policy changes wake the sampler immediately. EOF remains callback-driven. Video synchronization, Listen Together synchronization, resume checkpoints, Cast handoffs and relative seeks read the renderer clock directly instead of relying on the UI sample.
 
 Short tracks also schedule a sample just after the 500 ms media-position threshold for successor preparation, even when its lead deadline is already past.

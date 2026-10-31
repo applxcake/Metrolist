@@ -183,7 +183,25 @@ internal fun getDesktopDatabaseBuilder(dbFile: File): RoomDatabase.Builder<Music
             name = dbFile.absolutePath,
         ).setDriver(JdbcSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(
+        .addCallback(
+            object : RoomDatabase.Callback() {
+                override fun onOpen(connection: SQLiteConnection) {
+                    // Imported totals may include this history or deleted plays; only repair a provable shortfall.
+                    connection.execSQL(
+                        """
+                        UPDATE song SET totalPlayTime = measured.total
+                        FROM (
+                            SELECT songId, SUM(playTime) AS total
+                            FROM event
+                            WHERE playTimeKnown = 1 AND playTime > 0
+                            GROUP BY songId
+                        ) AS measured
+                        WHERE song.id = measured.songId AND song.totalPlayTime < measured.total
+                        """.trimIndent(),
+                    )
+                }
+            },
+        ).addMigrations(
             MIGRATION_36_37,
             MIGRATION_37_38,
             MIGRATION_38_39,
