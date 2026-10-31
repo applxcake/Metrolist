@@ -11,6 +11,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.api.shouldLoadPlaylistPage
@@ -80,6 +81,7 @@ class PlaylistViewModel(
     private val moveRemoteSong: suspend (String, String, String?) -> Result<Unit> = { id, song, successor ->
         GlobalYouTubeRepository.instance.movePlaylistSong(id, song, successor)
     },
+    private val repositoryProvider: () -> YouTubeRepository = { GlobalYouTubeRepository.instance },
 ) : ViewModel() {
     private val _playlistId = mutableStateOf(playlistId)
     val playlistId: State<String?> = _playlistId
@@ -264,9 +266,9 @@ class PlaylistViewModel(
                         val page =
                             withContext(Dispatchers.IO) {
                                 if (localEntity?.browseId != null) {
-                                    database.loadAndCachePlaylistPage(GlobalYouTubeRepository.instance, id)
+                                    database.loadAndCachePlaylistPage(repositoryProvider(), id)
                                 } else {
-                                    GlobalYouTubeRepository.instance.getPlaylistPageData(id, applyContentFilters = false)
+                                    repositoryProvider().getPlaylistPageData(id, applyContentFilters = false)
                                 }
                             }
                         val data = page.sections
@@ -347,7 +349,7 @@ class PlaylistViewModel(
                         if (_page.value !== page) return@withLock
                         val next =
                             withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.continuePlaylistPage(page, applyContentFilters = false)
+                                repositoryProvider().continuePlaylistPage(page, applyContentFilters = false)
                             }
                         if (_page.value !== page) return@withLock
                         publishLoadedSongs(next.songs, next.sections.playlistSuggestions(), next.hasMore) {
@@ -371,7 +373,7 @@ class PlaylistViewModel(
         val initial = _page.value?.takeIf { it.hasMore } ?: return _songs.value
         val page =
             withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.completePlaylistPage(initial, applyContentFilters = false)
+                repositoryProvider().completePlaylistPage(initial, applyContentFilters = false)
             }
         cachePlaylist(_playlistId.value ?: return _songs.value, _playlistInfo.value, page.songs)
         publishLoadedSongs(page.songs, page.sections.playlistSuggestions()) {
@@ -435,10 +437,16 @@ class PlaylistViewModel(
     fun removeSongs(songs: List<SongItem>) {
         val playlistId = _playlistId.value ?: return
         if (songs.isEmpty() || _operationState.value.inProgressSongIds.isNotEmpty()) return
+        _operationState.value = PlaylistOperationState(inProgressSongIds = songs.mapTo(mutableSetOf()) { it.id })
         viewModelScope.launch {
-            _operationState.value = PlaylistOperationState(inProgressSongIds = songs.mapTo(mutableSetOf()) { it.id })
             mutationMutex.withLock {
                 try {
+                    // A queued action may refer to an occurrence removed before the refresh finished.
+                    val songs = if (_playlistId.value == playlistId) currentOccurrences(songs) else emptyList()
+                    if (songs.isEmpty()) {
+                        _operationState.value = PlaylistOperationState()
+                        return@withLock
+                    }
                     if (playlistId == "liked") {
                         SongLikeState.removeLikes(songs.map { it.id })
                         if (_playlistId.value == playlistId) {
@@ -447,7 +455,7 @@ class PlaylistViewModel(
                     } else {
                         removeSongsFromStoredPlaylist(
                             database = database,
-                            repository = GlobalYouTubeRepository.instance,
+                            repository = repositoryProvider(),
                             playlistId = playlistId,
                             songs = songs,
                         ).getOrThrow()
@@ -461,6 +469,11 @@ class PlaylistViewModel(
                                     playlistId.takeUnless { it.startsWith("LP") }
                                 }
                             if (remoteId != null) {
+                                val removed = songs.toSet()
+                                val remaining = _songs.value.filterNot { it in removed }
+                                publishLoadedSongs(remaining, _suggestions.value, _page.value?.hasMore == true) {
+                                    _playlistTrackCount.intValue = remaining.size
+                                }
                                 // An edit invalidates the server cursor; refresh without draining the old one.
                                 loadPlaylist(playlistId)
                             } else {
@@ -493,6 +506,19 @@ class PlaylistViewModel(
             }
         }
     }
+
+    private fun currentOccurrences(requested: List<SongItem>): List<SongItem> =
+        requested
+            .mapNotNull { song ->
+                _songs.value.firstOrNull { current ->
+                    current.id == song.id &&
+                        when {
+                            song.playlistSetVideoId != null -> current.playlistSetVideoId == song.playlistSetVideoId
+                            song.playlistLocalMappingId != null -> current.playlistLocalMappingId == song.playlistLocalMappingId
+                            else -> current == song
+                        }
+                }
+            }.distinct()
 
     fun addSong(
         song: SongItem,
@@ -528,7 +554,7 @@ class PlaylistViewModel(
                             }
                             if (_playlistId.value == playlistId) loadLocalPlaylist(playlistId, preferBrowseId = true)
                         } else if (remoteId != null) {
-                            GlobalYouTubeRepository.instance.addToPlaylist(remoteId, song.id, allowDuplicate = allowDuplicate).getOrThrow()
+                            repositoryProvider().addToPlaylist(remoteId, song.id, allowDuplicate = allowDuplicate).getOrThrow()
                         }
                         if (remoteId != null && _playlistId.value == playlistId) loadPlaylist(remoteId)
                     }
@@ -572,7 +598,7 @@ class PlaylistViewModel(
             viewModelScope.launch {
                 val result =
                     withContext(Dispatchers.IO) {
-                        setStoredPlaylistBookmarked(database, GlobalYouTubeRepository.instance, id, playlist, bookmarked, songCount)
+                        setStoredPlaylistBookmarked(database, repositoryProvider(), id, playlist, bookmarked, songCount)
                     }
                 if (_playlistId.value != id) return@launch
                 if (result.isSuccess) {
@@ -727,7 +753,7 @@ class PlaylistViewModel(
                 onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
                 return@launch
             }
-            val result = renameStoredPlaylist(database, GlobalYouTubeRepository.instance, id, name)
+            val result = renameStoredPlaylist(database, repositoryProvider(), id, name)
             result.onSuccess { _playlistInfo.value = _playlistInfo.value?.copy(title = name.trim()) }
             onResult(result)
         }
@@ -758,7 +784,7 @@ class PlaylistViewModel(
             val result =
                 updateStoredPlaylist(
                     database = database,
-                    repository = GlobalYouTubeRepository.instance,
+                    repository = repositoryProvider(),
                     id = id,
                     currentName = current.title,
                     currentDescription = current.description,
@@ -787,7 +813,7 @@ class PlaylistViewModel(
                 onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
                 return@launch
             }
-            val result = deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, id)
+            val result = deleteStoredPlaylist(database, repositoryProvider(), id)
             result.onSuccess {
                 _playlistInfo.value = null
                 _songs.value = emptyList()
@@ -811,7 +837,7 @@ class PlaylistViewModel(
                 if (id == "liked") {
                     runCatching { Settings.shared.setCollectionCover(id, coverUrl.trim()) }
                 } else {
-                    setStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, coverUrl, _playlistInfo.value)
+                    setStoredPlaylistCover(database, repositoryProvider(), id, coverUrl, _playlistInfo.value)
                 }
             result.onSuccess {
                 _playlistInfo.value = _playlistInfo.value?.copy(thumbnail = coverUrl.trim(), customThumbnail = coverUrl.trim())
@@ -830,7 +856,7 @@ class PlaylistViewModel(
                 onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
                 return@launch
             }
-            val result = uploadStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, image)
+            val result = uploadStoredPlaylistCover(database, repositoryProvider(), id, image)
             result.onSuccess { remoteThumbnail ->
                 val current = _playlistInfo.value
                 if (current != null) {
@@ -856,7 +882,7 @@ class PlaylistViewModel(
                         null
                     }
                 } else {
-                    removeStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id)
+                    removeStoredPlaylistCover(database, repositoryProvider(), id)
                 }
             result.onSuccess { fallback ->
                 val current = _playlistInfo.value
