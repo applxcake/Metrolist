@@ -255,10 +255,7 @@ fun PlaylistScreen(
             playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")
     val isLocalPlaylist = playlistInfo?.isLocal == true || playlistId.startsWith("LP")
     val canRemoveFromLibrary = !isLocalPlaylist && (isFavorite || isEditablePlaylist)
-    val canEditCover =
-        playlistId !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED") &&
-            (isEditablePlaylist || (isLocalPlaylist && playlistId.startsWith("LP")))
-    val canEditSingle = isEditablePlaylist || canEditCover
+    val canEditSingle = playlistInfo != null
     var showCoverNoteDialog by remember { mutableStateOf(false) }
     var isCoverUploading by remember { mutableStateOf(false) }
 
@@ -314,7 +311,7 @@ fun PlaylistScreen(
         isCoverUploading = true
         coroutineScope.launch(Dispatchers.IO) {
             try {
-                if (info.isLocal) {
+                if (info.isLocal || !info.isEditable) {
                     val path = persistLocalCoverBytes(bytes, info.id)
                     if (path != null) {
                         withContext(Dispatchers.Main) {
@@ -371,7 +368,7 @@ fun PlaylistScreen(
 
     fun launchCoverPicker() {
         val info = playlistInfo ?: return
-        if (info.isLocal) {
+        if (info.isLocal || !info.isEditable) {
             coverPicker.launch(arrayOf("image/*"))
         } else {
             showCoverNoteDialog = true

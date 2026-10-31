@@ -261,13 +261,26 @@ suspend fun setStoredPlaylistCover(
     repository: YouTubeRepository,
     id: String,
     coverUrl: String,
+    playlist: PlaylistItem? = null,
 ): Result<Unit> =
     playlistMutation {
         val normalized = coverUrl.trim()
         require(normalized.isNotEmpty()) { "Playlist cover must not be empty" }
         database.withDatabaseTransaction {
-            val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
-            database.dao().update(
+            val entity =
+                database.dao().findPlaylistEntity(id)
+                    ?: playlist?.takeUnless { it.isLocal }?.let {
+                        PlaylistEntity(
+                            id = id,
+                            name = it.title,
+                            browseId = id.removePrefix("VL"),
+                            thumbnailUrl = it.thumbnail,
+                            isEditable = it.isEditable,
+                            description = it.description,
+                            bookmarkedAt = null,
+                        )
+                    } ?: throw NoSuchElementException()
+            database.dao().upsert(
                 entity.copy(
                     customThumbnailUrl = normalized,
                     lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
@@ -285,6 +298,7 @@ suspend fun uploadStoredPlaylistCover(
     playlistMutation {
         require(image.isNotEmpty()) { "Playlist cover image must not be empty" }
         val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
+        check(entity.isEditable)
         val remoteId = remotePlaylistId(entity, id) ?: throw IllegalStateException("Playlist is not synced")
         val remoteThumbnail = repository.setPlaylistThumbnail(remoteId, image).getOrThrow()
         val effective = remoteThumbnail?.takeIf { it.isNotBlank() }
@@ -310,7 +324,7 @@ suspend fun removeStoredPlaylistCover(
         val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
         val remoteId = remotePlaylistId(entity, id)
         val remoteThumbnail =
-            if (remoteId != null && repository.canManagePlaylists()) {
+            if (remoteId != null && entity.isEditable && repository.canManagePlaylists()) {
                 repository.removePlaylistThumbnail(remoteId).getOrThrow()
             } else {
                 null

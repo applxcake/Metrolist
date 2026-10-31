@@ -5,6 +5,7 @@ import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.cacheRemotePlaylist
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
@@ -12,12 +13,15 @@ import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
+import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.toggleAlbumLiked
+import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -33,6 +37,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -46,10 +51,119 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.file.Files
+import kotlin.test.assertContentEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistMutationsTest {
+    @Test
+    fun replacementAndRemovalCleanUpOnlyOwnedImages() =
+        runBlocking {
+            val root = Files.createTempDirectory("collection-covers").toFile()
+            try {
+                val directory = File(root, "covers")
+                val settings = Settings(MapSettings())
+                val original = File(root, "original.jpg").apply { writeBytes(byteArrayOf(1)) }
+                settings.setCollectionCover("liked", original.absolutePath)
+                storeCollectionCover("liked", directory, { byteArrayOf(2) }, settings)
+                assertTrue(original.exists())
+                val first = File(requireNotNull(settings.collectionCovers["liked"]))
+                assertContentEquals(byteArrayOf(2), first.readBytes())
+                storeCollectionCover("liked", directory, { byteArrayOf(3) }, settings)
+                assertFalse(first.exists())
+                val second = File(requireNotNull(settings.collectionCovers["liked"]))
+                assertContentEquals(byteArrayOf(3), second.readBytes())
+                storeCollectionCover("liked", directory, null, settings)
+                assertNull(settings.collectionCovers["liked"])
+                assertFalse(second.exists())
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun failedOrCancelledReplacementKeepsThePreviousImage() =
+        runBlocking {
+            val directory = Files.createTempDirectory("collection-covers").toFile()
+            try {
+                val settings = Settings(MapSettings())
+                storeCollectionCover("liked", directory, { byteArrayOf(1) }, settings)
+                val original = settings.collectionCovers["liked"]
+                assertFailsWith<IllegalArgumentException> {
+                    storeCollectionCover("liked", directory, { byteArrayOf() }, settings)
+                }
+                runCatching {
+                    coroutineScope {
+                        val scope = this
+                        storeCollectionCover("liked", directory, {
+                            scope.cancel()
+                            byteArrayOf(2)
+                        }, settings)
+                    }
+                }
+                assertEquals(original, settings.collectionCovers["liked"])
+                assertEquals(listOf(original), directory.listFiles()!!.map { it.absolutePath })
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun readOnlyRemoteCoverSurvivesRefreshAndRemovesWithoutNetwork() =
+        withDatabase { database ->
+            val repository = authenticatedRepository(MockEngine { error("Read-only covers must not use network") })
+            val playlist = PlaylistItem(id = "VLPLreadonly", title = "Remote", thumbnail = "https://example.com/provider.jpg")
+            setStoredPlaylistCover(database, repository, playlist.id, "/covers/local.jpg", playlist).getOrThrow()
+            val initial = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertNull(initial.bookmarkedAt)
+            assertFalse(initial.isEditable)
+            assertEquals("PLreadonly", initial.browseId)
+            assertTrue(uploadStoredPlaylistCover(database, repository, playlist.id, byteArrayOf(1)).isFailure)
+            database.syncRemotePlaylists(listOf(playlist))
+            database.cacheRemotePlaylist(playlist.id, playlist, emptyList())
+            assertEquals(
+                "/covers/local.jpg",
+                database
+                    .dao()
+                    .playlist(initial.id)
+                    .first()
+                    ?.thumbnailUrl,
+            )
+            // Caching a displayed header must not replace the provider artwork with the local path.
+            database.cacheRemotePlaylist(
+                playlist.id,
+                playlist.copy(thumbnail = "/covers/local.jpg", customThumbnail = "/covers/local.jpg"),
+                emptyList(),
+            )
+            removeStoredPlaylistCover(database, repository, playlist.id).getOrThrow()
+            val removed = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertNull(removed.customThumbnailUrl)
+            assertEquals(playlist.thumbnail, removed.thumbnailUrl)
+        }
+
+    @Test
+    fun builtInStoredPlaylistCoverDoesNotChangeEditabilityOrMembership() =
+        withDatabase { database ->
+            val repository = YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Local covers must not use network") })))
+            val playlist = PlaylistEntity(id = PlaylistEntity.LIKED_PLAYLIST_ID, name = "Liked", isLocal = true, isEditable = false)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("song", "Song"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "song", position = 0))
+            setStoredPlaylistCover(database, repository, playlist.id, "/covers/liked.jpg").getOrThrow()
+            removeStoredPlaylistCover(database, repository, playlist.id).getOrThrow()
+            assertFalse(requireNotNull(database.dao().findPlaylistEntity(playlist.id)).isEditable)
+            assertEquals(
+                listOf("song"),
+                database
+                    .dao()
+                    .playlistSongs(playlist.id)
+                    .first()
+                    .map { it.song.id },
+            )
+        }
+
     @Test
     fun rejectedRemoteRemovalPreservesCachedMembershipAndCount() =
         withDatabase { database ->

@@ -206,10 +206,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     val isEditable = playlistInfo.isUserCreatedPlaylist() && !PlaylistAlbumState.playlistHasMore
     val isLocal = playlistInfo?.isLocal == true || playlistInfo?.id?.startsWith("LP") == true
     val canRemoveFromLibrary = !isLocal && (PlaylistAlbumState.isPlaylistBookmarked || isEditable)
-    val canEditCover =
-        playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED") &&
-            (isEditable || (isLocal && playlistInfo.id.startsWith("LP")))
-    val canEditSingle = isEditable || canEditCover
+    val canEditSingle = playlistInfo != null
     var editError by remember { mutableStateOf<Throwable?>(null) }
     var coverError by remember { mutableStateOf(false) }
     val editCoverLabel = stringResource(Res.string.edit_playlist_cover)
@@ -262,7 +259,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             return
         }
         val bytes = stagedDesktopCoverBytes ?: return
-        if (info.isLocal) {
+        if (info.isLocal || !info.isEditable) {
             coverScope.launch {
                 val path = withContext(Dispatchers.IO) { persistDesktopCoverBytes(bytes, info.id) }
                 if (PlaylistAlbumState.selectedPlaylistId != info.id) {

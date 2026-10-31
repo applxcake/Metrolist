@@ -176,12 +176,21 @@ object PlaylistAlbumState {
                     val unfilteredResult =
                         withContext(Dispatchers.IO) {
                             database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, targetFetchId) { firstPage ->
+                                val customCover = database.dao().findPlaylistEntity(id)?.customThumbnailUrl
+                                val header = firstPage.sections["header"]?.firstOrNull() as? PlaylistItem
+                                val sections =
+                                    if (customCover != null && header != null) {
+                                        firstPage.sections +
+                                            ("header" to listOf(header.copy(thumbnail = customCover, customThumbnail = customCover)))
+                                    } else {
+                                        firstPage.sections
+                                    }
                                 withContext(Dispatchers.Main) {
                                     if (selectedPlaylistId == id) {
                                         if (playlistHasMore || unfilteredPlaylistData.playlistSongs().isEmpty()) {
                                             playlistHasMore = firstPage.hasMore
                                             playlistTrackCount = firstPage.songs.size
-                                            unfilteredPlaylistData = firstPage.sections
+                                            unfilteredPlaylistData = sections
                                             playlistData = unfilteredPlaylistData.withoutBlockedContent()
                                         }
                                     }
@@ -218,7 +227,7 @@ object PlaylistAlbumState {
                                             it.copy(
                                                 name = effectivePlaylist.title,
                                                 description = effectivePlaylist.description,
-                                                thumbnailUrl = effectivePlaylist.thumbnail ?: it.thumbnailUrl,
+                                                thumbnailUrl = playlist?.thumbnail ?: it.thumbnailUrl,
                                                 isEditable = effectivePlaylist.isEditable || it.isEditable,
                                             ),
                                         )
@@ -391,7 +400,13 @@ object PlaylistAlbumState {
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
-                    setStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, coverUrl)
+                    setStoredPlaylistCover(
+                        database,
+                        GlobalYouTubeRepository.instance,
+                        id,
+                        coverUrl,
+                        playlistData["header"]?.firstOrNull() as? PlaylistItem,
+                    )
                 }
             if (result.isSuccess) {
                 fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)
@@ -431,7 +446,7 @@ object PlaylistAlbumState {
                     removeStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id)
                 }
             if (result.isSuccess) {
-                fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)
+                fetchPlaylistData(id, addToHistory = false)
                 LibraryContentState.fetchLibraryData()
             }
             onResult(result)

@@ -84,6 +84,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.SwipeGestureHandler
+import com.metrolist.android.ui.components.CollectionCoverEditor
 import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.CollectionExportDialog
@@ -106,6 +107,7 @@ import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.delete_upload
 import com.metrolist.shared.generated.resources.delete_upload_question
+import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.generated.resources.episodes_for_later
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.filter_downloaded
@@ -212,6 +214,9 @@ fun AutoPlaylistScreen(
         ?: remember { mutableStateOf(false) }
 
     var currentType by remember(type) { mutableStateOf(type) }
+    var editingCover by remember { mutableStateOf<String?>(null) }
+    editingCover?.let { CollectionCoverEditor(it, onDismiss = { editingCover = null }) }
+    val collectionCovers = Settings.shared.collectionCovers
 
     val playlistTitles =
         mapOf(
@@ -232,6 +237,7 @@ fun AutoPlaylistScreen(
     val galleryItems =
         remember(
             playlistTitles,
+            collectionCovers,
             currentType,
             hiddenItemKeys,
             Settings.shared.showLikedPlaylist,
@@ -268,7 +274,12 @@ fun AutoPlaylistScreen(
                 },
                 DetailGalleryItem("SE", autoPlaylistTitle("SE"), null).takeIf { !Settings.shared.hidePodcasts || currentType == "SE" },
             ).filterNot { it.id != currentType && HiddenLibraryItemKey(HiddenLibraryItemType.AUTO, it.id) in hiddenItemKeys }
-                .map { it.copy(cover = libraryCover(it.id)) }
+                .map { item ->
+                    item.copy(
+                        thumbnail = collectionCovers[item.id],
+                        cover = libraryCover(item.id).takeIf { collectionCovers[item.id] == null },
+                    )
+                }
         }
 
     // Load songs based on type
@@ -650,6 +661,9 @@ fun AutoPlaylistScreen(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { editingCover = currentType }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(MetrolistIcons.Outlined.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
+                        }
                         val action =
                             when (currentType) {
                                 "liked" -> ({ showCollectionMenu = true })

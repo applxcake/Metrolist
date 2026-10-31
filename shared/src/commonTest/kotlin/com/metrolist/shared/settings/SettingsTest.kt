@@ -19,6 +19,22 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
     @Test
+    fun collectionCoversPersistIndependentlyAndRemovalRestoresDefaults() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        settings.setCollectionCover("liked", "/covers/liked.jpg")
+        settings.setCollectionCover("downloaded", "/covers/downloaded.jpg")
+        val restored = Settings(backing)
+        assertEquals(settings.collectionCovers, restored.collectionCovers)
+        val otherDevice = Settings(MapSettings())
+        otherDevice.importBackupSettings(settings.exportBackupSettings())
+        assertEquals(emptyMap(), otherDevice.collectionCovers)
+        assertFailsWith<IllegalArgumentException> { restored.setCollectionCover("liked", " ") }
+        restored.setCollectionCover("liked", null)
+        assertEquals(mapOf("downloaded" to "/covers/downloaded.jpg"), Settings(backing).collectionCovers)
+    }
+
+    @Test
     fun globalLyricsOffsetSurvivesRestartAndBackupAndCanBeReset() {
         val backing = MapSettings()
         val settings = Settings(backing)

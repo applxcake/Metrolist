@@ -10,6 +10,8 @@ Fullscreen player artwork requests use the crop area's physical pixel dimensions
 
 Playlist covers preserve provider artwork, including 2×2 mosaics, without classifying image pixels or URLs. Local playlists without a custom cover use the first four distinct available track thumbnails, including music videos, in library cards and all header layouts. Custom and imported covers take precedence; missing or failed covers use the same Metrolist logo fallback. Library refreshes retain current account artwork ahead of older stored thumbnails.
 
+Android and desktop allow local cover overrides for read-only remote playlists and built-in collections. Only editable remote playlists upload cover changes to YouTube Music. Collection covers are stored in app data and selected through a shared preference; removing an override restores the provider artwork or bundled collection cover.
+
 Previous artwork previews are displayed only while replacement artwork is loading. Player artwork also retains the loaded image during replacement requests instead of returning to a loading spinner. A failed replacement clears the preview and its blurred backdrop.
 
 Desktop player surfaces share the current track's largest displayed static cover as a loading preview, so opening fullscreen retains the visible thumbnail while the larger request loads. Changing the track or artwork URL clears that association; failed requests keep the existing error display.

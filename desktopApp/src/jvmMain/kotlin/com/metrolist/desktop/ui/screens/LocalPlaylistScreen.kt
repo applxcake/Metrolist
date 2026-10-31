@@ -45,6 +45,7 @@ import com.metrolist.desktop.storage.CachedSongEntry
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadedFile
 import com.metrolist.desktop.storage.SongCacheManager
+import com.metrolist.desktop.ui.components.CollectionCoverEditor
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
@@ -367,6 +368,8 @@ private fun LocalPlaylistLayout(
         if (countIds.isEmpty()) flowOf(emptyMap()) else database.collectionPlayCounts(countIds)
     }.collectAsState(emptyMap())
 
+    var editingCover by remember(type) { mutableStateOf(false) }
+    if (editingCover) CollectionCoverEditor(type, onDismiss = { editingCover = false })
     val navigator = LocalNavigator.current
     val collectionMenu = rememberCursorContextMenuState()
     val songMenu = rememberCursorContextMenuState()
@@ -383,6 +386,7 @@ private fun LocalPlaylistLayout(
                 SongSwipeActions(song, enabled = !interactionInProgress, content = content)
             },
             id = "local:$type",
+            onEditCover = { editingCover = true },
             title = title,
             subtitle = subtitle,
             icon = icon,

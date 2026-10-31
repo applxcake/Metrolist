@@ -82,7 +82,7 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
         (existing ?: PlaylistEntity(id = requestedId, name = playlist.title, bookmarkedAt = null)).copy(
             name = playlist.title,
             browseId = (existing?.browseId ?: requestedId).removePrefix("VL"),
-            thumbnailUrl = playlist.thumbnail,
+            thumbnailUrl = playlist.thumbnail.takeUnless { it == playlist.customThumbnail } ?: existing?.thumbnailUrl,
             isEditable = playlist.isEditable || existing?.isEditable == true,
             remoteSongCount = songs.size,
             description = playlist.description,

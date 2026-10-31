@@ -41,6 +41,7 @@ import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.CastEnabledKey
+import com.metrolist.shared.constants.CollectionCoversKey
 import com.metrolist.shared.constants.CustomShareDomainKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DensityScaleKey
@@ -640,6 +641,20 @@ class Settings(
     var cachedCollectionSortDirection by preference(CachedCollectionSortDirectionKey, SortDirection.DESCENDING)
     var downloadedCollectionSort by preference(DownloadedCollectionSortKey, CollectionSort.NEWEST)
     var downloadedCollectionSortDirection by preference(DownloadedCollectionSortDirectionKey, SortDirection.DESCENDING)
+    private var collectionCoversJson by preference(CollectionCoversKey, "{}")
+    val collectionCovers: Map<String, String> by derivedStateOf {
+        runCatching { Json.decodeFromString<Map<String, String>>(collectionCoversJson) }.getOrDefault(emptyMap())
+    }
+
+    fun setCollectionCover(
+        type: String,
+        path: String?,
+    ) {
+        require(type.isNotBlank())
+        require(path == null || path.isNotBlank())
+        collectionCoversJson = Json.encodeToString(if (path == null) collectionCovers - type else collectionCovers + (type to path))
+    }
+
     private var playlistSongSortingsJson by preference(PlaylistSongSortingsKey, "{}")
     private var playlistCollectionSortingsJson by preference(PlaylistCollectionSortingsKey, "{}")
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
@@ -1199,6 +1214,7 @@ class Settings(
                     IosOnboardingCompleteKey,
                     SentryEnabledKey,
                     IosCustomFontFileKey,
+                    CollectionCoversKey,
                     IosCustomFontNameKey,
                     IosCustomFontRevisionKey,
                     "deviceConnectEnabled",

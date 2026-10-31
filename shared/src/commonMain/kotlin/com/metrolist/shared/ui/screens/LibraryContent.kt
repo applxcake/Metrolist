@@ -798,10 +798,10 @@ private fun AutoPlaylistItem(
         if (grid) {
             Box(Modifier.fillMaxWidth()) {
                 GridCard(
-                    cover = libraryCover(playlist.type),
+                    cover = libraryCover(playlist.type).takeIf { Settings.shared.collectionCovers[playlist.type] == null },
                     title = playlist.title,
                     subtitle = playlist.subtitle,
-                    thumbnail = null,
+                    thumbnail = Settings.shared.collectionCovers[playlist.type],
                     icon = playlist.icon,
                     artworkModifier = artworkModifier,
                     titleModifier = titleModifier,
@@ -813,10 +813,10 @@ private fun AutoPlaylistItem(
         } else {
             Box(Modifier.fillMaxWidth()) {
                 ListCard(
-                    cover = libraryCover(playlist.type),
+                    cover = libraryCover(playlist.type).takeIf { Settings.shared.collectionCovers[playlist.type] == null },
                     title = playlist.title,
                     subtitle = playlist.subtitle,
-                    thumbnail = null,
+                    thumbnail = Settings.shared.collectionCovers[playlist.type],
                     icon = playlist.icon,
                     artworkModifier = artworkModifier,
                     titleModifier = titleModifier,

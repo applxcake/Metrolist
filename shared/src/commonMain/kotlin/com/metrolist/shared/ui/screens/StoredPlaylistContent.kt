@@ -77,6 +77,7 @@ fun StoredPlaylistContent(
     emptyContent: @Composable () -> Unit,
     listState: LazyListState,
     onBackClick: (() -> Unit)? = null,
+    onEditCover: (() -> Unit)? = null,
     onCollectionMenu: (List<SongItem>) -> Unit,
     onTrackMenu: (SongItem) -> Unit,
     onArtistClick: ((String) -> Unit)? = null,
@@ -178,7 +179,9 @@ fun StoredPlaylistContent(
         selection.retain(songs.map { it.id })
     }
 
+    val customCover = Settings.shared.collectionCovers[id.removePrefix("local:")]
     PlaylistContent(
+        onEditCover = onEditCover,
         isTrackSelected = { selection.isSelected(it.id) },
         trackContainer = { song, _, content ->
             trackContainer(song, reorderMode || selection.active, content)
@@ -187,7 +190,8 @@ fun StoredPlaylistContent(
             PlaylistItem(
                 id = id,
                 title = title,
-                thumbnail = songs.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail,
+                thumbnail = customCover ?: songs.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail,
+                customThumbnail = customCover,
                 author = subtitle,
                 isLocal = true,
             ),
@@ -252,7 +256,7 @@ fun StoredPlaylistContent(
         onArtistClick = onArtistClick,
         onBackClick = onBackClick,
         fallbackIcon = icon,
-        cover = libraryCover(id.removePrefix("local:")),
+        cover = libraryCover(id.removePrefix("local:")).takeIf { customCover == null },
         listState = listState,
         currentSongId = playbackState.currentSongId,
         isPlaying = playbackState.isPlaying,

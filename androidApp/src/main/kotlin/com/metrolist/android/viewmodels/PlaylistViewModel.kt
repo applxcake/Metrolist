@@ -51,6 +51,7 @@ import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
@@ -240,7 +241,8 @@ class PlaylistViewModel(
                                         id = "liked",
                                         title = likedTitle,
                                         author = author,
-                                        thumbnail = liked.firstOrNull()?.thumbnail,
+                                        thumbnail = Settings.shared.collectionCovers["liked"] ?: liked.firstOrNull()?.thumbnail,
+                                        customThumbnail = Settings.shared.collectionCovers["liked"],
                                     )
                                 _playlistTrackCount.intValue = liked.size
                             }
@@ -278,9 +280,13 @@ class PlaylistViewModel(
                             data["header"]
                                 ?.filterIsInstance<PlaylistItem>()
                                 ?.firstOrNull()
+                        val customCover = database.dao().findPlaylistEntity(id)?.customThumbnailUrl
                         val songs = data.playlistSongs()
                         publishLoadedSongs(songs, data.playlistSuggestions(), page.hasMore) {
-                            _playlistInfo.value = playlistInfo
+                            _playlistInfo.value =
+                                playlistInfo?.let {
+                                    it.copy(thumbnail = customCover ?: it.thumbnail, customThumbnail = customCover)
+                                }
                             _page.value = page
                             _playlistTrackCount.intValue = songs.size
                         }
@@ -786,7 +792,12 @@ class PlaylistViewModel(
                 onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
                 return@launch
             }
-            val result = setStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, coverUrl)
+            val result =
+                if (id == "liked") {
+                    runCatching { Settings.shared.setCollectionCover(id, coverUrl.trim()) }
+                } else {
+                    setStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, coverUrl, _playlistInfo.value)
+                }
             result.onSuccess {
                 _playlistInfo.value = _playlistInfo.value?.copy(thumbnail = coverUrl.trim(), customThumbnail = coverUrl.trim())
             }
@@ -823,7 +834,15 @@ class PlaylistViewModel(
                 onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
                 return@launch
             }
-            val result = removeStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id)
+            val result =
+                if (id == "liked") {
+                    runCatching {
+                        Settings.shared.setCollectionCover(id, null)
+                        null
+                    }
+                } else {
+                    removeStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id)
+                }
             result.onSuccess { fallback ->
                 val current = _playlistInfo.value
                 if (current != null) {
