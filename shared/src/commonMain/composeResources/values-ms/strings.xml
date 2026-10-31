@@ -1038,4 +1038,9 @@
     <string name="bottom_sheet_pane_title">Helaian bawah</string>
     <string name="discord_refresh_success">Kehadiran disegarkan semula</string>
     <string name="discord_refresh_error">Gagal menyegarkan kehadiran</string>
+    <string name="ai_test_connection_description">Hantar permintaan lirik sampel menggunakan tetapan semasa anda</string>
+    <string name="ai_test_connection_success">Sambungan berjaya.</string>
+    <string name="ai_test_connection_failed">Sambungan gagal. Semak kelayakan dan model anda.</string>
+    <string name="ai_test_missing_credentials">Tambah kelayakan sebelum ujian.</string>
+    <string name="ai_test_detection_result">Pengesanan: memerlukan terjemahan = %1$s</string>
 </resources>
