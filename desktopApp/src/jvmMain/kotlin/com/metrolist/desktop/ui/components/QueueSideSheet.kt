@@ -197,6 +197,18 @@ internal fun DesktopQueueContent(
                             menuOffset = event.offset
                         }
 
+                        is QueueEvent.AddTrackToPlaylist -> {
+                            songFor(event.entryKey)?.let { PlayerState.showAddToPlaylistSongs = listOf(it) }
+                        }
+
+                        is QueueEvent.DownloadTrack -> {
+                            songFor(event.entryKey)?.let(DownloadManager::download)
+                        }
+
+                        is QueueEvent.ToggleTrackLike -> {
+                            songFor(event.entryKey)?.let(SongLikeState::toggleLike)
+                        }
+
                         is QueueEvent.SelectChip -> {}
 
                         is QueueEvent.SelectTrack -> {

@@ -5270,4 +5270,8 @@
     <string name="statistics_share">Share listening statistics</string>
     <string name="statistics_save_image">Save statistics image</string>
     <string name="statistics_share_failed">Could not create or share the statistics image. Please try again.</string>
+    <string name="queue_move">Move</string>
+    <string name="queue_multi_select">Multi-select</string>
+    <string name="queue_move_hint">Move: press OK to pick up or place a track, Up/Down to move it, and Back to finish.</string>
+    <string name="queue_select_hint">Multi-select: press OK to select tracks. Press Right or hold OK to open actions.</string>
 </resources>
