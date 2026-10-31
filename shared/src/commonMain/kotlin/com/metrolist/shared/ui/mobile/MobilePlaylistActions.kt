@@ -42,6 +42,7 @@ import com.metrolist.shared.generated.resources.local_playlist
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_update_failed
 import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -95,7 +96,11 @@ internal fun MobilePlaylistActions(
             PlaylistChooser(
                 playlists = editablePlaylists,
                 onDismiss = { workflow.dismissSong() },
-                onChoosePlaylist = { workflow.addTo(it.playlist) },
+                onChoosePlaylist = { workflow.togglePlaylist(it.playlist) },
+                selectedIds = workflow.selectedPlaylists.mapTo(mutableSetOf()) { it.id },
+                completedIds = workflow.completedIds,
+                failedIds = workflow.failedIds,
+                onAdd = { workflow.addSelected() },
                 onCreatePlaylist = { workflow.showCreate() },
                 busy = workflow.busy,
                 failed = workflow.failed,
@@ -106,24 +111,23 @@ internal fun MobilePlaylistActions(
     workflow.duplicate?.let { playlist ->
         workflow.song?.let { song ->
             AlertDialog(
-                onDismissRequest = { workflow.dismissDuplicate() },
+                onDismissRequest = { workflow.skipDuplicate() },
                 title = { Text(stringResource(Res.string.duplicates)) },
                 text = { Text(stringResource(Res.string.song_already_in_named_playlist, song.title, playlist.name)) },
                 confirmButton = {
                     TextButton(
                         enabled = !workflow.busy,
                         onClick = {
-                            workflow.dismissDuplicate()
-                            workflow.addTo(playlist, allowDuplicate = true)
+                            workflow.confirmDuplicate()
                         },
                         shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.add_anyway)) }
                 },
                 dismissButton = {
                     TextButton(
-                        onClick = { workflow.dismissDuplicate() },
+                        onClick = { workflow.skipDuplicate() },
                         shapes = ButtonDefaults.shapes(),
-                    ) { Text(stringResource(Res.string.cancel)) }
+                    ) { Text(stringResource(Res.string.skip)) }
                 },
             )
         }

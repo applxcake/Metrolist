@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -31,15 +34,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.create_playlist
+import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.playlist_update_failed
 import com.metrolist.shared.generated.resources.song_count
 import com.metrolist.shared.model.sortedForPlaylistPicker
@@ -55,6 +61,10 @@ internal fun PlaylistChooser(
     playlists: List<Playlist>,
     onDismiss: () -> Unit,
     onChoosePlaylist: (Playlist) -> Unit,
+    selectedIds: Set<String>,
+    completedIds: Set<String>,
+    failedIds: Set<String>,
+    onAdd: () -> Unit,
     modifier: Modifier = Modifier,
     onCreatePlaylist: (() -> Unit)? = null,
     busy: Boolean = false,
@@ -124,7 +134,7 @@ internal fun PlaylistChooser(
         PlaylistPickerOrderControls(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 
         LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -169,20 +179,40 @@ internal fun PlaylistChooser(
                             title = { Text(playlist.title) },
                             description = {
                                 Text(
-                                    pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount),
+                                    when (playlist.id) {
+                                        in failedIds -> stringResource(Res.string.playlist_update_failed)
+                                        in completedIds -> stringResource(Res.string.done)
+                                        else -> pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount)
+                                    },
                                 )
                             },
                             onClick =
-                                if (busy) {
+                                if (busy || playlist.id in completedIds) {
                                     null
                                 } else {
                                     { onChoosePlaylist(playlist) }
                                 },
+                            trailingContent = {
+                                Checkbox(
+                                    checked = playlist.id in selectedIds,
+                                    enabled = !busy && playlist.id !in completedIds,
+                                    onCheckedChange = { onChoosePlaylist(playlist) },
+                                    modifier = Modifier.semantics { contentDescription = playlist.title },
+                                )
+                            },
                         ),
                     index = index,
                     count = playlists.size,
                 )
             }
+        }
+        Button(
+            onClick = onAdd,
+            enabled = !busy && selectedIds.any { it !in completedIds },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            shapes = ButtonDefaults.shapes(),
+        ) {
+            Text(stringResource(Res.string.add))
         }
     }
 }

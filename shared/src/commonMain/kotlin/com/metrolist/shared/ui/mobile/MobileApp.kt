@@ -434,7 +434,7 @@ fun MobileApp(
             )
         }
     val playlistCompletion = playlistWorkflow.completion
-    LaunchedEffect(playlistCompletion) {
+    LaunchedEffect(playlistCompletion, playlistWorkflow.completionIndex) {
         playlistCompletion?.let { completion ->
             onSwipeFeedback(
                 getPluralString(

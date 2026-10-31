@@ -48,14 +48,24 @@ internal class MobilePlaylistWorkflow(
         private set
     var duplicate by mutableStateOf<PlaylistEntity?>(null)
         private set
-    var completion by mutableStateOf<PlaylistAddCompletion?>(null)
+    private var completions by mutableStateOf<List<PlaylistAddCompletion>>(emptyList())
+    val completion: PlaylistAddCompletion? get() = completions.firstOrNull()
+    var selectedPlaylists by mutableStateOf<List<PlaylistEntity>>(emptyList())
+        private set
+    var completedIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var failedIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+    private val progress = mutableMapOf<String, Int>()
+    private val addedCounts = mutableMapOf<String, Int>()
+
+    // Different destinations can produce identical completion text.
+    var completionIndex by mutableIntStateOf(0)
         private set
 
-    private var added = 0
-    private var destinationId: String? = null
-
     fun consumeCompletion() {
-        completion = null
+        completionIndex++
+        completions = completions.drop(1)
     }
 
     fun select(song: SongItem) = select(listOf(song))
@@ -64,11 +74,13 @@ internal class MobilePlaylistWorkflow(
         if (busy) return
         batch = songs.toList()
         nextIndex = 0
-        added = 0
-        destinationId = null
+        selectedPlaylists = emptyList()
+        completedIds = emptySet()
+        failedIds = emptySet()
+        progress.clear()
+        addedCounts.clear()
         failed = false
         duplicate = null
-        completion = null
     }
 
     fun dismissSong() {
@@ -93,22 +105,44 @@ internal class MobilePlaylistWorkflow(
         name = ""
     }
 
-    fun dismissDuplicate() {
-        if (!busy) duplicate = null
+    fun togglePlaylist(playlist: PlaylistEntity) {
+        if (busy || duplicate != null || playlist.id in completedIds) return
+        selectedPlaylists =
+            if (selectedPlaylists.any { it.id == playlist.id }) {
+                selectedPlaylists.filterNot { it.id == playlist.id }
+            } else {
+                selectedPlaylists + playlist
+            }
+        failedIds = failedIds - playlist.id
+        failed = failedIds.isNotEmpty()
     }
 
-    fun addTo(
-        playlist: PlaylistEntity,
-        allowDuplicate: Boolean = false,
-    ) {
-        if (songs.isEmpty()) return
+    fun skipDuplicate() {
+        val playlist = duplicate ?: return
         if (busy) return
+        progress[playlist.id] = nextIndex + 1
+        launchAdd()
+    }
+
+    fun confirmDuplicate() {
+        val playlist = duplicate ?: return
+        launchAdd(allowDuplicateIn = playlist.id)
+    }
+
+    fun addSelected() = launchAdd(retryFailed = true)
+
+    private fun launchAdd(
+        allowDuplicateIn: String? = null,
+        retryFailed: Boolean = false,
+    ) {
+        if (busy || batch.isEmpty() || selectedPlaylists.none { it.id !in completedIds }) return
         busy = true
-        failed = false
+        if (retryFailed) failedIds = emptySet()
+        failed = failedIds.isNotEmpty()
         duplicate = null
         scope.launch {
             try {
-                finishAdd(playlist, allowDuplicate)
+                finishSelected(allowDuplicateIn)
             } finally {
                 busy = false
             }
@@ -131,10 +165,29 @@ internal class MobilePlaylistWorkflow(
                 }
                 creating = false
                 name = ""
-                if (hasSongs) finishAdd(playlist, false)
+                if (hasSongs) {
+                    failedIds = emptySet()
+                    selectedPlaylists = selectedPlaylists + playlist
+                    finishSelected()
+                }
             } finally {
                 busy = false
             }
+        }
+    }
+
+    private suspend fun finishSelected(allowDuplicateIn: String? = null) {
+        for (playlist in selectedPlaylists) {
+            if (playlist.id in completedIds || playlist.id in failedIds) continue
+            nextIndex = progress[playlist.id] ?: 0
+            finishAdd(playlist, allowDuplicate = playlist.id == allowDuplicateIn)
+            if (duplicate != null) return
+        }
+        if (selectedPlaylists.all { it.id in completedIds }) {
+            batch = emptyList()
+            nextIndex = 0
+        } else {
+            nextIndex = progress[selectedPlaylists.first { it.id !in completedIds }.id] ?: 0
         }
     }
 
@@ -142,18 +195,15 @@ internal class MobilePlaylistWorkflow(
         playlist: PlaylistEntity,
         allowDuplicate: Boolean,
     ) {
-        if (destinationId != playlist.id) {
-            added = 0
-            destinationId = playlist.id
-        }
         var allowCurrentDuplicate = allowDuplicate
         while (songs.isNotEmpty()) {
             val result = add(playlist, songs.first(), allowCurrentDuplicate)
             when {
                 result.isSuccess -> {
                     nextIndex++
+                    progress[playlist.id] = nextIndex
                     allowCurrentDuplicate = false
-                    added += 1
+                    addedCounts[playlist.id] = (addedCounts[playlist.id] ?: 0) + 1
                 }
 
                 result.exceptionOrNull() is PlaylistSongAlreadyPresentException -> {
@@ -162,14 +212,15 @@ internal class MobilePlaylistWorkflow(
                 }
 
                 else -> {
+                    failedIds = failedIds + playlist.id
                     failed = true
                     return
                 }
             }
         }
-        completion = PlaylistAddCompletion(playlist.name, added)
-        batch = emptyList()
-        nextIndex = 0
+        completedIds = completedIds + playlist.id
+        val added = addedCounts[playlist.id] ?: 0
+        if (added > 0) completions = completions + PlaylistAddCompletion(playlist.name, added)
     }
 }
 
@@ -218,7 +269,7 @@ fun rememberSongsPlaylistAdder(
     }
     val currentOnAdded by rememberUpdatedState(onAdded)
     val completion = workflow.completion
-    LaunchedEffect(completion) {
+    LaunchedEffect(completion, workflow.completionIndex) {
         if (completion != null) {
             currentOnAdded?.invoke(completion)
             workflow.consumeCompletion()

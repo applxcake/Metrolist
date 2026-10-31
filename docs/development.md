@@ -88,6 +88,8 @@ Artist song shelves share a five-row pager across Android, desktop and iOS, so f
 
 Song edits on Android and desktop keep the editor open until metadata persistence succeeds. While saving, dismissal and repeat submissions are disabled; failures retain the entered title and artist for retry.
 
+Android and iOS share the add-to-playlist sheet. Select destination playlists, then tap **Add** to submit the same song batch to each. Completed destinations stay marked while failed destinations retain their progress for retry. Duplicate prompts apply to one song occurrence in one destination; **Skip** continues the batch without adding that occurrence.
+
 ## Make and check a change
 
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.
