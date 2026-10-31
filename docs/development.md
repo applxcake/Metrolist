@@ -80,6 +80,8 @@ Android 15+ desktop windows place search and the existing account menu in the tr
 
 Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belong in `desktopApp/src/desktopMain/resources/`. The iOS Swift host is under `iosApp/`; its shared Compose entry point is `shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt`.
 
+Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. Shelves with additional pages show previous/next buttons, including access to the existing continuation loading and retry page. Mouse wheel, drag and touch paging remain available.
+
 ## Make and check a change
 
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.

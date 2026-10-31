@@ -105,7 +105,9 @@ import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.radio
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.see_all
@@ -939,19 +941,42 @@ private fun ArtistSectionContent(
             }
         }
     } else if (items.all { it is SongItem }) {
-        val pages = remember(items) { items.chunked(4) }
+        val pages = remember(items) { items.chunked(5) }
         val pagerState = rememberPagerState { pages.size + if (continuationContent != null) 1 else 0 }
         val flingBehavior = PagerDefaults.flingBehavior(pagerState)
+        val scope = rememberCoroutineScope()
+        if (pagerState.pageCount > 1) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                FilledTonalIconButton(
+                    onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                    enabled = pagerState.currentPage > 0 && !pagerState.isScrollInProgress,
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.previous))
+                }
+                Spacer(Modifier.width(8.dp))
+                FilledTonalIconButton(
+                    onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
+                    enabled = pagerState.currentPage < pagerState.pageCount - 1 && !pagerState.isScrollInProgress,
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.next))
+                }
+            }
+        }
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.heightIn(min = 224.dp).carouselScroll(pagerState, flingBehavior),
+            modifier = Modifier.heightIn(min = 280.dp).carouselScroll(pagerState, flingBehavior),
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             pageSpacing = 8.dp,
             flingBehavior = flingBehavior,
             verticalAlignment = Alignment.Top,
         ) { page ->
             if (page == pages.size) {
-                Box(Modifier.fillMaxWidth().height(224.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
                     continuationContent?.invoke()
                 }
             } else {
