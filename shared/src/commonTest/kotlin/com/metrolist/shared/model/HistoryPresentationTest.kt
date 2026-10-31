@@ -3,6 +3,7 @@ package com.metrolist.shared.model
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Instant
 
 class HistoryPresentationTest {
@@ -24,6 +25,17 @@ class HistoryPresentationTest {
         val groups = groupHistory(listOf(entry), now, emptyMap(), { error("Remote month was inferred") }, utc)
         assertEquals(listOf("September 2026"), groups.keys.toList())
         assertEquals("local time", historyEntryTimeText(entry.copy(remoteDateLabel = null), HistorySortMode.NEWEST) { "local time" })
+        val legacy = entry.copy(remoteDateLabel = null, hasEstimatedDate = true)
+        assertNull(historyEntryTimeText(legacy, HistorySortMode.NEWEST) { error("Legacy import was shown as recent playback") })
+        assertEquals(
+            "September 2026",
+            historyEntryTimeText(legacy.copy(remoteDateLabel = entry.remoteDateLabel), HistorySortMode.NEWEST) { error("Date label lost") },
+        )
+        val measured = legacy.copy(playTimeMs = 30_000)
+        assertEquals(
+            "0:30",
+            historyEntryTimeText(measured, HistorySortMode.PLAY_TIME) { error("Duration lost") },
+        )
     }
 
     @Test

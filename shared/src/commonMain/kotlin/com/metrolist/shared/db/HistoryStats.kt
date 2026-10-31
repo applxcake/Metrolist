@@ -330,6 +330,9 @@ private suspend fun MusicDatabase.timeBuckets(
 ): List<HistoryBucket> {
     val format = if (hourly) "%H" else "%Y-%m-%d"
     val zone = if (localTime) ", 'localtime'" else ""
+    // Date buckets and legacy imports without measured playback do not establish an hour.
+    val precisionFilter =
+        if (hourly) "AND e.remoteDateLabel IS NULL AND (e.source != 'YOUTUBE' OR e.playTimeKnown = 1)" else ""
     return run {
         dao().historyStatBuckets(
             historyStatsQuery(
@@ -337,7 +340,7 @@ private suspend fun MusicDatabase.timeBuckets(
                 sinceMs,
                 untilMs,
                 catalogArtistIds,
-                "GROUP BY bucket ORDER BY bucket",
+                "$precisionFilter GROUP BY bucket ORDER BY bucket",
             ),
         )
     }

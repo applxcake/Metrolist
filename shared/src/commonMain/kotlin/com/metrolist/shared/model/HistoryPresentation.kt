@@ -20,6 +20,7 @@ data class HistoryEntryUi(
     val playTimeMs: Long? = null,
     val remoteDateLabel: String? = null,
     val remoteOrder: Int = 0,
+    val hasEstimatedDate: Boolean = false,
 )
 
 fun <T> toggleDisplayedHistorySelection(
@@ -55,11 +56,13 @@ inline fun historyEntryTimeText(
     entry: HistoryEntryUi,
     sortMode: HistorySortMode,
     formatRelativeTime: () -> String,
-): String =
+): String? =
     if (sortMode == HistorySortMode.PLAY_TIME && entry.playTimeMs != null) {
         formatDuration(entry.playTimeMs)
+    } else if (entry.remoteDateLabel != null || entry.hasEstimatedDate) {
+        entry.remoteDateLabel
     } else {
-        entry.remoteDateLabel ?: formatRelativeTime()
+        formatRelativeTime()
     }
 
 fun HistoryEntryUi.toSongItem(): SongItem =

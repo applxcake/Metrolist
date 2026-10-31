@@ -60,7 +60,7 @@ fun HistoryEntryRow(
     artists: String,
     album: String?,
     thumbnailUrl: String?,
-    relativeTimeText: String,
+    relativeTimeText: String?,
     isSelected: Boolean,
     isSelectMode: Boolean,
     onPlay: () -> Unit,
@@ -146,11 +146,13 @@ fun HistoryEntryRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    relativeTimeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (relativeTimeText != null) {
+                    Text(
+                        relativeTimeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (isSelectMode) {
                 Spacer(Modifier.width(8.dp))

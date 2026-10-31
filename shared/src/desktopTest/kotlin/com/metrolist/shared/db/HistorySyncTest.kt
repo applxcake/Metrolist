@@ -5,6 +5,8 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.time.Instant
@@ -19,6 +21,52 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HistorySyncTest {
+    @Test
+    fun repeatedTodayImportsRepairBucketsWithoutInventingFreshPlaysOrHourlyStatistics() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val path = Files.createTempFile("history-coarse-date-", ".db")
+            Files.delete(path)
+            val db = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val midnight = Instant.parse("2026-10-25T00:00:00Z").toEpochMilli()
+                val morning = Instant.parse("2026-10-25T08:00:00Z").toEpochMilli()
+                val evening = Instant.parse("2026-10-25T20:00:00Z").toEpochMilli()
+                val song = SongItem("song", "Title", null, emptyList(), null)
+                val localId = db.recordHistoryPlay(song, morning, token = "local", playTimeMs = 15_000)
+                val repairId = db.recordHistoryPlay(song, morning, "YOUTUBE", "repair", playTimeMs = 9_000)
+                db.recordHistoryPlay(song.copy(id = "legacy"), morning, "YOUTUBE", "legacy")
+                val entries = listOf("new", "repair", "local").map { YouTubeHistoryEntry(song, "Today", it) }
+                for (now in listOf(morning, evening)) {
+                    val parsed = entries.map { it to parseHistoryDate(it.playedText, now, Locale.UK, ZoneId.of("UTC")) }
+                    val index = db.historySyncIndex(parsed)
+                    parsed.forEachIndexed { order, (entry, date) -> db.applyYouTubeHistoryEntry(entry, date, index, -order) }
+                    val rows = db.history()
+                    assertEquals(4, rows.size)
+                    assertEquals(midnight, rows.single { it.remoteFeedbackToken == "new" }.playedAt)
+                    assertEquals(midnight, rows.single { it.id == repairId }.playedAt)
+                    assertNotNull(rows.single { it.id == repairId }.remoteDateLabel)
+                    assertEquals(morning, rows.single { it.id == localId }.playedAt)
+                    assertEquals("LOCAL", rows.single { it.id == localId }.source)
+                    assertNull(rows.single { it.id == localId }.remoteDateLabel)
+                    val stats = db.historyStatisticsSnapshot(midnight, evening, localTime = false)
+                    assertEquals(HistoryTotals(4, 24_000), stats.totals)
+                    assertEquals(listOf(HistoryBucket("2026-10-25", 4)), stats.daily)
+                    assertEquals(listOf(HistoryBucket("08", 1)), stats.hourly)
+                    assertEquals(stats.hourly, db.historyTimeBuckets(midnight, evening, hourly = true, localTime = false))
+                    assertEquals(HistoryTotals(0, 0), db.historyStatisticsTotals(evening - 3_600_000, evening))
+                }
+                val before = db.history()
+                val yesterday = parseHistoryDate("Yesterday", evening + 86_400_000, Locale.UK, ZoneId.of("UTC"))
+                assertFalse(db.applyYouTubeHistoryEntry(entries.first().copy(playedText = "Yesterday"), yesterday))
+                assertEquals(before, db.history())
+            } finally {
+                db.close()
+                Files.deleteIfExists(path)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun resyncRepairsMonthBucketsAndKeepsTodayStableWithoutChangingLocalPlays() =
         runBlocking {
