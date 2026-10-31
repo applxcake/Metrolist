@@ -13,9 +13,11 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.basicMarquee
@@ -117,6 +119,7 @@ import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.repeat
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.sleep_timer
+import com.metrolist.shared.generated.resources.small_album_art
 import com.metrolist.shared.generated.resources.song
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
@@ -1081,6 +1084,27 @@ internal fun LandscapePlayerContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        AnimatedVisibility(
+                            visible = uiState.isLyricsVisible && currentSong?.displayThumbnail != null,
+                            enter = expandHorizontally(),
+                            exit = shrinkHorizontally(),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CrossfadeArtwork(
+                                    animate = LocalPlayerContentActive.current,
+                                    currentUrl = currentSong?.displayThumbnail,
+                                    nextUrl = crossfadeNextArtworkUrl,
+                                    progress = artworkCrossfadeProgress,
+                                    contentDescription = stringResource(Res.string.small_album_art),
+                                    modifier =
+                                        Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                            }
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = currentSong?.title ?: stringResource(Res.string.unknown),

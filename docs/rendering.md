@@ -14,6 +14,8 @@ Desktop player surfaces share the current track's largest displayed static cover
 
 Expanded player titles stay on one line and continuously marquee when they exceed the available width, including while playback is paused. Hidden players stop the marquee.
 
+When lyrics replace the large cover in the shared landscape player, a 48 dp artwork thumbnail appears beside the title, matching portrait lyrics mode. It follows track crossfades and is omitted when the song has no artwork.
+
 Mobile player artwork follows horizontal swipes and springs back on release or cancellation.
 
 The blurred-artwork player background uses a blur radius of 60 and a 50% black overlay, without an additional artwork opacity reduction. The mobile player retains the blurred-artwork painter and renderer when switching to and from lyrics so an empty image-loading frame cannot expose the base color. Desktop blurred backgrounds use a radius of 60 in the expanded player, mini-player and lyrics drawer; the expanded player uses the same 50% black overlay.
