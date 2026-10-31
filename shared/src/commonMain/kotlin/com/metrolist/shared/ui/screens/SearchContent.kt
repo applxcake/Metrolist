@@ -1459,180 +1459,183 @@ private fun TopResultCard(
                             }
                         } else {
                             // Song/Album Top Result
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { onItemClick(mainItem) }
-                                        .onSecondaryClick { onItemLongClick(mainItem) }
-                                        .padding(horizontal = 8.dp, vertical = 16.dp),
-                            ) {
-                                Box(
+                            itemContainer(mainItem) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier =
                                         Modifier
-                                            .size(if (isWide) 120.dp else 80.dp)
-                                            .clip(RoundedCornerShape(uiEnhanced(6.dp, 12.dp)))
-                                            .background(MaterialTheme.colorScheme.secondaryContainer),
-                                    contentAlignment = Alignment.Center,
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { onItemClick(mainItem) }
+                                            .onSecondaryClick { onItemLongClick(mainItem) }
+                                            .padding(horizontal = 8.dp, vertical = 16.dp),
                                 ) {
-                                    if (mainItem.thumbnail != null) {
-                                        AsyncImage(
-                                            url = mainItem.thumbnail,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop,
-                                        )
-                                    }
-                                    if (mainItem is SongItem) {
-                                        SongThumbnailPlayingIndicator(
-                                            isActive = mainItem.id == currentSongId && !Settings.shared.uiEnhancements,
-                                            isPlaying = isPlaying,
-                                            shape = RoundedCornerShape(6.dp),
-                                        )
-                                    }
-                                    if (mainItem is AlbumItem && onAlbumPlay != null) {
-                                        AlbumPlayButton(visible = true, onClick = onAlbumPlay)
-                                    }
-                                }
-                                Spacer(Modifier.width(if (isWide) 24.dp else 16.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = mainItem.displayTitle,
-                                        style = if (isWide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        val subtitleStyle =
-                                            if (isWide) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium
-                                        val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-                                        if (mainItem is SongItem) {
-                                            if (mainItem.isExplicit) {
-                                                Icon(
-                                                    imageVector = SongStatusIcons.Explicit,
-                                                    contentDescription = stringResource(Res.string.explicit),
-                                                    tint = subtitleColor,
-                                                    modifier = Modifier.size(14.dp).padding(end = 4.dp),
-                                                )
-                                            }
-
-                                            Text(
-                                                text = stringResource(Res.string.song_type),
-                                                style = subtitleStyle,
-                                                color = subtitleColor,
-                                            )
-                                            Text(
-                                                text = " • ",
-                                                style = subtitleStyle,
-                                                color = subtitleColor,
-                                            )
-
-                                            ArtistSubtitle(
-                                                artists = mainItem.artists,
-                                                onArtistClick = onArtistClick,
-                                                style = subtitleStyle,
-                                                color = subtitleColor,
-                                                modifier = Modifier.weight(1f, fill = false),
-                                                clickable = isWide,
-                                            )
-
-                                            val suffix =
-                                                listOfNotNull(
-                                                    mainItem.duration?.let { formatDuration(it * 1000) },
-                                                    mainItem.playCountText,
-                                                ).joinToString(" • ")
-                                            if (suffix.isNotEmpty()) {
-                                                FittingText(
-                                                    text = " • $suffix",
-                                                    compactText = " • ${suffix.withoutPlaybackCountLabel()}",
-                                                    style = subtitleStyle,
-                                                    color = subtitleColor,
-                                                )
-                                            }
-                                        } else {
-                                            val subtitle = quickSearchItemSubtitle(mainItem, text)
-                                            if (subtitle.isNotEmpty()) {
-                                                Text(
-                                                    text = subtitle,
-                                                    style = subtitleStyle,
-                                                    color = subtitleColor,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (isWide) {
-                                    // Play & Save buttons on the right for wide layouts
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .size(if (isWide) 120.dp else 80.dp)
+                                                .clip(RoundedCornerShape(uiEnhanced(6.dp, 12.dp)))
+                                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        // Play Button
-                                        Surface(
-                                            onClick = onPlay,
-                                            enabled = podcastActions?.isLoading != true,
-                                            modifier = Modifier.height(40.dp),
-                                            shape = RoundedCornerShape(100.dp),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 20.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center,
-                                            ) {
-                                                Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(
-                                                    text.play,
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
-                                            }
+                                        if (mainItem.thumbnail != null) {
+                                            AsyncImage(
+                                                url = mainItem.thumbnail,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop,
+                                            )
                                         }
+                                        if (mainItem is SongItem) {
+                                            SongThumbnailPlayingIndicator(
+                                                isActive = mainItem.id == currentSongId && !Settings.shared.uiEnhancements,
+                                                isPlaying = isPlaying,
+                                                shape = RoundedCornerShape(6.dp),
+                                            )
+                                        }
+                                        if (mainItem is AlbumItem && onAlbumPlay != null) {
+                                            AlbumPlayButton(visible = true, onClick = onAlbumPlay)
+                                        }
+                                    }
+                                    Spacer(Modifier.width(if (isWide) 24.dp else 16.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = mainItem.displayTitle,
+                                            style =
+                                                if (isWide) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            val subtitleStyle =
+                                                if (isWide) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium
+                                            val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
-                                        // Save Button
-                                        Surface(
-                                            onClick = onSave,
-                                            enabled = canSave,
-                                            modifier = Modifier.height(40.dp),
-                                            shape = RoundedCornerShape(100.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            border =
-                                                androidx.compose.foundation.BorderStroke(
-                                                    1.dp,
-                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                                ),
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 20.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center,
-                                            ) {
-                                                Icon(
-                                                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                                    null,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                                Spacer(Modifier.width(8.dp))
+                                            if (mainItem is SongItem) {
+                                                if (mainItem.isExplicit) {
+                                                    Icon(
+                                                        imageVector = SongStatusIcons.Explicit,
+                                                        contentDescription = stringResource(Res.string.explicit),
+                                                        tint = subtitleColor,
+                                                        modifier = Modifier.size(14.dp).padding(end = 4.dp),
+                                                    )
+                                                }
+
                                                 Text(
-                                                    saveLabel,
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.Bold,
+                                                    text = stringResource(Res.string.song_type),
+                                                    style = subtitleStyle,
+                                                    color = subtitleColor,
                                                 )
+                                                Text(
+                                                    text = " • ",
+                                                    style = subtitleStyle,
+                                                    color = subtitleColor,
+                                                )
+
+                                                ArtistSubtitle(
+                                                    artists = mainItem.artists,
+                                                    onArtistClick = onArtistClick,
+                                                    style = subtitleStyle,
+                                                    color = subtitleColor,
+                                                    modifier = Modifier.weight(1f, fill = false),
+                                                    clickable = isWide,
+                                                )
+
+                                                val suffix =
+                                                    listOfNotNull(
+                                                        mainItem.duration?.let { formatDuration(it * 1000) },
+                                                        mainItem.playCountText,
+                                                    ).joinToString(" • ")
+                                                if (suffix.isNotEmpty()) {
+                                                    FittingText(
+                                                        text = " • $suffix",
+                                                        compactText = " • ${suffix.withoutPlaybackCountLabel()}",
+                                                        style = subtitleStyle,
+                                                        color = subtitleColor,
+                                                    )
+                                                }
+                                            } else {
+                                                val subtitle = quickSearchItemSubtitle(mainItem, text)
+                                                if (subtitle.isNotEmpty()) {
+                                                    Text(
+                                                        text = subtitle,
+                                                        style = subtitleStyle,
+                                                        color = subtitleColor,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
-                                }
 
-                                IconButton(onClick = { onItemLongClick(mainItem) }, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
+                                    if (isWide) {
+                                        // Play & Save buttons on the right for wide layouts
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                        ) {
+                                            // Play Button
+                                            Surface(
+                                                onClick = onPlay,
+                                                enabled = podcastActions?.isLoading != true,
+                                                modifier = Modifier.height(40.dp),
+                                                shape = RoundedCornerShape(100.dp),
+                                                color = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center,
+                                                ) {
+                                                    Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text.play,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                }
+                                            }
+
+                                            // Save Button
+                                            Surface(
+                                                onClick = onSave,
+                                                enabled = canSave,
+                                                modifier = Modifier.height(40.dp),
+                                                shape = RoundedCornerShape(100.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                border =
+                                                    androidx.compose.foundation.BorderStroke(
+                                                        1.dp,
+                                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                                    ),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center,
+                                                ) {
+                                                    Icon(
+                                                        MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                                        null,
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        saveLabel,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    IconButton(onClick = { onItemLongClick(mainItem) }, shapes = IconButtonDefaults.shapes()) {
+                                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
+                                    }
                                 }
                             }
 

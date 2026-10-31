@@ -144,6 +144,8 @@ Playlist file imports preserve explicitly supplied track titles as local custom 
 
 Custom settings pages register localized action labels in `SettingsPageRegistration.searchTerms`, so search can route those actions to their containing page.
 
+Search song rows on Android, desktop and iOS, including the main song in the Top result card, use the existing swipe actions: left to add to queue and right to play next. These actions require the song swipe setting; Android and desktop also disable them for locked Listen Together guests.
+
 Discord initialization on Android and desktop waits until the integration is enabled or integration settings are opened. Android OAuth callbacks also initialize it after process recreation. Clearing playback presence starts a 30-second gateway idle grace period; resuming playback cancels the timer, and integration settings keep an enabled connection available. After the grace period, the shared manager closes the socket and heartbeat while retaining credentials. Playback reconnects and publishes the latest activity. Known offline state suspends gateway and token-refresh retries until the existing playback network monitor reports connectivity; coming online after the idle deadline does not reopen an unused gateway. iOS retains its additional background lifecycle shutdown.
 
 Lyrics settings include a persistent global offset, added to each song or video’s saved adjustment on every playback surface. Positive values advance lyrics and negative values delay them. Highlighting, scrolling, captions and lyric-tap seeking use the combined offset; the player’s offset editor still changes only the current song or video. Resetting either offset leaves the other intact.
